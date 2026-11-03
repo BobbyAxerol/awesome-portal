@@ -1,7 +1,7 @@
 /**
  * QF-01-05 · Generic Pin to session / Unpin (A2 §9.3 pin/unpin context; S12-P20). Lane BROWSER_DOMAIN_REAL, scripted TEST_ADAPTER.
  *
- * The hi-fi's generic `Pin to session` (01 `template`) is not built: the spec asserts that no such control exists and drives the pin controls the screens do have, one per kind they can pin: the data card
+ * S12-A3I: the generic `Pin to session` (01 `template`) is built and proven by QE-A3I-pins-chips; it needs a session, so 01 before one and 02 show none (asserted). This spec drives the per-kind pin controls: the data card
  * (DATASET, CLOCK), Choose run (RUN), Pick a source on 02 (DRAFT). Each ref is then shown to reach the next turn: what the model is handed (the stored TOOL_RESULT of research.read_session_context,
  * read-only SQL as QE-P19B) and what it calls next (a pinned run makes scenario:read_context call the run reads). Then Unpin on the Context tab, a next turn, and the same two reads without the ref.
  *
@@ -81,7 +81,7 @@ async function readTurn(page: Page, context: BrowserContext, sessionId: string) 
   return { task, names: calls.map((call) => call.name), handed: (JSON.parse(stored) as { result: { output: { content: string } } }).result.output.content };
 }
 
-test("QE-P20B-pin-next-turn: the pin controls that exist put each ref in the next turn's context; Unpin takes it out of the next turn; the generic Pin to session control does not exist", async ({ browser }) => {
+test("QE-P20B-pin-next-turn: the pin controls that exist put each ref in the next turn's context; Unpin takes it out of the next turn; no Pin to session before a session", async ({ browser }) => {
   const context = await signedIn(browser, "cell-admin");
   const page = await context.newPage();
   const network = observe(page);
@@ -98,7 +98,7 @@ test("QE-P20B-pin-next-turn: the pin controls that exist put each ref in the nex
   await page.goto(`${ROOT}/start`);
   await expect(sendButton(page)).toBeEnabled({ timeout: 60_000 });
   await expect(page.getByRole("button", { name: /Pin to session/ })).toHaveCount(0);
-  assertions.push("01 has no control named Pin to session (the hi-fi's generic pin is not built); the pins below are the per-kind controls that exist");
+  assertions.push("01 before a session has no control named Pin to session (the generic one needs the session's context.update; QE-A3I-pins-chips drives it); the pins below are the per-kind controls");
 
   /* A session on 02; Pick a source is the person's DRAFT pin. */
   await page.goto(`${ROOT}/write`);
@@ -229,7 +229,7 @@ test("QE-P20B-pin-next-turn: the pin controls that exist put each ref in the nex
     test_id: "QE-P20B-pin-next-turn", mapped_requirement_ids: ["QF-01-05"], lane: "BROWSER_DOMAIN_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
     actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries, persistence_assertion_refs: persistence,
     expected_source_refs: ["PATCH /sessions/{id}/context body and answer", "GET /sessions/{id}/snapshot pinned_refs and revision", "GET /sessions/{id}/activity tool calls", "read-only SQL: ai_native.checkpoints TOOL_RESULT of research.read_session_context (the QE-P19B read)"],
-    limitation: "the generic Pin to session control of the hi-fi does not exist (asserted on 01 and 02), so a pin of any kind from one control is not proven: pins come from the data card, Choose run and Pick a source; the ALPHA pin here is API setup; the control that pins an ALPHA is QE-P22B-alpha-pin. The one delay of GET snapshot is a labelled browser-side delay, used only for the early pick",
+    limitation: "pins here come from the per-kind controls (data card, Choose run, Pick a source); the generic Pin to session is QE-A3I-pins-chips; the ALPHA pin here is API setup; the control that pins an ALPHA is QE-P22B-alpha-pin. The one delay of GET snapshot is a labelled browser-side delay, used only for the early pick",
   });
   await context.close();
 });

@@ -188,11 +188,12 @@ test("QE-P17-gateway-reads: the remaining read tools answer through the gateway 
   assertions.push(`research.read_run_progress: ${JSON.stringify(progress!.card?.ref)} rows ${progress!.card?.row_count ?? 0} = GET /quantbt/runs/{id}/sparkline ${sparkline.values.length} values (availability ${JSON.stringify(sparkline.availability)}); readouts.read: "${readout!.summary}" = GET /sessions/{id}/readout scope ${runId}, review ${readoutSource.review.state}`);
 
   const second = await sendApi(`scenario:read_resolve_validation dataset=crypto-binance-1m from=${START} to=${END}`);
-  expect(second.map((call) => [call.name, call.outcome, call.failure_code ?? null])).toEqual([["market.resolve_context", "FAILED", "MARKET_BINDING_NOT_RESOLVABLE"], ["authoring.read_validation", "SUCCEEDED", null]]);
-  expect(second[0]!.card, "a refused resolve draws no card").toBeUndefined();
+  // A3 U-R5: the agent's DATASET resolve reads as the session owner (re-read by id) and pins the source revision.
+  expect(second.map((call) => [call.name, call.outcome, call.failure_code ?? null])).toEqual([["market.resolve_context", "SUCCEEDED", null], ["authoring.read_validation", "SUCCEEDED", null]]);
+  expect(second[0]!.summary).toMatch(/^Resolved DATASET BTCUSDT 1h as mkt_[a-z2-7]{20}/);
   expect(second[1]!.summary).toContain(validation.validation_id);
   expect(second[1]!.summary).toContain("PASS");
-  assertions.push(`scenario:read_resolve_validation: market.resolve_context of a DATASET → FAILED MARKET_BINDING_NOT_RESOLVABLE, typed, no card ("${second[0]!.summary ?? ""}"): a dataset binding comes from the data picker, the agent's resolve needs fixture or venue bars (R5); authoring.read_validation SUCCEEDED and names the Check the person ran: "${second[1]!.summary ?? ""}"`);
+  assertions.push(`scenario:read_resolve_validation: market.resolve_context of a DATASET → SUCCEEDED ("${second[0]!.summary ?? ""}"), read as the session owner (A3 U-R5); authoring.read_validation SUCCEEDED and names the Check the person ran: "${second[1]!.summary ?? ""}"`);
 
   /* F19, the DRAFT half (DX-369 a): an outsider's pin of this draft reads DENIED. */
   const outsider = await signedIn(browser, "cell-outsider");

@@ -249,9 +249,11 @@ test("QE-P29-alpha-links: Lineage and Alpha Import open 06 cold with the alpha's
   await expect(returnLink(page)).toContainText("Back to Alpha Import", { timeout: 60_000 });
   await returnLink(page).click();
   await page.waitForURL((url) => url.pathname === "/research/quantbt/alpha-import" && url.searchParams.get("alpha") === alphaId, { timeout: 60_000 });
-  await expect(page.locator("[data-step-marker='1']")).toHaveAttribute("aria-selected", "true", { timeout: 60_000 });
-  await atRegister();
-  assertions.push(`Alpha Import step Register, row ${versionId} → next version → 06 cold with the same alpha selected; "Back to Alpha Import" → the import of ${alphaId} on step Source, as the screen opens; step Register draws the row`);
+  /* A3-G: the way back names the step the link left from (`#step=register`), so it lands on Register, not on Source. */
+  await page.waitForURL((url) => url.hash === "#step=register", { timeout: 60_000 });
+  await expect(page.locator("[data-step-marker='3']")).toHaveAttribute("aria-selected", "true", { timeout: 60_000 });
+  await expect(page.locator(`[data-registry-entry='${versionId}']`)).toBeVisible({ timeout: 60_000 });
+  assertions.push(`Alpha Import step Register, row ${versionId} → next version → 06 cold with the same alpha selected; "Back to Alpha Import" → the import of ${alphaId} on step Register (#step=register), the row drawn`);
 
   /* R4, Compare. */
   const compare = `/research/quantbt/alphas/${alphaId}/compare`;
@@ -307,7 +309,7 @@ test("QE-P29-alpha-links: Lineage and Alpha Import open 06 cold with the alpha's
     actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries,
     persistence_assertion_refs: ["each destination is a fresh read of the server's screen, not a state the link carried"],
     expected_source_refs: [`GET ${API}/authoring/sources?alpha_id= (the registered versions)`, "GET /api/v1/quantbt/runs?alpha= (the alpha's runs)", "data-alpha of Lineage and Compare", "the Compare meta line"],
-    limitation: "06 and 05 open cold: the entry's `ref` is a session id and these screens hold an alpha. The alpha is a selection, not a bind: on 06 the picker marks it and a click creates the draft; on 05 it scopes Choose run and stays unpinned, and the first Send does not carry it. `Back to Compare` drops a pair; browser Back keeps it. `Back to Alpha Import` lands on step Source, not on step Register where the link was: the step is local state of the screen. The workspace scope of a `?workspace_id=` address is not carried",
+    limitation: "06 and 05 open cold: the entry's `ref` is a session id and these screens hold an alpha. The alpha is a selection, not a bind: on 06 the picker marks it and a click creates the draft; on 05 it scopes Choose run and stays unpinned, and the first Send does not carry it. `Back to Compare` drops a pair; browser Back keeps it. `Back to Alpha Import` lands on step Register through `#step=register` (A3-G); browser Back keeps whatever step the screen's own state had. The workspace scope of a `?workspace_id=` address is not carried",
   });
   await context.close();
 });

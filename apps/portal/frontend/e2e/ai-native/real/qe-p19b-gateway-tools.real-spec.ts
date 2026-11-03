@@ -138,9 +138,12 @@ test("QE-P19B-gateway-tools: what each read tool handed the model is compared wi
   expect(alphaSource, "source bytes are never handed to the model").toContain("NOT_PUBLISHED");
 
   const report = byName.get("research.read_report")!;
-  expect([report.outcome, report.failure_code]).toEqual(["DENIED", "TOOL_NOT_IN_TASK_SUBSET"]);
-  expect(report.card).toBeUndefined();
-  assertions.push(`research.read_report: DENIED TOOL_NOT_IN_TASK_SUBSET, no card, "${report.summary}"; the reads after it in the turn ran (BR-21: Research's report read can write, so a positive read waits for R2)`);
+  // A3 U-R2 (DX-77): the stored report or its typed absence, never a build (was DENIED TOOL_NOT_IN_TASK_SUBSET before A3).
+  expect([report.outcome, report.failure_code ?? null]).toEqual(["SUCCEEDED", null]);
+  const reportResult = await handed(report.tool_call_id);
+  const reportBody = JSON.parse(reportResult.result.output!.content);
+  expect(reportBody.availability?.state === "NOT_STORED" ? reportBody.build_action?.operation_id ?? "AWAIT" : "STORED").toBeTruthy();
+  assertions.push(`research.read_report: SUCCEEDED, "${report.summary}", handed ${reportBody.availability?.state === "NOT_STORED" ? `NOT_STORED ${reportBody.availability.reason_code}` : "the stored report"} (A3 U-R2: readStored, no build)`);
 
   const candidate = byName.get("research.read_release_candidate")!;
   const candidateResult = await handed(candidate.tool_call_id);
@@ -233,8 +236,8 @@ test("QE-P19B-gateway-tools: what each read tool handed the model is compared wi
     assertions, network: network.entries, canonical_run_refs: [runId],
     persistence_assertion_refs: ["ai_native.checkpoints TOOL_RESULT rows (cell psql, read-only)", `GET ${API}/sessions/{id}/activity`, "02 after page.reload()"],
     expected_source_refs: [`GET ${API}/market-context/{ref}/bars`, `GET ${API}/analyses/{id}`, "GET /quantbt/runs/{id}/release-candidate", "GET /quantbt/runs (Run Library)", "rolling_mean(a, 3) * k - b computed in this spec from the declared inputs"],
-    blocked_by: "R5 · no readable bars (market.resolve_context of a venue or fixture, a bar value); R2 · research.read_report needs a side-effect-free read",
-    limitation: "research.read_report is its refusal only; research.read_release_candidate is its typed failure on a fixed run; market.read_bars reads no bar on a DATASET context; the model is the scripted adapter",
+    blocked_by: "R5 · no readable bars (market.resolve_context of a venue or fixture, a bar value)",
+    limitation: "research.read_report is the stored read (A3 U-R2); research.read_release_candidate is its typed failure on a fixed run; market.read_bars reads no bar on a DATASET context; the model is the scripted adapter",
   });
   await context.close();
 });

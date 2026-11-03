@@ -715,6 +715,10 @@ describe("A2 §12.2 · Evidence → review (scenarios review_submit, review_mode
     const refused = tools(events, "reviews.submit")[0]!;
     expect(refused.outcome).toBe("DENIED");
     expect(["TOOL_NOT_IN_TASK_KIND", "TOOL_NOT_IN_TASK_SUBSET"]).toContain(refused.failure_code);
+    // S12-A3I (owner's demo): the scripted closing never claims a submission the gateway refused.
+    const said = events.filter((event) => event.type === "text.delta").map((event) => String((event.payload as { text?: unknown }).text ?? "")).join("");
+    expect(said).not.toContain("Review submitted");
+    expect(said).toContain("Review not submitted");
   });
 });
 

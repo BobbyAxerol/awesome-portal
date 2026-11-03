@@ -133,7 +133,8 @@ describe("S12-P24 · 05 Send to full verification (QF-05-16)", () => {
     expect(button.title).toContain("av_1&x");
     fireEvent.click(button);
     expect((await screen.findByTestId("marker")).textContent).toBe("new-run");
-    expect(screen.getByTestId("marker-search").textContent).toBe("?alpha=alpha+one&av=av_1%26x");
+    /* A3-F (DX-339): from 05 the link also names the run read, so New Run copies its declaration onto Optimization. */
+    expect(screen.getByTestId("marker-search").textContent).toBe(`?alpha=alpha+one&av=av_1%26x&from=${RUN_A}&step=optimization`);
     expect(calls.filter((call) => call.method !== "GET")).toHaveLength(0);
   });
 

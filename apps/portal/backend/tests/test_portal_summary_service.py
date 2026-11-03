@@ -463,7 +463,8 @@ async def test_healthy_sources_produce_available_schema_valid_summary() -> None:
         section.availability.state == "available" for section in summary.sections
     )
     assert summary.registry_counts.by_maturity["AVAILABLE"] == 3
-    assert summary.registry_counts.by_maturity["PROTOTYPE"] == 5
+    # A3 AP-01 (DX-417): AI_NATIVE_LOOP is the sixth PROTOTYPE feature (data_mode NONE, no summary source).
+    assert summary.registry_counts.by_maturity["PROTOTYPE"] == 6
     assert summary.registry_counts.by_maturity["COMMISSIONED"] == 15
     assert summary.registry_counts.blocking_concerns == 5
     payload = summary.model_dump(mode="json")
@@ -927,7 +928,7 @@ def test_registry_counts_exact_for_default_source() -> None:
 
     assert dict(summary_counts.by_maturity) == {
         "AVAILABLE": 3,
-        "PROTOTYPE": 5,
+        "PROTOTYPE": 6,
         "COMMISSIONED": 15,
         "BLOCKED": 0,
         "HIDDEN": 0,

@@ -3,14 +3,16 @@
  * Lane DOMAIN_API_REAL (API reads from the browser context; the consumer code runs in the cell's control-api container).
  *
  * The producer bodies are real: the Evidence Hub and the progress of a COMPLETED built-in Delta run on the cell. The consumer
- * is AI Native's own built code in the control-api container (`dist`): the hub validation the evidence reader runs
- * (`ResearchEvidenceHubResponseSchema`), its C06 projection (`hubMetricCells`, `hubOosPerformance`), the run status the pacing
+ * is AI Native's own built code in the control-api container (`dist`): A3-C (C4, A3 §8.3) the layered hub read the evidence
+ * readers run (`hubOfProducer`), its C06 projection (`hubMetricCells`, `hubOosPerformance`), the run status the pacing
  * verdict reads (`nativeRunStatus`) and its terminal set (`PACING_TERMINAL_NATIVE`). Each case feeds the real body, then a copy
  * with one producer delta, and compares the consumer's answer with the answer on the real body:
- *  - additive fields (root, inside a metric, inside an availability) leave the projected cells exactly as on the real body;
- *  - an unknown metric availability state is carried verbatim with its value untouched, or the body is refused typed — never
- *    read as AVAILABLE or as any known state;
- *  - an unknown hub readiness is carried verbatim or refused, never read as COMPLETE;
+ *  - additive fields (root, inside a metric, inside an availability) are READ: the projected cells and the OOS block equal the
+ *    real body's, the new keys are reported as UNKNOWN_FIELD drift and appear nowhere in the read data (A3-C: no longer refused);
+ *  - an unknown metric availability state (a required field) is refused typed PRODUCER_UNKNOWN_CRITICAL_STATE at its path,
+ *    never read as AVAILABLE or as any known state;
+ *  - an unknown hub readiness is refused typed PRODUCER_UNKNOWN_CRITICAL_STATE, never read as COMPLETE;
+ *  - a breaking schema version is refused PRODUCER_BREAKING_VERSION and another run id PRODUCER_PROVENANCE_MISMATCH;
  *  - an unknown run status is read verbatim and is not terminal for pacing (the slot stays held, the safe side).
  * The copies are edited inside the test (labelled), the producer is never changed.
  *
@@ -35,15 +37,16 @@ test.setTimeout(15 * 60_000);
 const CONSUMER_JS = `
 require("/opt/control-api/node_modules/reflect-metadata");
 const input = JSON.parse(require("fs").readFileSync(0, "utf8"));
-const { ResearchEvidenceHubResponseSchema } = require("/opt/control-api/dist/research/evidence.contract.js");
+const { hubOfProducer } = require("/opt/control-api/dist/ai-native/context/evidence-reader.js");
 const evidence = require("/opt/control-api/dist/ai-native/context/readers/evidence.js");
 const { nativeRunStatus } = require("/opt/control-api/dist/ai-native/experiments/compile.service.js");
 const { PACING_TERMINAL_NATIVE } = require("/opt/control-api/dist/ai-native/experiments/dispatch/pacing.service.js");
 const clone = (value) => JSON.parse(JSON.stringify(value));
-function hub(name, body) {
-  const parsed = ResearchEvidenceHubResponseSchema.safeParse(body);
-  if (!parsed.success) { const issue = parsed.error.issues[0] || {}; return { name, parsed: false, issue: String(issue.code) + " " + (issue.path || []).join(".") }; }
-  return { name, parsed: true, readiness: parsed.data.readiness, cells: evidence.hubMetricCells(parsed.data), oos: evidence.hubOosPerformance(parsed.data) };
+function hub(name, body, runId) {
+  const read = hubOfProducer(body, runId === undefined ? body.run_id : runId);
+  if (!read.ok) return { name, parsed: false, code: read.code, path: read.path };
+  return { name, parsed: true, readiness: read.data.readiness, cells: evidence.hubMetricCells(read.data), oos: evidence.hubOosPerformance(read.data),
+    drift: read.drift.map((row) => row.kind + " " + row.path), leaked: JSON.stringify(read.data).includes("future_") };
 }
 const real = input.hub;
 const additive = clone(real);
@@ -59,7 +62,8 @@ if (progressNew.current) progressNew.current.effective_status = "PAUSED_IN_A_LAT
 progressNew.future_progress_field = 1;
 const status = (body) => { const read = nativeRunStatus(body); return { status: read.status, terminal: read.status !== null && PACING_TERMINAL_NATIVE.has(read.status) }; };
 process.stdout.write(JSON.stringify({
-  hub: [hub("real", real), hub("additive", additive), hub("unknown_metric_state", unknownState), hub("unknown_readiness", unknownReadiness)],
+  hub: [hub("real", real), hub("additive", additive), hub("unknown_metric_state", unknownState), hub("unknown_readiness", unknownReadiness),
+    hub("breaking_version", Object.assign(clone(real), { schema_version: "research.evidence-hub.v2" })), hub("other_run", real, "rrun_ffffffffffffffffffffffffffffffff")],
   progress: { real: status(progress), unknown: status(progressNew) },
   metric0: real.metrics[0] ? { key: real.metrics[0].key, value: real.metrics[0].value, state: real.metrics[0].availability.state } : null,
 }));
@@ -82,7 +86,7 @@ async function getJson<T = any>(context: BrowserContext, path: string): Promise<
   return (await response.json()) as T;
 }
 
-test("QE-P15-additive: additive producer fields leave the consumer's projection unchanged, and unknown states are carried verbatim or refused, never read as a known state", async ({ browser }) => {
+test("QE-P15-additive: additive producer fields are read with the projection unchanged and reported as drift; unknown critical states, a breaking version and another run are refused typed", async ({ browser }) => {
   const context = await signedIn(browser, "cell-admin");
   const page = await context.newPage();
   const network = observe(page);
@@ -100,41 +104,37 @@ test("QE-P15-additive: additive producer fields leave the consumer's projection 
   assertions.push(`producer bodies (real, cell): GET /quantbt/runs/${runId}/evidence (readiness ${hubBody.readiness}, revision ${hubBody.revision}, ${hubBody.metrics.length} metrics) and GET /research/runs/${runId}/progress (effective status ${progressBody.current?.effective_status})`);
 
   const answer = JSON.parse(await runConsumer(JSON.stringify({ hub: hubBody, progress: progressBody }))) as {
-    hub: { name: string; parsed: boolean; issue?: string; readiness?: string; cells?: { metric_id: string; value_decimal: string | null; state: string }[]; oos?: unknown }[];
+    hub: { name: string; parsed: boolean; code?: string; path?: string; readiness?: string; cells?: { metric_id: string; value_decimal: string | null; state: string }[]; oos?: unknown;
+      drift?: string[]; leaked?: boolean }[];
     progress: { real: { status: string | null; terminal: boolean }; unknown: { status: string | null; terminal: boolean } };
     metric0: { key: string; value: string | null; state: string } | null;
   };
-  const [real, additive, unknownState, unknownReadiness] = answer.hub;
-  expect(real!.parsed, real!.issue).toBe(true);
+  const [real, additive, unknownState, unknownReadiness, breaking, otherRun] = answer.hub;
+  expect(real!.parsed, real!.code).toBe(true);
+  expect(real!.drift).toEqual([]);
   assertions.push(`consumer on the real hub (control-api dist, in the container): validated; ${real!.cells!.length} C06 cells; first ${answer.metric0?.key} = ${answer.metric0?.value} (${answer.metric0?.state})`);
 
-  /* Additive fields. */
-  if (additive!.parsed) {
-    expect(additive!.cells).toEqual(real!.cells);
-    expect(additive!.oos).toEqual(real!.oos);
-    assertions.push("copy with additive fields (root, inside metric 1, inside its availability; edited in the test): validated; the C06 cells and the OOS block equal the real body's (the new fields are not read)");
-  } else {
-    assertions.push(`copy with additive fields: refused by the validation (${additive!.issue}); the reader answers READ_UNAVAILABLE, nothing misread`);
-  }
+  /* Additive fields: read, same projection, drift reported, nothing leaked (A3-C, C4). */
+  expect(additive!.parsed, `${additive!.code} ${additive!.path}`).toBe(true);
+  expect(additive!.cells).toEqual(real!.cells);
+  expect(additive!.oos).toEqual(real!.oos);
+  expect([...additive!.drift!].sort()).toEqual(["UNKNOWN_FIELD $.future_root_field", "UNKNOWN_FIELD $.metrics[0].availability.future_note",
+    "UNKNOWN_FIELD $.metrics[0].future_metric_field"]);
+  expect(additive!.leaked).toBe(false);
+  assertions.push(`copy with additive fields (root, inside metric 1, inside its availability; edited in the test): read; the C06 cells and the OOS block equal the real body's; drift ${additive!.drift!.join(", ")}; the new keys are not in the read data`);
 
-  /* An unknown metric state. */
-  if (unknownState!.parsed) {
-    const cell = unknownState!.cells![0]!;
-    expect(cell.state).toBe("PUBLISHED_IN_A_LATER_RELEASE");
-    expect(cell.value_decimal).toBe(real!.cells![0]!.value_decimal);
-    expect(unknownState!.cells!.slice(1)).toEqual(real!.cells!.slice(1));
-    assertions.push(`copy with metric 1's availability state PUBLISHED_IN_A_LATER_RELEASE: validated; the C06 cell carries the state verbatim with the value untouched (${cell.value_decimal}); the other cells are the real body's`);
-  } else {
-    assertions.push(`copy with metric 1's availability state PUBLISHED_IN_A_LATER_RELEASE: refused by the validation (${unknownState!.issue}); the reader answers READ_UNAVAILABLE, never AVAILABLE`);
-  }
+  /* An unknown metric state (required field): refused typed. */
+  expect(unknownState).toMatchObject({ parsed: false, code: "PRODUCER_UNKNOWN_CRITICAL_STATE", path: "$.metrics[0].availability.state" });
+  assertions.push(`copy with metric 1's availability state PUBLISHED_IN_A_LATER_RELEASE: refused ${unknownState!.code} at ${unknownState!.path}; never AVAILABLE`);
 
-  /* An unknown hub readiness. */
-  if (unknownReadiness!.parsed) {
-    expect(unknownReadiness!.readiness).toBe("READY_IN_A_LATER_RELEASE");
-    assertions.push("copy with hub readiness READY_IN_A_LATER_RELEASE: validated and carried verbatim, not COMPLETE");
-  } else {
-    assertions.push(`copy with hub readiness READY_IN_A_LATER_RELEASE: refused by the validation (${unknownReadiness!.issue}); never read as COMPLETE`);
-  }
+  /* An unknown hub readiness: refused typed. */
+  expect(unknownReadiness).toMatchObject({ parsed: false, code: "PRODUCER_UNKNOWN_CRITICAL_STATE", path: "$.readiness" });
+  assertions.push(`copy with hub readiness READY_IN_A_LATER_RELEASE: refused ${unknownReadiness!.code} at ${unknownReadiness!.path}; never COMPLETE`);
+
+  /* A breaking version and another run: refused typed. */
+  expect(breaking).toMatchObject({ parsed: false, code: "PRODUCER_BREAKING_VERSION", path: "$.schema_version" });
+  expect(otherRun).toMatchObject({ parsed: false, code: "PRODUCER_PROVENANCE_MISMATCH", path: "$.run_id" });
+  assertions.push(`copy with schema_version research.evidence-hub.v2: refused ${breaking!.code}; the real body read for another run id: refused ${otherRun!.code}`);
 
   /* An unknown run status for pacing. */
   expect(answer.progress.real).toEqual({ status: progressBody.current?.effective_status, terminal: true });
@@ -150,7 +150,7 @@ test("QE-P15-additive: additive producer fields leave the consumer's projection 
     assertions, network: network.entries, canonical_run_refs: [runId],
     persistence_assertion_refs: ["the consumer's answer computed in the cell's control-api container on the real bodies"],
     expected_source_refs: [`GET /quantbt/runs/${runId}/evidence`, `GET /research/runs/${runId}/progress`],
-    limitation: "the producer delta is an edited copy of a real body inside the test (the producer is not changed); the reader's refusal path is its typed READ_UNAVAILABLE (unit-tested)",
+    limitation: "the producer delta is an edited copy of a real body inside the test (the producer is not changed); the tool's READ_UNAVAILABLE message naming the refusal is unit-tested (ai-native-a3c-producer-compat.spec.ts)",
   });
   await context.close();
 });

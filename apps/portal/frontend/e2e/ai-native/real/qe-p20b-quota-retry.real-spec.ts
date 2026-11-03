@@ -155,11 +155,12 @@ test("QE-P20B-quota-retry: with the preflight quota full, Approve & run reaches 
       await expect.soft(page.locator("[data-next-line]").first()).toContainText("Next: retry after TTL → 04 Verify", { timeout: 30_000 });
     };
     await quotaView();
-    await expect.soft(page.locator("[data-result='details.gate']"), "a refused preflight wrote no attempt row, so 04 draws no details.gate cell (F41)").toHaveCount(0);
+    /* A3-D F41: the refusal is now a stored receipt, so 04 reads details.gate from it (before A3-D this cell was absent); QE-A3D-preflight-refusal proves the receipt itself. */
+    await expect.soft(page.locator("[data-result='details.gate'] .v"), "04 reads the gate from the preflight refusal receipt (A3-D F41)").toHaveText("preflight_manifest_quota", { timeout: 30_000 });
     const retry = page.getByRole("button", { name: "Retry dispatch" });
     await expect.soft(retry).toBeDisabled({ timeout: 30_000 });
     await expect.soft(page.locator("main")).toContainText(RETRY_NOT_YET, { timeout: 30_000 });
-    assertions.push(`quota view on 04: chip "quota limited", stage chips "preflight refused" and "run blocked", result cells preflight RESEARCH_PREFLIGHT_UNAVAILABLE, retry_after_seconds ${wait} = GET command, run_id UNBOUND, no details.gate cell (a refused preflight writes no attempt row), next line "Next: retry after TTL → 04 Verify"; Retry dispatch disabled with "${RETRY_NOT_YET}"`);
+    assertions.push(`quota view on 04: chip "quota limited", stage chips "preflight refused" and "run blocked", result cells preflight RESEARCH_PREFLIGHT_UNAVAILABLE, retry_after_seconds ${wait} = GET command, run_id UNBOUND, details.gate preflight_manifest_quota from the refusal receipt (A3-D F41), next line "Next: retry after TTL → 04 Verify"; Retry dispatch disabled with "${RETRY_NOT_YET}"`);
 
     await page.reload();
     await quotaView();

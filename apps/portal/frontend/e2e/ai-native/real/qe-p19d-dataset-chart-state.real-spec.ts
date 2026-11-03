@@ -1,6 +1,7 @@
 /**
- * A DATASET binding has no bars to read, so 05 and 06 say that instead of `reading bars…` for ever (S12-P19).
- * Lane BROWSER_DOMAIN_REAL; no bar is read or faked.
+ * A DATASET binding never reads as `reading bars…` for ever (S12-P19). Since A3 U-R5 its closed bars are read, so 02, 05 and 06 draw them;
+ * the metadata-only body is left only to a binding resolved before bars were readable (unit-tested, `a3DatasetBars.test.tsx`).
+ * Lane BROWSER_DOMAIN_REAL; no bar is faked.
  */
 import { expect, test, type BrowserContext } from "@playwright/test";
 
@@ -17,7 +18,7 @@ async function getJson<T = any>(context: BrowserContext, path: string): Promise<
   return (await response.json()) as T;
 }
 
-test("QE-P19D-dataset-chart-state: a DATASET binding reads as metadata only on 05 and 06, never as a read in flight", async ({ browser }) => {
+test("QE-P19D-dataset-chart-state: a DATASET binding is drawn from its bars on 02, 05 and 06, never as a read in flight", async ({ browser }) => {
   const context = await signedIn(browser, "cell-admin");
   const page = await context.newPage();
   const network = observe(page);
@@ -38,11 +39,12 @@ test("QE-P19D-dataset-chart-state: a DATASET binding reads as metadata only on 0
   const resolved = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === `${API}/market-context/resolve`);
   await resolver.getByRole("button", { name: "Resolve" }).click();
   expect((await resolved).status()).toBeLessThan(300);
-  await expect(page.locator("[data-dataset-binding]")).toContainText("dataset metadata only", { timeout: 60_000 });
+  await expect(page.locator("[data-market-pane]")).toBeVisible({ timeout: 60_000 });
 
   await page.goto(`${ROOT}/read-results/${sessionId}`);
   const status = page.locator("[data-chart-status]");
-  await expect(status).toContainText("dataset metadata only · bars are not read here", { timeout: 60_000 });
+  await expect(page.locator("[data-read-chart]")).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator("[data-chart-bound]")).toContainText("· dataset");
   await expect(status).not.toContainText("reading bars");
   assertions.push(`05 chart status "${((await status.textContent()) ?? "").trim()}"`);
 
@@ -52,11 +54,11 @@ test("QE-P19D-dataset-chart-state: a DATASET binding reads as metadata only on 0
   expect(made.status(), await made.text()).toBeLessThan(300);
   await page.goto(`${ROOT}/next/${sessionId}`);
   await expect(page.locator("[data-screen='06 Next Version']")).toBeVisible({ timeout: 60_000 });
-  await expect(page.locator("[data-dataset-binding]")).toContainText("dataset metadata only", { timeout: 60_000 });
+  await expect(page.locator("[data-next-chart]")).toBeVisible({ timeout: 60_000 });
   await expect(page.locator(".an-chart-empty", { hasText: "reading bars" })).toHaveCount(0);
-  assertions.push(`06 chart body "${((await page.locator("[data-dataset-binding]").textContent()) ?? "").trim()}"`);
+  assertions.push("06 chart drawn from the DATASET bars, no read left in flight");
   await page.reload();
-  await expect(page.locator("[data-dataset-binding]")).toContainText("dataset metadata only", { timeout: 60_000 });
+  await expect(page.locator("[data-next-chart]")).toBeVisible({ timeout: 60_000 });
 
   writeReceipt({ test_id: "QE-P19D-dataset-chart-state", mapped_requirement_ids: [], lane: "BROWSER_DOMAIN_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
     actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries, canonical_run_refs: [],

@@ -1,11 +1,11 @@
 /**
  * S11-K2 (wave 5 audit fixes) · gateway, question cards, review conformance.
  *
- * - A 7.3c (BR-21): `research.read_report` can make its upstream read run a
- *   local WFO report repair (a write), so with the REAL reader bound it is
- *   not offered and every call is refused typed `REPORT_READ_HAS_SIDE_EFFECT`
- *   at the real gateway and again in the executor; the RAG coverage shows the
- *   operation as a typed state, not as a tool.
+ * - A 7.3c (BR-21), as changed by A3 U-R2: the REAL reader now reads the
+ *   side-effect-free `readStored`, so `research.read_report` is offered and
+ *   answered on REAL readers too (the refusal `REPORT_READ_HAS_SIDE_EFFECT`
+ *   is no longer reached); plans compiled before U-R2 without the tool still
+ *   materialize; the RAG coverage lists it as a tool again.
  * - A 5.5: a question card left AWAITING_USER for AI_NATIVE_INTERACTION_TTL_MS
  *   expires (typed EXPIRED + reason), its task stops, nothing is granted; the
  *   turn worker's existing tick sweeps and a late reply is a typed 409.
@@ -17,7 +17,7 @@ import { buildManifest } from "../src/ai-native/context/manifest";
 import { fieldRetrieval, inProcessOperations, RAG_GROUP_COVERAGE, RAG_OPERATION_STATES } from "../src/ai-native/context/rag-coverage";
 import { AI_NATIVE_REPORT_READER, FixtureReportReader, ResearchReportReader } from "../src/ai-native/context/readers/reports";
 import { AI_NATIVE_TOOL_CATALOG, anx01ToolCandidates, toolsForConfig, toolsForMode, toolsForTask } from "../src/ai-native/gateway/policy";
-import { AiNativeToolExecutor, ToolRefusal, type ToolExecutionContext } from "../src/ai-native/gateway/tools";
+import { AiNativeToolExecutor, type ToolExecutionContext } from "../src/ai-native/gateway/tools";
 import { conformanceHarness } from "../src/ai-native/provider/conformance/harness";
 import { ProviderTestAdapter, type ScriptItem } from "../src/ai-native/provider/conformance/test-adapter";
 import { AiNativeInteractionExpiry, interactionTtlMs } from "../src/ai-native/gateway/interaction-expiry";
@@ -65,53 +65,56 @@ async function reportCallThroughGateway(config: Record<string, string>) {
   return { completed, adapter, attempt: view.attempts[sent.attempt.attempt_id] };
 }
 
-describe("S11-K2 · A 7.3c research.read_report has an upstream side effect (BR-21)", () => {
-  it("the real gateway refuses the call DENIED REPORT_READ_HAS_SIDE_EFFECT with the REAL reader bound; the model gets the refusal and continues", async () => {
+describe("S11-K2 · A 7.3c research.read_report, after A3 U-R2 (readStored, BR-21 closed)", () => {
+  it("the real gateway lets the call through with the REAL reader bound (no REPORT_READ_HAS_SIDE_EFFECT); FIXTURE as before", async () => {
     const real = await reportCallThroughGateway({ FEATURE_AI_NATIVE_FIXTURE_EVIDENCE: "false" });
-    expect(real.completed[0]).toMatchObject({ outcome: "DENIED", failure_code: "REPORT_READ_HAS_SIDE_EFFECT" });
-    expect(real.adapter.submittedTools[0]?.[0]?.outcome).toBe("DENIED");
+    expect(real.completed[0]?.failure_code).not.toBe("REPORT_READ_HAS_SIDE_EFFECT");
+    expect(real.completed[0]?.outcome).not.toBe("DENIED");
     expect(real.attempt?.status).toBe("COMPLETED");
-    // FIXTURE readers (no side effect): the gateway lets the call through to the executor (no reader bound in this lane → its own typed failure).
     const fixture = await reportCallThroughGateway({ FEATURE_AI_NATIVE_FIXTURE_EVIDENCE: "true" });
     expect(fixture.completed[0]?.failure_code).not.toBe("REPORT_READ_HAS_SIDE_EFFECT");
   });
 
-  it("the executor refuses a REAL report reader without calling it; the FIXTURE reader still pages", async () => {
+  it("the executor calls the REAL reader's readStored only (never read); the FIXTURE reader still pages", async () => {
     const read = vi.fn(async () => ({ never: true }));
-    const real = new ResearchReportReader({ read } as never, { isMember: async () => true } as never);
-    const refused = await executorWith(real).execute("research.read_report", { run_id: RUN }, toolContext()).then(() => null, (error: unknown) => error);
-    expect(refused).toBeInstanceOf(ToolRefusal);
-    expect(refused).toMatchObject({ outcome: "DENIED", failureCode: "REPORT_READ_HAS_SIDE_EFFECT" });
+    const readStored = vi.fn(async () => ({ state: "NOT_STORED", run_id: RUN, run_state: "RUNNING", reason_code: "RUN_NOT_TERMINAL",
+      build_action: { kind: "AWAIT_RUN_TERMINAL", operation_id: "researchProgressGetV1", may_materialize: false } }));
+    const real = new ResearchReportReader({ read, readStored } as never, { isMember: async () => true } as never);
+    const page = await executorWith(real).execute("research.read_report", { run_id: RUN }, toolContext());
     expect(read).not.toHaveBeenCalled();
-    const page = await executorWith(new FixtureReportReader()).execute("research.read_report", { run_id: RUN }, toolContext());
-    expect(page.content.length).toBeGreaterThan(0);
+    expect(readStored).toHaveBeenCalledTimes(1);
+    expect(page.content).toContain("RUN_NOT_TERMINAL");
+    expect(page.content).toContain("researchProgressGetV1");
+    const fixturePage = await executorWith(new FixtureReportReader()).execute("research.read_report", { run_id: RUN }, toolContext());
+    expect(fixturePage.content.length).toBeGreaterThan(0);
   });
 
-  it("offered catalogs drop it when the deployment binds the REAL reader; an unnamed flag keeps the pinned lists; the materializer knows the new list", () => {
+  it("offered catalogs keep it with the REAL reader; the materializer still knows the lists compiled before U-R2 (no research.read_report)", () => {
     const names = (tools: Array<{ name: string }>) => tools.map((entry) => entry.name);
-    expect(names(toolsForConfig("ASK", { FEATURE_AI_NATIVE_FIXTURE_EVIDENCE: "false" }))).not.toContain("research.read_report");
+    expect(names(toolsForConfig("ASK", { FEATURE_AI_NATIVE_FIXTURE_EVIDENCE: "false" }))).toContain("research.read_report");
     expect(names(toolsForConfig("ASK", { FEATURE_AI_NATIVE_FIXTURE_EVIDENCE: "true" }))).toContain("research.read_report");
     expect(names(toolsForConfig("ASK", {}))).toEqual(names(toolsForMode("ASK")));
-    expect(names(toolsForTask("CHAT", "ASK", { ...ALL_ON, FEATURE_AI_NATIVE_FIXTURE_EVIDENCE: "false" } as never))).not.toContain("research.read_report");
-    expect(names(toolsForTask("ANALYSIS", "ASK", { ...ALL_ON, FEATURE_AI_NATIVE_FIXTURE_EVIDENCE: "true" } as never))).toContain("research.read_report");
-    // The catalog keeps the definition so a call is refused typed (never TOOL_NOT_IN_CATALOG).
+    expect(names(toolsForTask("CHAT", "ASK", { ...ALL_ON, FEATURE_AI_NATIVE_FIXTURE_EVIDENCE: "false" } as never))).toContain("research.read_report");
     expect(AI_NATIVE_TOOL_CATALOG.some((entry) => entry.name === "research.read_report")).toBe(true);
     const production = { FEATURE_AI_NATIVE_ANALYSIS: "false", FEATURE_AI_NATIVE_FIXTURE_EVIDENCE: "false" };
+    const withoutReport = (list: string[]) => list.filter((name) => name !== "research.read_report").join(",");
     for (const kind of ["CHAT", "REVIEW"] as const) {
       const candidates = anx01ToolCandidates("BUILD", kind).map(names).map((list) => list.join(","));
       expect(candidates).toContain(names(toolsForConfig("BUILD", production)).join(","));
       expect(candidates).toContain(names(toolsForConfig("BUILD", production, kind)).join(","));
+      // A plan stored by a REAL-reader deployment before A3 U-R2 offered the same list without research.read_report.
+      expect(candidates).toContain(withoutReport(names(toolsForConfig("BUILD", production))));
+      expect(candidates).toContain(withoutReport(names(toolsForConfig("BUILD", production, kind))));
     }
   });
 
-  it("RAG coverage: the report detail operation is a typed PROTECTED_PRODUCER state (BR-21), not a tool of the reports group", () => {
-    expect(RAG_OPERATION_STATES.researchReportDetailGetV1).toMatchObject({ state: "PROTECTED_PRODUCER" });
-    expect(RAG_OPERATION_STATES.researchReportDetailGetV1?.basis).toContain("BR-21");
+  it("RAG coverage: the report detail operation is read by research.read_report again (no PROTECTED_PRODUCER state)", () => {
+    expect(RAG_OPERATION_STATES.researchReportDetailGetV1).toBeUndefined();
     const reports = RAG_GROUP_COVERAGE.find((row) => row.group === "reports_artifacts_metadata")!;
-    expect(reports.tools).not.toContain("research.read_report");
+    expect(reports.tools).toContain("research.read_report");
     const read = inProcessOperations(new Set(AI_NATIVE_TOOL_CATALOG.map((entry) => entry.name)));
-    expect(read.has("researchReportDetailGetV1")).toBe(false);
-    expect(fieldRetrieval({ field_id: "reports.frozen_core", consumer_state: "PUBLISHED", reader_operation: "researchReportDetailGetV1" }, read)).toBe("PROTECTED_PRODUCER");
+    expect(read.has("researchReportDetailGetV1")).toBe(true);
+    expect(fieldRetrieval({ field_id: "reports.frozen_core", consumer_state: "PUBLISHED", reader_operation: "researchReportDetailGetV1" }, read)).not.toBe("PROTECTED_PRODUCER");
   });
 });
 

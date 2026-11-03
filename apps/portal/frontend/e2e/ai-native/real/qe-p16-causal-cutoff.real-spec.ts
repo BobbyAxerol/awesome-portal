@@ -39,7 +39,7 @@ const CELL_SH = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", 
 
 test.setTimeout(20 * 60_000);
 
-type ToolEvent = { type: string; task_id: string | null; payload: { name?: string; outcome?: string; failure_code?: string | null; card?: unknown } };
+type ToolEvent = { type: string; task_id: string | null; payload: { name?: string; outcome?: string; failure_code?: string | null; card?: unknown; summary?: string } };
 type Plan = {
   task_kind: string;
   evaluation_scope?: { mode: string; causal: boolean; cutoff_utc_ms?: number };
@@ -170,6 +170,8 @@ test("QE-P16-causal-cutoff: a causal task under a bound cutoff is refused the fu
     ["market.read_bars", "SUCCEEDED", null], ["market.read_bars", "DENIED", REFUSED], ["profiles.read", "DENIED", REFUSED]]);
   expect(calls[1]!.card, "a refused read draws no card").toBeUndefined();
   expect(calls[2]!.card, "a refused read draws no card").toBeUndefined();
+  // A3 U-R5: the read inside the cutoff returned real DATASET bars, not an empty typed page.
+  expect(calls[0]!.summary ?? "").toMatch(/^Read [1-9][0-9]* bars of mkt_/);
   const causalPlan = await planOf(causal);
   expect(causalPlan.plan.task_kind).toBe("AUTHORING");
   expect(causalPlan.plan.evaluation_scope).toMatchObject({ mode: "CAUSAL", causal: true, cutoff_utc_ms: CUTOFF });
@@ -243,7 +245,7 @@ test("QE-P16-causal-cutoff: a causal task under a bound cutoff is refused the fu
     assertions, network: network.entries, canonical_run_refs: [runId],
     persistence_assertion_refs: ["ai_native.turn_attempts.context_plan of each task (cell psql, read-only)", "GET /sessions/{id}/activity", "GET /sessions/{id}/compactions", "GET /sessions/{id}/exposures", "GET /sessions/{id}/evaluation-scope", "02 and 01 after a fresh load"],
     expected_source_refs: ["POST /market-context/resolve (the binding's cutoff_utc_ms)", "the brief marker this test wrote"],
-    limitation: "the DATASET binding reads no bars (R5), so the reads inside the cutoff and past it after the switch return an empty typed page: the refusal is what is proven, not a bar value; a preview past the cutoff needs a readable binding and is unit-tested; evidence and readout reads carry no data time and stay live by decision (DX-311), so a causal task can still read a run's evidence; the turns the compiler retains are the person's own words and carry no data time, so they are not time-checked; V1 has no file or screenshot attachment",
+    limitation: "A3 U-R5: the read inside the cutoff returns real DATASET bars (its summary names the count); bar values themselves are compared in QE-A3A-cutoff-values; a preview past the cutoff needs a readable binding and is unit-tested; evidence and readout reads carry no data time and stay live by decision (DX-311), so a causal task can still read a run's evidence; the turns the compiler retains are the person's own words and carry no data time, so they are not time-checked; V1 has no file or screenshot attachment",
   });
   await context.close();
 });

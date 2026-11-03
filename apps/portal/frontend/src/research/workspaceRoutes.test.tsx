@@ -27,6 +27,12 @@ const RUN = w3b.progress.run_id as string;
 const WS = "ws_scope_a", OTHER = "ws_scope_b";
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const calls: { url: URL; init?: RequestInit }[] = [];
+/* A3-G (B4): whether AI Native serves is a server-wide fact, not a read of a workspace; it is the one call that carries no scope (and no other parameter). */
+const AVAILABILITY = "/api/v1/quantbt/ai-native/availability";
+const scopedCalls = () => {
+  for (const call of calls.filter((item) => item.url.pathname === AVAILABILITY)) expect([...call.url.searchParams.keys()]).toEqual([]);
+  return calls.filter((item) => item.url.pathname !== AVAILABILITY);
+};
 function response(path: string) {
   if (path.endsWith("/runs")) return libraryPage([libraryRow("COMPLETED", { runId: RUN })]);
   if (path.endsWith("/progress")) return w3b.progress;
@@ -80,7 +86,7 @@ describe("explicit Research workspace reaches route, lazy readers and named navi
     await waitFor(() => expect(calls.some(call => call.url.pathname.endsWith(expected))).toBe(true), { timeout: 5000 });
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 40)); });
     expect(calls.length).toBeGreaterThan(1);
-    for (const call of calls) expect(call.url.searchParams.get("workspace_id"), call.url.pathname).toBe(WS);
+    for (const call of scopedCalls()) expect(call.url.searchParams.get("workspace_id"), call.url.pathname).toBe(WS);
     for (const link of document.querySelectorAll<HTMLAnchorElement>("a[href^='/research/quantbt']")) expect(new URL(link.href).searchParams.get("workspace_id")).toBe(WS);
   });
   it("workspace change aborts prior Evidence request and cannot publish its late response", async () => {
@@ -111,7 +117,7 @@ describe("explicit Research workspace reaches route, lazy readers and named navi
     expect(document.querySelector("[data-address]")?.textContent).toContain("q=alpha");
     fireEvent.click(screen.getByText("Clear"));
     await waitFor(() => expect(document.querySelector("[data-address]")?.textContent).toBe(`?workspace_id=${WS}`));
-    for (const call of calls) expect(call.url.searchParams.get("workspace_id")).toBe(WS);
+    for (const call of scopedCalls()) expect(call.url.searchParams.get("workspace_id")).toBe(WS);
     for (const link of document.querySelectorAll<HTMLAnchorElement>("a[href^='/research/quantbt']")) expect(new URL(link.href).searchParams.get("workspace_id")).toBe(WS);
   });
   it("New Run foundation, registry, catalog, clone and start-over share one workspace", async () => {
@@ -131,7 +137,7 @@ describe("explicit Research workspace reaches route, lazy readers and named navi
     });
     render(<MemoryRouter initialEntries={[`/research/quantbt/runs?workspace_id=${WS}`]}><RunLibraryRoute /></MemoryRouter>);
     await waitFor(() => expect(calls.some(call => call.url.pathname.endsWith("/publication"))).toBe(true));
-    for (const call of calls) expect(call.url.searchParams.get("workspace_id"), call.url.pathname).toBe(WS);
+    for (const call of scopedCalls()) expect(call.url.searchParams.get("workspace_id"), call.url.pathname).toBe(WS);
   });
   it("S02 bound version publication lookup carries the producer workspace", async () => {
     const entry = fx("research-alpha-import.registry.valid.json").entries[0];

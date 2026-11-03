@@ -858,7 +858,7 @@ describe("P10-T07 — the create request carries only what the contract declares
 
 describe("P10-T08 — typed refusals keep the declaration on screen", () => {
   it("maps every code the contract declares", () => {
-    expect(RUN_CREATE_PROBLEM_CODES).toHaveLength(13);
+    expect(RUN_CREATE_PROBLEM_CODES).toHaveLength(14); // A3 U-R1 (BR-67): + RESEARCH_RUN_INTENT_CONFLICT
     for (const code of RUN_CREATE_PROBLEM_CODES) {
       const refusal = toRunCreateRefusal(new PortalApiError("server sentence", 400, code, "r"));
       expect(refusal.code).toBe(code);

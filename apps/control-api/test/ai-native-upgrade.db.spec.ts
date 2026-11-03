@@ -87,7 +87,9 @@ const MIGRATION_NAMES = MIGRATION_FILES.map((name) => name.replace(/\.sql$/, "")
 // S10-B2: S10 appends 157…159 (B1 / B2 / C1); the AI Native files stay the last ones, in order, whichever of them exist.
 // S11: appends 159…16x (B1 159, B3 160, B4 161, B5 162; S11-C1 163; S11-F1 167; 165 left unused so a database at 166 still accepts it); the regex takes the 16x files too.
 // S11-K3: 170 (tighter guards) is the first 17x file; the regex takes 17x too. S12-P2B: 180 (user preferences) is the first 18x file; S12-P12: 181 (storage_ref CHECK).
-const AI_NATIVE_NAMES = MIGRATION_NAMES.filter((name) => /^1723680000(14[5-9]|15[0-9]|16[0-9]|17[0-9]|18[0-9])_ai-native-/.test(name));
+// A3 closeout: 19x files, in number order: A3-D 193 (preflight refusal receipts, F41), A3-E 195 (authority binding) and 196 (analysis
+// budget ref), A3-G 198 (the Journey v6 pin of the AI Native Loop cards); the regex takes 19x too.
+const AI_NATIVE_NAMES = MIGRATION_NAMES.filter((name) => /^1723680000(14[5-9]|15[0-9]|16[0-9]|17[0-9]|18[0-9]|19[0-9])_ai-native-/.test(name));
 const UPTO_154 = MIGRATION_NAMES.findIndex((name) => name.startsWith("1723680000154_")) + 1;
 /**
  * Objects the migrations after 154 add (absent at 154, present after). A new
@@ -121,15 +123,19 @@ const S12_P2A_FUNCTIONS = ["task_steer_note_delivery_guard", "batch_runner_lease
 /** S12-P2B: 180 (the actor's own user preference revisions, A2 §13.7). */
 const S12_P2B_TABLES = ["user_preference_revisions"] as const;
 const S12_P2B_FUNCTIONS = ["user_preference_target_guard"] as const;
+/** A3-D: 193 (the native preflight refusal receipts, F41). */
+const A3D_TABLES = ["preflight_refusals"] as const;
+const A3D_FUNCTIONS = ["preflight_refusals_target_guard"] as const;
 const NEW_TABLES: readonly string[] = [...S8_TABLES, ...S10_TABLES, ...S11_B3_TABLES, ...S11_B4_TABLES, ...S11_B5_TABLES, ...S11_C2_TABLES,
-  ...S11_F1_TABLES, ...S12_P2A_TABLES, ...S12_P2B_TABLES]; // S11-B3, S11-B4, S11-B5, S11-C2, S11-F1, S12-P2A, S12-P2B
+  ...S11_F1_TABLES, ...S12_P2A_TABLES, ...S12_P2B_TABLES, ...A3D_TABLES]; // S11-B3, S11-B4, S11-B5, S11-C2, S11-F1, S12-P2A, S12-P2B, A3-D
 /** S11-K3: 170 (C-L11, tighter target guards on branches / evaluation_scopes / provider_cache_invalidations; new triggers on 161 / 164 tables only). */
 const S11_K3_FUNCTIONS = ["branch_scope_tight_guard", "provider_invalidation_target_guard"] as const;
 const NEW_FUNCTIONS: readonly string[] = [...S8_FUNCTIONS, ...S10_FUNCTIONS, ...S11_B3_FUNCTIONS, ...S11_B4_FUNCTIONS, ...S11_B5_FUNCTIONS,
-  ...S11_C1_FUNCTIONS, ...S11_F1_FUNCTIONS, ...S11_K3_FUNCTIONS, ...S12_P2A_FUNCTIONS, ...S12_P2B_FUNCTIONS]; // S11-B3, S11-B4, S11-B5, S11-C1, S11-F1, S11-K3, S12-P2A, S12-P2B
+  ...S11_C1_FUNCTIONS, ...S11_F1_FUNCTIONS, ...S11_K3_FUNCTIONS, ...S12_P2A_FUNCTIONS, ...S12_P2B_FUNCTIONS, ...A3D_FUNCTIONS]; // S11-B3, S11-B4, S11-B5, S11-C1, S11-F1, S11-K3, S12-P2A, S12-P2B
 /** 158 on an existing table: the nullable `exposure_events.facts`, its named CHECK and the PROMPT-once unique index. */
 const NEW_COLUMNS: Readonly<Record<string, readonly string[]>> = { exposure_events: ["facts"], /* S11-B1 (159) */ draft_revisions: ["contract_summary"],
-  /* S11-B3 (160, F14-01) */ artifact_manifests: ["rows_dropped"], /* S11-K2 (169), S12-P2A (171) */ interactions: ["expired_at", "expiry_reason", "cancelled_at", "cancelled_by"] };
+  /* S11-B3 (160, F14-01) */ artifact_manifests: ["rows_dropped"], /* S11-K2 (169), S12-P2A (171) */ interactions: ["expired_at", "expiry_reason", "cancelled_at", "cancelled_by"],
+  /* A3-E (195) */ turn_attempts: ["authority_binding"], /* A3-E (196) */ analyses: ["budget_ref", "budget_basis"] };
 const NEW_ON_EXISTING = ["constraint ai_native.exposure_events exposure_events_facts_shape_check ", "index ai_native_exposure_events_prompt_once_idx ",
   // S11-B1 (159): the named CHECK of `draft_revisions.contract_summary` and the purpose-named replacement of the 149 origin_kind column CHECK.
   "constraint ai_native.draft_revisions draft_revisions_contract_summary_shape_check ", "constraint ai_native.drafts drafts_origin_kind_shape_check ",
@@ -144,7 +150,11 @@ const NEW_ON_EXISTING = ["constraint ai_native.exposure_events exposure_events_f
   "constraint ai_native.interactions interactions_cancel_shape_check ", "constraint ai_native.interactions interactions_cancelled_by_check ",
   "constraint ai_native.checkpoints checkpoints_kind_v2_check ",
   /* S12-P12 (181): the storage_ref CHECK without a repetition bound past PostgreSQL's 255 (DX-359). */
-  "constraint ai_native.artifact_manifests artifact_manifests_storage_ref_shape_check "] as const;
+  "constraint ai_native.artifact_manifests artifact_manifests_storage_ref_shape_check ",
+  /* A3-E (195): the attempt binding's shape CHECK; (196) the analysis budget ref / basis CHECKs (both nullable columns). */
+  "constraint ai_native.turn_attempts turn_attempts_authority_binding_shape_check ",
+  "constraint ai_native.analyses analyses_budget_ref_shape_check ", "constraint ai_native.analyses analyses_budget_basis_shape_check ",
+  "constraint ai_native.analyses analyses_budget_pinned_together_check "] as const;
 /* S11-B1 (159, DX-S11-B1-3): the one 145…154 object replaced, not dropped in effect: the 149 inline CHECK `drafts_origin_kind_check` gives way to
    `drafts_origin_kind_shape_check`, which admits every value it admitted plus ANALYSIS (BR-115). */
 const REPLACED_ON_EXISTING = ["constraint ai_native.drafts drafts_origin_kind_check ",
@@ -168,7 +178,10 @@ const NEW_NAMED_CONSTRAINTS = ["egress_consents_classes_shape_check", "exposure_
   /* S11-K2 (169; status v2 → v3 in 171) */ "interactions_status_v3_check", "interactions_expiry_shape_check",
   /* S12-P2A (171) */ "interactions_cancel_shape_check", "checkpoints_kind_v2_check", "task_steer_notes_delivery_shape_check",
   "batch_runner_instances_heartbeat_order_check", "batch_runner_leases_step_shape_check",
-  /* S12-P12 (181) */ "artifact_manifests_storage_ref_shape_check"] as const;
+  /* S12-P12 (181) */ "artifact_manifests_storage_ref_shape_check", /* A3-D (193) */ "preflight_refusals_native_shape_check",
+  /* A3-E (195, 196) */ "turn_attempts_authority_binding_shape_check", "batch_continuations_authority_binding_shape_check",
+  "batch_continuations_authority_binding_start_check", "analyses_budget_ref_shape_check", "analyses_budget_basis_shape_check",
+  "analyses_budget_pinned_together_check"] as const;
 const RUN = `rrun_${"9".repeat(32)}`;
 const REV = `p13r1_${"b".repeat(64)}`;
 const ALPHA = "a-upgrade-db";

@@ -51,12 +51,13 @@ import { AuthoringUpstreamRefused, declaredRuntime } from "../src/ai-native/auth
 import { AiNativeAuthoringRepository } from "../src/ai-native/authoring/authoring.repository";
 import { AiNativeAuthoringMemoryStore } from "../src/ai-native/authoring/authoring.store";
 import { AI_NATIVE_AUTHORING_TOOL_SERVICES, previewReceiptOf } from "../src/ai-native/authoring/authoring.tools";
-import { AiNativePreviewJobs } from "../src/ai-native/authoring/preview.jobs";
+import { AiNativePreviewJobs, helperBindingsOf } from "../src/ai-native/authoring/preview.jobs";
 import { AiNativePreviewService } from "../src/ai-native/authoring/preview.service";
 import { AiNativeRegistrationService } from "../src/ai-native/authoring/registration.service";
 import { AiNativeSourcesService } from "../src/ai-native/authoring/sources.service";
 import { AiNativeValidationService, REGISTERED_BYTES_STATEMENT } from "../src/ai-native/authoring/validation.service";
 import { AiNativeClock } from "../src/ai-native/clock";
+import { bindingDigest, DEFAULT_PLOT_BINDING, normalizeBinding } from "../src/ai-native/drafts/drafts.logic";
 import { sha256Digest } from "../src/ai-native/context/canonical";
 import { AiNativeDraftsMemoryStore } from "../src/ai-native/drafts/drafts.memory-store";
 import { AiNativeDraftsService } from "../src/ai-native/drafts/drafts.service";
@@ -802,6 +803,19 @@ describe("S4-B2 · sources, affordances and tools (DX-126, DX-129)", () => {
     for (const row of authoringAffordances(base)) expect(contract.AiNativeActionAffordanceSchema.safeParse(row).success, row.action_id).toBe(true);
   });
 
+  it("A3 (demo A→Z): Register is not offered through another draft's check or over bytes another draft registered", () => {
+    const base = { contextRevision: 3, previewEnabled: false, authoringEnabled: true, mode: "BUILD" as const, marketPinned: true, chartCurrentPreviewId: null,
+      draft: { draft_id: "dft_childaaaaaaaaaaaaaaa", head_revision_id: "dr_aaaaaaaaaaaaaaaaaaaa", head_digest: `sha256:${"a".repeat(64)}`, owned: true, registered_alpha_version_id: null },
+      validation: { axis: "PASS" as const, validation_id: "val_aaaaaaaaaaaaaaaaaaaa", gate_receipt_id: "gr_1", statement: "gates pass", draft_id: "dft_parentaaaaaaaaaaaaaa" } };
+    const register = (input: Parameters<typeof authoringAffordances>[0]) => authoringAffordances(input).find((row) => row.action_id === "alpha.register_draft")!;
+    expect(register(base)).toMatchObject({ enabled: false, reason_code: "AI_NATIVE_REASON_NOT_IN_PHASE", target_ref: null });
+    expect(register(base).reason_detail).toBe("checked on draft dft_parentaaaaaaaaaaaaaa · register it from that draft, or edit this one and check its own bytes");
+    const elsewhere = register({ ...base, draft: { ...base.draft, registered_elsewhere: { alpha_version_id: "av_x_1", draft_id: "dft_parentaaaaaaaaaaaaaa" } } });
+    expect(elsewhere).toMatchObject({ enabled: false, reason_code: "AI_NATIVE_REASON_HEAD_REGISTERED", target_ref: null });
+    expect(elsewhere.reason_detail).toBe("already registered · av_x_1 · from draft dft_parentaaaaaaaaaaaaaa");
+    expect(register({ ...base, validation: { ...base.validation, draft_id: base.draft.draft_id } })).toMatchObject({ enabled: true, target_ref: "val_aaaaaaaaaaaaaaaaaaaa" });
+  });
+
   it("appends two catalog rows: preview.request is Build only and needs DRAFT and MARKET pins; read_validation is a READ", async () => {
     const rows = AI_NATIVE_TOOL_CATALOG.filter((tool) => tool.name === "preview.request" || tool.name === "authoring.read_validation");
     expect(rows.map((tool) => [tool.name, tool.effect_class, tool.modes ?? null])).toEqual([["preview.request", "PREVIEW_CANDIDATE", ["BUILD"]], ["authoring.read_validation", "READ_AUTHORIZED", null]]);
@@ -993,5 +1007,97 @@ describe("S9-F12 · BR-58 upstream 502 keeps its status (no more 503 for a bad g
       expect(responses["502"], path).toEqual({ $ref: "#/components/responses/AiNativeAuthoringError" });
       expect(responses["503"], path).toEqual({ $ref: "#/components/responses/AiNativeAuthoringError" });
     }
+  });
+});
+
+// ------------------------------------------------------------------ A3 U-R6 helper layers
+
+describe("A3 U-R6 (BR-51) · helper layers: binding, job, read model, staleness", () => {
+  const HELPER = { layer_id: "sma_fast", kind: "HELPER", call_site: "Indicators.sma", output_field: "return", pane: 0, unit: "source",
+    timestamp_rule: "BAR_CLOSE", alignment: "SAME_BAR",
+    helper_args: [{ kind: "HISTORY", column: "close", start: null, stop: -1 }, { kind: "PIN", name: "fast", cast: "int" }],
+    presentation: { stroke: "series-2", label: "sma(close[:-1], fast)" } } as const;
+  const bindingWith = (...extra: unknown[]) => ({ schema_version: "ai_native.plot_binding.v1", layers: [...DEFAULT_PLOT_BINDING.layers, ...extra] }) as never;
+
+  it("normalizes a HELPER layer next to the target layer and refuses every other shape typed (never dropped)", () => {
+    const binding = normalizeBinding(bindingWith(HELPER));
+    expect(binding.layers.map((layer) => layer.kind)).toEqual(["TARGET_PREVIEW", "HELPER"]);
+    expect(binding.layers[1]).toMatchObject({ call_site: "Indicators.sma", output_field: "return", unit: "source", helper_args: HELPER.helper_args });
+    for (const bad of [
+      { ...HELPER, helper_args: undefined },
+      { ...HELPER, call_site: "entrypoint" },
+      { ...HELPER, output_field: "signal_notional" },
+      { ...HELPER, unit: "notional" },
+      { ...HELPER, layer_id: `h${"x".repeat(25)}` },
+    ]) {
+      expect(() => normalizeBinding(bindingWith(bad)), JSON.stringify(bad)).toThrow(expect.objectContaining({ code: "BINDING_HELPER_NOT_SUPPORTED", status: 422 }));
+    }
+    expect(() => normalizeBinding({ schema_version: "ai_native.plot_binding.v1", layers: [HELPER] } as never))
+      .toThrow(expect.objectContaining({ code: "BINDING_HELPER_NOT_SUPPORTED" }));
+    // A HELPER kind with the target's call site is not a target layer either.
+    expect(() => normalizeBinding(bindingWith({ ...DEFAULT_PLOT_BINDING.layers[0], layer_id: "x", helper_args: [] }))).toThrow(expect.objectContaining({ code: "BINDING_HELPER_NOT_SUPPORTED" }));
+  });
+
+  it("styling never changes the binding digest; the input slice, the cast or the helper does", () => {
+    const base = bindingDigest(normalizeBinding(bindingWith(HELPER)));
+    expect(bindingDigest(normalizeBinding(bindingWith({ ...HELPER, presentation: { stroke: "series-4", label: "fast sma" } })))).toBe(base);
+    for (const change of [
+      { helper_args: [{ ...HELPER.helper_args[0], stop: null }, HELPER.helper_args[1]] },
+      { helper_args: [HELPER.helper_args[0], { ...HELPER.helper_args[1], cast: null }] },
+      { call_site: "Indicators.ema" },
+      { pane: 1 },
+    ]) expect(bindingDigest(normalizeBinding(bindingWith({ ...HELPER, ...change }))), JSON.stringify(change)).not.toBe(base);
+  });
+
+  it("the job carries the CANDIDATE's helper bindings (job.schema.json + zod); a helper series is read with its layer id; a styling-only save reuses, an argument change runs again", async () => {
+    const h = harness();
+    const marketBinding = await bind(h);
+    const draft = await templateDraft(h);
+    const text = (await h.drafts.revision(actor, draft.draft_id, draft.head.revision_id)).source_text;
+    const { receipt } = await h.drafts.saveRevision(actor, draft.draft_id, { expected_head_revision_id: draft.head.revision_id, source_text: text,
+      plot_binding: bindingWith(HELPER), idempotency_key: key() });
+    const revision = await h.drafts.revision(actor, draft.draft_id, receipt.revision.revision_id);
+    expect(helperBindingsOf(revision.plot_binding)).toEqual([{ layer_id: "sma_fast", symbol: "Indicators.sma", args: HELPER.helper_args }]);
+    const first = await h.previews.create(actor, request(draft.draft_id, revision.revision_id, marketBinding.binding_ref), { origin: "USER", taskId: null });
+    const job = await dispatched(h);
+    const ajv = new Ajv2020({ strict: true, allErrors: true });
+    const validate = ajv.compile(JSON.parse(readFileSync(join(PREVIEW_DIR, "job.schema.json"), "utf8")));
+    expect(validate(job), JSON.stringify(validate.errors)).toBe(true);
+    const parsed = authoringContract.AiNativePreviewJobSchema.parse(job);
+    expect(parsed.targets[0]!.helpers).toEqual([{ layer_id: "sma_fast", symbol: "Indicators.sma", args: HELPER.helper_args }]);
+    // A helper SERIES artifact as the worker writes it (the C1 candidate rows re-keyed; values are the worker's, never the control plane's).
+    const result = succeededFor(job) as unknown as { artifacts: Array<Record<string, unknown>> };
+    const candidateArtifact = result.artifacts.find((artifact) => artifact.artifact_key === "target_candidate")!;
+    const helperArtifact = { ...candidateArtifact, artifact_key: "helper_sma_fast", title: "Helper · Indicators.sma" };
+    const artifactSchema = ajv.compile(JSON.parse(readFileSync(join(PREVIEW_DIR, "result-artifacts.schema.json"), "utf8")));
+    const rows = { artifact_key: "helper_sma_fast", kind: "SERIES", rows: helperArtifact.inline_rows };
+    expect(artifactSchema(rows), JSON.stringify(artifactSchema.errors)).toBe(true);
+    expect(authoringContract.AiNativePreviewArtifactRowsSchema.safeParse(rows).success).toBe(true);
+    expect(artifactSchema({ ...rows, kind: "TABLE" })).toBe(false);
+    await h.ingest.ingest(runningFor(job));
+    await h.ingest.ingest({ ...result, artifacts: [...result.artifacts, helperArtifact] } as unknown as AiNativeAnalysisResultIngest);
+    const done = await h.previews.get(actor, first.preview.preview_id);
+    openApiValidator(DOCUMENT, "AiNativePreview").assert(done);
+    const helper = done.series.find((series) => series.role === "HELPER");
+    expect(helper).toMatchObject({ layer_id: "sma_fast", state: "READY" });
+    expect(helper!.points_page.points.length).toBeGreaterThan(0);
+    expect(done.series.find((series) => series.role === "CANDIDATE")!.layer_id).toBeUndefined();
+    // Styling only: same binding digest, the succeeded preview is reused, nothing runs.
+    const restyled = (await h.drafts.saveRevision(actor, draft.draft_id, { expected_head_revision_id: revision.revision_id, source_text: text,
+      plot_binding: bindingWith({ ...HELPER, presentation: { stroke: "series-4", label: "fast" } }), idempotency_key: key() })).receipt.revision;
+    const jobs = h.transport.jobs.length;
+    const reused = await h.previews.create(actor, request(draft.draft_id, restyled.revision_id, marketBinding.binding_ref), { origin: "USER", taskId: null });
+    await h.outbox.flush();
+    expect(reused.preview.reused_from_preview_id).toBe(first.preview.preview_id);
+    expect(h.transport.jobs.length).toBe(jobs);
+    // Another input slice is another call: no reuse, a new job with the new arguments.
+    const sliced = (await h.drafts.saveRevision(actor, draft.draft_id, { expected_head_revision_id: restyled.revision_id, source_text: text,
+      plot_binding: bindingWith({ ...HELPER, helper_args: [{ ...HELPER.helper_args[0], stop: null }, HELPER.helper_args[1]] }), idempotency_key: key() })).receipt.revision;
+    const rerun = await h.previews.create(actor, request(draft.draft_id, sliced.revision_id, marketBinding.binding_ref), { origin: "USER", taskId: null });
+    expect(rerun.preview.reused_from_preview_id).toBeNull();
+    const next = authoringContract.AiNativePreviewJobSchema.parse(await dispatched(h));
+    expect(next.targets[0]!.helpers![0]!.args[0]).toMatchObject({ column: "close", stop: null });
+    // The earlier helper preview is not current for the new binding.
+    expect((await h.previews.get(actor, first.preview.preview_id)).current).toBe(false);
   });
 });

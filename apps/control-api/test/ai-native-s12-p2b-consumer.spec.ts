@@ -378,7 +378,7 @@ function readoutOf(over: { nodes?: ReturnType<typeof NODE>[]; runIds?: string[];
   return {
     schema_version: "ai_native.readout.v1",
     source_kind: over.sourceKind === undefined ? "REAL" : over.sourceKind,
-    scope: { experiment_id: "exp_aaaaaaaaaaaaaaaaaaaa", node_id: null, run_ids: runIds },
+    scope: { experiment_id: "exp_aaaaaaaaaaaaaaaaaaaa", node_id: null, run_ids: runIds, lane: runIds.length > 0 ? "HISTORICAL" : null }, // A3-C: the contract requires the lane
     ran: { nodes },
     diagnosis: [
       { check: "EXECUTION", status: "NOT_EVALUATED", basis: ["NODES_ADMITTED", "NATIVE_STATUS_NOT_READ"], refs: nodes.map((node) => node.node_key) },

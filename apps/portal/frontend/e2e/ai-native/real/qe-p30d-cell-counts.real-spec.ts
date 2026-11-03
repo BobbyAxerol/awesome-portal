@@ -8,6 +8,10 @@
  *    tool of its reader operation returned its path, and it stands beside the catalog's READ_IN_PROCESS for the group.
  *  - QE-P30d-ops-read: `GET ops/metrics` as the Portal ADMIN, every measure. An in-process registry: it holds what happened since control-api last started and is not a deployment number.
  *
+ * A3-C (C6): a result path is rebased by the registry's declared `tool_view_paths` (read_alpha's `registry` / `registry_entries`, read_run_spec's
+ * `identity`) and a key under a free-form map row is folded into that row before it is compared; before, those two tools read 0 / 1 manifest paths
+ * present whatever they returned. Offline reading on the 6f305579 cell (read-only, a3/C_logs/item3_c6_cell_counts.log): read_alpha 46 of 46,
+ * read_run_spec 54 of 79 (the 25 missing are route_params of routes no stored spec used).
  * Rerun: `bash /tmp/try22.sh qe-p30d-cell-counts`; the tables are in the log and the receipt. The counts grow with every spec that runs on the cell, so they are one reading, at the cell commit the receipt names.
  */
 import { execFileSync } from "node:child_process";
@@ -33,7 +37,13 @@ function cellSql(sql: string): string {
 }
 const rowsOf = <T,>(select: string): T[] => JSON.parse(cellSql(`SELECT coalesce(json_agg(row_to_json(x)), '[]') FROM (${select}) x`)) as T[];
 
-type Field = { schema_path: string | null; reader_operation: string | string[] | null; response_root: string | null };
+type Field = { schema_path: string | null; reader_operation: string | string[] | null; response_root: string | null; additionalProperties?: boolean };
+
+/** A3-C (C6): a tool result path as the upstream path it stands for (the registry's `tool_view_paths`, first prefix wins). */
+function upstreamPath(views: ReadonlyArray<readonly [string, string]> | undefined, path: string): string {
+  for (const [from, to] of views ?? []) if (path === from || path.startsWith(`${from}.`) || path.startsWith(`${from}[`)) return `${to}${path.slice(from.length)}`;
+  return path;
+}
 type Result = { name: string; outcome: string; truncated: string | null; content: string | null };
 
 function walk(value: unknown, path: string, into: Set<string>): void {
@@ -44,7 +54,11 @@ function walk(value: unknown, path: string, into: Set<string>): void {
 
 test("QE-P30d-rag-runtime: field counts of the agent's real tool results against the manifest, per tool and per group; exposure rows, tool outcomes and the lexical index", async () => {
   const manifest = JSON.parse(readFileSync(MANIFEST, "utf8")) as { groups: { group: string; fields: Field[] }[] };
-  const registry = JSON.parse(readFileSync(REGISTRY, "utf8")) as { manifest: { fields: number }; tool_operations: Record<string, string[]>; measurements: { retrieval: { per_group: Record<string, { READ_IN_PROCESS: number }> } } };
+  const registry = JSON.parse(readFileSync(REGISTRY, "utf8")) as { manifest: { fields: number }; tool_operations: Record<string, string[]>; measurements: { retrieval: { per_group: Record<string, { READ_IN_PROCESS: number }> } };
+    tool_view_paths?: Record<string, Array<[string, string]>> };
+  /* A3-C (C6): a key under a free-form map row (`additionalProperties`, e.g. a declaration's parameter_space) is that row's, not an extra path. */
+  const mapRows = manifest.groups.flatMap((group) => group.fields.filter((field) => field.additionalProperties === true && field.schema_path).map((field) => field.schema_path!));
+  const folded = (path: string) => mapRows.find((map) => path.startsWith(`${map}.`)) ?? path;
   const toolsOf = new Map<string, string[]>();
   for (const [tool, operations] of Object.entries(registry.tool_operations)) for (const operation of operations) toolsOf.set(operation, [...(toolsOf.get(operation) ?? []), tool]);
   const operationsOf = (field: Field) => (Array.isArray(field.reader_operation) ? field.reader_operation : field.reader_operation ? [field.reader_operation] : []);
@@ -64,7 +78,9 @@ test("QE-P30d-rag-runtime: field counts of the agent's real tool results against
     tool.succeeded += 1;
     if (row.truncated === "true") tool.truncated += 1;
     try {
-      walk(JSON.parse(row.content ?? ""), "$", tool.paths);
+      const raw = new Set<string>();
+      walk(JSON.parse(row.content ?? ""), "$", raw);
+      for (const path of raw) tool.paths.add(folded(upstreamPath(registry.tool_view_paths?.[row.name], path))); // A3-C (C6): the upstream path of the reader view
       tool.paths.delete("$");
     } catch {
       tool.unparsed += 1;

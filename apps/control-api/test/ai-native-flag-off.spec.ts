@@ -140,6 +140,10 @@ const GATE_CHAINS: Readonly<Record<string, readonly GateStep[]>> = {
   AiNativeLoopSummaryController: [MODULE],
   // S12-P2B (A2 §13.7): the actor's own preferences behind the module gate only.
   AiNativePreferencesController: [MODULE],
+  // A3-G (B4): the availability read reports the module gate, so no flag closes it (the session guard still answers 401).
+  AiNativeAvailabilityController: [],
+  // A3-G (B1): run origins behind the experiments gate.
+  AiNativeRunOriginsController: [MODULE, EXPERIMENTS],
 };
 
 /** What an unauthenticated request meets once every flag step passes. */
@@ -322,7 +326,7 @@ describe("AI Native S9-Q2 · flag matrix on the mounted app (DX-271)", () => {
       expect(fastify.hasRoute({ method: route.method, url: route.pattern }), `${route.method} ${route.pattern}`).toBe(true);
     }
     expect(new Set(routes.map((route) => `${route.method} ${route.pattern}`)).size).toBe(routes.length);
-    expect(routes.length).toBe(103); // S12-P2B: + preferences read / save; S12-P2A: + runner status read, + Loop Map summary, + interaction cancel; S11-F1: + brief read / save, + baseline comparability read; S11-E1: + ops metrics read; S10-B1: + analysis attempt cancel, + view-context selection; S10-B2: + records accept, core entries, core approve (READOUT); S11-B1: + drafts cold entry, revision contract, latest validation; S11-B5: + continuation; S11-B4: + branches 2, evaluation scope 2, capsule list / selection 2, imports 2, usage totals 1
+    expect(routes.length).toBe(106); // A3-G: + availability, + run origins; A3 U-R3: + registered source read; S12-P2B: + preferences read / save; S12-P2A: + runner status read, + Loop Map summary, + interaction cancel; S11-F1: + brief read / save, + baseline comparability read; S11-E1: + ops metrics read; S10-B1: + analysis attempt cancel, + view-context selection; S10-B2: + records accept, core entries, core approve (READOUT); S11-B1: + drafts cold entry, revision contract, latest validation; S11-B5: + continuation; S11-B4: + branches 2, evaluation scope 2, capsule list / selection 2, imports 2, usage totals 1
   });
 
   it("refuses the two adapter boots of config.ts:634-638 and boots the adapter with the provider on and the fixture bridge off", async () => {
@@ -391,20 +395,23 @@ describe("AI Native S9-Q2 · flag matrix on the mounted app (DX-271)", () => {
     }
     expect(gatedBy["ALL_ON"]).toEqual([]);
     expect(gatedBy["FEATURE_AI_NATIVE_PROVIDER_ADAPTER=true (fixture bridge off)"]).toEqual([]);
-    expect(gatedBy["FEATURE_AI_NATIVE=false"]).toHaveLength(routes.length);
+    // A3-G (B4): every route but the availability read, which reports this gate instead of answering it.
+    expect(gatedBy["FEATURE_AI_NATIVE=false"]).toHaveLength(routes.length - 1);
+    expect(routes.filter((route) => !gatedBy["FEATURE_AI_NATIVE=false"]!.includes(`${route.method} ${route.pattern}`))
+      .map((route) => route.controller)).toEqual(["AiNativeAvailabilityController"]);
     // Counts per flag (the report's flag table).
     const counts = Object.fromEntries(Object.entries(gatedBy).map(([label, list]) => [label, list.length]));
     expect(counts).toEqual({
       "ALL_ON": 0,
-      "FEATURE_AI_NATIVE=false": 98 + 3 + 2, // S12-P2A: runner status, Loop Map summary, interaction cancel; S12-P2B: preferences read / save; S10-B1 + S10-B2; S11-B1 + S11-B5 + S11-B4; S11-E1 ops metrics; S11-F1 brief 2 + baseline 1
+      "FEATURE_AI_NATIVE=false": 98 + 3 + 2 + 1 + 1, // A3-G: run origins (the availability read is not gated); A3 U-R3: registered source read; S12-P2A: runner status, Loop Map summary, interaction cancel; S12-P2B: preferences read / save; S10-B1 + S10-B2; S11-B1 + S11-B5 + S11-B4; S11-E1 ops metrics; S11-F1 brief 2 + baseline 1
       "FEATURE_AI_NATIVE_FIXTURE_BRIDGE=false": 0,
       "FEATURE_AI_NATIVE_FIXTURE_EVIDENCE=false": 0,
       "FEATURE_AI_NATIVE_ANALYSIS=false": 11, // S10-B1: + cancel
       "FEATURE_AI_NATIVE_ANALYSIS_LOCAL_RUNNER=false": 0,
-      "FEATURE_AI_NATIVE_DRAFTS=false": 19 + 3, // S11-B1: cold entry and revision contract (drafts), latest validation (authoring, gated by drafts too)
+      "FEATURE_AI_NATIVE_DRAFTS=false": 19 + 3 + 1, // A3 U-R3: registered source read (drafts controller); S11-B1: cold entry and revision contract (drafts), latest validation (authoring, gated by drafts too)
       "FEATURE_AI_NATIVE_PREVIEW=false": 3,
       "FEATURE_AI_NATIVE_AUTHORING=false": 5 + 1, // S11-B1: latest validation
-      "FEATURE_AI_NATIVE_EXPERIMENTS=false": 16 + 1, // S11-B5: + continuation; S12-P2A: + runner status
+      "FEATURE_AI_NATIVE_EXPERIMENTS=false": 16 + 1 + 1, // A3-G: + run origins; S11-B5: + continuation; S12-P2A: + runner status
       "FEATURE_AI_NATIVE_DISPATCH=false": 4 + 1, // S11-B5: + continuation; S12-P2A: + runner status
       "FEATURE_AI_NATIVE_FIXTURE_RUNS=false": 0,
       "FEATURE_AI_NATIVE_BATCH=false": 6 + 1, // S11-B5: + continuation; S12-P2A: + runner status

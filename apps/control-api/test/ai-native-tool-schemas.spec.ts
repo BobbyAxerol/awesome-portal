@@ -133,6 +133,12 @@ const SAMPLES: Record<string, Samples> = {
   "research.diagnose": { positive: [{ alpha_id: ALPHA, intent: "COST_VS_SIGNAL" }, { alpha_id: ALPHA, intent: "VERSION_IMPROVEMENT_WHY", run_ids: [RUN], baseline_run_id: RUN,
     experiment_id: XPT, hypothesis_id: id("asm") }], negative: [{ alpha_id: ALPHA }, { alpha_id: ALPHA, intent: "WHY" }, { alpha_id: ALPHA, intent: "NO_FILL_CAUSE", run_ids: Array(10).fill(RUN) },
     { alpha_id: ALPHA, intent: "NO_FILL_CAUSE", note: "free text" }, { alpha_id: ALPHA, intent: "NO_FILL_CAUSE", hypothesis_id: "asm_1" }] },
+  // A3 U-R3 (BR-11)
+  "research.read_alpha_source": { positive: [{ alpha_id: "imported-alpha", alpha_version_id: "av_imported_alpha_1_0_0" },
+    { alpha_id: "imported-alpha", alpha_version_id: "av_imported_alpha_1_0_0", line_from: 40, max_chars: 2048 }],
+    negative: [{ alpha_id: "imported-alpha" }, { alpha_id: "imported-alpha", alpha_version_id: "v1" }, { alpha_id: "imported-alpha", alpha_version_id: "av_imported_alpha_1_0_0", line_from: 0 },
+      { alpha_id: "imported-alpha", alpha_version_id: "av_imported_alpha_1_0_0", max_chars: 9000 }, { alpha_id: "Imported", alpha_version_id: "av_imported_alpha_1_0_0" },
+      { alpha_id: "imported-alpha", alpha_version_id: "av_imported_alpha_1_0_0", path: "/etc/passwd" }] },
 };
 
 const ajv = () => new Ajv2020({ strict: true, allErrors: true });
@@ -169,7 +175,7 @@ describe("AI Native S8-B2 · tool argument JSON Schemas (DX-245)", () => {
     expect(Object.keys(SAMPLES).sort()).toEqual(AI_NATIVE_TOOL_CATALOG.map((tool) => tool.name).sort());
     const converted = catalogToolSchemas();
     expect(converted).toHaveLength(AI_NATIVE_TOOL_CATALOG.length);
-    expect(converted).toHaveLength(36); // S10-C1 (BR-27): + research.read_run_progress; S11-K1: + research.diagnose
+    expect(converted).toHaveLength(37); // S10-C1 (BR-27): + research.read_run_progress; S11-K1: + research.diagnose; A3 U-R3: + research.read_alpha_source
     for (const [index, entry] of converted.entries()) {
       const definition = AI_NATIVE_TOOL_CATALOG[index];
       expect(entry.tool).toMatchObject({ name: definition.name, description: definition.request_summary, effect_class: definition.effect_class,

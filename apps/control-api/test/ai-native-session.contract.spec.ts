@@ -148,6 +148,14 @@ const snapshot = {
 const SAMPLES: [component: string, schema: z.ZodTypeAny, sample: unknown][] = [
   ["Session", contract.AiNativeSessionSchema, session],
   ["SessionListPage", contract.AiNativeSessionListPageSchema, { schema_version: "ai_native.session_list.v1", workspace_id: "ws-main", items: [session], next_cursor: null, coverage: "COMPLETE", etag: "\"w1\"", as_of_utc_ms: 5 }],
+  // A3 §9.3 (Resume summary): READ and NOT_READ parts on a list row.
+  ["SessionListPage", contract.AiNativeSessionListPageSchema, { schema_version: "ai_native.session_list.v1", workspace_id: "ws-main", next_cursor: null, coverage: "COMPLETE", etag: "\"w2\"", as_of_utc_ms: 5,
+    items: [{ ...session, summary: { schema_version: "ai_native.session_summary.v1", pins: { alpha: "a_x", run: null, dataset: null },
+      draft: { state: "READ", draft: { draft_id: id("dft"), head_revision_id: `dr_${"a".repeat(20)}`, head_seq: 2, registration_state: "NOT_REGISTERED", validation: "STALE" } },
+      plan: { state: "READ", plan: { experiment_id: id("xpt"), plan_revision_id: `pl_${"b".repeat(20)}`, seq: 1, compilation_status: "READY_TO_APPROVE", derived: null, approval: "VALID" } },
+      analyses: { state: "NOT_READ", reason_code: "UNAVAILABLE" } } }] }],
+  ["SessionSummary", contract.AiNativeSessionSummarySchema, { schema_version: "ai_native.session_summary.v1", pins: { alpha: null, run: null, dataset: null },
+    draft: { state: "NOT_READ", reason_code: "NOT_ENABLED" }, plan: { state: "READ", plan: null }, analyses: { state: "READ", count: 0, newest_status: null } }],
   ["SessionCreateRequest", contract.AiNativeSessionCreateRequestSchema, { workspace_id: "ws-main", mode: "ASK", idempotency_key: "idem-0001", initial_context: { refs: [{ ref_kind: "RUN", ref: "run_p17_probe_7f2a" }] } }],
   ["SessionCreateResult", contract.AiNativeSessionCreateResultSchema, { schema_version: "ai_native.session_create.v1", session, replayed: false }],
   ["SessionSnapshot", contract.AiNativeSessionSnapshotSchema, snapshot],
@@ -643,6 +651,11 @@ describe("AI Native session contract · OpenAPI agreement", () => {
       // S12-P2B (A2 §13.7): the actor's own preferences read / keyed save.
       "aiNativeUserPreferencesGetV1",
       "aiNativeUserPreferencesSaveV1",
+      // A3-G (B4, B1): the shell's availability read and the Run Library's run origins.
+      "aiNativeAvailabilityGetV1",
+      "aiNativeRunOriginsGetV1",
+      // A3 U-R3 (BR-11): the registered source of a version for the read-only editor.
+      "aiNativeRegisteredSourceGetV1",
     ].sort());
   });
 
@@ -694,6 +707,8 @@ describe("AI Native session contract · OpenAPI agreement", () => {
     const rejected: [string, z.ZodTypeAny, unknown][] = [
       ["Session", contract.AiNativeSessionSchema, { ...session, session_id: "ses_1" }],
       ["Session", contract.AiNativeSessionSchema, { ...session, owner_user_id: "u1" }],
+      ["SessionSummary", contract.AiNativeSessionSummarySchema, { schema_version: "ai_native.session_summary.v1", pins: { alpha: null, run: null, dataset: null }, // A3 §9.3: a count is never null
+        draft: { state: "READ", draft: null }, plan: { state: "READ", plan: null }, analyses: { state: "READ", count: null, newest_status: null } }],
       ["SessionSnapshot", contract.AiNativeSessionSnapshotSchema, { ...snapshot, axes: { ...snapshot.axes, approval: "APPROVED" } }],
       ["UsageCounters", contract.AiNativeUsageCountersSchema, { ...counters, input_total_tokens: "1250" }],
       ["AiNativeEvent", contract.AiNativeEventSchema, envelope(1, "turn.cancelled", { requested_by: "USER", provider_stop: "CONFIRMED", quantbt_effect: "RUN_CANCELLED" })],

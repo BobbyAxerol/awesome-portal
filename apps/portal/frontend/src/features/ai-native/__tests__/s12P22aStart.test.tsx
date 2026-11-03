@@ -126,8 +126,8 @@ afterEach(() => {
 
 describe("S12-P24 · the Start entries create the draft they name (QF-01-07)", () => {
   it.each([
-    ["Start from template · SMA regime", { kind: "TEMPLATE", template_id: "sma-regime-example@1.0.0" }],
-    ["Use template", { kind: "TEMPLATE", template_id: "sma-regime-example@1.0.0" }],
+    ["Start from template · SMA regime", { kind: "TEMPLATE", template_id: "sma-regime-example@1.1.0" /* A3-C (F10a) */ }],
+    ["Use template", { kind: "TEMPLATE", template_id: "sma-regime-example@1.1.0" }],
     ["Blank file", { kind: "BLANK" }],
     ["Start blank", { kind: "BLANK" }],
   ])("%s on a cold 01: one drafts.create with that origin, 02 opens on the draft the server answered", async (name, origin) => {
@@ -148,7 +148,19 @@ describe("S12-P24 · the Start entries create the draft they name (QF-01-07)", (
     await waitFor(() => expect(posts()).toHaveLength(1));
     expect(posts()[0]!.body).toMatchObject({ session_id: SID });
     await waitFor(() => expect(where()).toBe(writePath(SID)));
-    expect(patches()).toHaveLength(0);
+    /* S12-A3I (owner's demo): the new draft is the session's working draft, so it is pinned even when no DRAFT was pinned. */
+    expect(patches()).toHaveLength(1);
+    expect(patches()[0]!.body).toMatchObject({ pin: [{ ref_kind: "DRAFT", ref: DFT }] });
+    expect(patches()[0]!.body).not.toHaveProperty("unpin");
+  });
+
+  it("A3I: a refused pin stays on 01 with the refusal; 02 is not opened on a draft the agent cannot read", async () => {
+    await openSession(WITH_CREATE(snapshot()), (url, method) =>
+      url.includes("/context") && method === "PATCH" ? json(403, { error: { code: "AI_NATIVE_PERMISSION_DENIED", message: "no context write" }, request_id: "r" }) : undefined,
+    );
+    fireEvent.click(await enabled("Use template"));
+    await waitFor(() => expect(document.querySelector("[data-start-draft-refusal]")?.textContent).toContain(`Use template · created ${DFT} · not pinned`));
+    expect(where()).toBe(sessionPath(SID));
   });
 
   it("a pinned draft would win the draft axis, so the new draft takes its pin before 02 opens", async () => {

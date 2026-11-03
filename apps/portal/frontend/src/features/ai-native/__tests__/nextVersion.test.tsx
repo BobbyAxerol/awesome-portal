@@ -871,3 +871,62 @@ describe("S11-A1 · F10-05 Check candidate on 06", () => {
   });
 });
 // end S11-A1
+
+// S12-A3I (owner's A→Z demo on the cell, 2026-11-03)
+describe("A3I · 06 working draft pin and the Register gate on a child equal to its parent", () => {
+  const OTHER = "dft_parentparentparentpa";
+  const contextAnswer = () => json(200, { schema_version: "ai_native.context_patch.v1", session_id: SID, context_revision: 2, manifest: s7aSnapshot().context.manifest, pinned_refs: [] });
+
+  it("Create next draft pins the child as the session's DRAFT, so the agent reads the draft the screen shows", async () => {
+    const created = s7aDraft();
+    await open({
+      snapshot: s7aSnapshot({ draft: false }),
+      draft: null,
+      extra: (url, method) => {
+        if (url === `${API}/drafts` && method === "POST") {
+          server.draft = created;
+          return json(201, created);
+        }
+        if (url.includes("/context") && method === "PATCH") return contextAnswer();
+        return undefined;
+      },
+    });
+    await waitFor(() => expect(document.querySelector('[data-next-card="no-source"]')).not.toBeNull());
+    fireEvent.click(within(card("no-source")).getByRole("button", { name: CREATE_CHILD }));
+    await waitFor(() => expect(calls.filter((call) => call.method === "PATCH" && call.url.includes("/context"))).toHaveLength(1));
+    expect(calls.find((call) => call.method === "PATCH")?.body).toMatchObject({ pin: [{ ref_kind: "DRAFT", ref: created.draft_id }] });
+  });
+
+  it("an unedited child (its bytes are the parent's registered version, checked on the parent's draft) says why Register is off; never 'reading the gate receipt'", async () => {
+    const base = s7aSnapshot();
+    const snap: SessionSnapshot = { ...base, axes: { ...base.axes, draft: { ...base.axes.draft!, registration: { state: "DRAFT", alpha_version_id: S7_PARENT, locked: false } } } };
+    await open({
+      snapshot: snap,
+      draft: { ...s7aDraft(), registration: { state: "DRAFT", alpha_version_id: S7_PARENT, registration_id: null } },
+      extra: (url) => (url.startsWith(`${API}/authoring/validations/`) ? json(200, { ...s7aValidation(), draft_id: OTHER }) : undefined),
+    });
+    const header = document.querySelector("[data-header-cta]") as HTMLElement;
+    await waitFor(() => {
+      const register = within(header).getAllByRole("button").find((button) => button.textContent?.startsWith("Register")) as HTMLButtonElement;
+      expect(register.disabled).toBe(true);
+      const reason = document.getElementById(register.getAttribute("aria-describedby") ?? "")?.textContent ?? "";
+      expect(reason).toContain(`already registered · ${S7_PARENT}`);
+      expect(reason).not.toContain("reading the gate receipt");
+    });
+    expect(posts("/authoring/registrations")).toHaveLength(0);
+  });
+
+  it("a check on the same bytes that belongs to another draft is named, not waited on; nothing is registered for the other draft", async () => {
+    await open({ extra: (url) => (url.startsWith(`${API}/authoring/validations/`) ? json(200, { ...s7aValidation(), draft_id: OTHER }) : undefined) });
+    const header = document.querySelector("[data-header-cta]") as HTMLElement;
+    await waitFor(() => {
+      const register = within(header).getAllByRole("button").find((button) => button.textContent?.startsWith("Register")) as HTMLButtonElement;
+      expect(register.disabled).toBe(true);
+      const reason = document.getElementById(register.getAttribute("aria-describedby") ?? "")?.textContent ?? "";
+      expect(reason).toContain(OTHER);
+      expect(reason).not.toContain("reading the gate receipt");
+    });
+    expect(posts("/authoring/registrations")).toHaveLength(0);
+  });
+});
+// end S12-A3I

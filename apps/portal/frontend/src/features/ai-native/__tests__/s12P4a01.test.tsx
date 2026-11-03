@@ -19,7 +19,7 @@ import { AiNativeModule, clearAiNativeStorage, SESSION_ENDED_COPY } from "../AiN
 import type { Interaction, SessionSnapshot } from "../api/types";
 import { AI_NATIVE_ROOT, AI_NATIVE_START, sessionPath } from "../routes";
 import { InteractionCard } from "../screens/InteractionCard";
-import { ATTACH_FILES_NOT_ENABLED } from "../screens/StartResearch";
+import { ATTACH_FILES_NOT_ENABLED, startDockStatus } from "../screens/StartResearch";
 import { reasonText } from "../state/axes";
 import { rejectedRefusal } from "../state/ConversationStore";
 import { viewContextStorageKey } from "../state/WorkspaceStore";
@@ -353,6 +353,14 @@ describe("S12-P4A · composer and conversation store", () => {
 
 /* -------------------------------------------------------------------- 01 */
 
+/* S12-A3I (F63): the rows the dock tools' targets perform, as a deployment with every feature on publishes them. */
+const DOCK_ROWS = [
+  affordance({ action_id: "authoring.validate", effect_class: "PREVIEW_CANDIDATE" }),
+  affordance({ action_id: "preview.request", effect_class: "PREVIEW_CANDIDATE" }),
+  affordance({ action_id: "proposal.apply", effect_class: "APPLY_WORKSPACE" }),
+  affordance({ action_id: "experiments.approve", effect_class: "APPROVE_DISPATCH" }),
+];
+
 describe("S12-P4A · 01 Start research", () => {
   const withContext = (patch: Partial<SessionSnapshot> = {}) =>
     snapshot({ available_actions: [affordance(), affordance({ action_id: "context.update", effect_class: "CONTEXT_ONLY" })], ...patch });
@@ -445,12 +453,31 @@ describe("S12-P4A · 01 Start research", () => {
     fireEvent.click(within(document.querySelector("[data-actions-popover]") as HTMLElement).getByRole("button", { name: "Test this claim" }));
     await waitFor(() => expect(where()).toBe(`/research/quantbt/ai-native/write/${SID}`));
     cleanup();
-    await openSession(withContext());
+    await openSession(withContext({ available_actions: [affordance(), ...DOCK_ROWS] }));
     const tools = screen.getByRole("group", { name: "Dock tools" });
     expect(within(tools).getAllByRole("button").map((button) => button.textContent)).toEqual(["Check", "Update chart", "Review changes", "Run with QuantBT"]);
     fireEvent.click(within(tools).getByRole("button", { name: "Run with QuantBT" }));
     await waitFor(() => expect(where()).toBe(`/research/quantbt/ai-native/verify/${SID}`));
     expect(calls.filter((call) => call.method !== "GET")).toHaveLength(0);
+  });
+
+  // S12-A3I (F63, A3 §13.2): a tool is open when its route and the action its target performs are; a precondition the target resolves keeps it open.
+  it("F63 a tool whose target action is switched off or not permitted is disabled with that reason; a no-draft precondition keeps the route; the status line says what the dock holds", async () => {
+    const noDraft = affordance({ action_id: "authoring.validate", enabled: false, reason_code: "AI_NATIVE_REASON_NO_DRAFT", effect_class: "PREVIEW_CANDIDATE" });
+    const denied = affordance({ action_id: "experiments.approve", enabled: false, reason_code: "AI_NATIVE_REASON_PERMISSION", effect_class: "APPROVE_DISPATCH" });
+    await openSession(withContext({ available_actions: [affordance(), noDraft, denied, affordance({ action_id: "proposal.apply", effect_class: "APPLY_WORKSPACE" })] }));
+    const tools = screen.getByRole("group", { name: "Dock tools" });
+    const button = (name: string) => within(tools).getByRole("button", { name }) as HTMLButtonElement;
+    expect(button("Check").disabled).toBe(false);
+    expect(button("Review changes").disabled).toBe(false);
+    expect(button("Update chart").disabled).toBe(true);
+    expect(tools.textContent).toContain("Update chart · preview.request is not offered in this session");
+    expect(button("Run with QuantBT").disabled).toBe(true);
+    expect(tools.textContent).toContain(`Run with QuantBT · ${reasonText("AI_NATIVE_REASON_PERMISSION")}`);
+    expect(document.body.textContent).toContain(startDockStatus(SID, null));
+    expect(document.body.textContent).not.toContain("nothing to check");
+    fireEvent.click(button("Run with QuantBT"));
+    expect(where()).not.toBe(`/research/quantbt/ai-native/verify/${SID}`);
   });
 
   it("QF-SH-23 the identity bar opens the source picker dialog; QF-01-08 Import source opens Alpha Import from it", async () => {

@@ -108,6 +108,9 @@ test("QE-P19D-branch-scope: Branch on 01-05 opens 06; Create branch carries the 
   const dialog = page.getByRole("dialog", { name: "Branch" });
   await expect(dialog).toContainText("exposure");
   await expect(dialog).toContainText("carried from the parent up to that turn · never reset");
+  /* S12-A3I (QF-06-13): the dialog says what the child holds, as BR-85 runs it (checked against the server below). */
+  await expect(dialog).toContainText("that turn's pins, copied once and re-checked for you · a pin made after that turn is not carried · the parent's pins stay");
+  await expect(dialog).toContainText("its own · starts empty · the parent's cursor, picks and turn text are not carried");
   const offered = await getJson(context, `${API}/sessions/${sessionId}/branches`);
   const turnRef = (offered.available_actions as { action_id: string; target_ref: string }[]).find((row) => row.action_id === "branches.create")!.target_ref;
   await expect(dialog).toContainText(turnRef);

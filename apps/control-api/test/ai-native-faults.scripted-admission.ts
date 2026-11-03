@@ -259,13 +259,24 @@ export class ScriptedRunAuthority implements AiNativeRunAdmission {
   async create(user: PortalUser, scope: ResearchScope, body: ResearchRunCreateRequest): Promise<UpstreamResult<ResearchRunCreateResponse>> {
     const call: Call = { method: "create", user, clientIntentId: body.client_intent_id, preflightToken: body.preflight_token };
     this.calls.push(call);
-    // Admission first (`RS/run-create.service.ts:89-94`): the token must be live, of this workspace and pinned to these exact bytes.
-    const stored = this.preflights.get(body.preflight_token);
-    if (!stored || stored.workspaceId !== scope.workspaceId || this.clock.now() >= stored.expiresAtUtcMs
-      || stored.digest !== sha256ResearchJson(body.requested_spec)) {
+    // A3 U-R1 (BR-63): an intent already bound replays before the freshness check (same request → its result, a PENDING
+    // dispatch finished; another request → the typed RESEARCH_RUN_INTENT_CONFLICT), as the producer does since A3-D.
+    const boundKey = `${scope.workspaceId}\u0000${body.client_intent_id}`;
+    const alreadyBound = this.intents.get(boundKey);
+    const replayDigest = sha256ResearchJson({ schema_version: body.schema_version, client_intent_id: body.client_intent_id, preflight_token: body.preflight_token,
+      requested_spec: body.requested_spec, intent_kind: body.intent_kind });
+    if (alreadyBound && alreadyBound.payloadDigest !== replayDigest) {
+      call.answer = "409 RESEARCH_RUN_INTENT_CONFLICT";
+      return { kind: "REFUSED", status: 409, code: "RESEARCH_RUN_INTENT_CONFLICT", message: "That client intent is already bound to a different request.", details: null };
+    }
+    // Admission first for a new intent (`RS/run-create.service.ts`): the token must be live, of this workspace and pinned to these exact bytes.
+    const stored = alreadyBound ? { digest: alreadyBound.specDigest } : this.preflights.get(body.preflight_token);
+    if (!alreadyBound && (!stored || (stored as Preflight).workspaceId !== scope.workspaceId || this.clock.now() >= (stored as Preflight).expiresAtUtcMs
+      || stored.digest !== sha256ResearchJson(body.requested_spec))) {
       call.answer = "409 RESEARCH_RUN_PREFLIGHT_STALE";
       return { kind: "REFUSED", status: 409, code: "RESEARCH_RUN_PREFLIGHT_STALE", message: "Research preflight is stale; run preflight again.", details: null };
     }
+    if (!stored) return { kind: "FAILED" };
     this.onCreate?.();
     const script = this.createScripts.shift() ?? {};
     const before = await this.fault(script.beforeCommit);
@@ -415,5 +426,34 @@ export class BatchScriptedRunAuthority extends ScriptedRunAuthority {
 
   override usersSeen(): PortalUser[] {
     return [...super.usersSeen(), ...this.cancelCalls.map((call) => call.user)];
+  }
+}
+
+// ------------------------------------------------------------------ A3-D (U-R1): the producer's intent lookup, scripted
+
+/**
+ * A3-D · the producer's `intentOutcome` as the scripted authority knows it, behind the REAL lookup's mapping: BOUND (the
+ * intent's run, any payload) → FOUND; no intent → NOT_ADMITTED `INTENT_CLOSED` once every named token is expired or
+ * unknown (the scripted `create` refuses an expired token before it binds, like the producer's in-transaction check),
+ * else OPEN with the latest live expiry. `refuseWith` scripts a typed refusal (403 = lost membership), `foreign` an
+ * intent held by another actor. Every call is recorded.
+ */
+export class ScriptedCommandLookup {
+  readonly calls: Array<{ clientIntentId: string; tokens: string[] }> = [];
+  refuseWith: { status: number; code: string } | null = null;
+  readonly foreign = new Set<string>();
+
+  constructor(private readonly authority: ScriptedRunAuthority, private readonly clock: AiNativeClock) {}
+
+  async byClientIntent(scope: ResearchScope, clientIntentId: string, sent?: { preflightTokens: readonly string[] }) {
+    const tokens = [...(sent?.preflightTokens ?? [])];
+    this.calls.push({ clientIntentId, tokens });
+    if (this.refuseWith) return { kind: "UNAVAILABLE" as const, reason_code: this.refuseWith.status === 403 ? "LOOKUP_NOT_AUTHORIZED" : "LOOKUP_RETRY" };
+    if (this.foreign.has(clientIntentId)) return { kind: "NOT_ADMITTED" as const, proof: "INTENT_BOUND_ELSEWHERE" as const };
+    const intent = this.authority.intents.get(`${scope.workspaceId}\u0000${clientIntentId}`);
+    if (intent) return { kind: "FOUND" as const, run_id: intent.runId, dispatch_state: intent.dispatched ? "DISPATCHED" as const : "PENDING" as const };
+    const live = tokens.map((token) => this.authority.preflights.get(token)).filter((row) => row && row.workspaceId === scope.workspaceId && row.expiresAtUtcMs > this.clock.now())
+      .map((row) => row!.expiresAtUtcMs);
+    return live.length > 0 ? { kind: "OPEN" as const, open_until_utc_ms: Math.max(...live) } : { kind: "NOT_ADMITTED" as const, proof: "INTENT_CLOSED" as const };
   }
 }

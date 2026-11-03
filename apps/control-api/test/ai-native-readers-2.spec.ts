@@ -513,25 +513,34 @@ describe("research.read_report / research.read_release_candidate (reports_artifa
     expect(receiptOf(pages.at(-1)!).complete).toBe(true);
   });
 
-  // S11-K2 (A: 7.3c, BR-21): the tool refuses a REAL reader without calling it (its upstream read may repair a report); the reader's own mapping is
-  // kept and read directly, for the side-effect-free readStored a producer change would add.
-  it("REAL report: a 409 NOT_READY is a pending absence, a 404 is NOT_READABLE (reader read directly; the tool refuses a REAL reader)", async () => {
-    const upstream = vi.fn(async () => { throw new ResearchReportError("RESEARCH_REPORT_NOT_READY", "retrying", 409); });
-    const pending = new ResearchReportReader({ read: upstream } as never, MEMBER);
-    const refused = await executor({ [AI_NATIVE_REPORT_READER]: pending }).execute("research.read_report", { run_id: RUN }, context()).catch((caught: unknown) => caught);
-    expect(refused).toMatchObject({ outcome: "DENIED", failureCode: "REPORT_READ_HAS_SIDE_EFFECT" });
-    expect(upstream).not.toHaveBeenCalled();
+  // A3 U-R2 (BR-21 closed): the REAL reader reads `readStored`; the tool pages its answer (no refusal), a missing report is typed data.
+  it("REAL report: no stored report is a typed absence naming the build action, read through the tool; a 404 is NOT_READABLE", async () => {
+    const absence = { state: "NOT_STORED", run_id: RUN, run_state: "READY", reason_code: "REPORT_NOT_STORED",
+      build_action: { kind: "OPEN_REPORT", operation_id: "researchReportDetailGetV1", may_materialize: true } };
+    const readStored = vi.fn(async () => absence);
+    const real = new ResearchReportReader({ readStored } as never, MEMBER);
+    const page = await executor({ [AI_NATIVE_REPORT_READER]: real }).execute("research.read_report", { run_id: RUN }, context());
+    expect(readStored).toHaveBeenCalledWith({ workspaceId: "ws_a", actorUserId: "usr_a" }, RUN);
+    expect(receiptOf(page)).toMatchObject({ absence: { code: "REPORT_NOT_STORED" }, source_kind: "REAL", complete: true });
+    expect(contentOf(page)).toMatchObject({ schema_version: "ai_native.stored_report_absence.v1", run_state: "READY",
+      availability: { state: "NOT_STORED", reason_code: "REPORT_NOT_STORED" }, build_action: absence.build_action });
+    expect(contentOf(page)).not.toHaveProperty("frozen_core");
     const input = { actorUserId: "usr_a", workspaceId: "ws_a", nowUtcMs: NOW, runId: RUN };
-    expect((await pending.read(input)).receipt).toMatchObject({ absence: { code: "RESEARCH_REPORT_NOT_READY" }, source_kind: "REAL" });
-    const missing = new ResearchReportReader({ read: vi.fn(async () => { throw new ResearchReportError("RESEARCH_REPORT_NOT_FOUND", "x", 404); }) } as never, MEMBER);
+    const missing = new ResearchReportReader({ readStored: vi.fn(async () => { throw new ResearchReportError("RESEARCH_REPORT_NOT_FOUND", "x", 404); }) } as never, MEMBER);
     expect(await missing.read(input).catch((caught: unknown) => caught)).toMatchObject({ reason: "NOT_READABLE" });
+    const other = new ResearchReportReader({ readStored: vi.fn(async () => ({ ...absence, run_id: "rrun_other" })) } as never, MEMBER);
+    expect(await other.read(input).catch((caught: unknown) => caught)).toMatchObject({ reason: "UNAVAILABLE" });
   });
 
-  it("REAL report-unavailable answer is carried as its typed absence (reader read directly)", async () => {
-    const body = { ...fixture("research-report.native-unavailable.valid.json"), run_id: RUN };
-    const reader = new ResearchReportReader({ read: vi.fn(async () => body) } as never, MEMBER);
-    expect((await reader.read({ actorUserId: "usr_a", workspaceId: "ws_a", nowUtcMs: NOW, runId: RUN })).receipt)
-      .toMatchObject({ absence: { code: "NATIVE_REPORT_NOT_DELIVERED" }, complete: true });
+  it("REAL stored report is carried verbatim and validated (reader read directly)", async () => {
+    const body = { ...fixture("research-report.wfo-retained.valid.json"), run_id: RUN };
+    const reader = new ResearchReportReader({ readStored: vi.fn(async () => ({ state: "STORED", report: body })) } as never, MEMBER);
+    const read = await reader.read({ actorUserId: "usr_a", workspaceId: "ws_a", nowUtcMs: NOW, runId: RUN });
+    expect(read.receipt).toMatchObject({ complete: true, source_kind: "REAL" });
+    expect(read.receipt.absence ?? null).toBeNull();
+    expect(read.data.body).toMatchObject({ schema_version: "research.report-detail.v1", run_id: RUN });
+    const broken = new ResearchReportReader({ readStored: vi.fn(async () => ({ state: "STORED", report: { ...body, frozen_core: "x" } })) } as never, MEMBER);
+    expect(await broken.read({ actorUserId: "usr_a", workspaceId: "ws_a", nowUtcMs: NOW, runId: RUN }).catch((caught: unknown) => caught)).toMatchObject({ reason: "UNAVAILABLE" });
   });
 
   it("release candidate: FIXTURE compose validates; PACK of an unsealed candidate is an absence and never reads a pack", async () => {

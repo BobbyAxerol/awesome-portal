@@ -606,8 +606,29 @@ describe("02 registered head and cold entry", () => {
       fireEvent.click(within(cold).getByRole("button", { name: "Start from template" }));
     });
     await waitFor(() => expect(posts(`${API}/drafts`).length).toBe(1));
-    expect(posts(`${API}/drafts`)[0].body).toMatchObject({ origin: { kind: "TEMPLATE", template_id: "sma-regime-example@1.0.0" }, session_id: SID });
+    expect(posts(`${API}/drafts`)[0].body).toMatchObject({ origin: { kind: "TEMPLATE", template_id: "sma-regime-example@1.1.0" /* A3-C (F10a) */ }, session_id: SID });
     expect(typeof (posts(`${API}/drafts`)[0].body as { idempotency_key: string }).idempotency_key).toBe("string");
+  });
+
+  // S12-A3I (owner's A→Z demo 2026-11-03): with no DRAFT pinned the new draft was never pinned, so the agent read no draft.
+  it("A3I: a draft created with no DRAFT pinned is pinned as the session's draft (context.update), nothing unpinned", async () => {
+    const state = stateOf("proposal");
+    state.snapshot = { ...state.snapshot, context: { ...state.snapshot.context, pinned_refs: state.snapshot.context.pinned_refs.filter((pin) => pin.ref_kind !== "DRAFT") },
+      axes: { ...state.snapshot.axes, draft: undefined, proposal: null, preview: undefined } };
+    state.activity = state.activity.slice(0, 1);
+    await open(state, (url, method) => (method === "POST" && url === `${API}/drafts` ? json(201, draftDoc(revisionHeader())) : undefined));
+    const cold = await waitFor(() => {
+      const element = document.querySelector("[data-cold-entry]");
+      expect(element).not.toBeNull();
+      return element as HTMLElement;
+    });
+    await act(async () => {
+      fireEvent.click(within(cold).getByRole("button", { name: "Blank study" }));
+    });
+    await waitFor(() => expect(calls.filter((call) => call.method === "PATCH" && call.url.includes("/context")).length).toBe(1));
+    const patch = calls.find((call) => call.method === "PATCH")?.body as { pin?: unknown; unpin?: unknown };
+    expect(patch.pin).toEqual([{ ref_kind: "DRAFT", ref: DFT }]);
+    expect(patch.unpin).toBeUndefined();
   });
 });
 
@@ -832,9 +853,10 @@ describe("F-05a #4–#6 · handoff, verbatim ids, hi-fi alignment", () => {
     expect(css).toMatch(/\.an-table th\.an-th-id \{[^}]*text-transform: none/);
   });
 
-  it("the header chip reads `awaiting approval` while the proposal is PROPOSED; the CTA reason prints the spec text alone", async () => {
+  // S12-A3I (A3 §13.2): Apply confirms a source change; "approval" is the compute approval of 04.
+  it("the header chip reads `awaiting confirmation` while the proposal is PROPOSED; the CTA reason prints the spec text alone", async () => {
     await open(stateOf("proposal"));
-    await waitFor(() => expect(document.querySelector("[data-activity-chip]")?.textContent).toBe("awaiting approval"));
+    await waitFor(() => expect(document.querySelector("[data-activity-chip]")?.textContent).toBe("awaiting confirmation"));
     cleanup();
     vi.unstubAllGlobals();
     await open(stateOf("applied"));

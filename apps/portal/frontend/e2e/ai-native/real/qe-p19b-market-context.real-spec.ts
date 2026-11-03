@@ -88,7 +88,7 @@ test("QE-P19B-market-context: Resolve pins a DATASET context; Change data with a
 
   /* Resolve a DATASET context. */
   await source.selectOption(`DATASET:${DATASET}`);
-  await expect(form).toContainText("dataset bindings carry metadata only here");
+  await expect(form).toContainText("dataset bars as the Research source publishes them"); // A3 U-R5
   const resolved = resolvePost(page);
   const pinnedFirst = page.waitForResponse((r) => r.request().method() === "PATCH" && new URL(r.url()).pathname.endsWith(`/sessions/${sessionId}/context`));
   await form.getByRole("button", { name: "Resolve", exact: true }).click();
@@ -97,8 +97,9 @@ test("QE-P19B-market-context: Resolve pins a DATASET context; Change data with a
   const binding = await answer.json();
   const first = (binding.binding_ref ?? binding.binding?.binding_ref) as string;
   expect((await pinnedFirst).status()).toBe(200);
-  await expect(page.locator("[data-dataset-binding]")).toContainText(`dataset metadata only · ${DATASET} · bars are not read here`, { timeout: 30_000 });
-  await expect(page.locator("[data-dataset-binding]")).toContainText("candle analyses need a VENUE or FIXTURE context · Change data");
+  // A3 U-R5: the DATASET context is drawn from its bars (no metadata-only body).
+  await expect(page.locator("[data-market-pane]")).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator("[data-dataset-binding]")).toHaveCount(0);
   const read = await getJson(context, `${API}/market-context/${first}`);
   const meta = await getJson(context, `/api/v1/research/datasets/${DATASET}/bar-metadata?workspace_id=${workspaceOf("cell-admin")}&symbol=${SYMBOL}&timeframe=1h&start_utc_ms=${START}&end_exclusive_utc_ms=${END}`);
   expect(read.availability.first_available_utc_ms).toBe(meta.first_bar_utc_ms);
@@ -110,7 +111,7 @@ test("QE-P19B-market-context: Resolve pins a DATASET context; Change data with a
   expect((snapshot.context.pinned_refs as { ref_kind: string; ref: string }[]).filter((ref) => ref.ref_kind === "MARKET").map((ref) => ref.ref)).toEqual([first]);
   await page.getByRole("tab", { name: "Context" }).click();
   await expect(page.locator("[data-context-panel]")).toContainText(`${SYMBOL} 1h · [${utc(START)}, ${utc(END)})`);
-  assertions.push(`Resolve (DATASET ${DATASET} ${SYMBOL} 1h, typed by the person) → POST resolve 201 ${first} → PATCH context 200; 02 draws "dataset metadata only"; GET market-context/${first} = Research bar-metadata (first ${meta.first_bar_utc_ms}, last ${meta.last_bar_utc_ms}, ${read.availability.expected_bars} bars expected, producer ${meta.bars}); the snapshot pins it once; Context reads the range`);
+  assertions.push(`Resolve (DATASET ${DATASET} ${SYMBOL} 1h, typed by the person) → POST resolve 201 ${first} → PATCH context 200; 02 draws the context from its bars; GET market-context/${first} = Research bar-metadata (first ${meta.first_bar_utc_ms}, last ${meta.last_bar_utc_ms}, ${read.availability.expected_bars} bars expected, producer ${meta.bars}); the snapshot pins it once; Context reads the range`);
 
   /* Change data: a range the catalog does not publish, then Use the available range. */
   await page.getByRole("button", { name: "Change data", exact: true }).click();
@@ -146,13 +147,13 @@ test("QE-P19B-market-context: Resolve pins a DATASET context; Change data with a
   expect(secondAnswer.status(), JSON.stringify(secondBody).slice(0, 300)).toBe(201);
   const next = (secondBody.binding_ref ?? secondBody.binding?.binding_ref) as string;
   expect((await pinnedSecond).status()).toBe(200);
-  await expect(page.locator("[data-dataset-binding]")).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator("[data-market-pane]")).toBeVisible({ timeout: 30_000 });
   const nextRead = await getJson(context, `${API}/market-context/${next}`);
   expect(nextRead.range).toEqual(available);
   assertions.push(`Use the available range → the inputs hold it, no request sent; Resolve → POST resolve 201 ${next}, range = the server's available range, PATCH context 200`);
 
   await page.reload();
-  await expect(page.locator("[data-dataset-binding]")).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator("[data-market-pane]")).toBeVisible({ timeout: 60_000 });
   const after = await getJson(context, `${API}/sessions/${sessionId}/snapshot`);
   expect((after.context.pinned_refs as { ref_kind: string; ref: string }[]).filter((ref) => ref.ref_kind === "MARKET").map((ref) => ref.ref)).toEqual([next]);
   await page.getByRole("tab", { name: "Context" }).click();
@@ -169,13 +170,19 @@ test("QE-P19B-market-context: Resolve pins a DATASET context; Change data with a
     assertions, network: network.entries,
     persistence_assertion_refs: ["page.reload(): 02 draws the pinned context from the snapshot", `GET ${API}/market-context/{ref} of both bindings`],
     expected_source_refs: [`GET /api/v1/research/datasets/${DATASET}/bar-metadata`, `GET ${API}/market-context/{ref}`, `GET ${API}/sessions/{id}/snapshot`, "POST resolve responses (201, 409 details.available_range, 422)"],
-    blocked_by: "R5 · FIXTURE and VENUE contexts resolve only to their refusal on this cell; a DATASET context carries metadata, no bar",
-    limitation: "a DATASET context only: fixture and venue resolve to a typed refusal here (R5)",
+    blocked_by: null,
+    limitation: "a DATASET context only: fixture and venue resolve to a typed refusal on this cell (no fixture evidence, no venue egress); its bars are checked in QE-A3A-bars-analysis",
   });
   await context.close();
 });
 
-test("QE-P19B-r5-absence: where bars are needed the screen answers typed: Update chart refused by the server, no preview, Rectangle closed, no bar page, candle forms stopped, counterexamples closed", async ({ browser }) => {
+/*
+ * A3 U-R5: the premise of this test (no readable bars on the cell) no longer holds: a DATASET context reads its closed bars. Its rows move to
+ * positive specs: QF-02-11 bar pages and pan → QE-A3A-chart-pan; QF-02-12 candle analysis → QE-A3A-bars-analysis; QF-02-16 counterexamples →
+ * QE-A3A-region-counterexamples; QF-02-05 / QF-02-06 preview and QF-02-08 Rectangle → A3-B (helper / preview on the same bars). Kept, skipped,
+ * so its history stays readable; the lead retires it at integration.
+ */
+test.skip("QE-P19B-r5-absence: where bars are needed the screen answers typed: Update chart refused by the server, no preview, Rectangle closed, no bar page, candle forms stopped, counterexamples closed", async ({ browser }) => {
   const context = await signedIn(browser, "cell-admin");
   const page = await context.newPage();
   const network = observe(page);

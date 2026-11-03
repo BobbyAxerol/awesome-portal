@@ -11,13 +11,16 @@ import { ResearchFoundationService } from "../src/research/foundation.service";
 import { RESEARCH_JOURNEY_DESCRIPTOR as v3, RESEARCH_JOURNEY_DESCRIPTOR_SHA256 as v3Hash } from "../src/research/journey.descriptor.v3";
 import { RESEARCH_JOURNEY_DESCRIPTOR as v4, RESEARCH_JOURNEY_DESCRIPTOR_SHA256 as v4Hash } from "../src/research/journey.descriptor.v4";
 import { RESEARCH_JOURNEY_DESCRIPTOR as v5, RESEARCH_JOURNEY_DESCRIPTOR_SHA256 as v5Hash } from "../src/research/journey.descriptor.v5";
+// A3-G (B2): revision 6 is the served one; the v5 content checks below are unchanged, the serving checks read the current pin.
+import { RESEARCH_JOURNEY_DESCRIPTOR_SHA256 as currentHash } from "../src/research/journey.descriptor.v6";
 
 const contractsRoot = process.env.PORTAL_CONTRACTS_DIR ?? resolve(__dirname, "../../../packages/contracts");
 const fixture = (revision: number) => JSON.parse(readFileSync(resolve(contractsRoot,
   `fixtures/research-foundation.journey-v${revision}.valid.json`), "utf8"));
 const scope = { workspaceId: "journey-workspace", actorUserId: "journey-member" };
+const CURRENT = 6;
 const registry = {
-  descriptorId: "quantbt_journey", schemaVersion: "research.journey.v1", revision: 5, contentSha256: v5Hash,
+  descriptorId: "quantbt_journey", schemaVersion: "research.journey.v1", revision: CURRENT, contentSha256: currentHash,
 };
 
 function canonical(value: unknown): string {
@@ -115,14 +118,14 @@ describe("G-26 immutable Journey v5 and accepted product links", () => {
 
   it("serves the canonical response/ETag from a scoped read with no private Atlas request", async () => {
     const { service, repository, atlasClient } = makeService();
-    expect(await service.journey(scope, {})).toEqual(fixture(5));
+    expect(await service.journey(scope, {})).toEqual(fixture(CURRENT));
     expect(repository.loadJourneyDescriptor).toHaveBeenCalledExactlyOnceWith(scope);
     expect(repository.isTrialAmbiguous).not.toHaveBeenCalled();
     expect(atlasClient.read).not.toHaveBeenCalled();
   });
 
   it.each([
-    { revision: 3 }, { revision: 4 }, { revision: 6 }, { contentSha256: "0".repeat(64) },
+    { revision: 3 }, { revision: 4 }, { revision: 5, contentSha256: v5Hash }, { revision: 7 }, { contentSha256: "0".repeat(64) },
     { descriptorId: "other" }, { schemaVersion: "research.journey.v2" },
   ])("refuses a registry pin mismatch %j before returning descriptor or consulting a trial", async mismatch => {
     const { service, repository, atlasClient } = makeService(mismatch);
@@ -151,14 +154,14 @@ describe("G-26 immutable Journey v5 and accepted product links", () => {
     const { service, repository } = makeService();
     const isMember = vi.fn(async () => true);
     const controller = new ResearchFoundationController(service, { isMember } as never), res = reply();
-    expect(await controller.journey(request({ "if-none-match": fixture(5).etag }) as never, {}, res as never)).toBeUndefined();
+    expect(await controller.journey(request({ "if-none-match": fixture(CURRENT).etag }) as never, {}, res as never)).toBeUndefined();
     expect(res.code).toHaveBeenCalledExactlyOnceWith(304);
-    expect(res.header).toHaveBeenCalledWith("etag", fixture(5).etag);
+    expect(res.header).toHaveBeenCalledWith("etag", fixture(CURRENT).etag);
     expect(res.header).toHaveBeenCalledWith("cache-control", "private, max-age=0, must-revalidate");
     expect(isMember).toHaveBeenCalledExactlyOnceWith(scope.workspaceId, scope.actorUserId);
     repository.loadJourneyDescriptor.mockClear();
     isMember.mockResolvedValue(false);
-    await expect(controller.journey(request({ "if-none-match": fixture(5).etag }) as never,
+    await expect(controller.journey(request({ "if-none-match": fixture(CURRENT).etag }) as never,
       { workspace_id: "foreign_workspace" }, reply() as never)).rejects.toMatchObject({ status: 404 });
     expect(repository.loadJourneyDescriptor).not.toHaveBeenCalled();
   });

@@ -53,7 +53,7 @@ import { AiNativeEvidenceFindingCheck, parseEvidenceRef, verdictOf } from "../sr
 import { AI_NATIVE_MEMORY_TOOL_SERVICES, MEMORY_NEVER_TOOLS } from "../src/ai-native/memory/memory.tools";
 import type { MemoryObservationArgument } from "../src/ai-native/memory/memory.tools.args";
 import { AiNativeMemoryProposalsService } from "../src/ai-native/memory/proposals.service";
-import { buildReadout, diagnosis, limits, readoutNodes, reviewScopeKey, type ReadoutHead, type ReadoutInput } from "../src/ai-native/memory/readout.logic";
+import { attemptState, buildReadout, diagnosis, evidenceFactsOfEvents, factsOfLane, limits, readoutNodes, REVIEW_EVIDENCE_LANE, reviewScopeKey, type ReadoutHead, type ReadoutInput } from "../src/ai-native/memory/readout.logic";
 import { AiNativeReadoutService } from "../src/ai-native/memory/readout.service";
 import { exposureRowsFor } from "../src/ai-native/profile/exposure.service";
 import { AiNativeProfileMemoryStore } from "../src/ai-native/profile/profile.memory-store";
@@ -644,6 +644,79 @@ describe("S7-B1 · readout service (S7-3, DX-184 selection)", () => {
     expect(body.selection_source).toBe("PINNED_RUN");
     expect(body.sourced.map((row) => row.record_id)).toEqual([kept.record_id]);
     expect(body.sourced[0].check).toMatchObject({ method: "HUB_REVISION_MATCH", revision: REV_1 });
+  });
+});
+
+// A3-C item 1 (A3 §8.2): the readout's lane is the session's lane binding (`UI_SELECTION lane:*`), never a default text, and evidence of
+// another lane never counts for it. The run-authority evidence read (Hub) is historical only; on the current-source lane it is not made.
+const CURRENT_LANE_PIN: AiNativeContextRef = { ref_kind: "UI_SELECTION", ref: "lane:CURRENT_SOURCE" };
+const laneReceipt = (runId: string, lane: "HISTORICAL" | "CURRENT_SOURCE", revision: string, readAt = 1_791_000_000_200) =>
+  contract.AiNativeReadReceiptSchema.parse({ kind: "READ_RECEIPT", operation_id: lane === "HISTORICAL" ? "researchEvidenceHubGetV1" : "researchCurrentSourceEvidenceGetV1",
+    group: "evidence_claims", source_kind: "REAL", ref: { run_id: runId, lane, revision }, read_at_utc_ms: readAt, complete: true, continuation: null, truncated: false });
+
+describe("A3-C · readout lane from the session binding (A3 §8.2)", () => {
+  it("states the pinned lane (historical without a lane pin, null without a run), and the ETag moves with it", async () => {
+    const h = harness();
+    const historical = await newSession(h, [{ ref_kind: "RUN", ref: RUN_A_W1 }]);
+    const current = await newSession(h, [{ ref_kind: "RUN", ref: RUN_A_W1 }, CURRENT_LANE_PIN]);
+    const none = await newSession(h, [CURRENT_LANE_PIN]);
+    const onHistorical = (await h.readouts.read({ actorUserId: USER }, WS, historical)).body;
+    const onCurrent = (await h.readouts.read({ actorUserId: USER }, WS, current)).body;
+    expect(onHistorical.scope.lane).toBe("HISTORICAL");
+    expect(onCurrent.scope.lane).toBe("CURRENT_SOURCE");
+    expect((await h.readouts.read({ actorUserId: USER }, WS, none)).body.scope.lane).toBeNull();
+    expect(memory.AiNativeReadoutSchema.safeParse(onCurrent).success).toBe(true);
+    // The lane patch moves the binding; the readout follows it.
+    const session = await h.sessionService.snapshot({ actorUserId: USER }, historical, null);
+    await h.sessionService.patchContext({ actorUserId: USER }, historical, { expected_revision: session.body.context.revision, pin: [CURRENT_LANE_PIN] } as never);
+    const moved = await h.readouts.read({ actorUserId: USER }, WS, historical);
+    expect(moved.body.scope.lane).toBe("CURRENT_SOURCE");
+    expect(moved.etag).not.toBe(onHistorical.etag);
+  });
+
+  it("counts only the evidence read on the scope's lane: a historical card never satisfies current-source, a current-source receipt never satisfies historical", async () => {
+    const h = harness();
+    const historical = await newSession(h, [{ ref_kind: "RUN", ref: RUN_A_W1 }]);
+    const current = await newSession(h, [{ ref_kind: "RUN", ref: RUN_A_W1 }, CURRENT_LANE_PIN]);
+    for (const sessionId of [historical, current]) await persistCard(h, sessionId, evidenceCard(RUN_A_W1, REV_1));
+    expect((await h.readouts.read({ actorUserId: USER }, WS, historical)).body.limits).not.toContain("EVIDENCE_PENDING");
+    expect((await h.readouts.read({ actorUserId: USER }, WS, current)).body.limits).toContain("EVIDENCE_PENDING");
+    await persistCard(h, current, laneReceipt(RUN_A_W1, "CURRENT_SOURCE", REV_2));
+    expect((await h.readouts.read({ actorUserId: USER }, WS, current)).body.limits).not.toContain("EVIDENCE_PENDING");
+    const historicalOnly = await newSession(h, [{ ref_kind: "RUN", ref: RUN_A_W1 }]);
+    await persistCard(h, historicalOnly, laneReceipt(RUN_A_W1, "CURRENT_SOURCE", REV_2));
+    expect((await h.readouts.read({ actorUserId: USER }, WS, historicalOnly)).body.limits).toContain("EVIDENCE_PENDING");
+  });
+
+  it("the run authority's Hub availability read is historical only: on the current-source lane it is not made (the run status poll still is)", async () => {
+    const h = harness();
+    const current = await newSession(h, [{ ref_kind: "RUN", ref: RUN_A_W1 }, CURRENT_LANE_PIN]);
+    const historical = await newSession(h, [{ ref_kind: "RUN", ref: RUN_A_W1 }]);
+    const calls: string[] = [];
+    const admission = {
+      runtime: "REAL" as const,
+      runStatuses: async () => { calls.push("runStatuses"); return { kind: "OK" as const, status: 200, body: [] }; },
+      evidenceAvailability: async () => { calls.push("evidenceAvailability"); return { kind: "OK" as const, status: 200, body: { availability: { state: "AVAILABLE" }, readiness: "COMPLETE" } }; },
+    };
+    const readouts = new AiNativeReadoutService(h.store, h.clock, h.config as never, admission as never);
+    await readouts.read({ actorUserId: USER }, WS, current);
+    expect(calls).toEqual(["runStatuses"]);
+    calls.length = 0;
+    await readouts.read({ actorUserId: USER }, WS, historical);
+    expect(calls.sort()).toEqual(["evidenceAvailability", "runStatuses"]);
+  });
+
+  it("facts carry their read lane, and a review (historical by declaration) is never made STALE by a current-source revision", () => {
+    const events = [evidenceCard(RUN_A_W1, REV_1), laneReceipt(RUN_A_W1, "CURRENT_SOURCE", REV_2, 1_791_000_009_000)]
+      .map((card, index) => ({ sequence: index + 1, type: "tool.call.completed", payload: { card } }) as never);
+    const facts = evidenceFactsOfEvents(events, (raw) => contract.AiNativeToolCardSchema.parse(raw));
+    expect(facts.map((fact) => [fact.lane, fact.revision])).toEqual([["HISTORICAL", REV_1], ["CURRENT_SOURCE", REV_2]]);
+    const attempt = { review_id: newAiNativeId("rvw"), turn_id: newAiNativeId("trn"), ordinal: 1, created_at_utc_ms: 1_791_000_001_000,
+      scope: { experiment_id: null, plan_revision_id: null, node_id: null, run_ids: [RUN_A_W1], lane: REVIEW_EVIDENCE_LANE },
+      evidence_read: [{ run_id: RUN_A_W1, revision: REV_1, readiness: "COMPLETE", availability_state: "AVAILABLE" }] } as never;
+    const output = { review_id: "x" } as never;
+    expect(attemptState({ attempt, output, turnStatus: "COMPLETED", facts }).state).toBe("STALE");
+    expect(attemptState({ attempt, output, turnStatus: "COMPLETED", facts: factsOfLane(facts, REVIEW_EVIDENCE_LANE) }).state).toBe("READY");
   });
 });
 

@@ -2,13 +2,14 @@
  * QE-T090 (a read-only report never materializes; the refusal blocks no other reader), on the cell (A2 §17; S12-P15).
  * Lane BROWSER_QUANTBT_REAL. The model is the scripted TEST_ADAPTER; every tool call goes through the real gateway.
  *
- * Research's report read can repair a missing report upstream (a write), so AI Native never offers it as a read (BR-21): the
- * catalog drops `research.read_report` on a REAL deployment and the gateway refuses a call before anything runs. On a fresh
- * COMPLETED built-in Delta run whose report nobody has opened (Research seals its report core when the run completes), `scenario:read_more` calls every remaining read in one turn,
- * the report read among them: the report read is refused typed with no card, the reads after it in the same turn still run,
- * and the run's report rows are the same afterwards (`research.run_report_manifests_v1`, `run_report_export_jobs_v1`,
- * read-only SQL). The person then opens the run's Report screen: that manual read is Research's
- * own and the rows it writes are counted, which shows the side effect the agent path never triggers.
+ * A3 U-R2 (DX-77): Research's report detail read can repair a missing report upstream (a write), so the agent reads through
+ * `ResearchReportService.readStored` instead: the stored report, or a typed absence (`NOT_STORED` + reason + the build action
+ * the person may take), never a build, repair or export. On a fresh COMPLETED built-in Delta run whose report nobody has
+ * opened, `scenario:read_more` calls every remaining read in one turn, the report read among them: it SUCCEEDS (stored or typed
+ * absence), the reads after it in the same turn still run, and the run's report rows are the same afterwards
+ * (`research.run_report_manifests_v1`, `run_report_export_jobs_v1`, read-only SQL). The person then opens the run's Report
+ * screen: that manual read is Research's own and the rows it writes are counted, which shows the side effect the agent path never triggers.
+ * (Before A3 the report read was refused REPORT_READ_HAS_SIDE_EFFECT / TOOL_NOT_IN_TASK_SUBSET; that receipt is superseded.)
  *
  * Setup through the API (not under test): the run (Research's own preflight / create routes, ADMIN), the pins.
  * The executor's own refusal of a non-FIXTURE report reader is the fault half (lane F): unit `ai-native-readers-2.spec.ts`,
@@ -121,9 +122,8 @@ test("QE-P15-report-readonly: the agent's report read is refused before anything
   const index = calls.findIndex((call) => call.payload.name === "research.read_report");
   expect(index, "the report read was asked for").toBeGreaterThanOrEqual(0);
   const report = calls[index]!.payload;
-  expect(report.outcome).toBe("DENIED");
-  expect(["REPORT_READ_HAS_SIDE_EFFECT", "TOOL_NOT_IN_TASK_SUBSET"]).toContain(report.failure_code);
-  expect(report.card, "a refused read draws no card").toBeUndefined();
+  expect([report.outcome, report.failure_code ?? null], "A3 U-R2: the stored read is offered and answers").toEqual(["SUCCEEDED", null]);
+  expect(report.card?.ref?.run_id ?? report.card?.ref?.ref, "the card names the pinned run").toBeDefined();
   const later = calls.slice(index + 1);
   expect(later.map((call) => call.payload.name)).toEqual(["research.read_release_candidate", "research.read_run_progress", "readouts.read"]);
   const laterRan = later.filter((call) => call.payload.outcome === "SUCCEEDED" || (call.payload.outcome === "FAILED" && /^READ_/.test(call.payload.failure_code ?? "")));
@@ -132,7 +132,7 @@ test("QE-P15-report-readonly: the agent's report read is refused before anything
   expect(progress.outcome).toBe("SUCCEEDED");
   const afterAgent = await reportRows(runId);
   expect(afterAgent, "the agent path wrote no report row").toEqual(before);
-  assertions.push(`01 scenario:read_more (task ${task}) → ${calls.length} calls; research.read_report ${report.outcome} ${report.failure_code} (no card); the reads after it in the same turn: ${later.map((c) => `${c.payload.name} ${c.payload.outcome}${c.payload.failure_code ? ` ${c.payload.failure_code}` : ""}`).join("; ")}; report rows after the turn: manifests ${afterAgent.manifests}, export jobs ${afterAgent.jobs} (unchanged)`);
+  assertions.push(`01 scenario:read_more (task ${task}) → ${calls.length} calls; research.read_report ${report.outcome} (card ${JSON.stringify(report.card?.ref ?? null)}); the reads after it in the same turn: ${later.map((c) => `${c.payload.name} ${c.payload.outcome}${c.payload.failure_code ? ` ${c.payload.failure_code}` : ""}`).join("; ")}; report rows after the turn: manifests ${afterAgent.manifests}, export jobs ${afterAgent.jobs} (unchanged)`);
 
   await page.reload();
   await expect(page.locator("[data-turn][data-role='AGENT']").last()).toContainText("I read the pinned refs page by page.", { timeout: 60_000 });
@@ -159,7 +159,7 @@ test("QE-P15-report-readonly: the agent's report read is refused before anything
     assertions, network: [...network.entries, ...reportNetwork.entries], canonical_run_refs: [runId],
     persistence_assertion_refs: ["research.run_report_manifests_v1 / run_report_export_jobs_v1 counts before and after (cell psql, read-only)", "GET /ai-native/sessions/{id}/activity", "01 after page.reload()"],
     expected_source_refs: [`GET /research/runs/${runId}/progress`, `GET /quantbt/runs/${runId}/report (the person's read)`],
-    limitation: `the run is made through Research's routes (setup); on a REAL deployment the catalog drops the report read, so the refusal is ${report.failure_code} at the task subset; the executor's own refusal is unit-tested (ai-native-readers-2.spec.ts, ai-native-s11-k2.spec.ts)`,
+    limitation: "the run is made through Research's routes (setup); whether the stored read answers STORED or NOT_STORED depends on whether Research sealed the report core at completion; the typed absence on a run with no stored report is QE-A3B-read-stored (qe-a3b-read-stored-absence.real-spec.ts); the row snapshot over every report table is DB-tested (ai-native-a3b-read-stored.db.spec.ts)",
   });
   await context.close();
 });

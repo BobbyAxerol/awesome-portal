@@ -356,7 +356,7 @@ describe("S11-K4 · item 2 a skill pack names research.diagnose (K1 leftover)", 
     // No other pack claims the tool; the content stays free of volatile text (the loader verified the registry at import).
     // S12-P2B (QE-T052): readout_reviewer 1.1.0 names it for REVIEW too (the gateway offers it there); its guidance is checked in ai-native-s12-p2b-packs.spec.ts.
     expect(PACK_REGISTRY.filter((pack) => pack.required_tools.includes("research.diagnose")).map((pack) => pack.ref).sort())
-      .toEqual(["skill:readout_reviewer:1.1.0", "skill:structured_retrieval:1.1.0"]);
+      .toEqual(["skill:readout_reviewer:1.1.0", "skill:readout_reviewer:1.2.0", "skill:structured_retrieval:1.1.0"]); // A3-H: + 1.2.0 (1.1.0 retired, still registered)
   });
 
   it("retired structured_retrieval 1.0.0 resolves: same digest as published by S11-C1, never selected", () => {

@@ -236,7 +236,7 @@ test("QE-P20A-clear-range: Clear range unpins the asked range and keeps the bind
   const body = await answer.json();
   const bindingRef = (body.binding_ref ?? body.binding?.binding_ref) as string;
   expect((await pinnedBinding).status()).toBe(200);
-  await expect(page.locator("[data-dataset-binding]")).toContainText(DATASET, { timeout: 30_000 });
+  await expect(page.locator("[data-chart-status]")).toContainText(DATASET, { timeout: 30_000 }); // A3 U-R5: drawn from its bars, no metadata-only body
   assertions.push(`Resolve (DATASET ${DATASET}, by the person) → ${bindingRef} pinned`);
 
   /* Setup (API, not under test): the ref `Ask this range` writes, since no range can be drawn without bars (R5). */
@@ -281,7 +281,7 @@ test("QE-P20A-clear-range: Clear range unpins the asked range and keeps the bind
   await page.reload();
   await expect(page.locator("[data-screen='02 Write Indicator']")).toBeVisible({ timeout: 60_000 });
   await expect(page.locator("[data-range-bar]")).toContainText("@selected-range · no selection", { timeout: 60_000 });
-  await expect(page.locator("[data-dataset-binding]")).toContainText(DATASET, { timeout: 60_000 });
+  await expect(page.locator("[data-chart-status]")).toContainText(DATASET, { timeout: 60_000 });
   await expect(chip).toHaveCount(0);
   assertions.push("page.reload(): still no selection, the binding still drawn");
 

@@ -297,6 +297,17 @@ describe("05 fixture views", () => {
     expect(row("wfo_equity").textContent).toBe("series EQUITY_OOS · ≤ 192 · sampled · opens in Evidence Hub");
     expect(row("claim_family").textContent).toBe("NOT_ISSUED");
     expect(row("certification").textContent).toBe("NOT_ISSUED · P13_CERTIFICATE_NOT_ISSUED");
+    /* S12-A3I (A3 §13.2, DX-436 (3)): a formatted reading by the published unit beside the exact value, and the exact value copies as served. */
+    const display = (key: string) => document.querySelector(`[data-result-row="${key}"] [data-result-display]`)?.textContent ?? null;
+    expect(display("max_drawdown_fraction")).toBe("reads +8.10%");
+    expect(display("sharpe")).toBe("reads 1.230");
+    expect(display("TRADE_COUNT")).toBeNull(); // the exact value already reads as the formatted one
+    expect(display("decay")).toBeNull(); // an absence is never formatted
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    fireEvent.click(screen.getByRole("button", { name: "copy exact sharpe" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("1.23"));
+    expect(document.querySelector('[data-result-row="sharpe"] [data-result-copy]')?.textContent).toBe("copied");
     expect(row("revision").textContent).toBe(REVISION);
     expect(screen.getByText("READY · read-only · evidence available")).toBeTruthy();
     expect(within(readout()).getByText(/TRADE_COUNT · regimes · PRESENT · 7 COUNT/)).toBeTruthy();

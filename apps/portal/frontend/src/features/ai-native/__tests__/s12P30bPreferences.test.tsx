@@ -437,6 +437,9 @@ describe("Settings · a saved value nothing can honour says so at the field", ()
     const dialog = settings(preferences());
     expect(dialog.querySelector("[data-budget-use]")?.textContent).toContain("Analyze forms");
     expect(dialog.querySelector("[data-budget-use]")?.textContent).toContain("batch composer");
+    // A3-E (A3 §11.3): the agent's analysis is capped by the same saved values; the old "keeps the server's default" is gone.
+    expect(dialog.querySelector("[data-budget-use]")?.textContent).toContain("cap an analysis the agent asks for (the lower value wins");
+    expect(dialog.querySelector("[data-budget-use]")?.textContent).not.toContain("server's default");
     expect(dialog.querySelector("[data-preferences-applied]")?.textContent).toContain("analysis budget");
     expect([...dialog.querySelectorAll("[data-not-applied]")].map((row) => row.textContent).join(" ")).not.toContain("budget_defaults");
     /* The list is what this version can do, shown with nothing saved: it does not call anything saved. */

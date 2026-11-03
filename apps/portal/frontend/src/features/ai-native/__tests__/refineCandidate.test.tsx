@@ -431,7 +431,7 @@ describe("03 Refine candidate", () => {
     );
     expect(cta().disabled).toBe(true);
     expect(ctaReason()).toBe(CONFIRM_IN_CARD);
-    expect(document.querySelector("[data-activity-chip]")?.textContent).toBe("awaiting approval");
+    expect(document.querySelector("[data-activity-chip]")?.textContent).toBe("awaiting confirmation"); // S12-A3I (A3 §13.2): a confirmation, not a compute approval
     expect(rowOf(review, "parity")).toBe("NOT_RUN · optional for a DRAFT");
     expect(rowOf(review, "evidence")).toBe("none required for a DRAFT");
     expect(rowOf(review, "scope")).toBe("registration only · no run, no activation");

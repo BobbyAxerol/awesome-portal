@@ -29,10 +29,28 @@ def _features(source: dict) -> dict:
     return {feature["id"]: feature for feature in source["features"]}
 
 
-def test_revision7_is_metadata_only_and_preserves_both_approval_routes() -> None:
-    source = _source()
+def _revision7(source: dict) -> dict:
+    """The revision-7 shape: revision 8 minus AI_NATIVE_LOOP, the three research rows back in navigation."""
+    document = copy.deepcopy(source)
+    document["revision"] = 7
+    document["features"] = [feature for feature in document["features"] if feature["id"] != "AI_NATIVE_LOOP"]
+    for stage in document["lifecycle_stages"]:
+        stage["feature_ids"] = [feature_id for feature_id in stage["feature_ids"] if feature_id != "AI_NATIVE_LOOP"]
+    for feature in document["features"]:
+        if feature["id"] in ("ALPHA_POOL", "ALPHA_MINING", "STRATEGY_COMPOSER"):
+            feature["navigation"]["show_in_sidebar"] = True
+            feature["navigation"]["show_in_command_palette"] = True
+    return document
+
+
+# A3 AP-01 (DX-417): revision 8 carries the revision-7 approval metadata
+# unchanged; the revision-7 document itself must still load (compatibility).
+@pytest.mark.parametrize("revision", [8, 7])
+def test_revision7_is_metadata_only_and_preserves_both_approval_routes(revision: int) -> None:
+    source = _source() if revision == 8 else _revision7(_source())
     features = _features(source)
-    assert source["revision"] == 7
+    assert source["revision"] == revision
+    assert ("AI_NATIVE_LOOP" in features) == (revision == 8)
     assert features["APPROVALS"]["canonical_route"] == "/backtests/approvals"
     assert features["EXECUTION_APPROVALS"]["canonical_route"] == "/governance/approvals"
     assert features["APPROVALS"]["screen_ids"] == ["APPROVAL_INBOX_SCREEN"]

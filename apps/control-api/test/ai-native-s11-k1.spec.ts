@@ -268,8 +268,8 @@ async function seedHypotheses(h: Harness) {
 // ================================================================ R1 · the pipeline (pure)
 
 describe("S11-K1 · R1 the research reasoning pipeline (A: §4.2, A:208, A:212)", () => {
-  it("prepares the five diagnostic questions, never forced into one dimension", () => {
-    expect([...DIAGNOSTIC_INTENTS]).toEqual(["VERSION_IMPROVEMENT_WHY", "COST_VS_SIGNAL", "NO_FILL_CAUSE", "PARAMETER_SENSITIVITY", "DISCRIMINATING_NEXT_TEST"]);
+  it("prepares the six diagnostic questions, never forced into one dimension (A3-H: + PRIOR_ATTEMPTS, A3 §8.6)", () => {
+    expect([...DIAGNOSTIC_INTENTS]).toEqual(["VERSION_IMPROVEMENT_WHY", "COST_VS_SIGNAL", "NO_FILL_CAUSE", "PARAMETER_SENSITIVITY", "PRIOR_ATTEMPTS", "DISCRIMINATING_NEXT_TEST"]);
     for (const intent of DIAGNOSTIC_INTENTS) expect(DIAGNOSTIC_QUESTIONS[intent].length).toBeGreaterThan(10);
     expect(comparabilityFromAxes({ intended_differences: ["parameters"], uncontrolled_differences: ["costs"], missing_axes: [] }).verdict).toBe("NOT_COMPARABLE");
     expect(comparabilityFromAxes({ intended_differences: ["parameters"], uncontrolled_differences: [], missing_axes: ["window"] }).verdict).toBe("UNKNOWN");
@@ -300,7 +300,8 @@ describe("S11-K1 · R1 the research reasoning pipeline (A: §4.2, A:208, A:212)"
     comparisons: [{ window_key: "w1", baseline_node_key: "a.w1", candidate_node_key: "b.w1",
       comparability: { status: "CONFOUNDED", intended_differences: ["parameters"], uncontrolled_differences: ["costs"], missing_axes: [] } }] };
     const context = contextEvidence(records, readout);
-    expect(context.counts).toMatchObject({ failed_runs: 1, untested_budget: 1, rejected_candidates: 2 });
+    // A3-H (§8.6): the REVISE is rejected; the DEPRIORITIZE is counted apart (not prioritised is not refuted).
+    expect(context.counts).toMatchObject({ failed_runs: 1, untested_budget: 1, rejected_candidates: 1, deprioritised: 1 });
     // A test not run for budget never refutes: with nothing counted it reads UNTESTED, never CONTRADICTED.
     const lonely = assessmentBody("asm_dddddddddddddddddddd", "lonely", "PENDING", [o1.record_id]);
     expect(diagnoseHypothesis(lonely.record_id, [o1, lonely])!.verdict).toBe("PENDING");
@@ -314,7 +315,7 @@ describe("S11-K1 · R1 the research reasoning pipeline (A: §4.2, A:208, A:212)"
     expect(document.retrieval.steps.find((step) => step.tool === "research.read_evidence_bundle")).toMatchObject({ offered: false, reason: "NOT_IN_TASK_SUBSET" });
     expect(document.retrieval.steps.find((step) => step.tool === "research.read_evidence")).toMatchObject({ offered: true, run_ids: [RUN_A] });
     expect(document.comparability).toEqual({ pairs: [expect.objectContaining({ status: "CONFOUNDED", verdict: "NOT_COMPARABLE", uncontrolled: ["costs"] })] });
-    expect(document.other_questions).toHaveLength(4);
+    expect(document.other_questions).toHaveLength(5);
     expect(diagnose({ ...{ intent: "NO_FILL_CAUSE" as const, alphaId: ALPHA, runIds: [], baselineRunId: null, pinnedRefs: [], taskKind: "ANALYSIS" as const,
       offered: () => true, profile: { records: [], hypotheses: null, truncated: false }, readout: null, hypothesisId: null } }).comparability).toEqual({ absence: "NO_EXPERIMENT" });
   });
@@ -411,7 +412,7 @@ describe("S11-K1 · R1 research.diagnose through the real gateway (test adapter)
     expect((await h.activity(sessionId)).find((event) => event.type === "tool.call.completed")?.payload).toMatchObject({ name: "research.diagnose", outcome: "SUCCEEDED" });
     const review = await h.prepare(sessionId, "REVIEW");
     expect(review.tools.map((tool) => tool.name)).toContain("research.diagnose");
-    expect(review.precompiled.compiled.plan.blocks.map((block) => block.ref)).toContain("skill:readout_reviewer:1.1.0");
+    expect(review.precompiled.compiled.plan.blocks.map((block) => block.ref)).toContain("skill:readout_reviewer:1.2.0"); // A3-H: 1.1.0 → 1.2.0 (sixth intent)
   });
 });
 

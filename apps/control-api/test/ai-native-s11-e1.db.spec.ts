@@ -28,7 +28,7 @@ import { AiNativeExperimentsRepository } from "../src/ai-native/experiments/expe
 import { AI_NATIVE_OPS_METRICS } from "../src/ai-native/metrics/ops-metrics";
 import { AiNativeProfileRepository } from "../src/ai-native/profile/profile.repository";
 import { AiNativeMemoryRepository } from "../src/ai-native/memory/memory.repository"; // S11-K2 (A: 5.9)
-import { type ConformanceBackend, type ConformanceStateView, type ConformanceStores, conformanceHarnessWith } from "../src/ai-native/provider/conformance/harness";
+import { type ConformanceBackend, type ConformanceStateView, type ConformanceStores, conformanceHarnessWith, planBlockRefs } from "../src/ai-native/provider/conformance/harness";
 import { CONFORMANCE_SCENARIOS, runProviderSmoke } from "../src/ai-native/provider/conformance/scenarios";
 import { AiNativeProviderRepository } from "../src/ai-native/provider/provider.repository";
 import { AiNativeSessionRepository } from "../src/ai-native/session.repository";
@@ -109,6 +109,9 @@ function repositoryBackend(database: Pool, stores: ConformanceStores): Conforman
       planRevisions: await rows("SELECT plan_revision_id FROM ai_native.plan_revisions WHERE workspace_id = $1"),
       approvals: await rows("SELECT approval_id FROM ai_native.approvals WHERE workspace_id = $1"),
       commands: await rows("SELECT command_id FROM ai_native.dispatch_commands WHERE workspace_id = $1"),
+      // A3-H (A3 §14.2): the stored delivery plans, so S13's host check reads them here too.
+      plan_block_refs: planBlockRefs(await rows<{ attempt_id: string; context_plan: unknown }>(
+        `SELECT a.attempt_id, a.context_plan FROM ai_native.turn_attempts a JOIN ai_native.turns t ON t.turn_id = a.turn_id ${OF_WS.replace("{alias}", "t")}`)),
     };
   };
   return {

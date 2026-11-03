@@ -168,6 +168,12 @@ function holds(root: unknown, users: ReadonlySet<unknown>, depth = 0, seen = new
   return values.some((value) => holds(value, users, depth + 1, seen));
 }
 
+// A3-E (A3 §10.2 last row): a START from a Portal session pins its durable grant (DISPATCH, approval, account generation, expiry).
+const SESSION_AUTHORITY = { portalSessionId: "ses_a3erunnerauthaaaaaaa", userGeneration: 1, absoluteExpiresAtUtcMs: 1_790_950_000_000 + 600_000 };
+const startFromSession = (w: World, experimentId: string, planRevisionId: string, seq = 0) =>
+  w.proc.continuations.continuation(actor, experimentId, { action: "START", plan_revision_id: planRevisionId, expected_continuation_seq: seq, idempotency_key: key() },
+    SESSION_AUTHORITY);
+
 // ======================================================================== durable background stepping
 
 describe("S12-P2A · QF-04-14 durable batch continuation runner", () => {
@@ -524,5 +530,88 @@ describe("S12-P2A · Loop Map experiment counts (own approvals and experiments o
     // Another member of the workspace sees none of it.
     expect((await loop.summary({ actorUserId: "usr_s12p2a_b" }, WS)).body).toMatchObject({ jobs: { experiment_nodes: 0 }, approvals: { plans_ready: 0 },
       attention: { expired: 0 } });
+  });
+});
+
+describe("A3-E · the batch START is a durable grant with its own bounds (A3 §10.2)", () => {
+  it("the START row pins a DURABLE_GRANT: DISPATCH only, the approval and START refs, the account generation, the approval's expiry; no token", async () => {
+    const w = world();
+    const { experimentId, plan, approvalId } = await approvedBatch(w);
+    await startFromSession(w, experimentId, plan.plan_revision_id);
+    const row = w.memory.state.continuations!.find((item) => item.action === "START")!;
+    const approval = w.memory.state.approvals.find((item) => item.approval_id === approvalId)!;
+    expect(row.authority_binding).toEqual({
+      schema_version: "ai_native.authority_binding.v1", kind: "DURABLE_GRANT", actor_user_id: USER, workspace_id: WS,
+      portal_session_id: SESSION_AUTHORITY.portalSessionId, user_generation: 1, scopes: ["DISPATCH"], approval_ref: approvalId, grant_ref: row.continuation_id,
+      expires_at_utc_ms: approval.expires_at_utc_ms, bound_at_utc_ms: w.clock.t,
+    });
+    expect(JSON.stringify(row.authority_binding)).not.toMatch(/token|cookie|csrf/i);
+  });
+
+  it("logout / an expired browser session does not stop the consented batch: the runner steps under the grant (the session is never read)", async () => {
+    const w = world();
+    const { experimentId, plan, first } = await approvedBatch(w);
+    await startFromSession(w, experimentId, plan.plan_revision_id);
+    w.clock.t = SESSION_AUTHORITY.absoluteExpiresAtUtcMs + 1; // the browser session is over; the approval (30 min) is not
+    complete(w, first);
+    await w.proc.runner.pass();
+    expect(lease(w, experimentId)).toMatchObject({ last_outcome: "STEPPED", last_node_id: nodeOf(plan, "b.w1") });
+    expectOneRunPerIntent(w);
+  });
+
+  it("a revoke-all or a password change after START (account generation moved) stops the grant: ACTOR_GENERATION_CHANGED, nothing sent", async () => {
+    const w = world();
+    const { experimentId, plan, first } = await approvedBatch(w);
+    await startFromSession(w, experimentId, plan.plan_revision_id);
+    complete(w, first);
+    w.directory.users.set(USER, admin({ sessionVersion: 2 }));
+    const before = w.memory.state.commands.length;
+    await w.proc.runner.pass();
+    expect(w.memory.state.commands.length).toBe(before);
+    expect([lease(w, experimentId)?.last_outcome, lease(w, experimentId)?.last_reason_code]).toEqual(["ACTOR_INELIGIBLE", "ACTOR_GENERATION_CHANGED"]);
+    expect(await w.proc.runner.status(actor, experimentId)).toMatchObject({ consent_state: "ACTIVE", execution_state: "FAILED", execution_reason_code: "ACTOR_GENERATION_CHANGED" });
+  });
+
+  it("a START written without a Portal session (in-process caller) keeps the DX-323 account re-check only", async () => {
+    const w = world();
+    const { experimentId, plan, first } = await approvedBatch(w);
+    await start(w, experimentId, plan.plan_revision_id);
+    expect(w.memory.state.continuations!.find((item) => item.action === "START")!.authority_binding ?? null).toBeNull();
+    complete(w, first);
+    w.directory.users.set(USER, admin({ sessionVersion: 2 }));
+    await w.proc.runner.pass();
+    expect(lease(w, experimentId)?.last_outcome).toBe("STEPPED");
+  });
+});
+
+describe("A3-E · F12 planned drain and an interrupted admitted run (A3 §11.5)", () => {
+  it("a planned stop starts no new step: a pass after onModuleDestroy steps nothing and the runner retires", async () => {
+    const w = world();
+    const { experimentId, plan, first } = await approvedBatch(w);
+    await start(w, experimentId, plan.plan_revision_id);
+    complete(w, first);
+    w.proc.runner.onApplicationBootstrap();
+    await w.proc.runner.onModuleDestroy();
+    const before = w.memory.state.commands.length;
+    expect(await w.proc.runner.pass()).toBe(0);
+    expect(w.memory.state.commands.length).toBe(before);
+    // Another process (after the restart) steps it; nothing was lost and nothing is created twice.
+    expect(await w.spawn().runner.pass()).toBe(1);
+    expect(lease(w, experimentId)).toMatchObject({ last_outcome: "STEPPED", last_node_id: nodeOf(plan, "b.w1") });
+    expectOneRunPerIntent(w);
+  });
+
+  it("a control-plane loss that ends an admitted run FAILED (F12) reads FAILED, never COMPLETED, and is never replaced by a second create", async () => {
+    const w = world();
+    const { experimentId, plan, first } = await approvedBatch(w);
+    await start(w, experimentId, plan.plan_revision_id);
+    const runId = runOf(w, first)!;
+    w.authority.failed.add(runId); // Research failed the run after its lease (the worker lost the control API)
+    await w.proc.runner.pass();
+    const firstIntent = w.memory.state.commands.find((row) => row.command_id === first)!.client_intent_id;
+    expect(w.authority.creates(firstIntent)).toHaveLength(1);
+    expect(lease(w, experimentId)).toMatchObject({ last_outcome: "STEPPED", last_node_id: nodeOf(plan, "b.w1") });
+    expect(w.authority.completed.has(runId)).toBe(false);
+    expectOneRunPerIntent(w);
   });
 });

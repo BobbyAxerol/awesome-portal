@@ -8,8 +8,7 @@
  * is a real-lane receipt.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -21,10 +20,9 @@ import { AI_NATIVE_ROOT, AI_NATIVE_REFINE, AI_NATIVE_WRITE, refinePath, sessionP
 import { PlanDataFields, useDatasetChoices } from "../screens/PlanDataFields";
 import { SessionAnalyses } from "../screens/SessionAnalyses";
 import { TurnMessage } from "../screens/StartResearch";
-import { nextStep, resumeRows, RESUME_ROW_READS, type ResumeFacts } from "../state/axes";
+import { nextStep, RESUME_NOT_PUBLISHED, RESUME_PART_NOT_READ, RESUME_PART_OFF, resumeRows, type ResumeSummary } from "../state/axes"; // A3 §9.3
 import { sessionTitleOf } from "../state/conversation";
 import { DOCK_DRAFT_READING, DOCK_NO_SOURCE, DOCK_SESSION_WAIT, dockSourceWait } from "../state/drafts";
-import { useResumeRead } from "../state/resumeFacts";
 import type { ConversationTurn } from "../state/conversation";
 import { gateLine, headerChip } from "../state/refine";
 import { experimentLabel } from "../state/verify";
@@ -102,6 +100,16 @@ const analysesPage = (items: { analysis_id: string; kind: string; question: stri
   complete: true,
   continuation: null,
   etag: "\"an-list\"",
+});
+
+/** A3 §9.3: a list row's Resume summary; parts default to READ with nothing in them. */
+const summaryOf = (over: Partial<ResumeSummary>): ResumeSummary => ({
+  schema_version: "ai_native.session_summary.v1",
+  pins: { alpha: null, run: null, dataset: null },
+  draft: { state: "READ", draft: null },
+  plan: { state: "READ", plan: null },
+  analyses: { state: "READ", count: 0, newest_status: null },
+  ...over,
 });
 
 beforeEach(() => {
@@ -289,10 +297,12 @@ describe("S12-P13 · 03 reasons and the expired gate line", () => {
     mountAt(refinePath(SID));
     await waitFor(() => expect(document.querySelector("#an-refine-cta-reason")?.getAttribute("data-reason-kind")).toBe("SOURCE_INVALID"));
   });
-  it("#11 the chip keeps the hi-fi word; its title says whose confirmation it waits for", () => {
+  // S12-A3I (A3 §13.2): the word is the action's, a confirmation of a registration, never the compute approval of 04.
+  it("#11 the chip names a confirmation, not a compute approval; its title says whose confirmation it waits for", () => {
     const chip = headerChip("checked", true);
-    expect(chip.label).toBe("awaiting approval");
+    expect(chip.label).toBe("awaiting confirmation");
     expect(chip.title).toContain("your own confirmation");
+    expect(chip.title).toContain("not a compute approval");
   });
 });
 
@@ -414,31 +424,28 @@ describe("#23 sessions get a name from the first message", () => {
 });
 
 describe("#24 a Resume row reflects the session's draft, analyses and plan", () => {
-  const axes = (patch: Partial<SnapshotAxes>) => ({ ...snapshot().axes, ...patch }) as SnapshotAxes;
+  // A3 §9.3: the row's facts are the `summary` the list row carries; the screen reads no snapshot or analyses list per row.
   type PlanAxis = NonNullable<SnapshotAxes["plan"]>;
   const plan = (compilation_status: PlanAxis["compilation_status"]): PlanAxis => ({ experiment_id: "exp_aaaaaaaaaaaaaaaaaaaa", plan_revision_id: "plr_aaaaaaaaaaaaaaaaaaaa", seq: 2, compilation_status, derived: "CURRENT" }) as PlanAxis;
-  const draft = { draft_id: "dft_aaaaaaaaaaaaaaaaaaaa", head_revision_id: "dr_aaaaaaaaaaaaaaaaaaaa", head_seq: 3, head_digest: "sha256:0", registration: { state: "NOT_REGISTERED", alpha_version_id: null } } as NonNullable<SnapshotAxes["draft"]>;
-  const facts = (over: Partial<ResumeFacts>): ResumeFacts => ({ snapshot: null, analyses: null, ...over });
+  const draft = { draft_id: "dft_aaaaaaaaaaaaaaaaaaaa", head_revision_id: "dr_aaaaaaaaaaaaaaaaaaaa", head_seq: 3, registration_state: "NOT_REGISTERED", validation: "NOT_CHECKED" } as const;
+  const planPart = (status: PlanAxis["compilation_status"], over: Partial<{ derived: PlanAxis["derived"] | null; approval: string }> = {}) =>
+    ({ state: "READ", plan: { experiment_id: "xpt_aaaaaaaaaaaaaaaaaaaa", plan_revision_id: "pl_aaaaaaaaaaaaaaaaaaaa", seq: 2, compilation_status: status, derived: "CURRENT", approval: "NONE", ...over } }) as ResumeSummary["plan"];
 
   it("the draft, its validation, the plan and the analyses each get their own row, from the server's values", () => {
-    const rows = resumeRows(
-      facts({
-        snapshot: snapshot({ axes: axes({ draft, draft_validation: "NOT_CHECKED", plan: plan("INCOMPLETE"), run: null }) }),
-        analyses: { kind: "listed", count: 2, complete: true, newest: "SUCCEEDED" },
-      }),
-    );
+    const rows = resumeRows(summaryOf({ draft: { state: "READ", draft }, plan: planPart("INCOMPLETE"), analyses: { state: "READ", count: 2, newest_status: "SUCCEEDED" } }));
     expect(rows.map((row) => row.k)).toEqual(["draft", "plan", "analysis"]);
     expect(rows[0]).toMatchObject({ value: "NOT_CHECKED", note: `${draft.draft_id} · rev 3 · NOT_REGISTERED` });
     expect(rows[1]).toMatchObject({ value: "INCOMPLETE", note: "rev 2" });
     expect(rows[2]).toMatchObject({ value: "SUCCEEDED", note: "2 in this session" });
   });
-  it("a bound run and an approval state read verbatim; NONE and UNBOUND add no noise", () => {
-    const rows = resumeRows(facts({ snapshot: snapshot({ axes: axes({ run: { run_id: "run_a", link_verified: true }, evidence: "PENDING", approval: "EXPIRED" }) }) }));
-    expect(rows.map((row) => `${row.k} ${row.value}`)).toEqual(["approval EXPIRED", "run run_a", "evidence PENDING"]);
-    expect(resumeRows(facts({ snapshot: snapshot() }))).toEqual([]);
+  it("an approval state reads verbatim; NONE and an empty session add no noise", () => {
+    const rows = resumeRows(summaryOf({ plan: planPart("READY_TO_APPROVE", { approval: "EXPIRED", derived: null }) }));
+    expect(rows.map((row) => `${row.k} ${row.value}`)).toEqual(["approval EXPIRED", "plan READY_TO_APPROVE", "analysis none"]);
+    expect(rows[1].note).toBe("rev 2");
+    expect(resumeRows(summaryOf({ draft: { state: "NOT_READ", reason_code: "NOT_ENABLED" }, plan: { state: "NOT_READ", reason_code: "NOT_ENABLED" } })).map((row) => row.k)).toEqual(["analysis"]);
   });
-  it("a page cut by the server says the count is partial", () => {
-    expect(resumeRows(facts({ analyses: { kind: "listed", count: 25, complete: false, newest: "RUNNING" } }))[0]).toMatchObject({ value: "RUNNING", note: "25 read · more exist" });
+  it("a count is the server's: a session with more than one page of analyses says how many", () => {
+    expect(resumeRows(summaryOf({ analyses: { state: "READ", count: 75, newest_status: "RUNNING" } }))[0]).toMatchObject({ value: "RUNNING", note: "75 in this session" });
   });
   it("next step: an incomplete plan points at 04 only when nothing more urgent is open", () => {
     const incomplete = { plan: plan("INCOMPLETE") };
@@ -448,17 +455,19 @@ describe("#24 a Resume row reflects the session's draft, analyses and plan", () 
     expect(nextStep(session({ task_state: "WAITING_INPUT", counts: { turns: 1, tasks_active: 1, interactions_awaiting: 1 } }), incomplete)).toBe("answer the open question");
     expect(nextStep(session({ task_state: "WAITING_INPUT" }), { plan: plan("READY_TO_APPROVE") })).toBe("your turn");
     expect(nextStep(session({ task_state: "WAITING_INPUT" }), { plan: { ...plan("INCOMPLETE"), derived: "SUPERSEDED" } })).toBe("your turn");
+    expect(nextStep(session({ task_state: "WAITING_INPUT" }), { plan: { ...plan("INCOMPLETE"), derived: null } })).toBe("your turn");
     expect(nextStep(session({ task_state: "WAITING_INPUT" }))).toBe("your turn");
   });
 
   const rowEl = (id: string) => document.querySelector(`[data-resume] tr[data-session='${id}']`) as HTMLElement;
+  const perRowReads = () => calls.filter((call) => call.url.includes("/snapshot") || call.url.includes("/analyses"));
 
   it("00 draws them, and an untitled session reads its draft instead of an id alone", async () => {
-    const snap = snapshot({ axes: axes({ draft, draft_validation: "NOT_CHECKED", plan: plan("INCOMPLETE") }) });
     serve((url, method) => {
-      if (url.includes("/analyses")) return json(200, analysesPage([{ analysis_id: "an_aaaaaaaaaaaaaaaaaaaa", kind: "FORMULA", question: "q", status: "SUCCEEDED" }]));
-      if (url.includes("/snapshot")) return json(200, snap);
-      if (url.startsWith(`${API}/sessions`) && method === "GET") return json(200, listPage([session({ title: null, task_state: "WAITING_INPUT" })]));
+      if (url.startsWith(`${API}/sessions`) && method === "GET") {
+        return json(200, listPage([session({ title: null, task_state: "WAITING_INPUT", summary: summaryOf({ draft: { state: "READ", draft }, plan: planPart("INCOMPLETE"),
+          analyses: { state: "READ", count: 1, newest_status: "SUCCEEDED" } }) })]));
+      }
       return undefined;
     });
     mountAt(AI_NATIVE_ROOT);
@@ -468,29 +477,34 @@ describe("#24 a Resume row reflects the session's draft, analyses and plan", () 
     expect(rowEl(SID).textContent).toContain("resolve the plan's missing inputs · 04 Verify");
     expect(rowEl(SID).querySelector("[data-resume-name]")?.textContent).toBe(`draft ${draft.draft_id}`);
     expect(calls.filter((call) => call.method !== "GET" && !call.url.includes("/loop"))).toEqual([]);
+    expect(perRowReads()).toEqual([]);
   });
-  it("only the newest rows are read; the rest say so, nothing is guessed", async () => {
-    const many = Array.from({ length: RESUME_ROW_READS + 2 }, (_, index) => session({ session_id: `ses_${String(index).padStart(20, "a")}`, title: `row ${index}` }));
+  it("every row is drawn from its summary, past row 10 and on the next page; nothing is read per row", async () => {
+    const many = Array.from({ length: 12 }, (_, index) => session({ session_id: `ses_${String(index).padStart(20, "a")}`, title: `row ${index}`,
+      summary: summaryOf({ analyses: { state: "READ", count: index, newest_status: index === 0 ? null : "SUCCEEDED" } }) }));
+    const nextPage = [session({ session_id: "ses_nextpageaaaaaaaaaaaaa", title: "row 12", summary: summaryOf({ draft: { state: "READ", draft } }) })];
     serve((url, method) => {
-      if (url.includes("/analyses")) return json(200, analysesPage([]));
-      if (url.startsWith(`${API}/sessions`) && method === "GET" && !url.includes("/snapshot")) return json(200, listPage(many));
+      if (url.startsWith(`${API}/sessions`) && method === "GET") {
+        return url.includes("cursor=") ? json(200, listPage(nextPage)) : json(200, listPage(many, { next_cursor: "c-2", coverage: "PARTIAL" }));
+      }
       return undefined;
     });
     mountAt(AI_NATIVE_ROOT);
-    const last = many[many.length - 1].session_id;
-    await waitFor(() => expect(rowEl(last)).not.toBeNull());
-    await waitFor(() => expect(calls.filter((call) => call.url.includes("/snapshot")).length).toBe(RESUME_ROW_READS));
-    expect(rowEl(last).querySelector("[data-resume-unread]")?.textContent).toBe("draft, plan and analyses not read here · open the session");
+    const eleventh = many[10].session_id;
+    await waitFor(() => expect(rowEl(eleventh)?.querySelector("[data-resume-row='analysis']")?.textContent).toContain("10 in this session"));
+    expect(rowEl(many[11].session_id).querySelector("[data-resume-row='analysis']")?.textContent).toContain("11 in this session");
+    expect(rowEl(many[0].session_id).querySelector("[data-resume-row='analysis']")?.textContent).toContain("no analysis in this session");
+    expect(document.querySelector("[data-resume-unread]")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+    await waitFor(() => expect(rowEl("ses_nextpageaaaaaaaaaaaaa")?.querySelector("[data-resume-row='draft']")?.textContent).toContain("NOT_CHECKED"));
+    expect(perRowReads()).toEqual([]);
+    expect(calls.filter((call) => call.url.startsWith(`${API}/sessions`) && call.method === "GET")).toHaveLength(2);
   });
-  it("a refused row read says so and keeps the row", async () => {
-    serve((url, method) => {
-      if (url.includes("/snapshot")) return json(503, { error: { code: "AI_NATIVE_UNAVAILABLE", message: "not now" }, request_id: "r" });
-      if (url.includes("/analyses")) return json(200, analysesPage([]));
-      if (url.startsWith(`${API}/sessions`) && method === "GET") return json(200, listPage([session({ session_id: SID_B })]));
-      return undefined;
-    });
+  it("a list row without a summary (an older server) says so and reads nothing for it", async () => {
+    serve((url, method) => (url.startsWith(`${API}/sessions`) && method === "GET" ? json(200, listPage([session({ session_id: SID_B })])) : undefined));
     mountAt(AI_NATIVE_ROOT);
-    await waitFor(() => expect(rowEl(SID_B)?.querySelector("[data-resume-unread]")?.textContent).toContain("not read"));
+    await waitFor(() => expect(rowEl(SID_B)?.querySelector("[data-resume-unread]")?.textContent).toBe(RESUME_NOT_PUBLISHED));
+    expect(perRowReads()).toEqual([]);
   });
   it("Your work says what `needs action` counts", async () => {
     serve((url) =>
@@ -569,95 +583,37 @@ describe("review 6 · 02 while the snapshot reads", () => {
 });
 
 describe("review 7 · a Resume row tells its reads apart", () => {
+  // A3 §9.3: "not read" (the list could not read a part), switched off (no row) and zero are three different things.
   const row = () => document.querySelector(`[data-resume] tr[data-session='${SID}']`) as HTMLElement;
   const analysisRow = () => row()?.querySelector("[data-resume-row='analysis']") as HTMLElement | null;
   const listOf = (session_: ReturnType<typeof session>) => json(200, listPage([session_]));
 
-  it("the words differ for refused, pending and zero", () => {
-    const rowOf = (analyses: ResumeFacts["analyses"]) => resumeRows({ snapshot: null, analyses })[0];
-    expect(rowOf({ kind: "reading" })).toMatchObject({ k: "analysis", value: "reading" });
-    expect(rowOf({ kind: "refused", reason: "not now" })).toMatchObject({ k: "analysis", value: "not read", note: "not now" });
-    expect(rowOf({ kind: "listed", count: 0, complete: true, newest: null })).toMatchObject({ k: "analysis", value: "none", note: "no analysis in this session" });
+  it("the words differ for not read, switched off and zero (a draft or plan switched off adds no row)", () => {
+    const rowOf = (analyses: ResumeSummary["analyses"]) => resumeRows(summaryOf({ analyses }))[0];
+    expect(rowOf({ state: "NOT_READ", reason_code: "UNAVAILABLE" })).toMatchObject({ k: "analysis", value: "not read", note: RESUME_PART_NOT_READ });
+    expect(rowOf({ state: "NOT_READ", reason_code: "NOT_ENABLED" })).toMatchObject({ k: "analysis", value: "not read", note: RESUME_PART_OFF }); // DX-P30E-2: never "none"
+    expect(rowOf({ state: "READ", count: 0, newest_status: null })).toMatchObject({ k: "analysis", value: "none", note: "no analysis in this session" });
+    const draftNotRead = resumeRows(summaryOf({ draft: { state: "NOT_READ", reason_code: "UNAVAILABLE" }, plan: { state: "NOT_READ", reason_code: "UNAVAILABLE" } }));
+    expect(draftNotRead.map((item) => `${item.k} ${item.value}`)).toEqual(["draft not read", "plan not read", "analysis none"]);
   });
-  it("a refused list draws its reason on the row", async () => {
-    serve((url, method) => {
-      if (url.includes("/analyses")) return unavailable("the analysis store is down");
-      if (url.includes("/snapshot")) return json(200, snapshot());
-      return url.startsWith(`${API}/sessions`) && method === "GET" ? listOf(session()) : undefined;
-    });
+  it("a part the list could not read draws its reason on the row", async () => {
+    serve((url, method) => (url.startsWith(`${API}/sessions`) && method === "GET" ? listOf(session({ summary: summaryOf({ analyses: { state: "NOT_READ", reason_code: "UNAVAILABLE" } }) })) : undefined));
     mountAt(AI_NATIVE_ROOT);
     await waitFor(() => expect(analysisRow()?.textContent).toContain("not read"));
-    expect(analysisRow()?.textContent).toContain(toAiNativeRefusal(new PortalApiError("x", 503, "AI_NATIVE_UNAVAILABLE", null)).message);
+    expect(analysisRow()?.textContent).toContain(RESUME_PART_NOT_READ);
+    expect(analysisRow()?.querySelector("[title]")?.getAttribute("title")).toContain("UNAVAILABLE");
   });
-  it("a pending list reads as reading, zero analyses as none", async () => {
-    serve((url, method) => {
-      if (url.includes("/analyses")) return never();
-      if (url.includes("/snapshot")) return json(200, snapshot());
-      return url.startsWith(`${API}/sessions`) && method === "GET" ? listOf(session()) : undefined;
-    });
-    const first = mountAt(AI_NATIVE_ROOT);
-    await waitFor(() => expect(analysisRow()?.textContent).toContain("reading"));
-    first.unmount();
-    serve((url, method) => {
-      if (url.includes("/analyses")) return json(200, analysesPage([]));
-      if (url.includes("/snapshot")) return json(200, snapshot());
-      return url.startsWith(`${API}/sessions`) && method === "GET" ? listOf(session()) : undefined;
-    });
+  it("zero analyses read as none, and a summary that names nothing still ends as untitled", async () => {
+    serve((url, method) => (url.startsWith(`${API}/sessions`) && method === "GET" ? listOf(session({ title: null, summary: summaryOf({}) })) : undefined));
     mountAt(AI_NATIVE_ROOT);
     await waitFor(() => expect(analysisRow()?.textContent).toContain("no analysis in this session"));
+    expect(row().querySelector("[data-resume-name]")?.textContent).toBe("untitled · no title set");
   });
-  it("while its snapshot reads, a row says so and an untitled one is not called untitled", async () => {
-    serve((url, method) => {
-      if (url.includes("/snapshot")) return never();
-      if (url.includes("/analyses")) return json(200, analysesPage([]));
-      return url.startsWith(`${API}/sessions`) && method === "GET" ? listOf(session({ title: null })) : undefined;
-    });
+  it("a pinned alpha names an untitled row before its draft", async () => {
+    serve((url, method) => (url.startsWith(`${API}/sessions`) && method === "GET"
+      ? listOf(session({ title: null, summary: summaryOf({ pins: { alpha: "a_named", run: "rrun_x", dataset: null } }) })) : undefined));
     mountAt(AI_NATIVE_ROOT);
-    await waitFor(() => expect(row()?.querySelector("[data-resume-reading]") ?? null).not.toBeNull());
-    expect(row().querySelector("[data-resume-name]")?.textContent).toBe("reading the session…");
-    expect(row().textContent).not.toContain("untitled");
-  });
-  it("a read that names nothing still ends as untitled", async () => {
-    serve((url, method) => {
-      if (url.includes("/snapshot")) return json(200, snapshot());
-      if (url.includes("/analyses")) return json(200, analysesPage([]));
-      return url.startsWith(`${API}/sessions`) && method === "GET" ? listOf(session({ title: null })) : undefined;
-    });
-    mountAt(AI_NATIVE_ROOT);
-    await waitFor(() => expect(row()?.querySelector("[data-resume-name]")?.textContent).toBe("untitled · no title set"));
-    expect(row().querySelector("[data-resume-reading]")).toBeNull();
-  });
-});
-
-describe("review 8 · Resume facts follow the revision the list reports", () => {
-  const wrapper = () => {
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    return ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
-  };
-  it("a newer list revision reads the snapshot and the analyses again; the old facts never sit beside it", async () => {
-    const axisOf = (status: "DRAFT" | "INCOMPLETE") => ({ experiment_id: "exp_aaaaaaaaaaaaaaaaaaaa", plan_revision_id: "plr_aaaaaaaaaaaaaaaaaaaa", seq: 1, compilation_status: status, derived: "CURRENT" }) as NonNullable<SnapshotAxes["plan"]>;
-    let snap = snapshot({ axes: { ...snapshot().axes, plan: axisOf("DRAFT") } });
-    serve((url) => {
-      if (url.includes("/snapshot")) return json(200, snap);
-      if (url.includes("/analyses")) return json(200, analysesPage([]));
-      return undefined;
-    });
-    const hook = renderHook(({ revision }: { revision: number }) => useResumeRead("usr_p30a", "w", SID, true, revision), { wrapper: wrapper(), initialProps: { revision: 4 } });
-    await waitFor(() => expect(hook.result.current.kind).toBe("read"));
-    const reads = () => calls.filter((call) => call.url.includes("/snapshot")).length;
-    const lists = () => calls.filter((call) => call.url.includes("/analyses")).length;
-    await waitFor(() => expect(lists()).toBe(1));
-    expect(reads()).toBe(1);
-
-    snap = snapshot({ snapshot_revision: 5, axes: { ...snapshot().axes, plan: axisOf("INCOMPLETE") } });
-    hook.rerender({ revision: 5 });
-    expect(hook.result.current.kind).toBe("reading");
-    await waitFor(() => {
-      const current = hook.result.current;
-      expect(current.kind === "read" ? current.facts.snapshot?.axes.plan?.compilation_status : null).toBe("INCOMPLETE");
-    });
-    expect(reads()).toBe(2);
-    await waitFor(() => expect(lists()).toBe(2));
+    await waitFor(() => expect(row()?.querySelector("[data-resume-name]")?.textContent).toBe("alpha a_named"));
   });
 });
 

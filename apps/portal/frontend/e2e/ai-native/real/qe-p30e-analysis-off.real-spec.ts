@@ -2,7 +2,7 @@
  * The server's own refusal of the analyses list (S12-P30E, DX-P30E-2). Lane BROWSER_DOMAIN_REAL. It runs only in its closing slot, with `FEATURE_AI_NATIVE_ANALYSIS=false` on the cell (`cell.sh flag`,
  * then `cell.sh up`): the first assertion fails with the flag on.
  *
- *   QE-P30e-analysis-off  00: a Resume row keeps its snapshot rows and says `not read`, never `none`. 01: draws no analyses block, since none can exist
+ *   QE-P30e-analysis-off  00: a Resume row says `not read` from the list's summary (A3 §9.3: analyses NOT_READ NOT_ENABLED), never `none`. 01: draws no analyses block, since none can exist
  */
 import { expect, test, type BrowserContext } from "@playwright/test";
 
@@ -51,7 +51,7 @@ test("QE-P30e-analysis-off: with the analysis flag off a Resume row says not rea
     test_id: "QE-P30e-analysis-off", mapped_requirement_ids: ["QF-00-05"], lane: "BROWSER_DOMAIN_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
     actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries,
     persistence_assertion_refs: [`GET analyses?session_id=${sessionId}: 404 AI_NATIVE_ANALYSIS_NOT_ENABLED`],
-    expected_source_refs: ["GET analyses?session_id=", "GET sessions/{id}/snapshot"],
+    expected_source_refs: ["GET analyses?session_id=", "GET sessions (summary)"],
     limitation: "Only the analyses list is refused here. A server refusal of the snapshot read on a Resume row, and of a draft read on 02 and 03, is unit only",
   });
   await context.close();

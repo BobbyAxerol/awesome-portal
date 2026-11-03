@@ -342,9 +342,46 @@ def test_canonical_registry_source_and_public_document_validate() -> None:
     _assert_valid("public", public_document)
 
 
-def test_revision_7_retains_revision_6_routes_and_bounded_shadow_policy() -> None:
+# A3 AP-01 (DX-417): revision 8 adds AI_NATIVE_LOOP and takes three
+# COMMISSIONED research features out of the sidebar and the palette. Every
+# revision-6/7 fact below is unchanged by it.
+REVISION_8_NAV_REMOVED = ("ALPHA_POOL", "ALPHA_MINING", "STRATEGY_COMPOSER")
+
+
+def test_revision_8_adds_ai_native_loop_and_keeps_removed_features_routable() -> None:
     source = _load_json(SOURCE_PATH)
-    assert source["revision"] == 7
+    assert source["revision"] == 8
+    features = {feature["id"]: feature for feature in source["features"]}
+    loop = features["AI_NATIVE_LOOP"]
+    assert loop["group"] == "research"
+    assert loop["canonical_route"] == "/research/quantbt/ai-native"
+    assert loop["maturity"] == "PROTOTYPE"
+    assert loop["data_mode"] == "NONE"
+    assert loop["permissions"] == []
+    assert loop["summary_source_ids"] == []
+    assert loop["navigation"]["show_in_sidebar"] is True
+    assert loop["navigation"]["show_in_command_palette"] is True
+    research = sorted(
+        (feature["navigation"]["order"], feature["id"])
+        for feature in source["features"]
+        if feature["group"] == "research" and feature["navigation"]["show_in_sidebar"]
+    )
+    # Directly below QuantBT Backtest; the parent keeps its own route.
+    assert [feature_id for _, feature_id in research] == ["QUANTBT_RESEARCH", "AI_NATIVE_LOOP"]
+    assert features["QUANTBT_RESEARCH"]["canonical_route"] == "/research/quantbt"
+    for feature_id in REVISION_8_NAV_REMOVED:
+        feature = features[feature_id]
+        # The rows, routes and lifecycle stages stay; only navigation opts out.
+        assert feature["maturity"] == "COMMISSIONED"
+        assert feature["canonical_route"].startswith("/research/")
+        assert feature["lifecycle_stage_ids"]
+        assert feature["navigation"]["show_in_sidebar"] is False
+        assert feature["navigation"]["show_in_command_palette"] is False
+
+
+def test_revision_8_retains_revision_6_routes_and_bounded_shadow_policy() -> None:
+    source = _load_json(SOURCE_PATH)
+    assert source["revision"] == 8
     assert [group["id"] for group in source["feature_groups"][:4]] == [
         "command",
         "governance",

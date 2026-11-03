@@ -532,6 +532,41 @@ describe("S11-B4 · BR-85 research branches", () => {
     // Facts without a branch keep the S10 absence byte for byte.
     expect(exposureFactsOf({ run_id: RUN_PINNED, revision: "r1" }, "CHAT", "READ_RESULT").branch).toEqual({ ref: null, absence: "NO_BRANCH_OBJECT" });
   });
+
+  // S12-A3I (QF-06-13, reopened from DX-400): the row's three claims in one place, read as BR-85 designed them.
+  it("QF-06-13 the child holds the branch turn's pins once (a pin made after that turn is not carried), has its own cursor and history, and carries the exposure up to that turn; the parent is unchanged", async () => {
+    const h = await memoryHarness();
+    const parent = await h.createSession();
+    const atTurn = [{ ref_kind: "RUN" as const, ref: RUN_PINNED }];
+    await h.sessionService.patchContext(USER, parent.session_id, { expected_revision: 1, pin: atTurn });
+    const settled = await h.settle(parent.session_id, { pins: atTurn });
+    const later = { ref_kind: "DATASET" as const, ref: "crypto-binance-1m" };
+    await h.sessionService.patchContext(USER, parent.session_id, { expected_revision: 2, pin: [later] }); // after the branch turn
+    const exposed = h.exposure(parent.session_id, settled.completedAt);
+    await h.addExposure(exposed);
+    const parentPins = structuredClone(h.sessions.state.contexts.filter((row) => row.session_id === parent.session_id).at(-1)!.pinned_refs);
+    expect(parentPins).toHaveLength(2);
+    expect(parentPins).toEqual(expect.arrayContaining([...atTurn, later]));
+
+    const created = await h.branches.create(USER, WS, parent.session_id, { idempotency_key: key("br") });
+    const childId = created.child_session.session_id;
+    expect(created.branch).toMatchObject({ parent_turn_id: settled.agentTurnId, parent_through_utc_ms: settled.completedAt });
+    // Pins: the branch turn's, copied once; the later pin is not carried.
+    const childContexts = h.sessions.state.contexts.filter((row) => row.session_id === childId);
+    expect(childContexts).toHaveLength(1);
+    expect(childContexts[0]!.pinned_refs).toEqual(atTurn);
+    expect(childContexts[0]!.pinned_refs).not.toContainEqual(later);
+    // Cursor and history: its own, empty; no turn or task of the parent.
+    expect(created.child_session).toMatchObject({ context_revision: 1, event_cursor: 0, counts: { turns: 0, tasks_active: 0, interactions_awaiting: 0 } });
+    expect(Object.values(h.sessions.state.turns).filter((turn) => turn.session_id === childId)).toHaveLength(0);
+    // Exposure: carried up to the branch point, never reset.
+    expect((await h.exposures.list(USER, childId, undefined)).body.items.map((item) => item.exposure_id)).toEqual([exposed.exposure_id]);
+    // The parent keeps its pins and its own cursor.
+    expect(h.sessions.state.contexts.filter((row) => row.session_id === parent.session_id).at(-1)!.pinned_refs).toEqual(parentPins);
+    // A pin made in the child stays the child's.
+    await h.sessionService.patchContext(USER, childId, { expected_revision: 1, pin: [{ ref_kind: "RUN", ref: RUN_DENIED }] });
+    expect(h.sessions.state.contexts.filter((row) => row.session_id === parent.session_id).at(-1)!.pinned_refs).toEqual(parentPins);
+  });
 });
 
 // ================================================================ BR-116 · capsule list and selection

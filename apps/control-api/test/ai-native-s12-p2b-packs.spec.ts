@@ -42,12 +42,15 @@ const ALL_FLAGS = {
 const KINDS: readonly TaskKind[] = ["CHAT", "ANALYSIS", "AUTHORING", "EXPERIMENT", "REVIEW"];
 const ROUTES = ["IMPORTED_SIGNAL_NOTIONAL_V1", "BUILTIN_DELTA_RSI_V1", null] as const;
 const IMPORTED_V110 = "runtime:imported_signal_notional_v1:1.1.0";
+const IMPORTED_CURRENT = "runtime:imported_signal_notional_v1:1.2.0"; // A3-C (F10): 1.1.0 retired, still resolvable
 const IMPORTED_V100 = "runtime:imported_signal_notional_v1:1.0.0";
 const BUILTIN_V100 = "runtime:builtin_delta_rsi_v1:1.0.0";
 /** Digests as published before S12 (packages/contracts/ai-native/evals/packs-manifest.v1.json at b9e6b650). */
 const PUBLISHED = {
   [IMPORTED_V100]: "sha256:3696f4e9f06d1e55b0cc9793bdc14dea692a4921939711eed8f17987ca21261b",
   "skill:readout_reviewer:1.0.0": "sha256:a8ddd73ca36cb59e22c1c91206f7c58e47ea4db1e3b296b52601d45a073750a6",
+  /* A3-H: published at 9d618e51 (five intents), retired when PRIOR_ATTEMPTS joined the intents. */
+  "skill:readout_reviewer:1.1.0": "sha256:62f8447855e30b1f4dd92fa7b3c2cd9413d5dffe8b8fbdf6288bbdf5a450bb5b",
   [BUILTIN_V100]: "sha256:f4c8ba1cb873e93a74d69b1e54e63d99d76858195b63307b791f933e49adbda5",
 } as const;
 const toolsOfTask = (kind: TaskKind) => toolsForTask(kind, "BUILD", ALL_FLAGS).map((tool) => tool.name);
@@ -55,11 +58,11 @@ const effectOf = (name: string) => AI_NATIVE_TOOL_CATALOG.find((tool) => tool.na
 
 describe("S12-P2B · A2 §13.3 runtime packs per profile (QE-T065)", () => {
   it("QE-T065 runtime pack per profile: the imported pack states the p17 contract, carries version + digest, and resolves only by its digest", () => {
-    const pack = packByRef(IMPORTED_V110)!;
-    expect(pack).toMatchObject({ kind: "RUNTIME", version: "1.1.0", owner: "T", applies_to: { task_kinds: ["AUTHORING"], route: "IMPORTED_SIGNAL_NOTIONAL_V1", condition: "ALWAYS" } });
+    const pack = packByRef(IMPORTED_CURRENT)!;
+    expect(pack).toMatchObject({ kind: "RUNTIME", version: "1.2.0", owner: "T", applies_to: { task_kinds: ["AUTHORING"], route: "IMPORTED_SIGNAL_NOTIONAL_V1", condition: "ALWAYS" } });
     expect(pack.digest).toBe(sha256Digest(pack.content));
-    expect(resolvePack(IMPORTED_V110, pack.digest)).toMatchObject({ state: "RESOLVED" });
-    expect(resolvePack(IMPORTED_V110, PUBLISHED[IMPORTED_V100])).toEqual({ state: "REFUSED", reason: "PACK_DIGEST_MISMATCH" });
+    expect(resolvePack(IMPORTED_CURRENT, pack.digest)).toMatchObject({ state: "RESOLVED" });
+    expect(resolvePack(IMPORTED_CURRENT, PUBLISHED[IMPORTED_V100])).toEqual({ state: "REFUSED", reason: "PACK_DIGEST_MISMATCH" });
     const recipe = executionRecipes.find((row) => row.profile_id === IMPORTED_ALPHA_PROFILE_ID)!;
     const descriptor = recipe.descriptor as unknown as Record<string, unknown> & { child_limits: { max_source_bytes: number; max_signal_points: number } };
     for (const fact of [IMPORTED_ALPHA_PROFILE_ID, IMPORTED_ALPHA_ADAPTER_CONTRACT.adapter_id, IMPORTED_ALPHA_ADAPTER_CONTRACT.source_contract,
@@ -79,6 +82,9 @@ describe("S12-P2B · A2 §13.3 runtime packs per profile (QE-T065)", () => {
     const retired = packByRef(IMPORTED_V100)!;
     expect(retired.digest).toBe(PUBLISHED[IMPORTED_V100]);
     expect(resolvePack(IMPORTED_V100, PUBLISHED[IMPORTED_V100])).toMatchObject({ state: "RESOLVED" });
+    // A3-C (F10): 1.1.0 is retired the same way: never selected, still resolvable by its unchanged digest.
+    expect(packByRef(IMPORTED_V110)).toMatchObject({ applies_to: { task_kinds: [], condition: "NOT_AUTO_SELECTED" } });
+    expect(resolvePack(IMPORTED_V110, packByRef(IMPORTED_V110)!.digest)).toMatchObject({ state: "RESOLVED" });
     expect(retired.applies_to).toEqual({ task_kinds: [], route: "IMPORTED_SIGNAL_NOTIONAL_V1", condition: "NOT_AUTO_SELECTED" });
     expect(packByRef(BUILTIN_V100)!.digest).toBe(PUBLISHED[BUILTIN_V100]); // the built-in pack is unchanged
     for (const kind of KINDS) for (const route of ROUTES) {
@@ -99,7 +105,7 @@ describe("S12-P2B · A2 §13.3 runtime packs per profile (QE-T065)", () => {
       if (adapter === IMPORTED_ALPHA_ADAPTER_ID) {
         imported += 1;
         expect(resolution, recipe.profile_id).toMatchObject({ route: "IMPORTED_SIGNAL_NOTIONAL_V1", reason: "RESOLVED" });
-        expect(pack?.ref, recipe.profile_id).toBe(IMPORTED_V110);
+        expect(pack?.ref, recipe.profile_id).toBe(IMPORTED_CURRENT);
       } else if (adapter === P04_DELTA_ADAPTER_ID) {
         builtin += 1;
         expect(resolution, recipe.profile_id).toMatchObject({ route: "BUILTIN_DELTA_RSI_V1", reason: "RESOLVED" });
@@ -124,7 +130,7 @@ describe("S12-P2B · imported vs built-in never share a runtime pack (QE-T066)",
       const runtime = selectPacks({ contextV1: true, taskKind: kind, route, hasOutcomeUnknownCommand: unknown, evaluationScope: scope }).runtime;
       const label = `${kind} ${route} ${scope} ${unknown}`;
       if (kind !== "AUTHORING" || route === null) expect(runtime, label).toBeNull();
-      else if (route === "IMPORTED_SIGNAL_NOTIONAL_V1") expect(runtime?.ref, label).toBe(IMPORTED_V110);
+      else if (route === "IMPORTED_SIGNAL_NOTIONAL_V1") expect(runtime?.ref, label).toBe(IMPORTED_CURRENT);
       else expect(runtime?.ref, label).toBe(BUILTIN_V100);
       // Flag off: never a runtime pack.
       expect(selectPacks({ contextV1: false, taskKind: kind, route, hasOutcomeUnknownCommand: unknown, evaluationScope: scope }).runtime, label).toBeNull();
@@ -135,7 +141,7 @@ describe("S12-P2B · imported vs built-in never share a runtime pack (QE-T066)",
     expect(runtimeRouteOf([{ ref_kind: "ALPHA_VERSION", ref: P04_DELTA_ALPHA_VERSION_ID }])).toBe("BUILTIN_DELTA_RSI_V1");
     expect(runtimeRouteOf([{ ref_kind: "ALPHA", ref: "some-imported-alpha" }])).toBeNull();
     // Text: each route's pack names only its own ids; the built-in pack names no imported contract and vice versa.
-    const imported = packByRef(IMPORTED_V110)!;
+    const imported = packByRef(IMPORTED_CURRENT)!;
     const builtin = packByRef(BUILTIN_V100)!;
     for (const id of [P04_DELTA_ADAPTER_ID, P04_DELTA_ALPHA_VERSION_ID, P04_DELTA_ALPHA_ID]) expect(imported.content, id).not.toContain(id);
     for (const id of [IMPORTED_ALPHA_ADAPTER_ID, IMPORTED_ALPHA_ADAPTER_CONTRACT.output_contract, IMPORTED_ALPHA_ADAPTER_CONTRACT.context_contract,
@@ -149,7 +155,7 @@ describe("S12-P2B · imported vs built-in never share a runtime pack (QE-T066)",
       for (const tool of pack.required_tools) expect(["READ_AUTHORIZED", "CONTEXT_ONLY", "PROPOSE_CHANGE", "PREVIEW_CANDIDATE"], `${pack.ref} ${tool}`).toContain(effectOf(tool));
       expect(pack.content).not.toMatch(/\b(materiali[sz]e|approve|dispatch|register the|publish)\b/i);
     }
-    const imported = packByRef(IMPORTED_V110)!;
+    const imported = packByRef(IMPORTED_CURRENT)!;
     // The restricted policy is the source's, never the engine's (A2 §13.3 "restricted Python on the whole engine" is forbidden).
     expect(imported.content).toContain("applies to this source only");
     expect(imported.content).toContain("it does not describe the engine");
@@ -166,7 +172,7 @@ describe("S12-P2B · research.diagnose reachable with matching guidance (QE-T052
       expect(naming.length > 0, kind).toBe(offered);
     }
     expect(toolsOfTask("REVIEW")).toContain("research.diagnose");
-    const reviewer = packByRef("skill:readout_reviewer:1.1.0")!;
+    const reviewer = packByRef("skill:readout_reviewer:1.2.0")!; // A3-H: 1.1.0 → 1.2.0
     expect(selectPacks({ contextV1: true, taskKind: "REVIEW", route: null, hasOutcomeUnknownCommand: false }).skills.map((skill) => skill.ref)).toContain(reviewer.ref);
     for (const field of Object.keys(ResearchDiagnoseArgumentsSchema.shape)) expect(reviewer.content, field).toContain(field);
     for (const intent of DIAGNOSTIC_INTENTS) expect(reviewer.content, intent).toContain(intent);
@@ -186,6 +192,16 @@ describe("S12-P2B · research.diagnose reachable with matching guidance (QE-T052
       expect(selectPacks({ contextV1: true, taskKind: kind, route: null, hasOutcomeUnknownCommand: true, evaluationScope: "RETROSPECTIVE" }).skills.map((skill) => skill.ref))
         .not.toContain("skill:readout_reviewer:1.0.0");
     }
-    expect(PACK_REGISTRY.filter((pack) => pack.name === "readout_reviewer").map((pack) => pack.version).sort()).toEqual(["1.0.0", "1.1.0"]);
+    expect(PACK_REGISTRY.filter((pack) => pack.name === "readout_reviewer").map((pack) => pack.version).sort()).toEqual(["1.0.0", "1.1.0", "1.2.0"]);
+  });
+
+  it("retired readout_reviewer 1.1.0 resolves: same digest as published, never selected (A3-H)", () => {
+    expect(packByRef("skill:readout_reviewer:1.1.0")!.digest).toBe(PUBLISHED["skill:readout_reviewer:1.1.0"]);
+    expect(resolvePack("skill:readout_reviewer:1.1.0", PUBLISHED["skill:readout_reviewer:1.1.0"])).toMatchObject({ state: "RESOLVED" });
+    for (const kind of KINDS) {
+      expect(selectPacks({ contextV1: true, taskKind: kind, route: null, hasOutcomeUnknownCommand: true, evaluationScope: "RETROSPECTIVE" }).skills.map((skill) => skill.ref))
+        .not.toContain("skill:readout_reviewer:1.1.0");
+    }
+    expect(packByRef("skill:readout_reviewer:1.1.0")!.content).not.toContain("PRIOR_ATTEMPTS");
   });
 });

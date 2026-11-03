@@ -15,7 +15,7 @@ import { BrowserRouter, Link, MemoryRouter, Route, Routes } from "react-router-d
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AI_NATIVE_NEXT, AI_NATIVE_READ, AI_NATIVE_ROOT, AI_NATIVE_START, readResultsPath } from "../features/ai-native/routes";
-import { resolveEntry, returnLinkOf, type ReturnContext } from "../features/ai-native/state/returnContext";
+import { resolveEntry, returnLinkOf, returnLinkWithRun, type ReturnContext } from "../features/ai-native/state/returnContext";
 import { QuantBTSubnav } from "../features/quantbt/QuantBTSubnav";
 import { AlphaImportRoute } from "./AlphaImportRoute";
 import { CompareRoute } from "./CompareRoute";
@@ -157,7 +157,8 @@ describe("R1 · the Hub keeps the way back", () => {
     const back = q("[data-return-link]");
     expect(back?.getAttribute("href")).toBe(readResultsPath(SESSION));
     expect(back?.textContent).toContain(returnLinkOf(FROM_05)!.label);
-    expect(back?.getAttribute("title")).toBe(returnLinkOf(FROM_05)!.title);
+    /* A3-F (§7.6): from an AI Native focus the Hub also hands its run back (history state), and the title says so. */
+    expect(back?.getAttribute("title")).toBe(returnLinkWithRun(FROM_05, RUN)!.title);
   });
 
   it("survives a reload, which reads the same history entry", async () => {
@@ -279,8 +280,40 @@ describe("R3 · Lineage and Alpha Import link 06", () => {
     await waitFor(() => expect(q(`[data-registry-entry="${row.alpha_version_id}"]`)).not.toBeNull());
     const link = q(`[data-registry-entry="${row.alpha_version_id}"] a[data-action='registry-next-version']`);
     expect(entryOf(link?.getAttribute("href") ?? null)).toEqual({ kind: "open", path: AI_NATIVE_NEXT, entryAlpha: row.alpha_id, returnContext: { origin: "alpha_import", ref: row.alpha_id }, ignoredOrigin: null });
-    expect(returnLinkOf({ origin: "alpha_import", ref: row.alpha_id })?.path).toBe(alphaImportHref(row.alpha_id));
+    // A3-G (DX-420): Back lands on step 3 (Register), the step whose registry the row was on, not on step 1.
+    expect(returnLinkOf({ origin: "alpha_import", ref: row.alpha_id })?.path).toBe(`${alphaImportHref(row.alpha_id)}#step=register`);
     expect(returnLinkOf({ origin: "alpha_import", ref: null })?.path).toBe(alphaImportHref());
+  });
+
+  it("A3-G (DX-420): Back to Alpha Import opens that alpha's Register step without a held parse; a bare #step=register still opens step 1", async () => {
+    const registry = contract<RegistryListResponse>("research-alpha-import.registry.valid.json");
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => answer(registry));
+    const row = registry.entries[0]!;
+    const back = returnLinkOf({ origin: "alpha_import", ref: row.alpha_id })!.path;
+    window.history.replaceState(null, "", back);
+    const view = render(
+      <MemoryRouter initialEntries={[back]}>
+        <Routes>
+          <Route path="/research/quantbt/alpha-import" element={<AlphaImportRoute />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(q(`[data-registry-entry="${row.alpha_version_id}"]`)).not.toBeNull());
+    expect(q("[data-step='3']")?.hasAttribute("hidden")).toBe(false);
+    expect(q("[data-step='1']")?.hasAttribute("hidden")).toBe(true);
+    // Nothing is parsed: Register stays refused with its own reason.
+    expect((q("[data-action='register']") as HTMLButtonElement | null)?.disabled).toBe(true);
+    view.unmount();
+    window.history.replaceState(null, "", "/research/quantbt/alpha-import#step=register");
+    render(
+      <MemoryRouter initialEntries={["/research/quantbt/alpha-import#step=register"]}>
+        <Routes>
+          <Route path="/research/quantbt/alpha-import" element={<AlphaImportRoute />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(q("[data-step='1']")).not.toBeNull());
+    expect(q("[data-step='1']")?.hasAttribute("hidden")).toBe(false);
   });
 });
 

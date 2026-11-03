@@ -24,6 +24,8 @@ import { nextPath } from "../routes";
 import { ACTION_REASON_SENTENCES } from "../state/axes";
 import {
   BRANCH_GO,
+  BRANCH_HISTORY, // S12-A3I (QF-06-13)
+  BRANCH_PINS, // S12-A3I (QF-06-13)
   BRANCH_REASON,
   EXPORT_CAPSULE,
   IMPORT_CAPSULE,
@@ -215,6 +217,24 @@ describe("S11-B4 · 06 research branches (BR-85)", () => {
     expect(posts(`/sessions/${SID}/branches`)[0]!.body).toMatchObject({ parent_turn_id: TURN, reason: "shorter lookback" });
     expect(typeof posts(`/sessions/${SID}/branches`)[0]!.body?.idempotency_key).toBe("string");
     await waitFor(() => expect(screen.getByTestId("location").textContent).toBe(nextPath(CHILD)));
+  });
+
+  // S12-A3I (QF-06-13, BR-85): the dialog itself says what the child holds; the semantics test is ai-native-s11-b4.spec.ts "QF-06-13 …".
+  it("QF-06-13 the Branch dialog says the child takes that turn's pins once, not later ones, starts its own history and carries the exposure; Cancel writes nothing", async () => {
+    await open({ extra: (url, method) => (url === `${API}/sessions/${SID}/branches` && method === "GET" ? json(200, branchList(), { ETag: '"branches-1"' }) : undefined) });
+    showActivity();
+    const button = await screen.findByRole("button", { name: "Branch" });
+    await waitFor(() => expect(button.hasAttribute("disabled")).toBe(false));
+    fireEvent.click(button);
+    const dialog = screen.getByRole("dialog", { name: "Branch" });
+    expect(BRANCH_PINS).toContain("a pin made after that turn is not carried");
+    expect(BRANCH_HISTORY).toContain("cursor");
+    expect(dialog.textContent).toContain(BRANCH_PINS);
+    expect(dialog.textContent).toContain(BRANCH_HISTORY);
+    expect(dialog.textContent).toContain("carried from the parent up to that turn · never reset");
+    expect(dialog.textContent).not.toMatch(/pins (are )?not inherited/);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(posts(`/sessions/${SID}/branches`)).toHaveLength(0);
   });
 
   it("names the parent of a branch child, says why Branch is disabled, and keeps the S10 sentence when the branch read is absent", async () => {

@@ -128,6 +128,9 @@ async function openRead(fixture: ReadFixture & { readout?: AiNativeReadout }, ex
 function withActions(fixture: ReadFixture, extra: ActionAffordance[]): ReadFixture {
   return { ...fixture, snapshot: { ...fixture.snapshot, available_actions: [...fixture.snapshot.available_actions, ...extra] } };
 }
+/* S12-A3I (F63): the rows the dock tools' targets perform (every feature on). */
+const withDockRows = (fixture: ReadFixture) =>
+  withActions(fixture, (["authoring.validate", "preview.request", "proposal.apply", "experiments.approve"] as const).map((action_id) => affordance({ action_id, effect_class: "PREVIEW_CANDIDATE" })));
 
 
 beforeEach(() => {
@@ -257,7 +260,7 @@ describe("S12-P4A · 05 routed controls (QF-05-20, QF-05-21, QF-SH-09)", () => {
       ["Update chart", "ai_native_write"],
       ["Review changes", "ai_native_write"],
     ]);
-    await openRead(readFixture("available"));
+    await openRead(withDockRows(readFixture("available")));
     expect(screen.queryByRole("button", { name: "Snapshot" })).toBeNull();
     const tools = screen.getByRole("group", { name: "Results toolbar" });
     fireEvent.click(within(tools).getByRole("button", { name: "Check" }));
@@ -265,7 +268,7 @@ describe("S12-P4A · 05 routed controls (QF-05-20, QF-05-21, QF-SH-09)", () => {
     cleanup();
     vi.unstubAllGlobals();
 
-    await openRead(readFixture("available"));
+    await openRead(withDockRows(readFixture("available")));
     fireEvent.click(within(screen.getByRole("group", { name: "Results toolbar" })).getByRole("button", { name: "Update chart" }));
     expect((await screen.findByTestId("marker")).textContent).toBe(`write ${SID}`);
   });

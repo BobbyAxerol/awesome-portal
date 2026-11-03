@@ -19,9 +19,10 @@
  *       assessment; a new exposure row names the profile read.
  *     After a reload the receipt cards are drawn again from Activity.
  *
- * What the screens cannot show (reported as a gap, not asserted): which record ids the agent's profile / diagnose read
- * returned. The READ_RECEIPT names the alpha and the profile revision only, the tool summary is not drawn, and the
- * tool output that carries the ids reaches the model only.
+ * A3-H (C1, A3 §8.5): the READ_RECEIPT now carries `record_refs`: the profile card lists every record id of GET /profiles
+ * (delivery BODY), the diagnose card the ids it cites (ID_ONLY, the contradicting assessment among them), and a record id
+ * opens 05 of this session with that record in focus (05 re-reads the profile with the reader's access). Before A3-H
+ * this was the reported gap "which record ids the agent's reads returned".
  *
  * Setup through the API (not under test, A2 §11.3): one template draft registered as a DRAFT version of the new alpha,
  * the probe experiment and the pins (the adapter reads pinned refs only).
@@ -286,6 +287,14 @@ test("QE-P12-retrieval-prior-evidence: a new session's agent reads retrieve the 
   await expect(profileCard).toContainText(ALPHA_ID);
   await expect(profileCard).toContainText(profile.profile_revision!);
   await expect(profileCard).toContainText("aiNativeProfileGetV1");
+  // A3-H (C1): the ids the agent was given, on the card, equal the records of GET /profiles.
+  const recordIds = [...now.observations, ...now.assessments, ...now.decisions].map((row: { record_id: string }) => row.record_id).sort();
+  expect(((profileRead!.payload.card?.record_refs?.items ?? []) as Array<{ record_id: string; delivery: string }>).map((item) => `${item.record_id}:${item.delivery}`).sort())
+    .toEqual(recordIds.map((id) => `${id}:BODY`));
+  await expect(profileCard.locator("[data-receipt-records]")).toContainText(`${recordIds.length} read`);
+  await profileCard.locator(".an-receipt-records summary").click();
+  for (const id of recordIds) await expect(profileCard.locator(`[data-receipt-record='${id}'][data-delivery='BODY']`)).toBeVisible();
+  assertions.push(`A3-H C1: the profiles.read card lists ${recordIds.length} record ids = GET /profiles (${recordIds.join(", ")}), delivery BODY, coverage "${(await profileCard.locator("[data-receipt-coverage]").textContent())?.trim()}"`);
   const cardText = ((await profileCard.textContent()) ?? "").replace(/\s+/g, " ");
   assertions.push(`scenario:read_more → ${toolLine(moreEvents)}; profiles.read receipt card REAL "${cardText.slice(0, 200)}" = alpha ${ALPHA_ID} at revision ${profile.profile_revision} (the revision the accepted ${decisionId} created); its Activity summary "${profileRead!.payload.summary}" = ${nowCount} records in GET /profiles (${recordCount} after the prior session)`);
 
@@ -304,6 +313,17 @@ test("QE-P12-retrieval-prior-evidence: a new session's agent reads retrieve the 
   const diagnoseCard = page.locator("[data-receipt-card][data-source-kind='REAL']").filter({ has: page.locator(".t[title^='research.diagnose']") }).last();
   await expect(diagnoseCard).toBeVisible({ timeout: 60_000 });
   await expect(diagnoseCard).toContainText(profile.profile_revision!);
+  // A3-H (C1): the diagnose card names the ids its document cites (never a body): the open hypothesis and the observation its
+  // group cites (the contradicting assessment shares that observation); the observation's link opens 05 with it in focus.
+  const cited = ((diagnosed!.payload.card?.record_refs?.items ?? []) as Array<{ record_id: string; delivery: string }>);
+  expect(cited.every((item) => item.delivery === "ID_ONLY")).toBe(true);
+  expect(cited.map((item) => item.record_id)).toEqual(expect.arrayContaining([open!.hypothesis_id, observationId]));
+  await diagnoseCard.locator(".an-receipt-records summary").click();
+  await diagnoseCard.getByRole("link", { name: `open ${observationId} in Read results` }).click();
+  await page.waitForURL(new RegExp(`/read-results/${fresh}$`), { timeout: 60_000 });
+  await expect(page.locator(`[data-record='${observationId}'][data-focused]`).first()).toBeVisible({ timeout: 60_000 });
+  assertions.push(`A3-H C1: the research.diagnose card cites ${cited.length} ids (ID_ONLY) including ${open!.hypothesis_id} and ${observationId}; its open › link opened 05 of ${fresh} with ${observationId} in focus`);
+  await page.goto(`${ROOT}/write/${fresh}`);
   const newExposures = (await exposures(context, fresh)).filter((row) => !exposuresBefore.has(row.exposure_id) && row.group === "workspace_profile" && row.ref.alpha_id === ALPHA_ID);
   expect(newExposures.length).toBeGreaterThanOrEqual(2);
   assertions.push(`02 scenario:diagnose (ANALYSIS) → ${toolLine(diagnoseEvents)}; research.diagnose receipt card REAL at ${profile.profile_revision}; summary "${diagnosed!.payload.summary}" = ${openCount} open hypothesis in GET /profiles (${reopened}, sources ${open!.sources.assessment_ids.join(", ")}); ${newExposures.length} new workspace_profile exposure rows name ${ALPHA_ID} (${newExposures.map((row) => `${row.operation_id} ${row.ref.revision ?? "no revision"} ${row.policy}`).join(", ")})`);
@@ -323,7 +343,7 @@ test("QE-P12-retrieval-prior-evidence: a new session's agent reads retrieve the 
     assertions, network: network.entries, canonical_run_refs: [runId],
     persistence_assertion_refs: ["GET /profiles/{alpha} after the prior session (records, decision ACCEPTED at the profile revision, open hypothesis sources)", "a new session's 05 reads the prior records", "page.reload() of 02 and reopening 05: receipt cards drawn from Activity"],
     expected_source_refs: ["GET /ai-native/profiles/{alpha} (profile_revision, observations / assessments / decisions, open_hypotheses)", "GET /ai-native/sessions/{id}/activity (tool.call.completed name, outcome, summary, card ref)", "GET /ai-native/sessions/{id}/exposures (workspace_profile rows)"],
-    limitation: "setup through the API (not under test): the registered DRAFT version, the probe experiment and the pins; the agent is the scripted TEST_ADAPTER (read_context / read_more / diagnose); which record ids the agent's profile and diagnose reads returned is not shown by any screen or person-readable read (the receipt names alpha + profile revision, the tool summary counts) — that half stays a gap; read_context itself reads no profile",
+    limitation: "setup through the API (not under test): the registered DRAFT version, the probe experiment and the pins; the agent is the scripted TEST_ADAPTER (read_context / read_more / diagnose); A3-H: the record ids are on the receipt cards (record_refs); before A3-H which record ids the agent's profile and diagnose reads returned was not shown by any screen or person-readable read (the receipt names alpha + profile revision, the tool summary counts) — that half stays a gap; read_context itself reads no profile",
   });
   await context.close();
 });

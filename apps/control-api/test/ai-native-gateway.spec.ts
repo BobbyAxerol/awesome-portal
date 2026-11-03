@@ -322,7 +322,7 @@ describe("AI Native gateway · fixture transcripts end to end", () => {
 
   it("denies a tool outside the catalog and keeps the turn going", async () => {
     const readTool = loadTranscript("read_tool").map((item) =>
-      item.type === "tool.call.completed" ? { ...item, payload: { ...(item.payload as object), name: "research.read_alpha_source" } } : item);
+      item.type === "tool.call.completed" ? { ...item, payload: { ...(item.payload as object), name: "research.read_alpha_bytes" } } : item);
     const h = harness({ transcripts: { read_tool: readTool } });
     const spy = vi.spyOn(h.tools, "execute");
     const session = await h.createSession();
@@ -333,7 +333,7 @@ describe("AI Native gateway · fixture transcripts end to end", () => {
     expect(spy).not.toHaveBeenCalled();
     expect(types(events)).not.toContain("tool.call.requested");
     expect(events.find((event) => event.type === "tool.call.completed")?.payload).toMatchObject({
-      tool_call_id: "tc_read_01", name: "research.read_alpha_source", outcome: "DENIED", failure_code: "TOOL_NOT_IN_CATALOG", operation_receipt_ref: null,
+      tool_call_id: "tc_read_01", name: "research.read_alpha_bytes", outcome: "DENIED", failure_code: "TOOL_NOT_IN_CATALOG", operation_receipt_ref: null,
     });
     expect(types(events).filter((type) => type === "turn.completed")).toHaveLength(2);
     expect(types(events).slice(-2)).toEqual(["task.state_changed", "snapshot.invalidated"]);

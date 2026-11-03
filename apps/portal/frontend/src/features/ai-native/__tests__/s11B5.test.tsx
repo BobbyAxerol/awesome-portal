@@ -425,8 +425,16 @@ describe("S11-A1 · 04 Verify", () => {
     vi.mocked(fetch).mockImplementation(async (url: RequestInfo | URL, init?: RequestInit) =>
       String(url).includes(`/drafts/${DRAFT_ID}/revisions/${REVISION_ID}/contract`) ? json(200, contract) : plain(url as string, init));
     renderAt(VERIFY);
-    await waitFor(() => expect((document.querySelector("[data-plan-pin='fee_bps']") as HTMLInputElement | null)?.value).toBe("2.5"), READ_WAIT);
+    /* S12-A3I (A3 §13.2): a FIXED parameter is the contract's value, drawn read-only, not a pin the person must enter; it is still bound. */
+    await waitFor(() => expect(document.querySelector("[data-plan-pin-fixed='fee_bps']")?.textContent).toBe("2.5 · fixed by the source's contract · bound as declared"), READ_WAIT);
+    expect(document.querySelector("[data-plan-pin='fee_bps']")).toBeNull();
     expect((document.querySelector("[data-plan-pin='entry_z']") as HTMLInputElement).value).toBe("");
+    fireEvent.change(document.querySelector("[data-plan-pin='entry_z']") as HTMLInputElement, { target: { value: "1.5" } });
+    const check = () => [...document.querySelectorAll("[data-plan-inputs] button")].find((button) => button.textContent === "Check plan") as HTMLButtonElement;
+    await waitFor(() => expect(check().disabled).toBe(false));
+    fireEvent.click(check());
+    await waitFor(() => expect(posts("/plans")).toHaveLength(1));
+    expect(posts("/plans")[0].body).toMatchObject({ spec: { pins: { fee_bps: { decimal: "2.5" }, entry_z: { decimal: "1.5" } } } });
   });
 });
 // end S11-A1

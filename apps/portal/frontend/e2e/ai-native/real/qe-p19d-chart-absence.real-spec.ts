@@ -121,10 +121,11 @@ test("QE-P19D-chart-absence: the 01 range presets pin on the session; with no re
   assertions.push(`02 Data context: ${outcomes.join("; ")}`);
   const datasetAnswer = await resolve("DATASET:crypto-binance-1m");
   assertions.push(`02 Data context DATASET:crypto-binance-1m → ${datasetAnswer.status} ${datasetAnswer.code}`);
-  expect(datasetAnswer.status, "a DATASET binding carries metadata only").toBeLessThan(300);
-  await expect(page.locator("[data-dataset-binding]")).toContainText("dataset metadata only · crypto-binance-1m · bars are not read here", { timeout: 60_000 });
-  assertions.push(`02: "${((await page.locator("[data-dataset-binding]").textContent()) ?? "").replace(/\s+/g, " ").trim().slice(0, 120)}"; no chart drawn`);
-  await noChart("02");
+  expect(datasetAnswer.status, "a DATASET binding resolves").toBeLessThan(300);
+  // A3 U-R5: a DATASET context now reads the dataset's closed bars, so 02 draws them; the absence above is the fixture / venue half only.
+  await expect(page.locator("[data-market-pane]")).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator("[data-dataset-binding]")).toHaveCount(0);
+  assertions.push("02: the DATASET context is drawn from its bars (A3 U-R5); no metadata-only absence");
 
   writeReceipt({ test_id: "QE-P19D-chart-absence", mapped_requirement_ids: [], lane: "BROWSER_DOMAIN_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
     actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries, canonical_run_refs: [],

@@ -7,7 +7,7 @@
  *   QE-P30e-composer-options #13 on the batch composer
  *   QE-P30e-dock-reading    02 and 03 while a snapshot or a draft is reading: never `no source` before the session says so
  *   QE-P30e-draft-read-failed a draft read that fails keeps its own state
- *   QE-P30e-resume-states   the Resume row's reading, refused and none; untitled rows; the bound on what a row reads
+ *   QE-P30e-resume-states   the Resume row's draft, plan and analyses from the list's summary (A3 §9.3); untitled rows; row 11; no read per row
  *
  * How a passing state is caught with no stub: every request reaches the cell's real BFF and the answers are the server's. `Network.emulateNetworkConditions` only delays them, so a state of a few
  * milliseconds lasts about a second; a MutationObserver in the page records what the toolbar said and when, against the page's own resource timings. A failed draft read and a failed Resume read have no server route
@@ -321,7 +321,8 @@ test("QE-P30e-draft-read-failed: a draft read that fails keeps its own state on 
   await context.close();
 });
 
-test("QE-P30e-resume-states: a Resume row reads reading, refused and none in its own words, and reads only the newest rows", async ({ browser }) => {
+test("QE-P30e-resume-states: a Resume row reads its draft, plan and analyses from the list's summary, every row and past row 10, with no read per row", async ({ browser }) => {
+  // A3 §9.3 (Resume summary): the list carries each row's summary; 00 makes no snapshot or analyses read per row.
   const context = await signedIn(browser, "cell-admin");
   const setup = await context.newPage();
   const network = observe(setup);
@@ -334,7 +335,7 @@ test("QE-P30e-resume-states: a Resume row reads reading, refused and none in its
     return (await made.json()).session.session_id as string;
   };
 
-  /* Enough rows that the bound shows; the three under test are the newest. */
+  /* More than ten rows, so a row past the old bound of ten is on the page; the two under test are the newest. */
   const pageRead = await getJson(context, `${API}/sessions`);
   for (let index = pageRead.items.length; index < 12; index += 1) await create({ title: `QE-P30e ${NONCE} row ${index}` });
   const alpha = (await getJson(context, `${API}/authoring/sources`)).registered.entries[0].alpha_id as string;
@@ -345,17 +346,19 @@ test("QE-P30e-resume-states: a Resume row reads reading, refused and none in its
   const untitled = await create({});
   const listed = await getJson(context, `${API}/sessions`);
   const ids = listed.items.map((item: { session_id: string }) => item.session_id) as string[];
-  expect(ids.slice(0, 10), "both rows are among the read rows").toEqual(expect.arrayContaining([pinnedRow, untitled]));
   expect(ids.length).toBeGreaterThan(10);
-  assertions.push(`setup (API, not under test): ${ids.length} rows on the page; ${pinnedRow} untitled with ALPHA ${alpha} pinned, ${untitled} untitled with nothing`);
+  const eleventh = ids[10]!;
+  const summaryOf = (id: string) => listed.items.find((item: { session_id: string }) => item.session_id === id).summary;
+  expect(summaryOf(pinnedRow)?.pins.alpha, "the list's summary names the pinned alpha").toBe(alpha);
+  expect(summaryOf(eleventh)?.schema_version, "row 11 carries its summary").toBe("ai_native.session_summary.v1");
+  assertions.push(`setup (API, not under test): ${ids.length} rows on the page; ${pinnedRow} untitled with ALPHA ${alpha} pinned, ${untitled} untitled with nothing; row 11 ${eleventh} has a summary in GET sessions`);
   await setup.close();
 
-  /* Reading: the answers delayed, the row's states recorded. */
+  /* Reading: the answers delayed; the pinned row never reads untitled on the way, since its name comes with the row. */
   const slow = await context.newPage();
   extra.push(observe(slow));
   const rowCell = `[data-resume] tr[data-session='${pinnedRow}']`;
   await record(slow, rowCell);
-  /* The module's chunks load first, undelayed: only the session reads are stretched. */
   await slow.goto(`${ROOT}/start`);
   await expect(slow.locator("[data-screen='01 Start Research']")).toBeVisible({ timeout: 60_000 });
   await delay(slow, LATENCY_MS);
@@ -364,24 +367,22 @@ test("QE-P30e-resume-states: a Resume row reads reading, refused and none in its
   await expect(row.locator("[data-resume-name]")).toHaveText(`alpha ${alpha}`, { timeout: 60_000 });
   await expect(row.locator("[data-resume-row='analysis']")).toContainText("none", { timeout: 60_000 });
   const states = (await seenOf(slow)).map((item) => item.state);
-  expect(states.some((text) => text.includes("reading draft, plan and analyses…")), "the row says it is reading").toBe(true);
-  expect(states.some((text) => text.includes("reading the session…")), "the name cell waits").toBe(true);
   expect(states.filter((text) => text.includes("untitled")), "a pinned session never reads untitled on the way").toEqual([]);
-  const order = states.findIndex((text) => text.includes(`alpha ${alpha}`));
-  expect(states.findIndex((text) => text.includes("reading the session…"))).toBeLessThan(order);
-  assertions.push(`reading (answers delayed ${LATENCY_MS} ms): ${pinnedRow} reads "reading draft, plan and analyses…" and "reading the session…", then "alpha ${alpha}"; ${states.length} recorded states, none says untitled`);
+  assertions.push(`reading (answers delayed ${LATENCY_MS} ms): ${pinnedRow} is drawn with its list row as "alpha ${alpha}"; ${states.length} recorded states, none says untitled`);
   await slow.close();
 
-  /* None, and what the rows cost. */
+  /* None, row 11, and what the rows cost. */
   const page = await context.newPage();
   extra.push(observe(page));
   const reads: { kind: string; session: string }[] = [];
+  let lists = 0;
   page.on("request", (request) => {
     const url = new URL(request.url());
     if (request.method() !== "GET") return;
     const match = /\/sessions\/(ses_[a-z2-7]{20})\/snapshot$/.exec(url.pathname);
     if (match) reads.push({ kind: "snapshot", session: match[1]! });
     if (url.pathname === `${API}/analyses`) reads.push({ kind: "analyses", session: url.searchParams.get("session_id") ?? "" });
+    if (url.pathname === `${API}/sessions`) lists += 1;
   });
   await page.goto(ROOT);
   await expect(page.locator("[data-screen='00 Loop Map']")).toBeVisible({ timeout: 60_000 });
@@ -389,41 +390,19 @@ test("QE-P30e-resume-states: a Resume row reads reading, refused and none in its
   await expect(emptyRow.locator("[data-resume-row='analysis']")).toContainText("no analysis in this session", { timeout: 60_000 });
   expect((await getJson(context, `${API}/analyses?session_id=${untitled}`)).items).toEqual([]);
   await expect(emptyRow.locator("[data-resume-name]")).toHaveText("untitled · no title set");
-  const shown = await page.locator("[data-resume] tr[data-session]").count();
-  await expect(page.locator("[data-resume] [data-resume-unread]")).toHaveCount(shown - 10, { timeout: 30_000 });
-  await expect(page.locator("[data-resume] [data-resume-unread]").first()).toHaveText("draft, plan and analyses not read here · open the session");
+  await expect(page.locator(`[data-resume] tr[data-session='${eleventh}'] [data-resume-row='analysis']`)).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator("[data-resume] [data-resume-unread]")).toHaveCount(0);
   await page.waitForTimeout(3_000);
-  const readSessions = new Set(reads.map((item) => item.session));
-  expect(readSessions.size, "only the newest rows are read").toBeLessThanOrEqual(10);
-  expect(reads.length, `reads on one open: ${reads.length}`).toBeLessThanOrEqual(20);
-  assertions.push(`none: "analysis none · no analysis in this session" = GET analyses empty; an untitled session with nothing reads "untitled · no title set"; ${shown} rows, ${shown - 10} say "not read here"; one open of 00 made ${reads.filter((item) => item.kind === "snapshot").length} snapshot and ${reads.filter((item) => item.kind === "analyses").length} analyses reads across ${readSessions.size} sessions`);
+  expect(reads, "no snapshot or analyses read per row").toEqual([]);
+  assertions.push(`none: "analysis none · no analysis in this session" = GET analyses empty; an untitled session with nothing reads "untitled · no title set"; row 11 ${eleventh} draws its analysis row; one open of 00 made ${lists} GET sessions and 0 snapshot / analyses reads for its rows`);
   await page.close();
-
-  /* Refused: the list read fails in the browser; the row keeps its snapshot rows and never says none. The server's refusal, with the analysis flag off, is qe-p30e-analysis-off. */
-  const failing = await context.newPage();
-  extra.push(observe(failing));
-  const cdp = await failing.context().newCDPSession(failing);
-  await block(cdp, [`*${API}/analyses?*`]);
-  await failing.goto(ROOT);
-  const failedRow = failing.locator(`[data-resume] tr[data-session='${pinnedRow}'] [data-resume-row='analysis']`);
-  await expect(failedRow).toContainText("not read", { timeout: 60_000 });
-  await expect(failedRow).not.toContainText("none");
-  await expect(failing.locator(`[data-resume] tr[data-session='${pinnedRow}'] [data-resume-name]`)).toHaveText(`alpha ${alpha}`);
-  assertions.push(`refused (GET analyses failed in the browser, labelled fault, no answer made up): "${((await failedRow.textContent()) ?? "").replace(/\s+/g, " ").trim()}"; the row keeps "alpha ${alpha}" from its snapshot`);
-  await block(cdp, [`*/sessions/${pinnedRow}/snapshot*`]);
-  await failing.reload();
-  const refusedRow = failing.locator(`[data-resume] tr[data-session='${pinnedRow}']`);
-  await expect(refusedRow.locator("[data-resume-unread]")).toContainText("draft, plan and analyses not read ·", { timeout: 60_000 });
-  await expect(refusedRow.locator("[data-resume-name]")).toContainText("untitled");
-  assertions.push(`snapshot read failed the same way: "${((await refusedRow.locator("[data-resume-unread]").textContent()) ?? "").trim()}"; the row stays, its list facts stay`);
-  await failing.close();
 
   writeReceipt({
     test_id: "QE-P30e-resume-states", mapped_requirement_ids: ["QF-00-05"], lane: "BROWSER_DOMAIN_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
     actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: [...network.entries, ...extra.flatMap((more) => more.entries)],
-    persistence_assertion_refs: ["each state read on a new document", `GET analyses?session_id=${untitled}`],
-    expected_source_refs: ["GET sessions", "GET analyses?session_id=", "GET sessions/{id}/snapshot"],
-    limitation: `refused is a browser-side failure of one request (Network.setBlockedURLs), not a server refusal: \`every request reaches the BFF\` does not hold for it; the server's own refusal of the analyses list is QE-P30e-analysis-off, and a server refusal of the snapshot read is unit only. Reading is stretched by ${LATENCY_MS} ms. The read count is one open on a settled list; the re-read on a newer revision and its first-paint \`reading\` flicker (DX-P30A-5) are not measured`,
+    persistence_assertion_refs: ["each state read on a new document", `GET analyses?session_id=${untitled}`, "GET sessions summary of row 11"],
+    expected_source_refs: ["GET sessions (summary)", "GET analyses?session_id="],
+    limitation: `A part the list could not read (UNAVAILABLE: a module store failing during the list) has no route on this cell without a fault in the server; it is unit only (ai-native-a3i-resume-summary.spec.ts, s12P30a "review 7"). Reading is stretched by ${LATENCY_MS} ms`,
   });
   await context.close();
 });
