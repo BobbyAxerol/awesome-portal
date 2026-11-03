@@ -61,6 +61,14 @@ bash $CELL/cell.sh worker separate      # analysis / preview in the isolated ai-
 bash $CELL/cell.sh worker local         # back to the subprocess runner inside control-api, then `up`
 ```
 
+Closing flag slots (S12-A3 W3B, DX-467): three real specs need a cell setting the default run does not carry. Each slot sets one key in the cell env (`~/.config/ai-native-cell/cell.env`, mode 600), runs `cell.sh up`, runs its spec alone, then removes the key and runs `up` again before the next slot; `/tmp/cellrun_a3w3.sh` on the host carries the exact lines (phase-reports/s12-asbuilt/S12_A3_W3B_ASBUILT.md §3).
+
+| Slot | Key (empty by default; the two `AI_NATIVE_TEST_ADAPTER_*` keys are refused at boot outside `AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER`) | Spec | Proves |
+|---|---|---|---|
+| egress consent | `AI_NATIVE_TEST_ADAPTER_EGRESS_POLICY` = an `ai_native.egress_policy.v1` document whose every rule has `match.runtime_label = "TEST_ADAPTER"` (CONVERSATION `CONSENT_REQUIRED`); it can only narrow the built-in rule, ATTACHMENTS stays DENIED | `qe-w3b-egress-consent` | QF-SH-33 Allow, QF-SH-34 revoke; the Retry turn stays offered after Allow |
+| second profile | `AI_NATIVE_TEST_ADAPTER_SECOND_PROFILE=profile_test_adapter_b` | `qe-w3b-provider-select` | QF-SH-32 Switch provider between two admitted scripted profiles |
+| release candidates | `CONTROL_API_FEATURE_RESEARCH_RELEASE_CANDIDATES=true` (REPORTS and LINEAGE are on in the cell env already) | `qe-w3b-release-candidate` | QF-GW-16 `read_release_candidate` answers on a COMPLETED Delta run; `qe-p19b-gateway-tools` keeps its 503 branch in the default slot |
+
 Evidence hygiene (S12-P11): `receipt-reporter.ts` passes every kept trace through `cell/redact_trace.py` (session / CSRF cookies, the CSRF header and the sign-in credential become `<redacted>`; a trace that cannot be redacted is deleted). `python3 -I $CELL/leak_scan.py <commit12>` scans the container logs, receipts, shareable copies, traces and the walk-through folder for the cell's secret values and secret-shaped strings and writes counts only to `receipts/leak-scan/<commit12>.txt`. Run Playwright with `--output` under a directory of mode 700: the raw output keeps the unredacted trace until the reporter copies it.
 
 Burst stability (S12-A3 W3E, A3 §9.2): `bash $CELL/stability_burst.sh <n>` runs `QE-P30d-library-next-page` n times in a row on the running cell at the same workload (max(202, `P30D_BURST`, the largest workload an earlier receipt of the test records)), a fresh tag per run, and keeps each run's receipt, shareable copy, Playwright log and report under `receipts/<commit12>/stability/<stamp>/run-<i>/`, failures included; it prints one line per run and a summary, and exits 0 only when every run passed. It never calls `cell.sh`, Docker or compose: no volume reset, no restart. Each run adds the workload's versions to cell-outsider's personal workspace, so the Library dialog has more pages every run.

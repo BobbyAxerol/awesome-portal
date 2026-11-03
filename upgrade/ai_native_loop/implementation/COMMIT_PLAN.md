@@ -433,3 +433,42 @@ Full 40-character SHAs of every S11 commit (A: §12.1; the short SHAs above are 
 Code head of the tested cell: `6f305579860456161c0745c9e6de17281622f01e` (S12-133). The closing run is on fresh cell volumes (teardown, same env, data snapshot and flags), analysis in the separate worker; S12-134…136 change one spec, rerun on the same images, S12-137 changes comments only, and S12-138 is documentation.
 
 The trailer line of the first section (`Claude Fable 5.1`) is history; commits from S8 on carry `Claude Opus 5.5`.
+
+## S12 · A3 final closeout (all backend except the native provider, FC-01…FC-06, 2026-11-03/04)
+
+Base of this round: `9d618e51b89f481a2bc00f354e5a663d067912ed` (P31 + comments). Waves: FC-01 (A3-01), packets A3-A…I (A3-02…09), wave 2 W2A…W2E (A3-10…16), first closing triage (A3-17), wave 3 W3A…W3C (A3-18…22), second closing triage (A3-23…27), W3E (A3-28…30). Product code head of the closing-3 cell: `35b882fc65a6ec0cd5332cec6dc654b9444725c2` (A3-28); test code head `ed98d9ca13725185b76e7e827d3effc41df9c269` (A3-29); the cell was exported at `1f39275e091240e2e9bcaa8312d95aad418263d8` (A3-30, docs). Every commit: hooks on, `Vuong` author, no `--no-verify`, nothing merged.
+
+| # | Full SHA | Subject |
+|---|---|---|
+| S12-A3-01 | `204c18fe6e52158089839fe091c8d7c6e590543e` | `docs(ai-native): S12-A3 FC-01 — A3 owner split, AP-01…04, guard rows and one closing manifest (DX-443…446)` |
+| S12-A3-02 | `2645d96f85d6171396cabef14c5b4afc3361299d` | `feat(contracts): S12-A3 — session contract for bars, sources, reconcile, authority, origins and summaries` |
+| S12-A3-03 | `9e65265e04c3ae36e2fb1339e56fec62332386f5` | `feat(ai-native): S12-A3 — backend the AI Native core needed (U-R1…U-R6, C1–C6, B1–B4, F41, session, budget)` |
+| S12-A3-04 | `c4b545b76a669969f12f0e9927e4a4b6ca7228ca` | `feat(portal-api): S12-A3 — bounded research dataset bars and the helper preview port` |
+| S12-A3-05 | `79abbaec2481a9dadc107cca0f9d13a7b4b789db` | `feat(ai-native-fe): S12-A3 — screens for the closed backend, DX-400 rows and the UX rulings` |
+| S12-A3-06 | `f6fb4a08216f5f40d243be205d53cad365d4cb57` | `test(ai-native): S12-A3 — unit, DB and real specs for the closeout` |
+| S12-A3-07 | `20707a889d83e5f9fc19a800330224ee27f4cb2c` | `chore(execution): S12-A3 — n29 pins registry revision 8, two scripts pin Journey 6` |
+| S12-A3-08 | `87e4d02d1431f874561a392bee9f1117a857abbf` | `docs(ai-native): S12-A3 — scope entries per path, impact register, packet as-builts (DX-447…456)` |
+| S12-A3-09 | `bb8c18e2a09cb70c6ca096b3ed374b2c37da7939` | `docs(ai-native): S12-A3 — scope entry for the Journey 6 upgrade expectation` |
+| S12-A3-10 | `5550550f17b089dd132bdd1cbefcb2d68837546e` | `feat(contracts): S12-A3 wave 2 — refusal facts, full-verification record, §8.6 qualification workload` |
+| S12-A3-11 | `edee51f52362f523aef57e069788101af0c76064` | `feat(control-api): S12-A3 wave 2 — one compute occupancy, refusal facts, full verification, gateway order` |
+| S12-A3-12 | `1bd60388c5f32055cebb040b3b6d9c1b83cd5e83` | `feat(portal-api): S12-A3 wave 2 — worker receipt retry (F12), refusal facts from the child (F10b)` |
+| S12-A3-13 | `5186d375a2a29d651fa094ea5bf8869e559b1269` | `feat(portal): S12-A3 wave 2 — cited metric focus, one New Run prefill order, full-verification record on 05` |
+| S12-A3-14 | `5e0e9d11cfe0c85756076349dc9fe6cc8ece594b` | `docs(ai-native-loop): S12-A3 wave 2 — DX-457…462, as-builts W2A…W2E, impact rows, scope entries` |
+| S12-A3-15 | `f2c79a5b089b83cdc0ea4fb996fd762357f49a3d` | `fix(ai-native): S12-A3 — 03 Branch to edit pins the child draft` |
+| S12-A3-16 | `fbf8aa21464aacdc5b5f8049c31f2915d5754397` | `test(ai-native): S12-A3 wave 2 — real specs for W2A…W2E; closing specs moved to A3 behaviour` |
+| S12-A3-17 | `26b2b99445036d6996ee5890262ae012cea99cf5` | `docs(ai-native-loop): S12-A3 — first closing triage (DX-463), RAG field inventory §9` |
+| S12-A3-18 | `f7865b62a5b613db0f2b6af1fd8616f50b7c13a8` | `feat(control-api): S12-A3 wave 3 — scripted preview with contract pins, second scripted profile, test-adapter consent, pipeable smoke kit` |
+| S12-A3-19 | `f7b851a982c64c3bc266d18863bb57bb5971a75b` | `feat(portal): S12-A3 wave 3 — 04 legend and inspector, brush on 03/04, Lineage into 05, Plot helper, registered-elsewhere reason` |
+| S12-A3-20 | `0aee77cfeeb4b2b483fca8bcc705b2452725b26b` | `test(ai-native): S12-A3 wave 3 — real specs for the open core rows; closing-2 spec fixes` |
+| S12-A3-21 | `379ad21bb07bdae03d2a5eb5c3af4bc56104fc89` | `docs(ai-native-loop): S12-A3 wave 3 — DX-464…469, as-builts W3A…W3C, provider kit §7, impact rows, scope entries` |
+| S12-A3-22 | `832aa150686a4802f56f4323b3b6082bffce64d4` | `feat(ai-native): S12-A3 — RAG field manifest 0.6.0 for the Hub's execution refusals; New Run spec on the Context step` |
+| S12-A3-23 | `4fe15f8797c994fd30cbbfcff886dbf6b3407fa5` | `fix(portal): S12-A3 — 04 attention-row Reconcile reads the server affordance` |
+| S12-A3-24 | `4a0853bc66355f4ff772f3f79445a8e95a67fcf0` | `fix(portal-api): S12-A3 — terminal progress event waits out a Control API restart (F12)` |
+| S12-A3-25 | `2f3220ff8272ced185b462b270f5cf034b2ab42c` | `test(ai-native): S12-A3 — second closing triage, ten real-spec fixes` |
+| S12-A3-26 | `a0ce65bfb964b78cb47465c78c549cd061ae7b93` | `docs(ai-native-loop): S12-A3 — DX-471/472; cell image carries the preview loader's two definition files` |
+| S12-A3-27 | `1a25ad5bfd9c6986188bbc87ac6982f7b9ae45ad` | `fix(portal-api): S12-A3 — keep the original terminal flush line (additive wiring cap)` |
+| S12-A3-28 | `35b882fc65a6ec0cd5332cec6dc654b9444725c2` | `fix(portal): S12-A3 W3E — event re-reads never cancel the read in flight; gap recovery per session (F76)` |
+| S12-A3-29 | `ed98d9ca13725185b76e7e827d3effc41df9c269` | `test(ai-native): S12-A3 W3E — burst spec with a request classifier and a typed burst receipt` |
+| S12-A3-30 | `1f39275e091240e2e9bcaa8312d95aad418263d8` | `docs(ai-native-loop): S12-A3 W3E — stability_burst.sh runner, DX-473…476, as-built, impact note` |
+
+The closing-3 triage commits (fix, tests, docs) and the closing-4 docs commit are appended to this table by the final docs commit of the round (full SHAs); until then `git log 9d618e51..HEAD` is the record.
