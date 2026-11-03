@@ -362,8 +362,12 @@ def validate_br_ex_72(acceptance: dict[str, Any], debt: dict[str, Any]) -> None:
     # C5 reviewed revision7 is optional routing metadata, not a delivery flag
     # or authority migration. Pin the exact reviewed revision and metadata;
     # do not accept any future registry just because its number is higher.
-    require(registry.get("revision") == 7 and public_registry.get("revision") == 7, "registry revision 7 drifted")
-    require(acceptance["accepted_scope"]["br_ex_72"]["registry_revision"] == 7, "accepted registry revision drifted")
+    # A3 AP-01 (Bobby 2026-11-03, DX-444): revision 8 adds AI_NATIVE_LOOP and
+    # moves three commissioned rows out of sidebar and palette; the Execution
+    # rows, scoped replacement and screen flags below are unchanged, so the
+    # exact pin moves to 8 (still exact, never ">= 7").
+    require(registry.get("revision") == 8 and public_registry.get("revision") == 8, "registry revision 8 drifted")
+    require(acceptance["accepted_scope"]["br_ex_72"]["registry_revision"] == 8, "accepted registry revision drifted")
     replacement = {"read_mode": "SCOPED_V2", "feature_id": "EXECUTION_APPROVALS"}
     for document in (registry, public_registry):
         replacements = {row["id"]: row["navigation"]["scoped_v2_replacement"] for row in document["features"]
