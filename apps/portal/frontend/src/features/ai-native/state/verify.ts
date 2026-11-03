@@ -207,6 +207,10 @@ export const NEXT = {
 
 /* ------------------------------------------------- probe pacing deferral */
 
+/** W2A (U-R4, A3 §6.3): the reasons the dispatch permit or pacing leaves a command READY on (a wait, nothing sent). */
+export const COMPUTE_WAIT_REASONS: readonly string[] = Object.freeze(["COMPUTE_CAPACITY_HELD", "COMPUTE_OCCUPANCY_NOT_READABLE", "COMPUTE_OCCUPANCY_STALE",
+  "AUTHORITY_FACTS_UNAVAILABLE"]);
+
 /*
  * S12-P12 (p12b, A2 §11.4 "2 jobs in parallel"): an approve taken while
  * another AI Native run of the same person is in flight leaves the probe's
@@ -215,7 +219,17 @@ export const NEXT = {
  * again, and the server re-checks pacing then. 04 names the server's reason
  * and what its pacing receipt observed; it never promises a start time.
  */
-const PROBE_PACING_REASONS: ReadonlySet<string> = new Set(["PACING_RUN_ACTIVE", "PACING_STATUS_NOT_READABLE"]);
+const PROBE_PACING_REASONS: ReadonlySet<string> = new Set(["PACING_RUN_ACTIVE", "PACING_STATUS_NOT_READABLE",
+  /* W2A (U-R4, the dispatch permit): the workspace's compute, its occupancy read, the batch grant's facts — waits, never failures */
+  ...COMPUTE_WAIT_REASONS]);
+
+/** W2A: why a compute / authority wait waits, keyed by the server's reason (the code itself is shown verbatim next to it). */
+const COMPUTE_WAIT_WHY: Readonly<Record<string, string>> = {
+  COMPUTE_CAPACITY_HELD: "the workspace's compute was in use or another create was waiting for its turn",
+  COMPUTE_OCCUPANCY_NOT_READABLE: "the workspace's compute occupancy was not readable",
+  COMPUTE_OCCUPANCY_STALE: "the workspace's compute occupancy read was too old to send on",
+  AUTHORITY_FACTS_UNAVAILABLE: "the batch's grant could not be checked",
+};
 
 /** The server's pacing reason of a probe command that waits (READY, a pacing `reason_code`), else null. */
 export function probePacingReason(command: Pick<AiNativeCommandSummary, "state" | "reason_code"> | null): string | null {
@@ -247,17 +261,33 @@ export function pacingActiveOf(
 
 /** `waiting · another run of yours was in flight at 13:58Z · rrun_… RUNNING · PACING_RUN_ACTIVE · nothing submitted` (past tense: a receipt of that moment). */
 export function pacingWaitLine(reason: string, observed: PacingObserved | null): string {
-  const why = reason === "PACING_RUN_ACTIVE" ? "another run of yours was in flight" : "the status of your other run was not readable";
+  const why = reason === "PACING_RUN_ACTIVE" ? "another run of yours was in flight"
+    : COMPUTE_WAIT_WHY[reason] ?? "the status of your other run was not readable"; // W2A
   const runs = observed === null ? "active run not published" : observed.active.length > 0 ? observed.active.join(" · ") : "no active run listed";
   return `waiting · ${why}${observed !== null ? ` at ${utcTime(observed.at)}` : ""} · ${runs} · ${reason} · nothing submitted`;
 }
 
-/** The message of the experiment receipt while the probe waits on pacing. */
-export function pacingWaitText(line: string): string {
-  return `Approved, not sent: ${line}. Nothing is sent by itself; Retry dispatch asks the server again once that run has ended.`;
+/** W2A: when to ask again for a compute / authority wait (the S12 pacing waits keep "once that run has ended"). */
+const COMPUTE_WAIT_UNTIL: Readonly<Record<string, string>> = {
+  COMPUTE_CAPACITY_HELD: "once the workspace's compute is free",
+  COMPUTE_OCCUPANCY_NOT_READABLE: "in a moment",
+  COMPUTE_OCCUPANCY_STALE: "in a moment",
+  AUTHORITY_FACTS_UNAVAILABLE: "in a moment",
+};
+
+/** The message of the experiment receipt while the probe waits on pacing (W2A: `reason` picks when to ask again). */
+export function pacingWaitText(line: string, reason?: string): string {
+  const until = (reason !== undefined ? COMPUTE_WAIT_UNTIL[reason] : undefined) ?? "once that run has ended";
+  return `Approved, not sent: ${line}. Nothing is sent by itself; Retry dispatch asks the server again ${until}.`;
 }
 
 export const PACING_WAIT_NEXT = "Next: Retry dispatch once your other run has ended → 05 Read";
+
+/** W2A: the Next line of a wait; the S12 pacing waits keep `PACING_WAIT_NEXT`. */
+export function pacingWaitNext(reason: string): string {
+  const until = COMPUTE_WAIT_UNTIL[reason];
+  return until === undefined ? PACING_WAIT_NEXT : `Next: Retry dispatch ${until} → 05 Read`;
+}
 export const PACING_WAIT_CHIP: { label: string; tone: ChipTone; title: string } = {
   label: "waiting · pacing",
   tone: "gold",

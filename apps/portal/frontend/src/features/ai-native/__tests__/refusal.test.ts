@@ -17,7 +17,7 @@ describe("AI Native refusals", () => {
 
   it("classifies every contract code", () => {
     /* 23 ANX-01 codes + 7 of S2 wave 2 (profile records, exposure ledger) + 14 of S3-B1 (market context, analysis jobs) + 36 of S4 (DX-127 drafts, proposals, preview, validation, registration) + 21 of S5-B1 (experiments, plans, approvals, commands) + 18 of S6-B1 (batch, pacing, controls, revoke, cancel) + 20 of S7-B1 (readout, reviews, memory checks, retraction, capsules) + 7 of S8-B1 (provider, consent, actor usage) + 9 of S10 wave 1 (C1 send action, read gate; B1 cancel, selection; B2 acceptance, core) + 2 of S11-B1 (analysis origin not citable, preview pins required). */
-    expect(AI_NATIVE_CODES).toHaveLength(157 + 10 + 2 + 2 + 3); // S12-P2B: + preferences invalid, revision conflict, out of limit; S11-B1 (was 155, S10-A1); S11-B4: + cutoff, scope (2), branches (3), capsule import (3), egress; S11-F1: + brief conflict, brief not writable; S11-K2: + interaction expired; S11-F2: + counterexample not offered
+    expect(AI_NATIVE_CODES).toHaveLength(157 + 10 + 2 + 2 + 3 + 5); // A3 W2D: + five full verification refusals; S12-P2B: + preferences invalid, revision conflict, out of limit; S11-B1 (was 155, S10-A1); S11-B4: + cutoff, scope (2), branches (3), capsule import (3), egress; S11-F1: + brief conflict, brief not writable; S11-K2: + interaction expired; S11-F2: + counterexample not offered
   });
 
   it("reads the wave-2 refusals in their own words, 403/404 still one neutral sentence", () => {

@@ -28,6 +28,7 @@ import { trialLabel, trialTitle } from "./trialLabel";
 import { humanise, humaniseTokens } from "./humanise";
 import { AtlasSummaryCard, StageSummaryCard } from "./hubStageSummary";
 import { NativeExecutionPanel } from "./NativeExecutionPanel";
+import { useCitedTile } from "./citedMetric"; // A3-W2C F48
 import {
   WINDOW_BEHAVIOUR,
   WINDOW_EXPOSURE,
@@ -1583,6 +1584,9 @@ export function tileValue(metric: Metric): string | null {
   return shown === null ? null : shown.replace(/^-/, "\u2212");
 }
 
+/** A3-W2C F48: the tiles' own box, which the cited tile keeps under its focus ring. */
+const TILE_BOX = { borderColor: "var(--line-soft)", background: "var(--paper-raised)" } as const;
+
 /**
  * One metric tile (FE-S04-02, DQ-08). The rounded value is for reading; the
  * exact server string is the tile's title, its data attribute, and what the
@@ -1591,14 +1595,17 @@ export function tileValue(metric: Metric): string | null {
 function MetricTile({ metric, note }: { metric: Metric; note?: TileNote }) {
   const shown = isAvailable(metric.availability) && metric.value !== null;
   const display = shown ? tileValue(metric) : null;
+  const cited = useCitedTile("metrics", metric.key, TILE_BOX); // A3-W2C F48: the metric a finding cites
   return (
     <div
+      ref={cited.ref}
       className="flex min-h-[90px] min-w-0 flex-col gap-[3px] rounded-[6px] border px-3 py-2"
       data-metric={metric.key}
       {...note?.attrs}
       title={note?.text}
       aria-label={note !== undefined ? `${metric.label}. ${note.text}` : undefined}
       style={{ borderColor: "var(--line-soft)", background: "var(--paper-raised)" }}
+      {...cited.attrs}
     >
       <span className="text-[10px] font-medium uppercase tracking-[.07em]" style={{ color: "var(--ink-faint)" }}>
         {metric.label}
@@ -1726,12 +1733,15 @@ function PerformanceTile({ metric, block }: { metric: PerformanceMetric; block: 
         ? "var(--bad)"
         : "var(--good)"
       : "var(--ink)";
+  const cited = useCitedTile("oos_performance", metric.key, TILE_BOX); // A3-W2C F48
   return (
     <div
+      ref={cited.ref}
       className="flex min-h-[90px] min-w-0 flex-col gap-[3px] rounded-[6px] border px-3 py-2"
       data-metric={metric.key}
       data-registry-version={block.registry_version}
       style={{ borderColor: "var(--line-soft)", background: "var(--paper-raised)" }}
+      {...cited.attrs}
     >
       <span className="text-[10px] font-medium uppercase tracking-[.07em]" style={{ color: "var(--ink-faint)" }}>
         {metric.label}

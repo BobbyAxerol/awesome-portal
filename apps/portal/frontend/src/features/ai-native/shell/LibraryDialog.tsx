@@ -177,9 +177,9 @@ export function ResolveLink({
   );
 }
 
-/** A3-G B3: how many registered pages the Library reads to find a pinned version's alpha. */
+/** A3-G B3: how many registered pages the Library reads to find a pinned version's alpha (a pin made before A3-W2C carries none). */
 export const VERSION_SEEK_PAGES = 10;
-export const VERSION_ALPHA_NOT_READ = "this version's alpha is not on the registered pages read · Attempt Lineage needs the alpha · nothing is guessed from a name";
+export const VERSION_ALPHA_NOT_READ = "this version's pin carries no confirmed alpha and the registered pages read do not name it · Attempt Lineage needs the alpha · nothing is guessed from a name";
 
 function refsOf(pins: readonly ContextRef[], kinds: readonly ContextRef["ref_kind"][]): ContextRef[] {
   return pins.filter((pin) => kinds.includes(pin.ref_kind));
@@ -198,14 +198,17 @@ function AlphaPins({ pins, sessionId }: { pins: readonly ContextRef[]; sessionId
   const registered = useMemo(() => [...new Set(probeSources(body).map((row) => row.alphaId))], [body]);
   const rows: ContextRef[] = [...pinned, ...registered.filter((alphaId) => !pinned.some((pin) => pin.ref_kind === "ALPHA" && pin.ref === alphaId)).map((alphaId) => ({ ref_kind: "ALPHA" as const, ref: alphaId }))];
   const affordance = snapshot ? findAffordance(snapshot.available_actions, "context.update") : null;
-  const versionBinding = (versionId: string): NewRunBinding | null => {
-    const row = probeSources(body).find((item) => item.versionId === versionId);
-    return row ? { alpha_id: row.alphaId, alpha_version_id: versionId } : null;
+  /* A3-W2C B3: the server confirms a version pin's alpha against the registry when it is pinned (`alpha_id`); that pairing
+     is used as given. A pin without one (made before, or a version the registry did not answer) falls back to A3-G's read. */
+  const versionBinding = (pin: ContextRef): NewRunBinding | null => {
+    if (pin.alpha_id) return { alpha_id: pin.alpha_id, alpha_version_id: pin.ref };
+    const row = probeSources(body).find((item) => item.versionId === pin.ref);
+    return row ? { alpha_id: row.alphaId, alpha_version_id: pin.ref } : null;
   };
-  /* A3-G B3: a version pin carries no alpha id, so its alpha is read, never guessed: the server's registered pages pair
-     each version with its alpha. While a pinned version is not on the pages held, the next page is read (at most
-     VERSION_SEEK_PAGES pages, one at a time); past that, or with no page left, the row says why it links nowhere. */
-  const unresolved = pinned.some((pin) => pin.ref_kind === "ALPHA_VERSION" && versionBinding(pin.ref) === null);
+  /* A3-G B3: otherwise its alpha is read, never guessed: the server's registered pages pair each version with its alpha.
+     While a pinned version is not on the pages held, the next page is read (at most VERSION_SEEK_PAGES pages, one at a
+     time); past that, or with no page left, the row says why it links nowhere. */
+  const unresolved = pinned.some((pin) => pin.ref_kind === "ALPHA_VERSION" && versionBinding(pin) === null);
   const seeking = unresolved && body?.registered.availability === "AVAILABLE" && Boolean(body.registered.next_cursor)
     && paged.refusal === null && paged.pageCount < VERSION_SEEK_PAGES;
   useEffect(() => {
@@ -240,7 +243,12 @@ function AlphaPins({ pins, sessionId }: { pins: readonly ContextRef[]; sessionId
             </span>
             <span className="v mono">{ref.ref}</span>
             {/* An alpha opens its Lineage; a version only when the registered list names its alpha (a version pin carries no alpha id). */}
-            {ref.ref_kind === "ALPHA_VERSION" && versionBinding(ref.ref) === null ? (
+            {ref.ref_kind === "ALPHA_VERSION" && ref.alpha_id ? (
+              <span className="mono an-note" data-library-version-alpha={ref.alpha_id} title="the alpha the registry paired with this version when it was pinned">
+                alpha {ref.alpha_id}
+              </span>
+            ) : null}
+            {ref.ref_kind === "ALPHA_VERSION" && versionBinding(ref) === null ? (
               <span className="mono an-absent" data-library-version-unresolved={ref.ref} title={VERSION_ALPHA_NOT_READ}>
                 {seeking ? "reading its alpha…" : "alpha not read"}
               </span>
@@ -248,7 +256,7 @@ function AlphaPins({ pins, sessionId }: { pins: readonly ContextRef[]; sessionId
             <ResolveLink
               target="attempt_lineage"
               targetRef={ref.ref_kind === "ALPHA" ? ref.ref : null}
-              binding={ref.ref_kind === "ALPHA_VERSION" ? versionBinding(ref.ref) : null}
+              binding={ref.ref_kind === "ALPHA_VERSION" ? versionBinding(ref) : null}
               className="an-btn quiet mono an-drawer-link"
               aria-label={`open ${ref.ref} in Attempt Lineage`}
               title={`opens ${ref.ref} in QuantBT Attempt Lineage · nothing is pinned or run`}

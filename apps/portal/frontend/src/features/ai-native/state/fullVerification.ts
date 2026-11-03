@@ -70,8 +70,17 @@ function trialsText(profile: VerificationProfile): string {
   return `${count} trials${profile.trial_scope === "PER_OUTER_FOLD_STUDY" ? " per outer fold" : ""}`;
 }
 
+/**
+ * A3 W2D: the search profile the link names — the one the person picked among the admitted searches, else the first the server
+ * listed; null when none is admitted (the copy then opens without a protocol, as a fixed-only version must).
+ */
+export function verificationTarget(offer: FullVerificationOffer, chosen: string | null): VerificationProfile | null {
+  if (offer.state !== "ready") return null;
+  return offer.searches.find((profile) => profile.profile_id === chosen) ?? offer.searches[0] ?? null;
+}
+
 /** One line next to the button: what New Run will be able to admit for this binding, in the server's ids and codes. */
-export function fullVerificationNote(offer: FullVerificationOffer): string | null {
+export function fullVerificationNote(offer: FullVerificationOffer, chosen: string | null = null): string | null {
   if (offer.state === "idle") return null;
   if (offer.state === "reading") return "full verification · reading what this release admits for the run";
   if (offer.state === "unread") return `full verification · admitted profiles not read · ${offer.reason} · New Run says what it admits`;
@@ -80,7 +89,10 @@ export function fullVerificationNote(offer: FullVerificationOffer): string | nul
     ? `full verification on ${offer.context} · search profiles admitted: ${searches.join(", ")}`
     : `full verification on ${offer.context} · no search profile admitted for this version · fixed only: ${offer.fixed.map((profile) => profile.profile_id).join(", ") || "none"}`;
   const closed = offer.notOpened.length > 0 ? ` · not opened here: ${offer.notOpened.map((row) => `${row.pair} ${row.reason}`).join(", ")}` : "";
-  return `${head}${closed} · walk-forward is not independent OOS unless the run's own claim says so`;
+  /* A3 W2D: the one the link names arrives selected in New Run (when the cell still admits it there). */
+  const target = verificationTarget(offer, chosen);
+  const opens = target ? ` · opens New Run on ${target.profile_id}` : "";
+  return `${head}${closed}${opens} · walk-forward is not independent OOS unless the run's own claim says so`;
 }
 
 function unreadReason(result: SetupOptionsResult): string {

@@ -54,6 +54,8 @@ import type {
   SessionSnapshot,
   // end S6-A1
   /* S11-B5 */ AiNativeBatchContinuationReceipt,
+  /* A3 W2D */ AiNativeFullVerificationReceipt,
+  AiNativeFullVerificationRecordRequest,
   AiNativeBatchContinuationRequest,
   /* S12-P4B */ AiNativeBatchRunnerStatus,
 } from "./types";
@@ -209,6 +211,9 @@ export const experimentsApi = {
   /** `aiNativeExperimentContinuationV1` (`experiments.start_continuation` / `stop_continuation`) — START / STOP against the expected seq; never dispatches by itself. */
   continuation: (experimentId: string, body: AiNativeBatchContinuationRequest, signal?: AbortSignal) =>
     write<AiNativeBatchContinuationReceipt>(`${AI_NATIVE_API}/experiments/${seg(experimentId)}/continuation`, body, signal),
+  /** A3 W2D `aiNativeExperimentFullVerificationRecordV1` — the run made from `Send to full verification`, recorded on the probe's experiment once the server read its CLONE_OF lineage; never starts a run. */
+  recordFullVerification: (experimentId: string, body: AiNativeFullVerificationRecordRequest, signal?: AbortSignal) =>
+    write<AiNativeFullVerificationReceipt>(`${AI_NATIVE_API}/experiments/${seg(experimentId)}/full-verifications`, body, signal),
   // end S11-B5
 
   // S12-P4B (QF-04-14)

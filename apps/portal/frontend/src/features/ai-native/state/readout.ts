@@ -212,6 +212,15 @@ export function diagnosisPart(row: AiNativeDiagnosisRow): string {
       const sets = row.basis.map((code) => /^WINDOW_SETS_([0-9]+)$/.exec(code)?.[1]).find((value) => value !== undefined);
       return sets !== undefined && status === "OK" ? `sample ${sets} windows` : `sample ${status}`;
     }
+    case "EXECUTION": {
+      /* S12-A3 W2B (F10b): the engine's order refusals, read by the server from the Hub; a refused run is not a run without a signal. */
+      if (row.basis.includes("EVERY_ORDER_REFUSED")) {
+        return `computation COMPLETED · every order refused (${row.basis.find((code) => code.startsWith("REJECT_")) ?? "code not published"})`;
+      }
+      if (row.basis.includes("SOME_ORDERS_REFUSED")) return `execution ${status} · some orders refused`;
+      if (row.basis.includes("REFUSAL_FACTS_NOT_PUBLISHED")) return `execution ${status} · refusal facts not published`;
+      return `execution ${status}`;
+    }
     default:
       return `${row.check.toLowerCase()} ${status}`;
   }
@@ -332,6 +341,31 @@ function foldRow(readout: AiNativeReadout, run: RunFacts): ReadoutRow {
   return row("fold", `AVAILABLE · ${count} · ${observed}${fixed ? " · Hub navigation entry · fixed windows · no OOS claim" : ""}`, false, fixed ? `${why} · FIXED_WINDOWS_NO_FOLD_OR_OOS_CLAIM` : why);
 }
 
+/**
+ * S12-A3 W2B (F10b, A3 §7.4): the engine's order refusals as the Hub publishes them (`core.execution_refusals`). A run
+ * whose every order was refused completes with flat equity; this row says so instead of letting it read as no signal.
+ * A Hub without the block is its typed absence, never a zero; nothing is inferred from equity.
+ */
+function ordersRow(run: RunFacts): ReadoutRow {
+  const entry = (value: string, absent: boolean, why: string): ReadoutRow => ({ ...row("orders", value, absent, why), label: "engine orders" });
+  const why = "core.execution_refusals of the Evidence Hub · the engine's own refusals over the child tape · counted, never inferred from equity";
+  if (run.runId === null) return entry(NO_RUN, true, why);
+  if (run.lane !== "HISTORICAL") return entry(OTHER_LANE, true, why);
+  if (run.hub.state === "refused") return entry("NOT_READ · Evidence Hub not readable", true, run.hub.refusal.message);
+  if (run.hub.state !== "ready") return entry("reading the Evidence Hub", true, why);
+  const refusals = run.hub.value.core.execution_refusals;
+  if (!refusals) return entry("NOT_PUBLISHED · core.execution_refusals not in this Hub", true, `${why} · this run's source did not publish it`);
+  if (refusals.state !== "PUBLISHED" || refusals.rejected_orders === null || refusals.filled_bars === null) {
+    return entry(`NOT_PUBLISHED · ${refusals.reason_code ?? "no reason published"}`, true, why);
+  }
+  const codes = refusals.reject_codes.map((code) => code.name ?? `REJECT_CODE_${code.code}`).join(" ");
+  const scope = `${why} · ${refusals.scope} · a refused target is retried on every later bar, so refusals count attempts`;
+  if (refusals.rejected_orders === "0") return entry(`no order refused · ${refusals.filled_bars} bars filled`, false, scope);
+  const refused = `${refusals.rejected_orders} refused on ${refusals.rejected_bars ?? "bars not published"} bars`;
+  if (refusals.filled_bars === "0") return entry(`every order refused (${codes}) · ${refused} · 0 bars filled · not a run without a signal`, false, scope);
+  return entry(`${refused} · ${refusals.filled_bars} bars filled · ${codes}`, false, scope);
+}
+
 /** How the EQUITY_OOS series was sampled, as the series itself publishes it; a series the Hub does not offer keeps its reason. */
 function samplingRow(run: RunFacts): ReadoutRow {
   const why = "source_sample of GET evidence/series · EQUITY_OOS · render only, never recomputed from a sampled series";
@@ -351,9 +385,9 @@ function samplingRow(run: RunFacts): ReadoutRow {
   return row("sampling", `EQUITY_OOS · ${sampling ?? "sampling not published"} · ${emitted_point_count} of ${source_observation_count ?? "count not published"} points`, false, why);
 }
 
-/** The four rows; each title names the run, and a batch readout, which covers many runs, says in the value that these are the pinned run's. */
+/** The five rows (S12-A3 W2B adds `orders`); each title names the run, and a batch readout, which covers many runs, says in the value that these are the pinned run's. */
 function runFactRows(readout: AiNativeReadout, run: RunFacts): ReadoutRow[] {
-  const rows = [paramsRow(run), modelledRow(run), foldRow(readout, run), samplingRow(run)];
+  const rows = [paramsRow(run), modelledRow(run), ordersRow(run), foldRow(readout, run), samplingRow(run)];
   if (run.runId === null) return rows;
   const label = runLabel(run.runId, readout.source_kind);
   return rows.map((item) => {

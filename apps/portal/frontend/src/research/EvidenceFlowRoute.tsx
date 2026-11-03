@@ -14,6 +14,7 @@ import { useLocation, useParams, useSearchParams } from "react-router-dom";
 import { AiNativeReturnLink } from "../features/ai-native/shell/ReturnLink";
 import { citedEvidenceOf } from "../features/ai-native/state/returnContext";
 import { EvidenceFlow } from "./EvidenceFlow";
+import { CitedMetricScope, citedMetricTarget, useCitedPlaced } from "./citedMetric"; // A3-W2C F48
 import { RouteCursorNotice } from "./CursorNotice";
 import { useEvidenceCursor } from "./evidenceCursor";
 import { useEvidence } from "./useEvidence";
@@ -30,28 +31,48 @@ export function EvidenceFlowRoute() {
   const { runId = "" } = useParams<{ runId: string }>();
   const [search] = useSearchParams();
   const workspaceId = search.get("workspace_id") || undefined;
-  return <EvidenceFlowRun key={`${workspaceId ?? ""}|${runId}`} runId={runId} workspaceId={workspaceId} />;
+  /* A3-W2C F48: the scope holds the cited metric of this run (keyed with the run, like the reader). */
+  return <CitedMetricScope key={`${workspaceId ?? ""}|${runId}`} runId={runId}><EvidenceFlowRun runId={runId} workspaceId={workspaceId} /></CitedMetricScope>;
 }
 
 /* S12-P29 R1: the way back to the AI Native focus a link left from (history state: a reload keeps it, a cold URL draws nothing).
    A3 §7.6: from an AI Native focus it also hands this run back (`AiNativeReturnLink`). */
 
+/** A3-W2C F48: the fixed fallback when the cited metric is not placed. */
+export const HUB_OPENS_AT_HEAD = "the Hub opens at the run's head";
+
 /**
- * A3-G F48: a finding opened from AI Native names the metric it cites. The Hub's cursor has no metric key, so the
- * locator is shown as the finding wrote it and the Hub opens at the run's head; a locator for another run says so.
+ * A3-G F48: a finding opened from AI Native names the metric it cites, and the line says so as the finding wrote it.
+ * A3-W2C F48: a HISTORICAL `metrics` / `oos_performance` locator of this run is the Hub's focus key (`citedMetric.tsx`):
+ * the line says whether its tile was placed (focused below), is still being read, or is not drawn here; anything else
+ * is the fixed fallback, the Hub opens at the run's head. A locator for another run is said, never placed.
  */
-export function CitedEvidenceLine({ runId }: { runId: string }) {
+export function CitedEvidenceLine({ runId, hubRead = false, hubRevision = null }: {
+  runId: string;
+  /** The Hub read has answered (a body or a refusal). */
+  hubRead?: boolean;
+  /** The revision the Hub read, when it has one. */
+  hubRevision?: string | null;
+}) {
   const cited = citedEvidenceOf(useLocation().state);
+  const placed = useCitedPlaced();
   if (cited === null) return null;
-  const other = cited.run_id !== runId;
+  const target = citedMetricTarget(cited, runId);
+  const state = target.kind === "OTHER_RUN" ? "OTHER_RUN" : target.kind === "NOT_ON_SUMMARY" ? "NOT_ON_SUMMARY" : placed ? "FOCUSED" : hubRead ? "NOT_PLACED" : "PENDING";
+  const moved = state === "FOCUSED" && hubRevision !== null && cited.revision !== "UNREVISIONED" && cited.revision !== hubRevision;
+  const tail = state === "FOCUSED" ? `focused below${moved ? ` · the Hub now reads revision ${hubRevision}, the value shown is that revision's` : ""}`
+    : state === "PENDING" ? "placing it once the Hub is read"
+    : state === "NOT_PLACED" ? `not drawn on this screen · ${HUB_OPENS_AT_HEAD}`
+    : `not a tile of the Hub's summary · ${HUB_OPENS_AT_HEAD}`;
   return (
-    <div className="no-print mono mx-auto w-full max-w-[1440px] px-7 pt-1 text-[10.5px]" data-cited-evidence={cited.evidence_ref} title={cited.evidence_ref}>
+    <div className="no-print mono mx-auto w-full max-w-[1440px] px-7 pt-1 text-[10.5px]" data-cited-evidence={cited.evidence_ref} data-cited-state={state} title={cited.evidence_ref}
+      role={state === "PENDING" ? undefined : "status"}>
       <span style={{ color: "var(--ink-mute)" }}>cited by the finding · </span>
-      {other ? (
+      {state === "OTHER_RUN" ? (
         <span>locator names run {cited.run_id}, not this run · nothing is placed</span>
       ) : (
         <span>
-          lane {cited.lane} · {cited.registry} · metric {cited.metric} · revision {cited.revision} · the Hub opens at the run's head, find the metric in that lane
+          lane {cited.lane} · {cited.registry} · metric {cited.metric} · revision {cited.revision} · {tail}
         </span>
       )}
     </div>
@@ -86,7 +107,7 @@ function EvidenceFlowRun({ runId, workspaceId }: { runId: string; workspaceId?: 
   return (
     <>
       <AiNativeReturnLink runId={runId} />
-      <CitedEvidenceLine runId={runId} />
+      <CitedEvidenceLine runId={runId} hubRead={evidence.hub !== null || Boolean(evidence.refusal)} hubRevision={evidence.hub?.revision ?? null} />
       <RouteCursorNotice problems={problems} notes={notes} />
       <EvidenceFlow
         runId={runId}

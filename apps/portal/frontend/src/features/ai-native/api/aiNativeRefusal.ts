@@ -283,6 +283,12 @@ const CODES: Record<AiNativeErrorCode, Kind> = {
   AI_NATIVE_PREFERENCES_REVISION_CONFLICT: "REVISION_CONFLICT",
   AI_NATIVE_PREFERENCE_OUT_OF_LIMIT: "INVALID",
   // end S12-P2B
+  // A3 W2D: recording a full verification on the experiment its probe belongs to.
+  FULL_VERIFICATION_RUN_NOT_READABLE: "NOT_FOUND",
+  FULL_VERIFICATION_PARENT_NOT_LINKED: "INVALID",
+  FULL_VERIFICATION_NOT_A_CLONE: "INVALID",
+  FULL_VERIFICATION_VERSION_MISMATCH: "INVALID",
+  FULL_VERIFICATION_LINEAGE_NOT_READABLE: "UNAVAILABLE",
 };
 
 function kindOf(code: string | null): Kind | null {
@@ -686,6 +692,12 @@ const CODE_COPY: Partial<Record<AiNativeErrorCode, string>> = {
   // end S12-P4B
   DRAFT_SOURCE_TOO_LARGE: S12_P12_COPY.sourceTooLarge, // S12-P12 (p12b)
   DRAFT_SOURCE_NOT_UTF8: S12_P12_COPY.sourceNotUtf8, // S12-P12 (p12b)
+  // A3 W2D: each refusal of a full verification record, said in its own words; nothing was recorded.
+  FULL_VERIFICATION_RUN_NOT_READABLE: "FULL_VERIFICATION_RUN_NOT_READABLE · that run is not readable here · nothing was recorded",
+  FULL_VERIFICATION_PARENT_NOT_LINKED: "FULL_VERIFICATION_PARENT_NOT_LINKED · the probe run is not a run this experiment linked · nothing was recorded",
+  FULL_VERIFICATION_NOT_A_CLONE: "FULL_VERIFICATION_NOT_A_CLONE · Research lineage does not show that run as a copy of the probe run · nothing was recorded",
+  FULL_VERIFICATION_VERSION_MISMATCH: "FULL_VERIFICATION_VERSION_MISMATCH · that run binds another version than the probe run · nothing was recorded",
+  FULL_VERIFICATION_LINEAGE_NOT_READABLE: "FULL_VERIFICATION_LINEAGE_NOT_READABLE · the Research lineage of those runs is not readable right now · nothing was recorded · retry later",
 };
 
 const KIND_COPY: Partial<Record<Kind, string>> = {

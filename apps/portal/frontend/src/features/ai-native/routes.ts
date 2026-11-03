@@ -185,13 +185,26 @@ export interface NewRunBinding {
    * and opens on its Optimization step, where the person chooses the native protocol. Opaque, never parsed here.
    */
   from_run_id?: string | null;
+  /**
+   * A3 W2D (A3 §7.1–7.2): the search protocol the 05 offer names, verbatim from the setup options the server answered for
+   * that run's binding (an ENABLED `advanced` profile). New Run selects it after the copy lands, when the cell admits it,
+   * and says it refused otherwise; it then opens on Walk-forward, where the protocol and its span are declared.
+   */
+  protocol?: { protocol: "advanced" | "three_window_decay"; mode: string; schedule: string; profile_id: string } | null;
 }
 
-/** New Run bound to the version (`?alpha=&av=`) and, from a run, that run's declaration on the Optimization step (`&from=&step=optimization`). */
+/**
+ * New Run bound to the version (`?alpha=&av=`) and, from a run, that run's declaration (`&from=`): on Optimization, or with a named protocol
+ * (`&protocol=&mode=&schedule=&profile=`) on Walk-forward, where that protocol and its walk-forward span are declared.
+ */
 export function fullVerificationHref(binding: NewRunBinding): string {
   const base = newRunPrefillHref(binding.alpha_id, binding.alpha_version_id);
   if (!binding.from_run_id) return base;
-  return `${base}&${new URLSearchParams({ from: binding.from_run_id, step: "optimization" }).toString()}`;
+  const named = binding.protocol ?? null;
+  const query: Record<string, string> = named
+    ? { from: binding.from_run_id, protocol: named.protocol, mode: named.mode, schedule: named.schedule, profile: named.profile_id, step: "windows" }
+    : { from: binding.from_run_id, step: "optimization" };
+  return `${base}&${new URLSearchParams(query).toString()}`;
 }
 
 /** S12-P4A (QF-05-05): the alpha and the two runs `research_compare` opens (opaque ids the reader picked from server lists). */

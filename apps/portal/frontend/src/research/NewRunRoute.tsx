@@ -36,6 +36,8 @@ import { researchState, type ResearchState } from "./state";
 import { withWorkspace } from "./runLinks";
 import { AiNativeReturnLink } from "../features/ai-native/shell/ReturnLink";
 import { returnContextOf } from "../features/ai-native/state/returnContext";
+import { linkProtocolOf, linkedRecipe, protocolPatch, walkForwardSpanOf, type PrefillStage, type SpanResult } from "./newRunPrefill"; // A3 W2D
+import { applyRecipe, recipesFromSetup } from "./runRecipes"; // A3 W2D
 
 /** An empty declaration. Every field is the reader's to fill. */
 export function emptyDraft(): RunDraft {
@@ -592,23 +594,54 @@ function NewRunRouteBody({ onStartOver, workspaceId, draftScope }: { onStartOver
     }
   }, [routeFromQuery, document, limits, run]);
 
-  /* QA S12 UX-2 (additive): the Atlas "declare →" link carries `?mode=&schedule=`. Both are checked
-     against the same atlas the step offers; an unknown mode is ignored and an unlisted schedule falls
-     back to the mode's default, exactly as choosing the mode by hand does (NewRun.tsx optimization select). */
-  const modeFromQuery = new URLSearchParams(location.search).get("mode");
-  const scheduleFromQuery = new URLSearchParams(location.search).get("schedule");
-  const modeDeclaredFor = useRef<string | null>(null);
+  /* QA S12 UX-2 (additive): the Atlas "declare →" link carries `?mode=&schedule=`; A3 W2D: 05 `Send to full verification` adds
+     `?protocol=&profile=` over a `?from=` copy. One ordered walk (`newRunPrefill.ts`: copy → protocol → recipe → span), one stage
+     per render, each starting once the one before it landed, so the copy can no longer overwrite the protocol the link names. */
+  const linkProtocol = useMemo(() => linkProtocolOf(location.search), [location.search]);
+  const cloneSettled = fromRun === null || (clone !== null && clone.runId === fromRun && (clone.spec === null ? clone.state.state !== "loading" : clonedFor.current === clone.runId));
+  const recipes = useMemo(
+    () => recipesFromSetup(setup.options, {
+      atlasModes: document?.modes,
+      frequencyDefault: document?.current_release.walk_forward_options?.frequency_default,
+      windowModeDefault: document?.current_release.walk_forward_options?.window_mode_default,
+    }),
+    [setup.options, document],
+  );
+  const prefillStage = useRef<PrefillStage>("copy");
+  const [linkedSpan, setLinkedSpan] = useState<SpanResult | null>(null);
+  const [linkedPair, setLinkedPair] = useState<{ named: string; applied: boolean } | null>(null);
   useEffect(() => {
-    if (!modeFromQuery || !document) return;
-    const key = `${modeFromQuery}|${scheduleFromQuery ?? ""}`;
-    if (modeDeclaredFor.current === key) return;
-    modeDeclaredFor.current = key;
-    const entry = document.modes.find((candidate) => candidate.mode_id === modeFromQuery);
-    if (!entry) return;
-    const schedule =
-      scheduleFromQuery && entry.valid_schedules.includes(scheduleFromQuery as never) ? scheduleFromQuery : entry.default_schedule;
-    run.patch({ optimizationMode: entry.mode_id, optimizationSchedule: schedule });
-  }, [modeFromQuery, scheduleFromQuery, document, run]);
+    const stage = prefillStage.current;
+    if (stage === "done") return;
+    if (linkProtocol === null) {
+      prefillStage.current = "done";
+      return;
+    }
+    if (stage === "copy") {
+      if (!document || !cloneSettled) return;
+      const change = protocolPatch(linkProtocol, document);
+      prefillStage.current = "protocol";
+      setLinkedPair({ named: [linkProtocol.protocol, linkProtocol.mode, linkProtocol.schedule].filter(Boolean).join(" × "), applied: change.optimizationMode !== undefined || change.protocol !== undefined });
+      if (Object.keys(change).length > 0) run.patch(change);
+      return;
+    }
+    if (stage === "protocol") {
+      /* The setup answers for the copied binding; with no full context, or an answer that is absent or failed, there is no recipe to fill. */
+      if (setupContextFrom(run.draft, workspaceId) !== null && (setup.status === "idle" || setup.status === "pending")) return;
+      prefillStage.current = "recipe";
+      const recipe = setup.status === "served" ? linkedRecipe(recipes, linkProtocol, run.draft) : null;
+      if (recipe) run.patch(applyRecipe(recipe, run.draft));
+      return;
+    }
+    if (stage === "recipe") {
+      prefillStage.current = "done";
+      if (fromRun === null) return;
+      const recipe = setup.status === "served" ? linkedRecipe(recipes, linkProtocol, run.draft) : null;
+      const span = walkForwardSpanOf(run.draft, recipe?.profile?.maxSpanDays ?? null);
+      setLinkedSpan(span);
+      if (span.kind === "derived") run.patch({ walkForward: span.walkForward });
+    }
+  }, [linkProtocol, document, cloneSettled, run, setup.status, recipes, fromRun, workspaceId]);
 
   /* HiFi 02-18, extended: the wizard step is written to the address and every step is one history entry, so the
      browser Back and Forward buttons walk the steps (and only the first step's Back leaves the wizard). `context` is
@@ -683,6 +716,23 @@ function NewRunRouteBody({ onStartOver, workspaceId, draftScope }: { onStartOver
       <div className="no-print mono mx-auto w-full max-w-[1440px] px-7 pt-3 text-[10.5px]" role="status" data-linked-version-missing style={{ color: "var(--ink-soft)" }}>
         linked version {linkedVersion} of {linkedAlpha} · not in the registry this workspace serves · nothing was bound
         {registryComplete ? "" : ` · the registry read stopped after ${REGISTRY_MAX_PAGES} pages`}
+      </div>
+    ) : null}
+    {linkedPair !== null && linkedPair.applied && unopened !== null && linkProtocol !== null
+      && (linkProtocol.mode === null || run.draft.optimizationMode === linkProtocol.mode) && (linkProtocol.protocol === null || run.draft.protocol === linkProtocol.protocol) ? (
+      /* A3 W2D: the protocol the link named is placed, and refused here with the server's own reason; Run stays off. */
+      <div className="no-print mono mx-auto w-full max-w-[1440px] px-7 pt-3 text-[10.5px]" role="status" data-linked-protocol-refused style={{ color: "var(--role-holdout)" }}>
+        linked protocol {linkedPair.named} · not admitted for this binding · {unopened}
+      </div>
+    ) : null}
+    {linkedSpan?.kind === "derived" ? (
+      <div className="no-print mono mx-auto w-full max-w-[1440px] px-7 pt-3 text-[10.5px]" role="status" data-walk-forward-derived style={{ color: "var(--ink-soft)" }}>
+        {linkedSpan.note} · change it on Walk-forward
+      </div>
+    ) : null}
+    {linkedSpan?.kind === "needed" && run.draft.protocol === "advanced" && (run.draft.walkForward.start === "" || run.draft.walkForward.endExclusive === "" || run.draft.walkForward.splitMode === "") ? (
+      <div className="no-print mono mx-auto w-full max-w-[1440px] px-7 pt-3 text-[10.5px]" role="status" data-walk-forward-span-needed style={{ color: "var(--ink-soft)" }}>
+        walk-forward span not derived · {linkedSpan.reason} · enter Analysis start, Analysis end exclusive and First OOS instant on Walk-forward
       </div>
     ) : null}
     {draftVersionMissing ? (

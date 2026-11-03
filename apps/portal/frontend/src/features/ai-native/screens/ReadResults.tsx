@@ -189,7 +189,8 @@ import type { ChartLegendAction, ChartPresentationPatch, ChartSelection } from "
 import { useBarsPage, useMarketBinding } from "../state/useAnalysis";
 import { hubSourceRows, readPlotRows, SOURCE_TEXT_ABSENT, type SurfaceRow } from "../state/readSurfaces";
 import { entryAlphaOf, NO_METRIC_LOCATOR, parseEvidenceRef, returnedRunOf } from "../state/returnContext"; // S12-P29 (R4); A3 §7.6: returnedRunOf; A3-G F48
-import { fullVerificationNote, useFullVerificationOffer } from "../state/fullVerification"; // A3 §7.1 (DX-339)
+import { FullVerificationLine } from "../shell/FullVerificationLine"; // A3 W2D
+import { fullVerificationNote, useFullVerificationOffer, verificationTarget } from "../state/fullVerification"; // A3 §7.1 (DX-339); A3 W2D: verificationTarget
 // end S11-A1
 import { ReceiptCard } from "./ReceiptCard";
 import { BRANCH_NO_SESSION, BRANCH_OPENS, Composer, Kv, LayerGroup, LayerRow, ModelUsage, RETRY_ABSENT, retryBlockedReason, ToolbarAbsent, TurnMessage, type ComposerChip } from "./StartResearch";
@@ -359,6 +360,8 @@ export function ReadResults() {
   const reads = useRunEvidence({ actor, workspaceKey, workspaceId: snapshot?.workspace_id ?? null, runId, lane, readSample: memoryFlags(snapshot?.available_actions).readout });
   /* A3 §7.1–7.2 (DX-339): what this release admits for the run's own binding, said next to `Send to full verification`. */
   const verificationOffer = useFullVerificationOffer({ actor, workspaceKey, workspaceId: snapshot?.workspace_id ?? null, runId, binding: newRunBindingOf(reads.hub).binding, enabled: runId !== null });
+  /* A3 W2D: the admitted search profile the link names (the person picks among several; the first the server listed otherwise). */
+  const [verificationProfile, setVerificationProfile] = useState<string | null>(null);
   const hubRead = hubLaneRead(reads.hub, runId);
   const currentRead = currentLaneRead(reads.currentSource, runId);
   const laneRead = lane === "HISTORICAL" ? hubRead : currentRead;
@@ -735,6 +738,31 @@ export function ReadResults() {
   }, [announce, batchOffered, batchPlan, batchRunning, intentKeys, navigateTo, refusePrepare, sessionId]);
   // end S10-A1
 
+  /* A3 W2D (A3 §7.1, §7.6): the run handed back from full verification, recorded on the experiment whose probe it copies. One POST
+     per click, one key per intent; the server reads the link, both requested specs and the Research lineage before it writes, and
+     the experiment axis (not this screen) then names it. Nothing optimistic: the line appears when the snapshot says so. */
+  const experimentAxis = snapshot?.axes.experiment ?? null;
+  const probeRunId = snapshot?.axes.run?.run_id ?? null;
+  const [verificationPending, setVerificationPending] = useState(false);
+  const [verificationRefusal, setVerificationRefusal] = useState<string | null>(null);
+  const recordVerification = useCallback(async (run: string) => {
+    if (experimentAxis === null || probeRunId === null || verificationPending) return;
+    const intent = `full-verification:${experimentAxis.experiment_id}:${run}:${lane}`;
+    setVerificationPending(true);
+    setVerificationRefusal(null);
+    try {
+      const answer = await experimentsApi.recordFullVerification(experimentAxis.experiment_id, { run_id: run, parent_run_id: probeRunId, lane, idempotency_key: intentKeys.keyFor(intent) });
+      intentKeys.settle(intent);
+      announce(`full verification recorded · run ${answer.body.verification.run_id} · CLONE_OF ${answer.body.verification.parent_run_id} · lane ${answer.body.verification.lane}`);
+      void workspace.refetchSnapshot();
+    } catch (error) {
+      if (!isTransit(error)) intentKeys.settle(intent);
+      setVerificationRefusal(toAiNativeRefusal(error).message);
+    } finally {
+      setVerificationPending(false);
+    }
+  }, [announce, experimentAxis, intentKeys, lane, probeRunId, verificationPending, workspace]);
+
   // S10-A1 (DX-295): accept an agent proposal, draft and approve the core idea / invariants (user routes; one live region).
   const profileWrites = useProfileWrites({ actor, workspaceKey, alphaId, sessionId, announce });
   // end S10-A1
@@ -787,7 +815,11 @@ export function ReadResults() {
   const newRunBinding = newRunBindingOf(reads.hub);
   const newRunGate = navigationState(snapshot?.available_actions, "new_run");
   /* A3 §7.1 (DX-339): from 05 the binding names the run read, so New Run copies its declaration and opens on Optimization. */
-  const verify = { binding: newRunBinding.binding && runId !== null ? { ...newRunBinding.binding, from_run_id: runId } : newRunBinding.binding, reason: newRunBinding.reason ?? (newRunGate.enabled ? null : newRunGate.reason ?? "not offered"), detail: newRunBinding.reason === null ? newRunGate.detail : null, note: fullVerificationNote(verificationOffer) };
+  /* A3 W2D: with an admitted search, the link names it, so New Run opens with that protocol selected over the copy. */
+  const verifyTarget = verificationTarget(verificationOffer, verificationProfile);
+  const verifyProtocol = verifyTarget ? { protocol: verifyTarget.protocol, mode: verifyTarget.mode, schedule: verifyTarget.schedule, profile_id: verifyTarget.profile_id } : null;
+  const verify = { binding: newRunBinding.binding && runId !== null ? { ...newRunBinding.binding, from_run_id: runId, protocol: verifyProtocol } : newRunBinding.binding, reason: newRunBinding.reason ?? (newRunGate.enabled ? null : newRunGate.reason ?? "not offered"), detail: newRunBinding.reason === null ? newRunGate.detail : null, note: fullVerificationNote(verificationOffer, verificationProfile),
+    searches: verificationOffer.state === "ready" ? verificationOffer.searches.map((row) => row.profile_id) : [], chosen: verifyTarget?.profile_id ?? null, onChoose: setVerificationProfile };
   const activity = headerActivity(projection.activity, snapshot?.axes.task ?? null);
   const latestAssessment = profile?.assessments[0] ?? null;
 
@@ -935,6 +967,20 @@ export function ReadResults() {
             )}
           </div>
         ) : null}
+        {sessionId !== null && returnedRun !== null && experimentAxis !== null && probeRunId !== null && returnedRun !== probeRunId
+          && experimentAxis.full_verification?.run_id !== returnedRun ? (
+          /* A3 W2D: the returned run can be recorded as this experiment's full verification (the server checks it is a copy of the probe run). */
+          <div className="an-note mono" role="status" data-record-full-verification>
+            run {returnedRun} · not recorded on experiment {experimentAxis.experiment_id} yet
+            <button type="button" className="an-btn quiet" disabled={verificationPending} aria-busy={verificationPending || undefined}
+              title={`POST experiments/${experimentAxis.experiment_id}/full-verifications · records ${returnedRun} as the full verification of probe run ${probeRunId} · lane ${lane} · the server reads its Research lineage first · nothing runs`}
+              onClick={() => void recordVerification(returnedRun)} data-record-full-verification-button>
+              Record as full verification
+            </button>
+            {verificationRefusal ? <span className="an-reason" role="alert" data-full-verification-refusal> · not recorded · {verificationRefusal}</span> : null}
+          </div>
+        ) : null}
+        {sessionId !== null ? <FullVerificationLine axis={experimentAxis?.full_verification} /> : null}
         {sessionId === null ? <SessionPicker sessions={sessions} /> : null}
         {sessionId === null || snapshot !== null ? (
           <ChooseRunCard
@@ -2707,7 +2753,8 @@ function ActionsList({
   compare?: { pending: boolean; refusal: string | null; onCompare: () => void } | null;
   readable: boolean;
   /** S12-P24 (QF-05-16): what New Run binds to, or why it cannot open. */
-  verify: { binding: NewRunBinding | null; reason: string | null; detail?: string | null; /** A3 §7.1: what this release admits for the binding. */ note?: string | null };
+  verify: { binding: NewRunBinding | null; reason: string | null; detail?: string | null; /** A3 §7.1: what this release admits for the binding. */ note?: string | null;
+    /** A3 W2D: the admitted search profiles, the one the link names, and the pick among them. */ searches?: readonly string[]; chosen?: string | null; onChoose?: (profileId: string) => void };
   onVerify: () => void;
   onLesson: (() => void) | null;
   lessonReason: string | null;
@@ -2772,6 +2819,15 @@ function ActionsList({
         <span className="an-reason mono" data-full-verification-offer /* A3 §7.1–7.2 */>
           {verify.note}
         </span>
+      ) : null}
+      {readable && verify.binding && verify.reason === null && (verify.searches?.length ?? 0) > 1 && verify.onChoose ? (
+        /* A3 W2D: several admitted searches: the person names the one New Run opens on (the server's ids, nothing inferred). */
+        <label className="an-reason mono" data-full-verification-profile>
+          search to open{" "}
+          <select value={verify.chosen ?? ""} onChange={(event) => verify.onChoose?.(event.target.value)} aria-label="Search profile to open in New Run">
+            {verify.searches!.map((id) => <option key={id} value={id}>{id}</option>)}
+          </select>
+        </label>
       ) : null}
       {onLesson ? (
         <button type="button" className="an-btn quiet" title={SAVE_LESSON_TITLE} onClick={onLesson}>

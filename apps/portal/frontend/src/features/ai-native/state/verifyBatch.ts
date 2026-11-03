@@ -49,6 +49,7 @@ import { pinsText } from "./drafts";
 import {
   COUNTS_TITLE,
   commandView,
+  COMPUTE_WAIT_REASONS, // W2A
   INTENT_LABEL,
   isBatchSpec,
   keepPolling,
@@ -273,7 +274,7 @@ export function planJson(plan: AiNativePlanRevision): string {
 export type NodeView = VerifyView | "reused" | "skipped" | "planned" | "ready" | "waiting";
 
 /* A READY command the server deferred: pacing, or (S6-B2 F1, lead 2026-10-23) an approve while dispatch is paused. Same `agent` waiting view, the reason verbatim; never a failure. */
-const PACING = new Set(["PACING_RUN_ACTIVE", "PACING_STATUS_NOT_READABLE", "DISPATCH_PAUSED"]);
+const PACING = new Set(["PACING_RUN_ACTIVE", "PACING_STATUS_NOT_READABLE", "DISPATCH_PAUSED", /* W2A */ ...COMPUTE_WAIT_REASONS]);
 
 export function nodeView(node: AiNativeNodeView | null, command: Pick<AiNativeCommandSummary, "state" | "reason_code"> | null): NodeView {
   if (node === null) return "cold";

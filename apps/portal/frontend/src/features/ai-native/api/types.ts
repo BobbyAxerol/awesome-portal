@@ -470,6 +470,11 @@ export type AiNativeBatchContinuation = S["AiNativeBatchContinuation"];
 export type AiNativeBatchContinuationState = S["AiNativeBatchContinuationState"];
 export type AiNativeBatchContinuationRequest = S["AiNativeBatchContinuationRequest"];
 export type AiNativeBatchContinuationReceipt = S["AiNativeBatchContinuationReceipt"];
+/* A3 W2D (A3 §7.1, §7.6): the full verification an experiment records for its probe run. */
+export type AiNativeFullVerification = S["AiNativeFullVerification"];
+export type AiNativeFullVerificationRecordRequest = S["AiNativeFullVerificationRecordRequest"];
+export type AiNativeFullVerificationReceipt = S["AiNativeFullVerificationReceipt"];
+export type AiNativeExperimentFullVerificationAxis = S["AiNativeExperimentFullVerificationAxis"];
 // end S11-B5
 // S11-B1 · aliases for the drafts / authoring closeout (BR-49, BR-59, BR-60, BR-61, BR-115).
 /** BR-59: `ALPHA_CONTRACT["version"]` as the draft declares it; never a registered version. */

@@ -168,7 +168,8 @@ describe("A3-F · 05 Send to full verification", () => {
     expect(button.title).toContain(`a copy of ${RUN_A}'s declaration`);
     fireEvent.click(button);
     expect((await screen.findByTestId("landing")).textContent).toBe("new-run");
-    expect(screen.getByTestId("landing-search").textContent).toBe(`?alpha=delta-rsi-polynomial-alpha&av=av_delta_rsi_polynomial_alpha_1_0_0&from=${RUN_A}&step=optimization`);
+    /* A3 W2D: with admitted searches the link names the first one the server listed and opens on Walk-forward (intended change). */
+    expect(screen.getByTestId("landing-search").textContent).toBe(`?alpha=delta-rsi-polynomial-alpha&av=av_delta_rsi_polynomial_alpha_1_0_0&from=${RUN_A}&protocol=advanced&mode=mode_1_decay&schedule=global&profile=p10.delta-signal-notional-wfo.v2&step=windows`);
     expect(JSON.parse(screen.getByTestId("landing-state").textContent!)).toMatchObject({ return_context: { origin: "ai_native_read", ref: SID } });
     expect(calls.filter((call) => call.method !== "GET")).toHaveLength(0);
     expect(calls.some((call) => call.url.startsWith("/api/v1/research/runs/setup-options?") && call.url.includes("dataset_id=crypto-binance-1m"))).toBe(true);

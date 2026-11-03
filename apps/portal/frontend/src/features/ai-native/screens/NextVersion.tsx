@@ -217,6 +217,7 @@ import { useWorkspace } from "../state/WorkspaceStore";
 import { barsReadable, datasetOnlyText, pinnedMarketOf } from "../state/writeIndicator";
 import { CheckCandidateRow } from "./CheckCandidate"; // S11-A1 (F10-05)
 import { UnsavedBufferNotice } from "./UnsavedBufferNotice"; // S12-P7 (DX-335)
+import { FullVerificationLine } from "../shell/FullVerificationLine"; // A3 W2D
 import { SessionInteractionCard } from "./InteractionCard";
 import { DockHead, LineageList, SourceDiff } from "./LineageDock";
 import { ProfileRecords, RecordFoot, type ProfileRecord, type RecordActions } from "./ProfileRecords";
@@ -1292,6 +1293,8 @@ export function NextVersion() {
       </div>
       {/* S12-P7 (DX-335, walk-through #7): 06 reads the saved head; an unsaved 02 buffer of this draft is said, never read. */}
       <UnsavedBufferNotice actor={actor} draftId={draft !== null ? draft.draft_id : null} headRevisionId={dr} reads="Check candidate" sessionId={sessionId} />
+      {/* A3 W2D (A3 §7.6): the parent's experiment verification, as the experiment axis names it (its evidence typed until read). */}
+      {snapshot?.axes.experiment ? <FullVerificationLine axis={snapshot.axes.experiment.full_verification} none={`full verification · none recorded on experiment ${snapshot.axes.experiment.experiment_id}`} /> : null}
       {chartBody}
     </>
   );

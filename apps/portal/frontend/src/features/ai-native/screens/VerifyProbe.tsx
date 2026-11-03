@@ -120,11 +120,11 @@ import {
   NO_RUN_CREATED,
   // S12-P12 (p12b): a probe deferred on pacing
   PACING_WAIT_CHIP,
-  PACING_WAIT_NEXT,
   PACING_WAIT_REASON,
   pacingActiveOf,
   pacingWaitLine,
   pacingWaitText,
+  pacingWaitNext, // W2A
   probePacingReason,
   OPEN_LIBRARY,
   PAST_TITLE,
@@ -2216,7 +2216,7 @@ export function VerifyProbe() {
   };
   // S10-A1 (F9-02, DX-193): a probe head under the batch flag approved while dispatch is paused reads the same pause text as a batch head (its command stays READY · DISPATCH_PAUSED).
   const probePaused = !batch && command !== null && command.state === "READY" && (command.reason_code === "DISPATCH_PAUSED" || detail?.dispatch_control?.state === "PAUSED");
-  const messageText = batch ? batchText[bView] ?? (COMMAND_VIEWS.has(nodeV) ? viewText[view] : undefined) : probePaused ? batchText.paused : pacingWaitSays !== null ? pacingWaitText(pacingWaitSays) : viewText[view];
+  const messageText = batch ? batchText[bView] ?? (COMMAND_VIEWS.has(nodeV) ? viewText[view] : undefined) : probePaused ? batchText.paused : pacingWaitSays !== null ? pacingWaitText(pacingWaitSays, pacingWait ?? undefined) : viewText[view];
   const refusalLine =
     refusals.length > 0 ? (
       <div className="an-banner an-verify-refusal" role="alert" data-verify-refusal>
@@ -2418,7 +2418,7 @@ export function VerifyProbe() {
       {refusalLine}
       {planHeadBlock /* S12-P4A (QF-04-19) */}
       <div className="an-line" data-next-line>
-        {flagOff ? `Next: ${flagOff.message}` : batch ? (bView === "draft" || bView === "incomplete" || bView === "refused" || bView === "review" || bView === "cold" ? nextLine(view, plan) : batchNext(bView, nodeV)) : pacingWait !== null ? PACING_WAIT_NEXT : nextLine(view, plan)}
+        {flagOff ? `Next: ${flagOff.message}` : batch ? (bView === "draft" || bView === "incomplete" || bView === "refused" || bView === "review" || bView === "cold" ? nextLine(view, plan) : batchNext(bView, nodeV)) : pacingWait !== null ? pacingWaitNext(pacingWait) : nextLine(view, plan)}
       </div>
     </>
   );
