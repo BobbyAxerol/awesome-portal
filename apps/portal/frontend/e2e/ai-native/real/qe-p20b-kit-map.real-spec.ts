@@ -329,7 +329,16 @@ test("QE-P20B-kit-map: each of the kit's 18 scenario ids is driven on the cell t
     const attempt = (await lastAttempt(s04)).attempt_id;
     const host = await attemptHost(attempt);
     const calls = perCall(host.checkpoints ?? []);
-    expect((await proposals()).length, `${scenario}: the tool ran once`).toBe(before + 1);
+    /* A3 closing 2: both cuts propose the err_repeated_ids payload on the same head, so the server's identical-open-proposal rule answers
+       with that proposal and creates nothing. The call's own result says which; either way the draft holds exactly one proposal for it. */
+    const result = (await activity(context, s04)).filter((event) => event.type === "tool.call.completed" && event.payload.name === "draft.propose_change"
+      && String(event.payload.tool_call_id).startsWith(`tc_${scenario}_`)).map((event) => event.payload as { outcome: string; summary: string; card: { proposal_id: string } });
+    expect(result.length, `${scenario}: one completed draft.propose_change`).toBe(1);
+    expect(result[0]!.outcome).toBe("SUCCEEDED");
+    const listed = await proposals();
+    expect(listed.filter((row) => row.proposal_id === result[0]!.card.proposal_id).length, `${scenario}: the proposal the call names is stored once`).toBe(1);
+    const reused = /^An identical open proposal \S+ already exists/.test(result[0]!.summary);
+    expect(listed.length, `${scenario}: the tool ran once (${result[0]!.summary})`).toBe(reused ? before : before + 1);
     expect(calls.length, `${scenario}: draft.read and draft.propose_change`).toBe(2);
     expect(calls.every((row) => row.requests === 1 && row.results === 1 && row.ordered), `host: one TOOL_REQUEST and one TOOL_RESULT checkpoint per call: ${JSON.stringify(calls)}`).toBe(true);
     const order = host.stored_order ?? [];
@@ -339,7 +348,7 @@ test("QE-P20B-kit-map: each of the kit's 18 scenario ids is driven on the cell t
       const text = await stored<{ text: string }>(`SELECT t.text FROM ai_native.turns t JOIN ai_native.turn_attempts a ON a.turn_id = t.turn_id WHERE a.attempt_id = '${attempt}'`);
       expect(text.text.split("Before the tool.").length - 1, "host: the replayed text is stored once").toBe(1);
     }
-    s09Lines.push(`${scenario} (attempt ${attempt}, COMPLETED): ${calls.length} calls with one request and one result each, ${order.filter((type) => type === "tool.call.completed").length} completed events, no turn.failed, one proposal more`);
+    s09Lines.push(`${scenario} (attempt ${attempt}, COMPLETED): ${calls.length} calls with one request and one result each, ${order.filter((type) => type === "tool.call.completed").length} completed events, no turn.failed, ${reused ? `the identical open proposal ${result[0]!.card.proposal_id} answered, none created` : "one proposal more"}`);
   }
   driven(id("S09"), `err_stream_broken in ${s09}: turn.failed TIMEOUT after the resume bound; host on 03 of ${s04}: ${s09Lines.join("; ")}; the resume count is the adapter's word (QE-P23-kit-cut), not read here`);
 

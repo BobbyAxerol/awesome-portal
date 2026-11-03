@@ -8,7 +8,7 @@
  * slot released). Both are decisive; which one the cell reaches depends on whether the blocked create committed after the lock went. The spec asserts the one it reached against the canonical run count
  * of the alpha (cell psql, read-only), and that the person never pressed Reconcile.
  *
- * Then the person resumes dispatch and the next node is sent: the pacing slot the unknown held is free. Setup through the API (not under test).
+ * Then the person resumes dispatch and presses Run the rest (no continuation runs here), and the next node is sent: the pacing slot the unknown held is free. Setup through the API (not under test).
  */
 import { execFile, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -194,15 +194,29 @@ test("QE-A3D-unknown-past-ttl: an OUTCOME_UNKNOWN past the preflight TTL settles
     await expect(resume).toBeEnabled({ timeout: 60_000 });
     await resume.click();
     await expect(page.locator("[data-control-ack]")).toContainText(/RESUMED|ACTIVE/, { timeout: 30_000 });
+    /* Resume sends nothing by itself: the next node is the person's Run the rest (route 12 dispatches one node per request; no continuation was
+       started here). A3 closing 2 waited 5 min for a node nobody asked for. While a run of the actor is active the click answers 409
+       DISPATCH_PACING_ACTIVE and sends nothing, so the person clicks again. */
+    await tab(page, "Conversation").click();
+    const runRest = page.locator("[data-run-rest]");
     let next = "";
+    let clicks = 0;
+    const nextCommand = async () => ((await getJson(context, `${API}/experiments/${experimentId}`)).head_nodes as { command: { command_id: string; state: string; run_id: string | null } | null }[])
+      .map((node) => node.command).find((row) => row && row.command_id !== commandId) ?? null;
     await expect.poll(async () => {
-      const detail = await getJson(context, `${API}/experiments/${experimentId}`);
-      const other = (detail.head_nodes as { command: { command_id: string; state: string; run_id: string | null } | null }[]).map((node) => node.command).find((row) => row && row.command_id !== commandId);
+      let other = await nextCommand();
+      if (other === null && await runRest.isEnabled().catch(() => false)) {
+        const answered = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === `${API}/experiments/${experimentId}/dispatch`, { timeout: 30_000 }).catch(() => null);
+        await runRest.click();
+        clicks += 1;
+        await answered;
+        other = await nextCommand();
+      }
       next = other ? `${other.command_id} ${other.state} ${other.run_id ?? ""}` : "";
       return other?.run_id ?? "";
-    }, { timeout: 5 * 60_000, intervals: [3_000] }).toMatch(/^rrun_[0-9a-f]{32}$/);
+    }, { timeout: 10 * 60_000, intervals: [3_000] }).toMatch(/^rrun_[0-9a-f]{32}$/);
     runs.push(next.split(" ")[2]!);
-    assertions.push(`Resume dispatch (the person) → the next node ${next}: the unknown no longer holds the actor's pacing slot`);
+    assertions.push(`Resume dispatch, then Run the rest (the person, ${clicks} click(s)) → the next node ${next}: the unknown no longer holds the actor's pacing slot`);
     await expect.poll(async () => (await getJson(context, `/api/v1/research/runs/${next.split(" ")[2]}/progress`)).current?.effective_status, { timeout: 10 * 60_000, intervals: [5_000] }).toMatch(/^(COMPLETED|FAILED|CANCELLED)$/);
     finished = true;
   } finally {

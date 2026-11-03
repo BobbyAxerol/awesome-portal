@@ -69,6 +69,7 @@ async function send(page: Page, text: string) {
 
 const runsOfAlpha = async () => Number(await psql(`SELECT count(*) FROM research.run_library_rows_v1 WHERE alpha_id = '${ALPHA_ID}'`));
 const shortRun = (id: string) => id.slice(0, 13);
+const dockReconcile = (page: Page) => page.locator("[data-reconcile-actions]").getByRole("button", { name: "Reconcile", exact: true });
 const tab = (page: Page, name: string) => page.getByRole("complementary", { name: "Agent" }).getByRole("tab", { name, exact: true });
 
 test("QE-P20B-unknown-lookup: under the labelled fault a node ends OUTCOME_UNKNOWN; with the replay closed Reconcile answers the open lookup with its deadline (A3-D) and 04 draws Open Run Library; the fault never reaches the 503 retry_after state", async ({ browser }) => {
@@ -141,7 +142,8 @@ test("QE-P20B-unknown-lookup: under the labelled fault a node ends OUTCOME_UNKNO
     assertions.push(`what this fault reaches: the preflight answered (token on attempt ${sentAttempt!.ordinal}), the run create answered ${sentAttempt!.outcome?.native_status ?? "no status"} ${sentAttempt!.outcome?.native_code ?? "no code"}, retry_after_seconds null on every attempt and on the command, state OUTCOME_UNKNOWN, never WAITING_RESOURCE: a 503 with retry_after comes from the preflight step, before the write this fault blocks`);
 
     await expect(page.locator("[data-reconcile-actions]")).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByRole("button", { name: "Reconcile", exact: true })).toBeVisible({ timeout: 120_000 });
+    // A3 closing 2: the batch attention row draws its own Reconcile for the same command (DX-471: same affordance); the person's is the dock's.
+    await expect(dockReconcile(page)).toBeVisible({ timeout: 120_000 });
     expect(await page.getByRole("button", { name: "Retry dispatch" }).count(), "no retry offered while the outcome is unknown").toBe(0);
     await expect(page.getByRole("button", { name: "Open Run Library" })).toHaveCount(0);
     expect(await runsOfAlpha(), "no run while the create waits").toBe(0);
@@ -157,7 +159,7 @@ test("QE-P20B-unknown-lookup: under the labelled fault a node ends OUTCOME_UNKNO
     await tab(page, "Conversation").click();
     command = await getJson<Command>(context, `${API}/commands/${commandId}`);
     const answered = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname.endsWith(`/commands/${commandId}/reconcile`));
-    await page.getByRole("button", { name: "Reconcile", exact: true }).click();
+    await dockReconcile(page).click();
     const reconciled = await answered;
     const reconcileBody = await reconciled.json();
     expect(reconciled.status(), JSON.stringify(reconcileBody).slice(0, 300)).toBeLessThan(300);
@@ -206,7 +208,7 @@ test("QE-P20B-unknown-lookup: under the labelled fault a node ends OUTCOME_UNKNO
     let command = await getJson<Command>(context, `${API}/commands/${commandId}`);
     const deadline = Date.now() + 120_000;
     while (command.state === "OUTCOME_UNKNOWN" && Date.now() < deadline) {
-      const button = page.getByRole("button", { name: "Reconcile", exact: true });
+      const button = dockReconcile(page);
       await expect(button).toBeEnabled({ timeout: 60_000 });
       const answer = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname.endsWith(`/commands/${commandId}/reconcile`));
       await button.click();

@@ -66,23 +66,23 @@ test("QE-W2A-same-key: two creates under one client intent with different reques
     data: { schema_version: "research.run-create.v1", client_intent_id: intent, preflight_token: tokens[i], requested_spec: specs[i] } });
   const answers = await Promise.all([send(0), send(1)]);
   const bodies = await Promise.all(answers.map(async (response) => ({ status: response.status(), body: await response.json().catch(() => null) as Record<string, any> | null })));
-  assertions.push(`concurrent creates under ${intent}: ${bodies.map((row) => `${row.status} ${row.body?.code ?? row.body?.run_id ?? ""}`).join(" · ")}`);
+  assertions.push(`concurrent creates under ${intent}: ${bodies.map((row) => `${row.status} ${row.body?.error?.code ?? row.body?.run_id ?? ""}`).join(" · ")}`);
   const conflict = bodies.findIndex((row) => row.status === 409);
   expect(conflict, "one create is the typed conflict").toBeGreaterThanOrEqual(0);
-  expect(bodies[conflict]!.body?.code).toBe("RESEARCH_RUN_INTENT_CONFLICT");
+  expect(bodies[conflict]!.body?.error?.code).toBe("RESEARCH_RUN_INTENT_CONFLICT"); // Research errors are `{ error: { code } }` (http-error.filter.ts)
   const winner = 1 - conflict;
   expect([202, 503]).toContain(bodies[winner]!.status);
-  if (bodies[winner]!.status === 503) expect(bodies[winner]!.body?.code).toBe("RESEARCH_RUN_TRANSPORT_UNKNOWN");
+  if (bodies[winner]!.status === 503) expect(bodies[winner]!.body?.error?.code).toBe("RESEARCH_RUN_TRANSPORT_UNKNOWN");
 
   const again = await send(conflict);
   expect(again.status()).toBe(409);
-  expect((await again.json()).code).toBe("RESEARCH_RUN_INTENT_CONFLICT");
+  expect((await again.json()).error?.code).toBe("RESEARCH_RUN_INTENT_CONFLICT");
   let runId = bodies[winner]!.body?.run_id as string | undefined;
   await expect.poll(async () => {
     const replay = await send(winner);
     const body = await replay.json();
     if (replay.status() === 202) runId = body.run_id;
-    return replay.status() === 202 ? body.replayed : body.code;
+    return replay.status() === 202 ? body.replayed : body.error?.code;
   }, { timeout: 120_000, intervals: [5_000] }).toBe(true);
   assertions.push(`the losing request again: 409 RESEARCH_RUN_INTENT_CONFLICT; the winning request again: 202 replayed ${runId}`);
 

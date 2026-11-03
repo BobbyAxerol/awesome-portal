@@ -101,7 +101,8 @@ async function readOn05(page: Page, sessionId: string, runId: string) {
   await page.goto(`${ROOT}/read-results/${sessionId}`);
   await expect(page.locator("[data-screen='05 Read Results']")).toBeVisible();
   const pin = page.getByRole("button", { name: `Pin run ${runId}` });
-  if (await pin.isVisible({ timeout: 60_000 }).catch(() => false)) {
+  // `isVisible` never waits: wait for the card to draw the run first (closing 2 skipped the pin and read UNBOUND rows).
+  if (await pin.waitFor({ state: "visible", timeout: 60_000 }).then(() => true, () => false)) {
     const pinned = page.waitForResponse((r) => r.request().method() === "PATCH" && new URL(r.url()).pathname.endsWith(`/sessions/${sessionId}/context`));
     await pin.click();
     expect((await pinned).status()).toBeLessThan(300);

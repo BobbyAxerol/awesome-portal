@@ -110,11 +110,14 @@ test("A3-F: 05 → Send to full verification → native per-fold causal run → 
     await expect(page.locator("[data-walk-forward-span-needed]")).toContainText("walk-forward span not derived");
     assertions.push(`New Run: ${CAUSAL} selected over the copy; span not derivable from ${probeRun} (said with its reason)`);
   }
-  /* The person sets the small span the A3-F probe used (2 outer weekly folds after 2026-07-01, 3 trials each, inner 14D rolling,
+  /* The person sets the small span the A3-F probe used (2 outer weekly folds after 2026-07-01, 3 trials each, inner weekly 14D rolling,
      2 inner folds) so the run stays inside the budget; the derived span above is the copy's, this one is the person's edit. */
   await page.getByLabel("Analysis start", { exact: true }).fill("2026-06-01");
   await page.getByLabel("Analysis end exclusive", { exact: true }).fill("2026-07-15");
   await page.getByLabel("First OOS instant", { exact: true }).fill("2026-07-01");
+  // A3 closing 2: the copy carries inner `quarterly`, one inner fold over a 30-day outer IS (QuantBT 1.1.1 refuses
+  // inner_min_folds=2, RESEARCH_PREFLIGHT_TOPOLOGY_UNSUPPORTED); weekly gives the probe's folds (3 on outer fold 0).
+  await page.getByLabel("Inner frequency", { exact: true }).selectOption("weekly");
   await page.getByLabel("Inner window mode", { exact: true }).selectOption("rolling");
   await page.getByLabel("Inner train width", { exact: true }).fill("14D");
   await page.getByLabel("Minimum inner folds", { exact: true }).fill("2");

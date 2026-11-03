@@ -102,11 +102,11 @@ test("QE-W2A-retention: after the preflight TTL and the expiry cleanup the accep
   expect(replayBody).toMatchObject({ run_id: runId, replayed: true });
   const other = await create(I1, P3.token, specs[2]!);
   expect(other.status()).toBe(409);
-  expect((await other.json()).code).toBe("RESEARCH_RUN_INTENT_CONFLICT");
+  expect((await other.json()).error?.code).toBe("RESEARCH_RUN_INTENT_CONFLICT"); // Research errors are `{ error: { code } }` (http-error.filter.ts)
   const swept = await create(I2, P2.token, specs[1]!);
   const sweptBody = await swept.json();
-  expect([`${swept.status()} ${sweptBody.code}`]).toEqual([expect.stringMatching(/^(404 RESEARCH_RUN_NOT_FOUND|409 RESEARCH_RUN_PREFLIGHT_STALE)$/)]);
-  assertions.push(`past the retention: I1 same request → 202 replayed ${runId}; I1 with P3 → 409 RESEARCH_RUN_INTENT_CONFLICT; I2 with swept P2 → ${swept.status()} ${sweptBody.code}`);
+  expect([`${swept.status()} ${sweptBody.error?.code}`]).toEqual([expect.stringMatching(/^(404 RESEARCH_RUN_NOT_FOUND|409 RESEARCH_RUN_PREFLIGHT_STALE)$/)]);
+  assertions.push(`past the retention: I1 same request → 202 replayed ${runId}; I1 with P3 → 409 RESEARCH_RUN_INTENT_CONFLICT; I2 with swept P2 → ${swept.status()} ${sweptBody.error?.code}`);
 
   const rows = async (intent: string) => psql(`SELECT
       (SELECT count(*) FROM research.attempts WHERE client_intent_id = '${intent}') || ',' ||

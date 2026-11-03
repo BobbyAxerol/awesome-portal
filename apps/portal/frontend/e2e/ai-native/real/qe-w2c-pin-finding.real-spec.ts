@@ -139,9 +139,10 @@ test("QE-W2C-finding-metric: a finding opens the Hub at its cited metric; a row 
   await lesson.getByRole("textbox", { name: "method" }).fill("read from the 05 QuantBT Results dock of the pinned run");
   const valueSelect = lesson.getByRole("combobox", { name: "value" });
   const options = await valueSelect.locator("option").allTextContents();
-  /* A `metrics` registry tile (MetricTile): the drawdown when offered, else any PRESENT `metrics` value. */
-  const present = options.find((text) => text.includes("PRESENT ·") && text.includes("/metrics/MAX_DRAWDOWN_FRACTION"))
-    ?? options.find((text) => text.includes("PRESENT ·") && text.includes("#HISTORICAL/metrics/"));
+  /* A `metrics` registry tile (MetricTile): the drawdown when offered, else any PRESENT value. The option label is
+     `<row key> · <state> · <value>` (ReadResults.tsx, the value select); the evidence locator is checked on the answer below. */
+  const present = options.find((text) => /^max_drawdown_fraction · PRESENT · /.test(text))
+    ?? options.find((text) => text.includes(" · PRESENT · "));
   expect(present, `a PRESENT metrics value offered by the dock (options: ${options.join(" | ")})`).toBeTruthy();
   await valueSelect.selectOption({ label: present! });
   const observed = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname.endsWith("/ai-native/observations"));

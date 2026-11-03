@@ -15,7 +15,7 @@
  */
 import { expect, test, type BrowserContext } from "@playwright/test";
 
-import { ORIGIN, ROOT, bridgeProbe, csrf, observe, signedIn, writeReceipt } from "./cell";
+import { ORIGIN, ROOT, bridgeProbe, csrf, observe, signedIn, writeReceipt, workspaceOf } from "./cell";
 
 const API = "/api/v1/quantbt/ai-native";
 const NONCE = `${Date.now().toString(36)}`;
@@ -84,7 +84,7 @@ test("QE-A3E-session-logout: logout ends new work of the session; a card answere
   await expect.poll(axis, { timeout: 60_000, intervals: [500] }).toBe("RUNNING");
   // The other session's lane holds the long stream; a send in a NEW session from the third context queues on the worker's batch.
   const created = await third.request.post(`${API}/sessions`, { headers: { Origin: ORIGIN, "x-portal-csrf": thirdCsrf },
-    data: { workspace_id: (await getJson(third, `${API}/sessions/${sessionId}/snapshot`)).session.workspace_id, mode: "ASK", idempotency_key: `qe-a3e-s3-${NONCE}` } });
+    data: { workspace_id: workspaceOf("cell-admin"), mode: "ASK", idempotency_key: `qe-a3e-s3-${NONCE}` } }); // the snapshot carries no `session` block; the cell identity names the workspace
   const queuedSession = (await created.json()).session.session_id as string;
   const queuedRevision = (await getJson(third, `${API}/sessions/${queuedSession}/snapshot`)).context.revision as number;
   const queued = await third.request.post(`${API}/sessions/${queuedSession}/messages`, { headers: { Origin: ORIGIN, "x-portal-csrf": thirdCsrf },

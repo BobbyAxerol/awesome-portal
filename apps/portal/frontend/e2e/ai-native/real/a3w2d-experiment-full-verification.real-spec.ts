@@ -35,9 +35,16 @@ test("A3 W2D: the copy made from 05 is recorded on the probe's experiment and re
   const headers = async () => ({ Origin: ORIGIN, "x-portal-csrf": await csrf(context) });
 
   /* 1. The newest experiment of the admin with an ADMITTED probe whose run COMPLETED, and its session. */
-  const list = await (await context.request.get(`${API}/experiments`)).json();
+  /* The list pages at 50 (A3 closing 2: the cell held 77 experiments, the J03/J04 ones past the first page); every page is read. */
+  const items: { experiment_id: string; session_id: string | null }[] = [];
+  for (let cursor: string | null = null, pages = 0; pages < 20; pages += 1) {
+    const listPage = await (await context.request.get(`${API}/experiments${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`)).json();
+    items.push(...(listPage.items as typeof items));
+    cursor = listPage.continuation as string | null;
+    if (cursor === null) break;
+  }
   let found: { experimentId: string; sessionId: string; probeRun: string } | null = null;
-  for (const item of list.items as { experiment_id: string; session_id: string | null }[]) {
+  for (const item of items) {
     if (item.session_id === null) continue;
     const detail = await (await context.request.get(`${API}/experiments/${item.experiment_id}`)).json();
     const admitted = (detail.commands as { state: string; run_id: string | null }[]).find((command) => command.state === "ADMITTED" && command.run_id);
