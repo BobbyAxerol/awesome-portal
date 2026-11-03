@@ -841,6 +841,40 @@ export interface components {
             };
             values: components["schemas"]["CandleOverviewBucket"][];
         };
+        /** @description S12-A3 W2B (F10b): the engine's own order refusals over the child tape, counted from the QuantBT result diagnostics; never inferred from equity. rejected_orders counts refused attempts (a refused target is retried on every later bar); filled_bars counts bars where the engine executed a change. */
+        ExecutionRefusals: {
+            /** @constant */
+            schema_version: "research.p13.execution-refusals.v1";
+            /** @enum {unknown} */
+            state: "PUBLISHED" | "NOT_PUBLISHED";
+            reason_code: string | null;
+            /** @constant */
+            scope: "FULL_CHILD_TAPE";
+            /** @constant */
+            source_locator: "quantbt.result.diagnostics";
+            rejected_orders: string | null;
+            rejected_bars: string | null;
+            filled_bars: string | null;
+            reject_codes: {
+                code: number;
+                name: string | null;
+            }[];
+        } & ({
+            /** @constant */
+            state?: "PUBLISHED";
+            reason_code?: null;
+            rejected_orders?: string;
+            rejected_bars?: string;
+            filled_bars?: string;
+        } | {
+            /** @constant */
+            state?: "NOT_PUBLISHED";
+            reason_code?: string;
+            rejected_orders?: null;
+            rejected_bars?: null;
+            filled_bars?: null;
+            reject_codes?: unknown;
+        });
         MarketOverview: {
             /** @enum {unknown} */
             state: "AVAILABLE" | "NOT_PUBLISHED";
@@ -1093,6 +1127,8 @@ export interface components {
                 fold_navigation?: components["schemas"]["FoldNavigation"];
                 /** @description Optional during a bounded rolling deployment; legacy P04 runs return the documented typed absence. */
                 market_overview?: components["schemas"]["MarketOverview"];
+                /** @description Optional: present only when the run's source published its order refusals (S12-A3 W2B, the p17 child). Absent means not published; a consumer shows its typed absence, never zero. */
+                execution_refusals?: components["schemas"]["ExecutionRefusals"];
                 native_execution?: ({
                     /** @constant */
                     schema_version: "research.native-route-result.v1";

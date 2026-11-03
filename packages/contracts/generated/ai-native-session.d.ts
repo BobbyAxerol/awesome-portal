@@ -1960,6 +1960,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/quantbt/ai-native/experiments/{experimentId}/full-verifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a full verification of the experiment's probe run
+         * @description A3 W2D (A3 §7.1, §7.6): records the run a person created from Send to full verification (05 -> New Run -> Research, lineage CLONE_OF the probe run) on the experiment whose command linked that probe run. The server reads, as the actor: the experiment (owner only) and that parent_run_id is a run one of its commands linked (409 FULL_VERIFICATION_PARENT_NOT_LINKED); both requested specs (404 FULL_VERIFICATION_RUN_NOT_READABLE when the run is missing or not readable; 409 FULL_VERIFICATION_VERSION_MISMATCH for another AlphaVersion; 503 FULL_VERIFICATION_LINEAGE_NOT_READABLE when the probe run's spec cannot be read); then the Research attempt lineage of that Alpha, newest pages first (409 FULL_VERIFICATION_NOT_A_CLONE when the run's attempt is not a CLONE_OF child of the probe run's attempt; 503 FULL_VERIFICATION_LINEAGE_NOT_READABLE when the lineage is not readable or the two attempts are not on the pages read). 201 on a new row; 200 on an idempotent replay or when this run is already recorded on this experiment. Never creates, starts or changes a run. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_EXPERIMENTS is off, 404 AI_NATIVE_EXPERIMENTS_NOT_ENABLED. 403 and 404 share one neutral message.
+         */
+        post: operations["aiNativeExperimentFullVerificationRecordV1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2042,9 +2062,11 @@ export interface components {
          * @enum {unknown}
          */
         ContextRefKind: "DATASET" | "SYMBOL" | "RUN" | "EVIDENCE" | "ALPHA" | "ALPHA_VERSION" | "DRAFT" | "ARTIFACT" | "UI_SELECTION" | "EXPERIMENT" | "MARKET" | "CLOCK" | "RANGE";
+        /** @description A pinned or attached ref. A3-W2C (B3): `alpha_id` appears on an ALPHA_VERSION ref only: the alpha the registry pairs the version with in this workspace, confirmed by the server at pin time; absent = not confirmed. A request may name it; a pair the registry does not confirm is the neutral 404 AI_NATIVE_NOT_READABLE (503 while the registry cannot be read; 400 where no registry reader is bound), nothing written. */
         ContextRef: {
             ref_kind: components["schemas"]["ContextRefKind"];
             ref: components["schemas"]["Ref"];
+            alpha_id?: components["schemas"]["AlphaId"];
         };
         /** @description One ContextManifest component (01_IA §16.4). UNBOUND carries null ref/digest; summary is display text, never an instruction. */
         ContextComponent: {
@@ -2614,7 +2636,7 @@ export interface components {
          * @description Codes this module emits (AI_NATIVE_<SURFACE>_<KIND>). 403 and 404 share one neutral message. S5-B1 appends the experiments, plan, approval and command codes of routes 1-9.
          * @enum {unknown}
          */
-        AiNativeErrorCode: "AI_NATIVE_NOT_ENABLED" | "AI_NATIVE_SESSION_INVALID" | "AI_NATIVE_SESSION_NOT_FOUND" | "AI_NATIVE_SESSION_UNAVAILABLE" | "AI_NATIVE_SNAPSHOT_INVALID" | "AI_NATIVE_EVENTS_INVALID" | "AI_NATIVE_EVENTS_CAPACITY" | "AI_NATIVE_CONTEXT_INVALID" | "AI_NATIVE_MESSAGE_INVALID" | "AI_NATIVE_TASK_INVALID" | "AI_NATIVE_TASK_NOT_FOUND" | "AI_NATIVE_TASK_BUSY" | "AI_NATIVE_TURN_INVALID" | "AI_NATIVE_TURN_NOT_FOUND" | "AI_NATIVE_TURN_NOT_RETRYABLE" | "AI_NATIVE_INTERACTION_INVALID" | "AI_NATIVE_INTERACTION_NOT_FOUND" | "AI_NATIVE_INTERACTION_SUPERSEDED" | "AI_NATIVE_USAGE_INVALID" | "AI_NATIVE_ACTIVITY_INVALID" | "AI_NATIVE_REVISION_CONFLICT" | "AI_NATIVE_IDEMPOTENCY_CONFLICT" | "AI_NATIVE_CSRF_REJECTED" | "AI_NATIVE_PROFILE_INVALID" | "AI_NATIVE_NOT_READABLE" | "PROFILE_REF_NOT_RESOLVABLE" | "OBSERVATION_VALUE_UNSOURCED" | "ASSESSMENT_EVIDENCE_INSUFFICIENT" | "PROFILE_REVISION_CONFLICT" | "DECISION_NOT_PROPOSED" | "AI_NATIVE_ANALYSIS_NOT_ENABLED" | "AI_NATIVE_ANALYSIS_INVALID" | "MARKET_BINDING_NOT_RESOLVABLE" | "MARKET_RANGE_UNAVAILABLE" | "ANALYSIS_KIND_UNSUPPORTED" | "ANALYSIS_FORMULA_INVALID" | "ANALYSIS_RESOURCE_UNAVAILABLE" | "ANALYSIS_ALLOWANCE_EXHAUSTED" | "ANALYSIS_NOT_READABLE" | "ANALYSIS_RESULT_INVALID" | "ANALYSIS_RESULT_CONFLICT" | "ANALYSIS_INGRESS_FORBIDDEN" | "ANALYSIS_INGRESS_UNAVAILABLE" | "ANALYSIS_INPUT_BARS_INVALID" | "AI_NATIVE_DRAFTS_NOT_ENABLED" | "AI_NATIVE_PREVIEW_NOT_ENABLED" | "AI_NATIVE_AUTHORING_NOT_ENABLED" | "AI_NATIVE_DRAFTS_INVALID" | "AI_NATIVE_PREVIEW_INVALID" | "AI_NATIVE_AUTHORING_INVALID" | "DRAFT_NOT_READABLE" | "PROPOSAL_NOT_READABLE" | "PREVIEW_NOT_READABLE" | "DRAFT_HEAD_CONFLICT" | "DRAFT_HEAD_REGISTERED" | "PROPOSAL_BASE_STALE" | "PROPOSAL_NOT_OPEN" | "PROPOSAL_PAYLOAD_DIGEST_MISMATCH" | "PREVIEW_ALLOWANCE_EXHAUSTED" | "VALIDATION_DIGEST_MISMATCH" | "REGISTRATION_VALIDATION_STALE" | "REGISTRATION_VALIDATION_EXPIRED" | "REGISTRATION_GATES_REQUIRED" | "REGISTRATION_ACK_MISMATCH" | "DRAFT_SOURCE_TOO_LARGE" | "DRAFT_SOURCE_NOT_UTF8" | "DRAFT_ORIGIN_NOT_READABLE" | "DRAFT_ORIGIN_BUILT_IN" | "DRAFT_TEMPLATE_UNKNOWN" | "RESTORE_REVISION_NOT_IN_DRAFT" | "PROPOSAL_EDIT_INVALID" | "BINDING_HELPER_NOT_SUPPORTED" | "PREVIEW_BINDING_REQUIRED" | "PREVIEW_RUNTIME_UNSUPPORTED" | "PREVIEW_PINS_INVALID" | "VALIDATION_SOURCE_EMPTY" | "REGISTRATION_ALPHA_ID_INVALID" | "VALIDATION_UPSTREAM_REFUSED" | "REGISTRATION_UPSTREAM_REFUSED" | "VALIDATION_UNAVAILABLE" | "AI_NATIVE_EXPERIMENTS_NOT_ENABLED" | "AI_NATIVE_DISPATCH_NOT_ENABLED" | "AI_NATIVE_EXPERIMENTS_INVALID" | "EXPERIMENT_NOT_READABLE" | "PLAN_NOT_READABLE" | "COMMAND_NOT_READABLE" | "PLAN_HEAD_CONFLICT" | "PLAN_NOT_READY" | "PLAN_SUPERSEDED" | "PLAN_DIGEST_MISMATCH" | "APPROVAL_NODE_MISMATCH" | "APPROVAL_EXPIRED" | "PROBE_ALLOWANCE_EXHAUSTED" | "DISPATCH_DEPENDENCY_REQUIRED" | "COMMAND_SEQ_CONFLICT" | "COMMAND_NOT_RETRYABLE" | "RECONCILE_NOT_APPLICABLE" | "RETRY_NOT_YET" | "EXPERIMENT_SOURCE_INVALID" | "PROBE_PINS_INVALID" | "PLAN_SETUP_UNAVAILABLE" | "AI_NATIVE_BATCH_NOT_ENABLED" | "AI_NATIVE_RUN_CANCEL_NOT_ENABLED" | "APPROVAL_NOT_READABLE" | "STEER_NOT_APPLICABLE" | "REMAINING_NOT_APPLICABLE" | "REUSE_UNAVAILABLE" | "RUN_BUDGET_EXHAUSTED" | "NOTHING_TO_DISPATCH" | "DISPATCH_PACING_ACTIVE" | "DISPATCH_PAUSED" | "APPROVAL_REVOKED" | "APPROVAL_NOT_REVOCABLE" | "CONTROL_SEQ_CONFLICT" | "CONTROL_NOT_APPLICABLE" | "RUN_CANCEL_NOT_APPLICABLE" | "RUN_CANCEL_REFUSED" | "BATCH_SPEC_INVALID" | "STEER_SELECTION_INVALID" | "AI_NATIVE_READOUT_NOT_ENABLED" | "AI_NATIVE_REVIEWS_NOT_ENABLED" | "AI_NATIVE_CAPSULES_NOT_ENABLED" | "REVIEW_EVIDENCE_NOT_READY" | "REVIEW_BUDGET_EXHAUSTED" | "REVIEW_ALREADY_SUBMITTED" | "FINDING_REVISION_STALE" | "DECISION_NOT_REJECTABLE" | "RECORD_NOT_RETRACTABLE" | "CAPSULE_TARGET_NOT_ENABLED" | "REVIEW_SCOPE_INVALID" | "FINDING_REF_NOT_RESOLVABLE" | "FINDING_VALUE_UNSOURCED" | "FINDING_VALUE_MISMATCH" | "FINDING_SCOPE_INVALID" | "STRENGTH_EVIDENCE_REQUIRED" | "DECISION_EVIDENCE_REQUIRED" | "RESEARCH_CONTEXT_NOT_RESOLVABLE" | "CAPSULE_SELECTION_INVALID" | "CAPSULE_TOO_LARGE" | "AI_NATIVE_PROVIDER_NOT_ENABLED" | "AI_NATIVE_USAGE_V2_NOT_ENABLED" | "PROVIDER_PROFILE_NOT_ADMITTED" | "EGRESS_POLICY_CHANGED" | "EGRESS_CONSENT_ALREADY_REVOKED" | "EGRESS_CLASS_NOT_CONSENTABLE" | "EGRESS_CLASS_INVALID" | "AI_NATIVE_SEND_ACTION_NOT_ENABLED" | "ANALYSIS_ATTEMPT_TERMINAL" | "ANALYSIS_CANCEL_NOT_AVAILABLE" | "AI_NATIVE_CONTEXT_V1_NOT_ENABLED" | "AI_NATIVE_SELECTION_INVALID" | "AI_NATIVE_SELECTION_NOT_FOUND" | "RECORD_NOT_ACCEPTABLE" | "CORE_ENTRY_INVALID" | "CORE_REVISION_CONFLICT" | "AI_NATIVE_DRAFT_ORIGIN_NOT_CITABLE" | "AI_NATIVE_PREVIEW_PINS_REQUIRED" | "AI_NATIVE_ANALYSIS_CUTOFF_REFUSED" | "AI_NATIVE_SCOPE_REVISION_CONFLICT" | "AI_NATIVE_SCOPE_NOT_SWITCHABLE" | "AI_NATIVE_BRANCHES_NOT_ENABLED" | "AI_NATIVE_BRANCH_PARENT_NOT_SETTLED" | "AI_NATIVE_BRANCH_DEPTH_EXCEEDED" | "AI_NATIVE_CAPSULE_IMPORT_NOT_ENABLED" | "AI_NATIVE_CAPSULE_IMPORT_INVALID" | "AI_NATIVE_CAPSULE_IMPORT_DIGEST_MISMATCH" | "AI_NATIVE_CAPSULE_EGRESS_NOT_ALLOWED" | "AI_NATIVE_BRIEF_REVISION_CONFLICT" | "AI_NATIVE_BRIEF_NOT_WRITABLE" | "AI_NATIVE_INTERACTION_EXPIRED" | "AI_NATIVE_COUNTEREXAMPLE_NOT_OFFERED" | "AI_NATIVE_PREFERENCES_INVALID" | "AI_NATIVE_PREFERENCES_REVISION_CONFLICT" | "AI_NATIVE_PREFERENCE_OUT_OF_LIMIT";
+        AiNativeErrorCode: "AI_NATIVE_NOT_ENABLED" | "AI_NATIVE_SESSION_INVALID" | "AI_NATIVE_SESSION_NOT_FOUND" | "AI_NATIVE_SESSION_UNAVAILABLE" | "AI_NATIVE_SNAPSHOT_INVALID" | "AI_NATIVE_EVENTS_INVALID" | "AI_NATIVE_EVENTS_CAPACITY" | "AI_NATIVE_CONTEXT_INVALID" | "AI_NATIVE_MESSAGE_INVALID" | "AI_NATIVE_TASK_INVALID" | "AI_NATIVE_TASK_NOT_FOUND" | "AI_NATIVE_TASK_BUSY" | "AI_NATIVE_TURN_INVALID" | "AI_NATIVE_TURN_NOT_FOUND" | "AI_NATIVE_TURN_NOT_RETRYABLE" | "AI_NATIVE_INTERACTION_INVALID" | "AI_NATIVE_INTERACTION_NOT_FOUND" | "AI_NATIVE_INTERACTION_SUPERSEDED" | "AI_NATIVE_USAGE_INVALID" | "AI_NATIVE_ACTIVITY_INVALID" | "AI_NATIVE_REVISION_CONFLICT" | "AI_NATIVE_IDEMPOTENCY_CONFLICT" | "AI_NATIVE_CSRF_REJECTED" | "AI_NATIVE_PROFILE_INVALID" | "AI_NATIVE_NOT_READABLE" | "PROFILE_REF_NOT_RESOLVABLE" | "OBSERVATION_VALUE_UNSOURCED" | "ASSESSMENT_EVIDENCE_INSUFFICIENT" | "PROFILE_REVISION_CONFLICT" | "DECISION_NOT_PROPOSED" | "AI_NATIVE_ANALYSIS_NOT_ENABLED" | "AI_NATIVE_ANALYSIS_INVALID" | "MARKET_BINDING_NOT_RESOLVABLE" | "MARKET_RANGE_UNAVAILABLE" | "ANALYSIS_KIND_UNSUPPORTED" | "ANALYSIS_FORMULA_INVALID" | "ANALYSIS_RESOURCE_UNAVAILABLE" | "ANALYSIS_ALLOWANCE_EXHAUSTED" | "ANALYSIS_NOT_READABLE" | "ANALYSIS_RESULT_INVALID" | "ANALYSIS_RESULT_CONFLICT" | "ANALYSIS_INGRESS_FORBIDDEN" | "ANALYSIS_INGRESS_UNAVAILABLE" | "ANALYSIS_INPUT_BARS_INVALID" | "AI_NATIVE_DRAFTS_NOT_ENABLED" | "AI_NATIVE_PREVIEW_NOT_ENABLED" | "AI_NATIVE_AUTHORING_NOT_ENABLED" | "AI_NATIVE_DRAFTS_INVALID" | "AI_NATIVE_PREVIEW_INVALID" | "AI_NATIVE_AUTHORING_INVALID" | "DRAFT_NOT_READABLE" | "PROPOSAL_NOT_READABLE" | "PREVIEW_NOT_READABLE" | "DRAFT_HEAD_CONFLICT" | "DRAFT_HEAD_REGISTERED" | "PROPOSAL_BASE_STALE" | "PROPOSAL_NOT_OPEN" | "PROPOSAL_PAYLOAD_DIGEST_MISMATCH" | "PREVIEW_ALLOWANCE_EXHAUSTED" | "VALIDATION_DIGEST_MISMATCH" | "REGISTRATION_VALIDATION_STALE" | "REGISTRATION_VALIDATION_EXPIRED" | "REGISTRATION_GATES_REQUIRED" | "REGISTRATION_ACK_MISMATCH" | "DRAFT_SOURCE_TOO_LARGE" | "DRAFT_SOURCE_NOT_UTF8" | "DRAFT_ORIGIN_NOT_READABLE" | "DRAFT_ORIGIN_BUILT_IN" | "DRAFT_TEMPLATE_UNKNOWN" | "RESTORE_REVISION_NOT_IN_DRAFT" | "PROPOSAL_EDIT_INVALID" | "BINDING_HELPER_NOT_SUPPORTED" | "PREVIEW_BINDING_REQUIRED" | "PREVIEW_RUNTIME_UNSUPPORTED" | "PREVIEW_PINS_INVALID" | "VALIDATION_SOURCE_EMPTY" | "REGISTRATION_ALPHA_ID_INVALID" | "VALIDATION_UPSTREAM_REFUSED" | "REGISTRATION_UPSTREAM_REFUSED" | "VALIDATION_UNAVAILABLE" | "AI_NATIVE_EXPERIMENTS_NOT_ENABLED" | "AI_NATIVE_DISPATCH_NOT_ENABLED" | "AI_NATIVE_EXPERIMENTS_INVALID" | "EXPERIMENT_NOT_READABLE" | "PLAN_NOT_READABLE" | "COMMAND_NOT_READABLE" | "PLAN_HEAD_CONFLICT" | "PLAN_NOT_READY" | "PLAN_SUPERSEDED" | "PLAN_DIGEST_MISMATCH" | "APPROVAL_NODE_MISMATCH" | "APPROVAL_EXPIRED" | "PROBE_ALLOWANCE_EXHAUSTED" | "DISPATCH_DEPENDENCY_REQUIRED" | "COMMAND_SEQ_CONFLICT" | "COMMAND_NOT_RETRYABLE" | "RECONCILE_NOT_APPLICABLE" | "RETRY_NOT_YET" | "EXPERIMENT_SOURCE_INVALID" | "PROBE_PINS_INVALID" | "PLAN_SETUP_UNAVAILABLE" | "AI_NATIVE_BATCH_NOT_ENABLED" | "AI_NATIVE_RUN_CANCEL_NOT_ENABLED" | "APPROVAL_NOT_READABLE" | "STEER_NOT_APPLICABLE" | "REMAINING_NOT_APPLICABLE" | "REUSE_UNAVAILABLE" | "RUN_BUDGET_EXHAUSTED" | "NOTHING_TO_DISPATCH" | "DISPATCH_PACING_ACTIVE" | "DISPATCH_PAUSED" | "APPROVAL_REVOKED" | "APPROVAL_NOT_REVOCABLE" | "CONTROL_SEQ_CONFLICT" | "CONTROL_NOT_APPLICABLE" | "RUN_CANCEL_NOT_APPLICABLE" | "RUN_CANCEL_REFUSED" | "BATCH_SPEC_INVALID" | "STEER_SELECTION_INVALID" | "AI_NATIVE_READOUT_NOT_ENABLED" | "AI_NATIVE_REVIEWS_NOT_ENABLED" | "AI_NATIVE_CAPSULES_NOT_ENABLED" | "REVIEW_EVIDENCE_NOT_READY" | "REVIEW_BUDGET_EXHAUSTED" | "REVIEW_ALREADY_SUBMITTED" | "FINDING_REVISION_STALE" | "DECISION_NOT_REJECTABLE" | "RECORD_NOT_RETRACTABLE" | "CAPSULE_TARGET_NOT_ENABLED" | "REVIEW_SCOPE_INVALID" | "FINDING_REF_NOT_RESOLVABLE" | "FINDING_VALUE_UNSOURCED" | "FINDING_VALUE_MISMATCH" | "FINDING_SCOPE_INVALID" | "STRENGTH_EVIDENCE_REQUIRED" | "DECISION_EVIDENCE_REQUIRED" | "RESEARCH_CONTEXT_NOT_RESOLVABLE" | "CAPSULE_SELECTION_INVALID" | "CAPSULE_TOO_LARGE" | "AI_NATIVE_PROVIDER_NOT_ENABLED" | "AI_NATIVE_USAGE_V2_NOT_ENABLED" | "PROVIDER_PROFILE_NOT_ADMITTED" | "EGRESS_POLICY_CHANGED" | "EGRESS_CONSENT_ALREADY_REVOKED" | "EGRESS_CLASS_NOT_CONSENTABLE" | "EGRESS_CLASS_INVALID" | "AI_NATIVE_SEND_ACTION_NOT_ENABLED" | "ANALYSIS_ATTEMPT_TERMINAL" | "ANALYSIS_CANCEL_NOT_AVAILABLE" | "AI_NATIVE_CONTEXT_V1_NOT_ENABLED" | "AI_NATIVE_SELECTION_INVALID" | "AI_NATIVE_SELECTION_NOT_FOUND" | "RECORD_NOT_ACCEPTABLE" | "CORE_ENTRY_INVALID" | "CORE_REVISION_CONFLICT" | "AI_NATIVE_DRAFT_ORIGIN_NOT_CITABLE" | "AI_NATIVE_PREVIEW_PINS_REQUIRED" | "AI_NATIVE_ANALYSIS_CUTOFF_REFUSED" | "AI_NATIVE_SCOPE_REVISION_CONFLICT" | "AI_NATIVE_SCOPE_NOT_SWITCHABLE" | "AI_NATIVE_BRANCHES_NOT_ENABLED" | "AI_NATIVE_BRANCH_PARENT_NOT_SETTLED" | "AI_NATIVE_BRANCH_DEPTH_EXCEEDED" | "AI_NATIVE_CAPSULE_IMPORT_NOT_ENABLED" | "AI_NATIVE_CAPSULE_IMPORT_INVALID" | "AI_NATIVE_CAPSULE_IMPORT_DIGEST_MISMATCH" | "AI_NATIVE_CAPSULE_EGRESS_NOT_ALLOWED" | "AI_NATIVE_BRIEF_REVISION_CONFLICT" | "AI_NATIVE_BRIEF_NOT_WRITABLE" | "AI_NATIVE_INTERACTION_EXPIRED" | "AI_NATIVE_COUNTEREXAMPLE_NOT_OFFERED" | "AI_NATIVE_PREFERENCES_INVALID" | "AI_NATIVE_PREFERENCES_REVISION_CONFLICT" | "AI_NATIVE_PREFERENCE_OUT_OF_LIMIT" | "FULL_VERIFICATION_RUN_NOT_READABLE" | "FULL_VERIFICATION_PARENT_NOT_LINKED" | "FULL_VERIFICATION_NOT_A_CLONE" | "FULL_VERIFICATION_VERSION_MISMATCH" | "FULL_VERIFICATION_LINEAGE_NOT_READABLE";
         /** @description Typed same-origin refusal. Never discloses a relation, SQL, provider payload, secret or another user's data. */
         AiNativeError: {
             error: {
@@ -4603,6 +4625,7 @@ export interface components {
             };
             task_state?: ("RUNNING" | "WAITING_APPROVAL" | "WAITING_RESOURCE" | "PAUSED" | "COMPLETED") | null;
             task_reason_code?: components["schemas"]["ReasonCode"] | null;
+            full_verification?: components["schemas"]["AiNativeExperimentFullVerificationAxis"];
         };
         /** @description S5-B1 (DX-153): the card of experiments.prepare: question, keeps / changes / will_run lines and counts; no metric, no href, no upstream run id (HF-V1-21). */
         AiNativeExperimentPlanCard: {
@@ -5037,6 +5060,8 @@ export interface components {
             revocations?: components["schemas"]["AiNativeApprovalRevocation"][];
             cancels?: components["schemas"]["AiNativeRunCancelSummary"][];
             continuation?: components["schemas"]["AiNativeBatchContinuation"];
+            /** @description A3 W2D (A3 §7.1, §7.6): the full verifications recorded on this experiment, newest first; absent while there is none. */
+            full_verifications?: components["schemas"]["AiNativeFullVerification"][];
         };
         AiNativePlanCompileRequest: {
             expected_head_plan_revision_id: components["schemas"]["AiNativePlanRevisionId"] | null;
@@ -7457,6 +7482,62 @@ export interface components {
             /** @enum {string} */
             retention: "RETAINED_WITH_VERSION";
             etag: string;
+        };
+        /** @description A3 W2D (A3 §7.1, §7.6): a full verification record id (fvr_). */
+        AiNativeFullVerificationId: string;
+        /** @description A3 W2D: what a full verification declared, verbatim from its requested spec (protocol, optimization_mode, optimization_schedule) and the run's own immutable execution_profile_id (null when the run-requested-spec read names none). Nothing here says the walk-forward is independent OOS; the run's claim does. */
+        AiNativeFullVerificationProtocol: {
+            /** @enum {string} */
+            protocol: "three_window_decay" | "advanced";
+            optimization_mode: string;
+            optimization_schedule: string;
+            execution_profile_id: string | null;
+        };
+        /** @description A3 W2D: the newest full verification of the selected experiment. relation CLONE_OF is the Research lineage edge the server read when it was recorded; plan_revision_id / node_id are the revision and node whose command linked the probe run; lane is the evidence lane it is read in. evidence is derived from persisted read receipts of (run_id, lane) only: NOT_OBSERVED until a read is persisted (a running run reads PENDING); evidence_revision is the receipt's revision, null until one exists. */
+        AiNativeExperimentFullVerificationAxis: {
+            verification_id: components["schemas"]["AiNativeFullVerificationId"];
+            run_id: components["schemas"]["AiNativeQuantbtRunId"];
+            parent_run_id: components["schemas"]["AiNativeQuantbtRunId"];
+            /** @constant */
+            relation: "CLONE_OF";
+            plan_revision_id: components["schemas"]["AiNativePlanRevisionId"];
+            node_id: components["schemas"]["AiNativePlanNodeId"];
+            lane: components["schemas"]["ReadLane"];
+            protocol: components["schemas"]["AiNativeFullVerificationProtocol"];
+            recorded_at_utc_ms: number;
+            evidence: components["schemas"]["AiNativeEvidenceAxis"];
+            evidence_revision: string | null;
+        };
+        /** @description A3 W2D (A3 §7.1, §7.6): a run recorded as the full verification of the probe run a command of the experiment linked. Recorded only after the server read, as the actor, the link, both requested specs (same AlphaVersion; protocol / mode / schedule / profile verbatim) and the Research attempt lineage (CLONE_OF child of the probe run's attempt). Append-only, one per (experiment, run). It never creates, starts or changes a run. */
+        AiNativeFullVerification: {
+            verification_id: components["schemas"]["AiNativeFullVerificationId"];
+            experiment_id: components["schemas"]["AiNativeExperimentId"];
+            plan_revision_id: components["schemas"]["AiNativePlanRevisionId"];
+            node_id: components["schemas"]["AiNativePlanNodeId"];
+            command_id: components["schemas"]["AiNativeCommandId"];
+            parent_run_id: components["schemas"]["AiNativeQuantbtRunId"];
+            run_id: components["schemas"]["AiNativeQuantbtRunId"];
+            /** @constant */
+            relation: "CLONE_OF";
+            alpha_version_id: string;
+            lane: components["schemas"]["ReadLane"];
+            protocol: components["schemas"]["AiNativeFullVerificationProtocol"];
+            recorded_by_actor_user_id: string;
+            recorded_at_utc_ms: number;
+        };
+        /** @description A3 W2D: the run, the probe run it was copied from and the lane it is read in. */
+        AiNativeFullVerificationRecordRequest: {
+            run_id: components["schemas"]["AiNativeQuantbtRunId"];
+            parent_run_id: components["schemas"]["AiNativeQuantbtRunId"];
+            lane: components["schemas"]["ReadLane"];
+            idempotency_key: components["schemas"]["IdempotencyKey"];
+        };
+        /** @description A3 W2D: the recorded row; replayed true for an idempotent replay or a run already recorded on this experiment. */
+        AiNativeFullVerificationReceipt: {
+            /** @constant */
+            schema_version: "ai_native.full_verification_record.v1";
+            verification: components["schemas"]["AiNativeFullVerification"];
+            replayed: boolean;
         };
     };
     responses: {
@@ -11876,6 +11957,51 @@ export interface operations {
             403: components["responses"]["AiNativeDraftsError"];
             404: components["responses"]["AiNativeDraftsError"];
             503: components["responses"]["AiNativeDraftsError"];
+        };
+    };
+    aiNativeExperimentFullVerificationRecordV1: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Same-origin CSRF proof (CSRF_HEADER of auth/cookies.ts); required on every write. */
+                "x-portal-csrf": components["parameters"]["PortalCsrf"];
+            };
+            path: {
+                experimentId: components["parameters"]["ExperimentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiNativeFullVerificationRecordRequest"];
+            };
+        };
+        responses: {
+            /** @description Already recorded, or an idempotent replay */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeFullVerificationReceipt"];
+                };
+            };
+            /** @description Recorded */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeFullVerificationReceipt"];
+                };
+            };
+            400: components["responses"]["AiNativeExperimentsError"];
+            401: components["responses"]["AiNativeExperimentsError"];
+            403: components["responses"]["AiNativeExperimentsError"];
+            404: components["responses"]["AiNativeExperimentsError"];
+            409: components["responses"]["AiNativeExperimentsError"];
+            422: components["responses"]["AiNativeExperimentsError"];
+            503: components["responses"]["AiNativeExperimentsError"];
         };
     };
 }

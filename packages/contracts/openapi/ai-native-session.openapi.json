@@ -6721,6 +6721,74 @@
           }
         }
       }
+    },
+    "/api/v1/quantbt/ai-native/experiments/{experimentId}/full-verifications": {
+      "post": {
+        "operationId": "aiNativeExperimentFullVerificationRecordV1",
+        "summary": "Record a full verification of the experiment's probe run",
+        "description": "A3 W2D (A3 \u00a77.1, \u00a77.6): records the run a person created from Send to full verification (05 -> New Run -> Research, lineage CLONE_OF the probe run) on the experiment whose command linked that probe run. The server reads, as the actor: the experiment (owner only) and that parent_run_id is a run one of its commands linked (409 FULL_VERIFICATION_PARENT_NOT_LINKED); both requested specs (404 FULL_VERIFICATION_RUN_NOT_READABLE when the run is missing or not readable; 409 FULL_VERIFICATION_VERSION_MISMATCH for another AlphaVersion; 503 FULL_VERIFICATION_LINEAGE_NOT_READABLE when the probe run's spec cannot be read); then the Research attempt lineage of that Alpha, newest pages first (409 FULL_VERIFICATION_NOT_A_CLONE when the run's attempt is not a CLONE_OF child of the probe run's attempt; 503 FULL_VERIFICATION_LINEAGE_NOT_READABLE when the lineage is not readable or the two attempts are not on the pages read). 201 on a new row; 200 on an idempotent replay or when this run is already recorded on this experiment. Never creates, starts or changes a run. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_EXPERIMENTS is off, 404 AI_NATIVE_EXPERIMENTS_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ExperimentId"
+          },
+          {
+            "$ref": "#/components/parameters/PortalCsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiNativeFullVerificationRecordRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Already recorded, or an idempotent replay",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeFullVerificationReceipt"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Recorded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeFullVerificationReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "409": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "422": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeExperimentsError"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -7685,6 +7753,7 @@
       },
       "ContextRef": {
         "type": "object",
+        "description": "A pinned or attached ref. A3-W2C (B3): `alpha_id` appears on an ALPHA_VERSION ref only: the alpha the registry pairs the version with in this workspace, confirmed by the server at pin time; absent = not confirmed. A request may name it; a pair the registry does not confirm is the neutral 404 AI_NATIVE_NOT_READABLE (503 while the registry cannot be read; 400 where no registry reader is bound), nothing written.",
         "additionalProperties": false,
         "required": [
           "ref_kind",
@@ -7696,6 +7765,9 @@
           },
           "ref": {
             "$ref": "#/components/schemas/Ref"
+          },
+          "alpha_id": {
+            "$ref": "#/components/schemas/AlphaId"
           }
         }
       },
@@ -10538,7 +10610,12 @@
           "AI_NATIVE_COUNTEREXAMPLE_NOT_OFFERED",
           "AI_NATIVE_PREFERENCES_INVALID",
           "AI_NATIVE_PREFERENCES_REVISION_CONFLICT",
-          "AI_NATIVE_PREFERENCE_OUT_OF_LIMIT"
+          "AI_NATIVE_PREFERENCE_OUT_OF_LIMIT",
+          "FULL_VERIFICATION_RUN_NOT_READABLE",
+          "FULL_VERIFICATION_PARENT_NOT_LINKED",
+          "FULL_VERIFICATION_NOT_A_CLONE",
+          "FULL_VERIFICATION_VERSION_MISMATCH",
+          "FULL_VERIFICATION_LINEAGE_NOT_READABLE"
         ]
       },
       "AiNativeError": {
@@ -20047,6 +20124,9 @@
                 "type": "null"
               }
             ]
+          },
+          "full_verification": {
+            "$ref": "#/components/schemas/AiNativeExperimentFullVerificationAxis"
           }
         }
       },
@@ -22426,6 +22506,14 @@
           },
           "continuation": {
             "$ref": "#/components/schemas/AiNativeBatchContinuation"
+          },
+          "full_verifications": {
+            "description": "A3 W2D (A3 \u00a77.1, \u00a77.6): the full verifications recorded on this experiment, newest first; absent while there is none.",
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeFullVerification"
+            }
           }
         }
       },
@@ -34433,6 +34521,232 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 160
+          }
+        }
+      },
+      "AiNativeFullVerificationId": {
+        "description": "A3 W2D (A3 \u00a77.1, \u00a77.6): a full verification record id (fvr_).",
+        "type": "string",
+        "minLength": 24,
+        "maxLength": 24,
+        "pattern": "^fvr_[a-z2-7]{20}$"
+      },
+      "AiNativeFullVerificationProtocol": {
+        "description": "A3 W2D: what a full verification declared, verbatim from its requested spec (protocol, optimization_mode, optimization_schedule) and the run's own immutable execution_profile_id (null when the run-requested-spec read names none). Nothing here says the walk-forward is independent OOS; the run's claim does.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "protocol",
+          "optimization_mode",
+          "optimization_schedule",
+          "execution_profile_id"
+        ],
+        "properties": {
+          "protocol": {
+            "type": "string",
+            "enum": [
+              "three_window_decay",
+              "advanced"
+            ]
+          },
+          "optimization_mode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "optimization_schedule": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "execution_profile_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AiNativeExperimentFullVerificationAxis": {
+        "description": "A3 W2D: the newest full verification of the selected experiment. relation CLONE_OF is the Research lineage edge the server read when it was recorded; plan_revision_id / node_id are the revision and node whose command linked the probe run; lane is the evidence lane it is read in. evidence is derived from persisted read receipts of (run_id, lane) only: NOT_OBSERVED until a read is persisted (a running run reads PENDING); evidence_revision is the receipt's revision, null until one exists.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "verification_id",
+          "run_id",
+          "parent_run_id",
+          "relation",
+          "plan_revision_id",
+          "node_id",
+          "lane",
+          "protocol",
+          "recorded_at_utc_ms",
+          "evidence",
+          "evidence_revision"
+        ],
+        "properties": {
+          "verification_id": {
+            "$ref": "#/components/schemas/AiNativeFullVerificationId"
+          },
+          "run_id": {
+            "$ref": "#/components/schemas/AiNativeQuantbtRunId"
+          },
+          "parent_run_id": {
+            "$ref": "#/components/schemas/AiNativeQuantbtRunId"
+          },
+          "relation": {
+            "const": "CLONE_OF"
+          },
+          "plan_revision_id": {
+            "$ref": "#/components/schemas/AiNativePlanRevisionId"
+          },
+          "node_id": {
+            "$ref": "#/components/schemas/AiNativePlanNodeId"
+          },
+          "lane": {
+            "$ref": "#/components/schemas/ReadLane"
+          },
+          "protocol": {
+            "$ref": "#/components/schemas/AiNativeFullVerificationProtocol"
+          },
+          "recorded_at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "evidence": {
+            "$ref": "#/components/schemas/AiNativeEvidenceAxis"
+          },
+          "evidence_revision": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AiNativeFullVerification": {
+        "description": "A3 W2D (A3 \u00a77.1, \u00a77.6): a run recorded as the full verification of the probe run a command of the experiment linked. Recorded only after the server read, as the actor, the link, both requested specs (same AlphaVersion; protocol / mode / schedule / profile verbatim) and the Research attempt lineage (CLONE_OF child of the probe run's attempt). Append-only, one per (experiment, run). It never creates, starts or changes a run.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "verification_id",
+          "experiment_id",
+          "plan_revision_id",
+          "node_id",
+          "command_id",
+          "parent_run_id",
+          "run_id",
+          "relation",
+          "alpha_version_id",
+          "lane",
+          "protocol",
+          "recorded_by_actor_user_id",
+          "recorded_at_utc_ms"
+        ],
+        "properties": {
+          "verification_id": {
+            "$ref": "#/components/schemas/AiNativeFullVerificationId"
+          },
+          "experiment_id": {
+            "$ref": "#/components/schemas/AiNativeExperimentId"
+          },
+          "plan_revision_id": {
+            "$ref": "#/components/schemas/AiNativePlanRevisionId"
+          },
+          "node_id": {
+            "$ref": "#/components/schemas/AiNativePlanNodeId"
+          },
+          "command_id": {
+            "$ref": "#/components/schemas/AiNativeCommandId"
+          },
+          "parent_run_id": {
+            "$ref": "#/components/schemas/AiNativeQuantbtRunId"
+          },
+          "run_id": {
+            "$ref": "#/components/schemas/AiNativeQuantbtRunId"
+          },
+          "relation": {
+            "const": "CLONE_OF"
+          },
+          "alpha_version_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 192
+          },
+          "lane": {
+            "$ref": "#/components/schemas/ReadLane"
+          },
+          "protocol": {
+            "$ref": "#/components/schemas/AiNativeFullVerificationProtocol"
+          },
+          "recorded_by_actor_user_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "recorded_at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "AiNativeFullVerificationRecordRequest": {
+        "description": "A3 W2D: the run, the probe run it was copied from and the lane it is read in.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "run_id",
+          "parent_run_id",
+          "lane",
+          "idempotency_key"
+        ],
+        "properties": {
+          "run_id": {
+            "$ref": "#/components/schemas/AiNativeQuantbtRunId"
+          },
+          "parent_run_id": {
+            "$ref": "#/components/schemas/AiNativeQuantbtRunId"
+          },
+          "lane": {
+            "$ref": "#/components/schemas/ReadLane"
+          },
+          "idempotency_key": {
+            "$ref": "#/components/schemas/IdempotencyKey"
+          }
+        }
+      },
+      "AiNativeFullVerificationReceipt": {
+        "description": "A3 W2D: the recorded row; replayed true for an idempotent replay or a run already recorded on this experiment.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "verification",
+          "replayed"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.full_verification_record.v1"
+          },
+          "verification": {
+            "$ref": "#/components/schemas/AiNativeFullVerification"
+          },
+          "replayed": {
+            "type": "boolean"
           }
         }
       }

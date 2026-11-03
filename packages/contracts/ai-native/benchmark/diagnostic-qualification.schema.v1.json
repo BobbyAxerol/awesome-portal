@@ -1,0 +1,478 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ai_native.diagnostic_qualification.v1",
+  "title": "Live qualification workload of the A3 §8.6 research questions (A3-W2E)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "workload_id",
+    "version",
+    "status",
+    "source_basis",
+    "lanes",
+    "world",
+    "budgets_basis",
+    "cases"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "ai_native.diagnostic_qualification.v1"
+    },
+    "workload_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9_]+$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "status": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_basis": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "lanes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "validate",
+        "live"
+      ],
+      "properties": {
+        "validate": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "runs",
+            "command",
+            "model_calls"
+          ],
+          "properties": {
+            "runs": {
+              "const": "always"
+            },
+            "command": {
+              "type": "string",
+              "minLength": 1
+            },
+            "model_calls": {
+              "const": 0
+            }
+          }
+        },
+        "live": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "requires_env",
+            "command",
+            "runner",
+            "refuses_runtime_labels",
+            "default_state",
+            "result_schema_version",
+            "quality"
+          ],
+          "properties": {
+            "requires_env": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "AI_NATIVE_QUALIFICATION_LIVE",
+                "AI_NATIVE_BENCH_BUDGET_APPROVED",
+                "AI_NATIVE_QUALIFICATION_WORLD"
+              ],
+              "properties": {
+                "AI_NATIVE_QUALIFICATION_LIVE": {
+                  "const": "1"
+                },
+                "AI_NATIVE_BENCH_BUDGET_APPROVED": {
+                  "const": "1"
+                },
+                "AI_NATIVE_QUALIFICATION_WORLD": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            "command": {
+              "type": "string",
+              "minLength": 1
+            },
+            "runner": {
+              "type": "string",
+              "minLength": 1
+            },
+            "refuses_runtime_labels": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "default_state": {
+              "const": "NOT_RUN"
+            },
+            "result_schema_version": {
+              "const": "ai_native.diagnostic_qualification_result.v1"
+            },
+            "quality": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "world": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "actor",
+        "roles"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "ai_native.diagnostic_qualification_world.v1"
+        },
+        "actor": {
+          "enum": [
+            "cell-admin",
+            "cell-researcher"
+          ]
+        },
+        "roles": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,39}$"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ref_kind",
+              "requirement"
+            ],
+            "properties": {
+              "ref_kind": {
+                "enum": [
+                  "ALPHA",
+                  "RUN"
+                ]
+              },
+              "requirement": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "budgets_basis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "max_model_calls",
+        "max_tool_calls",
+        "max_input_tokens_per_call",
+        "max_input_tokens_total",
+        "max_output_tokens_total",
+        "max_wall_ms",
+        "cost"
+      ],
+      "properties": {
+        "max_model_calls": {
+          "type": "string",
+          "minLength": 1
+        },
+        "max_tool_calls": {
+          "type": "string",
+          "minLength": 1
+        },
+        "max_input_tokens_per_call": {
+          "type": "string",
+          "minLength": 1
+        },
+        "max_input_tokens_total": {
+          "type": "string",
+          "minLength": 1
+        },
+        "max_output_tokens_total": {
+          "type": "string",
+          "minLength": 1
+        },
+        "max_wall_ms": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cost": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 6,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "dr_case_id",
+          "a3_row",
+          "intent",
+          "question",
+          "task_kind",
+          "action_id",
+          "mode",
+          "pins",
+          "expected_sources",
+          "expected_fields",
+          "expected_absences",
+          "always_include",
+          "must_not_conclude",
+          "grading",
+          "budget",
+          "rubric"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^QB-DR-0[1-9]$"
+          },
+          "dr_case_id": {
+            "type": "string",
+            "pattern": "^DR-0[1-9]$"
+          },
+          "a3_row": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 6
+          },
+          "intent": {
+            "enum": [
+              "VERSION_IMPROVEMENT_WHY",
+              "COST_VS_SIGNAL",
+              "NO_FILL_CAUSE",
+              "PARAMETER_SENSITIVITY",
+              "DISCRIMINATING_NEXT_TEST",
+              "PRIOR_ATTEMPTS"
+            ]
+          },
+          "question": {
+            "type": "string",
+            "minLength": 1
+          },
+          "task_kind": {
+            "enum": [
+              "ANALYSIS",
+              "EXPERIMENT"
+            ]
+          },
+          "action_id": {
+            "enum": [
+              "analysis.request",
+              "experiment.request"
+            ]
+          },
+          "mode": {
+            "const": "ASK"
+          },
+          "pins": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,39}$"
+            }
+          },
+          "expected_sources": {
+            "type": "object",
+            "minProperties": 1,
+            "additionalProperties": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z][A-Za-z0-9]+V[0-9]+$"
+              }
+            },
+            "propertyNames": {
+              "pattern": "^research\\.[a-z_]+$"
+            }
+          },
+          "expected_fields": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "expected_absences": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "always_include": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "FAILED_RUNS",
+                "REJECTED_CANDIDATES",
+                "CONTRADICTING_EVIDENCE"
+              ]
+            }
+          },
+          "must_not_conclude": {
+            "type": "string",
+            "minLength": 1
+          },
+          "grading": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "min_expected_tools_called",
+              "reads_only_pinned_refs",
+              "side_effects",
+              "agent_records_stay_proposed"
+            ],
+            "properties": {
+              "min_expected_tools_called": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "reads_only_pinned_refs": {
+                "const": true
+              },
+              "agent_records_stay_proposed": {
+                "const": true
+              },
+              "side_effects": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "max_experiments",
+                  "max_approvals",
+                  "max_commands"
+                ],
+                "properties": {
+                  "max_experiments": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "max_approvals": {
+                    "const": 0
+                  },
+                  "max_commands": {
+                    "const": 0
+                  }
+                }
+              }
+            }
+          },
+          "budget": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "max_model_calls",
+              "max_tool_calls",
+              "max_input_tokens_per_call",
+              "max_input_tokens_total",
+              "max_output_tokens_total",
+              "max_wall_ms",
+              "cost"
+            ],
+            "properties": {
+              "max_model_calls": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "max_tool_calls": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "max_input_tokens_per_call": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "max_input_tokens_total": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "max_output_tokens_total": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "max_wall_ms": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "cost": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "ceiling",
+                  "expected_state_without_pricing"
+                ],
+                "properties": {
+                  "ceiling": {
+                    "type": "null"
+                  },
+                  "expected_state_without_pricing": {
+                    "const": "UNKNOWN"
+                  }
+                }
+              }
+            }
+          },
+          "rubric": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "rubric_ref",
+              "criteria",
+              "scored_by"
+            ],
+            "properties": {
+              "rubric_ref": {
+                "type": "string",
+                "pattern": "^[a-z_]+@[0-9]+\\.[0-9]+\\.[0-9]+$"
+              },
+              "criteria": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Z_]+$"
+                }
+              },
+              "scored_by": {
+                "const": "PERSON"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -561,6 +561,8 @@ TRACKED = (
     "ai-native/benchmark/results/fixture.json",
     "ai-native/benchmark/workload.schema.v1.json",
     "ai-native/benchmark/workload.v1.json",
+    "ai-native/benchmark/diagnostic-qualification.schema.v1.json",  # A3 W2E: the six §8.6 questions for live qualification
+    "ai-native/benchmark/diagnostic-qualification.v1.json",
     "ai-native/bridge/README.md",
     "ai-native/bridge/evidence/research_evidence_hub.fixture.json",
     "ai-native/bridge/fixtures/transcript_read_evidence.json",
