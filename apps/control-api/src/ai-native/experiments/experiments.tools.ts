@@ -227,6 +227,11 @@ async function read(args: Record<string, unknown>, context: ToolExecutionContext
     ["command", command ? { command_id: command.command_id, state: command.state, run_id: command.run_id, link_verified: command.link_verified,
       reason_code: command.reason_code, retry_class: command.retry_class, retry_after_seconds: command.retry_after_seconds } : null],
     ["approval", approval ? { approval_id: approval.approval_id, effective: approval.effective, expires_at_utc_ms: approval.expires_at_utc_ms } : null],
+    /* A3 W2D (A3 §7.6): the runs recorded as this experiment's full verification (CLONE_OF the probe run); their evidence is read with
+       research.read_search / read_freeze / read_evidence in the recorded lane, never assumed. The section is absent when none is recorded. */
+    ...(facts.full_verifications.length > 0 ? [["full_verifications", facts.full_verifications.map((row) => ({ run_id: row.run_id, parent_run_id: row.parent_run_id,
+      relation: row.relation, plan_revision_id: row.plan_revision_id, node_id: row.node_id, lane: row.lane, protocol: row.protocol,
+      recorded_at_utc_ms: row.recorded_at_utc_ms }))] as const] : []),
     ["plan", plan ? { plan_revision_id: plan.plan_revision_id, seq: plan.seq, compilation_status: plan.compilation_status, derived: plan.derived,
       missing: plan.missing, refusals: plan.refusals, execution_manifest_digest: plan.execution_manifest_digest,
       nodes: plan.nodes.map((node) => ({ node_id: node.node_id, profile_id: node.profile_id, requested_spec_digest: node.requested_spec_digest })),

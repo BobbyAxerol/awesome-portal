@@ -45,6 +45,8 @@ export type AiNativeIdPrefix = "ses" | "tsk" | "trn" | "att" | "evt" | "int" | "
   | "bri" | "stn"
   // A3-D F41 (migration 193): preflight refusal receipt.
   | "pfr"
+  // A3 W2D (A3 §7.1, §7.6, migration 204): the full verification an experiment records for its probe run.
+  | "fvr"
   // S12-P2B (A2 §13.7): user preference revision (migration 180).
   | "upr";
 

@@ -50,6 +50,7 @@ import { toPublicEvent } from "../projection";
 import type { AiNativeExperimentRuntime } from "../session.contract";
 import type { AiNativeInvalidationSubject } from "../session.contract"; // S10-B1 (BR-68)
 import { experimentSubject } from "./experiments.events"; // S10-B1 (BR-68)
+import { toFullVerification } from "./full-verification.logic"; // A3 W2D
 import type { AiNativeStore } from "../session.store";
 import { AiNativeExperimentCompileService, type ReuseVerificationResult } from "./compile.service";
 // S6-B1: batch compiler, read model and errors.
@@ -340,7 +341,9 @@ export class AiNativeExperimentsService {
         approver: {} as { approverMemberSinceUtcMs?: number | null }, // S11-F1 (Q1-OBS-3): filled below from the continuation rows
       } : null;
       if (batch?.continuations) batch.approver = await approverMembership(tx, actor.workspaceId, batch.continuations); // S11-F1 (Q1-OBS-3)
-      return { experiment, revisions, approvals, commands, states, nodes, used, reconciles, revocations, batch };
+      // A3 W2D (A3 §7.1, §7.6): the full verifications recorded on this experiment, newest first (optional store method).
+      const fullVerifications = (await tx.fullVerificationsOfExperiments?.([experimentId], PAGE.headers)) ?? [];
+      return { experiment, revisions, approvals, commands, states, nodes, used, reconciles, revocations, batch, fullVerifications };
     });
     const head = read.revisions[0] ?? null;
     const commandStateOfRevision = (revision: PlanRevisionRow) => {
@@ -358,6 +361,7 @@ export class AiNativeExperimentsService {
     const commands = read.commands.map((command) => toCommandSummary({ command, states: read.states, reconciles: read.reconciles, nowUtcMs: now }));
     const probe_allowance = { used: read.used, limit: this.probeAllowanceLimit() };
     const batch = read.batch && head ? this.batchDetailOf(head, read.batch, read.revocations, now) : null;
+    const full_verifications = read.fullVerifications.map(toFullVerification); // A3 W2D
     return {
       schema_version: "ai_native.experiment_detail.v1",
       experiment,
@@ -370,8 +374,10 @@ export class AiNativeExperimentsService {
         commands: commands.map((row) => [row.command_id, row.seq, row.state, row.link_verified]), probe_allowance, actor: actor.actorUserId,
         ...(batch ? { batch: [batch.counts, batch.run_budget, batch.dispatch_control, batch.task_state, batch.task_reason_code, batch.head_nodes.map((node) => [node.node_id, node.state, node.reason_code]),
           batch.pacing.map((row) => row.pacing_id), batch.cancels.map((row) => row.cancel_id), batch.ordinal,
-          ...(batch.continuation ? [[batch.continuation.seq, batch.continuation.state, batch.continuation.reason_code, batch.continuation.next_node_id]] : [])] } : {}) }), // S11-B5
+          ...(batch.continuation ? [[batch.continuation.seq, batch.continuation.state, batch.continuation.reason_code, batch.continuation.next_node_id]] : [])] } : {}),
+        ...(full_verifications.length > 0 ? { full_verifications: full_verifications.map((row) => row.verification_id) } : {}) }), // S11-B5; A3 W2D
       ...(batch ?? {}),
+      ...(full_verifications.length > 0 ? { full_verifications } : {}), // A3 W2D
     };
   }
 
@@ -817,7 +823,10 @@ export class AiNativeExperimentsService {
         };
       }
       const revokedAt = approval ? (await tx.revocationsOfApprovals([approval.approval_id]))[0]?.at_utc_ms ?? null : null;
+      // A3 W2D (A3 §7.6): the runs recorded as this experiment's full verification, newest first (optional store method).
+      const fullVerifications = ((await tx.fullVerificationsOfExperiments?.([experimentId], 8)) ?? []).map(toFullVerification);
       return {
+        full_verifications: fullVerifications,
         batch,
         experiment: toExperiment(experiment, facts ? await tx.headPlanRevision(experimentId) : null, actor.actorUserId),
         plan: facts ? toPlanRevision(facts.plan, facts.nodes, facts.derived, actor.actorUserId, facts.verifications) : null,

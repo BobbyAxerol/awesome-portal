@@ -13,6 +13,7 @@ import { sha256ResearchJson } from "./preflight.service";
 import {executionRecipe, executionRecipeResources} from "./execution-recipes";
 import {isNativeRecipe} from './native-delta.binding';
 import { ResearchMetadataRepository, type ResearchRunIntentLookup } from "./repository";
+import type { ResearchComputeOccupancy } from "./compute-occupancy"; // W2A U-R4
 import {
   ResearchRunCreateResponseSchema,
   type ResearchRunCreateRequest,
@@ -568,6 +569,25 @@ export class ResearchRunCreateService {
     }
     try {
       return await this.repository.lookupRunIntent(scope, input);
+    } catch (error) {
+      if (error instanceof ResearchMetadataError && error.code === "RESEARCH_WORKSPACE_FORBIDDEN") {
+        throw new ResearchRunCreateError("RESEARCH_RUN_CREATE_FORBIDDEN", "The current account cannot read this Research workspace.", 403);
+      }
+      throw this.mapMetadataError(error);
+    }
+  }
+
+  /**
+   * W2A U-R4 (A3 §6.2, §11.2): the scope-only compute occupancy of the workspace (`compute-occupancy.ts`), the same
+   * counts the HEAVY claim of `create` decides on. AI Native pacing and the dispatch permit consult it before a send;
+   * the claim stays the canonical decision. A non-member is 403. No browser route; no PortalUser.
+   */
+  async occupancy(scope: ResearchScope): Promise<ResearchComputeOccupancy> {
+    if (this.config.FEATURE_RESEARCH_RUN_PRODUCER !== "true") {
+      throw new ResearchRunCreateError("RESEARCH_RUN_PRODUCER_UNAVAILABLE", "Research run creation is not enabled in this environment.", 503);
+    }
+    try {
+      return await this.repository.computeOccupancy(scope);
     } catch (error) {
       if (error instanceof ResearchMetadataError && error.code === "RESEARCH_WORKSPACE_FORBIDDEN") {
         throw new ResearchRunCreateError("RESEARCH_RUN_CREATE_FORBIDDEN", "The current account cannot read this Research workspace.", 403);

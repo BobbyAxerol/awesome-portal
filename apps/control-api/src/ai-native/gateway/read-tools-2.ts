@@ -189,6 +189,8 @@ interface PageSpec {
   rowLimit: number;
   /** Row offset into the first unit when it is an array (continuation). */
   firstOffset: number;
+  /** Room kept for the `read` block (`READ_BLOCK_RESERVE`, raised when the written block was larger). */
+  reserve: number;
 }
 
 interface PageResult {
@@ -208,7 +210,7 @@ interface PageResult {
 
 function fitPage(spec: PageSpec): PageResult {
   const doc: Record<string, unknown> = { ...spec.head };
-  const room = () => BUDGET - READ_BLOCK_RESERVE - size(doc);
+  const room = () => BUDGET - spec.reserve - size(doc);
   let budgetCut = false;
   let lossy = false;
   let rowsEmitted = 0;
@@ -323,8 +325,22 @@ function orderUnits(body: Record<string, unknown>, priority: readonly string[], 
   return [...first, ...rest];
 }
 
-/** One bounded page of a reader result, with the receipt re-derived from what was actually written. */
+/**
+ * One bounded page of a reader result, with the receipt re-derived from what was actually written.
+ * A3 (closing): the `read` block can outgrow its reserve (a continuation of up to 2 048 characters plus up to 24
+ * remaining section names); the page is then fitted again with the measured room, so the model is never handed JSON
+ * cut in the middle. The final cut stays as the last resort.
+ */
 export function writeBoundedRead(spec: BoundedReadSpec): ToolExecutionOutput {
+  let reserve = READ_BLOCK_RESERVE;
+  for (let attempt = 0; ; attempt += 1) {
+    const written = writeBoundedReadWith(spec, reserve);
+    if (written.overflow === 0 || attempt === 3) return written.output;
+    reserve += written.overflow + 64;
+  }
+}
+
+function writeBoundedReadWith(spec: BoundedReadSpec, reserve: number): { output: ToolExecutionOutput; overflow: number } {
   const page = spec.read.data;
   const body = page.body;
   const rowsName = page.rowsPath ? page.rowsPath.join(".") : null;
@@ -338,11 +354,11 @@ export function writeBoundedRead(spec: BoundedReadSpec): ToolExecutionOutput {
     const position = at < 0 ? 0 : units.filter(([name]) => spec.priority.indexOf(name) > -1 && spec.priority.indexOf(name) < at).length;
     units.splice(position, 0, [rowsName, rows]);
   }
-  units = expand(units, BUDGET - READ_BLOCK_RESERVE - size(head), rowsName);
+  units = expand(units, BUDGET - reserve - size(head), rowsName);
   const wanted = spec.state?.sections;
   if (wanted) units = selectWanted(units, wanted);
   const firstOffset = wanted && units[0]?.[0] === wanted[0] ? spec.state!.offset : 0;
-  const fitted = fitPage({ head, units, rowsName, rowLimit: spec.rowLimit, firstOffset });
+  const fitted = fitPage({ head, units, rowsName, rowLimit: spec.rowLimit, firstOffset, reserve });
 
   const query = spec.state?.query ?? page.query ?? {};
   const rowsDelivered = rowsName !== null && fitted.rowsInThisCall && !fitted.remaining.includes(rowsName);
@@ -391,16 +407,17 @@ export function writeBoundedRead(spec: BoundedReadSpec): ToolExecutionOutput {
   };
   let content = JSON.stringify({ ...fitted.doc, read: readBlock });
   let finalReceipt = receipt;
+  const overflow = Math.max(0, content.length - BUDGET);
   if (content.length > BUDGET) {
     content = content.slice(0, BUDGET);
     finalReceipt = { ...receipt, truncated: true, complete: false };
   }
-  return {
+  return { overflow, output: {
     content,
     truncated: finalReceipt.truncated,
     summary: summaryOf(spec.what, finalReceipt, fitted, rowsName, rows.length).slice(0, SUMMARY_MAX),
     card: finalReceipt,
-  };
+  } };
 }
 
 /** DX-76: what was read and, when the read is not complete, why — so one page is never presented as everything. */

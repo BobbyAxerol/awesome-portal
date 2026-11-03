@@ -438,6 +438,15 @@ describe("AI Native S7-B2 · task tool subsets (DX-215, BR-41)", () => {
     expect(checkAttemptSubset(refused, { tool_subset: { names: [] } })).toBe(refused);
   });
 
+  it("A3 (W2E §6): a tool outside the recorded subset is DENIED before its arguments are judged", () => {
+    const bad = checkToolCall({ name: "research.read_evidence", arguments: { run_id: 7 }, arguments_complete: true }, "ASK");
+    expect(bad).toMatchObject({ ok: false, failure_code: "TOOL_ARGUMENTS_INVALID" });
+    expect(checkAttemptSubset(bad, { tool_subset: { names: ["research.read_session_context"] } }))
+      .toMatchObject({ ok: false, outcome: "DENIED", failure_code: "TOOL_NOT_IN_TASK_SUBSET" });
+    expect(checkAttemptSubset(bad, { tool_subset: { names: ["research.read_evidence"] } })).toBe(bad);
+    expect(checkAttemptSubset(bad, null)).toBe(bad);
+  });
+
   it("DX-218: a newly DENIED manifest component resets the next attempt; an unchanged DENIED one does not", () => {
     const base = { previousToolNames: ["a"], currentToolNames: ["a"], hasPreviousAttempt: true };
     expect(cachePolicyFor({ ...base, previousDenied: [], currentDenied: ["evidence"] })).toMatchObject({ reuse_intent: "NO_REUSE", reason: "COMPONENT_DENIED" });

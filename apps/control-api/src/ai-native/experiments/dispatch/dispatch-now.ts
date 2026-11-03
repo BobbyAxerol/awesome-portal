@@ -17,6 +17,7 @@ import type { PortalUser } from "../../../domain";
 import type { AiNativeClock } from "../../clock";
 import type { AiNativeDispatchRequestOutcome } from "../experiments.contract";
 import type { AiNativeDispatcher } from "../experiments.ports";
+import type { AiNativeAuthorityBinding } from "../../authority/session-authority"; // W2A
 
 export interface DispatchWithinRequest {
   user: PortalUser;
@@ -26,6 +27,8 @@ export interface DispatchWithinRequest {
   /** The fencing token of the lease the caller's transaction took. */
   fencingToken: number;
   timeoutMs: number;
+  /** W2A (A3-E §2): the work's own binding (the runner's DURABLE_GRANT); absent for a person's request. */
+  authorityBinding?: AiNativeAuthorityBinding;
 }
 
 export async function dispatchWithinRequest(dispatcher: AiNativeDispatcher, clock: AiNativeClock, input: DispatchWithinRequest)
@@ -38,6 +41,7 @@ export async function dispatchWithinRequest(dispatcher: AiNativeDispatcher, cloc
   try {
     const started = dispatcher.start(input.commandId, input.user, input.requestId, {
       actor: input.actor, fencingToken: input.fencingToken, deadlineUtcMs: clock.now() + input.timeoutMs, signal: controller.signal,
+      ...(input.authorityBinding ? { authorityBinding: input.authorityBinding } : {}), // W2A
     });
     started.catch(() => undefined);
     const settled = await Promise.race([started.then((value) => value, () => ({ outcome: "SETTLED" as const, reason_code: "DISPATCHER_FAILED" })), deadline]);

@@ -22,6 +22,13 @@ export const AI_NATIVE_REF_ACCESS = Symbol("AI_NATIVE_REF_ACCESS");
 export interface AiNativeRefAccess {
   /** The `refKey`s of the refs this actor may not pin; empty when every ref is admitted. */
   deniedRefs(input: { actorUserId: string; workspaceId: string; refs: readonly AiNativeContextRef[] }): Promise<ReadonlySet<string>>;
+  /**
+   * A3-W2C (B3): the alpha the registry pairs each version with in this workspace (`alpha_version_id → alpha_id`),
+   * asked with the claimed alpha when there is one; a version it does not confirm is absent. `unavailable` = some read
+   * failed for a reason other than not readable. A port without this method confirms nothing (no alpha is stored).
+   */
+  versionAlphas?(input: { actorUserId: string; workspaceId: string; versions: readonly { alpha_version_id: string; alpha_id: string | null }[] }):
+    Promise<{ alphas: ReadonlyMap<string, string>; unavailable: boolean }>;
 }
 
 /** ANX-01 default: no resolver is wired, every pin is admitted as an opaque ref. */

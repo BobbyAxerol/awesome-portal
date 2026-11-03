@@ -409,9 +409,54 @@ export function reviewScopeKey(scope: { experiment_id: string | null; node_id: s
 export interface NativeRunFacts {
   /** Run Library status per run (durable lifecycle rows only); a run missing here was not readable. */
   statuses: ReadonlyMap<string, string>;
-  /** Hub availability per run (`availability.state`, `readiness`); a run missing here was not readable. */
-  evidence: ReadonlyMap<string, { state: string; readiness: string }>;
+  /**
+   * Hub availability per run (`availability.state`, `readiness`); a run missing here was not readable. `refusals` is the
+   * Hub's `core.execution_refusals` (S12-A3 W2B, F10b): null when the Hub read did not carry it, undefined when not asked.
+   */
+  evidence: ReadonlyMap<string, { state: string; readiness: string; refusals?: RunRefusalFacts | null }>;
 }
+
+/** S12-A3 W2B (F10b): the engine's order refusals of one run as the Hub publishes them (`core.execution_refusals`). */
+export interface RunRefusalFacts {
+  state: string;
+  rejected_orders: string | null;
+  filled_bars: string | null;
+  reject_codes: readonly { code: number; name: string | null }[];
+}
+
+/**
+ * S12-A3 W2B (F10b): what the completed runs' refusal facts add to an EXECUTION OK. A run whose every order the engine
+ * refused (refusals > 0, no fill) is ISSUE `EVERY_ORDER_REFUSED` with the first engine code: its computation completed,
+ * and it is not a run without a signal. Some refused → OK `SOME_ORDERS_REFUSED`; read but not published → OK
+ * `REFUSAL_FACTS_NOT_PUBLISHED` (the typed absence); a run whose Hub was not read adds nothing.
+ */
+function refusalRefinement(admitted: readonly AiNativeReadoutNodeRef[], facts: NativeRunFacts): AiNativeDiagnosisRow | null {
+  const refused: string[] = [];
+  let firstCode: string | null = null;
+  let some = false;
+  let unpublished = false;
+  for (const node of admitted) {
+    const read = facts.evidence.get(node.run_id as string);
+    if (read === undefined || read.refusals === undefined) continue;
+    const refusals = read.refusals;
+    if (refusals === null || refusals.state !== "PUBLISHED" || refusals.rejected_orders === null) { unpublished = true; continue; }
+    if (refusals.rejected_orders === "0") continue;
+    if (refusals.filled_bars === "0") {
+      refused.push(node.node_key);
+      const code = refusals.reject_codes[0];
+      firstCode ??= code ? code.name ?? `REJECT_CODE_${code.code}` : null;
+    } else some = true;
+  }
+  const refs = admitted.map((node) => node.node_key).slice(0, 8);
+  if (refused.length > 0) {
+    return { check: "EXECUTION", status: "ISSUE", basis: ["NATIVE_RUNS_COMPLETED", "EVERY_ORDER_REFUSED", ...(firstCode ? [firstCode] : []), "RUN_LIBRARY_STATUS"], refs: refused.slice(0, 8) };
+  }
+  if (some) return { check: "EXECUTION", status: "OK", basis: ["NATIVE_RUNS_COMPLETED", "SOME_ORDERS_REFUSED", "RUN_LIBRARY_STATUS"], refs };
+  if (unpublished) return { check: "EXECUTION", status: "OK", basis: ["NATIVE_RUNS_COMPLETED", "RUN_LIBRARY_STATUS", "REFUSAL_FACTS_NOT_PUBLISHED"], refs };
+  return null;
+}
+
+type AiNativeReadoutNodeRef = { node_key: string; run_id: string | null };
 
 const NATIVE_ISSUE_OF: Readonly<Record<string, string>> = Object.freeze({
   FAILED: "NATIVE_RUN_FAILED",
@@ -425,7 +470,8 @@ const NATIVE_ISSUE_OF: Readonly<Record<string, string>> = Object.freeze({
  * - EXECUTION `NOT_EVALUATED · NODES_ADMITTED`: the admitted new runs' Run Library status → ISSUE for a FAILED /
  *   CANCELLED / RECOVERY_REQUIRED run (even when another run is unreadable), OK only when every admitted run reads
  *   COMPLETED, NOT_EVALUATED `NATIVE_RUNS_IN_PROGRESS` otherwise; an unreadable run without a known failure leaves the row
- *   as it was (`NATIVE_STATUS_NOT_READ`). Reused runs are not execution of this plan and are not read.
+ *   as it was (`NATIVE_STATUS_NOT_READ`). Reused runs are not execution of this plan and are not read. When every run
+ *   COMPLETED, the Hub's refusal facts refine the OK (S12-A3 W2B, `refusalRefinement`).
  * - EVIDENCE `NOT_EVALUATED · EVIDENCE_NOT_READ` or `ISSUE · EVIDENCE_PENDING`: when the Hub reports every scoped run
  *   AVAILABLE and COMPLETE, the basis gains `EVIDENCE_READY_AT_AUTHORITY` (evidence ready → read and review); the status
  *   is unchanged, because the readout's evidence rule counts persisted reads only.
@@ -452,7 +498,7 @@ export function withNativeRunFacts(readout: AiNativeReadout, facts: NativeRunFac
       }
       if (unreadable) return row;
       return completed === admitted.length
-        ? { check: "EXECUTION", status: "OK", basis: ["NATIVE_RUNS_COMPLETED", "RUN_LIBRARY_STATUS"], refs: admitted.map((node) => node.node_key).slice(0, 8) }
+        ? refusalRefinement(admitted, facts) ?? { check: "EXECUTION", status: "OK", basis: ["NATIVE_RUNS_COMPLETED", "RUN_LIBRARY_STATUS"], refs: admitted.map((node) => node.node_key).slice(0, 8) }
         : { check: "EXECUTION", status: "NOT_EVALUATED", basis: ["NATIVE_RUNS_IN_PROGRESS", "RUN_LIBRARY_STATUS"], refs: admitted.map((node) => node.node_key).slice(0, 8) };
     }
     if (row.check === "EVIDENCE" && (row.basis.includes("EVIDENCE_NOT_READ") || row.basis.includes("EVIDENCE_PENDING")) && readout.scope.run_ids.length > 0) {

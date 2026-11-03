@@ -26,11 +26,23 @@
  * without a live read, so the verdict's cost follows the actor's live runs,
  * not their whole history. Any other command is read live as before.
  *
+ * W2A U-R4 (A3 §6.2, §11.2; BR-12, BR-74): when the actor's own count
+ * allows a dispatch, the verdict also consults the workspace's compute
+ * occupancy (`admission.occupancy`, scope-only, the counts the Research HEAVY
+ * claim decides on: HEAVY QuantBT jobs of anyone, manual or AI, AI Native
+ * analyses, and the places of creates that capacity refused). A new HEAVY
+ * job that could not be claimed now, or one that would rank after a waiting
+ * create, is DEFER `COMPUTE_CAPACITY_HELD`: the AI side yields instead of
+ * queueing behind (or ahead of) a person's create. An occupancy read that is
+ * refused, fails or overruns is DEFER `PACING_STATUS_NOT_READABLE`; a binding
+ * without it (FIXTURE) is not consulted. Counts only: no other person's run
+ * or id is read.
+ *
  * What it never does: read a manual run or anything outside the actor's own
- * AI commands, hold a slot, write a row (callers append the `pcr_` receipt
- * inside their transaction), keep the PortalUser (an argument of one call;
- * no read starts after the signal aborts), or claim anything about other
- * actors or manual jobs (that is the upstream queue's job, BR-74, BR-12).
+ * AI commands (beyond those occupancy counts), hold a slot, write a row
+ * (callers append the `pcr_` receipt inside their transaction), keep the
+ * PortalUser (an argument of one call; no read starts after the signal
+ * aborts), or decide a claim (the Research claim stays the canonical one).
  */
 
 import { Inject, Injectable, Optional } from "@nestjs/common";
@@ -56,6 +68,8 @@ export const PACING_TERMINAL_NATIVE: ReadonlySet<string> = new Set(["COMPLETED",
 
 export const PACING_RUN_ACTIVE = "PACING_RUN_ACTIVE" as const;
 export const PACING_STATUS_NOT_READABLE = "PACING_STATUS_NOT_READABLE" as const;
+/** W2A U-R4: the workspace's compute total (or a waiting create ranked first) leaves no unit for a new HEAVY job now. */
+export const COMPUTE_CAPACITY_HELD = "COMPUTE_CAPACITY_HELD" as const;
 
 /** The pacing limit in force (setting, default 1). */
 export function pacingLimitOf(config: PacingConfig): number {
@@ -178,15 +192,33 @@ export class AiNativeDispatchPacingService implements AiNativeDispatchPacing {
     const seen = observations.filter((row): row is NonNullable<typeof row> => row !== null);
     const active = seen.filter((row) => row.active);
     const readableActive = active.filter((row) => !row.unreadable).length;
-    const decision = active.length < limit ? "DISPATCH" as const : "DEFER" as const;
+    let decision = active.length < limit ? "DISPATCH" as const : "DEFER" as const;
+    let reason: string | null = decision === "DISPATCH" ? null : readableActive >= limit ? PACING_RUN_ACTIVE : PACING_STATUS_NOT_READABLE;
+    // W2A U-R4: the actor may dispatch; the workspace's one occupancy authority decides whether a unit is there for it.
+    if (decision === "DISPATCH") {
+      const capacity = await this.capacityRefusal(scope, deadline, signal);
+      if (capacity !== null) [decision, reason] = ["DEFER", capacity];
+    }
     return {
       decision,
-      reason_code: decision === "DISPATCH" ? null : readableActive >= limit ? PACING_RUN_ACTIVE : PACING_STATUS_NOT_READABLE,
+      reason_code: reason,
       active: active.map((row) => row.run).slice(0, 8),
       limit,
       observed_command_ids: facts.commands.map((row) => row.command_id),
       observed_at_utc_ms: this.clock.now(),
     };
+  }
+
+  /**
+   * W2A U-R4: null when the workspace has a unit for a new HEAVY job of this actor now (or no occupancy binding);
+   * `COMPUTE_CAPACITY_HELD` when it has none; `PACING_STATUS_NOT_READABLE` when the read was refused, failed or overran.
+   */
+  private async capacityRefusal(scope: ReturnType<typeof scopeOf>, deadline: number, signal: AbortSignal): Promise<string | null> {
+    if (!this.admission.occupancy) return null;
+    const read = await raceDeadline(settledCall(() => this.admission.occupancy!(scope)), deadline - this.clock.now(), signal);
+    if (!read.done || read.result.kind === "REFUSED" || read.result.kind === "FAILED") return PACING_STATUS_NOT_READABLE;
+    if (read.result.kind === "ABSENT") return null;
+    return read.result.body.heavy_eligible ? null : COMPUTE_CAPACITY_HELD;
   }
 
   /**

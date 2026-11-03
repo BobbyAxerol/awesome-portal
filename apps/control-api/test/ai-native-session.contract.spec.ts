@@ -624,6 +624,8 @@ describe("AI Native session contract · OpenAPI agreement", () => {
       "aiNativeProfileRecordAcceptV1",
       // S11-B5 (BR-76): the consented continuation of a finite approved batch.
       "aiNativeExperimentContinuationV1",
+      // A3 W2D (A3 §7.1, §7.6): the full verification an experiment records for its probe run.
+      "aiNativeExperimentFullVerificationRecordV1",
       // S11-B1 (BR-49, BR-60, BR-61): cold-entry affordances, revision contract, latest validation of a revision.
       "aiNativeDraftColdEntryGetV1",
       "aiNativeDraftRevisionContractGetV1",

@@ -489,6 +489,29 @@ export interface AiNativeExperimentsTx {
   // A3-G (B1): the AI Native origin of runs a Research list shows; optional (absent = origins are not readable here).
   /** The REAL commands of `workspaceId` that admitted one of `runIds` (at most one per run, `command_states_run_idx`), with their experiment and session owner. */
   runOrigins?(workspaceId: string, runIds: readonly string[]): Promise<RunOriginRow[]>;
+  // A3 W2D (A3 §7.1, §7.6, migration 204): full verifications of an experiment; optional (absent = not recordable or readable here).
+  /** Append one row (`UNIQUE(experiment_id, run_id)`; a lost race is `AiNativeExperimentsConcurrentWrite`). */
+  insertFullVerification?(row: FullVerificationRow): Promise<void>;
+  /** Of these experiments, newest first per experiment (`recorded_at_utc_ms` descending), at most `limit` per experiment. */
+  fullVerificationsOfExperiments?(experimentIds: readonly string[], limit: number): Promise<FullVerificationRow[]>;
+}
+
+/** A3 W2D (migration 204): one run recorded as the full verification of the probe run a command of the experiment linked. */
+export interface FullVerificationRow {
+  verification_id: string;
+  workspace_id: string;
+  experiment_id: string;
+  plan_revision_id: string;
+  node_id: string;
+  command_id: string;
+  parent_run_id: string;
+  run_id: string;
+  relation: "CLONE_OF";
+  alpha_version_id: string;
+  lane: "HISTORICAL" | "CURRENT_SOURCE";
+  protocol: { protocol: "three_window_decay" | "advanced"; optimization_mode: string; optimization_schedule: string; execution_profile_id: string | null };
+  actor_user_id: string;
+  recorded_at_utc_ms: number;
 }
 
 /** A3-G (B1): one run an AI Native command of the workspace admitted; `session_owner_user_id` null when the experiment has no session. */

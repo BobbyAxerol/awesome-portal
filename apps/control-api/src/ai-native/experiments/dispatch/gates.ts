@@ -22,10 +22,28 @@
  * and `dispatchPermitRefusal(…, checks)` takes an extended list; a check
  * reads only `facts` and never writes.
  *
+ * W2A (A3 §6.3, §10.2, §11.2) · two checks appended, both reading facts the
+ * dispatcher read just before the transaction (never a network or pool call
+ * inside it):
+ * - `authority` (A3-E §2): the work's own authority binding, when the caller
+ *   carries one (the batch runner's DURABLE_GRANT), through the one shared
+ *   rule `authorityRefusal(binding, facts, "DISPATCH", now, expect)`; a
+ *   page-driven dispatch carries none (its Portal session is the guarded
+ *   request itself) and the check does not apply;
+ * - `resource`: the workspace's compute occupancy (`COMPUTE_CAPACITY_HELD`
+ *   when no unit is there for a new HEAVY job, `COMPUTE_OCCUPANCY_NOT_READABLE`
+ *   when the read was refused or failed, `COMPUTE_OCCUPANCY_STALE` when it is
+ *   older than `PERMIT_OCCUPANCY_MAX_AGE_MS`). The Research HEAVY claim stays
+ *   the canonical decision; this check keeps a send from queueing behind (or
+ *   jumping) the authority it already read. A resource refusal is not a
+ *   failure of the command: the dispatcher leaves it READY (`WAIT_PERMIT_REASONS`).
+ *
  * What it never does: write, call upstream, or decide anything the run
  * authority decides (it never sees this permit, BR-75).
  */
 
+import { authorityRefusal, type AiNativeAuthorityBinding, type AuthorityFacts } from "../../authority/session-authority"; // W2A (A3-E §2)
+import type { ResearchComputeOccupancy } from "../../../research/compute-occupancy"; // W2A U-R4
 import { approvalEffectiveWithRevocation, dispatchControlOf } from "../batch.logic";
 import type { AiNativeExperimentsTx, ApprovalRow, CommandRow, PlanNodeRow } from "../experiments.store";
 
@@ -48,6 +66,26 @@ export interface DispatchGateFacts {
   /** A3-D: facts an extending check reads (A3-E: session / grant revalidation, effective budget); never read by the base checks. */
   extensions?: Readonly<Record<string, unknown>>;
 }
+
+/** W2A: the authority facts of the work's own binding (A3-E), read just before the transaction, or not readable. */
+export type PermitAuthorityFact =
+  | { state: "READ"; binding: AiNativeAuthorityBinding | null; facts: AuthorityFacts; expect: { actorUserId: string; workspaceId: string } }
+  | { state: "NOT_READABLE" };
+
+/** W2A U-R4: the compute occupancy read just before the transaction (OK body), or why it is not readable. */
+export type PermitResourceFact =
+  | { state: "READ"; occupancy: Pick<ResearchComputeOccupancy, "heavy_eligible" | "heavy_refusal" | "observed_at_utc_ms"> }
+  | { state: "NOT_READABLE"; reason_code: string };
+
+/** W2A U-R4: an occupancy read older than this at the permit is refused (stale, read it again). */
+export const PERMIT_OCCUPANCY_MAX_AGE_MS = 15_000;
+
+/**
+ * W2A: the permit refusals that leave a command READY (a wait, never a failure of the command): the resource ones, and
+ * authority facts that could not be read at that moment (a transient read, not a refusal of the person).
+ */
+export const WAIT_PERMIT_REASONS: ReadonlySet<string> = new Set(["COMPUTE_CAPACITY_HELD", "COMPUTE_OCCUPANCY_NOT_READABLE", "COMPUTE_OCCUPANCY_STALE",
+  "AUTHORITY_FACTS_UNAVAILABLE"]);
 
 /** One permit check: the reason it refuses, or null. Pure; `scopes` lists where it applies. */
 export interface DispatchPermitCheck {
@@ -85,6 +123,29 @@ export const DISPATCH_PERMIT_CHECKS: readonly DispatchPermitCheck[] = Object.fre
       return null;
     },
   },
+  {
+    // W2A (A3-E §2): the same session / grant rule as the gateway and the runner, just before the side effect.
+    id: "authority",
+    scopes: ["NEW_WORK"],
+    refusal: (facts, now) => {
+      const authority = facts.extensions?.authority as PermitAuthorityFact | undefined;
+      if (!authority) return null;
+      if (authority.state === "NOT_READABLE") return "AUTHORITY_FACTS_UNAVAILABLE";
+      return authorityRefusal(authority.binding, authority.facts, "DISPATCH", now, authority.expect);
+    },
+  },
+  {
+    // W2A U-R4: resource eligibility from the one occupancy authority.
+    id: "resource",
+    scopes: ["NEW_WORK"],
+    refusal: (facts, now) => {
+      const resource = facts.extensions?.resource as PermitResourceFact | undefined;
+      if (!resource) return null;
+      if (resource.state === "NOT_READABLE") return "COMPUTE_OCCUPANCY_NOT_READABLE";
+      if (now - resource.occupancy.observed_at_utc_ms > PERMIT_OCCUPANCY_MAX_AGE_MS) return "COMPUTE_OCCUPANCY_STALE";
+      return resource.occupancy.heavy_eligible ? null : "COMPUTE_CAPACITY_HELD";
+    },
+  },
 ] satisfies DispatchPermitCheck[]);
 
 /**
@@ -119,7 +180,11 @@ export function dispatchPermitRefusal(facts: DispatchGateFacts, nowUtcMs: number
   return null;
 }
 
-/** The first own gate that refuses new work now, or null. `scope: "REPLAY"` checks the approval and the pause only. */
+/**
+ * The first own gate that refuses new work now, or null. `scope: "REPLAY"` checks the approval and the pause only.
+ * W2A: callers that pass no `extensions` (routes 9 / 12, continuation, reconcile) never meet the `authority` / `resource`
+ * checks, so their answer stays an `OwnGateReason`; the dispatcher's D0 / D3 use `dispatchPermitRefusal` directly.
+ */
 export function dispatchGateRefusal(facts: DispatchGateFacts, nowUtcMs: number, scope: PermitScope = "NEW_WORK"): OwnGateReason | null {
   return dispatchPermitRefusal(facts, nowUtcMs, scope) as OwnGateReason | null;
 }

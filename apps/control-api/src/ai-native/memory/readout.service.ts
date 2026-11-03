@@ -45,7 +45,7 @@ import {
   scopeReview,
 } from "./readout.logic";
 // S12-P2B (BR-89, BR-81): live run status (Run Library `ids`) and evidence availability (Hub), scope-only, after the unit.
-import { type NativeRunFacts, withNativeRunFacts } from "./readout.logic";
+import { type NativeRunFacts, type RunRefusalFacts, withNativeRunFacts } from "./readout.logic";
 import { raceDeadline, settledCall } from "../experiments/dispatch/dispatcher.service";
 import { AI_NATIVE_RUN_ADMISSION, type AiNativeRunAdmission } from "../experiments/dispatch/run-admission.port";
 
@@ -129,9 +129,12 @@ export class AiNativeReadoutService {
       if (statusRead.done && statusRead.result.kind === "OK") {
         for (const fact of statusRead.result.body) if (fact.status_basis === "DURABLE_LIFECYCLE" && runIds.includes(fact.run_id)) statuses.set(fact.run_id, fact.status);
       }
-      const evidence = new Map<string, { state: string; readiness: string }>();
+      const evidence = new Map<string, { state: string; readiness: string; refusals: RunRefusalFacts | null }>();
       evidenceReads.forEach((read, index) => {
-        if (read.done && read.result.kind === "OK") evidence.set(runIds[index]!, { state: read.result.body.availability.state, readiness: read.result.body.readiness });
+        if (read.done && read.result.kind === "OK") {
+          const body = read.result.body;
+          evidence.set(runIds[index]!, { state: body.availability.state, readiness: body.readiness, refusals: body.execution_refusals ?? null });
+        }
       });
       return { statuses, evidence };
     } finally {

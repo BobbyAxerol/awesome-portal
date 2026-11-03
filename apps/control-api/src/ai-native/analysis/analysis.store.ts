@@ -15,6 +15,7 @@
  * artifact reader, or hold a transaction across a worker run.
  */
 
+import type { ComputeOccupancyCounts } from "../../research/compute-occupancy"; // W2A U-R4
 import type { AnalysisBudgetBasis } from "./effective-budget"; // A3-E
 import { AiNativeError } from "../ai-native.error";
 import { isPreviewAnalysis } from "./analysis.ports"; // S11-B3 (F7-09)
@@ -215,6 +216,13 @@ export interface AiNativeAnalysisTx {
   queuedAttempts(limit: number): Promise<QueuedAttempt[]>;
   /** S11-C4 (BR-12): who was served most recently: the newest analysis_v1 reservations (any state), newest first, bounded; optional for older stores. */
   recentAcquisitions?(limit: number): Promise<Array<{ workspace_id: string; actor_user_id: string; acquired_at_utc_ms: number }>>;
+  /**
+   * W2A U-R4 (A3 §6.2, §11.2): the workspace's compute occupancy under the Research scheduler lock of that workspace
+   * (taken here, after `lockGovernor`; Research never takes the governor lock): HEAVY jobs and analyses holding a live
+   * lease and the live HEAVY places (`research/compute-occupancy.ts`). Optional: an older store (the in-memory harness)
+   * has no Research tables and keeps the S12 behaviour (the governor's cell cap only).
+   */
+  computeOccupancy?(workspaceId: string, nowUtcMs: number): Promise<ComputeOccupancyCounts>;
 
   insertOutbox(row: JobOutboxRow): Promise<void>;
   /** Oldest unacked rows whose claim is absent or older than `staleBefore`; marks them claimed by `owner`. */

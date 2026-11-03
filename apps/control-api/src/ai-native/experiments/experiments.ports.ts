@@ -28,6 +28,7 @@
  * snapshot query selection and returns the `selected` fields (DX-184).
  */
 
+import type { AiNativeAuthorityBinding } from "../authority/session-authority"; // W2A
 import type { PortalUser } from "../../domain";
 import type { AiNativePacingActiveRun, AiNativePacingDecision } from "./experiments.contract";
 import type {
@@ -54,6 +55,12 @@ export interface AiNativeDispatchStartContext {
   deadlineUtcMs: number;
   /** Aborted at the deadline or when the request ends; after it fires `user` is never used again. */
   signal: AbortSignal;
+  /**
+   * W2A (A3-E §2): the work's own authority binding when it is not the request's session (the batch runner's
+   * DURABLE_GRANT); the permit re-checks it at D0 and D3 with `authorityRefusal`. Absent: a page-driven dispatch, whose
+   * Portal session is the guarded request itself.
+   */
+  authorityBinding?: AiNativeAuthorityBinding;
 }
 
 export interface AiNativeDispatchStartResult {

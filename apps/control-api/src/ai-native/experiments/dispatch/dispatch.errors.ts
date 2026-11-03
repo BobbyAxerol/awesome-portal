@@ -84,7 +84,10 @@ export function pacingDeferred(verdict: Pick<AiNativePacingVerdict, "reason_code
   const runIds = verdict.active.map((row) => row.run_id).filter((id): id is string => id !== null);
   return new DispatchPacingActive(runIds, verdict.reason_code === "PACING_STATUS_NOT_READABLE"
     ? "The status of an active AI run could not be read, so it counts as active; this node waits (nothing was sent)."
-    : "Another AI run of yours is still active; this node waits (nothing was sent). Run the rest again once it finished.");
+    // W2A U-R4: the workspace's compute is in use (a QuantBT run, an analysis, or a create waiting for its turn).
+    : verdict.reason_code === "COMPUTE_CAPACITY_HELD"
+      ? "The workspace's compute is in use or another create is waiting for its turn; this node waits (nothing was sent). Try again once it is free."
+      : "Another AI run of yours is still active; this node waits (nothing was sent). Run the rest again once it finished.");
 }
 
 /** DX-172: the `pcr_` row of a DISPATCH decision, appended by the caller inside its dispatch transaction. */

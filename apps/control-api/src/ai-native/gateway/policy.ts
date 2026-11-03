@@ -460,7 +460,9 @@ export const AI_NATIVE_TOOL_CATALOG: readonly ToolDefinition[] = Object.freeze([
 
 export type ToolCheck =
   | { ok: true; tool: ToolDefinition; arguments: Record<string, unknown> }
-  | { ok: false; outcome: "DENIED" | "FAILED"; failure_code: string; message_safe: string };
+  | { ok: false; outcome: "DENIED" | "FAILED"; failure_code: string; message_safe: string;
+      /** A3 (W2E §6): the catalog tool a call named whose arguments failed, so the subset check can still refuse it first. */
+      tool_name?: string };
 
 /**
  * Gate of every model tool call before anything runs: complete arguments
@@ -494,7 +496,8 @@ export function checkToolCall(
   }
   const parsed = tool.arguments.safeParse(call.arguments);
   if (!parsed.success) {
-    return { ok: false, outcome: "FAILED", failure_code: "TOOL_ARGUMENTS_INVALID", message_safe: "Tool arguments failed validation; nothing was dispatched." };
+    return { ok: false, outcome: "FAILED", failure_code: "TOOL_ARGUMENTS_INVALID", message_safe: "Tool arguments failed validation; nothing was dispatched.",
+      tool_name: tool.name };
   }
   return { ok: true, tool, arguments: parsed.data as Record<string, unknown> };
 }
@@ -608,9 +611,11 @@ export function recordedToolSubset(contextPlan: unknown): readonly string[] | nu
  * (nothing dispatched). A plan without a recorded subset keeps the ANX-01 check.
  */
 export function checkAttemptSubset(check: ToolCheck, contextPlan: unknown): ToolCheck {
-  if (!check.ok) return check;
+  // A3 (W2E §6): a tool outside the subset is DENIED before its arguments are judged; other refusals stand as they are.
+  const name = check.ok ? check.tool.name : check.tool_name;
+  if (name === undefined) return check;
   const names = recordedToolSubset(contextPlan);
-  if (names === null || names.includes(check.tool.name)) return check;
+  if (names === null || names.includes(name)) return check;
   return { ok: false, outcome: "DENIED", failure_code: "TOOL_NOT_IN_TASK_SUBSET", message_safe: "This tool is not offered in this task; nothing was dispatched." };
 }
 

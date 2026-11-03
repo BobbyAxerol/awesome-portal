@@ -75,6 +75,7 @@ import {
   type PlanNodeRow,
 } from "../experiments.store";
 import { dispatchWithinRequest } from "./dispatch-now";
+import type { AiNativeAuthorityBinding } from "../../authority/session-authority"; // W2A
 import { gateError, nothingToDispatch, pacingDeferred, pacingReceiptRow } from "./dispatch.errors";
 import { ContinuationNotApplicable } from "./dispatch.errors"; // S11-B5
 import { readContinuation } from "../continuation.read"; // S11-B5
@@ -111,7 +112,9 @@ export class AiNativeDispatchRemainingService {
 
   async dispatchRemaining(user: PortalUser, actor: DispatchActor, experimentId: string, request: AiNativeDispatchRemainingRequest, requestId: string,
     /* S12-P2A (QF-04-14): the background runner's lease fence, run in the claim transaction under the experiment lock before eligibility; it throws to refuse. */
-    fence?: (tx: AiNativeExperimentsTx, nowUtcMs: number) => Promise<void>)
+    fence?: (tx: AiNativeExperimentsTx, nowUtcMs: number) => Promise<void>,
+    /* W2A (A3-E §2): the runner's DURABLE_GRANT, re-checked by the dispatch permit at D0 and D3. */
+    options: { authorityBinding?: AiNativeAuthorityBinding } = {})
     : Promise<{ result: AiNativeDispatchRemainingResult; replayed: boolean }> {
     const missing = this.dispatcher.missingDependencyFlags();
     if (missing.length > 0) throw new DispatchDependencyRequired(missing);
@@ -186,6 +189,7 @@ export class AiNativeDispatchRemainingService {
     if (claim.sessionId) await this.experiments?.invalidate(actor, claim.sessionId);
     const dispatch = await dispatchWithinRequest(this.dispatcher, this.clock, {
       user, actor, commandId: claim.commandId, requestId, fencingToken: claim.token, timeoutMs: this.dispatcher.timeoutMs(),
+      ...(options.authorityBinding ? { authorityBinding: options.authorityBinding } : {}), // W2A
     });
     return { result: await this.answer(actor, experimentId, claim.approvalId, claim.commandId, claim.pacingId, dispatch, false, body.continuation_id), replayed: false };
   }

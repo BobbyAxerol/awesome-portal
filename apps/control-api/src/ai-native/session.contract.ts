@@ -80,6 +80,8 @@ export const AiNativeExperimentControlIdSchema = aiNativeId("ctl");
 export const AiNativeApprovalRevocationIdSchema = aiNativeId("rvk");
 export const AiNativePacingReceiptIdSchema = aiNativeId("pcr");
 export const AiNativeRunCancelIdSchema = aiNativeId("rcx");
+/* A3 W2D (A3 §7.1, §7.6): the full verification an experiment records for the run its probe linked. */
+export const AiNativeFullVerificationIdSchema = aiNativeId("fvr");
 /*
  * S7-B1 (DX-221): review attempt, research relation, record retraction and
  * capsule export keep the generic three-letter grammar; never browser-minted.
@@ -558,6 +560,12 @@ export const AI_NATIVE_ERROR_CODES = [
   "AI_NATIVE_PREFERENCES_INVALID",
   "AI_NATIVE_PREFERENCES_REVISION_CONFLICT",
   "AI_NATIVE_PREFERENCE_OUT_OF_LIMIT",
+  // A3 W2D (A3 §7.1, §7.6): recording a full verification on the experiment its probe belongs to.
+  "FULL_VERIFICATION_RUN_NOT_READABLE",
+  "FULL_VERIFICATION_PARENT_NOT_LINKED",
+  "FULL_VERIFICATION_NOT_A_CLONE",
+  "FULL_VERIFICATION_VERSION_MISMATCH",
+  "FULL_VERIFICATION_LINEAGE_NOT_READABLE",
 ] as const;
 export const AiNativeErrorCodeSchema = z.enum(AI_NATIVE_ERROR_CODES);
 export type AiNativeErrorCode = z.infer<typeof AiNativeErrorCodeSchema>;
@@ -570,7 +578,17 @@ export const AI_NATIVE_NEUTRAL_NOT_FOUND_MESSAGE = "AI Native resource was not f
 export const AiNativeContextRefSchema = z.object({
   ref_kind: AiNativeContextRefKindSchema,
   ref: AiNativeRefSchema,
-}).strict();
+  /**
+   * A3-W2C (B3): on an ALPHA_VERSION pin only, the alpha the registry pairs the version with in this workspace,
+   * confirmed by the server at pin time (`settleVersionPins`); absent = not confirmed (an older pin, a version
+   * the registry did not answer, or the readout off). A request may name it; an unconfirmed pair is refused.
+   */
+  alpha_id: AiNativeRefSchema.optional(),
+}).strict().superRefine((value, context) => {
+  if (value.alpha_id !== undefined && value.ref_kind !== "ALPHA_VERSION") {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["alpha_id"], message: "alpha_id belongs to an ALPHA_VERSION ref only" });
+  }
+});
 
 export const AiNativeContextComponentSchema = z.object({
   state: AiNativeContextComponentStateSchema,
@@ -851,6 +869,8 @@ export const AiNativeExperimentAxisSchema = z.object({
   }).strict().optional(),
   task_state: z.enum(["RUNNING", "WAITING_APPROVAL", "WAITING_RESOURCE", "PAUSED", "COMPLETED"]).nullable().optional(),
   task_reason_code: AiNativeReasonCodeSchema.nullable().optional(),
+  /* A3 W2D (A3 §7.1, §7.6): the newest full verification recorded on this experiment; absent when none is recorded. */
+  full_verification: z.lazy(() => AiNativeExperimentFullVerificationAxisSchema).optional(),
 }).strict();
 
 // ------------------------------------------------- S7-B1 review vocabulary (DX-202, DX-204)
@@ -1049,6 +1069,38 @@ export const AI_NATIVE_READ_GROUPS = [
 export const AiNativeReadGroupSchema = z.enum(AI_NATIVE_READ_GROUPS);
 /** A historical read and a current-source read are different operations and never merge (HF-V11-05). */
 export const AiNativeReadLaneSchema = z.enum(["HISTORICAL", "CURRENT_SOURCE"]);
+/*
+ * A3 W2D (A3 §7.1, §7.2, §7.6): what a full verification declared, verbatim from its requested spec (`protocol`,
+ * `optimization_mode`, `optimization_schedule`) and the run's own immutable `execution_profile_id` (null when the
+ * run-requested-spec read names none). Nothing here says the walk-forward is independent OOS; the run's claim does.
+ */
+export const AiNativeFullVerificationProtocolSchema = z.object({
+  protocol: z.enum(["three_window_decay", "advanced"]),
+  optimization_mode: z.string().min(1).max(80),
+  optimization_schedule: z.string().min(1).max(80),
+  execution_profile_id: z.string().min(1).max(160).nullable(),
+}).strict();
+/**
+ * A3 W2D: the newest full verification of the selected experiment on the snapshot's experiment axis. `relation`
+ * CLONE_OF is the Research lineage edge the server read when it was recorded (the run's attempt is a child of the
+ * probe run's attempt); `plan_revision_id` / `node_id` are the revision and node whose command linked the probe run;
+ * `lane` is the evidence lane it is read in. `evidence` is derived from persisted read receipts of (run_id, lane)
+ * only, like the session's own evidence axis: NOT_OBSERVED until a read is persisted (a running run reads PENDING),
+ * never a guess; `evidence_revision` is the receipt's revision, null until one exists.
+ */
+export const AiNativeExperimentFullVerificationAxisSchema = z.object({
+  verification_id: AiNativeFullVerificationIdSchema,
+  run_id: AiNativeQuantbtRunIdSchema,
+  parent_run_id: AiNativeQuantbtRunIdSchema,
+  relation: z.literal("CLONE_OF"),
+  plan_revision_id: AiNativePlanRevisionIdSchema,
+  node_id: AiNativePlanNodeIdSchema,
+  lane: AiNativeReadLaneSchema,
+  protocol: AiNativeFullVerificationProtocolSchema,
+  recorded_at_utc_ms: UtcMsSchema,
+  evidence: AiNativeEvidenceAxisSchema,
+  evidence_revision: z.string().min(1).max(160).nullable(),
+}).strict();
 /** RF-05 CG-P13-09 refusal states of the retained current-source lane, carried verbatim. */
 export const AiNativeReadLaneStateSchema = z.enum(["PENDING_SOURCE", "PENDING_RETENTION", "NOT_RETAINED_LEGACY", "NOT_RETAINED_TERMINAL"]);
 
@@ -3509,6 +3561,8 @@ export type AiNativeEvidenceAxis = z.infer<typeof AiNativeEvidenceAxisSchema>;
 export type AiNativeEvidenceDetail = z.infer<typeof AiNativeEvidenceDetailSchema>; // S11-C4 (BR-34)
 export type AiNativeEffortLevel = z.infer<typeof AiNativeEffortLevelSchema>; // S11-F1
 export type AiNativeExperimentAxis = z.infer<typeof AiNativeExperimentAxisSchema>;
+export type AiNativeFullVerificationProtocol = z.infer<typeof AiNativeFullVerificationProtocolSchema>; // A3 W2D
+export type AiNativeExperimentFullVerificationAxis = z.infer<typeof AiNativeExperimentFullVerificationAxisSchema>; // A3 W2D
 export type AiNativeExperimentPlanCard = z.infer<typeof AiNativeExperimentPlanCardSchema>;
 
 // ------------------------------------------- S6-B1 · batch vocabulary types (ANX-06)

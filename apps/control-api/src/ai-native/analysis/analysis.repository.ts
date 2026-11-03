@@ -15,7 +15,8 @@
  *
  * What this repository never does: update or delete an append-only row (the
  * triggers would refuse), take a column or relation name from a caller,
- * read `research.*` or `execution.*`, or put database text into a public
+ * read `research.*` (W2A U-R4: except the shared compute occupancy counts,
+ * `computeOccupancy`) or `execution.*`, or put database text into a public
  * error.
  */
 
@@ -23,6 +24,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import type { Pool, PoolClient } from "pg";
 
 import { acquireResearchPoolClient, BoundedResearchReadAdmission } from "../../research/bounded-read";
+import { COMPUTE_OCCUPANCY_COUNTS_SQL, countsOf, researchSchedulerLockKey, type ComputeOccupancyRow } from "../../research/compute-occupancy"; // W2A U-R4
 import { RESEARCH_DB_RUNTIME_ROLE } from "../../research/contracts";
 import { CONTROL_API_POOL } from "../../tokens";
 import { AiNativeError } from "../ai-native.error";
@@ -377,6 +379,13 @@ export class AiNativeAnalysisRepository implements AiNativeAnalysisStore {
 
       lockGovernor: async () => {
         await client.query("SELECT pg_advisory_xact_lock($1::bigint)", [GOVERNOR_LOCK_KEY]);
+      },
+      // W2A U-R4: the shared occupancy authority, under the workspace's Research scheduler lock (after the governor lock).
+      computeOccupancy: async (workspaceId, nowUtcMs) => {
+        await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [researchSchedulerLockKey(workspaceId)]);
+        const [row] = await many(COMPUTE_OCCUPANCY_COUNTS_SQL, [workspaceId, nowUtcMs, null, null]);
+        if (!row) throw new Error("Research occupancy returned no row.");
+        return countsOf(row as unknown as ComputeOccupancyRow);
       },
       activeReservations: async () =>
         (await many(`SELECT * FROM ${T.reservations} WHERE state = 'ACTIVE' AND profile = 'analysis_v1' ORDER BY acquired_at_utc_ms`, [])).map(reservationFromDb),

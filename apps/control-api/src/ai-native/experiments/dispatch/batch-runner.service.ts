@@ -241,7 +241,8 @@ export class AiNativeBatchRunnerService implements OnApplicationBootstrap, OnMod
     };
     const send = (key: string) => this.remaining.dispatchRemaining(user, actor, candidate.experiment_id,
       { plan_revision_id: continuation!.plan_revision_id!, continuation_id: candidate.continuation_id, idempotency_key: key },
-      `runner:${this.runnerId}:${token}`, fence);
+      `runner:${this.runnerId}:${token}`, fence,
+      /* W2A: the same grant again in the dispatch permit, at D0 and just before the send */ candidate.authority_binding ? { authorityBinding: candidate.authority_binding } : {});
     try {
       let { result, replayed } = await send(continuationStepKey(candidate.continuation_id, nodeId));
       if (replayed && result.command.state === "READY") ({ result, replayed } = await send(continuationReleaseKey(candidate.continuation_id, nodeId, token)));

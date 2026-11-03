@@ -44,7 +44,8 @@ import { latestStateOf, nodeStateOf, planDerived, toCommandSummary } from "./exp
 import type { AiNativeExperimentAxes, AiNativeExperimentAxisReader, AiNativePlanSummary } from "./experiments.ports";
 import { AiNativeExperimentsService } from "./experiments.service";
 import { AI_NATIVE_EXPERIMENTS_STORE, type AiNativeExperimentsStore } from "./experiments.store";
-import type { ApprovalRow, PlanRevisionRow, ReconcileRow, RunBudgetFacts } from "./experiments.store";
+import type { ApprovalRow, FullVerificationRow, PlanRevisionRow, ReconcileRow, RunBudgetFacts } from "./experiments.store"; // A3 W2D: FullVerificationRow
+import type { AiNativeExperimentFullVerificationAxis } from "../session.contract"; // A3 W2D
 // S6-B1 (DX-181…DX-186)
 import type { AiNativePendingAttention, AiNativeRunAxis } from "../session.contract";
 import { classifyParentNode } from "./batch-compiler";
@@ -69,6 +70,20 @@ export function registeredSourceOf(head: Pick<PlanRevisionRow, "spec">): NonNull
   const found = sources.find((source) => (source as { kind?: unknown } | undefined)?.kind === "REGISTERED_ALPHA_VERSION") as
     { alpha_id: string; alpha_version_id: string; digest: string } | undefined;
   return found ? { kind: "REGISTERED_ALPHA_VERSION", alpha_id: found.alpha_id, alpha_version_id: found.alpha_version_id, digest: found.digest } : null;
+}
+
+/**
+ * A3 W2D (A3 §7.1, §7.6): the experiment axis names the newest full verification recorded on the experiment. Its evidence is
+ * NOT_OBSERVED here (the axis reads the database only); `session.service.ts` derives it from persisted read receipts of (run, lane).
+ */
+export function fullVerificationAxisOf(row: FullVerificationRow): AiNativeExperimentFullVerificationAxis {
+  return { verification_id: row.verification_id, run_id: row.run_id, parent_run_id: row.parent_run_id, relation: row.relation, plan_revision_id: row.plan_revision_id,
+    node_id: row.node_id, lane: row.lane, protocol: row.protocol, recorded_at_utc_ms: row.recorded_at_utc_ms, evidence: "NOT_OBSERVED", evidence_revision: null };
+}
+
+function withFullVerification<T extends { axes: AiNativeExperimentAxes }>(result: T, row: FullVerificationRow | null): T {
+  if (row === null || !result.axes.experiment) return result;
+  return { ...result, axes: { ...result.axes, experiment: { ...result.axes.experiment, full_verification: fullVerificationAxisOf(row) } } };
 }
 
 export interface ExperimentAffordanceInput {
@@ -397,7 +412,10 @@ export class AiNativeExperimentAxis implements AiNativeExperimentAxisReader {
           : (selectedNode ?? nodes[0]) ? await tx.commandOfNode((selectedNode ?? nodes[0])!.node_id) : null;
         const states = commandOfSelected ? await tx.commandStates([commandOfSelected.command_id]) : [];
         const reconciles = commandOfSelected ? await tx.reconcilesOfCommand(commandOfSelected.command_id, AI_NATIVE_EXPERIMENT_LIMITS.reconcilesMax) : [];
-        return { experiment, used, head, nodes, approval, revokedAtUtcMs, batch, budgetFacts, nodeId, command: commandOfSelected, states, reconciles, absence, explicit: explicit !== null } as const;
+        // A3 W2D (A3 §7.1, §7.6): the newest full verification recorded on this experiment (optional store method; absent = none here).
+        const fullVerification = (await tx.fullVerificationsOfExperiments?.([experiment.experiment_id], 1))?.[0] ?? null;
+        return { experiment, used, head, nodes, approval, revokedAtUtcMs, batch, budgetFacts, nodeId, command: commandOfSelected, states, reconciles, absence, explicit: explicit !== null,
+          fullVerification } as const;
       });
       const allowance = { used: facts.used, limit: this.experiments.probeAllowanceLimit() };
       const common = { contextRevision, dispatchEnabled: this.experiments.dispatchEnabled(), missingFlags: this.experiments.missingDependencyFlags(), allowance };
@@ -410,7 +428,7 @@ export class AiNativeExperimentAxis implements AiNativeExperimentAxisReader {
         return { axes: PLACEHOLDER, actions, ...(batchOn || explicitAsked ? { selected: { selection_absence: facts.absence } } : {}) };
       }
       const { experiment, head, nodes, approval, batch } = facts;
-      if (batch && head) return await this.finishedRunsOff(workspaceId, this.readBatch({ facts: { ...facts, head, batch }, common, allowance, now, batchOn, cancelOn, runBudgetLimit, actorUserId, explicitAsked }));
+      if (batch && head) return await this.finishedRunsOff(workspaceId, withFullVerification(this.readBatch({ facts: { ...facts, head, batch }, common, allowance, now, batchOn, cancelOn, runBudgetLimit, actorUserId, explicitAsked }), facts.fullVerification));
       const { command, states, reconciles } = facts;
       const latest = command ? latestStateOf(command.command_id, states) : null;
       // B1-F1 (FND-1): one rule with routes 7–9 — state, run id and link_verified come from toCommandSummary (reconcile receipts included).
@@ -469,7 +487,7 @@ export class AiNativeExperimentAxis implements AiNativeExperimentAxisReader {
         experiment_id: experiment.experiment_id, ...(head ? { plan_revision_id: head.plan_revision_id } : {}), ...(node ? { node_id: node.node_id } : {}),
         selection_source: facts.explicit ? "EXPLICIT" : "LATEST_EXPERIMENT", selection_absence: facts.absence,
       } : undefined;
-      return await this.finishedRunsOff(workspaceId, { axes, actions, ...(selected ? { selected } : {}) });
+      return await this.finishedRunsOff(workspaceId, withFullVerification({ axes, actions, ...(selected ? { selected } : {}) }, facts.fullVerification));
     } catch {
       // The snapshot never fails because the experiments store is unavailable; the placeholders stay.
       return null;

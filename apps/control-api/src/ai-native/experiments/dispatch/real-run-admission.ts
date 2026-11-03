@@ -45,6 +45,7 @@ import { ResearchProgressCancelRequestSchema } from "../../../research/progress.
 import { ResearchRunAdmissionService } from "../../../research/run-admission.service";
 import { ResearchRunCreateRequestSchema, type ResearchRunCreateRequest, type ResearchRunCreateResponse } from "../../../research/run-create.contract";
 import { ResearchRunCreateService } from "../../../research/run-create.service";
+import type { ResearchComputeOccupancy } from "../../../research/compute-occupancy"; // W2A U-R4
 import {
   upstreamRefusal,
   type AiNativeRunAdmission,
@@ -86,7 +87,7 @@ export class RealRunAdmission implements AiNativeRunAdmission {
   constructor(
     @Inject(ResearchPreflightService) private readonly preflights: Pick<ResearchPreflightService, "create" | "get">,
     @Inject(ResearchRunAdmissionService) private readonly admission: Pick<ResearchRunAdmissionService, "admissionFacts">,
-    @Inject(ResearchRunCreateService) private readonly runs: Pick<ResearchRunCreateService, "create">,
+    @Inject(ResearchRunCreateService) private readonly runs: Pick<ResearchRunCreateService, "create"> & /* W2A U-R4 */ Partial<Pick<ResearchRunCreateService, "occupancy">>,
     @Inject(ResearchProgressService) private readonly progressService: Pick<ResearchProgressService, "read" | "requestedSpec">
       /* S6-B2 (DX-180) */ & Partial<Pick<ResearchProgressService, "cancel">>,
     @Inject(ResearchEvidenceService) private readonly evidence: Pick<ResearchEvidenceService, "hub">,
@@ -132,6 +133,16 @@ export class RealRunAdmission implements AiNativeRunAdmission {
         manifest_digest: core.manifest_digest, source_transform_digest: core.source_transform_digest, engine_version: core.engine_version,
         source_adapter_id: core.source_adapter_id,
       } };
+    } catch (error) {
+      return upstreamRefusal(error);
+    }
+  }
+
+  /** W2A U-R4: the scope-only compute occupancy, verbatim (no user); a refusal (403 non-member, 503 producer off) is typed. */
+  async occupancy(scope: ResearchScope): Promise<UpstreamResult<ResearchComputeOccupancy>> {
+    if (!this.runs.occupancy) return { kind: "ABSENT", reason_code: "OCCUPANCY_NOT_BOUND" };
+    try {
+      return { kind: "OK", status: 200, body: await this.runs.occupancy(scope) };
     } catch (error) {
       return upstreamRefusal(error);
     }
@@ -205,7 +216,11 @@ export class RealRunAdmission implements AiNativeRunAdmission {
   async evidenceAvailability(scope: ResearchScope, runId: string): Promise<UpstreamResult<EvidenceAvailabilityBody>> {
     try {
       const hub = await this.evidence.hub(scope, runId);
-      return { kind: "OK", status: 200, body: { availability: hub.availability, readiness: hub.readiness, revision: hub.revision, as_of_utc_ms: hub.as_of_utc_ms } };
+      return {
+        kind: "OK", status: 200,
+        body: { availability: hub.availability, readiness: hub.readiness, revision: hub.revision, as_of_utc_ms: hub.as_of_utc_ms,
+          execution_refusals: hub.core.execution_refusals ?? null },
+      };
     } catch (error) {
       return upstreamRefusal(error);
     }

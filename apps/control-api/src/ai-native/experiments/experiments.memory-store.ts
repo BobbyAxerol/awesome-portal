@@ -48,6 +48,7 @@ import {
   type RunCancelRow,
   type ViewSelectionRow,
   type BatchContinuationRow, // S11-B5
+  type FullVerificationRow, // A3 W2D
   type LoopExperimentCounts, // S12-P2A
   type PreflightRefusalRow, // A3-D F41
 } from "./experiments.store";
@@ -86,6 +87,8 @@ export interface ExperimentsMemoryState {
   runnerLeases?: RunnerLeaseRow[];
   // S12-P2A (QF-00-07): run status observations a test records (command id → terminal?), the repository's `run_status_observations`.
   runObservations?: Record<string, boolean>;
+  // A3 W2D (migration 204): full verifications recorded on experiments (append-only).
+  fullVerifications?: FullVerificationRow[];
 }
 
 const clone = <T>(value: T): T => structuredClone(value);
@@ -478,6 +481,16 @@ export class AiNativeExperimentsMemoryStore implements AiNativeExperimentsStore 
         return [{ run_id: state.run_id, command_id: command.command_id, experiment_id: experiment.experiment_id,
           session_id: experiment.session_id, session_owner_user_id: session?.owner_user_id ?? null }];
       }),
+      // A3 W2D (migration 204): one row per (experiment, run); the repository's UNIQUE is a conflict here too.
+      insertFullVerification: async (row) => {
+        const rows = (s().fullVerifications ??= []);
+        if (rows.some((item) => item.verification_id === row.verification_id || (item.experiment_id === row.experiment_id && item.run_id === row.run_id))) throw conflict();
+        rows.push(clone(row));
+      },
+      fullVerificationsOfExperiments: async (experimentIds, limit) => clone(experimentIds.flatMap((experimentId) => (s().fullVerifications ?? [])
+        .filter((row) => row.experiment_id === experimentId)
+        .sort((left, right) => right.recorded_at_utc_ms - left.recorded_at_utc_ms || (left.verification_id < right.verification_id ? 1 : -1))
+        .slice(0, limit))),
     };
   }
 }

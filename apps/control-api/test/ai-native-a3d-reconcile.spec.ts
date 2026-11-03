@@ -429,7 +429,8 @@ describe("A3-D permit · re-checked just before the canonical side effect", () =
     const facts: DispatchGateFacts = { approval, revokedAtUtcMs: null, paused: false, controlSeq: 0, headPlanRevisionId: "pl_x", approvalRevisionDigest: "sha256:d",
       binding: { command: { node_id: "nod_x", requested_spec_digest: "sha256:s" }, node: { node_id: "nod_x", requested_spec_digest: "sha256:s" } },
       extensions: { session_valid: false } };
-    expect(DISPATCH_PERMIT_CHECKS.map((check) => check.id)).toEqual(["approval", "head", "pause", "binding"]);
+    // W2A: `authority` (A3-E's shared rule) and `resource` (U-R4 occupancy) are appended; they read only their own extension facts.
+    expect(DISPATCH_PERMIT_CHECKS.map((check) => check.id)).toEqual(["approval", "head", "pause", "binding", "authority", "resource"]);
     expect(dispatchPermitRefusal(facts, 1_000)).toBeNull();
     const session: DispatchPermitCheck = { id: "session", scopes: ["NEW_WORK"], refusal: (f) => (f.extensions?.session_valid === false ? "SESSION_NOT_VALID" : null) };
     expect(dispatchPermitRefusal(facts, 1_000, "NEW_WORK", [...DISPATCH_PERMIT_CHECKS, session])).toBe("SESSION_NOT_VALID");

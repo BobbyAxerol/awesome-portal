@@ -33,8 +33,18 @@
  * publishes is that order (it can move when another person's job ends, never
  * because the same person queued more). Backpressure: a person with
  * `queuedPerOwnerMax` attempts already waiting gets 503 typed, nothing
- * queued. The shared manual + AI governor of the Research scheduler stays a
- * proposal (BR-12 / BR-74): nothing here reads or counts a QuantBT run.
+ * queued.
+ *
+ * W2A U-R4 (A3 §6.2, §11.2; BR-12 / BR-74): one occupancy authority with the
+ * Research scheduler. After the cell cap and the fair share, an acquisition
+ * also takes a unit of its workspace's compute total under that workspace's
+ * Research scheduler lock (`research/compute-occupancy.ts`): HEAVY QuantBT
+ * jobs (manual or AI) and analyses of the workspace count against one total,
+ * and while a HEAVY job holds a live place (a create that capacity refused)
+ * the analysis keeps one unit free for it (`WORKSPACE_CAPACITY`, the attempt
+ * stays QUEUED and the outbox retries it). The Research claim counts these
+ * reservations in the same total. A store without the Research tables (the
+ * in-memory harness) keeps the cell cap only.
  *
  * What this service never does: admit past the cap because "only one user is
  * waiting", release a reservation twice, treat an expired lease as proof that
@@ -49,6 +59,7 @@ import { CONTROL_API_CONFIG } from "../../tokens";
 import { AiNativeClock } from "../clock";
 import { newAiNativeId } from "../ids";
 import { isPreviewAnalysis } from "./analysis.ports";
+import { analysisRefusal } from "../../research/compute-occupancy"; // W2A U-R4
 import type { AiNativeAnalysisEstimate, AiNativeComputeAxis } from "../session.contract";
 import {
   AI_NATIVE_ANALYSIS_STORE,
@@ -77,7 +88,8 @@ export interface AllowanceUsage {
 export type AcquireOutcome =
   | { acquired: true; reservation: ReservationRow }
   /* S11-C4 (BR-12): CAPACITY = every slot is held; FAIR_SHARE = a slot is free but another person's attempt is ahead in the fair order. */
-  | { acquired: false; queuePosition: number; reason?: "CAPACITY" | "FAIR_SHARE" | /* S12-P7 (DX-331) */ "RELEASED" };
+  | { acquired: false; queuePosition: number; reason?: "CAPACITY" | "FAIR_SHARE" | /* S12-P7 (DX-331) */ "RELEASED"
+    /* W2A U-R4: the workspace's compute total (QuantBT HEAVY jobs + analyses), or the unit kept for a waiting HEAVY job */ | "WORKSPACE_CAPACITY" };
 
 // S11-C4 (BR-12, BR-74 AI side, F9-06): fair share among AI Native jobs.
 /** Backpressure bound (attempts one person may have waiting, dispatched ones not counted) and the reservations read for the tie-break. */
@@ -157,6 +169,11 @@ export class AiNativeAnalysisGovernor {
       return { acquired: false, queuePosition: index + 1, reason: "FAIR_SHARE" };
     }
     // end S11-C4
+    // W2A U-R4: one unit of the workspace total, decided under the Research scheduler lock of the workspace.
+    const occupancy = tx.computeOccupancy ? await tx.computeOccupancy(analysis.workspace_id, now) : null;
+    if (occupancy && analysisRefusal(occupancy) !== null) {
+      return { acquired: false, queuePosition: index < 0 ? 1 : index + 1, reason: "WORKSPACE_CAPACITY" };
+    }
     const budget = analysis.spec.budget;
     const reservation: ReservationRow = {
       reservation_id: newAiNativeId("rsv"),

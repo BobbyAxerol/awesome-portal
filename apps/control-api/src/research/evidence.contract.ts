@@ -254,6 +254,56 @@ export const ResearchEvidenceCandleOverviewSourceSchema = z.object({
 
 export type ResearchEvidenceCandleOverviewSource = z.infer<typeof ResearchEvidenceCandleOverviewSourceSchema>;
 
+/**
+ * S12-A3 W2B (F10b, A3 §7.4) · additive `execution_refusals` block of the P13
+ * source receipt, and the Hub's optional `core.execution_refusals`: the
+ * engine's own order refusals over the child tape, counted from
+ * `result.diagnostics` by the p17 child (`research_child._execution_refusals`).
+ * A run whose every order was refused completes its computation with flat
+ * equity; this block is what tells it from a run with no signal. Nothing here
+ * is inferred from equity. `rejected_orders` counts refused attempts (the
+ * engine retries a refused target on every later bar), `filled_bars` the bars
+ * where the engine executed a change. Receipts without it stay valid; the Hub
+ * then omits the field and a consumer shows its typed absence, never a zero.
+ */
+const CountStringSchema = z.string().regex(/^(?:0|[1-9][0-9]{0,8})$/);
+export const RESEARCH_EXECUTION_REFUSALS_INCOMPATIBLE = "P13_EXECUTION_REFUSALS_ARE_INCOMPATIBLE";
+export const ResearchExecutionRefusalsSchema = z.object({
+  schema_version: z.literal("research.p13.execution-refusals.v1"),
+  state: z.enum(["PUBLISHED", "NOT_PUBLISHED"]),
+  reason_code: ReasonCodeSchema.nullable(),
+  scope: z.literal("FULL_CHILD_TAPE"),
+  source_locator: z.literal("quantbt.result.diagnostics"),
+  rejected_orders: CountStringSchema.nullable(),
+  rejected_bars: CountStringSchema.nullable(),
+  filled_bars: CountStringSchema.nullable(),
+  reject_codes: z.array(z.object({
+    code: z.number().int().min(1).max(255),
+    name: z.string().regex(/^REJECT_[A-Z0-9_]{1,60}$/).nullable(),
+  }).strict()).max(8),
+}).strict().superRefine((value, context) => {
+  const issue = (message: string) => context.addIssue({ code: z.ZodIssueCode.custom, message });
+  const published = value.state === "PUBLISHED";
+  const counts = [value.rejected_orders, value.rejected_bars, value.filled_bars];
+  if (published === (value.reason_code !== null)) issue("execution refusal state and reason are inconsistent");
+  if (counts.some((count) => (count !== null) !== published)) issue("execution refusal counts must be published exactly when the block is");
+  if (!published) {
+    if (value.reject_codes.length > 0) issue("an unpublished refusal block cannot carry reject codes");
+    return;
+  }
+  const refused = Number(value.rejected_orders);
+  if (Number(value.rejected_bars) > refused) issue("more refused bars than refused orders");
+  if ((refused === 0) !== (value.reject_codes.length === 0)) issue("reject codes must be published exactly when an order was refused");
+  for (let index = 1; index < value.reject_codes.length; index += 1) {
+    if (value.reject_codes[index]!.code <= value.reject_codes[index - 1]!.code) {
+      issue("reject codes must be distinct and ascending");
+      break;
+    }
+  }
+});
+
+export type ResearchExecutionRefusals = z.infer<typeof ResearchExecutionRefusalsSchema>;
+
 export const ResearchEvidenceAvailabilitySchema = z.object({
   state: z.enum([
     "AVAILABLE",
@@ -608,6 +658,8 @@ export const ResearchEvidenceHubResponseSchema = z.object({
       data: ResearchEvidenceCandleOverviewSchema.nullable(),
       availability: ResearchEvidenceAvailabilitySchema,
     }).strict().optional(),
+    /** S12-A3 W2B (F10b): the engine's order refusals as the source published them; absent when it did not. */
+    execution_refusals: ResearchExecutionRefusalsSchema.optional(),
   }).strict(),
   metrics: z.array(MetricSchema).length(8),
   /** Optional only for rolling-deploy compatibility, like `run_identity`. */

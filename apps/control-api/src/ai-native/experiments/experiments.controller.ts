@@ -39,6 +39,7 @@ import {
   Get,
   Inject,
   Injectable,
+  Optional,
   Param,
   Post,
   Query,
@@ -64,6 +65,7 @@ import { AI_NATIVE_NEUTRAL_NOT_FOUND_MESSAGE, AiNativeExperimentIdSchema, AiNati
 import {
   AiNativeExperimentApproveV1RequestSchema,
   AiNativeExperimentCreateV1RequestSchema,
+  AiNativeExperimentFullVerificationRecordV1RequestSchema, // A3 W2D
   AiNativeExperimentGetV1RequestSchema,
   AiNativeExperimentListV1RequestSchema,
   AiNativePlanCompileV1RequestSchema,
@@ -74,6 +76,7 @@ import {
 } from "./experiments.contract";
 import { experimentsErrorDetails } from "./experiments.errors";
 import { AiNativeExperimentsService } from "./experiments.service";
+import { AiNativeFullVerificationService } from "./full-verification.service"; // A3 W2D
 
 interface AiNativeExperimentsHttpRequest extends FastifyRequest {
   portalUser: PortalUser;
@@ -184,6 +187,8 @@ export class AiNativeExperimentsController {
   constructor(
     @Inject(AiNativeExperimentsService) private readonly experiments: AiNativeExperimentsService,
     @Inject(CONTROL_API_CONFIG) private readonly config: ControlApiConfig,
+    /* A3 W2D: absent (a focused test module) → the route answers the neutral 404 of a disabled feature. */
+    @Optional() @Inject(AiNativeFullVerificationService) private readonly fullVerifications: AiNativeFullVerificationService | null = null,
   ) {}
 
   /** Route 1 `aiNativeExperimentCreateV1`: 201 (+ revision 1 compiled when `spec` is given) · 200 replay. */
@@ -223,6 +228,21 @@ export class AiNativeExperimentsController {
     if (!parsed.success) invalid();
     const { plan, replayed } = await this.experiments.compile(request.portalUser, actorOf(request), raw, parsed.data);
     return sendWrite(reply, replayed ? 200 : 201, plan);
+  }
+
+  /**
+   * A3 W2D (A3 §7.1, §7.6) `aiNativeExperimentFullVerificationRecordV1`: record the run made from `Send to full verification` on this
+   * experiment (201 · 200 replay or the row already recorded). The server reads the link, both requested specs and the Research lineage first.
+   */
+  @Post("experiments/:experimentId/full-verifications")
+  async recordFullVerification(@Req() request: AiNativeExperimentsHttpRequest, @Res() reply: FastifyReply, @Param("experimentId") raw: string, @Body() body: unknown) {
+    assertMutationSecurity(request, this.config.PORTAL_PUBLIC_ORIGIN);
+    experimentId(raw);
+    const parsed = AiNativeExperimentFullVerificationRecordV1RequestSchema.safeParse(body);
+    if (!parsed.success) invalid();
+    if (!this.fullVerifications) throw new AiNativeError("AI_NATIVE_EXPERIMENTS_NOT_ENABLED", AI_NATIVE_NEUTRAL_NOT_FOUND_MESSAGE, 404);
+    const { receipt, replayed } = await this.fullVerifications.record(actorOf(request), raw, parsed.data);
+    return sendWrite(reply, replayed ? 200 : 201, receipt);
   }
 
   /** Route 5 `aiNativePlanGetV1`: never compiles, never preflights. */

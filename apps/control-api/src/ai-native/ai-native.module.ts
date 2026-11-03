@@ -151,6 +151,7 @@ import {
 import { AI_NATIVE_DISPATCHER, AI_NATIVE_EXPERIMENT_AXIS, NotStartedDispatcher } from "./experiments/experiments.ports";
 import { AiNativeExperimentsRepository } from "./experiments/experiments.repository";
 import { AiNativeExperimentsService } from "./experiments/experiments.service";
+import { AiNativeFullVerificationService } from "./experiments/full-verification.service"; // A3 W2D
 import { AI_NATIVE_EXPERIMENTS_STORE } from "./experiments/experiments.store";
 import { AI_NATIVE_EXPERIMENT_TOOL_SERVICES, type AiNativeExperimentToolServices } from "./experiments/experiments.tools";
 import { AiNativeCommandReadService } from "./experiments/dispatch/command-read.service";
@@ -488,6 +489,7 @@ export const AI_NATIVE_PROVIDERS: Provider[] = [
   AiNativeExperimentCompileService,
   { provide: AI_NATIVE_DISPATCHER, useClass: NotStartedDispatcher },
   AiNativeExperimentsService,
+  AiNativeFullVerificationService, // A3 W2D (A3 §7.1, §7.6)
   AiNativeExperimentAxis,
   { provide: AI_NATIVE_EXPERIMENT_AXIS, useExisting: AiNativeExperimentAxis },
   {

@@ -23,10 +23,12 @@
 
 import type { PortalUser } from "../../../domain";
 import type { ResearchScope } from "../../../research/contracts";
+import type { ResearchExecutionRefusals } from "../../../research/evidence.contract";
 import type { ResearchPreflightResponse, ResearchRequestedSpec } from "../../../research/preflight.contract";
 import type { ResearchRunRequestedSpecResponse } from "../../../research/progress.service";
 import type { ResearchRunCreateRequest, ResearchRunCreateResponse } from "../../../research/run-create.contract";
 import type { AiNativeExperimentRuntime } from "../../session.contract";
+import type { ResearchComputeOccupancy } from "../../../research/compute-occupancy"; // W2A U-R4
 
 /** DI token of the run authority port (REAL or FIXTURE, one per deployment). */
 export const AI_NATIVE_RUN_ADMISSION = Symbol("AI_NATIVE_RUN_ADMISSION");
@@ -64,6 +66,8 @@ export interface EvidenceAvailabilityBody {
   readiness: string;
   revision: string | null;
   as_of_utc_ms: number;
+  /** S12-A3 W2B (F10b): the Hub's `core.execution_refusals` verbatim; null when the run's source did not publish it. */
+  execution_refusals?: ResearchExecutionRefusals | null;
 }
 
 /**
@@ -133,6 +137,12 @@ export interface AiNativeRunAdmission {
   runsOfAlpha?(scope: ResearchScope, alphaId: string, limit: number): Promise<UpstreamResult<RunLibraryStatusFact[]>>;
   /** S12-P2B (BR-72): scope-only Hub core facts of a run (`ResearchEvidenceService.hub(scope, run)` without a user). */
   hubCore?(scope: ResearchScope, runId: string): Promise<UpstreamResult<HubCoreFacts>>;
+  /**
+   * W2A U-R4 (A3 §6.2, §11.2): the scope-only compute occupancy of the workspace (`ResearchRunCreateService.occupancy`,
+   * no PortalUser), the same counts the Research HEAVY claim decides on. Pacing and the dispatch permit consult it before
+   * a send; the claim stays the canonical decision. Optional: absent (FIXTURE, older stubs) → not consulted (S12 behaviour).
+   */
+  occupancy?(scope: ResearchScope): Promise<UpstreamResult<ResearchComputeOccupancy>>;
 }
 
 /**

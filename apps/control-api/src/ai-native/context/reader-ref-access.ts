@@ -15,6 +15,9 @@
  * (404 `AI_NATIVE_NOT_READABLE` on a read, 422 `PROFILE_REF_NOT_RESOLVABLE`
  * on a record write, a `DENIED` component on a pin). Other ref kinds are not
  * judged here and keep the S8 behaviour (admitted as opaque refs).
+ * A3-W2C (B3): `versionAlphas` answers the alpha the registry pairs an
+ * ALPHA_VERSION with (the registered-version read, by version id), which a pin
+ * then carries; it does not judge the version itself.
  *
  * The module binds it only while `FEATURE_AI_NATIVE_READOUT` is on
  * (`refAccessFor`); off, `AdmitAllRefAccess` stays bound, so a flag-off
@@ -36,6 +39,7 @@ import type { AiNativeContextRef } from "../session.contract";
 import { AI_NATIVE_EVIDENCE_READER, type AiNativeEvidenceReader } from "./evidence-reader";
 import { refKey } from "./manifest";
 import { AI_NATIVE_ALPHA_READER, type AiNativeAlphaReader } from "./readers/alpha";
+import { AI_NATIVE_REGISTERED_SOURCE_READER, type AiNativeRegisteredSourceReader } from "./readers/alpha-source"; // A3-W2C (B3)
 import { AiNativeReadError } from "./readers/receipt";
 import { AI_NATIVE_RUN_LIBRARY_READER, type AiNativeRunLibraryReader, type RunLibraryFilters } from "./readers/run-library";
 import { AdmitAllRefAccess, type AiNativeRefAccess } from "./ref-access";
@@ -60,7 +64,35 @@ export class ReaderRefAccess implements AiNativeRefAccess {
     @Optional() @Inject(AI_NATIVE_DRAFTS_STORE) private readonly drafts: Pick<AiNativeDraftsStore, "withActor"> | null = null,
     /* S12-P19 (F20, DX-388): the alpha a workspace registered itself, before its first run. */
     @Optional() @Inject(AI_NATIVE_AUTHORING_STORE) private readonly authoring: Pick<AiNativeAuthoringStore, "withActor"> | null = null,
+    /* A3-W2C (B3): the registered-version read (`research.read_alpha_source`'s reader); absent → no version pin gets an alpha. */
+    @Optional() @Inject(AI_NATIVE_REGISTERED_SOURCE_READER) private readonly versions: Pick<AiNativeRegisteredSourceReader, "kind" | "read"> | null = null,
   ) {}
+
+  /**
+   * A3-W2C (B3): the registry's version → alpha pairing, one exact read per version (`registeredSource`, by version id
+   * in this workspace; with a claimed alpha a version of another alpha is not readable). A FIXTURE reader names no
+   * registered version, so it confirms none. Membership is re-checked first; nothing is cached.
+   */
+  async versionAlphas(input: { actorUserId: string; workspaceId: string; versions: readonly { alpha_version_id: string; alpha_id: string | null }[] }) {
+    const alphas = new Map<string, string>();
+    if (input.versions.length === 0 || !this.versions || this.versions.kind !== "REAL") return { alphas, unavailable: false };
+    const scope: Scope = { actorUserId: input.actorUserId, workspaceId: input.workspaceId };
+    if (!(await this.workspaces.isMember(scope.workspaceId, scope.actorUserId))) return { alphas, unavailable: false };
+    let unavailable = false;
+    for (let start = 0; start < input.versions.length; start += READ_CONCURRENCY) {
+      await Promise.all(input.versions.slice(start, start + READ_CONCURRENCY).map(async (version) => {
+        try {
+          const read = await this.versions!.read({ ...scope, nowUtcMs: this.clock.now(), alphaId: version.alpha_id, alphaVersionId: version.alpha_version_id });
+          if (read.alpha_id !== null && read.alpha_version_id === version.alpha_version_id && (version.alpha_id === null || read.alpha_id === version.alpha_id)) {
+            alphas.set(version.alpha_version_id, read.alpha_id);
+          }
+        } catch (error) {
+          if (!(error instanceof AiNativeReadError && error.reason === "NOT_READABLE")) unavailable = true;
+        }
+      }));
+    }
+    return { alphas, unavailable };
+  }
 
   async deniedRefs(input: { actorUserId: string; workspaceId: string; refs: readonly AiNativeContextRef[] }): Promise<ReadonlySet<string>> {
     const judged = [...new Map(input.refs.filter((ref) => READER_JUDGED_REF_KINDS.has(ref.ref_kind)).map((ref) => [refKey(ref), ref])).values()];

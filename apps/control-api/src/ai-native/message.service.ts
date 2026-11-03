@@ -56,6 +56,7 @@ import { AI_NATIVE_CONTEXT_PLANNER, type AiNativeContextPlanner } from "./contex
 import { attachmentsOfPlan } from "./context/context-items";
 import { refKey } from "./context/manifest"; // S12-P19
 import { AI_NATIVE_REF_ACCESS, type AiNativeRefAccess } from "./context/ref-access"; // S12-P19
+import { settleVersionPins } from "./context/version-pins"; // A3-W2C (B3)
 import type { AiNativeContextUnit } from "./context/context.store";
 import { AiNativeEventsFanout } from "./events.fanout";
 import { AgentGateway } from "./gateway/agent-gateway";
@@ -68,6 +69,7 @@ import { toPublicAttempt, toPublicEvent, toPublicInteraction, toPublicTask, toPu
 import { AI_NATIVE_APPROVAL_HANDLER, type AiNativeApprovalHandler } from "./analysis/analysis.ports";
 import { AI_NATIVE_TASK_STOP_HOOK, type AiNativeTaskStopHook } from "./analysis/analysis.ports"; // S10-B1 (BR-43)
 import type {
+  AiNativeContextRef, // A3-W2C (B3)
   AiNativeEvent,
   AiNativeInteraction,
   AiNativeInteractionAnswer,
@@ -170,6 +172,10 @@ export class AiNativeMessageService {
           throw new AiNativeError("AI_NATIVE_NOT_READABLE", "An attachment on this message cannot be read here; remove it and send again.", 404);
         }
       }
+      // A3-W2C (B3): an attachment naming a version's alpha must be the held pin's or one the registry confirms; nothing is read for an echo.
+      const attachments = request.attachments?.some((ref) => ref.alpha_id !== undefined)
+        ? await this.claimedAttachments(actor.actorUserId, session.workspace_id, sessionId, session.context_revision, tx, request.attachments)
+        : request.attachments;
       const now = this.clock.now();
       const drafts: EventDraft[] = [];
       const superseded: string[] = [];
@@ -190,7 +196,7 @@ export class AiNativeMessageService {
       const prepared = unit && this.planner ? await this.planner.prepare(unit, {
         session, context, taskKind /* S10-C1 (BR-94) */, mode: request.mode, currentMessage: request.text, currentTaskId: null,
         previousAttempt: previousTask ? await tx.latestAttemptOfTask(previousTask.task_id) : null,
-        attachments: request.attachments, // S11-E1 (C1 leftover): the send's attachments reach the v1 context item path
+        attachments, // S11-E1 (C1 leftover): the send's attachments reach the v1 context item path; A3-W2C: version alphas settled
       }) : null;
       const opened = await openAgentTurn(tx, {
         sessionId,
@@ -720,6 +726,23 @@ export class AiNativeMessageService {
         taskId: outcome.result.task.task_id }).catch(() => undefined);
     }
     return outcome.result as AiNativeInteractionCancelResult;
+  }
+
+  /**
+   * A3-W2C (B3): a send's attachments with a version's alpha named, settled against the session's held pins and the registry
+   * (`settleVersionPins`). An unconfirmed pair is the neutral 404 of an unreadable attachment; with no judge bound it is the strict 400.
+   */
+  private async claimedAttachments(actorUserId: string, workspaceId: string, sessionId: string, revision: number, tx: AiNativeTx,
+    attachments: readonly AiNativeContextRef[]): Promise<AiNativeContextRef[]> {
+    const held = (await tx.getContext(sessionId, revision))?.pinned_refs ?? [];
+    try {
+      return await settleVersionPins(this.refAccess, { actorUserId, workspaceId, requested: attachments, held, invalidCode: "AI_NATIVE_MESSAGE_INVALID" });
+    } catch (error) {
+      if (error instanceof AiNativeError && error.code === "AI_NATIVE_NOT_READABLE") {
+        throw new AiNativeError("AI_NATIVE_NOT_READABLE", "An attachment on this message cannot be read here; remove it and send again.", 404);
+      }
+      throw error;
+    }
   }
 
   private async supersedeWaitingTask(tx: AiNativeTx, task: TaskRow, now: number): Promise<EventDraft[]> {

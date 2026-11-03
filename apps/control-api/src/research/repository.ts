@@ -7,6 +7,9 @@ import type { Pool, PoolClient } from "pg";
 
 import { newUlid } from "../id";
 import { CONTROL_API_POOL } from "../tokens";
+// W2A U-R4 (A3 §6.2, §11.2): the one compute occupancy authority (HEAVY jobs + AI Native analyses, places, fair order).
+import { COMPUTE_OCCUPANCY_COUNTS_SQL, countsOf, heavyRefusal, occupancyBody, RESEARCH_COMPUTE_OCCUPANCY_POLICY_V1,
+  type ComputeOccupancyRow, type ResearchComputeOccupancy } from "./compute-occupancy";
 import { DELTA_WFO_V2_PROFILE_ID, DELTA_WFO_V2_PROFILE_DIGEST } from "./delta-wfo-v2.profile";
 import { DELTA_CAUSAL_INNER_PROFILE_ID, DELTA_CAUSAL_INNER_PROFILE_DIGEST } from "./delta-causal-inner.profile";
 import { DELTA_PER_FOLD_DECAY_PROFILE_ID, DELTA_PER_FOLD_DECAY_PROFILE_DIGEST,
@@ -3093,6 +3096,15 @@ export class ResearchMetadataRepository {
           LIMIT 1`,
         [scope.workspaceId, input.jobId ?? null],
       );
+      // W2A U-R4: a HEAVY candidate also needs a unit of the workspace total (AI Native analyses count) and no live
+      // place ranked before it; a requested HEAVY job that capacity refuses keeps (or renews) its bounded place.
+      // (The lock above is `researchSchedulerLockKey`, the one the analysis governor takes too.)
+      const first = candidate.rows[0];
+      const refusal = first?.queue_class === "HEAVY" ? await this.heavyOccupancyRefusal(client, scope, first.job_id) : null;
+      if (refusal || !first) {
+        if (input.jobId != null) await this.holdCapacityPlace(client, scope, input.jobId, refusal);
+        if (refusal) return null;
+      }
       const job = candidate.rows[0];
       if (!job) return null;
       const state = await client.query<{ attempt_id: string; attempt_state: string; run_state: string }>(
@@ -3139,6 +3151,12 @@ export class ResearchMetadataRepository {
           WHERE workspace_id = $1 AND job_id = $2`,
         [scope.workspaceId, job.job_id, workerAttemptId, leaseEpoch],
       );
+      // W2A U-R4: a claimed job's place is over (it no longer waits).
+      await client.query(
+        `UPDATE ai_native.compute_places SET place_until = clock_timestamp()
+          WHERE workspace_id = $1 AND job_id = $2 AND place_until > clock_timestamp()`,
+        [scope.workspaceId, job.job_id],
+      );
       await client.query(
         `UPDATE research.attempts SET state = 'CLAIMED', updated_at = now()
           WHERE workspace_id = $1 AND attempt_id = $2`,
@@ -3183,6 +3201,65 @@ export class ResearchMetadataRepository {
         ordinal,
         cancellationVersion: asNumber(job.cancel_version),
       };
+    });
+  }
+
+  /**
+   * W2A U-R4 (A3 §6.2, §11.2): why the HEAVY job `jobId` may not take a unit now (`compute-occupancy.ts`), read inside
+   * the claim's transaction after the workspace scheduler lock and the expired-lease recovery, so the counts are the
+   * ones every other claim and every analysis acquisition of this workspace decide on.
+   */
+  private async heavyOccupancyRefusal(client: ScopedClient, scope: ResearchScope, jobId: string) {
+    const row = (await client.query<ComputeOccupancyRow>(COMPUTE_OCCUPANCY_COUNTS_SQL, [scope.workspaceId, Date.now(), jobId, null])).rows[0];
+    if (!row) throw new Error("Research occupancy returned no row.");
+    return heavyRefusal(countsOf(row));
+  }
+
+  /**
+   * W2A U-R4: the bounded place of a requested HEAVY job the claim refused (still QUEUED, or RETRY_WAIT and due), in
+   * `ai_native.compute_places` (migration 201): now + `placeSeconds`, renewed by each same-intent retry, recorded on the
+   * immutable job ledger. Nothing of the job itself moves. A job of another class, one not waiting, or one past its
+   * retry time gets none.
+   */
+  private async holdCapacityPlace(client: ScopedClient, scope: ResearchScope, jobId: string,
+    refusal: ReturnType<typeof heavyRefusal>): Promise<void> {
+    const waiting = await client.query(
+      `SELECT 1 FROM research.jobs
+        WHERE workspace_id = $1 AND job_id = $2 AND queue_class = 'HEAVY' AND work_digest IS NOT NULL
+          AND (state = 'QUEUED' OR (state = 'RETRY_WAIT' AND retry_not_before <= now()))`,
+      [scope.workspaceId, jobId],
+    );
+    if (waiting.rowCount !== 1) return;
+    const reason = refusal ?? "HEAVY_SLOT_HELD";
+    const placed = await client.query<{ place_until: Date }>(
+      `INSERT INTO ai_native.compute_places (workspace_id, job_id, place_until, refusal)
+       VALUES ($1, $2, clock_timestamp() + $3 * interval '1 second', $4)
+       ON CONFLICT (workspace_id, job_id)
+       DO UPDATE SET place_until = EXCLUDED.place_until, refusal = EXCLUDED.refusal,
+                     renewals = ai_native.compute_places.renewals + 1
+       RETURNING place_until`,
+      [scope.workspaceId, jobId, RESEARCH_COMPUTE_OCCUPANCY_POLICY_V1.placeSeconds, reason],
+    );
+    await this.recordJobEvent(client, scope, jobId, null, "JOB_CAPACITY_PLACE", {
+      refusal: reason,
+      place_until_utc_ms: placed.rows[0]!.place_until.getTime(),
+    });
+  }
+
+  /**
+   * W2A U-R4 (A3 §6.2, §11.2): the scope-only occupancy of the workspace's compute (no PortalUser; the scoped read
+   * re-checks the actor's membership, a non-member is 403): units used of the total, HEAVY jobs and AI Native analyses
+   * holding a live lease, stale rows (expired leases, never counted), live places, the places ranked before a new
+   * HEAVY job of this actor, the units this actor holds, and whether that new job could be claimed now. Counts only;
+   * nothing is written or recovered here (the next claim recovers expired leases).
+   */
+  async computeOccupancy(scope: ResearchScope): Promise<ResearchComputeOccupancy> {
+    this.assertScope(scope);
+    return this.withScopedRead(scope, async (client) => {
+      const observedAt = Date.now();
+      const row = (await client.query<ComputeOccupancyRow>(COMPUTE_OCCUPANCY_COUNTS_SQL, [scope.workspaceId, observedAt, null, scope.actorUserId])).rows[0];
+      if (!row) throw new Error("Research occupancy returned no row.");
+      return occupancyBody(scope.workspaceId, observedAt, row);
     });
   }
 

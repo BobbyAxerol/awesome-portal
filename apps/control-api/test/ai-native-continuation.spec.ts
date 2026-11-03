@@ -131,4 +131,36 @@ describe("S10-C1 · two-cursor continuation (BR-26)", () => {
     expect(decoded.next).toEqual(state.next);
     expect(decoded.sections).toEqual(["notes"]);
   });
+
+  it("A3 (closing): a report whose read block outgrows its reserve is fitted again, never cut into invalid JSON", () => {
+    /* Shaped like the cell's stored report (closing 2026-11-03): nested sections leave so many long names behind that the
+       `read` block (a ~2 000-character continuation plus 24 names) outgrows its 2 600-character reserve. */
+    const filler = (seed: number, length = 6) => Array.from({ length }, (_, index) => ({ k: `${seed}-${index}`, v: randomBytes(18).toString("hex") }));
+    const window = (seed: number) => ({ state: "AVAILABLE", reason_code: null, basis: filler(seed, 14), scope: filler(seed + 1, 14), facts: filler(seed + 2, 14),
+      return_basis: filler(seed + 3, 14), benchmark: filler(seed + 4, 14), curves: filler(seed + 5, 14), return_distribution: filler(seed + 6, 14) });
+    const frozen_core = Object.fromEntries(["identity", "metrics", "headline", "headline_footnote", "equity", "equity_is", "folds", "stages", "artifacts", "warnings",
+      "promotion", "provenance", "source_absences", "final_audit"].map((name, index) => [name, filler(index * 10)]));
+    const enriched_analysis = { schema_version: "x", service: filler(200), basis: filler(210), lane: filler(220), run_id: RUN, input_digest: filler(230), source_tables: filler(240),
+      scope: filler(250), windows: filler(260), by_window: { is: window(300), oos: window(320) }, facts: { metrics: filler(400), behaviour: filler(410) }, curves: filler(420),
+      monthly_returns: filler(430), return_distribution: filler(440), drawdown_episodes: filler(450), library_summary: filler(460), rolling: filler(470) };
+    const body = { schema_version: "report.v1", run_id: RUN, availability: { state: "STORED" }, frozen_core, approval_annotation: filler(500), exports: filler(510),
+      enriched_analysis_availability: filler(520), enriched_analysis, final_audit_applicable: filler(530), source_revision_scope: filler(540), presentation_revision: filler(550) };
+    const output = writeBoundedRead({
+      tool: "research.read_report", ref: RUN, view: "REPORT", state: null,
+      read: {
+        receipt: makeReadReceipt({ operation_id: "researchReportDetailGetV1", group: "reports_artifacts_metadata", source_kind: "REAL", ref: { run_id: RUN },
+          read_at_utc_ms: 1_790_000_000_000, complete: true, row_count: 0 }),
+        data: { body },
+      },
+      headKeys: ["schema_version", "run_id", "availability"],
+      priority: ["frozen_core", "approval_annotation", "linked_final_audit", "exports", "enriched_analysis_availability", "enriched_analysis"],
+      rowLimit: 25, what: `report of ${RUN}`,
+    });
+    expect(output.content.length).toBeLessThanOrEqual(8_192);
+    const handed = JSON.parse(output.content) as { read: { continuation: string | null; sections_remaining?: string[] } };
+    expect(handed.read.continuation).not.toBeNull();
+    expect((output.card as { continuation: string | null }).continuation).toBe(handed.read.continuation);
+    expect(handed.read.sections_remaining).toHaveLength(24); // the block lists 24 names; the continuation carries them all
+    expect(decodeContinuation(handed.read.continuation!, { tool: "research.read_report", ref: RUN, view: "REPORT" }).sections!.length).toBeGreaterThan(24);
+  });
 });

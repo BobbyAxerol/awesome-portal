@@ -76,10 +76,13 @@ export function refKey(ref: AiNativeContextRef): string {
   return `${ref.ref_kind}\u0000${ref.ref}`;
 }
 
-/** Order-insensitive, duplicate-free pin list (stable order for digests). */
+/** Order-insensitive, duplicate-free pin list (stable order for digests). A3-W2C (B3): a version pin keeps its confirmed alpha. */
 export function normalizePins(refs: readonly AiNativeContextRef[]): AiNativeContextRef[] {
   const unique = new Map<string, AiNativeContextRef>();
-  for (const ref of refs) unique.set(refKey(ref), { ref_kind: ref.ref_kind, ref: ref.ref });
+  for (const ref of refs) {
+    unique.set(refKey(ref), ref.ref_kind === "ALPHA_VERSION" && ref.alpha_id !== undefined
+      ? { ref_kind: ref.ref_kind, ref: ref.ref, alpha_id: ref.alpha_id } : { ref_kind: ref.ref_kind, ref: ref.ref });
+  }
   return [...unique.entries()].sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0)).map(([, ref]) => ref);
 }
 

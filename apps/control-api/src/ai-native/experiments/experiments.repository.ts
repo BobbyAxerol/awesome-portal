@@ -54,6 +54,7 @@ import {
   type ReuseVerificationRow,
   type RunCancelRow,
   type RunOriginRow, // A3-G (B1)
+  type FullVerificationRow, // A3 W2D
   type PreflightRefusalRow, // A3-D F41
 } from "./experiments.store";
 // S11-E1 (C3 leftover): the db_write_rate counter.
@@ -95,6 +96,8 @@ const T = {
   selections: "ai_native.view_selections",
   // S11-B5 (migration 162).
   continuations: "ai_native.batch_continuations",
+  // A3 W2D (migration 204).
+  fullVerifications: "ai_native.experiment_full_verifications",
 } as const;
 
 function pgCode(error: unknown): string {
@@ -198,6 +201,26 @@ function verificationFromDb(row: Record<string, unknown>): ReuseVerificationRow 
     checked_on: row.checked_on === "APPROVE" ? "APPROVE" : "COMPILE",
     actor_user_id: String(row.actor_user_id),
     checked_at_utc_ms: Number(row.checked_at_utc_ms),
+  };
+}
+
+/** A3 W2D (migration 204). */
+function fullVerificationFromDb(row: Record<string, unknown>): FullVerificationRow {
+  return {
+    verification_id: String(row.verification_id),
+    workspace_id: String(row.workspace_id),
+    experiment_id: String(row.experiment_id),
+    plan_revision_id: String(row.plan_revision_id),
+    node_id: String(row.node_id),
+    command_id: String(row.command_id),
+    parent_run_id: String(row.parent_run_id),
+    run_id: String(row.run_id),
+    relation: "CLONE_OF",
+    alpha_version_id: String(row.alpha_version_id),
+    lane: row.lane === "CURRENT_SOURCE" ? "CURRENT_SOURCE" : "HISTORICAL",
+    protocol: json<FullVerificationRow["protocol"]>(row.protocol),
+    actor_user_id: String(row.actor_user_id),
+    recorded_at_utc_ms: Number(row.recorded_at_utc_ms),
   };
 }
 
@@ -914,6 +937,24 @@ export class AiNativeExperimentsRepository implements AiNativeExperimentsStore {
           [workspaceId, [...runIds]])).map((row): RunOriginRow => ({ run_id: String(row.run_id), command_id: String(row.command_id),
           experiment_id: String(row.experiment_id), session_id: row.session_id == null ? null : String(row.session_id),
           session_owner_user_id: row.session_owner_user_id == null ? null : String(row.session_owner_user_id) })),
+      // A3 W2D (migration 204): append-only; `UNIQUE(experiment_id, run_id)` makes a concurrent second record a 23505.
+      insertFullVerification: async (row) => {
+        await client.query(
+          `INSERT INTO ${T.fullVerifications} (verification_id, workspace_id, experiment_id, plan_revision_id, node_id, command_id, parent_run_id, run_id,
+             relation, alpha_version_id, lane, protocol, actor_user_id, recorded_at_utc_ms)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13, $14)`,
+          [row.verification_id, row.workspace_id, row.experiment_id, row.plan_revision_id, row.node_id, row.command_id, row.parent_run_id, row.run_id,
+            row.relation, row.alpha_version_id, row.lane, JSON.stringify(row.protocol), row.actor_user_id, row.recorded_at_utc_ms],
+        );
+      },
+      fullVerificationsOfExperiments: async (experimentIds, limit) => {
+        if (experimentIds.length === 0) return [];
+        return (await many(
+          `SELECT * FROM (SELECT v.*, row_number() OVER (PARTITION BY v.experiment_id ORDER BY v.recorded_at_utc_ms DESC, v.verification_id DESC) AS rank
+             FROM ${T.fullVerifications} v WHERE v.experiment_id = ANY($1::text[])) ranked
+            WHERE ranked.rank <= $2 ORDER BY ranked.experiment_id, ranked.rank`,
+          [[...experimentIds], limit])).map(fullVerificationFromDb);
+      },
     };
   }
 }

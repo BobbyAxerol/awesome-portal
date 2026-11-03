@@ -38,6 +38,7 @@ import { type InstructionPackFacts, withInstructionPack } from "./context/manife
 import { selectPacks } from "./context/packs/select";
 import { AI_NATIVE_EVIDENCE_READER, type AiNativeEvidenceReader } from "./context/evidence-reader";
 import { AdmitAllRefAccess, AI_NATIVE_REF_ACCESS, type AiNativeRefAccess } from "./context/ref-access";
+import { settleVersionPins } from "./context/version-pins"; // A3-W2C (B3)
 import { AiNativeEventsFanout } from "./events.fanout";
 import { newAiNativeId } from "./ids";
 import { buildSnapshot, toPublicEvent, toPublicSession, toPublicSessionListItem } from "./projection";
@@ -186,7 +187,9 @@ export class AiNativeSessionService {
         return { ...(prior as AiNativeSessionCreateResult), replayed: true };
       }
       const now = this.clock.now();
-      const pinned = normalizePins(request.initial_context?.refs ?? []);
+      // A3-W2C (B3): a version pin carries the alpha the registry confirms; an unconfirmed claimed pair writes nothing.
+      const pinned = normalizePins(await settleVersionPins(this.access, { actorUserId: actor.actorUserId, workspaceId,
+        requested: request.initial_context?.refs ?? [], held: [], invalidCode: "AI_NATIVE_CONTEXT_INVALID" }));
       const denied = await this.access.deniedRefs({ actorUserId: actor.actorUserId, workspaceId, refs: pinned });
       const session: SessionRow = {
         session_id: newAiNativeId("ses"),
@@ -370,6 +373,15 @@ export class AiNativeSessionService {
       body.selected = { ...body.selected, run_ref: evidenceScope.run_id, lane: evidenceScope.lane, revision: evidenceScope.revision };
       body.axes = { ...body.axes, evidence: evidenceScope.state, ...(evidenceScope.detail ? { evidence_detail: evidenceScope.detail } : {}) };
     }
+    // A3 W2D (A3 §7.6): readout on — the experiment's full verification reads its evidence the same way, from persisted cards of its run and recorded lane.
+    const verification = memory ? body.axes.experiment?.full_verification : undefined;
+    if (verification && body.axes.experiment) {
+      const read = await this.store.withActor({ actorUserId: actor.actorUserId }, "read", (tx) => recentSessionEvents(tx, sessionId)).catch(() => null);
+      if (read) {
+        const scope = evidenceScopeOf(read.events, verification.run_id, verification.lane);
+        body.axes = { ...body.axes, experiment: { ...body.axes.experiment, full_verification: { ...verification, evidence: scope.state, evidence_revision: scope.revision } } };
+      }
+    }
     // S8-B1 (DX-241): persisted rows and the capability memo only (no bridge call); it never fails the snapshot.
     const provider = this.providerAxis ? await this.providerAxis.read(actor.actorUserId, body.workspace_id, sessionId, body.context.revision) : null;
     if (provider) {
@@ -430,7 +442,10 @@ export class AiNativeSessionService {
       if (!current) throw AiNativeError.unavailable("The session context is not readable right now.");
       const laneEdit = request.lane !== undefined ? lanePinEdit(current.pinned_refs, request.lane) : { pin: [], unpin: [] }; // S11-C4 (BR-34)
       const removed = new Set([...(request.unpin ?? []), ...laneEdit.unpin].map(refKey));
-      const pinned = normalizePins([...current.pinned_refs.filter((ref) => !removed.has(refKey(ref))), ...(request.pin ?? []), ...laneEdit.pin]);
+      // A3-W2C (B3): requested version pins with their confirmed alpha (a held one keeps its own); an unconfirmed claimed pair writes nothing.
+      const requested = await settleVersionPins(this.access, { actorUserId: actor.actorUserId, workspaceId: session.workspace_id,
+        requested: request.pin ?? [], held: current.pinned_refs, invalidCode: "AI_NATIVE_CONTEXT_INVALID" });
+      const pinned = normalizePins([...current.pinned_refs.filter((ref) => !removed.has(refKey(ref))), ...requested, ...laneEdit.pin]);
       if (pinned.length > 32) throw new AiNativeError("AI_NATIVE_CONTEXT_INVALID", "A session can pin at most 32 refs.", 400);
       const mode = request.mode ?? current.mode;
       const denied = await this.access.deniedRefs({ actorUserId: actor.actorUserId, workspaceId: session.workspace_id, refs: pinned });

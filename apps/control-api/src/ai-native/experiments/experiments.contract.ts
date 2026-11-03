@@ -48,6 +48,8 @@ import {
   AiNativeExperimentControlIdSchema,
   AiNativeExperimentIdSchema,
   AiNativeExperimentRuntimeSchema,
+  AiNativeFullVerificationIdSchema, // A3 W2D
+  AiNativeFullVerificationProtocolSchema, // A3 W2D
   AiNativeIdempotencyKeySchema,
   AiNativeNodeStateSchema,
   AiNativePacingReceiptIdSchema,
@@ -56,6 +58,7 @@ import {
   AiNativePlanNodeIdSchema,
   AiNativePlanRevisionIdSchema,
   AiNativeQuantbtRunIdSchema,
+  AiNativeReadLaneSchema, // A3 W2D
   AiNativeReasonCodeSchema,
   AiNativeReconcileIdSchema,
   AiNativeReuseVerificationIdSchema,
@@ -916,6 +919,8 @@ export const AiNativeExperimentDetailSchema = z.object({
   cancels: z.array(AiNativeRunCancelSummarySchema).max(AI_NATIVE_EXPERIMENT_LIMITS.revisionHeadersMax).optional(),
   /* S11-B5 (BR-76): the batch continuation of the head (batch flag on and a batch head only). */
   continuation: AiNativeBatchContinuationSchema.optional(),
+  /* A3 W2D (A3 §7.1, §7.6): the full verifications recorded on this experiment, newest first; absent while there is none. */
+  full_verifications: z.array(z.lazy(() => AiNativeFullVerificationSchema)).max(AI_NATIVE_EXPERIMENT_LIMITS.revisionHeadersMax).optional(),
 }).strict();
 
 /** DX-142: compile a new revision over the expected head (CAS; `null` = no plan yet). */
@@ -1095,6 +1100,51 @@ export const AiNativeBatchContinuationReceiptSchema = z.object({
 export const AiNativeExperimentContinuationV1RequestSchema = AiNativeBatchContinuationRequestSchema;
 export const AiNativeExperimentContinuationV1ResponseSchema = AiNativeBatchContinuationReceiptSchema;
 // end S11-B5
+
+// ------------------------------------------------------------------ A3 W2D full verification (A3 §7.1, §7.2, §7.6)
+
+/*
+ * The run a person created from `Send to full verification` (05 → New Run → Research), recorded on the experiment
+ * whose probe it verifies. The server records it only after reading, as the actor, (1) that `parent_run_id` is a run
+ * a command of this experiment linked, (2) the run's requested spec (it exists, the actor reads it, it binds the
+ * same AlphaVersion as the probe run, its protocol / mode / schedule / profile verbatim) and (3) the Research
+ * attempt lineage (the run's attempt is a CLONE_OF child of the probe run's attempt). Append-only, one row per
+ * (experiment, run); a repeat answers the row already recorded. It never creates, starts or changes a run.
+ */
+export const AiNativeFullVerificationSchema = z.object({
+  verification_id: AiNativeFullVerificationIdSchema,
+  experiment_id: AiNativeExperimentIdSchema,
+  plan_revision_id: AiNativePlanRevisionIdSchema,
+  node_id: AiNativePlanNodeIdSchema,
+  command_id: AiNativeCommandIdSchema,
+  parent_run_id: AiNativeQuantbtRunIdSchema,
+  run_id: AiNativeQuantbtRunIdSchema,
+  relation: z.literal("CLONE_OF"),
+  alpha_version_id: z.string().min(1).max(192),
+  lane: AiNativeReadLaneSchema,
+  protocol: AiNativeFullVerificationProtocolSchema,
+  recorded_by_actor_user_id: z.string().min(1).max(256),
+  recorded_at_utc_ms: UtcMsSchema,
+}).strict();
+
+/** Route `POST experiments/{experimentId}/full-verifications`: the run, the probe run it was copied from and the lane it is read in. */
+export const AiNativeFullVerificationRecordRequestSchema = z.object({
+  run_id: AiNativeQuantbtRunIdSchema,
+  parent_run_id: AiNativeQuantbtRunIdSchema,
+  lane: AiNativeReadLaneSchema,
+  idempotency_key: AiNativeIdempotencyKeySchema,
+}).strict();
+export const AiNativeFullVerificationReceiptSchema = z.object({
+  schema_version: z.literal("ai_native.full_verification_record.v1"),
+  verification: AiNativeFullVerificationSchema,
+  replayed: z.boolean(),
+}).strict();
+export const AiNativeExperimentFullVerificationRecordV1RequestSchema = AiNativeFullVerificationRecordRequestSchema;
+export const AiNativeExperimentFullVerificationRecordV1ResponseSchema = AiNativeFullVerificationReceiptSchema;
+export type AiNativeFullVerification = z.infer<typeof AiNativeFullVerificationSchema>;
+export type AiNativeFullVerificationRecordRequest = z.infer<typeof AiNativeFullVerificationRecordRequestSchema>;
+export type AiNativeFullVerificationReceipt = z.infer<typeof AiNativeFullVerificationReceiptSchema>;
+// end A3 W2D
 
 // ------------------------------------------------------------------ types
 
