@@ -121,6 +121,28 @@ AI_NATIVE_EGRESS_POLICY='<policy JSON>' \
 node dist/ai-native/provider/conformance/smoke.cli.js
 ```
 
+The kit itself as data (A3 §14.3, A3-H): `--kit` prints `ai_native.provider_kit.v1` (entry point, contract version, schema
+versions, the example fixture files, the registration hunk as `provider.tokens.ts` has it, callbacks, the off / test / live /
+smoke switches, these commands with their expected totals, and the exit codes) and runs nothing. `--kit=receipts` also runs the
+test adapter lane and lists, per scenario, the host checks next to the adapter's own statements.
+
+```bash
+node dist/ai-native/provider/conformance/smoke.cli.js --kit            # the kit, nothing runs
+node dist/ai-native/provider/conformance/smoke.cli.js --kit=receipts   # + host checks and adapter statements per scenario
+node dist/ai-native/provider/conformance/smoke.cli.js --json | jq .totals
+```
+
+Stdout is the document alone in `--json` and `--kit` (A3 closing): Nest log lines go to stderr, and the lines the text mode
+prints before the table (an unloadable bridge module, unknown live-check names) are the `notes` array of the JSON document.
+
+Every check in the smoke JSON carries a `basis` (A3 §14.2, DX-A3H-4): `HOST` when the runner read the fact itself (the stored
+turns, events, checkpoints, gateway verdicts, command and receipt counts, context plan blocks, usage receipt revisions), or
+`ADAPTER_STATEMENT` when it is what the adapter says it saw. A scenario never passes on adapter statements alone where the host
+can see the fact: S03, S09, S12, S13, S14, S15 and O2 each pass with host checks beside them, and
+`test/ai-native-a3h-conformance.spec.ts` alters one stored fact per id after the run so the host check fails while every adapter
+statement still passes. What stays an adapter statement (the model's own receipt of a result, the resume count, the pulled
+bytes) is native transport: NOT_RUN on the bridge lane until Bobby's module runs it.
+
 The bridge module must export either `createSmokeBridge(): AgentBridgePort`, or `AI_NATIVE_PROVIDER_ADAPTERS` binding `AI_NATIVE_PROVIDER_ADAPTER` with a `useValue`, a `useFactory` without `inject`, or a `useClass` with a zero-argument constructor. Anything else is reported, never guessed. The loader is `loadSmokeBridge` (`smoke.cli.ts`); the benchmark provider lane uses the same loader.
 
 Live-capable, unscripted checks (S11-K3, CA-22). Switch them on by configuration only:

@@ -450,6 +450,40 @@ additive_wiring:
       category: OPTIONAL_DISABLED
       locator: "V11 §4.2 [SUY RA]"
 
+    # A3 wave 3 (Bobby 2026-11-03, DX-443, DX-465; manifest edit approved by Vuong in chat 2026-11-03, third batch): one entry per path, never a wildcard.
+    - path: "apps/portal/frontend/src/research/LineageRoute.tsx"
+      hunk_kind: A3_UR7
+      why: "QF-05-14 Lineage attempt entry into 05, packet W3A (AP-03, U-R7). Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the wave-3 manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: MODIFY
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-465"
+    - path: "apps/portal/frontend/src/research/lineageEntry.w3a.test.tsx"
+      hunk_kind: A3_UR7
+      why: "QF-05-14 Lineage attempt entry test, packet W3A (AP-03, U-R7). Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the wave-3 manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-465"
+    - path: "apps/portal/frontend/src/research/lineageDetail.test.tsx"
+      hunk_kind: A3_UR7
+      why: "QF-05-14 fetch stub answers the AI Native availability read, packet W3A (AP-03, U-R7). Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the wave-3 manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-465"
+    - path: "apps/portal/frontend/src/research/lineageDetail.w6b.test.tsx"
+      hunk_kind: A3_UR7
+      why: "QF-05-14 fetch stub answers the AI Native availability read, packet W3A (AP-03, U-R7). Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the wave-3 manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-465"
+
     # A3 wave 2 (Bobby 2026-11-03, DX-443, DX-457…462; manifest edit approved by Vuong in chat 2026-11-03, second batch): one entry per path, never a wildcard.
     - path: "apps/control-api/src/research/compute-occupancy.ts"
       hunk_kind: A3_UR4
