@@ -972,6 +972,14 @@ additive_wiring:
       expected_change: MODIFY
       category: OWNER_REVIEW_AT_MERGE
       locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/control-api/test/research-preview-upgrade.spec.ts"
+      hunk_kind: A3_B2
+      why: "B2, lead: the migration chain now appends Journey revision 6 (1723680000198). Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: MODIFY
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-456"
 read_only:
   - pattern: "apps/control-api/src/research/**"
     owner: Q

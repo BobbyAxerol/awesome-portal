@@ -886,6 +886,15 @@
       "approved_by": "BOBBY",
       "approved_at": "2026-11-03",
       "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): B2: the served Journey is revision 6 with its digest. Vuong approved this edit in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/control-api/test/research-preview-upgrade.spec.ts",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_B2",
+      "max_deleted_lines": 1,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): B2, the expected Journey revisions gain 6. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
     }
   ]
 }

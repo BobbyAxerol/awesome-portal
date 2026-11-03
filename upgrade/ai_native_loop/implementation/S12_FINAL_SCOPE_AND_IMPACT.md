@@ -92,9 +92,10 @@ entry per path with its A3 code; nothing is added as a wildcard (A3 §3.3, §17.
 | `services/portal-execution-edge-rs/contracts/n29-product-acceptance-v1/product-acceptance.v1.json`, `MANIFEST.sha256` (lead) | DX-417, AP-01 | as above | accepted `registry_revision` 8 and the two registry evidence digests, written by the script's own `--refresh-evidence --write` | n29 pack v1 | as above | as above |
 | `scripts/research-loop-v11/p09-foundation.spec.ts`, `scripts/research-p23/w1-w2-read-receipt.mjs` (lead) | B2 | as above | the served Journey is revision 6 (`291b1e13…`); revision 5 stays immutable | journey v1 | p09 spec on the DB lane | pin 5 |
 
+| `apps/control-api/test/research-preview-upgrade.spec.ts` (+1/−1, lead) | B2 | A3 §3.2, DX-443 | the upgrade chain expects Journey revisions 1–6 | journey v1 | the spec on the DB lane | expect 1–5 |
 Scope manifest: every path above has one `additive_wiring` entry with its A3 code (approver BOBBY, approval
 `BOBBY-2026-11-03-A3`, the measured deletion count as cap); Vuong approved the manifest edit in chat on 2026-11-03 after the
-classifier stopped the lead's first attempt. No wildcard. Guard with `--patch`: 1 628 rows, 15 FAIL (the 14 of DX-446 and the one below). `1723680000198` also breaks `migration_rules` (an append-only INSERT into
+classifier stopped the lead's first attempt. No wildcard. Guard with `--patch` on the pushed head: 1 638 rows, 15 FAIL (the 14 of DX-446 and the one below). `1723680000198` also breaks `migration_rules` (an append-only INSERT into
 `research.journey_descriptor_registry`); it stays a named exception for Bobby, like Bobby's own v5 migration `1723680000092`.
 
 ## 3. Not changed, and why
