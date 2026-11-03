@@ -209,9 +209,21 @@ test("QE-P20B-unknown-lookup: under the labelled fault a node ends OUTCOME_UNKNO
     const deadline = Date.now() + 120_000;
     while (command.state === "OUTCOME_UNKNOWN" && Date.now() < deadline) {
       const button = dockReconcile(page);
-      await expect(button).toBeEnabled({ timeout: 60_000 });
-      const answer = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname.endsWith(`/commands/${commandId}/reconcile`));
-      await button.click();
+      /* Q-08 (VerifyProbe): after Resume 04 reconciles by itself up to three times (2 s, 5 s, 15 s); when that settles the command first the
+         dock withdraws Reconcile (closing 3: ADMITTED "after reconcile" while this loop waited for the button). Re-read instead of waiting. */
+      if (!(await button.isEnabled({ timeout: 5_000 }).catch(() => false))) {
+        await page.waitForTimeout(2_000);
+        command = await getJson<Command>(context, `${API}/commands/${commandId}`);
+        continue;
+      }
+      const answer = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname.endsWith(`/commands/${commandId}/reconcile`), { timeout: 60_000 }).catch(() => null);
+      /* Q-08 again: the dock may withdraw the button between the probe and the click; a click that finds nothing re-reads the command. */
+      const clicked = await button.click({ timeout: 5_000 }).then(() => true, () => false);
+      if (!clicked) {
+        await page.waitForTimeout(2_000);
+        command = await getJson<Command>(context, `${API}/commands/${commandId}`);
+        continue;
+      }
       await answer;
       await page.waitForTimeout(3_000);
       command = await getJson<Command>(context, `${API}/commands/${commandId}`);

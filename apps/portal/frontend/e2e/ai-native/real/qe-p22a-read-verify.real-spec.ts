@@ -88,15 +88,19 @@ test("QE-P22A-read-verify: 05 Send to full verification opens New Run bound to t
   /* A3-F (DX-452, DX-A3F-1): the copy of the run 05 reads opens on the Optimization step; the alpha / version binding is on the Context step. */
   expect([query.get("from"), query.get("step")]).toEqual([runId, "optimization"]);
   await expect(page.locator("[data-screen='new-run']")).toBeVisible({ timeout: 60_000 });
-  const bindingOnContext = async () => {
-    await expect(page.locator("[data-step-pill='optimization']")).toHaveAttribute("aria-selected", "true", { timeout: 60_000 });
-    await page.locator("[data-step-pill='context']").click();
+  const selected = async () => page.locator("[data-step-pill][aria-selected='true']").evaluateAll((nodes) => nodes.map((n) => n.getAttribute("data-step-pill")));
+  /* Closing 3: the link opens New Run on Optimization (A3-F); the person's click on Context writes the step to the address (HiFi 02-18, `context`
+     leaves the address clean), so a reload opens on Context and keeps the binding. The second pass asserts that, not the opening step again. */
+  const bindingOnContext = async (opening: boolean) => {
+    await expect.poll(selected, { timeout: 60_000, message: `New Run opened on ${JSON.stringify(await selected())}, address ${page.url()}` }).toEqual([opening ? "optimization" : "context"]);
+    if (opening) await page.locator("[data-step-pill='context']").click();
     await expect(page.getByLabel("Alpha", { exact: true })).toHaveValue(alphaId, { timeout: 60_000 });
     await expect(page.getByLabel("Alpha version", { exact: true })).toHaveValue(versionId, { timeout: 60_000 });
   };
-  await bindingOnContext();
+  await bindingOnContext(true);
   await page.reload();
-  await bindingOnContext();
+  await bindingOnContext(false);
+  assertions.push("New Run opened on the Optimization step (A3-F); the Context step shows the alpha and version bound; after a reload the address (now without `step`) opens Context with the same binding");
   expect(noRunSubmitted(network.entries).length, "no POST to a run route").toBe(postsBefore);
   const runsAfter = await runTotal();
   expect(runsAfter, "no run was made").toBe(runsBefore);

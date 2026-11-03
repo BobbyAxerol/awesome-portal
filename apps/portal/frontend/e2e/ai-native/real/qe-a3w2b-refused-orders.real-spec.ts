@@ -107,7 +107,9 @@ async function readOn05(page: Page, sessionId: string, runId: string) {
     await pin.click();
     expect((await pinned).status()).toBeLessThan(300);
   }
-  const card = page.locator("[data-memory-readout]").first();
+  /* Closing 3: 05 draws one readout card per pinned run (three on this cell: earlier specs left refused template runs too); the card of THIS run
+     is the one whose row titles end with its run id (`.first()` read another run's rows). */
+  const card = page.locator("[data-memory-readout]").filter({ has: page.locator(`[title$='${runId}']`) }).first();
   await expect(card).toBeVisible({ timeout: 60_000 });
   const text = async (key: string) => ((await card.locator(`[data-readout-row='${key}'] .v`).first().textContent({ timeout: 60_000 })) ?? "").replace(/\s+/g, " ").trim();
   await expect(card.locator("[data-readout-row='orders']")).not.toContainText("reading the Evidence Hub", { timeout: 60_000 });

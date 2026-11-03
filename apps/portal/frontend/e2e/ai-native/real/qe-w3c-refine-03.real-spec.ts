@@ -103,11 +103,13 @@ test("QE-W3C-parity-03: Test parity on 03 with MARKET pinned posts REFACTOR_PARI
     await button.click();
     const response = await written;
     expect(response.status(), await response.text()).toBeLessThan(300);
+    /* Closing 3: the editor's base moves to the saved revision when the draft re-read lands (the owed read of F76 may follow an in-flight one);
+       a second Save typed before that posts the old head and gets DRAFT_HEAD_CONFLICT (409, seq 2 current). `data-dirty` clears exactly when the
+       buffer equals the new base, so wait for it before the next edit, as a person sees the editor settle. */
+    await expect(page.locator("[data-source-editor][data-dirty]")).toHaveCount(0, { timeout: 60_000 });
     return (await response.json()).revision.revision_id as string;
   };
   const parent = await save(SOURCE);
-  const head = await save(`# QE-W3C ${NONCE}: a comment-only refactor\n${SOURCE}`);
-  expect((await getJson(context, `${API}/drafts/${draftId}`)).head).toMatchObject({ revision_id: head, parent_revision_id: parent });
   const binding = await resolveOn02(page, context, sessionId);
   const update = page.getByRole("group", { name: "Editor toolbar" }).getByRole("button", { name: "Update chart", exact: true });
   await expect(update).toBeEnabled({ timeout: 60_000 });
@@ -117,6 +119,12 @@ test("QE-W3C-parity-03: Test parity on 03 with MARKET pinned posts REFACTOR_PARI
   expect(targetResponse.status(), await targetResponse.text()).toBe(202);
   const target = await finished(context, ((await targetResponse.json()) as Preview).preview_id);
   expect(target.status, JSON.stringify(target.failure)).toBe("SUCCEEDED");
+  /* Closing 3 rerun: the comment-only head is saved AFTER the parent's target preview, as a person refactors after looking at the chart. On the
+     images of 1f39275e the server's one `preview.request` gate reads CHART_CURRENT when the chart shows the head's own target preview and 03 took
+     that closed gate as "parity not offered" (fixed in RefineCandidate with a unit test: the chart the gate names is parity's precondition); this
+     order exercises the stale-chart path and holds on both images. */
+  const head = await save(`# QE-W3C ${NONCE}: a comment-only refactor\n${SOURCE}`);
+  expect((await getJson(context, `${API}/drafts/${draftId}`)).head).toMatchObject({ revision_id: head, parent_revision_id: parent });
   assertions.push(`setup on 02 (the person's path): ${draftId} ${parent} → ${head} (comment only), DATASET ${DATASET} → MARKET ${binding}, Update chart → target preview ${target.preview_id} SUCCEEDED on ${head}`);
 
   /* QF-03-14 · Test parity. */

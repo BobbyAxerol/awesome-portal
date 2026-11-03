@@ -70,6 +70,21 @@ describe("A3 §9.4 · the burst spec's classes", () => {
     expect(reads.classify(true)).toEqual({ snapshot: { OK_200: 1, CACHE_304_VALID: 1, CACHE_304_INVALID: 2 } });
   });
 
+  it("compares entity tags weakly (RFC 9110 §8.8.3.2): a 304 whose ETag drops the W/ of the 200 it confirms is still a valid cache (closing 3, stability run 3)", () => {
+    const page = new FakePage();
+    const reads = log(page);
+    const first = page.send(snap(SID));
+    first.answer(200, 'W/"an-snap-7a69"');
+    first.finish();
+    const cached = page.send(snap(SID), 'W/"an-snap-7a69"');
+    cached.answer(304, '"an-snap-7a69"');
+    cached.fail("net::ERR_ABORTED");
+    const other = page.send(snap(SID), 'W/"an-snap-7a69"');
+    other.answer(304, '"an-snap-ffff"');
+    other.fail("net::ERR_ABORTED");
+    expect(reads.classify(true)).toEqual({ snapshot: { OK_200: 1, CACHE_304_VALID: 1, CACHE_304_INVALID: 1 } });
+  });
+
   it("keeps ERR_NETWORK_CHANGED, 503, a timeout, a navigation, a scope switch and the app's own cancel apart", () => {
     const page = new FakePage();
     const reads = log(page);

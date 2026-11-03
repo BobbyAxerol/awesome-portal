@@ -43,7 +43,8 @@ type Bar = { t_open_utc_ms: number; open: string; high: string; low: string; clo
 type Snapshot = { context: { revision: number; pinned_refs: Ref[] } };
 
 const headers = async (context: BrowserContext) => ({ Origin: ORIGIN, "x-portal-csrf": await csrf(context) });
-const key = (label: string) => `qe-w3a-${label}-${NONCE}`.slice(0, 64);
+/* Closing 3: both tests run setup(); the same key with another session_id is AI_NATIVE_IDEMPOTENCY_CONFLICT (409), so each setup salts its keys. */
+const key = (label: string, salt = "") => `qe-w3a-${label}${salt}-${NONCE}`.slice(0, 64);
 
 async function getJson<T = any>(context: BrowserContext, path: string): Promise<T> {
   const response = await context.request.get(path);
@@ -68,16 +69,20 @@ async function setup(page: Page, context: BrowserContext): Promise<{ sessionId: 
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await page.waitForURL(/\/write\/ses_[a-z2-7]{20}$/, { timeout: 60_000 });
   const sessionId = /\/write\/(ses_[a-z2-7]{20})$/.exec(page.url())![1]!;
-  const made = await postJson(context, `${API}/drafts`, { origin: { kind: "TEMPLATE", template_id: "sma-regime-example@1.0.0" }, session_id: sessionId, idempotency_key: key("draft") });
-  const saved = await postJson(context, `${API}/drafts/${made.draft_id}/revisions`, { expected_head_revision_id: made.head.revision_id, source_text: unitWeight(TEMPLATE), idempotency_key: key("save") });
-  const validation = await postJson(context, `${API}/authoring/validations`, { draft_id: made.draft_id, revision_id: saved.revision.revision_id, expected_source_digest: saved.revision.source_digest, session_id: sessionId, idempotency_key: key("check") });
+  /* Closing 3 rerun: the closing already registered these bytes (J03: same bytes → the same version, REGISTERED_BYTES); a comment line makes this run's bytes its own. */
+  const salt = `-${Date.now().toString(36)}`;
+  /* Closing 3 rerun: the same alpha id with other bytes is RESEARCH_IMMUTABLE_ALPHA_VERSION_CONFLICT (409); each setup registers its own alpha. */
+  const alphaId = `${ALPHA_ID}${salt}`;
+  const made = await postJson(context, `${API}/drafts`, { origin: { kind: "TEMPLATE", template_id: "sma-regime-example@1.0.0" }, session_id: sessionId, idempotency_key: key("draft", salt) });
+  const saved = await postJson(context, `${API}/drafts/${made.draft_id}/revisions`, { expected_head_revision_id: made.head.revision_id, source_text: `${unitWeight(TEMPLATE)}\n# qe-w3a ${salt}\n`, idempotency_key: key("save", salt) });
+  const validation = await postJson(context, `${API}/authoring/validations`, { draft_id: made.draft_id, revision_id: saved.revision.revision_id, expected_source_digest: saved.revision.source_digest, session_id: sessionId, idempotency_key: key("check", salt) });
   expect(validation.outcome).toBe("PASS");
-  const registration = await postJson(context, `${API}/authoring/registrations`, { validation_id: validation.validation_id, acknowledged_source_digest: validation.source_digest, alpha_id: ALPHA_ID, idempotency_key: key("reg") });
-  const source = { kind: "REGISTERED_ALPHA_VERSION", alpha_id: ALPHA_ID, alpha_version_id: registration.alpha_version_id as string, digest: validation.source_digest as string };
+  const registration = await postJson(context, `${API}/authoring/registrations`, { validation_id: validation.validation_id, acknowledged_source_digest: validation.source_digest, alpha_id: alphaId, idempotency_key: key("reg", salt) });
+  const source = { kind: "REGISTERED_ALPHA_VERSION", alpha_id: alphaId, alpha_version_id: registration.alpha_version_id as string, digest: validation.source_digest as string };
   const experiment = await postJson(context, `${API}/experiments`, { session_id: sessionId, question: `QE-W3A ${NONCE}`,
-    spec: { source, data: DATA, windows: WINDOWS, random_seed: 7, baseline_run_id: null, pins: { fast: "10", slow: "40", gate: "0.004" } }, idempotency_key: key("probe") });
+    spec: { source, data: DATA, windows: WINDOWS, random_seed: 7, baseline_run_id: null, pins: { fast: "10", slow: "40", gate: "0.004" } }, idempotency_key: key("probe", salt) });
   const resolved = await postJson(context, `${API}/market-context/resolve`, { source_kind: "DATASET", dataset_id: DATA.dataset_id, symbol: DATA.symbol, timeframe: DATA.timeframe,
-    range: { start_inclusive_utc_ms: START, end_exclusive_utc_ms: END }, idempotency_key: key("ctx") });
+    range: { start_inclusive_utc_ms: START, end_exclusive_utc_ms: END }, idempotency_key: key("ctx", salt) });
   const bindingRef = (resolved.binding_ref ?? resolved.binding?.binding_ref) as string;
   await pin(context, sessionId, [{ ref_kind: "EXPERIMENT", ref: experiment.experiment.experiment_id }, { ref_kind: "MARKET", ref: bindingRef }]);
   const page1 = await getJson(context, `${API}/market-context/${bindingRef}/bars?cursor=${encodeURIComponent(`t:${START}`)}&limit=2048`);
@@ -85,7 +90,7 @@ async function setup(page: Page, context: BrowserContext): Promise<{ sessionId: 
   expect(bars.length, "the DATASET context has readable bars").toBeGreaterThan(20);
   return {
     sessionId, bindingRef, bars,
-    assertions: [`setup (API, not under test): session ${sessionId}, ${ALPHA_ID} ${source.alpha_version_id} registered, experiment ${experiment.experiment.experiment_id}, DATASET context ${bindingRef} (${DATA.dataset_id} ${DATA.symbol} ${DATA.timeframe}, ${bars.length} bars on GET bars), EXPERIMENT and MARKET pinned`],
+    assertions: [`setup (API, not under test): session ${sessionId}, ${alphaId} ${source.alpha_version_id} registered, experiment ${experiment.experiment.experiment_id}, DATASET context ${bindingRef} (${DATA.dataset_id} ${DATA.symbol} ${DATA.timeframe}, ${bars.length} bars on GET bars), EXPERIMENT and MARKET pinned`],
   };
 }
 

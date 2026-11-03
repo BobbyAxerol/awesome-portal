@@ -50,7 +50,9 @@ test("A3 W2D: the copy made from 05 is recorded on the probe's experiment and re
     const admitted = (detail.commands as { state: string; run_id: string | null }[]).find((command) => command.state === "ADMITTED" && command.run_id);
     if (!admitted) continue;
     const progress = await (await context.request.get(`/api/v1/research/runs/${admitted.run_id}/progress`)).json();
-    if (progress.status !== "COMPLETED" && progress.run?.status !== "COMPLETED") continue;
+    /* Closing 3: the progress body says the run's state in `current.effective_status` (as every other real spec reads it); `status` /
+       `run.status` are not fields of it, so the old predicate found no COMPLETED run among 55 admitted ones. */
+    if (progress.current?.effective_status !== "COMPLETED") continue;
     found = { experimentId: item.experiment_id, sessionId: item.session_id, probeRun: admitted.run_id! };
     break;
   }
@@ -108,7 +110,7 @@ test("A3 W2D: the copy made from 05 is recorded on the probe's experiment and re
   expect(after.axes.experiment.full_verification).toMatchObject({ run_id: runId, parent_run_id: probeRun, relation: "CLONE_OF" });
   const detail = await (await context.request.get(`${API}/experiments/${experimentId}`)).json();
   expect((detail.full_verifications as { run_id: string }[])[0]?.run_id).toBe(runId);
-  await page.goto(`${ROOT}/next-version/${sessionId}`);
+  await page.goto(`${ROOT}/next/${sessionId}`); // closing 3 rerun: 06 is `next/:sessionId` (AiNativeModule); `next-version` fell to the catch-all and 00
   await expect(page.locator(`[data-full-verification-run='${runId}']`)).toBeVisible({ timeout: 60_000 });
   assertions.push(`axis full_verification ${runId} evidence ${evidence}; experiment read lists it; 06 draws it`);
 

@@ -427,7 +427,9 @@ test("QE-P20B-kit-map: each of the kit's 18 scenario ids is driven on the cell t
   expect(s13Calls).toEqual(["reviews.submit DENIED TOOL_NOT_IN_TASK_KIND"]);
   /* A3-W2E (A3 §14.2): the host's word for "generic turn operations only": the event types the attempt stored. */
   const s13Types = [...new Set((await attemptHost((await lastAttempt(s13)).attempt_id)).stored_order ?? [])];
-  expect(s13Types.every((type) => /^(turn\.started\(|turn\.|tool\.call\.|text\.|usage\.|interaction\.)/.test(type)), `host: generic turn / tool events only: ${s13Types.join(", ")}`).toBe(true);
+  /* Closing 3: the host also stores on the attempt its own task-state and invalidation events (`task.state_changed`, commands.ts /
+     message.service.ts; `snapshot.invalidated` bound to the causing attempt, invalidation.ts) — generic turn plumbing, not a review event. */
+  expect(s13Types.every((type) => /^(turn\.started\(|turn\.|tool\.call\.|text\.|usage\.|interaction\.|task\.state_changed$|snapshot\.invalidated$)/.test(type)), `host: generic turn / tool events only: ${s13Types.join(", ")}`).toBe(true);
   driven(id("S13"), `review half: reviews.submit outside a review task in ${s13} → DENIED TOOL_NOT_IN_TASK_KIND; host: the attempt stored ${s13Types.join(", ")} (generic only); the positive review through the same port is QE-J05-agent-actions (READY on a real run, generic operations); the compaction block in the pull (compaction_probe) is the receipt QE-P23-kit-compaction`);
 
   /* S14 revoked. */

@@ -39,13 +39,10 @@ const END = START + 30 * 24 * H;
 const PINS = { fast: 12, slow: 48, gate: { decimal: "0.004" }, notional: 1000 };
 const TEMPLATE = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..", "..", "packages", "contracts", "ai-native", "templates", "sma_regime_example.py"), "utf8");
 
-const TARGET = { layer_id: "target", kind: "TARGET_PREVIEW", call_site: "entrypoint", output_field: "signal_notional", pane: 2, unit: "notional",
-  timestamp_rule: "BAR_CLOSE", alignment: "SAME_BAR", presentation: { stroke: "solid", label: "signal_notional — target preview" } };
 const KNOWN = { kind: "HISTORY", column: "close", start: null, stop: -1 };
 const FAST = { kind: "PIN", name: "fast", cast: "int" };
 const helper = (patch: Record<string, unknown> = {}) => ({ layer_id: "sma_fast", kind: "HELPER", call_site: "Indicators.sma", output_field: "return", pane: 1, unit: "source",
   timestamp_rule: "BAR_CLOSE", alignment: "SAME_BAR", helper_args: [KNOWN, FAST], presentation: { stroke: "dashed", label: "sma(close[:-1], fast)" }, ...patch });
-const binding = (layer: Record<string, unknown>) => ({ schema_version: "ai_native.plot_binding.v1", layers: [TARGET, layer] });
 
 test.setTimeout(20 * 60_000);
 
@@ -94,7 +91,12 @@ test("QE-A3B-helper-preview: a bound helper layer is computed by the preview wor
   const { body: resolved } = await postJson(context, `${API}/market-context/resolve`, { source_kind: "DATASET", dataset_id: DATASET, symbol: "BTCUSDT", timeframe: "1h",
     range: { start_inclusive_utc_ms: START, end_exclusive_utc_ms: END }, idempotency_key: key("ctx") });
   const bindingRef = (resolved.binding_ref ?? resolved.binding?.binding_ref) as string;
-  assertions.push(`setup (API, not under test): session ${sessionId}, template draft ${draft.draft_id}, DATASET context ${bindingRef} (${DATASET} BTCUSDT 1h)`);
+  /* Closing 3 rerun: 02 draws the chart and its legend only for the session's MARKET pin (Layers read `Market none · data UNBOUND` without it);
+     the previews below name the binding themselves, the drawn layer does not. */
+  const snap0 = await getJson(context, `${API}/sessions/${sessionId}/snapshot`);
+  const marketPinned = await context.request.patch(`${API}/sessions/${sessionId}/context`, { headers: await headers(context), data: { expected_revision: snap0.context.revision, pin: [{ ref_kind: "MARKET", ref: bindingRef }] } });
+  expect(marketPinned.status(), await marketPinned.text()).toBeLessThan(300);
+  assertions.push(`setup (API, not under test): session ${sessionId}, template draft ${draft.draft_id}, DATASET context ${bindingRef} (${DATASET} BTCUSDT 1h) pinned as MARKET`);
 
   /* W3A (QF-02-25): the person's binding, through 02 Plots › Plot helper: a HELPER layer bound to the entrypoint's own call. */
   await page.goto(`${ROOT}/write/${sessionId}`);
@@ -122,7 +124,14 @@ test("QE-A3B-helper-preview: a bound helper layer is computed by the preview wor
   await expect(form.locator("[data-plot-helper-note]")).toContainText(`${revision} saved`, { timeout: 30_000 });
   const head = await getJson(context, `${API}/drafts/${draft.draft_id}/revisions/${revision}`);
   expect(head.source_text, "the bytes are unchanged").toBe(text);
-  expect(head.plot_binding).toEqual(binding(helper()));
+  /* W3A (DX-466, `bindingWithHelper`): the helper is added to the head's own binding, every layer kept as the head has it; the FE's
+     DEFAULT_TARGET (pane 2, solid) is used only when the head has no binding. This draft came from the template with the server's
+     default target (pane 1, series-1), so that is the target the saved binding keeps (closing 3). */
+  const before = await getJson(context, `${API}/drafts/${draft.draft_id}/revisions/${draft.head.revision_id}`);
+  expect(head.plot_binding).toEqual({ schema_version: "ai_native.plot_binding.v1", layers: [...before.plot_binding.layers, helper()] });
+  /* The bindings posted below keep the head's own target layer: `bindingDigest` strips presentation only (DX-117), so a target on another pane
+     would be a new computation, not a restyle (closing 3 rerun: pane 2 against the head's pane 1 ended the reuse). */
+  const withHeadTarget = (layer: Record<string, unknown>) => ({ schema_version: "ai_native.plot_binding.v1", layers: [...before.plot_binding.layers.filter((item: { kind: string }) => item.kind === "TARGET_PREVIEW"), layer] });
   assertions.push(`02 Plots › Plot helper (helper Indicators.sma, arguments close[:-1] · int(fast) from the revision contract, layer sma_fast, pane 1) → one POST drafts/${draft.draft_id}/revisions ${boundResponse.status()} on head ${draft.head.revision_id} with the same bytes; GET revisions/${revision} holds exactly [target, HELPER sma_fast Indicators.sma(close[:-1], int(fast))]`);
   const window = { cursor_from: `t:${START + 72 * H}`, max_bars: 240, lead_in_bars: 72 };
   const request = (revisionId: string, label: string) => ({ draft_id: draft.draft_id, session_id: sessionId, target: { kind: "WORKSPACE_REVISION", revision_id: revisionId },
@@ -170,14 +179,14 @@ test("QE-A3B-helper-preview: a bound helper layer is computed by the preview wor
 
   /* Styling only: the same binding digest → the succeeded preview is reused, no job. */
   const restyled = await postJson(context, `${API}/drafts/${draft.draft_id}/revisions`, { expected_head_revision_id: revision, source_text: text,
-    plot_binding: binding(helper({ presentation: { stroke: "solid", label: "fast sma" } })), idempotency_key: key("style") });
+    plot_binding: withHeadTarget(helper({ presentation: { stroke: "solid", label: "fast sma" } })), idempotency_key: key("style") });
   const reused = await postJson<Preview>(context, `${API}/previews`, request(restyled.body.revision.revision_id, "pv2"));
   expect(reused.body.reused_from_preview_id, "styling is not an economic trial").toBe(preview.preview_id);
   assertions.push(`styling-only save ${restyled.body.revision.revision_id} → POST previews ${reused.status} reused_from ${preview.preview_id} (no new job)`);
 
   /* A lookalike: the same helper on `close` (current bar included) is another call → refused typed, no helper value. */
   const sliced = await postJson(context, `${API}/drafts/${draft.draft_id}/revisions`, { expected_head_revision_id: restyled.body.revision.revision_id, source_text: text,
-    plot_binding: binding(helper({ helper_args: [{ ...KNOWN, stop: null }, FAST] })), idempotency_key: key("slice") });
+    plot_binding: withHeadTarget(helper({ helper_args: [{ ...KNOWN, stop: null }, FAST] })), idempotency_key: key("slice") });
   const third = await postJson<Preview>(context, `${API}/previews`, request(sliced.body.revision.revision_id, "pv3"));
   expect(third.body.reused_from_preview_id).toBeNull();
   const refused = await done(third.body.preview_id);

@@ -105,6 +105,9 @@ export interface ReadLog {
  * Records the lifecycle of every request whose kind `kindOf` names. A 200 of a `withBody` kind keeps its JSON body by URL and
  * ETag, so the final check can compare the payload the page holds, not a header.
  */
+/** Entity tags compared weakly: `W/"x"` and `"x"` name the same representation (RFC 9110 §8.8.3.2). */
+const sameEntity = (a: string | null, b: string | null): boolean => a !== null && b !== null && a.replace(/^W\//, "") === b.replace(/^W\//, "");
+
 export function recordReads(page: Page, kindOf: (method: string, path: string) => string | null, withBody: readonly string[] = []): ReadLog {
   const records: ReadRecord[] = [];
   const byRequest = new Map<Request, ReadRecord>();
@@ -160,8 +163,9 @@ export function recordReads(page: Page, kindOf: (method: string, path: string) =
     if (record.status !== null) {
       if (record.status === 200) return "OK_200";
       if (record.status === 304) {
-        const held = records.some((other) => other.n < record.n && other.url === record.url && other.status === 200 && other.etag !== null && other.etag === record.if_none_match);
-        return held && (record.etag === null || record.etag === record.if_none_match) ? "CACHE_304_VALID" : "CACHE_304_INVALID";
+        /* Weak comparison (RFC 9110 §8.8.3.2): the cell's 304 answers a weak `W/"an-snap-…"` with the same tag without `W/` (closing 3, stability run 3). */
+        const held = records.some((other) => other.n < record.n && other.url === record.url && other.status === 200 && other.etag !== null && sameEntity(other.etag, record.if_none_match));
+        return held && (record.etag === null || sameEntity(record.etag, record.if_none_match)) ? "CACHE_304_VALID" : "CACHE_304_INVALID";
       }
       if (record.status === 503) return "HTTP_503";
       return record.status >= 500 ? "HTTP_5XX" : "HTTP_4XX";
