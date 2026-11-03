@@ -24,7 +24,8 @@
  * `FEATURE_AI_NATIVE_FIXTURE_EVIDENCE` binding (`PASS · fixture`); (d) run
  * authority — the S6 `BatchScriptedRunAuthority` (never QuantBT, never a
  * canonical run); (e) compile facts — `ScriptedCompileFacts` of the S11-C3 cell;
- * (f) review readiness — `ReviewReadyFixtureEvidence`.
+ * (f) review readiness — `ReviewReadyFixtureEvidence`; (g) Check candidate — off
+ * (A3-W3B: `authoring.read_validation` fails typed; previews are real).
  *
  * What it never does: open a socket or a listener (Fastify `inject` only),
  * reach a network, read a secret, or let the adapter touch a store.
@@ -61,6 +62,12 @@ import { AiNativeAnalysisGovernor } from "../src/ai-native/analysis/governor.ser
 import { LocalSubprocessRunner } from "../src/ai-native/analysis/local-runner";
 import { AiNativeMarketContextService } from "../src/ai-native/analysis/market-context.service";
 import { AiNativeAnalysisOutboxService } from "../src/ai-native/analysis/outbox.service";
+import { AiNativePreviewController } from "../src/ai-native/authoring/authoring.controller";
+import { AiNativeAuthoringRepository } from "../src/ai-native/authoring/authoring.repository";
+import { AiNativeAuthoringMemoryStore, type AiNativeAuthoringStore } from "../src/ai-native/authoring/authoring.store";
+import { AI_NATIVE_AUTHORING_TOOL_SERVICES } from "../src/ai-native/authoring/authoring.tools";
+import { AiNativePreviewJobs } from "../src/ai-native/authoring/preview.jobs";
+import { AiNativePreviewService } from "../src/ai-native/authoring/preview.service";
 import type { AgentBridgePort } from "../src/ai-native/bridge/contract";
 import { UnavailableBridge } from "../src/ai-native/bridge/port";
 import { AiNativeClock } from "../src/ai-native/clock";
@@ -327,7 +334,12 @@ export async function bootP3Cell(options: P3CellOptions) {
   const ingest = new AiNativeAnalysisIngestService(analysisPort, governor, clock, config, wakeup);
   const transport: AiNativeAnalysisTransport = new LocalSubprocessRunner(config, ingest);
   const analyses = new AiNativeAnalysisService(analysisPort, sessionPort, market, governor, clock, config, wakeup, transport, fanout);
-  const outbox = new AiNativeAnalysisOutboxService(analysisPort, governor, market, transport, ingest, clock, config, wakeup);
+  // A3-W3B (QF-GW-26): the real preview service and its job builder (preview.request runs end to end; FEATURE_AI_NATIVE_PREVIEW gates it).
+  const authoringPort: AiNativeAuthoringStore = pg
+    ? new AiNativeAuthoringRepository(pg, analysisPort as AiNativeAnalysisRepository, draftsPort as AiNativeDraftsRepository)
+    : new AiNativeAuthoringMemoryStore(analysisStore, draftsStore);
+  const outbox = new AiNativeAnalysisOutboxService(analysisPort, governor, market, transport, ingest, clock, config, wakeup, new AiNativePreviewJobs(authoringPort, market, clock));
+  const previews = new AiNativePreviewService(authoringPort, market, governor, wakeup, transport, clock, config, null, analyses);
 
   // Drafts and proposals.
   const drafts = new AiNativeDraftsService(draftsPort, clock, config, new AiNativeDraftTemplates(), sessionPort, fanout, null, null, null, analysisLookupOver(analyses));
@@ -361,7 +373,7 @@ export async function bootP3Cell(options: P3CellOptions) {
   const testAdapter: ScriptedTestAdapter | null = (config as { AI_NATIVE_PROVIDER_ADAPTER_MODE?: string }).AI_NATIVE_PROVIDER_ADAPTER_MODE === "TEST_ADAPTER"
     ? (options.hooks
       ? new ScriptedTestAdapter({ pull: () => materializerRef, scenarios: TEST_ADAPTER_SCENARIOS, ...options.hooks })
-      : createScriptedTestAdapter(() => materializerRef))
+      : createScriptedTestAdapter(() => materializerRef, { secondProfile: (config as { AI_NATIVE_TEST_ADAPTER_SECOND_PROFILE?: string }).AI_NATIVE_TEST_ADAPTER_SECOND_PROFILE ?? "" }))
     : null;
   const bridge = providerBridge(config, providerAdapterFor(config, options.native ?? null, testAdapter), new UnavailableBridge());
   const actorContexts = new AiNativeActorContextService(providerStore);
@@ -384,6 +396,8 @@ export async function bootP3Cell(options: P3CellOptions) {
       return { kind: "WORKSPACE_REVISION", draft_id: source.draft_id, revision_id: read.revision.revision_id, digest: read.revision.source_digest };
     } } }],
     [AI_NATIVE_MEMORY_TOOL_SERVICES, { proposals: memoryProposals, readouts, profiles }],
+    // A3-W3B: previews are real; Check candidate is double (g), off (its research gates are not wired in process), so authoring.read_validation fails typed.
+    [AI_NATIVE_AUTHORING_TOOL_SERVICES, { previews, validations: { enabled: () => false, get: async () => { throw new Error("off"); }, latestOfRevision: async () => { throw new Error("off"); } } }],
     [AI_NATIVE_LEXICAL_INDEX, lexical],
     [AI_NATIVE_READ_VIEWS_GATE, readViewsGateFor(config)],
     [AI_NATIVE_ALPHA_READER, new FixtureAlphaReader()],
@@ -417,6 +431,7 @@ export async function bootP3Cell(options: P3CellOptions) {
     AiNativeSessionController, AiNativeAnalysisController, AiNativeAnalysisIngressController, AiNativeDraftsController, AiNativeExperimentsController,
     AiNativeExperimentApprovalsController, AiNativeExperimentBatchController, AiNativeExperimentDispatchRemainingController, AiNativeExperimentControlsController,
     AiNativeCommandRunCancelController, AiNativeCommandsController, AiNativeCommandDispatchController, AiNativeReviewsController, AiNativeProviderController,
+    AiNativePreviewController, // A3-W3B: the person's preview reads (GET previews), gated by FEATURE_AI_NATIVE_PREVIEW
   ];
   const providers: Provider[] = [
     { provide: CONTROL_API_CONFIG, useValue: config },
@@ -430,6 +445,7 @@ export async function bootP3Cell(options: P3CellOptions) {
     { provide: AiNativeAnalysisIngestService, useValue: ingest },
     { provide: AiNativeDraftsService, useValue: drafts },
     { provide: AiNativeProposalsService, useValue: proposals },
+    { provide: AiNativePreviewService, useValue: previews },
     { provide: AiNativeExperimentsService, useValue: experiments },
     { provide: AiNativeDispatchRemainingService, useValue: remaining },
     { provide: AiNativeBatchContinuationService, useValue: continuations },
@@ -553,7 +569,7 @@ export async function bootP3Cell(options: P3CellOptions) {
     app, config, clock, fanout, call, key, openSession, pin, send, activity, draft, revokeMembership, drain, close, artifactRoot,
     storeFamily: pg ? "POSTGRES" as const : "MEMORY" as const,
     sessionStore, analysisStore, draftsStore, experimentsStore, profilesStore, sessionPort, analysisPort, draftsPort, experimentsPort, memoryTables, providerStore,
-    analyses, outbox, transport, drafts, proposals, authority, compiler, dispatcher, experiments, remaining, continuations, controls, revocations, commands,
+    analyses, outbox, transport, drafts, proposals, previews, authoringPort, authority, compiler, dispatcher, experiments, remaining, continuations, controls, revocations, commands,
     memoryProposals, readouts, profiles, reviews, findings,
     bridge, testAdapter, actorContexts, capabilities, providerGateway, materializer, provider, usageV2, tools, gateway, expiry, worker, sessions, planner, messages,
   };

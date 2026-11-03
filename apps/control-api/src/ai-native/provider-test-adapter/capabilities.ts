@@ -213,6 +213,22 @@ export function scriptedAdapterCapabilities(): Capabilities {
 
 /** The one profile the test adapter answers with. */
 export const TEST_ADAPTER_PROFILE_REF = "profile_test_adapter_a";
+/** A3-W3B (QF-SH-32): the second scripted profile `AI_NATIVE_TEST_ADAPTER_SECOND_PROFILE` adds (configuration only, default off). */
+export const TEST_ADAPTER_SECOND_PROFILE_REF = "profile_test_adapter_b";
+
+/**
+ * A3-W3B (QF-SH-32): the document with a second TEST_ADAPTER profile appended: its own entry (ref, model, cache resolution), the same
+ * in-process connection, auth and billing, so the policy admits it like profile A. Profile A and every other entry stay byte for byte.
+ */
+export function withSecondProfile(doc: Capabilities, ref: string = TEST_ADAPTER_SECOND_PROFILE_REF): Capabilities {
+  const first = doc.model_profiles.find((profile) => profile.model_profile_ref === TEST_ADAPTER_PROFILE_REF);
+  if (!first || doc.model_profiles.some((profile) => profile.model_profile_ref === ref)) return doc;
+  const second = structuredClone(first);
+  second.model_profile_ref = ref;
+  second.model = "deterministic_fixture_model_b";
+  second.cache.resolved_for.model = second.model;
+  return { ...doc, model_profiles: [...doc.model_profiles, second] };
+}
 /** The connection the test adapter reports CONNECTED (never a secret, never a vendor connection). */
 export const TEST_ADAPTER_CONNECTION_REF = "approved_connection_ref";
 export const TEST_ADAPTER_CAPABILITY_REVISION = "cap_rev_0001";

@@ -23,6 +23,7 @@
  */
 
 import type { AiNativeContextRef } from "../session.contract";
+import { declarationOf, parseAlphaContract } from "../drafts/contract-parse"; // A3-W3B (QF-GW-26): the static read of the bytes draft.read handed the model
 import { scriptUsage, type ScriptContext } from "../provider/conformance/test-adapter";
 import type { AgentActionGroup, ScenarioStepInput, ScriptItem, TestAdapterScenario } from "./scripted-adapter";
 
@@ -146,6 +147,50 @@ function compactionLine(input: ScenarioStepInput): string {
   const refs = input.content.blocks.map((block) => block.ref).filter((ref) => ref.startsWith("compaction:"));
   const messages = input.content.messages.length;
   return refs.length === 0 ? `No compaction block in this pull. Messages pulled: ${messages}.` : `Compaction block in this pull: ${refs.join(", ")}. Messages pulled: ${messages}.`;
+}
+
+/**
+ * A3-W3B (QF-GW-26): the source of one revision as this attempt's `draft.read` results handed it, numbering dropped, pages in order; the
+ * next page's first line when the last page was cut; null when no read succeeded. Read as untrusted text, exactly what a model sees.
+ */
+function sourceFromDraftReads(input: ScenarioStepInput): { text: string; next: number | null } | null {
+  const lines: string[] = [];
+  let next: number | null = null;
+  let read = false;
+  for (const result of input.toolResults) {
+    if (result.outcome !== "SUCCEEDED" || result.content === null) continue;
+    let page: { lines?: unknown; next_line_from?: unknown } | null;
+    try {
+      page = JSON.parse(result.content) as { lines?: unknown; next_line_from?: unknown } | null;
+    } catch {
+      continue;
+    }
+    if (!page || !Array.isArray(page.lines)) continue;
+    read = true;
+    for (const line of page.lines) if (typeof line === "string") lines.push(line.replace(/^\d+\t/, ""));
+    next = typeof page.next_line_from === "number" ? page.next_line_from : null;
+  }
+  return read ? { text: lines.length > 0 ? `${lines.join("\n")}\n` : "", next } : null;
+}
+
+/**
+ * A3-W3B (QF-GW-26): the pins a preview of these bytes needs, chosen from what ALPHA_CONTRACT declares: a range at its low end, the first
+ * categorical value, a fixed value as declared. `{}` when the contract does not read statically (the server's pin check stays the authority).
+ */
+export function declaredPins(sourceText: string): Record<string, number | string | { decimal: string }> {
+  const declared = declarationOf(parseAlphaContract(sourceText));
+  if (declared === null || declared.state !== "VALID") return {};
+  const pins: Record<string, number | string | { decimal: string }> = {};
+  const scalar = (value: unknown): number | string | { decimal: string } | null =>
+    typeof value === "string" ? value : typeof value === "number" && Number.isFinite(value) ? (Number.isInteger(value) ? value : { decimal: String(value) }) : null;
+  for (const [name, spec] of Object.entries(declared.declaration.parameter_space)) {
+    const value = spec.kind === "fixed" ? scalar(spec.value)
+      : spec.kind === "int_range" ? scalar(spec.low)
+      : spec.kind === "float_range" ? { decimal: String(spec.low) }
+      : scalar(spec.values[0]);
+    if (value !== null) pins[name] = value;
+  }
+  return pins;
 }
 
 /** Formula analysis spec (`packages/contracts/ai-native/analysis/samples/job.formula.json`, verbatim): needs no market data. */
@@ -361,16 +406,33 @@ const S: Array<Omit<TestAdapterScenario, "group"> & { group: AgentActionGroup }>
   },
   {
     // S12-P19 (QF-GW-22, QF-GW-26): the two bar tools through the gateway, one per task kind; `only=episodes` for analysis.request, `only=preview` for authoring.request.
+    // A3-W3B (QF-GW-26): the preview first reads the revision with draft.read (page by page) and pins what its ALPHA_CONTRACT declares.
     name: "bars_tools", group: "READ_CONTEXT",
-    summary: "market.find_episodes (`only=episodes`) of the pinned binding, or preview.request (`only=preview`) of the pinned draft's `rev=` on it; a binding without readable bars answers typed.",
+    summary: "market.find_episodes (`only=episodes`) of the pinned binding, or (`only=preview`) draft.read of the pinned draft's `rev=` then preview.request on the binding with the pins its ALPHA_CONTRACT declares; a binding without readable bars answers typed.",
     step: (input) => {
       const binding = pinned(input, "MARKET");
       const draft = pinned(input, "DRAFT");
       if (!binding) return close(input, "No market context is pinned.");
-      const episodes: [string, Record<string, unknown>] = ["market.find_episodes", { binding_ref: binding, predicate: { feature: "body_ratio", op: ">", value: "0.8" } }];
-      const preview: [string, Record<string, unknown>] = ["preview.request", { draft_id: draft, target: { kind: "WORKSPACE_REVISION", revision_id: input.args.rev }, mode: "TARGET", pins: {}, binding_ref: binding,
-        window: { cursor_from: null, max_bars: 24, lead_in_bars: 0 } }];
-      return sequence(input, [input.args.only === "preview" ? preview : episodes], (done) => `The bars decide this. ${outcomeLine(done)}`);
+      const closing = (done: ScenarioStepInput) => `The bars decide this. ${outcomeLine(done)}`;
+      if (input.args.only !== "preview") {
+        return sequence(input, [["market.find_episodes", { binding_ref: binding, predicate: { feature: "body_ratio", op: ">", value: "0.8" } }]], closing);
+      }
+      if (!draft) return close(input, "No draft is pinned; nothing was previewed.");
+      const read = { draft_id: draft, ...(input.args.rev ? { revision_id: input.args.rev } : {}) };
+      if (input.step === 0) return [started(), tool(callId(input), "draft.read", read), awaitTools([callId(input)])];
+      // The preview call is the step's second call id (`…_1`), so the step after it closes instead of asking again.
+      const previewed = input.toolResults.some((result) => result.tool_call_id.endsWith("_1"));
+      const last = lastResult(input);
+      const source = sourceFromDraftReads(input);
+      if (!previewed && last?.outcome === "SUCCEEDED" && source?.next != null && input.step < 8) {
+        return [started(), tool(callId(input), "draft.read", { ...read, line_from: source.next }), awaitTools([callId(input)])];
+      }
+      if (!previewed && last?.outcome === "SUCCEEDED") {
+        const id = callId(input, 1);
+        return [started(), tool(id, "preview.request", { draft_id: draft, target: { kind: "WORKSPACE_REVISION", revision_id: input.args.rev }, mode: "TARGET",
+          pins: declaredPins(source?.text ?? ""), binding_ref: binding, window: { cursor_from: null, max_bars: 24, lead_in_bars: 0 } }), awaitTools([id])];
+      }
+      return close(input, closing(input));
     },
   },
   // ------------------------------------------------ DIAGNOSE

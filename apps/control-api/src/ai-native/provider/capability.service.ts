@@ -74,7 +74,8 @@ export interface CapabilityInvalidationScope {
 }
 
 export type ProviderCapabilityConfig = Pick<ControlApiConfig,
-  "FEATURE_AI_NATIVE_PROVIDER" | "AI_NATIVE_EGRESS_POLICY" | "AI_NATIVE_DEFAULT_MODEL_PROFILE" | "AI_NATIVE_CAPABILITY_TTL_MS">;
+  "FEATURE_AI_NATIVE_PROVIDER" | "AI_NATIVE_EGRESS_POLICY" | "AI_NATIVE_DEFAULT_MODEL_PROFILE" | "AI_NATIVE_CAPABILITY_TTL_MS">
+  & Partial<Pick<ControlApiConfig, "AI_NATIVE_TEST_ADAPTER_EGRESS_POLICY">>; // A3-W3B (QF-SH-33)
 
 export interface CapabilityProfile {
   profile: BridgeModelProfileV1;
@@ -157,7 +158,8 @@ export class AiNativeCapabilityService {
     @Optional() @Inject(AI_NATIVE_CONNECTION_RESOLVER) private readonly connections: AiNativeConnectionResolver | null = null,
   ) {
     this.config = config ?? DEFAULT_CONFIG;
-    this.policy = EgressPolicy.fromSetting(this.config.AI_NATIVE_EGRESS_POLICY);
+    // A3-W3B (QF-SH-33): under TEST_ADAPTER the deployment policy is empty (boot) and the test hook's TEST_ADAPTER-only policy applies.
+    this.policy = EgressPolicy.fromSetting(this.config.AI_NATIVE_EGRESS_POLICY || (this.config.AI_NATIVE_TEST_ADAPTER_EGRESS_POLICY ?? ""));
   }
 
   enabled(): boolean {

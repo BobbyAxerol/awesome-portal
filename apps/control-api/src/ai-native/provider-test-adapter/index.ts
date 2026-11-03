@@ -33,11 +33,12 @@ import type { AiNativeContentPullPort } from "../provider/content-port";
 import { AI_NATIVE_CONTEXT_MATERIALIZER } from "../provider/provider.tokens";
 import { ScriptedTestAdapter, type ScenarioSelectionInput } from "./scripted-adapter";
 import { TEST_ADAPTER_SCENARIOS } from "./scenarios";
+import { withSecondProfile } from "./capabilities";
 
 export { ScriptedTestAdapter, AGENT_ACTION_GROUPS, parseScenarioDirective, pinnedRefsOf, toolResultsOf, DEFAULT_SCENARIO, REVIEW_SCENARIO } from "./scripted-adapter";
 export type { AgentActionGroup, ScenarioStepInput, ScriptedTestAdapterOptions, TestAdapterScenario, ScenarioSelection, ScenarioSelectionInput } from "./scripted-adapter";
 export { TEST_ADAPTER_SCENARIOS, scenariosByGroup, FORMULA_ANALYSIS_SPEC } from "./scenarios";
-export { scriptedAdapterCapabilities, TEST_ADAPTER_PROFILE_REF, TEST_ADAPTER_CONNECTION_REF } from "./capabilities";
+export { scriptedAdapterCapabilities, TEST_ADAPTER_PROFILE_REF, TEST_ADAPTER_CONNECTION_REF, TEST_ADAPTER_SECOND_PROFILE_REF, withSecondProfile } from "./capabilities";
 
 /** The test adapter's own slot (never `AI_NATIVE_PROVIDER_ADAPTER`, which stays the native adapter's). */
 export const AI_NATIVE_PROVIDER_TEST_ADAPTER = Symbol("AI_NATIVE_PROVIDER_TEST_ADAPTER");
@@ -53,6 +54,8 @@ export interface ScriptedTestAdapterHooks {
   reviewFailFirstAlphaPrefix?: string;
   /** The exchange loop the capability document declares instead of the adapter's own (S12-P23, the kit's O1); "" = off. */
   exchangeLoopMode?: string;
+  /** A3-W3B (QF-SH-32): a second scripted TEST_ADAPTER profile the capability document also lists; "" = off. */
+  secondProfile?: string;
 }
 
 const FIRST_REVIEW = /^Request review(?: · |$)/;
@@ -78,9 +81,14 @@ export function providerAdapterFor(config: ModeConfig, native: AgentBridgePort |
 /** A test adapter over a pull port getter and the scenario library (the module's factory; tests use it too). */
 export function createScriptedTestAdapter(pull: () => AiNativeContentPullPort | null, hooks: ScriptedTestAdapterHooks = {}): ScriptedTestAdapter {
   const loop = hooks.exchangeLoopMode ?? "";
+  const second = hooks.secondProfile ?? "";
+  const declare = (doc: Capabilities): Capabilities => {
+    const looped = loop === "" ? doc : ({ ...doc, contract: { ...doc.contract, exchange_loop_mode: loop } }) as Capabilities;
+    return second === "" ? looped : withSecondProfile(looped, second);
+  };
   return new ScriptedTestAdapter({
     pull, scenarios: TEST_ADAPTER_SCENARIOS, select: hookSelect(hooks),
-    ...(loop === "" ? {} : { capabilities: (doc: Capabilities) => ({ ...doc, contract: { ...doc.contract, exchange_loop_mode: loop } }) as Capabilities }),
+    ...(loop === "" && second === "" ? {} : { capabilities: declare }),
   });
 }
 
@@ -91,7 +99,8 @@ export const AI_NATIVE_PROVIDER_TEST_ADAPTER_PROVIDERS: Provider[] = [
     useFactory: (config: ControlApiConfig, moduleRef: ModuleRef): AgentBridgePort | null =>
       providerAdapterMode(config) === "TEST_ADAPTER"
         ? createScriptedTestAdapter(() => moduleRef.get<AiNativeContentPullPort>(AI_NATIVE_CONTEXT_MATERIALIZER, { strict: false }),
-          { reviewFailFirstAlphaPrefix: config.AI_NATIVE_TEST_ADAPTER_REVIEW_FAIL_FIRST_ALPHA_PREFIX, exchangeLoopMode: config.AI_NATIVE_TEST_ADAPTER_EXCHANGE_LOOP_MODE })
+          { reviewFailFirstAlphaPrefix: config.AI_NATIVE_TEST_ADAPTER_REVIEW_FAIL_FIRST_ALPHA_PREFIX, exchangeLoopMode: config.AI_NATIVE_TEST_ADAPTER_EXCHANGE_LOOP_MODE,
+            secondProfile: config.AI_NATIVE_TEST_ADAPTER_SECOND_PROFILE })
         : null,
     inject: [CONTROL_API_CONFIG, ModuleRef],
   },

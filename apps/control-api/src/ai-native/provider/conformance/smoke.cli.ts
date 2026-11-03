@@ -41,6 +41,8 @@
 
 import { isAbsolute, resolve } from "node:path";
 
+import { Logger, type LoggerService } from "@nestjs/common";
+
 import type { AgentBridgePort } from "../../bridge/contract";
 import { AI_NATIVE_PROVIDER_ADAPTER } from "../provider.tokens";
 import { formatSmokeSummary, runProviderSmoke, type SmokeOptions } from "./scenarios";
@@ -90,7 +92,15 @@ export async function loadSmokeBridge(modulePath: string | undefined, cwd: strin
   return resolved.ok ? { make: resolved.make, message: null, path } : { make: null, message: `bridge module not usable: ${resolved.reason}; scenarios NOT_RUN`, path };
 }
 
+/** A3 (closing): Nest log lines go to stderr, so `--json` and `--kit` print only the document on stdout (pipeable as is). */
+const STDERR_LOGGER: LoggerService = {
+  log: (message: unknown) => { process.stderr.write(`${String(message)}\n`); },
+  error: (message: unknown) => { process.stderr.write(`${String(message)}\n`); },
+  warn: (message: unknown) => { process.stderr.write(`${String(message)}\n`); },
+};
+
 export async function main(argv: readonly string[], env: NodeJS.ProcessEnv): Promise<number> {
+  Logger.overrideLogger(STDERR_LOGGER);
   const kit = argv.find((arg) => arg === "--kit" || arg.startsWith("--kit="));
   if (kit) {
     process.stdout.write(`${JSON.stringify(await providerKit({ receipts: kit === "--kit=receipts" }), null, 2)}\n`);
@@ -100,20 +110,26 @@ export async function main(argv: readonly string[], env: NodeJS.ProcessEnv): Pro
   const only = argv.find((arg) => arg.startsWith("--only="))?.slice("--only=".length).split(",").filter(Boolean);
   const lane = env.AI_NATIVE_SMOKE_ADAPTER === "bridge" ? "BRIDGE" : "TEST_ADAPTER";
   const options: SmokeOptions = { lane, ...(only && only.length > 0 ? { only } : {}) };
+  const notes: string[] = []; // A3 (closing): in --json they are fields of the document, not lines before it
   if (lane === "BRIDGE") {
     // S11-K3 (CA-22): the one loader, shared with the benchmark provider lane.
     const loaded = await loadSmokeBridge(env.AI_NATIVE_SMOKE_BRIDGE_MODULE);
-    if (loaded.message) process.stdout.write(`${loaded.message}\n`);
+    if (loaded.message && json) notes.push(loaded.message);
+    else if (loaded.message) process.stdout.write(`${loaded.message}\n`);
     if (loaded.make) options.bridge = loaded.make;
     options.policy = env.AI_NATIVE_EGRESS_POLICY ?? "";
   }
   const smoke = await runProviderSmoke(options);
   // S11-K3 (CA-22): the live checks (bridge lane: always listed; test adapter lane: only when switched on).
   const settings = liveCheckSettingsFromEnv(env);
-  if (settings.unknown.length > 0) process.stdout.write(`live checks: unknown names ignored: ${settings.unknown.join(", ")}\n`);
+  if (settings.unknown.length > 0) {
+    const line = `live checks: unknown names ignored: ${settings.unknown.join(", ")}`;
+    if (json) notes.push(line);
+    else process.stdout.write(`${line}\n`);
+  }
   const live = await runLiveChecks({ lane, bridge: options.bridge ?? null, settings, ...(options.only ? { only: options.only } : {}) });
   const summary = withLiveResults(smoke, live);
-  process.stdout.write(`${json ? JSON.stringify(summary, null, 2) : formatSmokeSummary(summary)}\n`);
+  process.stdout.write(`${json ? JSON.stringify(notes.length > 0 ? { ...summary, notes } : summary, null, 2) : formatSmokeSummary(summary)}\n`);
   if (summary.totals.FAIL > 0) return SMOKE_EXIT.FAILED;
   // S11-K3 (C-L7): an empty run is never green unless a person says so.
   if (summary.totals.PASS === 0 && !argv.includes("--allow-not-run")) {

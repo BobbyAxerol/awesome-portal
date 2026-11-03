@@ -114,3 +114,29 @@ describe("A3-H · §14.3 the smoke kit as data (--kit)", () => {
     }
   }, 120_000);
 });
+
+describe("A3 (closing) · the smoke runner's stdout is the document alone", () => {
+  it.each([[["--json"]], [["--kit=receipts"]]])("%j: stdout parses as one JSON document; Nest log lines go to stderr", async (argv) => {
+    const writes: string[] = [];
+    const spy = vi.spyOn(process.stdout, "write").mockImplementation((chunk: string | Uint8Array) => { writes.push(String(chunk)); return true; });
+    try {
+      expect(await smokeMain(argv, {})).toBe(SMOKE_EXIT.OK);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(() => JSON.parse(writes.join(""))).not.toThrow();
+  }, 120_000);
+
+  it("--json on the bridge lane with no module: the loader's line is a note inside the document", async () => {
+    const writes: string[] = [];
+    const spy = vi.spyOn(process.stdout, "write").mockImplementation((chunk: string | Uint8Array) => { writes.push(String(chunk)); return true; });
+    try {
+      expect(await smokeMain(["--json", "--allow-not-run"], { AI_NATIVE_SMOKE_ADAPTER: "bridge", AI_NATIVE_SMOKE_BRIDGE_MODULE: "/nonexistent/a3-closing-bridge.js" })).toBe(SMOKE_EXIT.OK);
+    } finally {
+      spy.mockRestore();
+    }
+    const document = JSON.parse(writes.join("")) as { lane: string; notes?: string[] };
+    expect(document.lane).toBe("BRIDGE");
+    expect(document.notes?.[0]).toContain("bridge module not loadable");
+  }, 120_000);
+});

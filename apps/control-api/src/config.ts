@@ -4,6 +4,7 @@ import { AUTH_MODES } from "./domain";
 import {executionRecipes} from "./research/execution-recipes";
 // S8-B1 (DX-238): the egress policy setting is parsed at boot.
 import { refineEgressPolicySetting } from "./ai-native/provider/egress";
+import { refineTestAdapterEgressPolicySetting } from "./ai-native/provider/egress"; // A3-W3B (QF-SH-33)
 
 const ServiceOriginSchema = z
   .string()
@@ -386,6 +387,13 @@ const EnvSchema = z.object({
   // S12-P23 (QF-GW-38, the kit's O1): a dev-cell hook of the test adapter only: its capability document declares this exchange loop, so the
   // refusal of a second orchestrator is reached on a real cell. Empty = off; boot-refused outside TEST_ADAPTER.
   AI_NATIVE_TEST_ADAPTER_EXCHANGE_LOOP_MODE: z.enum(["", "SDK_LOOP_WITH_GATEWAY_CALLBACK"]).default(""),
+  // A3-W3B (QF-SH-32): a dev-cell hook of the test adapter only: its capability document also lists this second scripted TEST_ADAPTER
+  // profile (own entry, same in-process connection), so provider.select has two admitted profiles. Empty = off; boot-refused outside TEST_ADAPTER.
+  AI_NATIVE_TEST_ADAPTER_SECOND_PROFILE: z.enum(["", "profile_test_adapter_b"]).default(""),
+  // A3-W3B (QF-SH-33, QF-SH-34): a dev-cell hook of the test adapter only: an egress policy whose every rule names runtime_label TEST_ADAPTER
+  // (it can only narrow the in-process rule, e.g. one class CONSENT_REQUIRED), so the person's consent and revoke are reached on a cell.
+  // AI_NATIVE_EGRESS_POLICY stays empty under TEST_ADAPTER. Empty = off; boot-refused outside TEST_ADAPTER.
+  AI_NATIVE_TEST_ADAPTER_EGRESS_POLICY: z.string().max(65_536).default("").superRefine(refineTestAdapterEgressPolicySetting),
   QUERY_CURSOR_ACTIVE_KEY_ID: z.string().regex(/^[A-Za-z0-9_-]{1,32}$/).default("query-k1"),
   QUERY_CURSOR_KEYS_JSON: z.preprocess(
     (value) => (value === "" ? undefined : value),
@@ -671,6 +679,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ControlApiConf
   }
   if (config.AI_NATIVE_TEST_ADAPTER_EXCHANGE_LOOP_MODE !== "" && config.AI_NATIVE_PROVIDER_ADAPTER_MODE !== "TEST_ADAPTER") {
     throw new Error("AI_NATIVE_TEST_ADAPTER_HOOK_WITHOUT_TEST_ADAPTER: AI_NATIVE_TEST_ADAPTER_EXCHANGE_LOOP_MODE needs AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER");
+  }
+  // A3-W3B (QF-SH-32, QF-SH-33): the two hooks of this round, like the two above.
+  if (config.AI_NATIVE_TEST_ADAPTER_SECOND_PROFILE !== "" && config.AI_NATIVE_PROVIDER_ADAPTER_MODE !== "TEST_ADAPTER") {
+    throw new Error("AI_NATIVE_TEST_ADAPTER_HOOK_WITHOUT_TEST_ADAPTER: AI_NATIVE_TEST_ADAPTER_SECOND_PROFILE needs AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER");
+  }
+  if (config.AI_NATIVE_TEST_ADAPTER_EGRESS_POLICY !== "" && config.AI_NATIVE_PROVIDER_ADAPTER_MODE !== "TEST_ADAPTER") {
+    throw new Error("AI_NATIVE_TEST_ADAPTER_HOOK_WITHOUT_TEST_ADAPTER: AI_NATIVE_TEST_ADAPTER_EGRESS_POLICY needs AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER");
   }
   if (config.AI_NATIVE_PROVIDER_ADAPTER_MODE === "TEST_ADAPTER") {
     if (config.FEATURE_AI_NATIVE_PROVIDER_ADAPTER !== "true") {

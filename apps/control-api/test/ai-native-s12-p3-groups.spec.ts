@@ -198,11 +198,12 @@ describe("A2 §12.2 · Read context (scenarios read_context, read_evidence) · P
     await cell.pin(A, session, [{ ref_kind: "DRAFT", ref: draft.draftId }, { ref_kind: "MARKET", ref: `mkt_${"a".repeat(20)}` }]);
     const directive = `scenario:bars_tools only=preview rev=${draft.revisionId}`;
     const build = tools((await turn(cell, A, session, directive, { mode: "BUILD", action: "authoring.request" })).events);
-    expect(build.map((call) => call.name)).toEqual(["preview.request"]);
-    expect(build[0]!.failure_code).not.toBe("BUILD_MODE_REQUIRED");
+    // A3-W3B (QF-GW-26): the scripted model reads the revision first (draft.read), then asks for the preview with the pins it declares.
+    expect(build.map((call) => call.name)).toEqual(["draft.read", "preview.request"]);
+    expect(build[1]!.failure_code).not.toBe("BUILD_MODE_REQUIRED");
     const ask = await cell.openSession(A, "ASK");
     await cell.pin(A, ask, [{ ref_kind: "DRAFT", ref: draft.draftId }, { ref_kind: "MARKET", ref: `mkt_${"a".repeat(20)}` }]);
-    expect(tools((await turn(cell, A, ask, directive)).events)[0]).toMatchObject({ name: "preview.request", outcome: "DENIED", failure_code: "BUILD_MODE_REQUIRED" });
+    expect(tools((await turn(cell, A, ask, directive)).events, "preview.request")[0]).toMatchObject({ name: "preview.request", outcome: "DENIED", failure_code: "BUILD_MODE_REQUIRED" });
   });
 
   it("S12-P30 (BR-11): scenario alpha_source reads the alpha, then the draft revision the read names, and closes on what the gateway answered", () => {

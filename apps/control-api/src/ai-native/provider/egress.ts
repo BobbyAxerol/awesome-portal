@@ -74,6 +74,26 @@ export function parseEgressPolicy(text: string): { ok: true; policy: AiNativeEgr
   return { ok: true, policy: parsed.data };
 }
 
+/**
+ * A3-W3B (QF-SH-33): true when every rule of the setting names `runtime_label: TEST_ADAPTER`. Such a policy can only narrow the built-in
+ * TEST_ADAPTER rule (every class but ATTACHMENTS, which stays DENIED) and never names a REAL_PROVIDER, so the test adapter may run next to
+ * it: a cell can then mark one class CONSENT_REQUIRED and drive the person's consent and revoke. `""` is not such a policy (no rule).
+ */
+export function testAdapterOnlyPolicy(text: string): boolean {
+  const parsed = parseEgressPolicy(text);
+  return parsed.ok && parsed.policy.rules.length > 0 && parsed.policy.rules.every((rule) => rule.match.runtime_label === "TEST_ADAPTER");
+}
+
+/** A3-W3B: `superRefine` of `AI_NATIVE_TEST_ADAPTER_EGRESS_POLICY`: empty, or a valid policy whose every rule names runtime_label TEST_ADAPTER. */
+export function refineTestAdapterEgressPolicySetting(value: string, context: z.RefinementCtx): void {
+  if (value === "") return;
+  const parsed = parseEgressPolicy(value);
+  if (!parsed.ok) context.addIssue({ code: z.ZodIssueCode.custom, message: `AI_NATIVE_TEST_ADAPTER_EGRESS_POLICY invalid at ${parsed.path}: ${parsed.message}` });
+  else if (!testAdapterOnlyPolicy(value)) {
+    context.addIssue({ code: z.ZodIssueCode.custom, message: "AI_NATIVE_TEST_ADAPTER_EGRESS_POLICY: every rule must name runtime_label TEST_ADAPTER (it may only narrow the in-process rule)" });
+  }
+}
+
 /** `superRefine` of the config field: an invalid policy refuses boot with its parse path. */
 export function refineEgressPolicySetting(value: string, context: z.RefinementCtx): void {
   const parsed = parseEgressPolicy(value);
