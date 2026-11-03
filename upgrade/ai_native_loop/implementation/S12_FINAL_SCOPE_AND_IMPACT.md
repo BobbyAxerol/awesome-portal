@@ -26,12 +26,80 @@ entry per path with its A3 code; nothing is added as a wildcard (A3 §3.3, §17.
 
 | File / hunk | Requirement | Authority | Behaviour change | Contract | Regression | Rollback |
 |---|---|---|---|---|---|---|
-| _filled at integration, one row per hunk from the packet as-builts A3-A…I_ | | | | | | |
+| `apps/control-api/migrations/1723680000198_ai-native-journey-descriptor-v6.sql` (+12/−0, A3-G) | B2, P29-R6 | A3 §3.2, DX-443 | Journey v6 registry row (append-only INSERT into research.journey_descriptor_registry, the v5 pattern) | — | journey v6 specs, upgrade.db spec | drop row 6; v5 stays |
+| `apps/control-api/src/health/health.controller.ts` (+114/−13, A3-E) | C2 | A3 §3.2, DX-443 | readyz bounded (2 s, connection closed on deadline), dependency 503 body kept by the filter | — | health specs, health DB spec, ops_check | revert to unbounded probe |
+| `apps/control-api/src/http-error.filter.ts` (+8/−0, A3-E) | C2 | A3 §3.2, DX-443 | readyz bounded (2 s, connection closed on deadline), dependency 503 body kept by the filter | — | health specs, health DB spec, ops_check | revert to unbounded probe |
+| `apps/control-api/src/research/alpha-import.service.ts` (+56/−0, A3-B) | U-R3 | A3 §3.2, DX-443 | registered source read (stored bytes, double digest, 256 KiB) | — | registered-source unit + DB spec | route unused |
+| `apps/control-api/src/research/dataset-bars.client.ts` (+138/−0, A3-A) | U-R5 | A3 §3.2, DX-443 | bounded dataset bar read over the permitted snapshot (research.dataset-bars.v1) | — | dataset-bars specs, Python 16, qe-a3a real specs | route unused; consumers fall back to typed absence |
+| `apps/control-api/src/research/dataset-bars.contract.ts` (+102/−0, A3-A) | U-R5 | A3 §3.2, DX-443 | bounded dataset bar read over the permitted snapshot (research.dataset-bars.v1) | — | dataset-bars specs, Python 16, qe-a3a real specs | route unused; consumers fall back to typed absence |
+| `apps/control-api/src/research/foundation.contract.ts` (+2/−2, A3-G) | B2, P29-R6 | A3 §3.2, DX-443 | Journey v6 with four ai-native cards; route keys | — | journey v5+v6 27, foundation 19 | serve v5 |
+| `apps/control-api/src/research/foundation.service.ts` (+1/−1, A3-G) | B2, P29-R6 | A3 §3.2, DX-443 | Journey v6 with four ai-native cards; route keys | — | journey v5+v6 27, foundation 19 | serve v5 |
+| `apps/control-api/src/research/journey.descriptor.v6.ts` (+55/−0, A3-G) | B2, P29-R6 | A3 §3.2, DX-443 | Journey v6 with four ai-native cards; route keys | — | journey v5+v6 27, foundation 19 | serve v5 |
+| `apps/control-api/src/research/report.service.ts` (+50/−0, A3-B) | U-R2 | A3 §3.2, DX-443 | readStored: stored report or typed absence, no repair | — | read-stored unit + DB spec | agent read_report refused again |
+| `apps/control-api/src/research/repository.ts` (+190/−0, A3-B,D) | U-R1, U-R3 | A3 §3.2, DX-443 | intent lookup under one lock (D); registered source join (B) | — | as above | as above |
+| `apps/control-api/src/research/run-admission.service.ts` (+16/−3, A3-D) | U-R1, F41 | A3 §3.2, DX-443 | reconcile past preflight TTL; same key + other payload typed conflict; refusal receipt | — | reconcile spec 18, producer DB 7 | previous TTL-bound lookup |
+| `apps/control-api/src/research/run-create.error.ts` (+3/−1, A3-D) | U-R1, F41 | A3 §3.2, DX-443 | reconcile past preflight TTL; same key + other payload typed conflict; refusal receipt | — | reconcile spec 18, producer DB 7 | previous TTL-bound lookup |
+| `apps/control-api/src/research/run-create.service.ts` (+77/−3, A3-D) | U-R1, F41 | A3 §3.2, DX-443 | reconcile past preflight TTL; same key + other payload typed conflict; refusal receipt | — | reconcile spec 18, producer DB 7 | previous TTL-bound lookup |
+| `apps/control-api/test/fixtures/a3f/cell-causal-inner.current-source-freeze.json` (+1/−0, A3-F) | §7.6 | A3 §3.2, DX-443 | cell bodies of Search/Freeze reads | — | a3f spec | — |
+| `apps/control-api/test/fixtures/a3f/cell-causal-inner.current-source-search.json` (+1/−0, A3-F) | §7.6 | A3 §3.2, DX-443 | cell bodies of Search/Freeze reads | — | a3f spec | — |
+| `apps/control-api/test/fixtures/a3f/cell-wfo-global.current-source-freeze.json` (+1/−0, A3-F) | §7.6 | A3 §3.2, DX-443 | cell bodies of Search/Freeze reads | — | a3f spec | — |
+| `apps/control-api/test/fixtures/a3f/cell-wfo-global.current-source-search.json` (+1/−0, A3-F) | §7.6 | A3 §3.2, DX-443 | cell bodies of Search/Freeze reads | — | a3f spec | — |
+| `apps/control-api/test/health-readiness-bounded.spec.ts` (+260/−0, A3-E) | C2 | A3 §3.2, DX-443 | readyz bounded (2 s, connection closed on deadline), dependency 503 body kept by the filter | — | health specs, health DB spec, ops_check | revert to unbounded probe |
+| `apps/control-api/test/health-readiness.db.spec.ts` (+75/−0, A3-E) | C2 | A3 §3.2, DX-443 | readyz bounded (2 s, connection closed on deadline), dependency 503 body kept by the filter | — | health specs, health DB spec, ops_check | revert to unbounded probe |
+| `apps/control-api/test/health.spec.ts` (+16/−6, A3-E) | C2 | A3 §3.2, DX-443 | readyz bounded (2 s, connection closed on deadline), dependency 503 body kept by the filter | — | health specs, health DB spec, ops_check | revert to unbounded probe |
+| `apps/control-api/test/research-a3d-intent-lookup.db.spec.ts` (+179/−0, A3-D) | U-R1, F41 | A3 §3.2, DX-443 | reconcile past preflight TTL; same key + other payload typed conflict; refusal receipt | — | reconcile spec 18, producer DB 7 | previous TTL-bound lookup |
+| `apps/control-api/test/research-alpha-registered-source.spec.ts` (+89/−0, A3-B) | U-R3 | A3 §3.2, DX-443 | registered source read (stored bytes, double digest, 256 KiB) | — | registered-source unit + DB spec | route unused |
+| `apps/control-api/test/research-journey-v5.spec.ts` (+9/−6, A3-G) | B2, P29-R6 | A3 §3.2, DX-443 | Journey v6 with four ai-native cards; route keys | — | journey v5+v6 27, foundation 19 | serve v5 |
+| `apps/control-api/test/research-journey-v6.spec.ts` (+103/−0, A3-G) | B2, P29-R6 | A3 §3.2, DX-443 | Journey v6 with four ai-native cards; route keys | — | journey v5+v6 27, foundation 19 | serve v5 |
+| `apps/control-api/test/research-report-read-stored.spec.ts` (+115/−0, A3-B) | U-R2 | A3 §3.2, DX-443 | readStored: stored report or typed absence, no repair | — | read-stored unit + DB spec | agent read_report refused again |
+| `apps/portal/backend/src/portal_api/api/routes_research_internal.py` (+23/−0, A3-A) | U-R5 | A3 §3.2, DX-443 | bounded dataset bar read over the permitted snapshot (research.dataset-bars.v1) | — | dataset-bars specs, Python 16, qe-a3a real specs | route unused; consumers fall back to typed absence |
+| `apps/portal/backend/src/portal_api/services/research_dataset_bars.py` (+175/−0, A3-A) | U-R5 | A3 §3.2, DX-443 | bounded dataset bar read over the permitted snapshot (research.dataset-bars.v1) | — | dataset-bars specs, Python 16, qe-a3a real specs | route unused; consumers fall back to typed absence |
+| `apps/portal/backend/tests/test_frontend_handoff.py` (+2/−1, A3-G) | DX-417, AP-01 | A3 §3.2, DX-443 | revision 8 pins checked against behaviour; rev 7 rebuilt byte-equal | — | Portal Python 130 | — |
+| `apps/portal/backend/tests/test_portal_links_api.py` (+6/−2, A3-G) | DX-417, AP-01 | A3 §3.2, DX-443 | revision 8 pins checked against behaviour; rev 7 rebuilt byte-equal | — | Portal Python 130 | — |
+| `apps/portal/backend/tests/test_portal_registry_api.py` (+5/−1, A3-G) | DX-417, AP-01 | A3 §3.2, DX-443 | revision 8 pins checked against behaviour; rev 7 rebuilt byte-equal | — | Portal Python 130 | — |
+| `apps/portal/backend/tests/test_portal_registry_contract.py` (+39/−2, A3-G) | DX-417, AP-01 | A3 §3.2, DX-443 | revision 8 pins checked against behaviour; rev 7 rebuilt byte-equal | — | Portal Python 130 | — |
+| `apps/portal/backend/tests/test_portal_registry_navigation_revision7.py` (+21/−3, A3-G) | DX-417, AP-01 | A3 §3.2, DX-443 | revision 8 pins checked against behaviour; rev 7 rebuilt byte-equal | — | Portal Python 130 | — |
+| `apps/portal/backend/tests/test_portal_summary_service.py` (+3/−2, A3-G) | DX-417, AP-01 | A3 §3.2, DX-443 | revision 8 pins checked against behaviour; rev 7 rebuilt byte-equal | — | Portal Python 130 | — |
+| `apps/portal/backend/tests/test_research_dataset_bars.py` (+235/−0, A3-A) | U-R5 | A3 §3.2, DX-443 | bounded dataset bar read over the permitted snapshot (research.dataset-bars.v1) | — | dataset-bars specs, Python 16, qe-a3a real specs | route unused; consumers fall back to typed absence |
+| `apps/portal/frontend/src/app/CommandPalette.tsx` (+11/−1, A3-G) | B4, C5 | A3 §3.2, DX-443 | flag-aware entry; per-pane error boundary | — | FE app tests, qe-a3g-entry | entry always shown |
+| `apps/portal/frontend/src/app/ModuleErrorBoundary.tsx` (+82/−0, A3-G) | B4, C5 | A3 §3.2, DX-443 | flag-aware entry; per-pane error boundary | — | FE app tests, qe-a3g-entry | entry always shown |
+| `apps/portal/frontend/src/app/PortalShell.tsx` (+13/−1, A3-G) | B4, C5 | A3 §3.2, DX-443 | flag-aware entry; per-pane error boundary | — | FE app tests, qe-a3g-entry | entry always shown |
+| `apps/portal/frontend/src/lib/portalState.ts` (+3/−1, A3-G) | §13.2 | A3 §3.2, DX-443 | Portal Map tooltip for data_mode NONE (one string) | — | FE portal tests | old string |
+| `apps/portal/frontend/src/research/ExecuteRoute.tsx` (+14/−0, A3-G) | U-R7, §7.6 | A3 §3.2, DX-443 | entry hooks; Back to 05 with the run | — | FE tests, a3f return spec | link hidden |
+| `apps/portal/frontend/src/research/JourneyMap.tsx` (+16/−8, A3-G) | B2, P29-R6 | A3 §3.2, DX-443 | Journey v6 with four ai-native cards; route keys | — | journey v5+v6 27, foundation 19 | serve v5 |
+| `apps/portal/frontend/src/research/NewRun.tsx` (+9/−0, A3-G) | C3, §7.6 | A3 §3.2, DX-443 | registry pages read to the end (bounded 25 × 200); return context kept | — | newRun.c3 (202 versions) | first page only |
+| `apps/portal/frontend/src/research/NewRunRoute.tsx` (+49/−6, A3-F) | C3, §7.6 | A3 §3.2, DX-443 | registry pages read to the end (bounded 25 × 200); return context kept | — | newRun.c3 (202 versions) | first page only |
+| `apps/portal/frontend/src/research/RunLibrary.tsx` (+12/−0, A3-G) | B1, U-R7 | A3 §3.2, DX-443 | Open in AI Native for the session owner; native runs keep Discuss | — | FE run library tests, qe-a3g-entry | link hidden |
+| `apps/portal/frontend/src/research/RunLibraryRoute.tsx` (+5/−0, A3-G) | B1, U-R7 | A3 §3.2, DX-443 | Open in AI Native for the session owner; native runs keep Discuss | — | FE run library tests, qe-a3g-entry | link hidden |
+| `apps/portal/frontend/src/research/RunProgress.tsx` (+12/−1, A3-G) | U-R7, §7.6 | A3 §3.2, DX-443 | entry hooks; Back to 05 with the run | — | FE tests, a3f return spec | link hidden |
+| `apps/portal/frontend/src/research/RunProgressRoute.tsx` (+6/−0, A3-F,G) | U-R7, §7.6 | A3 §3.2, DX-443 | entry hooks; Back to 05 with the run | — | FE tests, a3f return spec | link hidden |
+| `apps/portal/frontend/src/research/alphaImportClient.ts` (+28/−1, A3-F) | C3, §7.6 | A3 §3.2, DX-443 | registry pages read to the end (bounded 25 × 200); return context kept | — | newRun.c3 (202 versions) | first page only |
+| `apps/portal/frontend/src/research/evidenceCursor.a3g.test.tsx` (+67/−0, A3-G) | F35 | A3 §3.2, DX-443 | cursor writes only its own address | — | evidenceCursor.a3g test | previous cursor |
+| `apps/portal/frontend/src/research/foundationRoutes.tsx` (+7/−0, A3-G) | B2, P29-R6 | A3 §3.2, DX-443 | Journey v6 with four ai-native cards; route keys | — | journey v5+v6 27, foundation 19 | serve v5 |
+| `apps/portal/frontend/src/research/newRun.c3.test.tsx` (+194/−0, A3-F) | C3, §7.6 | A3 §3.2, DX-443 | registry pages read to the end (bounded 25 × 200); return context kept | — | newRun.c3 (202 versions) | first page only |
+| `apps/portal/frontend/src/research/newRun.test.tsx` (+1/−1, A3-D) | C3, §7.6 | A3 §3.2, DX-443 | registry pages read to the end (bounded 25 × 200); return context kept | — | newRun.c3 (202 versions) | first page only |
+| `apps/portal/frontend/src/research/runCreateClient.test.ts` (+7/−1, A3-D) | U-R1, F41 | A3 §3.2, DX-443 | reconcile past preflight TTL; same key + other payload typed conflict; refusal receipt | — | reconcile spec 18, producer DB 7 | previous TTL-bound lookup |
+| `apps/portal/frontend/src/research/runCreateClient.ts` (+6/−0, A3-D) | U-R1, F41 | A3 §3.2, DX-443 | reconcile past preflight TTL; same key + other payload typed conflict; refusal receipt | — | reconcile spec 18, producer DB 7 | previous TTL-bound lookup |
+| `apps/portal/frontend/src/research/runLibrary.rf06.test.tsx` (+3/−2, A3-G) | B1, U-R7 | A3 §3.2, DX-443 | Open in AI Native for the session owner; native runs keep Discuss | — | FE run library tests, qe-a3g-entry | link hidden |
+| `apps/portal/frontend/src/research/screenRoutes.ts` (+29/−1, A3-G) | B2, P29-R6 | A3 §3.2, DX-443 | Journey v6 with four ai-native cards; route keys | — | journey v5+v6 27, foundation 19 | serve v5 |
+| `apps/portal/frontend/src/research/workspaceRoutes.test.tsx` (+9/−3, A3-G) | AP-03 | A3 §3.2, DX-443 | expectations of the reverse links | — | FE research lane | — |
+| `packages/contracts/fixtures/research-foundation.journey-v6.valid.json` (+479/−0, A3-G) | B2, P29-R6 | A3 §3.2, DX-443 | Journey v6 with four ai-native cards; route keys | — | journey v5+v6 27, foundation 19 | serve v5 |
+| `packages/contracts/generated/research-run-create.d.ts` (+1/−1, A3-D) | U-R1, F41 | A3 §3.2, DX-443 | reconcile past preflight TTL; same key + other payload typed conflict; refusal receipt | — | reconcile spec 18, producer DB 7 | previous TTL-bound lookup |
+| `packages/contracts/openapi/research-run-create.openapi.json` (+2/−1, A3-D) | U-R1, F41 | A3 §3.2, DX-443 | reconcile past preflight TTL; same key + other payload typed conflict; refusal receipt | — | reconcile spec 18, producer DB 7 | previous TTL-bound lookup |
+| `packages/contracts/test/research-foundation.spec.ts` (+13/−2, A3-G) | B2, P29-R6 | A3 §3.2, DX-443 | Journey v6 with four ai-native cards; route keys | — | journey v5+v6 27, foundation 19 | serve v5 |
+
+| `scripts/execution-n29-product-acceptance.py` (+6/−2, lead) | DX-417, AP-01 | A3 §12.3, DX-443; Vuong chat 2026-11-03 | the exact registry pin moves 7 → 8 (never `>= 7`); every other check unchanged | n29 pack v1 | n29 PASS on revision 8 (`RELEASE_CANDIDATE_READY`, product NO_GO as before) | pin 7, pack back |
+| `services/portal-execution-edge-rs/contracts/n29-product-acceptance-v1/product-acceptance.v1.json`, `MANIFEST.sha256` (lead) | DX-417, AP-01 | as above | accepted `registry_revision` 8 and the two registry evidence digests, written by the script's own `--refresh-evidence --write` | n29 pack v1 | as above | as above |
+| `scripts/research-loop-v11/p09-foundation.spec.ts`, `scripts/research-p23/w1-w2-read-receipt.mjs` (lead) | B2 | as above | the served Journey is revision 6 (`291b1e13…`); revision 5 stays immutable | journey v1 | p09 spec on the DB lane | pin 5 |
+
+Scope manifest: every path above has one `additive_wiring` entry with its A3 code (approver BOBBY, approval
+`BOBBY-2026-11-03-A3`, the measured deletion count as cap); Vuong approved the manifest edit in chat on 2026-11-03 after the
+classifier stopped the lead's first attempt. No wildcard. Guard with `--patch`: 1 628 rows, 15 FAIL (the 14 of DX-446 and the one below). `1723680000198` also breaks `migration_rules` (an append-only INSERT into
+`research.journey_descriptor_registry`); it stays a named exception for Bobby, like Bobby's own v5 migration `1723680000092`.
 
 ## 3. Not changed, and why
 
 | Item | Reason |
 |---|---|
-| `scripts/execution-n29-product-acceptance.py` | `scripts/**` is control-plane; run and reported, not edited, until the owner answers (DX-443) |
 | `upgrade/backend/bar05/m0-freeze-manifest.json` | `upgrade/**` docs of another owner; the `links_sidecar` drift is reported with the exact diff |
 | QuantBT engine, accounting, WFO maths, Delta kernel, Execution trading, `ai-native/bridge/**` | excluded by A3 §3.2, §14.1, §17.4 |

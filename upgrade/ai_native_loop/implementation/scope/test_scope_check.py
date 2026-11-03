@@ -22,7 +22,7 @@ import scope_check as sc  # noqa: E402
 MANIFEST = os.path.join(HERE, "SCOPE_MANIFEST.yaml")
 
 EDIT_TS = "apps/control-api/src/ai-native/sessions.service.ts"
-RESEARCH_TS = "apps/control-api/src/research/run-admission.service.ts"
+RESEARCH_TS = "apps/control-api/src/research/compare.service.ts"  # A3: run-admission.service.ts now has an A3 wiring entry (DX-443)
 QUANTBT_MODULE = "apps/portal/frontend/src/features/quantbt/QuantBTModule.tsx"
 JOURNEY = "apps/control-api/src/research/journey.descriptor.v5.ts"
 MIGRATION_OK = "apps/control-api/migrations/1723680000900_ai-native-sessions.sql"

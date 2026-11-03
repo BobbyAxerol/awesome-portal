@@ -60,10 +60,11 @@
       "path": "packages/contracts/contracts-snapshot.json",
       "approval_ref": "BOBBY-2026-10-19-DELEGATION",
       "hunk_kind": "REGENERATED",
-      "max_deleted_lines": 2,
+      "max_deleted_lines": 4,
       "approved_by": "Q",
       "approved_at": "2026-10-19",
-      "delegation": "Bobby (Q) delegated the decision to thanhvuong on 2026-10-19 via Vuong; approved_by records the owner role of the hunk, approval_ref the delegation."
+      "delegation": "Bobby (Q) delegated the decision to thanhvuong on 2026-10-19 via Vuong; approved_by records the owner role of the hunk, approval_ref the delegation.",
+      "a3_note": "A3 U-R1 (DX-443, Vuong chat 2026-11-03): the digests of research-run-create (openapi + d.ts) move with the intent conflict and refusal facts."
     },
     {
       "path": "packages/contracts/tooling/snapshot.py",
@@ -96,10 +97,11 @@
       "path": "apps/portal/frontend/src/app/PortalRoutes.tsx",
       "approval_ref": "VUONG-2026-11-01-NAV-SPLIT",
       "hunk_kind": "ROUTE_MOUNT",
-      "max_deleted_lines": 0,
+      "max_deleted_lines": 1,
       "approved_by": "VUONG",
       "approved_at": "2026-11-01",
-      "delegation": "Vuong approved in chat on 2026-11-01 (AI Native Loop as its own sidebar entry, URL kept). Not Bobby's approval: these are Q-owned paths, and Bobby reviews them at merge (DX-415)."
+      "delegation": "Vuong approved in chat on 2026-11-01 (AI Native Loop as its own sidebar entry, URL kept). Not Bobby's approval: these are Q-owned paths, and Bobby reviews them at merge (DX-415).",
+      "a3_note": "A3 B4 (DX-443, Vuong chat 2026-11-03): the module route line is replaced by one that wraps the element in its pane's error boundary (C5) and the flag-off notice (B4)."
     },
     {
       "path": "apps/portal/frontend/src/app/Sidebar.tsx",
@@ -231,10 +233,11 @@
       "path": "apps/portal/frontend/src/research/evidenceCursor.ts",
       "approval_ref": "VUONG-2026-11-01-REVERSE-LINKS",
       "hunk_kind": "HISTORY_STATE_KEEP",
-      "max_deleted_lines": 3,
+      "max_deleted_lines": 4,
       "approved_by": "VUONG",
       "approved_at": "2026-11-01",
-      "delegation": "Vuong approved in chat on 2026-11-01 (links from QuantBT to AI Native, R1 to R5). Not Bobby's approval: these are protected paths, and Bobby reviews them at merge (DX-419)."
+      "delegation": "Vuong approved in chat on 2026-11-01 (links from QuantBT to AI Native, R1 to R5). Not Bobby's approval: these are protected paths, and Bobby reviews them at merge (DX-419).",
+      "a3_note": "A3 F35 (DX-443, Vuong chat 2026-11-03): the two history writes and the hash replace now carry the address the cursor mounted on, so Back never moves a hash onto another route."
     },
     {
       "path": "apps/portal/frontend/src/research/EvidenceFlowRoute.tsx",
@@ -298,6 +301,591 @@
       "approved_by": "VUONG",
       "approved_at": "2026-11-01",
       "delegation": "Vuong approved in chat on 2026-11-01 (the one revision pin in execution.test.tsx). Not Bobby's approval: these are protected paths, and Bobby reviews them at merge (DX-419)."
+    },
+    {
+      "path": "apps/control-api/src/health/health.controller.ts",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_C2",
+      "max_deleted_lines": 13,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): C2. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/control-api/src/http-error.filter.ts",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_C2",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): C2. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/control-api/src/research/alpha-import.service.ts",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_U_R3",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): U-R3. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/control-api/src/research/dataset-bars.client.ts",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_U_R5",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): U-R5. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/control-api/src/research/dataset-bars.contract.ts",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_U_R5",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): U-R5. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/control-api/src/research/foundation.contract.ts",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_B2",
+      "max_deleted_lines": 2,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): B2, P29-R6. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/control-api/src/research/foundation.service.ts",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_B2",
+      "max_deleted_lines": 1,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): B2, P29-R6. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/control-api/src/research/journey.descriptor.v6.ts",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_B2",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): B2, P29-R6. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/control-api/src/research/report.service.ts",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_U_R2",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): U-R2. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/control-api/src/research/repository.ts",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_U_R1",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): U-R1, U-R3. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/control-api/src/research/run-admission.service.ts",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_U_R1",
+      "max_deleted_lines": 3,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): U-R1. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/control-api/src/research/run-create.error.ts",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_U_R1",
+      "max_deleted_lines": 1,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): U-R1. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/control-api/src/research/run-create.service.ts",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_U_R1",
+      "max_deleted_lines": 3,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): U-R1. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/control-api/test/fixtures/a3f/cell-causal-inner.current-source-freeze.json",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_7_6",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): §7.6. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/control-api/test/fixtures/a3f/cell-causal-inner.current-source-search.json",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_7_6",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): §7.6. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/control-api/test/fixtures/a3f/cell-wfo-global.current-source-freeze.json",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_7_6",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): §7.6. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/control-api/test/fixtures/a3f/cell-wfo-global.current-source-search.json",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_7_6",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): §7.6. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/control-api/test/health-readiness-bounded.spec.ts",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_C2",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): C2. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/control-api/test/health-readiness.db.spec.ts",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_C2",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): C2. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/control-api/test/health.spec.ts",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_C2",
+      "max_deleted_lines": 6,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): C2. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/control-api/test/research-a3d-intent-lookup.db.spec.ts",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_U_R1",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): U-R1. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/control-api/test/research-alpha-registered-source.spec.ts",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_U_R3",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): U-R3. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/control-api/test/research-journey-v5.spec.ts",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_B2",
+      "max_deleted_lines": 6,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): B2, P29-R6. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/control-api/test/research-journey-v6.spec.ts",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_B2",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): B2, P29-R6. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/control-api/test/research-report-read-stored.spec.ts",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_U_R2",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): U-R2. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/portal/backend/src/portal_api/api/routes_research_internal.py",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_U_R5",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): U-R5. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/portal/backend/src/portal_api/services/research_dataset_bars.py",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_U_R5",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): U-R5. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/portal/backend/tests/test_frontend_handoff.py",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_DX_417",
+      "max_deleted_lines": 1,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): DX-417, AP-01. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/portal/backend/tests/test_portal_links_api.py",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_DX_417",
+      "max_deleted_lines": 2,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): DX-417, AP-01. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/portal/backend/tests/test_portal_registry_api.py",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_DX_417",
+      "max_deleted_lines": 1,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): DX-417, AP-01. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/portal/backend/tests/test_portal_registry_contract.py",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_DX_417",
+      "max_deleted_lines": 2,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): DX-417, AP-01. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/portal/backend/tests/test_portal_registry_navigation_revision7.py",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_DX_417",
+      "max_deleted_lines": 3,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): DX-417, AP-01. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/portal/backend/tests/test_portal_summary_service.py",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_DX_417",
+      "max_deleted_lines": 2,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): DX-417, AP-01. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/portal/backend/tests/test_research_dataset_bars.py",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_U_R5",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): U-R5. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/portal/frontend/src/app/CommandPalette.tsx",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_B4",
+      "max_deleted_lines": 1,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): B4, C5. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/portal/frontend/src/app/ModuleErrorBoundary.tsx",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_B4",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): B4, C5. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/portal/frontend/src/app/PortalShell.tsx",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_B4",
+      "max_deleted_lines": 1,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): B4, C5. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/portal/frontend/src/lib/portalState.ts",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_13_2",
+      "max_deleted_lines": 1,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): §13.2. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/portal/frontend/src/research/ExecuteRoute.tsx",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_U_R7",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): U-R7, §7.6. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/portal/frontend/src/research/JourneyMap.tsx",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_B2",
+      "max_deleted_lines": 8,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): B2, P29-R6. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/portal/frontend/src/research/NewRun.tsx",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_C3",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): C3, §7.6. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/portal/frontend/src/research/NewRunRoute.tsx",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_C3",
+      "max_deleted_lines": 6,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): C3, §7.6. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/portal/frontend/src/research/RunLibrary.tsx",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_B1",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): B1, U-R7. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/portal/frontend/src/research/RunLibraryRoute.tsx",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_B1",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): B1, U-R7. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/portal/frontend/src/research/RunProgress.tsx",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_U_R7",
+      "max_deleted_lines": 1,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): U-R7, §7.6. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/portal/frontend/src/research/RunProgressRoute.tsx",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_U_R7",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): U-R7, §7.6. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/portal/frontend/src/research/alphaImportClient.ts",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_C3",
+      "max_deleted_lines": 1,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): C3, §7.6. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/portal/frontend/src/research/evidenceCursor.a3g.test.tsx",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_F35",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): F35. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/portal/frontend/src/research/foundationRoutes.tsx",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_B2",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): B2, P29-R6. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/portal/frontend/src/research/newRun.c3.test.tsx",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_C3",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): C3, §7.6. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/portal/frontend/src/research/newRun.test.tsx",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_C3",
+      "max_deleted_lines": 1,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): C3, §7.6. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/portal/frontend/src/research/runCreateClient.test.ts",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_U_R1",
+      "max_deleted_lines": 1,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): U-R1. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/portal/frontend/src/research/runCreateClient.ts",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_U_R1",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): U-R1. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/portal/frontend/src/research/runLibrary.rf06.test.tsx",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_B1",
+      "max_deleted_lines": 2,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): B1, U-R7. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/portal/frontend/src/research/screenRoutes.ts",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_B2",
+      "max_deleted_lines": 1,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): B2, P29-R6. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/portal/frontend/src/research/workspaceRoutes.test.tsx",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_AP_03",
+      "max_deleted_lines": 3,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): AP-03. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "packages/contracts/fixtures/research-foundation.journey-v6.valid.json",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_B2",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): B2, P29-R6. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "packages/contracts/generated/research-run-create.d.ts",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_U_R1",
+      "max_deleted_lines": 1,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): U-R1. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "packages/contracts/openapi/research-run-create.openapi.json",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_U_R1",
+      "max_deleted_lines": 1,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): U-R1. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "packages/contracts/test/research-foundation.spec.ts",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_B2",
+      "max_deleted_lines": 2,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): B2, P29-R6. Manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "scripts/execution-n29-product-acceptance.py",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_N29",
+      "max_deleted_lines": 2,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): DX-417, AP-01: n29 pins registry revision 8 exactly (was 7); no other check moves. Vuong approved this edit in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "services/portal-execution-edge-rs/contracts/n29-product-acceptance-v1/product-acceptance.v1.json",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_N29",
+      "max_deleted_lines": 3,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): DX-417, AP-01: accepted registry_revision 8 and the two registry evidence digests, written by the script's --refresh-evidence. Vuong approved this edit in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "services/portal-execution-edge-rs/contracts/n29-product-acceptance-v1/MANIFEST.sha256",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_N29",
+      "max_deleted_lines": 1,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): DX-417, AP-01: the acceptance file digest, written by --refresh-evidence. Vuong approved this edit in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "scripts/research-loop-v11/p09-foundation.spec.ts",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_B2",
+      "max_deleted_lines": 2,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): B2: the served Journey is revision 6. Vuong approved this edit in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "scripts/research-p23/w1-w2-read-receipt.mjs",
+      "approval_ref": "BOBBY-2026-11-03-A3",
+      "hunk_kind": "A3_B2",
+      "max_deleted_lines": 2,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-03",
+      "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): B2: the served Journey is revision 6 with its digest. Vuong approved this edit in chat 2026-11-03. Bobby reviews at merge."
     }
   ]
 }

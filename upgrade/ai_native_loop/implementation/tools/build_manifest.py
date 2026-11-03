@@ -17,6 +17,15 @@ Optional arguments (R2 re-diff 2026-10-22; with none of them the output is the
                           manifest_fields name the field). A case that names a field_id absent
                           from the new build stops the run (exit 3) and nothing is written.
                           Without this option the output is unchanged (0.1.0 / 0.2.0 bytes).
+  --expand-external       A3-C (C6, 2026-11-03): expand an external $ref whose target file is in the tree
+                          (relative to the openapi file), inlining the target's $defs as components named
+                          <file stem>__<def>; refs inside the target follow it. Without this option external
+                          refs stay opaque (GAP-A2-02), so earlier builds are unchanged byte for byte.
+  --bind-opaque SPEC      A3-C (C6): SPEC = <openapi file>#<json pointer>=<ref>[|<ref>...]; the opaque object at the
+                          pointer is replaced by oneOf of the refs (each an external file present in the tree), keeping
+                          its description. Use it only where the published description names the document (for
+                          RunRequestedSpec.requested_spec: "Exactly the research.requested-spec.v1 document", and
+                          the zod ResearchRequestedSpecSchema admits v1 and v2). Needs --expand-external.
 Baseline build: python3 -I build_manifest.py <pristine7818> quantbt_rag_field_manifest.json \
   --source-commit 7818d5631e0da37563bca5715fd46d40b66ef1de --mapping-version 0.2.0 --expect-files 23
 Eval-preserving build (0.3.0): python3 -I build_manifest.py <pristine7818> <out> \
@@ -43,6 +52,12 @@ SOURCE_COMMIT = _opt("--source-commit", "d3d99f26")
 MAPPING_VERSION = _opt("--mapping-version", "0.1.0")
 EXPECT_FILES = int(_opt("--expect-files", "17"))
 KEEP_EVAL = _opt("--keep-evaluation-cases", None)
+EXPAND_EXTERNAL = "--expand-external" in sys.argv
+if EXPAND_EXTERNAL:
+    sys.argv.remove("--expand-external")
+BIND_OPAQUE = []
+while "--bind-opaque" in sys.argv:
+    BIND_OPAQUE.append(_opt("--bind-opaque", None))
 if "--help" in sys.argv or "-h" in sys.argv or len(sys.argv) < 3:
     print(__doc__)
     sys.exit(0 if ("--help" in sys.argv or "-h" in sys.argv) else 2)
@@ -238,6 +253,97 @@ UNIT_SUFFIX = [("_fraction", "fraction"), ("_utc_ms", "utc_ms"), ("_ms", "ms"), 
 
 
 EXTERNAL_REFS = set()
+EXPANDED_REFS = set()  # A3-C (C6): (openapi file, external ref) expanded by --expand-external
+EXPANDED_FROM = {}  # A3-C (C6): inlined component name -> "<schema file>#/$defs/<name>"
+
+
+def _pointer(doc, pointer):
+    target = doc
+    for part in [p.replace("~1", "/").replace("~0", "~") for p in pointer.lstrip("/").split("/") if p]:
+        target = target[part]
+    return target
+
+
+def expand_external(doc, fname, base_dir):
+    """A3-C (C6): inline every external $ref whose file is in the tree; returns the doc (copied) with local refs only."""
+    doc = json.loads(json.dumps(doc))
+    schemas = doc.setdefault("components", {}).setdefault("schemas", {})
+    for spec in BIND_OPAQUE:
+        target_file, rest = spec.split("#", 1)
+        if target_file != fname:
+            continue
+        pointer, refs = rest.split("=", 1)
+        parent_ptr, key = pointer.rsplit("/", 1)
+        parent = _pointer(doc, parent_ptr)
+        node = parent[key]
+        assert node.get("type") == "object" and "properties" not in node, f"--bind-opaque {spec}: not an opaque object"
+        parent[key] = {**({"description": node["description"]} if "description" in node else {}),
+                       "oneOf": [{"$ref": ref} for ref in refs.split("|")]}
+    loaded = {}
+
+    def local_name(path, defname):
+        stem = path.name.split(".schema.json")[0].split(".json")[0].replace("-", "_").replace(".", "_")
+        return f"{stem}__{defname}" if defname else stem
+
+    def inline(path):
+        """Load an external file once; copy its $defs (and itself) into components with rewritten refs."""
+        if path in loaded:
+            return
+        loaded[path] = True
+        ext = json.loads(path.read_text())
+
+        def rewrite(node):
+            if isinstance(node, dict):
+                out = {}
+                for k, v in node.items():
+                    if k == "$ref" and isinstance(v, str):
+                        out[k] = ref_of(path.parent, v, path)
+                    elif k in ("$schema", "$id", "$defs"):
+                        continue
+                    else:
+                        out[k] = rewrite(v)
+                return out
+            if isinstance(node, list):
+                return [rewrite(x) for x in node]
+            return node
+
+        for defname, d in (ext.get("$defs") or {}).items():
+            schemas[local_name(path, defname)] = {**rewrite(d), "x-expanded-from": f"{path.name}#/$defs/{defname}"}
+            EXPANDED_FROM[local_name(path, defname)] = f"{path.name}#/$defs/{defname}"
+        schemas[local_name(path, None)] = {**rewrite(ext), "x-expanded-from": path.name}
+        EXPANDED_FROM[local_name(path, None)] = path.name
+
+    def ref_of(base, ref, current=None):
+        if ref.startswith("#/$defs/") and current is not None:
+            return f"#/components/schemas/{local_name(current, ref.split('/')[-1])}"
+        if ref.startswith("#"):
+            return ref
+        file_part, _, frag = ref.partition("#")
+        path = (base / file_part).resolve()
+        if not path.exists():
+            return ref
+        inline(path)
+        if frag.startswith("/$defs/"):
+            return f"#/components/schemas/{local_name(path, frag.split('/')[-1])}"
+        return f"#/components/schemas/{local_name(path, None)}"
+
+    def walk(node):
+        if isinstance(node, dict):
+            for k, v in list(node.items()):
+                if k == "$ref" and isinstance(v, str) and not v.startswith("#"):
+                    new = ref_of(base_dir, v)
+                    if new != v:
+                        EXPANDED_REFS.add((fname, v))
+                        node[k] = new
+                else:
+                    walk(v)
+        elif isinstance(node, list):
+            for x in node:
+                walk(x)
+
+    walk({k: v for k, v in doc.items() if k != "components"})
+    walk(doc["components"])
+    return doc
 
 
 class Ctx:
@@ -460,7 +566,7 @@ class Walker:
                         if "enum" in cand:
                             absence = [f"{sib}:{v}" for v in cand["enum"]]
                             break
-            if path != "$" or "x-external-ref" in n:
+            if path != "$" or "x-external-ref" in n or "x-expanded-from" in n:  # A3-C (C6): an expanded body keeps its body row
                 key = (ctx.fname, root, path)
                 self.emit(key, {
                     "_file": ctx.fname, "_root": root, "_path": path, "_name": name, "_type": ftype,
@@ -534,9 +640,12 @@ request_refs = {}
 op_meta = {}
 for f in files:
     doc = json.loads(f.read_text())
+    own_components = len(doc.get("components", {}).get("schemas", {}))
+    if EXPAND_EXTERNAL:
+        doc = expand_external(doc, f.name, f.parent)  # A3-C (C6)
     ctx = Ctx(f.name, doc)
     contracts[f.name] = {"title": doc["info"]["title"], "version": doc["info"]["version"],
-                         "component_schemas": len(ctx.schemas)}
+                         "component_schemas": own_components}
     req_acc = set()
     param_acc = set()
     collect_refs(ctx, doc.get("components", {}).get("parameters", {}), param_acc)
@@ -648,6 +757,8 @@ for key in sorted(walker.entries, key=lambda k: (k[0], k[1], k[2])):
         pref = f"{e['_file']}#/paths/{primary_op} (opaque {e.get('_opaque')})"
     elif owner in comp_names:
         pref = f"{e['_file']}#/components/schemas/{owner}"
+    elif owner in EXPANDED_FROM:  # A3-C (C6): a schema inlined by --expand-external names its source file
+        pref = f"{EXPANDED_FROM[owner]} (expanded from {e['_file']})"
     else:
         pref = f"{e['_file']}#/paths/{primary_op} (inline response {owner})"
     # semantics
@@ -986,6 +1097,8 @@ for f in files:
     for m_ in re.finditer(r'"\$ref":\s*"([^#"][^"]*)"', f.read_text()):
         EXTERNAL_REFS.add((f.name, m_.group(1)))
 for fname, ref in sorted(EXTERNAL_REFS):
+    if (fname, ref) in EXPANDED_REFS:
+        continue  # A3-C (C6): expanded by --expand-external; its fields are enumerated above
     if (OAPI / ref.split("#")[0]).exists():
         unresolved.append({"item": f"{fname} -> {ref}", "reason": "external $ref target present in the source tree but not expanded by this builder (refs stay opaque, same rule as 0.1.0); fields below this ref are not enumerated (GAP-A2-02)"})
     else:

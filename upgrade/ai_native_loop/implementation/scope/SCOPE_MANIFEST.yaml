@@ -450,6 +450,528 @@ additive_wiring:
       category: OPTIONAL_DISABLED
       locator: "V11 §4.2 [SUY RA]"
 
+    # A3 closeout (Bobby 2026-11-03, DX-443; manifest edit approved by Vuong in chat 2026-11-03): one entry per path, never a wildcard (A3 §3.3, §17.3).
+    - path: "apps/control-api/src/health/health.controller.ts"
+      hunk_kind: A3_C2
+      why: "C2, packet A3-E. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: MODIFY
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/control-api/src/http-error.filter.ts"
+      hunk_kind: A3_C2
+      why: "C2, packet A3-E. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/control-api/src/research/alpha-import.service.ts"
+      hunk_kind: A3_U_R3
+      why: "U-R3, packet A3-B. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/control-api/src/research/dataset-bars.client.ts"
+      hunk_kind: A3_U_R5
+      why: "U-R5, packet A3-A. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/control-api/src/research/dataset-bars.contract.ts"
+      hunk_kind: A3_U_R5
+      why: "U-R5, packet A3-A. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/control-api/src/research/foundation.contract.ts"
+      hunk_kind: A3_B2
+      why: "B2, P29-R6, packet A3-G. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: MODIFY
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/control-api/src/research/foundation.service.ts"
+      hunk_kind: A3_B2
+      why: "B2, P29-R6, packet A3-G. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: MODIFY
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/control-api/src/research/journey.descriptor.v6.ts"
+      hunk_kind: A3_B2
+      why: "B2, P29-R6, packet A3-G. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/control-api/src/research/report.service.ts"
+      hunk_kind: A3_U_R2
+      why: "U-R2, packet A3-B. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/control-api/src/research/repository.ts"
+      hunk_kind: A3_U_R1
+      why: "U-R1, U-R3, packet A3-B,D. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/control-api/src/research/run-admission.service.ts"
+      hunk_kind: A3_U_R1
+      why: "U-R1, packet A3-D. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: MODIFY
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/control-api/src/research/run-create.error.ts"
+      hunk_kind: A3_U_R1
+      why: "U-R1, packet A3-D. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: MODIFY
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/control-api/src/research/run-create.service.ts"
+      hunk_kind: A3_U_R1
+      why: "U-R1, packet A3-D. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: MODIFY
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/control-api/test/fixtures/a3f/cell-causal-inner.current-source-freeze.json"
+      hunk_kind: A3_7_6
+      why: "§7.6, packet A3-F. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/control-api/test/fixtures/a3f/cell-causal-inner.current-source-search.json"
+      hunk_kind: A3_7_6
+      why: "§7.6, packet A3-F. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/control-api/test/fixtures/a3f/cell-wfo-global.current-source-freeze.json"
+      hunk_kind: A3_7_6
+      why: "§7.6, packet A3-F. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/control-api/test/fixtures/a3f/cell-wfo-global.current-source-search.json"
+      hunk_kind: A3_7_6
+      why: "§7.6, packet A3-F. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/control-api/test/health-readiness-bounded.spec.ts"
+      hunk_kind: A3_C2
+      why: "C2, packet A3-E. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/control-api/test/health-readiness.db.spec.ts"
+      hunk_kind: A3_C2
+      why: "C2, packet A3-E. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/control-api/test/health.spec.ts"
+      hunk_kind: A3_C2
+      why: "C2, packet A3-E. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: MODIFY
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/control-api/test/research-a3d-intent-lookup.db.spec.ts"
+      hunk_kind: A3_U_R1
+      why: "U-R1, packet A3-D. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/control-api/test/research-alpha-registered-source.spec.ts"
+      hunk_kind: A3_U_R3
+      why: "U-R3, packet A3-B. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/control-api/test/research-journey-v5.spec.ts"
+      hunk_kind: A3_B2
+      why: "B2, P29-R6, packet A3-G. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: MODIFY
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/control-api/test/research-journey-v6.spec.ts"
+      hunk_kind: A3_B2
+      why: "B2, P29-R6, packet A3-G. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/control-api/test/research-report-read-stored.spec.ts"
+      hunk_kind: A3_U_R2
+      why: "U-R2, packet A3-B. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/portal/backend/src/portal_api/api/routes_research_internal.py"
+      hunk_kind: A3_U_R5
+      why: "U-R5, packet A3-A. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/portal/backend/src/portal_api/services/research_dataset_bars.py"
+      hunk_kind: A3_U_R5
+      why: "U-R5, packet A3-A. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/portal/backend/tests/test_frontend_handoff.py"
+      hunk_kind: A3_DX_417
+      why: "DX-417, AP-01, packet A3-G. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: MODIFY
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/portal/backend/tests/test_portal_links_api.py"
+      hunk_kind: A3_DX_417
+      why: "DX-417, AP-01, packet A3-G. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: MODIFY
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/portal/backend/tests/test_portal_registry_api.py"
+      hunk_kind: A3_DX_417
+      why: "DX-417, AP-01, packet A3-G. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: MODIFY
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/portal/backend/tests/test_portal_registry_contract.py"
+      hunk_kind: A3_DX_417
+      why: "DX-417, AP-01, packet A3-G. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: MODIFY
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/portal/backend/tests/test_portal_registry_navigation_revision7.py"
+      hunk_kind: A3_DX_417
+      why: "DX-417, AP-01, packet A3-G. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: MODIFY
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/portal/backend/tests/test_portal_summary_service.py"
+      hunk_kind: A3_DX_417
+      why: "DX-417, AP-01, packet A3-G. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: MODIFY
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/portal/backend/tests/test_research_dataset_bars.py"
+      hunk_kind: A3_U_R5
+      why: "U-R5, packet A3-A. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/portal/frontend/src/app/CommandPalette.tsx"
+      hunk_kind: A3_B4
+      why: "B4, C5, packet A3-G. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: MODIFY
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/portal/frontend/src/app/ModuleErrorBoundary.tsx"
+      hunk_kind: A3_B4
+      why: "B4, C5, packet A3-G. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/portal/frontend/src/app/PortalShell.tsx"
+      hunk_kind: A3_B4
+      why: "B4, C5, packet A3-G. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: MODIFY
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/portal/frontend/src/lib/portalState.ts"
+      hunk_kind: A3_13_2
+      why: "§13.2, packet A3-G. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: MODIFY
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/portal/frontend/src/research/ExecuteRoute.tsx"
+      hunk_kind: A3_U_R7
+      why: "U-R7, §7.6, packet A3-G. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/portal/frontend/src/research/JourneyMap.tsx"
+      hunk_kind: A3_B2
+      why: "B2, P29-R6, packet A3-G. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: MODIFY
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/portal/frontend/src/research/NewRun.tsx"
+      hunk_kind: A3_C3
+      why: "C3, §7.6, packet A3-G. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/portal/frontend/src/research/NewRunRoute.tsx"
+      hunk_kind: A3_C3
+      why: "C3, §7.6, packet A3-F. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: MODIFY
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/portal/frontend/src/research/RunLibrary.tsx"
+      hunk_kind: A3_B1
+      why: "B1, U-R7, packet A3-G. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/portal/frontend/src/research/RunLibraryRoute.tsx"
+      hunk_kind: A3_B1
+      why: "B1, U-R7, packet A3-G. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/portal/frontend/src/research/RunProgress.tsx"
+      hunk_kind: A3_U_R7
+      why: "U-R7, §7.6, packet A3-G. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: MODIFY
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/portal/frontend/src/research/RunProgressRoute.tsx"
+      hunk_kind: A3_U_R7
+      why: "U-R7, §7.6, packet A3-F,G. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/portal/frontend/src/research/alphaImportClient.ts"
+      hunk_kind: A3_C3
+      why: "C3, §7.6, packet A3-F. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: MODIFY
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/portal/frontend/src/research/evidenceCursor.a3g.test.tsx"
+      hunk_kind: A3_F35
+      why: "F35, packet A3-G. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/portal/frontend/src/research/foundationRoutes.tsx"
+      hunk_kind: A3_B2
+      why: "B2, P29-R6, packet A3-G. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/portal/frontend/src/research/newRun.c3.test.tsx"
+      hunk_kind: A3_C3
+      why: "C3, §7.6, packet A3-F. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/portal/frontend/src/research/newRun.test.tsx"
+      hunk_kind: A3_C3
+      why: "C3, §7.6, packet A3-D. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: MODIFY
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/portal/frontend/src/research/runCreateClient.test.ts"
+      hunk_kind: A3_U_R1
+      why: "U-R1, packet A3-D. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: MODIFY
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/portal/frontend/src/research/runCreateClient.ts"
+      hunk_kind: A3_U_R1
+      why: "U-R1, packet A3-D. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/portal/frontend/src/research/runLibrary.rf06.test.tsx"
+      hunk_kind: A3_B1
+      why: "B1, U-R7, packet A3-G. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: MODIFY
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/portal/frontend/src/research/screenRoutes.ts"
+      hunk_kind: A3_B2
+      why: "B2, P29-R6, packet A3-G. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: MODIFY
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/portal/frontend/src/research/workspaceRoutes.test.tsx"
+      hunk_kind: A3_AP_03
+      why: "AP-03, packet A3-G. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: MODIFY
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "packages/contracts/fixtures/research-foundation.journey-v6.valid.json"
+      hunk_kind: A3_B2
+      why: "B2, P29-R6, packet A3-G. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "packages/contracts/generated/research-run-create.d.ts"
+      hunk_kind: A3_U_R1
+      why: "U-R1, packet A3-D. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: MODIFY
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "packages/contracts/openapi/research-run-create.openapi.json"
+      hunk_kind: A3_U_R1
+      why: "U-R1, packet A3-D. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: MODIFY
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "packages/contracts/test/research-foundation.spec.ts"
+      hunk_kind: A3_B2
+      why: "B2, P29-R6, packet A3-G. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: MODIFY
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+
+    - path: "scripts/execution-n29-product-acceptance.py"
+      hunk_kind: A3_N29
+      why: "DX-417, AP-01: n29 pins registry revision 8 exactly (was 7); no other check moves. Vuong approved editing n29 and the two Journey pins in chat 2026-11-03 (A3 §12.3, DX-443)."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: MODIFY
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "services/portal-execution-edge-rs/contracts/n29-product-acceptance-v1/product-acceptance.v1.json"
+      hunk_kind: A3_N29
+      why: "DX-417, AP-01: accepted registry_revision 8 and the two registry evidence digests, written by the script's --refresh-evidence. Vuong approved editing n29 and the two Journey pins in chat 2026-11-03 (A3 §12.3, DX-443)."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: MODIFY
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "services/portal-execution-edge-rs/contracts/n29-product-acceptance-v1/MANIFEST.sha256"
+      hunk_kind: A3_N29
+      why: "DX-417, AP-01: the acceptance file digest, written by --refresh-evidence. Vuong approved editing n29 and the two Journey pins in chat 2026-11-03 (A3 §12.3, DX-443)."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: MODIFY
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "scripts/research-loop-v11/p09-foundation.spec.ts"
+      hunk_kind: A3_B2
+      why: "B2: the served Journey is revision 6. Vuong approved editing n29 and the two Journey pins in chat 2026-11-03 (A3 §12.3, DX-443)."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: MODIFY
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "scripts/research-p23/w1-w2-read-receipt.mjs"
+      hunk_kind: A3_B2
+      why: "B2: the served Journey is revision 6 with its digest. Vuong approved editing n29 and the two Journey pins in chat 2026-11-03 (A3 §12.3, DX-443)."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: MODIFY
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
 read_only:
   - pattern: "apps/control-api/src/research/**"
     owner: Q

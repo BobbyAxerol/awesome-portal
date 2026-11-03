@@ -7,7 +7,8 @@
 #      the readiness answer names; log ACL: owner and mode of every cell container log file and of the Docker data root,
 #      and the log driver's rotation options.
 #   O  readiness dependency (only with --db-pause or --db-stop, a labelled dev-cell fault): the cell's PostgreSQL container is
-#      paused (stalled) or stopped; /readyz must answer 503 naming postgres unavailable within 20 s, then 200 ready after it.
+#      paused (stalled) or stopped; /readyz must answer 503 naming postgres unavailable, with its reason and a request id,
+#      within 5 s (the compose healthcheck timeout; A3-E C2 bounds the probe at 2 s), then 200 ready after it.
 # Prints `name=value` lines and a last line `ops_check=PASS|FAIL`. No log or row content is printed.
 # Usage: bash ops_check.sh [--db-pause|--db-stop]   (from any directory, as the cell owner)
 set -uo pipefail
@@ -48,7 +49,9 @@ db_fault() {  # $1 = pause | stop: a labelled dev-cell fault on the cell Postgre
   back=""; for _ in $(seq 1 40); do back="$(readyz)"; [[ "$back" == "200 "*'"postgres":"ready"'* ]] && break; sleep 3; done
   echo "readyz_db_${1}_body=$(printf '%s' "$down" | head -c 300)"
   echo "readyz_db_${1}=$(printf '%s' "$down" | grep -o -E '^(no answer|[0-9]{3})')$(printf '%s' "$down" | grep -o '"postgres":"[a-z_]*"' | sed 's/^/ /') after $(echo "$t1-$t0" | bc) s · after the fault: $(printf '%s' "$back" | grep -o -E '^[0-9]{3}') $(printf '%s' "$back" | grep -o '"postgres":"[a-z_]*"')"
-  [[ "$down" == "503 "*'"postgres":"unavailable"'* && "$back" == "200 "*'"postgres":"ready"'* ]] && check "readiness_db_${1}" PASS || check "readiness_db_${1}" FAIL
+  echo "readyz_db_${1}_reason=$(printf '%s' "$down" | grep -o '"reason":"[A-Z_]*"' | head -1) $(printf '%s' "$down" | grep -o '"request_id":"[A-Za-z0-9_-]*"')"
+  [[ "$down" == "503 "*'"postgres":"unavailable"'* && "$down" == *'"reason":"'* && "$down" == *'"request_id":"'* && "$down" != *'REQUEST_REJECTED'*
+     && $(echo "$t1-$t0 < 5" | bc) -eq 1 && "$back" == "200 "*'"postgres":"ready"'* ]] && check "readiness_db_${1}" PASS || check "readiness_db_${1}" FAIL
 }
 case "${1:-}" in --db-pause) db_fault pause ;; --db-stop) db_fault stop ;; esac
 
