@@ -113,7 +113,8 @@ import {
   heldCopy,
   nativeField,
   INTENT_LABEL,
-  LOOKUP_UNAVAILABLE,
+  preflightRefusalLine, // A3-D F41
+  reconcileNote, // A3-D U-R1
   newestCommand,
   nextLine,
   NO_RUN_CREATED,
@@ -256,14 +257,15 @@ import {
   STRANDED_LINE,
   STRANDED_REASON,
 } from "../state/verifyContinuation";
-import { PLAN_INPUTS_TITLE, planInputIssues, planInputsOf, planInputsReason, probeSpecOfInputs, WINDOW_BOUND_LABELS, type PlanInputs } from "../state/verifyInputs";
+import { FIXED_PIN_WORDS, fixedPinNames, PLAN_INPUTS_TITLE, planInputIssues, planInputsOf, planInputsReason, probeSpecOfInputs, WINDOW_BOUND_LABELS, type PlanInputs } from "../state/verifyInputs";
 import { BATCH_COMPOSER_TITLE, batchSpecOfComposer, composerAlphas, composerIssues, composerReuseLines, emptyComposer, type BatchComposerInputs } from "../state/verifyBatchComposer"; // S12-P10
 import { useReuseCandidates } from "../state/verifyReuseCandidates"; // S12-P11 (DX-349 draft)
 import { BatchComposer, CTA_CHECK_BATCH } from "./BatchComposer"; // S12-P10
+import { StageRegister } from "./StageRegister"; // A3-I (QF-04-06)
 import { PlanDataFields, useDatasetChoices } from "./PlanDataFields"; // S12-P30A (walk-through #13)
 // end S11-B5
 // end S6-A1
-import { datasetOnlyText, pinnedMarketOf } from "../state/writeIndicator";
+import { barsReadable, datasetOnlyText, pinnedMarketOf } from "../state/writeIndicator";
 import { useBarsPage, useMarketBinding } from "../state/useAnalysis";
 import { useViewState } from "../state/ViewStateStore";
 import { useWorkspace } from "../state/WorkspaceStore";
@@ -1439,6 +1441,7 @@ export function VerifyProbe() {
   const inputsRevision = inputsSource?.kind === "WORKSPACE_REVISION" && inputsSource.draft_id && inputsSource.revision_id ? inputsSource : null;
   const inputsContract = contractOf(useRevisionContract(actor, workspaceKey, inputsRevision?.draft_id ?? null, inputsRevision?.revision_id ?? null).data?.body ?? null);
   const formInputs: PlanInputs | null = inputsOpen && plan ? (inputsDraft?.planId === plan.plan_revision_id ? inputsDraft.value : planInputsOf(plan, inputsContract)) : null;
+  const fixedPins = plan ? fixedPinNames(plan, inputsContract) : new Set<string>(); // S12-A3I
   const datasetChoices = useDatasetChoices(actor, workspaceKey, formInputs !== null || composerOpen); // S12-P30A (walk-through #13)
   // end S11-A1
   const setInputs = (patch: Partial<PlanInputs>) => {
@@ -1648,11 +1651,10 @@ export function VerifyProbe() {
       <div className="mono an-verify-stage-detail" title={stage.detail} data-stage-detail>
         {stage.detail}
       </div>
-      {stage.key === "register" && refineEntry && !boundVersion ? (
-        <div className="an-verify-actions" data-stage-register>
-          <NavButton label={REGISTER_ON_03} target="ai_native_refine" refId={sessionId} state={refineEntry} title={REGISTER_ON_03_TITLE} />
-        </div>
-      ) : null /* S12-P4A (QF-04-06): registration needs 03's Check candidate + exact-bytes confirmation; 04 opens it on this revision */}
+      {stage.key === "register" && refineEntry && !boundVersion && source?.kind === "WORKSPACE_REVISION" ? (
+        /* A3-I (QF-04-06): the inline step registers the plan's exact bytes under the server's row; Register on 03 stays when it cannot. */
+        <StageRegister source={source} fallback={<NavButton label={REGISTER_ON_03} target="ai_native_refine" refId={sessionId} state={refineEntry} title={REGISTER_ON_03_TITLE} />} />
+      ) : null}
     </div>
   );
 
@@ -1666,7 +1668,7 @@ export function VerifyProbe() {
   else if (readDenied) chartBody = <div className="an-data-card-wrap"><StateNotice title="Experiment" state={aiNativeRefusalState(readDenied)} /></div>;
   else if (view === "cold" && (experimentId === null || detail !== null || detailQuery.error)) chartBody = picker;
   else if (bindingRef === null) chartBody = <div className="an-chart-empty">data UNBOUND · no market context pinned · the probe reads its data from the plan</div>;
-  else if (binding?.source_kind === "DATASET") chartBody = <div className="an-chart-empty" data-dataset-binding>{datasetOnlyText(binding.dataset_id)}</div>; // S12-P19 (D2)
+  else if (binding && !barsReadable(binding)) chartBody = <div className="an-chart-empty" data-dataset-binding>{datasetOnlyText(binding.dataset_id)}</div>; // S12-P19 (D2)
   else if (page === null && !barsQuery.error) chartBody = <div className="an-chart-empty">reading bars…</div>;
   else chartBody = <div className="an-chart" data-verify-chart>{svgChartAdapter.render(scene, { onCursor: (index: number | null) => setCursor(index), onBrush: () => undefined, onLegendAction: () => undefined })}</div>;
 
@@ -1729,7 +1731,7 @@ export function VerifyProbe() {
         {lastReconcile && (lastReconcile.answer === "UNKNOWN" || lastReconcile.reason_code === "LOOKUP_UNAVAILABLE_BR14") ? (
           <>
             <span className="mono an-reason" data-lookup-unavailable>
-              {LOOKUP_UNAVAILABLE}
+              {reconcileNote(lastReconcile) /* A3-D U-R1: the typed reason or the deadline of an open lookup */}
             </span>
             <NavButton label={OPEN_LIBRARY} target="run_library" refId={null} title="the run library · find the run by its intent · never linked by time" />
           </>
@@ -2032,12 +2034,22 @@ export function VerifyProbe() {
           />
         </label>
       ))}
-      {Object.keys(formInputs.pins).map((name) => (
-        <label key={name} className="an-lesson-field">
-          <span className="an-lbl">pin {name}</span>
-          <input className="mono" value={formInputs.pins[name]} onChange={(event) => setInputs({ pins: { ...formInputs.pins, [name]: event.target.value } })} data-plan-pin={name} />
-        </label>
-      ))}
+      {Object.keys(formInputs.pins).map((name) =>
+        fixedPins.has(name) ? (
+          /* S12-A3I (A3 §13.2): a FIXED parameter is the contract's value, read-only; it still travels in the spec. */
+          <div key={name} className="an-lesson-field">
+            <span className="an-lbl">pin {name} · fixed</span>
+            <output className="mono" data-plan-pin-fixed={name}>
+              {formInputs.pins[name]} · {FIXED_PIN_WORDS}
+            </output>
+          </div>
+        ) : (
+          <label key={name} className="an-lesson-field">
+            <span className="an-lbl">pin {name}</span>
+            <input className="mono" value={formInputs.pins[name]} onChange={(event) => setInputs({ pins: { ...formInputs.pins, [name]: event.target.value } })} data-plan-pin={name} />
+          </label>
+        ),
+      )}
       <label className="an-lesson-field">
         <span className="an-lbl">random seed</span>
         <input className="mono" inputMode="numeric" value={formInputs.seed} onChange={(event) => setInputs({ seed: event.target.value })} data-plan-input="seed" />
@@ -2523,10 +2535,16 @@ export function VerifyProbe() {
     localRows.push({
       key: `rcl-${item.reconcile_id}`,
       at: item.at_utc_ms,
-      label: item.answer === "FOUND" ? "running QuantBT" : "submit outcome unknown",
-      tone: item.answer === "FOUND" ? "teal" : "gold",
-      detail: `reconcile · ${item.answer} · ${item.method}${item.run_id ? ` · ${runLabel(item.run_id, runtime)}` : ""}${item.answer === "UNKNOWN" ? ` · ${LOOKUP_UNAVAILABLE}` : ""}`,
+      // A3-D U-R1: a proven non-admission is its own row (no run, slot released), not "outcome unknown".
+      label: item.answer === "FOUND" ? "running QuantBT" : item.answer === "CONFIRMED_NOT_ACCEPTED" ? "not admitted" : "submit outcome unknown",
+      tone: item.answer === "FOUND" ? "teal" : item.answer === "CONFIRMED_NOT_ACCEPTED" ? "grey" : "gold",
+      detail: `reconcile · ${item.answer} · ${item.method}${item.run_id ? ` · ${runLabel(item.run_id, runtime)}` : ""}${item.answer === "UNKNOWN" || item.answer === "CONFIRMED_NOT_ACCEPTED" ? ` · ${reconcileNote(item)}` : ""}`,
     });
+  }
+  // A3-D F41: every refused preflight of the command keeps its row (a retry adds one; the earlier stays).
+  for (const item of read && "preflight_refusals" in read ? read.preflight_refusals ?? [] : []) {
+    localRows.push({ key: `pfr-${item.refusal_id}`, at: item.at_utc_ms, label: "preflight refused", tone: item.settled_state === "WAITING_RESOURCE" ? "gold" : "red",
+      detail: preflightRefusalLine(item) });
   }
   localRows.sort((left, right) => (left.at ?? 0) - (right.at ?? 0));
   const activityPanel = (
@@ -2667,9 +2685,11 @@ export function VerifyProbe() {
 
   /* -------------------------------------------------------------- composer */
   const composerChips: ComposerChip[] = [
-    { label: "@chart", title: () => (binding ? `@chart → ${binding.binding_ref}` : "@chart · UNBOUND · no market context"), on: () => binding !== null },
+    { label: "@chart", title: () => (binding ? `@chart → ${binding.binding_ref}` : "@chart · UNBOUND · no market context"), on: () => binding !== null,
+      resolve: () => (binding ? [{ ref_kind: "MARKET", ref: binding.binding_ref }] : []) }, // S12-A3I (QF-SH-16)
     { label: "@source", title: () => (sourceLabel ? `@source → ${sourceLabel}` : "@source · UNBOUND · no source"), on: () => sourceLabel !== null },
-    { label: "@run", title: () => (runId ? `@run → ${runLabel(runId, runtime)}${selectedLabel ? ` · ${selectedLabel}` : ""} · ${selectedNode?.state === "REUSED" ? "REUSED" : status ?? "status NOT_PUBLISHED"}${evidence?.v === "PENDING_RUN_EVIDENCE" ? " · PENDING_RUN_EVIDENCE" : ""}` : "@run · UNBOUND · no run selected"), on: () => runId !== null },
+    { label: "@run", title: () => (runId ? `@run → ${runLabel(runId, runtime)}${selectedLabel ? ` · ${selectedLabel}` : ""} · ${selectedNode?.state === "REUSED" ? "REUSED" : status ?? "status NOT_PUBLISHED"}${evidence?.v === "PENDING_RUN_EVIDENCE" ? " · PENDING_RUN_EVIDENCE" : ""}` : "@run · UNBOUND · no run selected"), on: () => runId !== null,
+      resolve: () => (runId ? [{ ref_kind: "RUN", ref: runId }] : []) }, // S12-A3I (QF-SH-16): the run of the selected node, pinned on Send
     {
       label: "@window",
       title: () =>

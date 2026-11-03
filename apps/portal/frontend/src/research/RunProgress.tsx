@@ -66,6 +66,9 @@ import { ResearchScopedAnchor } from "./ResearchScopedLink";
 import { trialLabel, trialTitle } from "./trialLabel";
 import { humanise } from "./humanise";
 import { PageHeader } from "./PageHeader";
+// A3-G (U-R7, AP-03): the run's AI Native entry, when the route reads whether AI Native serves.
+import type { AiNativeAvailabilityView } from "../features/ai-native/state/entryAvailability";
+import { RunEntryLink } from "../features/ai-native/shell/RunEntryLink";
 import { NativeExecutionPanel } from "./NativeExecutionPanel";
 import { RunDeclarationRead } from "./RunDeclarationRead";
 import { reasonCodeSentence, REFUSAL_COPY } from "./researchRefusal";
@@ -2332,6 +2335,8 @@ export interface RunProgressProps {
   /** The console page's own refusal (an outage there is not a page-wide failure). */
   consoleRefusal?: ProgressRefusal | null;
   onRetryConsole?: () => void;
+  /** A3-G (U-R7): whether AI Native serves; absent = this mount offers no AI Native entry. */
+  aiNative?: AiNativeAvailabilityView;
 }
 
 export function RunProgress(props: RunProgressProps) {
@@ -2550,7 +2555,13 @@ export function RunProgress(props: RunProgressProps) {
     <div data-screen="run-progress" style={ROOT}>
       <Header
         title={title}
-        right={<TransportDot transport={transport} live={live} face={face} />}
+        right={
+          <>
+            <TransportDot transport={transport} live={live} face={face} />
+            {/* A3-G (U-R7): only for a run the progress read answered; Back returns here. */}
+            {props.aiNative && read ? <RunEntryLink runId={runId} availability={props.aiNative} from="run_progress" fromRef={runId} /> : null}
+          </>
+        }
         next={
           offerNext
             ? {

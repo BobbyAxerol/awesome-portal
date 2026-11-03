@@ -15,7 +15,7 @@ import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { NewRun } from "./NewRun";
-import { type RegistryEntry, alphaImportApi, toRefusal } from "./alphaImportClient";
+import { REGISTRY_MAX_PAGES, type RegistryEntry, alphaImportApi, toRefusal } from "./alphaImportClient";
 import type { AtlasDocument } from "./atlas";
 import { type AtlasResponse, foundationApi, toFoundationRefusal } from "./foundationClient";
 import { STEPS, type StepId, type DraftConstraints, type ParameterEntry, type RunDraft, RECEIPT_ALPHA, applyCoveragePrefillFor, coveragePrefillAllowed, applyOverrides, draftFromRequestedSpec, draftIsEmpty, firstIncompleteStep, parameterEntriesFrom, planCoverage, serializeRequestedSpec, usesSpecV2 } from "./runDraft";
@@ -34,6 +34,8 @@ import { isWhatIf } from "./WhatIfCard";
 import type { ForkSource } from "./NewRun";
 import { researchState, type ResearchState } from "./state";
 import { withWorkspace } from "./runLinks";
+import { AiNativeReturnLink } from "../features/ai-native/shell/ReturnLink";
+import { returnContextOf } from "../features/ai-native/state/returnContext";
 
 /** An empty declaration. Every field is the reader's to fill. */
 export function emptyDraft(): RunDraft {
@@ -187,6 +189,8 @@ export function NewRunRoute() {
 
 function NewRunRouteBody({ onStartOver, workspaceId, draftScope }: { onStartOver: () => void; workspaceId?: string; draftScope: RunDraftScope | null }) {
   const location = useLocation();
+  /* A3 §7.6: opened from an AI Native focus (`Send to full verification`), the way back rides in history state. */
+  const returnContext = useMemo(() => returnContextOf(location.state), [location.state]);
   const [atlas, setAtlas] = useState<AtlasResponse | null>(null);
   const [atlasState, setAtlasState] = useState<ResearchState>(() =>
     researchState({ kind: "in-flight", hasAcceptedResponse: false }),
@@ -222,15 +226,19 @@ function NewRunRouteBody({ onStartOver, workspaceId, draftScope }: { onStartOver
   const [registryState, setRegistryState] = useState<ResearchState>(() =>
     researchState({ kind: "in-flight", hasAcceptedResponse: false }),
   );
+  /* A3 C3: whether the registry read reached its last page; null until it answered. */
+  const [registryComplete, setRegistryComplete] = useState<boolean | null>(null);
 
   useEffect(() => {
     let live = true;
+    /* A3 C3 (DX-374): every page, not the first 200 rows; a bound reached is partial and says what was not read. */
     alphaImportApi
-      .registry(workspaceId)
+      .registryAll(workspaceId)
       .then((response) => {
         if (!live) return;
         setRegistry(response.entries);
-        setRegistryState(researchState({ kind: "ok", rowCount: response.entries.length }));
+        setRegistryState(researchState({ kind: "ok", rowCount: response.entries.length, declaredUnavailable: response.complete ? [] : [`registry pages past the first ${REGISTRY_MAX_PAGES}`] }));
+        setRegistryComplete(response.complete);
       })
       .catch((error: unknown) => {
         if (!live) return;
@@ -567,8 +575,11 @@ function NewRunRouteBody({ onStartOver, workspaceId, draftScope }: { onStartOver
     if (!createdId) return;
     /* The declaration became a run: it is no longer a draft to continue. */
     clearRunDraft(draftScope);
-    navigate(withWorkspace(`/research/quantbt/runs/${encodeURIComponent(createdId)}/progress`, workspaceId));
-  }, [createdId, navigate, workspaceId, draftScope]);
+    /* A3 §7.6: opened from an AI Native focus, the run's Progress keeps the way back (and hands this run back there). */
+    const progress = withWorkspace(`/research/quantbt/runs/${encodeURIComponent(createdId)}/progress`, workspaceId);
+    if (returnContext) navigate(progress, { state: { return_context: returnContext } });
+    else navigate(progress);
+  }, [createdId, navigate, workspaceId, draftScope, returnContext]);
 
   /* `?route=` from the Atlas "declare →" link preselects an offered route. */
   const routeFromQuery = new URLSearchParams(location.search).get("route");
@@ -612,7 +623,8 @@ function NewRunRouteBody({ onStartOver, workspaceId, draftScope }: { onStartOver
     if (step === "context") query.delete("step");
     else query.set("step", step);
     const text = query.toString();
-    navigate({ pathname: here.pathname, search: text ? `?${text}` : "", hash: here.hash }, { replace });
+    /* A3 §7.6: a step is a history entry of the same screen; it keeps the entry's state (the AI Native return context). */
+    navigate({ pathname: here.pathname, search: text ? `?${text}` : "", hash: here.hash }, { replace, state: here.state });
   }, [navigate]);
 
   /* Keeps this component's copy of the draft in step with the controller's. */
@@ -648,7 +660,37 @@ function NewRunRouteBody({ onStartOver, workspaceId, draftScope }: { onStartOver
     [preflightEstimate, declared.estimate, metadataEstimate],
   );
 
+  /* A3 C3: a `?alpha=&av=` link to a version the registry does not serve this workspace (never registered here, retired, or
+     access lost) binds nothing; it is said, with the bound the read stopped at when it did not reach the last page. */
+  const linkQuery = new URLSearchParams(location.search);
+  const linkedAlpha = linkQuery.get("alpha");
+  const linkedVersion = linkQuery.get("av");
+  const linkedMissing = linkedAlpha !== null && linkedVersion !== null && registryComplete !== null
+    && !registry.some((entry) => entry.alpha_id === linkedAlpha && entry.alpha_version_id === linkedVersion);
+  /* A3 C3: the draft's own version (a copied run, a restored draft) that the registry no longer serves here is said too. */
+  const draftVersionMissing = !linkedMissing && run.draft.bound && run.draft.alphaVersionId !== "" && registryComplete !== null
+    && !registry.some((entry) => entry.alpha_version_id === run.draft.alphaVersionId);
+
   return (
+    <>
+    <AiNativeReturnLink />
+    {registryComplete === false ? (
+      <div className="no-print mono mx-auto w-full max-w-[1440px] px-7 pt-3 text-[10.5px]" role="status" data-registry-partial style={{ color: "var(--ink-soft)" }}>
+        Alpha list partial · the server did not return registry pages past the first {REGISTRY_MAX_PAGES} · versions past them are not offered here
+      </div>
+    ) : null}
+    {linkedMissing ? (
+      <div className="no-print mono mx-auto w-full max-w-[1440px] px-7 pt-3 text-[10.5px]" role="status" data-linked-version-missing style={{ color: "var(--ink-soft)" }}>
+        linked version {linkedVersion} of {linkedAlpha} · not in the registry this workspace serves · nothing was bound
+        {registryComplete ? "" : ` · the registry read stopped after ${REGISTRY_MAX_PAGES} pages`}
+      </div>
+    ) : null}
+    {draftVersionMissing ? (
+      <div className="no-print mono mx-auto w-full max-w-[1440px] px-7 pt-3 text-[10.5px]" role="status" data-selected-version-missing style={{ color: "var(--ink-soft)" }}>
+        selected version {run.draft.alphaVersionId} · not in the registry this workspace serves · it cannot be bound here · pick a listed version
+        {registryComplete ? "" : ` · the registry read stopped after ${REGISTRY_MAX_PAGES} pages`}
+      </div>
+    ) : null}
     <NewRun
       workspaceId={workspaceId}
       initialStep={shownStep}
@@ -689,5 +731,6 @@ function NewRunRouteBody({ onStartOver, workspaceId, draftScope }: { onStartOver
       onSubmit={run.submit}
       onRecheck={run.recheck}
     />
+    </>
   );
 }

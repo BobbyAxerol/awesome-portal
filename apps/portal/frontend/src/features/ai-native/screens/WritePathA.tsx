@@ -107,9 +107,11 @@ import {
 import type { RefineEntryState, WriteEntryState } from "../routes"; // S12-P24: WriteEntryState
 import type { ScreenSendAction } from "../state/sendAction"; // S12-P20
 import { asPolled } from "../state/useAnalysis";
+import { pinPatch } from "../state/pinToSession"; // S12-A3I
 import { COLD_TITLES, CONSOLE_HEAD, CONSOLE_PARSE, CONSOLE_PREVIEW, DRAFT_FROM_ANALYSIS, INPUTS_NA, PLOTS_NA } from "../state/writeIndicator";
 import { DiffView } from "./DiffView";
 import { SourceEditor, type SourceSaveOutcome } from "./SourceEditor";
+import { RegisteredSourceView } from "./RegisteredSourceView"; // A3 U-R3 (BR-11)
 import { Kv, ToolbarAbsent } from "./StartResearch";
 import { OpenFocusButton } from "../shell/LibraryDialog"; // S11-A1 (sweep)
 
@@ -303,6 +305,7 @@ export function usePathA(ctx: PathAContext): PathA {
 
   const [pickerOpen, setPickerOpen] = useState(false);
   const sourcesQuery = useAuthoringSources(actor, workspaceKey, pickerOpen);
+  const [viewingSource, setViewingSource] = useState<{ alphaId: string; alphaVersionId: string } | null>(null); // A3 U-R3
 
   /* A new snapshot revision may carry a new head, proposal state or preview: read them again (ETag keeps it cheap). */
   const revision = snapshot?.snapshot_revision ?? null;
@@ -394,9 +397,9 @@ export function usePathA(ctx: PathAContext): PathA {
         client.setQueryData(draftKeys.draft(actor, workspaceKey, written.body.draft_id), asPolled(written.body));
         setCreatedDraftId(written.body.draft_id);
         setPickerOpen(false);
-        /* A pinned DRAFT wins the draft axis, so the new draft takes its pin or the screen stays on the old one (QF-02-33). */
-        const pinnedDrafts = ctx.pins.filter((pin) => pin.ref_kind === "DRAFT");
-        if (sessionId !== null && pinnedDrafts.length > 0) await ctx.patchPins({ pin: [{ ref_kind: "DRAFT", ref: written.body.draft_id }], unpin: pinnedDrafts });
+        /* A pinned DRAFT wins the draft axis, so the new draft takes its pin or the screen stays on the old one (QF-02-33);
+           S12-A3I: a first draft is pinned too, since the agent reads the pinned draft only. */
+        if (sessionId !== null) await ctx.patchPins(pinPatch(ctx.pins, [{ ref_kind: "DRAFT", ref: written.body.draft_id }]));
         void ctx.refetchSnapshot();
       } catch (error) {
         if (!isTransit(error)) keys.settle(intent);
@@ -418,6 +421,7 @@ export function usePathA(ctx: PathAContext): PathA {
         keys.settle(intent);
         client.setQueryData(draftKeys.draft(actor, workspaceKey, written.body.draft_id), asPolled(written.body));
         setCreatedDraftId(written.body.draft_id);
+        if (sessionId !== null) await ctx.patchPins(pinPatch(ctx.pins, [{ ref_kind: "DRAFT", ref: written.body.draft_id }])); // S12-A3I: the working draft
         void ctx.refetchSnapshot();
         return null;
       } catch (error) {
@@ -436,9 +440,7 @@ export function usePathA(ctx: PathAContext): PathA {
         setPickerOpen(false);
         return;
       }
-      const unpin = ctx.pins.filter((pin) => pin.ref_kind === "DRAFT" && pin.ref !== picked.draft_id);
-      const already = ctx.pins.some((pin) => pin.ref_kind === "DRAFT" && pin.ref === picked.draft_id);
-      if (await ctx.patchPins(already && unpin.length === 0 ? null : { pin: already ? [] : [{ ref_kind: "DRAFT", ref: picked.draft_id }], unpin })) setPickerOpen(false);
+      if (await ctx.patchPins(pinPatch(ctx.pins, [{ ref_kind: "DRAFT", ref: picked.draft_id }]))) setPickerOpen(false);
       setCreatedDraftId(picked.draft_id);
     },
     [ctx, sessionId],
@@ -671,17 +673,27 @@ export function usePathA(ctx: PathAContext): PathA {
               sources.registered.entries.map((entry, index) => {
                 const versionId = typeof entry.alpha_version_id === "string" ? entry.alpha_version_id : null;
                 const label = [entry.alpha_id, entry.version ?? entry.version_label, entry.lifecycle_state].filter((part): part is string => typeof part === "string").join(" · ");
+                const alphaOfRow = typeof entry.alpha_id === "string" ? entry.alpha_id : null;
                 return versionId ? (
-                  <button
-                    key={versionId}
-                    type="button"
-                    className="an-btn quiet mono an-picker-row"
-                    disabled={!pickCreate.enabled /* S12-P4A: drafts.create from its own row */}
-                    title={pickCreate.reason ? `opens a child draft · ${pickCreate.reason}` : "opens a child draft · registered bytes stay immutable"}
-                    onClick={() => void createDraft({ kind: "REGISTERED_VERSION", alpha_version_id: versionId }, "Pick a source")}
-                  >
-                    {`${label || versionId} · registered · read-only`}
-                  </button>
+                  <span key={versionId} className="an-picker-pair">
+                    <button
+                      type="button"
+                      className="an-btn quiet mono an-picker-row"
+                      disabled={!pickCreate.enabled /* S12-P4A: drafts.create from its own row */}
+                      title={pickCreate.reason ? `opens a child draft · ${pickCreate.reason}` : "opens a child draft · registered bytes stay immutable"}
+                      onClick={() => void createDraft({ kind: "REGISTERED_VERSION", alpha_version_id: versionId }, "Pick a source")}
+                    >
+                      {`${label || versionId} · registered · read-only`}
+                    </button>
+                    {/* A3 U-R3 (BR-11): read the registered bytes without creating anything; also a version imported outside AI Native. */}
+                    {alphaOfRow ? (
+                      <button type="button" className="an-btn quiet mono" data-view-registered-source={versionId}
+                        title="reads the registered bytes read-only · nothing is created"
+                        onClick={() => setViewingSource({ alphaId: alphaOfRow, alphaVersionId: versionId })}>
+                        View source
+                      </button>
+                    ) : null}
+                  </span>
                 ) : (
                   <span key={index} className="mono an-absent">
                     {`${label || "entry"} · no version id published`}
@@ -696,6 +708,11 @@ export function usePathA(ctx: PathAContext): PathA {
         <span className="mono an-reason" role="alert">
           {note.text}
         </span>
+      ) : null}
+      {viewingSource ? (
+        <RegisteredSourceView actor={actor} workspace={workspaceKey} alphaId={viewingSource.alphaId} alphaVersionId={viewingSource.alphaVersionId}
+          onBranch={() => void createDraft({ kind: "REGISTERED_VERSION", alpha_version_id: viewingSource.alphaVersionId }, "Pick a source")}
+          branchBlockedReason={pickCreate.enabled ? null : pickCreate.reason ?? null} onClose={() => setViewingSource(null)} />
       ) : null}
     </div>
   ) : note?.scope === "create" ? (

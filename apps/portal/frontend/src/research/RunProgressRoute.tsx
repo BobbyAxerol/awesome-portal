@@ -13,8 +13,10 @@ import { useParams, useSearchParams } from "react-router-dom";
 import { RouteCursorNotice } from "./CursorNotice";
 import { parseCursorProblems } from "./evidenceCursor";
 
+import { AiNativeReturnLink } from "../features/ai-native/shell/ReturnLink";
 import { RunProgress } from "./RunProgress";
 import { useRunProgress } from "./useRunProgress";
+import { useAiNativeAvailability } from "../features/ai-native/state/entryAvailability"; // A3-G (U-R7)
 
 export function RunProgressRoute() {
   const { runId = "" } = useParams<{ runId: string }>();
@@ -31,11 +33,14 @@ function RunProgressContainer({ runId, workspaceId }: { runId: string; workspace
    * before; nothing is guessed here.
    */
   const progress = useRunProgress(runId, workspaceId);
+  const aiNative = useAiNativeAvailability();
   /* A hand-edited hash is named once, on arrival; the address is rewritten without it. */
   const [problems] = useState(() => (typeof window === "undefined" ? [] : parseCursorProblems(window.location.hash)));
 
   return (
     <>
+    {/* A3 §7.6: a run New Run created from an AI Native focus goes back there with this run (history state, never a pin). */}
+    <AiNativeReturnLink runId={runId} />
     <RouteCursorNotice problems={problems} notes={progress.foldNotes} frame={1440} />
     <RunProgress
       runId={runId}
@@ -62,6 +67,7 @@ function RunProgressContainer({ runId, workspaceId }: { runId: string; workspace
       retrying={progress.retrying}
       consoleRefusal={progress.consoleRefusal}
       onRetryConsole={progress.retryConsole}
+      aiNative={aiNative}
     />
     </>
   );

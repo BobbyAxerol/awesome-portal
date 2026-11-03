@@ -25,11 +25,12 @@ import { useCallback, useState } from "react";
 import { findAffordance } from "../api/actionDispatcher";
 import { toAiNativeRefusal } from "../api/aiNativeRefusal";
 import { draftsApi } from "../api/draftsClient";
-import type { ActionAffordance, AiNativeDraft, AiNativeDraftOriginRequest, ContextRef } from "../api/types";
+import type { ActionAffordance, AiNativeDraft, AiNativeDraftOriginRequest } from "../api/types";
 import type { WriteEntryState } from "../routes";
 import { coldEntryOf, draftKeys, isTransit, useColdEntry, useIntentKeys } from "./drafts";
 import { useResolveNavigation } from "./navigation";
 import { asPolled } from "./useAnalysis";
+import { usePinWorkingDraft } from "./workingDraft"; // S12-A3I
 import { useWorkspace } from "./WorkspaceStore";
 
 export const START_TEMPLATE = "Start from template · SMA regime";
@@ -59,27 +60,8 @@ export function useStartDraft(): StartDraft {
   const [busy, setBusy] = useState<string | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
 
-  /** Pin `draftId` over any other pinned draft; null when it went through, else the words of the refusal. */
-  const pinOver = useCallback(
-    async (draftId: string): Promise<string | null> => {
-      if (sessionId === null) return null;
-      if (snapshot === null) return "the session is still loading";
-      const pinned = snapshot.context.pinned_refs.filter((ref) => ref.ref_kind === "DRAFT");
-      const unpin: ContextRef[] = pinned.filter((ref) => ref.ref !== draftId);
-      const pin: ContextRef[] = pinned.some((ref) => ref.ref === draftId) ? [] : [{ ref_kind: "DRAFT", ref: draftId }];
-      if (pin.length === 0 && unpin.length === 0) return null;
-      const outcome = await workspace.dispatcher.dispatch(findAffordance(snapshot.available_actions, "context.update"), {
-        action_id: "context.update",
-        sessionId,
-        ...(pin.length > 0 ? { pin } : {}),
-        ...(unpin.length > 0 ? { unpin } : {}),
-      });
-      if (outcome.kind === "ok") return null;
-      if (outcome.kind === "conflict") workspace.reportConflict(outcome.refusal);
-      return outcome.kind === "refused" || outcome.kind === "conflict" ? outcome.refusal.message : "context.update is not offered here";
-    },
-    [sessionId, snapshot, workspace],
-  );
+  /* S12-A3I (owner's demo): every draft an entry opens is pinned as the session's DRAFT, a first draft included (`workingDraft.ts`). */
+  const pinOver = usePinWorkingDraft();
 
   const open = useCallback(
     async (draftId: string, label: string) => {
@@ -101,8 +83,7 @@ export function useStartDraft(): StartDraft {
         const written = await draftsApi.create({ origin, ...(sessionId ? { session_id: sessionId } : {}), idempotency_key: keys.keyFor(intent) });
         keys.settle(intent);
         client.setQueryData(draftKeys.draft(actor, workspaceKey, written.body.draft_id), asPolled(written.body));
-        const hasPinned = snapshot?.context.pinned_refs.some((ref) => ref.ref_kind === "DRAFT") ?? false;
-        const notPinned = hasPinned ? await pinOver(written.body.draft_id) : null;
+        const notPinned = await pinOver(written.body.draft_id);
         if (notPinned !== null) {
           setRefusal(`${label} · created ${written.body.draft_id} · not pinned · ${notPinned}`);
           return;
@@ -116,7 +97,7 @@ export function useStartDraft(): StartDraft {
         setBusy(null);
       }
     },
-    [actor, busy, client, keys, open, pinOver, sessionId, snapshot, workspaceKey],
+    [actor, busy, client, keys, open, pinOver, sessionId, workspaceKey],
   );
 
   const openDraft = useCallback(

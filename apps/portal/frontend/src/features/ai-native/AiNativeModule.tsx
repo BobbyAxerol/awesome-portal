@@ -36,7 +36,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
-import { Navigate, Route, Routes, useMatch } from "react-router-dom";
+import { Link, Navigate, Route, Routes, useMatch } from "react-router-dom";
 
 /* The frame the QuantBT module used to supply (see `AiNativeModule`). First, so aiNative.css still cascades after it. */
 import "../../research/researchScreen.css";
@@ -47,6 +47,7 @@ import { onSessionEnded } from "../../auth/sessionExpiry"; // S12-P4A (auth.expi
 import { toAiNativeRefusal } from "./api/aiNativeRefusal";
 import { actorKey, SESSION_WORKSPACE } from "./api/queryKeys";
 import { AI_NATIVE_ROOT, readResultsPath, sessionPath, writePath } from "./routes";
+import { QUANTBT_ROOT } from "../quantbt/routes"; // A3-G (B4)
 // S4-A2
 import { refinePath } from "./routes";
 import { RefineCandidate } from "./screens/RefineCandidate";
@@ -65,6 +66,7 @@ import { ReadResults } from "./screens/ReadResults";
 import { StartResearch } from "./screens/StartResearch";
 import { WriteIndicator } from "./screens/WriteIndicator";
 import { NeutralUnavailable } from "./shell/StateNotice";
+import { useAiNativeAvailability } from "./state/entryAvailability"; // A3-G (B4)
 import { ConversationProvider } from "./state/ConversationStore";
 import { useViewState, ViewStateProvider } from "./state/ViewStateStore";
 import { PreferencesProvider, useOptionalPreferences } from "./state/preferences"; // S12-P4B (QF-BE-12)
@@ -177,6 +179,7 @@ function AiNativeRoot() {
     return (
       <div className="an-root">
         <NeutralUnavailable refusal={refusal} title="AI Native Loop" />
+        <OffReason />
       </div>
     );
   }
@@ -213,6 +216,20 @@ function AiNativeRoot() {
       </WorkspaceProvider>
     </ViewStateProvider>
     </PreferencesProvider>
+  );
+}
+
+/**
+ * A3-G (B4, F57): a deep link into AI Native while the server does not serve it says which switch is off (the flag, read
+ * at boot, or the runtime off switch) and leads back to QuantBT. Not read (an older server): the refusal above stands alone.
+ */
+function OffReason() {
+  const availability = useAiNativeAvailability();
+  if (availability.state !== "unavailable") return null;
+  return (
+    <p className="mono an-note" data-off-reason={availability.reason}>
+      {availability.words} <Link to={QUANTBT_ROOT}>Back to QuantBT</Link>
+    </p>
   );
 }
 

@@ -467,6 +467,15 @@ export function useEvidenceCursor(
 
   const latest = useRef(cursor);
   latest.current = cursor;
+  /* A3-G F35 (DEFECTS D5): the address this cursor owns. Back moves the browser before React unmounts the
+     Hub; a write in between (the hashchange Back fires, a late clamp or hand-off) would put the Hub's hash on
+     the route Back landed on. The owned path is the address at mount, taken again when the run changes (the hook
+     also runs outside a router, so the router's location is not read). */
+  const owned = useRef<{ run: string | undefined; window: string } | null>(null);
+  if (typeof window !== "undefined" && (owned.current === null || owned.current.run !== runId)) {
+    owned.current = { run: runId, window: window.location.pathname };
+  }
+  const ownsAddress = () => typeof window !== "undefined" && window.location.pathname === owned.current?.window;
   /* QA S05 U15: a fold the reader picks is a history entry (Back returns to the fold before it);
      typing, scrubbing, clamps and the mount write keep replacing. */
   const pushNext = useRef(false);
@@ -484,6 +493,7 @@ export function useEvidenceCursor(
     /* W5 §3.5: the legacy `?window=` was absorbed into the cursor; the rewrite drops it from the query (replace, never an entry). */
     const search = withoutWindowQuery(window.location.search);
     const legacy = search !== window.location.search;
+    if (!ownsAddress()) return;
     if (window.location.hash !== next || legacy) {
       const url = `${window.location.pathname}${search}${next}`;
       if (push && !legacy) window.history.pushState(keptEntryState(), "", url);
@@ -505,6 +515,8 @@ export function useEvidenceCursor(
      legitimate way to move the cursor. */
   useEffect(() => {
     const onHashChange = () => {
+      /* A3-G F35: a hashchange on another route (Back fired it) is not this cursor's to read. */
+      if (!ownsAddress()) return;
       /* An edited hash that names no stage keeps the stage in hand (FE-X-10). */
       const observed = observedFoldsFor(runId ?? "");
       const read = dropSeqOffExecute(seedCursor(window.location.hash, latest.current));
@@ -606,7 +618,7 @@ export function useEvidenceCursor(
            (`seq=1`) then put the old stage back. The hash names the new tab before it mounts. */
         if (typeof window !== "undefined") {
           const next = serializeCursor({ ...latest.current, stage });
-          if (window.location.hash !== next) {
+          if (window.location.hash !== next && ownsAddress()) {
             window.history.replaceState(keptEntryState(), "", `${window.location.pathname}${window.location.search}${next}`);
           }
         }

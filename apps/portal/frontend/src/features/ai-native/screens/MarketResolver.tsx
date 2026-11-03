@@ -3,7 +3,8 @@
  * analysis", §7 Data; S3_COMMON DX-92; `POST market-context/resolve`).
  *
  * The reader names where the bars come from — the labelled synthetic fixture,
- * a venue, or a dataset of the Research catalog (metadata only here) — the
+ * a venue, or a dataset of the Research catalog (its closed bars, read at the
+ * source revision the resolve pins, A3 U-R5) — the
  * symbol, the timeframe and the UTC range `[start inclusive, end exclusive)`.
  * Resolve asks the server for a binding (`mkt_…`); the screen pins it as the
  * session's `MARKET` ref through `context.update`, or carries it as the first
@@ -173,7 +174,7 @@ export function MarketResolver({
             ))}
             {(catalog?.datasets ?? []).map((dataset) => (
               <option key={dataset.dataset_id} value={`DATASET:${dataset.dataset_id}`}>
-                dataset · {dataset.dataset_id} · metadata only
+                dataset · {dataset.dataset_id}
               </option>
             ))}
           </select>
@@ -205,7 +206,7 @@ export function MarketResolver({
         {source === "FIXTURE"
           ? "fixture bars are synthetic · labelled FIXTURE on every bar · never market history"
           : source.startsWith("DATASET:")
-            ? "dataset bindings carry metadata only here · candle analyses need a VENUE or FIXTURE context"
+            ? "dataset bars as the Research source publishes them · closed bars only · gaps listed, never filled · read at the revision this resolve pins"
             : "venue bars as the venue publishes them · bounded history · gaps listed, never filled"}
       </span>
       {blocked ? (

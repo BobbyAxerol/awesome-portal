@@ -161,6 +161,8 @@ import {
   REGISTER_STEPS,
   registeredMessage,
   registerLabel,
+  registeredBytesReason, // S12-A3I
+  checkedElsewhereReason, // S12-A3I
   registrationLine,
   REJECT,
   rejectReceiptLine,
@@ -178,7 +180,9 @@ import {
   allPicked,
   BRANCH,
   BRANCH_GO,
+  BRANCH_HISTORY, // S12-A3I (QF-06-13)
   BRANCH_LEAD,
+  BRANCH_PINS, // S12-A3I (QF-06-13)
   BRANCH_REASON_LABEL,
   BRANCH_TITLE,
   branchedFromLine,
@@ -203,13 +207,14 @@ import {
 } from "../state/nextVersion";
 import { memoryFlags, exposureUnitText } from "../state/readout";
 import { pinnedAlphaOf } from "../state/readResults";
+import { usePinWorkingDraft, WORKING_DRAFT_NOT_PINNED } from "../state/workingDraft"; // S12-A3I
 import { declaredVersion, heldCopy, parityForHead, refineKeys, registeredEntries, RECEIPT_READING, useParityList, useRegistrationReceipt, useValidationRecord, type RegisteredEntry } from "../state/refine";
 import { entryAlphaOf } from "../state/returnContext"; // S12-P29 (R3)
 import { useBarsPage, useMarketBinding } from "../state/useAnalysis";
 import { probeQuestion, probeSpecFrom } from "../state/verify";
 import { useViewState } from "../state/ViewStateStore";
 import { useWorkspace } from "../state/WorkspaceStore";
-import { datasetOnlyText, pinnedMarketOf } from "../state/writeIndicator";
+import { barsReadable, datasetOnlyText, pinnedMarketOf } from "../state/writeIndicator";
 import { CheckCandidateRow } from "./CheckCandidate"; // S11-A1 (F10-05)
 import { UnsavedBufferNotice } from "./UnsavedBufferNotice"; // S12-P7 (DX-335)
 import { SessionInteractionCard } from "./InteractionCard";
@@ -478,6 +483,10 @@ export function NextVersion() {
   const heldValidation = validationQuery.data?.body ?? null;
   const validation = heldValidation && draft && heldValidation.draft_id === draft.draft_id && heldValidation.source_digest === draft.head.source_digest ? heldValidation : null;
   const version = declaredVersion(validation);
+  /* S12-A3I (owner's demo): the check record on these bytes may be another draft's (the axis is per digest, a re-check reuses it),
+     and registering it registers that draft; an unedited child's bytes are its parent's version already. Both say so, never wait. */
+  const checkedElsewhere = heldValidation && draft && heldValidation.draft_id !== draft.draft_id && heldValidation.source_digest === draft.head.source_digest ? heldValidation.draft_id : null;
+  const bytesRegisteredAs = draft !== null && draft.registration.state === "DRAFT" && !lockedByRegistration(draft.registration, draft.origin) ? draft.registration.alpha_version_id : null;
   const [registrationByDraft, setRegistrationByDraft] = useState<Record<string, string>>({});
   const registrationId = (draftId ? registrationByDraft[draftId] : undefined) ?? draft?.registration.registration_id ?? null;
   const receiptQuery = useRegistrationReceipt(actor, workspaceKey, registrationId);
@@ -633,6 +642,21 @@ export function NextVersion() {
   const draftsAffordance = findAffordance(actions, "drafts.create");
   const childParent = receipt?.alpha_version_id ?? (draftsAffordance?.enabled ? draftsAffordance.target_ref : null) ?? (parent?.kind === "REGISTERED_VERSION" ? parent.id : null);
 
+  /* S12-A3I (owner's demo): the draft 06 works on is pinned as the session's DRAFT; a refused pin says so (`workingDraft.ts`). */
+  const pinWorkingDraft = usePinWorkingDraft();
+  const pinChosen = useCallback(
+    async (chosen: string) => {
+      const refused = await pinWorkingDraft(chosen);
+      setRefusals((prev) => {
+        const next = { ...prev };
+        if (refused === null) delete next["context.update"];
+        else next["context.update"] = `${chosen} · ${WORKING_DRAFT_NOT_PINNED} · ${refused}`;
+        return next;
+      });
+    },
+    [pinWorkingDraft],
+  );
+
   const createChild = useCallback(
     (parentVersion: string) =>
       run(
@@ -648,6 +672,7 @@ export function NextVersion() {
           setRefusal("drafts.create", null);
           setPickedDraftId(written.body.draft_id);
           setPickerOpen(false);
+          await pinChosen(written.body.draft_id); // S12-A3I: the child is the session's draft, so the agent reads it
           const line = `child draft ${written.body.draft_id} · head ${written.body.head.revision_id} · from ${parentVersion} · no run · no evidence carried`;
           announce(line, `draft:${written.body.draft_id}`);
           pushRow({ key: `draft-${written.body.draft_id}`, at: written.body.created_at_utc_ms, label: "child draft", tone: "teal", detail: line });
@@ -656,7 +681,7 @@ export function NextVersion() {
         },
         (error) => setRefusal("drafts.create", refusalLine("drafts.create", error)),
       ),
-    [alphaId, announce, client, lineageKey, memory, motivating, pushRow, run, sessionId, workspace],
+    [alphaId, announce, client, lineageKey, memory, motivating, pinChosen, pushRow, run, sessionId, workspace],
   );
 
   const [registerOpen, setRegisterOpen] = useState(false);
@@ -1012,12 +1037,14 @@ export function NextVersion() {
           ? blocked("this draft is not the session's · register it on 03 Refine")
           : draft.alpha_id === null
             ? blocked(REGISTER_NEEDS_ALPHA_ID, "PRECONDITION") // S12-P11 w5 (walk-through #25): 06 sends no alpha id; 03 asks for one
+          : bytesRegisteredAs !== null
+            ? blocked(registeredBytesReason(bytesRegisteredAs), "PRECONDITION") // S12-A3I: an unedited child holds its parent's registered bytes
           : registerAffordance === null
             ? blocked("registration is not offered in this session", "NOT_ENABLED")
             : !registerAffordance.enabled
               ? { enabled: false, reason: reasonText(registerAffordance.reason_code), detail: registerAffordance.reason_detail ?? null, kind: reasonKindOf(registerAffordance.reason_code) }
               : validation === null
-                ? blocked(validationQuery.error ? toAiNativeRefusal(validationQuery.error).message : RECEIPT_READING)
+                ? blocked(validationQuery.error ? toAiNativeRefusal(validationQuery.error).message : checkedElsewhere !== null ? checkedElsewhereReason(checkedElsewhere) : RECEIPT_READING)
                 : ENABLED;
   const openRegister = () => {
     setRefusal("alpha.register_draft", null);
@@ -1222,6 +1249,7 @@ export function NextVersion() {
                 onClick={() => {
                   setPickedDraftId(item.draft_id);
                   setPickerOpen(false);
+                  void pinChosen(item.draft_id); // S12-A3I: switching drafts re-pins
                 }}
               >
                 Open
@@ -1253,7 +1281,7 @@ export function NextVersion() {
   else if (draftId === null) chartBody = <div className="an-chart-empty" data-next-no-draft>no child draft yet · Create child draft from the exact parent, or Switch to pick one</div>; // S7-A-F1 B3 [SUY RA]
   else if (draftRefusal) chartBody = <div className="an-data-card-wrap"><StateNotice title="Draft" state={aiNativeRefusalState(draftRefusal)} /></div>;
   else if (bindingRef === null) chartBody = <div className="an-chart-empty">data UNBOUND · pin a market context on 02 to draw previews · registering needs no data</div>;
-  else if (binding?.source_kind === "DATASET") chartBody = <div className="an-chart-empty" data-dataset-binding>{datasetOnlyText(binding.dataset_id)}</div>; // S12-P19 (D2)
+  else if (binding && !barsReadable(binding)) chartBody = <div className="an-chart-empty" data-dataset-binding>{datasetOnlyText(binding.dataset_id)}</div>; // S12-P19 (D2)
   else if (page === null && !barsQuery.error) chartBody = <div className="an-chart-empty">reading bars…</div>;
   else chartBody = <div className="an-chart" data-next-chart>{svgChartAdapter.render(scene, handlers)}</div>;
   const centre = (
@@ -1882,8 +1910,10 @@ export function NextVersion() {
 
   /* ---------------------------------------------------------- composer */
   const composerChips: ComposerChip[] = [
-    { label: "@chart", title: () => (binding ? `@chart → ${binding.symbol} ${binding.timeframe} · ${binding.binding_ref}` : "@chart · UNBOUND · no market context"), on: () => binding !== null },
-    { label: "@source", title: () => (draft ? `@source → ${registered && receipt ? `${receipt.alpha_version_id} · ${receipt.lifecycle_state}` : `${dr} · ${version ?? "version not parsed"}`} · ${digestHead(draft.head.source_digest, 16)}` : "@source · UNBOUND · no source"), on: () => draft !== null },
+    { label: "@chart", title: () => (binding ? `@chart → ${binding.symbol} ${binding.timeframe} · ${binding.binding_ref}` : "@chart · UNBOUND · no market context"), on: () => binding !== null,
+      resolve: () => (binding ? [{ ref_kind: "MARKET", ref: binding.binding_ref }] : []) }, // S12-A3I (QF-SH-16)
+    { label: "@source", title: () => (draft ? `@source → ${registered && receipt ? `${receipt.alpha_version_id} · ${receipt.lifecycle_state}` : `${dr} · ${version ?? "version not parsed"}`} · ${digestHead(draft.head.source_digest, 16)}` : "@source · UNBOUND · no source"), on: () => draft !== null,
+      resolve: () => (draft ? [{ ref_kind: "DRAFT", ref: draft.draft_id }] : []) }, // S12-A3I (QF-SH-16): the draft on screen becomes the session's on Send
     { label: "@indicator", title: () => "@indicator · not offered on 06", on: () => false },
     { label: "@selected-range", title: () => "@selected-range · no selection", on: () => false },
     { label: "@run", title: () => "@run · UNBOUND · no run selected", on: () => false },
@@ -2054,6 +2084,8 @@ export function NextVersion() {
         >
           <div className="an-confirm-line mono">{BRANCH_LEAD}</div>
           <Kv k="from turn" v={branchAffordance?.target_ref ?? "the last settled turn"} width={72} />
+          <Kv k="pins" v={BRANCH_PINS} width={72} />
+          <Kv k="history" v={BRANCH_HISTORY} width={72} />
           <Kv k="exposure" v="carried from the parent up to that turn · never reset · holdout stays under review" width={72} />
           <label className="an-lesson-field">
             <span className="an-lbl">{BRANCH_REASON_LABEL}</span>

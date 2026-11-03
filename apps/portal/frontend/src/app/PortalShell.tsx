@@ -21,10 +21,11 @@ import { PortalPresentationProvider } from "./presentation";
 import { CommandPalette, useCommandPaletteShortcut } from "./CommandPalette";
 import { PortalContext } from "./context";
 import { PortalRoutes } from "./PortalRoutes";
-import { Sidebar } from "./Sidebar";
+import { Sidebar, type RuntimeOff } from "./Sidebar";
 import { TopBar } from "./TopBar";
 import { usePreferences } from "./preferences";
 import { installPrintLightTheme } from "./printTheme";
+import { useAiNativeAvailability } from "../features/ai-native/state/entryAvailability"; // A3-G (B4)
 
 export function PortalShell() {
   const location = useLocation();
@@ -70,6 +71,14 @@ export function PortalShell() {
   const navOptions = useMemo<NavOptions>(
     () => ({ environment, showCommissioned: preferences.showCommissioned, capabilities }),
     [environment, preferences.showCommissioned, capabilities],
+  );
+
+  /* A3-G (B4, F57): a feature the server does not serve right now is drawn with its reason, not offered as a working entry.
+     Only AI Native publishes such a runtime state; the registry stays the navigation. */
+  const aiNative = useAiNativeAvailability();
+  const runtimeOff = useMemo<RuntimeOff>(
+    (): RuntimeOff => (aiNative.state === "unavailable" ? { AI_NATIVE_LOOP: aiNative.words } : {}),
+    [aiNative],
   );
 
   const contextValue = useMemo(
@@ -138,6 +147,7 @@ export function PortalShell() {
               registry={registry.data}
               options={navOptions}
               collapsed={preferences.sidebarCollapsed}
+              runtimeOff={runtimeOff}
             />
           </div>
 
@@ -155,6 +165,7 @@ export function PortalShell() {
                   options={navOptions}
                   collapsed={false}
                   onNavigate={() => setMobileNavOpen(false)}
+                  runtimeOff={runtimeOff}
                 />
               </div>
             </div>
@@ -170,6 +181,7 @@ export function PortalShell() {
           options={navOptions}
           open={paletteOpen}
           onClose={() => setPaletteOpen(false)}
+          runtimeOff={runtimeOff}
         />
       </div>
       </PortalPresentationProvider>

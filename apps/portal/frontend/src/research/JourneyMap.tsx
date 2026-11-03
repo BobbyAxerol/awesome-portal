@@ -31,7 +31,8 @@ import type {
 } from "./foundationClient";
 import { ResearchPanel } from "./ResearchPanel";
 import { PageHeader } from "./PageHeader";
-import { journeyCardScope, needsAlphaToOpen, needsRunToOpen, opensWithRunId, pickRunHref, resolveJourneyCardRoute } from "./screenRoutes";
+import { isAiNativeEntryKey, journeyCardScope, needsAlphaToOpen, needsRunToOpen, opensWithRunId, pickRunHref, resolveJourneyCardRoute } from "./screenRoutes";
+import type { AiNativeAvailabilityView } from "../features/ai-native/state/entryAvailability"; // A3-G (B4)
 import type { ResearchState } from "./state";
 import { CursorNotice } from "./CursorNotice";
 import { hubHref, libraryHref } from "./runLinks";
@@ -158,8 +159,13 @@ function cardTitle(card: JourneyCard): string {
   return [description, TAG_TITLE[card.target_kind]].filter(Boolean).join(" · ");
 }
 
-function JourneyCardLink({ card, runId }: { card: JourneyCard; runId: string | null }) {
+/** A3-G (B4): the badge of an AI Native Loop card while the server does not serve AI Native; the reason rides in the tooltip. */
+export const AI_NATIVE_OFF_BADGE = "OFF";
+
+function JourneyCardLink({ card, runId, aiNative }: { card: JourneyCard; runId: string | null; aiNative?: AiNativeAvailabilityView }) {
   const route = resolveJourneyCardRoute(card.target_key, runId);
+  /* A3-G (B4): an AI Native card the server would refuse is drawn with the reason, not offered as a link. */
+  const aiNativeOff = isAiNativeEntryKey(card.target_key) && aiNative?.state === "unavailable" ? aiNative : null;
   const decoded = card.target_fragment ? decodeInspectionCursor(card.target_fragment) : null;
   const fragment = decoded && decoded.problems.length === 0 ? encodeInspectionCursor(decoded.cursor) : "";
   /* F2b: the Atlas opened from a run's map remembers that run, so its crumb returns to the run's Evidence Flow. */
@@ -184,7 +190,7 @@ function JourneyCardLink({ card, runId }: { card: JourneyCard; runId: string | n
   const picksContext = card.availability === "AVAILABLE" && !opensDirectly && needsRunToOpen(card.target_key);
   const picksRun = picksContext && scope === "RUN";
   const picksAlpha = picksContext && scope === "ALPHA";
-  const blocked = picksContext ? null : unreachableReason(card, route);
+  const blocked = aiNativeOff ? AI_NATIVE_OFF_BADGE : picksContext ? null : unreachableReason(card, route);
   const tone = TAG_STYLE[card.target_kind];
 
   if (picksContext) {
@@ -215,7 +221,7 @@ function JourneyCardLink({ card, runId }: { card: JourneyCard; runId: string | n
     "data-card": card.card_id,
     "data-card-kind": card.target_kind,
     "data-card-availability": card.availability,
-    title: cardTitle(card),
+    title: aiNativeOff ? [cardTitle(card), aiNativeOff.words].join(" · ") : cardTitle(card),
     className: CARD_CLASS,
     style: {
       border: `${card.target_kind === "RESEARCH_SCREEN" ? 1.5 : 1}px solid ${tone.border}`,
@@ -251,7 +257,7 @@ export function isOffSequence(card: Pick<JourneyCard, "target_key">): boolean {
   return OFF_SEQUENCE_KEYS.includes(card.target_key);
 }
 
-function PhaseRow({ phase, runId }: { phase: JourneyPhase; runId: string | null }) {
+function PhaseRow({ phase, runId, aiNative }: { phase: JourneyPhase; runId: string | null; aiNative?: AiNativeAvailabilityView }) {
   return (
     <section className="flex flex-wrap items-start gap-3.5" data-phase={phase.phase_id}>
       <div className="w-[150px] flex-none pt-1.5">
@@ -275,7 +281,7 @@ function PhaseRow({ phase, runId }: { phase: JourneyPhase; runId: string | null 
                 →
               </span>
             ) : null}
-            <JourneyCardLink card={card} runId={runId} />
+            <JourneyCardLink card={card} runId={runId} aiNative={aiNative} />
           </span>
         ))}
       </div>
@@ -367,6 +373,8 @@ export interface JourneyMapProps {
   runId?: string | null;
   /** Retry only a failed read; never a content or promotion action. */
   onRetry?: () => void;
+  /** A3-G (B4): whether the server serves AI Native, for its Loop cards; absent = not read here. */
+  aiNative?: AiNativeAvailabilityView;
 }
 
 /**
@@ -378,7 +386,7 @@ export function evidenceHrefFor(runId: string, inspection: InspectionCursor): st
   return `${hubHref(runId)}${hash ? `#${hash}` : ""}`;
 }
 
-export function JourneyMap({ descriptor, inspection, state, linkProblems = [], runId = null, onRetry }: JourneyMapProps) {
+export function JourneyMap({ descriptor, inspection, state, linkProblems = [], runId = null, onRetry, aiNative }: JourneyMapProps) {
   return (
     <div
       data-screen="journey-map"
@@ -410,7 +418,7 @@ export function JourneyMap({ descriptor, inspection, state, linkProblems = [], r
         {descriptor ? (
           <div className="flex flex-col gap-3" data-phases>
             {descriptor.phases.map((phase) => (
-              <PhaseRow key={phase.phase_id} phase={phase} runId={runId} />
+              <PhaseRow key={phase.phase_id} phase={phase} runId={runId} aiNative={aiNative} />
             ))}
             <p className="sr-only" aria-hidden="true" data-descriptor-digest>
               {descriptor.descriptor_id} · {descriptor.content_sha256}

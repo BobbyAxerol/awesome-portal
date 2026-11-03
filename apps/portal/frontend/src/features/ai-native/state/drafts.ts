@@ -47,6 +47,7 @@ import type {
   AiNativeMarketBinding,
   AiNativePlotBinding,
   AiNativePreview,
+  AiNativeRegisteredSource, // A3 U-R3
   AiNativePreviewAxis,
   AiNativePreviewListPage,
   AiNativePreviewPins, // S11-B1
@@ -58,12 +59,15 @@ import type {
 import type { SourceSaveOutcome } from "../screens/SourceEditor";
 import type { ActivityRow, ChipTone } from "./axes";
 import type { DisabledKind } from "./disabledReason"; // S12-P30A
-import { reasonText } from "./axes";
+import { AWAITING_CONFIRMATION, reasonText } from "./axes";
 import type { Polled } from "./useAnalysis";
 import { pollDelay } from "./writeIndicator";
 
-/** The one template of V1 (`packages/contracts/ai-native/templates/index.json`, spec 02 cold entry `sma-regime-example 1.0.0`). */
-export const TEMPLATE_ID = "sma-regime-example@1.0.0"; // S12-P24: here so 01 and 02 name one template
+/**
+ * The template 01 and 02 offer (`packages/contracts/ai-native/templates/index.json`). A3-C (F10a): 1.1.0, sized by weight 1 on the
+ * imported route (2 000 USD); 1.0.0 (fixed 1 000, refused for margin on every bar) stays in the catalog for drafts that pin it.
+ */
+export const TEMPLATE_ID = "sma-regime-example@1.1.0"; // S12-P24: here so 01 and 02 name one template
 
 /* ------------------------------------------------- spec 02 §8.4 verbatim */
 
@@ -285,6 +289,12 @@ export function useAuthoringSources(actor: string, workspace: string, enabled: b
 /** S12-P29 (R3): the same route under its `alpha_id` filter: one alpha's versions, whatever page of the workspace's list they sit on. */
 export function useAlphaSources(actor: string, workspace: string, alphaId: string | null, enabled: boolean) {
   return useRead<AiNativeAuthoringSources>([...draftKeys.sources(actor, workspace), alphaId ?? "@none"], enabled && alphaId !== null, (etag, signal) => draftsApi.sources({ alphaId, etag, signal }));
+}
+
+/** A3 U-R3 (BR-11): the registered bytes of one version for the read-only editor (null id = not asked). */
+export function useRegisteredSource(actor: string, workspace: string, version: { alphaId: string; alphaVersionId: string } | null) {
+  return useRead<AiNativeRegisteredSource>([...draftKeys.sources(actor, workspace), "registered-source", version?.alphaVersionId ?? "@none"], version !== null,
+    (etag, signal) => draftsApi.registeredSource(version!.alphaVersionId, version!.alphaId, { etag, signal }));
 }
 
 // S12-P29A (F47)
@@ -700,7 +710,7 @@ export function pathAActivityRows(input: {
       sequence: proposal.created_at_utc_ms,
       type: "draft.proposal",
       atUtcMs: proposal.created_at_utc_ms,
-      label: proposal.state === "PROPOSED" ? (proposal.derived_stale ? "waiting for input" : "awaiting approval") : "composing proposal",
+      label: proposal.state === "PROPOSED" ? (proposal.derived_stale ? "waiting for input" : AWAITING_CONFIRMATION) : "composing proposal", // S12-A3I (A3 §13.2)
       tone: proposal.state === "PROPOSED" ? "gold" : "plain",
       detail: proposal.state === "PROPOSED" ? `${APPLY_LABEL} · ${proposal.proposal_id}` : `${CARD_TITLE} · ${proposal.proposal_id} on base ${proposal.base_revision_id}`,
       title: `proposal ${proposal.proposal_id} · ${proposal.state}${proposal.derived_stale ? " · STALE" : ""}`,
@@ -827,9 +837,12 @@ export function reconcilePreviews(
   };
 }
 
-/** PV8 F-05a #6a: the header chip reads the proposal axis first (spec 02 §8.4 `awaiting approval` while PROPOSED). */
+/**
+ * PV8 F-05a #6a: the header chip reads the proposal axis first (spec 02 §8.4 `awaiting approval` while PROPOSED; S12-A3I, A3 §13.2:
+ * `awaiting confirmation`, since Apply confirms a source change and runs nothing; "approval" is the compute approval of 04).
+ */
 export function proposalChip(word: ProposalWord | null, proposalId: string | null): { label: string; tone: ChipTone; title: string } | null {
-  if (word === "PROPOSED") return { label: "awaiting approval", tone: "gold", title: `proposal axis · ${proposalId ?? "proposal"} · PROPOSED · Apply change or Reject` };
+  if (word === "PROPOSED") return { label: AWAITING_CONFIRMATION, tone: "gold", title: `proposal axis · ${proposalId ?? "proposal"} · PROPOSED · your confirmation · Apply change or Reject · runs nothing · not a compute approval` };
   if (word === "STALE") return { label: "waiting for input", tone: "gold", title: `proposal axis · ${proposalId ?? "proposal"} · STALE · regenerate on the head` };
   return null;
 }

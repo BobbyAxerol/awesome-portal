@@ -234,6 +234,12 @@ const REFUSAL: Record<RunCreateProblemCode, RunCreateRefusalPresentation> = {
     highlightsInput: true,
     copy: "The run was not created: a reproduction must keep the parent's engine, alpha version, effective spec and data snapshot. Use a clone for changed inputs.",
   },
+  // A3 U-R1 (BR-67): the intent already holds a different request; a run may exist under the first one.
+  RESEARCH_RUN_INTENT_CONFLICT: {
+    ...NO,
+    state: "terminal",
+    copy: "This request id was already used for a different run request. Open the Run Library to find that run, or start a new request.",
+  },
 };
 
 export interface RunCreateRefusal extends RunCreateRefusalPresentation {

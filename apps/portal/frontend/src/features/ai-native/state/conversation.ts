@@ -94,6 +94,21 @@ export interface ConversationTurn {
   continuation: boolean;
   /** Render position: the sequence of the event that introduced this entry (local turns sit after the cursor). */
   order: number;
+  /**
+   * S12-A3I (owner's demo, review_submit in a chat turn): AGENT, the tool calls of this segment the gateway did not complete
+   * (DENIED, FAILED, CANCELLED, TIMED_OUT), drawn with the reply so its words never stand for a result the server refused.
+   */
+  refusedCalls?: RefusedCall[];
+}
+
+/** One tool call that did not succeed, as `tool.call.completed` reported it. */
+export interface RefusedCall {
+  /** `<task_id>/<tool_call_id>`. */
+  key: string;
+  name: string;
+  outcome: string;
+  failureCode: string | null;
+  summary: string | null;
 }
 
 /** S12-P30A (walk-through #23): how much of the first message names a session. */
@@ -345,6 +360,7 @@ function ensureSegment(state: ConversationProjection, event: AiNativeEvent, step
           stepIndex,
           continuation: true,
           order: event.sequence,
+          refusedCalls: undefined, // S12-A3I: drawn once, on the segment that made the call
         },
       ],
     },
@@ -505,6 +521,14 @@ export function applyEvent(state: ConversationProjection, event: AiNativeEvent):
       /* S12-P13: a call is its task plus its id (ids repeat across tasks, e.g. the scripted adapter's per-step ids):
          a second read in a later task draws its own card; a second event naming the same call in the same task never does. */
       const call = callKeyOf(event.task_id, payload.tool_call_id);
+      // S12-A3I: a call the gateway did not complete is drawn on its attempt's latest segment (once per call).
+      if (payload.outcome !== "SUCCEEDED") {
+        const segment = segmentsOf(next.turns, attemptBase(event)).at(-1);
+        if (segment && !(segment.refusedCalls ?? []).some((item) => item.key === call)) {
+          const refused: RefusedCall = { key: call, name: payload.name, outcome: payload.outcome, failureCode: payload.failure_code, summary: payload.summary };
+          next = { ...next, turns: patchTurn(next.turns, segment.key, (turn) => ({ ...turn, refusedCalls: [...(turn.refusedCalls ?? []), refused] })) };
+        }
+      }
       const card = evidenceCardOf(payload);
       /* One card per tool call: a second event naming the same call never draws it twice. */
       if (card !== null && !next.evidence.some((entry) => entry.key === `evidence:${call}`)) {

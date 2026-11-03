@@ -1340,6 +1340,22 @@ a.an-btn:hover {
   font-size: 10px;
   padding: 0 6px;
 }
+/* A3-H (C1): the record ids of a profile read receipt, behind a disclosure (the card stays compact). */
+.an-receipt-records {
+  font-size: 11px;
+  padding: 2px 0;
+}
+.an-receipt-records summary {
+  cursor: pointer;
+}
+.an-receipt-records ul {
+  margin: 2px 0 0;
+  padding-left: 14px;
+}
+.an-receipt-records .absent {
+  color: var(--ink-soft);
+  font-style: italic;
+}
 /* S12-P24 (QF-05-13, QF-06-11): the row, finding or capsule the reader left from or selected. */
 .an-kv[data-focused],
 .an-acard[data-focused],

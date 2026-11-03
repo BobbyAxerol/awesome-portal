@@ -262,7 +262,9 @@ export function dataModeBanner(mode: FeatureDataMode): string | null {
     case "STATIC_PREVIEW":
       return "Commissioned — no runtime is wired yet; this is the brief and the wireframe.";
     case "NONE":
-      return "No data contract yet — see the dependency brief.";
+      /* A3-G (S12 handoff): NONE says the feature feeds no Portal summary source, not that it has no contract —
+         AI Native Loop's own Control API serves it behind its flag. */
+      return "Feeds no Portal summary data — its screens read their own service, if it has one.";
   }
 }
 

@@ -45,6 +45,7 @@ import type {
   AiNativeProposalDetail,
   AiNativeProposalListPage,
   AiNativeProposalRejectRequest,
+  AiNativeRegisteredSource,
 } from "./types";
 
 /** The typed details a drafts / authoring refusal may carry (never parsed from the message). */
@@ -198,4 +199,8 @@ export const draftsApi = {
   coldEntry: (options: { etag?: string | null; signal?: AbortSignal } = {}) =>
     read<AiNativeDraftColdEntry>(`${AI_NATIVE_API}/drafts/cold-entry`, options.etag, options.signal),
   // end S11-B1
+
+  /** A3 U-R3 (BR-11): `aiNativeRegisteredSourceGetV1` — the registered bytes of a version (also one registered outside AI Native), read-only. */
+  registeredSource: (alphaVersionId: string, alphaId: string, options: { etag?: string | null; signal?: AbortSignal } = {}) =>
+    read<AiNativeRegisteredSource>(`${AI_NATIVE_API}/alpha-versions/${seg(alphaVersionId)}/source${query({ alpha_id: alphaId })}`, options.etag, options.signal),
 } as const;

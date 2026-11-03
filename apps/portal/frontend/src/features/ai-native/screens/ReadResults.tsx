@@ -134,7 +134,7 @@ import type {
 } from "../api/types";
 import { isTransit, useIntentKeys } from "../state/drafts";
 import { coreIdeaText, invariantTexts, useProfileWrites } from "../state/profileWrites"; // S10-A1
-import { DATASET_ONLY_CHIP, pinnedMarketOf } from "../state/writeIndicator"; // S10-A1 (F5-23)
+import { barsReadable, DATASET_ONLY_CHIP, pinnedMarketOf } from "../state/writeIndicator"; // S10-A1 (F5-23)
 import { LOCAL_DISABLED_REASON } from "../state/disabledReason"; // S10-A1 (F10-02)
 import {
   AGENT_TEXT,
@@ -188,7 +188,8 @@ import { applyPresentation, buildScene, withCursor } from "../chart/scene";
 import type { ChartLegendAction, ChartPresentationPatch, ChartSelection } from "../chart/chartScene"; // S12-P4A (QF-05-21)
 import { useBarsPage, useMarketBinding } from "../state/useAnalysis";
 import { hubSourceRows, readPlotRows, SOURCE_TEXT_ABSENT, type SurfaceRow } from "../state/readSurfaces";
-import { entryAlphaOf } from "../state/returnContext"; // S12-P29 (R4)
+import { entryAlphaOf, NO_METRIC_LOCATOR, parseEvidenceRef, returnedRunOf } from "../state/returnContext"; // S12-P29 (R4); A3 §7.6: returnedRunOf; A3-G F48
+import { fullVerificationNote, useFullVerificationOffer } from "../state/fullVerification"; // A3 §7.1 (DX-339)
 // end S11-A1
 import { ReceiptCard } from "./ReceiptCard";
 import { BRANCH_NO_SESSION, BRANCH_OPENS, Composer, Kv, LayerGroup, LayerRow, ModelUsage, RETRY_ABSENT, retryBlockedReason, ToolbarAbsent, TurnMessage, type ComposerChip } from "./StartResearch";
@@ -239,10 +240,11 @@ interface ReadFocusState {
  * session (its draft, market context and pins are the session's): Check → 03 Refine, Update chart / Review changes → 02 Write.
  * `Snapshot` was removed (no capture contract exists; product-only).
  */
-export const DOCK_ROUTES: readonly { label: string; target: "ai_native_refine" | "ai_native_write"; does: string }[] = [
-  { label: "Check", target: "ai_native_refine", does: "opens 03 Refine on this session · authoring.validate runs there on the exact bytes · sealed evidence is not rechecked" },
-  { label: "Update chart", target: "ai_native_write", does: "opens 02 Write on this session · preview.request runs there · sealed evidence is not redrawn" },
-  { label: "Review changes", target: "ai_native_write", does: "opens 02 Write on this session · proposals are reviewed there · sealed evidence has no pending change" },
+/** S12-A3I (F63): `requires` is the session action the target performs for the tool (`OpenFocusButton`). */
+export const DOCK_ROUTES: readonly { label: string; target: "ai_native_refine" | "ai_native_write"; does: string; requires: string }[] = [
+  { label: "Check", target: "ai_native_refine", does: "opens 03 Refine on this session · authoring.validate runs there on the exact bytes · sealed evidence is not rechecked", requires: "authoring.validate" },
+  { label: "Update chart", target: "ai_native_write", does: "opens 02 Write on this session · preview.request runs there · sealed evidence is not redrawn", requires: "preview.request" },
+  { label: "Review changes", target: "ai_native_write", does: "opens 02 Write on this session · proposals are reviewed there · sealed evidence has no pending change", requires: "proposal.apply" },
 ];
 /** S12-P4A (QF-05-05): `Open in Compare` picks a second run and opens Research Compare (pair mode) for the pinned alpha; never a number of its own. */
 /* S12-P29 (F35) */
@@ -255,6 +257,25 @@ export const COMPARE_NO_RUN = "no run pinned · pin a run first";
 /** S12-P4A (QF-05-20): cancel lives on Run Progress; 05 opens it for the pinned run. */
 export const CANCEL_ON_PROGRESS = "opens Run Progress of the pinned run · cancel run lives there · nothing is cancelled from 05";
 /** S12-P4A (QF-05-13): a result row opens its source context. */
+/** S12-A3I (A3 §13.2): copies a metric's exact decimal string as the evidence read served it; says when the copy did not happen. */
+function CopyExact({ label, exact }: { label: string; exact: string }) {
+  const [state, setState] = useState<"idle" | "copied" | "refused">("idle");
+  const copy = async () => {
+    try {
+      if (!navigator.clipboard) throw new Error("no clipboard");
+      await navigator.clipboard.writeText(exact);
+      setState("copied");
+    } catch {
+      setState("refused");
+    }
+  };
+  return (
+    <button type="button" className="an-btn quiet mono an-drawer-link" aria-label={`copy exact ${label}`} title={`copies ${exact} · the exact value as served`} onClick={() => void copy()} data-result-copy>
+      {state === "copied" ? "copied" : state === "refused" ? "copy not available · select the value" : "copy"}
+    </button>
+  );
+}
+
 export const ROW_OPEN_DOES = "opens the Evidence Hub of the pinned run at this lane · Back returns here with this row marked";
 /** S12-P24 (QF-05-13): a finding cites its own run, which need not be the pinned one. */
 export const FINDING_OPEN_DOES = "opens the Evidence Hub of the run this finding cites · Back returns here with this finding marked";
@@ -336,6 +357,8 @@ export function ReadResults() {
   const lane = pinnedLane(pins);
   /* F-01: the cells' authority is the reader's own Research read of the pinned run (spec 05 §6). */
   const reads = useRunEvidence({ actor, workspaceKey, workspaceId: snapshot?.workspace_id ?? null, runId, lane, readSample: memoryFlags(snapshot?.available_actions).readout });
+  /* A3 §7.1–7.2 (DX-339): what this release admits for the run's own binding, said next to `Send to full verification`. */
+  const verificationOffer = useFullVerificationOffer({ actor, workspaceKey, workspaceId: snapshot?.workspace_id ?? null, runId, binding: newRunBindingOf(reads.hub).binding, enabled: runId !== null });
   const hubRead = hubLaneRead(reads.hub, runId);
   const currentRead = currentLaneRead(reads.currentSource, runId);
   const laneRead = lane === "HISTORICAL" ? hubRead : currentRead;
@@ -369,6 +392,7 @@ export function ReadResults() {
   // S12-P4A (QF-05-13): the row a source-context click left from, read back from history state when the reader comes Back.
   const location = useLocation();
   const entryAlpha = sessionId === null ? entryAlphaOf(location.state) : null; // S12-P29 (R4): what a QuantBT screen held; a session's own pins win, and nothing here pins it
+  const returnedRun = returnedRunOf(location.state); // A3 §7.6: the run New Run / Run Progress / Evidence Hub handed back; offered, never pinned here
   const focusedRow = (() => {
     const carried = (location.state as ReadFocusState | null)?.read_focus;
     return typeof carried === "string" && carried.length <= 200 ? carried : null;
@@ -740,9 +764,11 @@ export function ReadResults() {
     void navigateTo("evidence_hub", runId);
   };
   /* S12-P24 (QF-05-13): a finding opens the run it cites (not always the pinned one); same return as a metric row, its record id is the focus. */
-  const openFindingSource = (recordId: string, citedRunId: string) => {
+  const openFindingSource = (recordId: string, citedRunId: string, evidenceRef: string | null = null) => {
     routerNavigate(`${location.pathname}${location.search}`, { replace: true, state: { ...((location.state as object | null) ?? {}), read_focus: recordId } });
-    void navigateTo("evidence_hub", citedRunId);
+    /* A3-G F48: the cited locator travels with the entry; with none the Hub opens at the run's head (NO_METRIC_LOCATOR). */
+    const cited = parseEvidenceRef(evidenceRef);
+    void navigateTo("evidence_hub", citedRunId, cited !== null ? { state: { cited_evidence: cited.evidence_ref } } : {});
   };
   const rowOpenReason = runId === null ? noRunReason : conflict ? "this lane is not readable · 409 · Read historical lane first" : null;
   // S12-P4A (QF-05-20): cancel lives on Run Progress; the button opens it for the pinned run (the server's run_progress row gates it).
@@ -760,7 +786,8 @@ export function ReadResults() {
   // S12-P24 (QF-05-16): the run's own alpha and version (F33: New Run does take them); the server's new_run row gates it, as on 02 and 04.
   const newRunBinding = newRunBindingOf(reads.hub);
   const newRunGate = navigationState(snapshot?.available_actions, "new_run");
-  const verify = { binding: newRunBinding.binding, reason: newRunBinding.reason ?? (newRunGate.enabled ? null : newRunGate.reason ?? "not offered"), detail: newRunBinding.reason === null ? newRunGate.detail : null };
+  /* A3 §7.1 (DX-339): from 05 the binding names the run read, so New Run copies its declaration and opens on Optimization. */
+  const verify = { binding: newRunBinding.binding && runId !== null ? { ...newRunBinding.binding, from_run_id: runId } : newRunBinding.binding, reason: newRunBinding.reason ?? (newRunGate.enabled ? null : newRunGate.reason ?? "not offered"), detail: newRunBinding.reason === null ? newRunGate.detail : null, note: fullVerificationNote(verificationOffer) };
   const activity = headerActivity(projection.activity, snapshot?.axes.task ?? null);
   const latestAssessment = profile?.assessments[0] ?? null;
 
@@ -861,7 +888,7 @@ export function ReadResults() {
   );
   /* S12-P29 (F35): which read the chart is waiting on, or null when it is drawn or has its answer (UNBOUND, DATASET, refused). */
   const chartFailed = Boolean(barsQuery.error || bindingQuery.error);
-  const chartReading = sessionWait === SESSION_READING ? SESSION_READING : sessionWait !== null || bindingRef === null || chartFailed || (binding && barsPage) || binding?.source_kind === "DATASET" ? null : binding === null ? "reading the market context…" : "reading bars…";
+  const chartReading = sessionWait === SESSION_READING ? SESSION_READING : sessionWait !== null || bindingRef === null || chartFailed || (binding && barsPage) || (binding && !barsReadable(binding)) ? null : binding === null ? "reading the market context…" : "reading bars…";
   const centre = (
     <>
       <div className="an-chart-status mono" data-chart-status>
@@ -872,7 +899,7 @@ export function ReadResults() {
           </span>
         ) : (
           <span className="an-chip grey" title={sessionWait ? "the session snapshot names the market context" : bindingRef ? "market-context read pending or refused" : "no market context pinned in this session · pin data on 01 or 02"}>
-            {sessionWait ? `chart · ${sessionWait}` : bindingRef ? (chartFailed ? "chart · market context not readable" : binding?.source_kind === "DATASET" ? DATASET_ONLY_CHIP /* S12-P19 (D2) */ : "chart · reading bars…") : "chart UNBOUND · no bars read"}
+            {sessionWait ? `chart · ${sessionWait}` : bindingRef ? (chartFailed ? "chart · market context not readable" : binding && !barsReadable(binding) ? DATASET_ONLY_CHIP /* S12-P19 (D2) */ : "chart · reading bars…") : "chart UNBOUND · no bars read"}
           </span>
         )}
         {conflict ? (
@@ -895,6 +922,19 @@ export function ReadResults() {
         </div>
       ) : null}
       <div className="an-data-card-wrap">
+        {sessionId !== null && returnedRun !== null && returnedRun !== runId ? (
+          /* A3 §7.6: back from full verification with a run; the session reads it only once the person pins it (`context.update`, the server checks access). */
+          <div className="an-note mono" role="status" data-returned-run>
+            back from Research with run {returnedRun} · not pinned in this session yet
+            {contextReason === null ? (
+              <button type="button" className="an-btn quiet" disabled={runPinPending} aria-busy={runPinPending || undefined} title={`context.update · pins ${returnedRun} in this session in place of ${runId ?? "no run"} · the server checks access · nothing runs`} onClick={() => void pinRun(returnedRun)} data-pin-returned-run>
+                Pin {returnedRun}
+              </button>
+            ) : (
+              <span className="an-reason"> · {contextReason}</span>
+            )}
+          </div>
+        ) : null}
         {sessionId === null ? <SessionPicker sessions={sessions} /> : null}
         {sessionId === null || snapshot !== null ? (
           <ChooseRunCard
@@ -933,9 +973,9 @@ export function ReadResults() {
       <div data-results-panel>
         <div className="an-dock-tools mono" role="group" aria-label="Results toolbar">
           {DOCK_ROUTES.map((tool) => (
-            <OpenFocusButton key={tool.label} label={tool.label} target={tool.target} sessionRef={sessionId} does={tool.does} /* S12-P4A (QF-05-21) */ />
+            <OpenFocusButton key={tool.label} label={tool.label} target={tool.target} sessionRef={sessionId} does={tool.does} requires={tool.requires} /* S12-P4A (QF-05-21) · S12-A3I (F63) */ />
           ))}
-          <OpenFocusButton label="Run with QuantBT" target="ai_native_verify" sessionRef={sessionId} does={RUN_ON_VERIFY} /* S11-A1 */ />
+          <OpenFocusButton label="Run with QuantBT" target="ai_native_verify" sessionRef={sessionId} does={RUN_ON_VERIFY} requires="experiments.approve" /* S11-A1 · S12-A3I (F63) */ />
           <span style={{ flex: 1 }} />
           {compareReason ? (
             <ToolbarAbsent kind={alphaId === null ? "SOURCE_INVALID" : "PRECONDITION"} label="Open in Compare" reason={compareReason} />
@@ -995,6 +1035,13 @@ export function ReadResults() {
               <span className={`v ${row.absent ? "absent" : ""} ${row.conflict ? "an-bad" : ""}`.trim()} title={row.title}>
                 {row.value}
               </span>
+              {/* S12-A3I (A3 §13.2): the unit's reading beside the exact value, and the exact value copied as served (never the formatted one). */}
+              {row.display ? (
+                <span className="an-note mono" title={`formatted for reading by the published unit · the exact value is ${row.c06?.state === "PRESENT" ? row.c06.value_decimal : row.value}`} data-result-display>
+                  reads {row.display}
+                </span>
+              ) : null}
+              {row.c06?.state === "PRESENT" ? <CopyExact label={row.label} exact={row.c06.value_decimal} /> : null}
               {row.ref ? (
                 <span className="an-result-ref mono" title={row.ref} data-result-ref>
                   {row.ref}
@@ -1983,7 +2030,7 @@ function MemoryReadoutCard({
   rows: readonly ReadoutRow[];
   /** S12-P24 (QF-05-13): the finding a source click left from, marked on Back. */
   focused: string | null;
-  onOpenSource: (recordId: string, runId: string) => void;
+  onOpenSource: (recordId: string, runId: string, evidenceRef?: string | null) => void;
   lead: ReactNode;
   children: ReactNode;
 }) {
@@ -2036,10 +2083,11 @@ function MemoryReadoutCard({
                 type="button"
                 className="an-btn quiet mono an-drawer-link"
                 aria-label={`open source of ${source.record_id}`}
-                title={`${source.record_id} · cites ${source.run_id} · ${FINDING_OPEN_DOES}`}
+                title={`${source.record_id} · cites ${source.run_id} · ${FINDING_OPEN_DOES}${parseEvidenceRef(source.evidence_ref) ? ` · at ${source.evidence_ref}` : ` · ${NO_METRIC_LOCATOR}`}`}
+                data-locator={parseEvidenceRef(source.evidence_ref) ? source.evidence_ref : "NONE"}
                 aria-current={focused === source.record_id ? "true" : undefined}
                 data-focused={focused === source.record_id ? "" : undefined}
-                onClick={() => onOpenSource(source.record_id, source.run_id)}
+                onClick={() => onOpenSource(source.record_id, source.run_id, source.evidence_ref)}
                 data-readout-source={source.record_id}
               >
                 open ›
@@ -2659,7 +2707,7 @@ function ActionsList({
   compare?: { pending: boolean; refusal: string | null; onCompare: () => void } | null;
   readable: boolean;
   /** S12-P24 (QF-05-16): what New Run binds to, or why it cannot open. */
-  verify: { binding: NewRunBinding | null; reason: string | null; detail?: string | null };
+  verify: { binding: NewRunBinding | null; reason: string | null; detail?: string | null; /** A3 §7.1: what this release admits for the binding. */ note?: string | null };
   onVerify: () => void;
   onLesson: (() => void) | null;
   lessonReason: string | null;
@@ -2714,12 +2762,17 @@ function ActionsList({
         </span>
       ) : null}
       {readable && verify.binding && verify.reason === null ? (
-        <button type="button" className="an-btn quiet" title={fullVerificationTitle(verify.binding.alpha_version_id)} onClick={onVerify} data-send-verification>
+        <button type="button" className="an-btn quiet" title={fullVerificationTitle(verify.binding.alpha_version_id, verify.binding.from_run_id ?? null)} onClick={onVerify} data-send-verification>
           Send to full verification
         </button>
       ) : (
         absent("Send to full verification", "navigation.resolve", readable ? verify.reason ?? VERIFY_PENDING_REASON : VERIFY_PENDING_REASON, "SOURCE_INVALID", readable ? verify.detail ?? null : null)
       )}
+      {readable && verify.binding && verify.reason === null && verify.note ? (
+        <span className="an-reason mono" data-full-verification-offer /* A3 §7.1–7.2 */>
+          {verify.note}
+        </span>
+      ) : null}
       {onLesson ? (
         <button type="button" className="an-btn quiet" title={SAVE_LESSON_TITLE} onClick={onLesson}>
           Save lesson

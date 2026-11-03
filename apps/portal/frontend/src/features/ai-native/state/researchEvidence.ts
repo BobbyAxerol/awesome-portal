@@ -23,6 +23,7 @@
  */
 
 import type { CurrentSourceEvidence, CurrentSourceNotApplicable, EvidenceHub } from "../../../research/evidenceClient";
+import { formatMetric, type MetricUnit } from "../../../research/researchFormat"; // S12-A3I
 import type { AiNativeC06Value, ReadLane } from "../api/types";
 
 /** One row of the dock's `QuantBT Results` panel. */
@@ -43,6 +44,8 @@ export interface ResultRow {
    * rows that are not metric cells.
    */
   c06?: AiNativeC06Value | null;
+  /** S12-A3I (A3 §13.2): a PRESENT cell's reading formatted by its published unit, when that differs from the exact value; display only. */
+  display?: string;
 }
 
 type HubAvailability = EvidenceHub["availability"];
@@ -97,11 +100,30 @@ export function c06CellText(value: AiNativeC06Value): string {
   return value.state === "PRESENT" ? `PRESENT · ${value.value_decimal} ${value.unit}` : c06Text(value);
 }
 
+// S12-A3I (A3 §13.2, DX-436 (3))
+const FORMAT_UNITS: ReadonlySet<string> = new Set<MetricUnit>(["currency", "fraction", "count", "ratio", "bars", "seconds"]);
+
+/**
+ * A PRESENT value formatted by its published unit (Research's `formatMetric`), for reading beside the exact value, which stays
+ * the cell's text and what a lesson cites. Null for an absence, a unit Research does not format, or a reading equal to the exact
+ * string: no unit is guessed and no number is changed.
+ */
+export function c06Display(value: AiNativeC06Value): string | null {
+  if (value.state !== "PRESENT") return null;
+  const unit = value.unit.toLowerCase();
+  if (!FORMAT_UNITS.has(unit)) return null;
+  const shown = formatMetric(value.value_decimal, unit);
+  return shown === null || shown === value.value_decimal ? null : shown;
+}
+// end S12-A3I
+
 function c06Row(key: string, label: string, value: AiNativeC06Value): ResultRow {
+  const display = c06Display(value); // S12-A3I
   return {
     key,
     label,
     value: c06CellText(value),
+    ...(display !== null ? { display } : {}),
     ...(value.state === "PRESENT" ? { ref: value.evidence_ref } : {}),
     absent: value.state !== "PRESENT",
     title: value.state === "PRESENT" ? `C06 PRESENT · ${value.metric_id} · as the evidence read published it` : `native reason · ${value.native_reason_code} · ${value.source_ref}`,

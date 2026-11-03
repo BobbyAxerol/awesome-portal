@@ -54,7 +54,9 @@ export function withReturnContext(targetKey: string, pathname: string, state: un
   if (!(RESEARCH_TARGETS as readonly string[]).includes(targetKey)) return state;
   const context = returnContextAt(pathname);
   if (context === null) return state;
-  return { ...((state as object | null | undefined) ?? {}), return_context: context };
+  /* A3-G F48: a finding's evidence ref rides inside the return context, the one piece of entry state the Hub keeps. */
+  const { cited_evidence: cited, ...rest } = ((state as { cited_evidence?: unknown } | null | undefined) ?? {}) as { cited_evidence?: unknown };
+  return { ...rest, return_context: typeof cited === "string" ? { ...context, cited } : context };
 }
 
 /** The one navigation call of a screen: `go(target, ref, { state, binding })` → opened, or refused with words. */

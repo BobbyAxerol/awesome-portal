@@ -18,17 +18,27 @@ import { featureForPath, sidebarGroups, type NavOptions } from "../portal/naviga
 import { iconFor } from "./icons";
 import { usePresentationChrome } from "./presentation";
 
+/**
+ * A3-G (B4, F57): features the server reports as not serving right now, by
+ * feature id, with the sentence that says why. The entry stays (the registry
+ * is the navigation) but reads as off, so it never invites into a refusal.
+ */
+export type RuntimeOff = Readonly<Record<string, string>>;
+export const RUNTIME_OFF_BADGE = "OFF";
+
 export function Sidebar({
   registry,
   options,
   collapsed,
   onNavigate,
+  runtimeOff = {},
 }: {
   registry: PortalRegistryDocument;
   options: NavOptions;
   collapsed: boolean;
   /** Called after a nav click so the mobile drawer can close itself. */
   onNavigate?: () => void;
+  runtimeOff?: RuntimeOff;
 }) {
   const groups = sidebarGroups(registry, options);
   const owner = featureForPath(registry, useLocation().pathname);
@@ -59,6 +69,7 @@ export function Sidebar({
                  (Bobby, 2026-10-02). The dimmed row stays, and the state moves to
                  the link's accessible name so it is still announced. */
               const stateName = previewMounted ? null : maturityStateName(feature.maturity);
+              const off = runtimeOff[feature.id] ?? null; // A3-G (B4)
               /* NavLink matches by prefix, so the parent of a nested canonical
                  route also reads as active. One current entry: the feature that
                  owns the path, the same answer the breadcrumb gives. */
@@ -70,11 +81,12 @@ export function Sidebar({
                     end={feature.canonical_route === "/"}
                     className={({ isActive }) => `portal-navitem${isActive && !shadowed ? " portal-navitem-active" : ""}`}
                     aria-current={shadowed ? "false" : undefined}
-                    style={{ opacity: previewMounted ? 1 : presentation.opacity }}
-                    title={collapsed ? `${feature.label} — ${feature.description}` : feature.description}
+                    style={{ opacity: off !== null ? 0.55 : previewMounted ? 1 : presentation.opacity }}
+                    title={off !== null ? `${feature.label} — ${off}` : collapsed ? `${feature.label} — ${feature.description}` : feature.description}
                     data-maturity={feature.maturity}
+                    data-runtime={off !== null ? "off" : undefined}
                     aria-label={
-                      collapsed || stateName === null ? undefined : `${feature.label}, ${stateName}`
+                      off !== null ? `${feature.label}, off on this server` : collapsed || stateName === null ? undefined : `${feature.label}, ${stateName}`
                     }
                     onClick={onNavigate}
                   >
@@ -87,7 +99,9 @@ export function Sidebar({
                         {badge && badge.route === feature.canonical_route && badge.count > 0 ? (
                           <span className="portal-navbadge" data-tone={badge.tone}>{badge.count}</span>
                         ) : null}
-                        {previewMounted ? (
+                        {off !== null ? (
+                          <span className="badge-maturity badge-maturity-dashed" data-runtime-badge>{RUNTIME_OFF_BADGE}</span>
+                        ) : previewMounted ? (
                           <span className="badge-maturity badge-maturity-preview">PREVIEW</span>
                         ) : stateName === null ? (
                           <MaturityBadge maturity={feature.maturity} />

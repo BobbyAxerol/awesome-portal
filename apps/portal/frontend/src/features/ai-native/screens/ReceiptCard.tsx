@@ -12,15 +12,92 @@
  * `NOT_PUBLISHED`, a lane conflict with its `lane_state`). What it never
  * prints: a value the receipt does not carry, a `0` for a missing count, or
  * "complete" for a read that was cut.
+ *
+ * A3-H (C1): a profile read (`profiles.read`, `research.diagnose`) carries
+ * `record_refs`: one row counts what the model got (read, retracted id only,
+ * cited id only, not delivered for the tool budget), one row states the
+ * coverage limit (the page, the kinds beyond it), and the ids sit behind a
+ * disclosure, each opening 05 Read results of this session with that record
+ * in focus. 05 re-reads the profile with the reader's own access: an id on a
+ * receipt opens nothing by itself.
  */
 
+import { Link, useParams } from "react-router-dom";
+
+import type { AiNativeReadReceipt } from "../api/types";
+import { readResultsPath } from "../routes";
 import type { ReceiptEntry } from "../state/conversation";
 import { ResolveLink } from "../shell/LibraryDialog";
 import { receiptLane, LANE_WORD } from "../state/readResults";
 import { evidenceSourceLabel, timestampText } from "./EvidenceCard";
 import { Kv } from "./StartResearch";
 
+type RecordRefs = NonNullable<AiNativeReadReceipt["record_refs"]>;
+type Delivery = RecordRefs["items"][number]["delivery"];
+
+/** A3-H (C1): what the model got of one listed record. */
+const DELIVERY_WORD: Record<Delivery, string> = {
+  BODY: "read",
+  TOMBSTONE: "retracted · id only",
+  ID_ONLY: "cited · id only",
+  NOT_DELIVERED: "not delivered · tool budget",
+};
+
+/** A3-H (C1): the count row, only the parts that are not zero (a receipt with no records says "no records on the page"). */
+export function recordRefsCountText(refs: RecordRefs): string {
+  const count = (delivery: Delivery) => refs.items.filter((item) => item.delivery === delivery).length;
+  const parts = [
+    `${count("BODY")} read`,
+    ...(count("TOMBSTONE") > 0 ? [`${count("TOMBSTONE")} retracted (id only)`] : []),
+    ...(count("ID_ONLY") > 0 ? [`${count("ID_ONLY")} cited (id only)`] : []),
+    ...(count("NOT_DELIVERED") > 0 ? [`${count("NOT_DELIVERED")} not delivered (tool budget)`] : []),
+  ];
+  if (refs.items.length === 0) return "no records on the page";
+  return count("BODY") === 0 && count("ID_ONLY") > 0 ? parts.slice(1).join(" · ") : parts.join(" · ");
+}
+
+/** A3-H (C1): the coverage row: the whole page, or what lies beyond it. */
+export function recordRefsCoverageText(refs: RecordRefs): string {
+  if (refs.beyond_page.length > 0) return `more ${refs.beyond_page.join(", ")} records than one page (${refs.page_limit}) · not read`;
+  return refs.complete ? `the whole page · at most ${refs.page_limit} per kind` : `page of ${refs.page_limit} per kind · part not delivered`;
+}
+
+function RecordRefsRows({ refs, sessionId, linked }: { refs: RecordRefs; sessionId: string | undefined; linked: boolean }) {
+  return (
+    <>
+      <div data-receipt-records>
+        <Kv k="records" v={recordRefsCountText(refs)} title="the profile records this read put in front of the model" width={72} />
+      </div>
+      <div data-receipt-coverage>
+        <Kv k="coverage" v={recordRefsCoverageText(refs)} absent={!refs.complete} width={72} />
+      </div>
+      {refs.items.length > 0 ? (
+        <details className="an-receipt-records">
+          <summary className="mono">{`record ids · ${refs.items.length}`}</summary>
+          <ul>
+            {refs.items.map((item) => (
+              <li key={item.record_id} className="mono" data-receipt-record={item.record_id} data-delivery={item.delivery}>
+                <span>{item.record_id}</span> <span>{item.kind}</span> <span className={item.delivery === "NOT_DELIVERED" ? "absent" : undefined}>{DELIVERY_WORD[item.delivery]}</span>
+                {linked && sessionId !== undefined ? (
+                  <>
+                    {" "}
+                    <Link to={readResultsPath(sessionId)} state={{ read_focus: item.record_id }} className="an-btn quiet mono an-drawer-link"
+                      aria-label={`open ${item.record_id} in Read results`} title={`opens ${item.record_id} in 05 Read results · read again with your current access`}>
+                      open ›
+                    </Link>
+                  </>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+    </>
+  );
+}
+
 export function ReceiptCard({ entry }: { entry: ReceiptEntry }) {
+  const { sessionId } = useParams<{ sessionId?: string }>();
   const { receipt } = entry;
   const fixture = receipt.source_kind === "FIXTURE";
   const cut = !receipt.complete || receipt.truncated;
@@ -62,6 +139,7 @@ export function ReceiptCard({ entry }: { entry: ReceiptEntry }) {
         <Kv k="revision" v={receipt.ref.revision ?? "revision not published"} absent={receipt.ref.revision === undefined} width={72} />
         {receipt.absence?.lane_state ? <Kv k="lane_state" v={receipt.absence.lane_state} width={72} /> : null}
         {receipt.row_count !== undefined ? <Kv k="rows" v={String(receipt.row_count)} width={72} /> : null}
+        {receipt.record_refs ? <RecordRefsRows refs={receipt.record_refs} sessionId={sessionId} linked={linked} /> : null}
         {cut ? (
           <Kv
             k="complete"

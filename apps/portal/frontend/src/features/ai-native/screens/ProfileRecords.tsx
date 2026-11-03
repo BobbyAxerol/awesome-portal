@@ -55,6 +55,7 @@ import { c06Text } from "../state/readResults";
 import { NO_EFFECTS, REVIEW_DECISION, REVIEW_DECISION_TITLE, ROLE_WORD } from "../state/readout";
 import { timestampText } from "./EvidenceCard";
 import { ResolveLink } from "../shell/LibraryDialog";
+import { NO_METRIC_LOCATOR, parseEvidenceRef } from "../state/returnContext"; // A3-G F48
 import { Kv } from "./StartResearch";
 // S10-A1
 import {
@@ -147,8 +148,9 @@ export function ObservationCard({ record, actions, runtime }: { record: AiNative
             type="button"
             className="an-btn quiet mono an-drawer-link"
             aria-label={`open source of ${record.record_id}`}
-            title={`${record.record_id} · cites ${citedRun} · opens the Evidence Hub of that run · Back returns here with this finding marked`}
-            onClick={() => actions.onOpenSource?.(record.record_id, citedRun)}
+            title={`${record.record_id} · cites ${citedRun} · opens the Evidence Hub of that run · Back returns here with this finding marked${record.value?.state === "PRESENT" && parseEvidenceRef(record.value.evidence_ref) ? ` · at ${record.value.evidence_ref}` : ` · ${NO_METRIC_LOCATOR}`}`}
+            data-locator={record.value?.state === "PRESENT" && parseEvidenceRef(record.value.evidence_ref) ? record.value.evidence_ref : "NONE"}
+            onClick={() => actions.onOpenSource?.(record.record_id, citedRun, record.value?.state === "PRESENT" ? record.value.evidence_ref : null)}
             data-record-source={record.record_id}
           >
             open ›
@@ -285,7 +287,7 @@ export interface RecordActions {
   /** Extra decision controls a screen adds (06: Accept / Reject); 05 passes none. */
   decisionActions?: (record: AiNativeDecision) => ReactNode;
   /** S12-P24 (QF-05-13): an observation opens the run it cites (05 only); `focusedRecord` is the one a Back returned to. */
-  onOpenSource?: (recordId: string, runId: string) => void;
+  onOpenSource?: (recordId: string, runId: string, evidenceRef?: string | null) => void;
   focusedRecord?: string | null;
 }
 

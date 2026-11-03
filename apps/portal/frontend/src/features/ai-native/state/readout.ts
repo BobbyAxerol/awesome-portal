@@ -123,7 +123,7 @@ export interface ReadoutRow {
   /** True for model prose: rendered with `agent text · not machine-checked`. */
   prose?: boolean;
   /** S12-P24 (QF-05-13): the records this row cites that name a run; each opens that run's source context. */
-  sources?: readonly { record_id: string; run_id: string }[];
+  sources?: readonly { record_id: string; run_id: string; evidence_ref: string | null }[];
 }
 
 function row(key: string, value: string, absent: boolean, why: string, prose = false): ReadoutRow {
@@ -433,7 +433,7 @@ export function readoutRows(readout: AiNativeReadout, context: ReadoutContext): 
             false,
             readout.sourced.map((entry) => `${entry.record_id} · ${entry.check.method}${entry.check.revision ? ` ${entry.check.revision}` : ""} · ${entry.author_source} ${entry.review_status}`).join(" | "),
           ),
-          sources: readout.sourced.flatMap((entry) => (entry.run_id ? [{ record_id: entry.record_id, run_id: entry.run_id }] : [])), // S12-P24 (QF-05-13)
+          sources: readout.sourced.flatMap((entry) => (entry.run_id ? [{ record_id: entry.record_id, run_id: entry.run_id, evidence_ref: entry.value.state === "PRESENT" ? entry.value.evidence_ref : null }] : [])), // S12-P24 (QF-05-13); A3-G F48 locator
         }
       : readout.limits.includes("EVIDENCE_PENDING") || context.review === "WAITING_EVIDENCE"
         ? row("sourced", PENDING_RUN_EVIDENCE, true, "no checked value · evidence pending · nothing is a verdict")

@@ -42,6 +42,8 @@ export const WARMUP_TEXT = "warmup · not evaluated";
 export const GAP_TEXT = "no value · gap";
 export const ABSENT_TEXT = "not in this layer";
 export const HELPER_REASON = "helper plots need a reviewed helper binding (BR-51)";
+/** A3 U-R6: a bound helper layer the worker did not compute for this preview (refused call site, failed run, or not run yet). */
+export const HELPER_NOT_IN_PREVIEW = "helper layer not computed by this preview";
 export const MARKET_PANE_ID = "price";
 
 /* ------------------------------------------------------------ inputs */
@@ -69,7 +71,8 @@ export interface PreviewInput {
     binding_ref: string;
     plot_binding_digest: string;
   };
-  series: { role: string; points_page: { points: PreviewPointInput[]; next_cursor: string | null } }[];
+  /* A3 U-R6: a HELPER series names its binding layer (`layer_id`). */
+  series: { role: string; layer_id?: string; points_page: { points: PreviewPointInput[]; next_cursor: string | null } }[];
   failure: { code: string; message: string } | null;
 }
 
@@ -217,13 +220,19 @@ export function previewLayers(
   sourceKind: ChartLayer["source_kind"],
   snapshotRef: string | null,
 ): ChartLayer[] {
-  const entries = binding?.layers ?? [{ layer_id: "target", pane: 2, presentation: { stroke: "", label: TARGET_LABEL } }];
+  const entries: ReadonlyArray<{ layer_id: string; kind?: string; call_site?: string; pane: number; presentation: { stroke: string; label: string } }> =
+    binding?.layers ?? [{ layer_id: "target", pane: 2, presentation: { stroke: "", label: TARGET_LABEL } }];
   const layers: ChartLayer[] = [];
   for (const entry of entries) {
     for (const input of inputs) {
       const { preview } = input;
       const { status, reason } = previewStatus(input);
+      if (entry.kind === "HELPER") {
+        layers.push(boundHelperLayer(entry, input, status, reason, interval, gaps, sourceKind, snapshotRef));
+        continue;
+      }
       for (const series of preview.series) {
+        if (series.role === "HELPER") continue; // A3 U-R6: drawn by its own binding layer only
         const role: ChartRole = series.role === "BASELINE" ? "BASELINE" : "CANDIDATE";
         const asked = strokeOf(entry.presentation.stroke);
         const candidateStroke: ChartStroke = asked !== null && asked !== "DOTTED" ? asked : "DASHED";
@@ -258,6 +267,53 @@ export function previewLayers(
     }
   }
   return layers;
+}
+
+/**
+ * A3 U-R6 (BR-51): a bound HELPER layer, drawn from the preview's HELPER
+ * series of the same `layer_id` (the worker's values at bar close, verbatim).
+ * No such series → NOT_COMPUTED with the reason; the target status (stale,
+ * running last good, failed) applies to it as to the target layer.
+ */
+function boundHelperLayer(
+  entry: { layer_id: string; call_site?: string; pane: number; presentation: { stroke: string; label: string } },
+  input: PreviewLayerInput,
+  status: ChartDisplayStatus,
+  reason: string | null,
+  interval: number,
+  gaps: readonly ChartGap[],
+  sourceKind: ChartLayer["source_kind"],
+  snapshotRef: string | null,
+): ChartLayer {
+  const { preview } = input;
+  const series = preview.series.find((item) => item.role === "HELPER" && item.layer_id === entry.layer_id) ?? null;
+  const computed = series !== null && status !== "NOT_COMPUTED" && series.points_page.points.length > 0;
+  const shown: ChartDisplayStatus = computed ? status : "NOT_COMPUTED";
+  return {
+    layer_id: `helper:${entry.layer_id}:candidate`,
+    kind: "STUDY_SERIES",
+    pane_id: entry.pane === 1 ? MARKET_PANE_ID : `pane-${entry.pane}`,
+    source_ref: preview.preview_id,
+    data_binding_ref: preview.spec.binding_ref,
+    input_digest: `source ${preview.source_digest} · pins ${preview.pins_digest} · binding ${preview.spec.plot_binding_digest}`,
+    unit: entry.pane === 1 ? "price" : "ratio",
+    alignment: { timestamp_rule: "BAR_CLOSE", rule: "SAME_BAR" },
+    resolution: { interval_ms: interval, sampled: false },
+    display_status: shown,
+    author: input.author ?? "SYSTEM",
+    role: "CANDIDATE",
+    stroke: strokeOf(entry.presentation.stroke) ?? "SOLID",
+    bars: null,
+    points: computed ? previewPoints(series.points_page.points, interval) : null,
+    annotations: null,
+    label: `${entry.presentation.label}${entry.call_site ? ` · ${entry.call_site}` : ""}`,
+    receipt_chip: computed ? receiptChip(input, status) : null,
+    status_reason: computed ? reason : (status === "NOT_COMPUTED" || status === "FAILED" ? reason ?? HELPER_NOT_IN_PREVIEW : HELPER_NOT_IN_PREVIEW),
+    gaps: gaps.map((gap) => ({ ...gap })),
+    source_kind: sourceKind,
+    snapshot_ref: snapshotRef,
+    hidden: false,
+  };
 }
 
 /** Helper layers: a legend row with the BR-51 reason, nothing drawn (D-3). */

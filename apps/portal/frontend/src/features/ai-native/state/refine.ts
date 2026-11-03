@@ -43,7 +43,7 @@ import type {
   AiNativeValidation,
   AiNativeValidationLatest, // S11-B1
 } from "../api/types";
-import type { ChipTone } from "./axes";
+import { AWAITING_CONFIRMATION, type ChipTone } from "./axes";
 import { reasonKindOf, type DisabledKind } from "./disabledReason"; // S12-P30A
 import { digestHead, lineSpanText, lockedByRegistration } from "./drafts";
 import { pollDelay } from "./writeIndicator";
@@ -586,7 +586,8 @@ export function ctaReasonKind(reason: string | null, input: { flagOff: boolean; 
 export function headerChip(view: RefineView, reviewOpen: boolean): { label: string; tone: ChipTone; title: string } {
   if (view === "registered") return { label: "registered", tone: "green", title: "last Activity row · registered · the receipt names the version" };
   /* S12-P30A (walk-through #11): the label is the hi-fi's closed chip word; the title says it waits for the reader, nobody else. */
-  if (reviewOpen) return { label: "awaiting approval", tone: "gold", title: "last Activity row · your own confirmation · Register DRAFT · registration scope" };
+  /* S12-A3I (A3 §13.2): the word names the action, a confirmation of a registration; "awaiting approval" stays the compute approval of 04. */
+  if (reviewOpen) return { label: AWAITING_CONFIRMATION, tone: "gold", title: "last Activity row · your own confirmation · Register DRAFT · registers the checked bytes, runs nothing · not a compute approval" };
   if (view === "checking") return { label: "validating source", tone: "teal", title: "last Activity row · parse + gates on the exact bytes" };
   if (view === "problems") return { label: "blocked by contract", tone: "red", title: "last Activity row · the receipt names the failing gate" };
   if (view === "recover") return { label: "context stale", tone: "gold", title: "last Activity row · source changed since the last check" };

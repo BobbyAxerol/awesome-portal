@@ -72,6 +72,9 @@ import { useSession } from "../auth/session";
 import { clearedFilters, isLiveStatus, type LibraryFilters, type SelectedRun, type SparklineRead } from "./useRunLibrary";
 import type { ResearchState } from "./state";
 import { runLabelOrShortId, useRunLabel } from "./runLabels";
+// A3-G (B1, U-R7): the AI Native entry of a row (its session when the reader owns it, else Discuss this run).
+import type { AiNativeAvailabilityView, RunOriginsView } from "../features/ai-native/state/entryAvailability";
+import { RunEntryLink } from "../features/ai-native/shell/RunEntryLink";
 
 /* --------------------------------------------------------------- verbatim */
 
@@ -1983,7 +1986,10 @@ function RunCard({
   onVisible,
   pickTarget,
   hide = {},
+  aiNativeEntry = null,
 }: {
+  /** A3-G (B1): the row's AI Native entry, drawn beside its open link; null where this list reads no AI Native state. */
+  aiNativeEntry?: ReactNode;
   /** Facts the list already states once (filter, group header, a value every row shares); the card does not repeat them. */
   hide?: { alpha?: boolean; mode?: boolean; instrument?: boolean };
   item: RunLibraryItem;
@@ -2152,6 +2158,7 @@ function RunCard({
               {open.label}
             </span>
           )}
+          {aiNativeEntry}
         </span>
       </header>
 
@@ -2635,6 +2642,8 @@ export interface RunLibraryProps {
   selection?: readonly SelectedRun[];
   onRetry?: () => void;
   onFirstPage?: () => void;
+  /** A3-G (B1): whether AI Native serves and the AI Native origin of this page's runs; absent = no AI Native entry on the rows. */
+  aiNative?: { availability: AiNativeAvailabilityView; origins: RunOriginsView };
 }
 
 export function RunLibrary(props: RunLibraryProps) {
@@ -3101,6 +3110,9 @@ export function RunLibrary(props: RunLibraryProps) {
                     sparkline={sparklines.get(item.run_id)}
                     onVisible={onVisible}
                     pickTarget={filters.to}
+                    aiNativeEntry={props.aiNative ? (
+                      <RunEntryLink runId={item.run_id} availability={props.aiNative.availability} origins={props.aiNative.origins} from="run_library" />
+                    ) : null}
                     hide={{
                       alpha: filters.group || commonBinding !== null || (filters.alpha.length === 1 && filters.alpha[0] === item.binding?.alpha_id),
                       mode: commonMode !== null || (filters.mode.length === 1 && filters.mode[0] === item.mode.key),

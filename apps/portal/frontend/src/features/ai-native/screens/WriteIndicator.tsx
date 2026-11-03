@@ -135,7 +135,7 @@ import { authoringApi } from "../api/authoringClient";
 import { experimentsApi } from "../api/experimentsClient";
 import type { VerifyEntryState } from "../routes";
 import { isTransit, registeredDraftOf /* S12-P9 (DX-338) */, useIntentKeys } from "../state/drafts";
-import { PROBE_NOT_OFFERED, PROBE_PREPARING, timeframeResolveRequest /* S12-P10 */ } from "../state/writeIndicator";
+import { barsReadable /* A3 U-R5 */, PROBE_NOT_OFFERED, PROBE_PREPARING, timeframeResolveRequest /* S12-P10 */ } from "../state/writeIndicator";
 import { probeQuestion, probeSpecFrom } from "../state/verify";
 // end S5-A1
 
@@ -424,7 +424,7 @@ export function WriteIndicator() {
   const [removedLayers, setRemovedLayers] = useState<string[]>([]);
   const sceneInputs = useMemo(
     () => ({
-      market: page && binding && binding.source_kind !== "DATASET" ? { page, snapshot: { ref: binding.snapshot.ref, digest: binding.snapshot.digest } } : null,
+      market: page && binding && barsReadable(binding) ? { page, snapshot: { ref: binding.snapshot.ref, digest: binding.snapshot.digest } } : null,
       previews: pathA.scenePreviews,
       binding: pathA.plotBinding,
     }),
@@ -674,7 +674,7 @@ export function WriteIndicator() {
     );
   } else if (binding === null) {
     chartBody = <div className="an-chart-empty">reading the market context…</div>;
-  } else if (binding.source_kind === "DATASET") {
+  } else if (!barsReadable(binding)) {
     chartBody = (
       <div className="an-chart-empty" data-dataset-binding>
         <span>dataset metadata only · {binding.dataset_id ?? "dataset not published"} · bars are not read here</span>

@@ -84,6 +84,17 @@ function declaredFixedText(contract: AiNativeDraftRevisionContract | null, name:
 }
 // end S11-C4
 
+/**
+ * S12-A3I (A3 §13.2): the pins the plan's own source fixes (a FIXED declaration with a value in the contract read of these bytes).
+ * They are contract values, drawn read-only beside the pins a person enters; `planInputsOf` still carries their value into the
+ * spec, so the binding is unchanged.
+ */
+export function fixedPinNames(plan: Pick<AiNativePlanRevision, "spec">, contract: AiNativeDraftRevisionContract | null): ReadonlySet<string> {
+  const own = contractOfPlan(plan, contract);
+  return new Set((own?.parameters ?? []).filter((row) => row.role === "FIXED" && row.fixed !== null && row.fixed.value !== null).map((row) => row.name));
+}
+export const FIXED_PIN_WORDS = "fixed by the source's contract · bound as declared";
+
 function pinText(value: AiNativePreviewPinValue | undefined): string {
   if (value === undefined) return "";
   if (typeof value === "object" && value !== null && "decimal" in value) return value.decimal;

@@ -30,7 +30,7 @@ import { aiNativeApi, NOT_MODIFIED, type Fresh, type Revalidated } from "../api/
 import { aiNativeKeys } from "../api/queryKeys";
 import type { AiNativeAnalysis, AiNativeAnalysisListPage, AiNativeBarsPage, AiNativeExposurePage, AiNativeMarketBinding } from "../api/types";
 import { liveCovers } from "./live"; // S10-A1
-import { isActive, pollDelay } from "./writeIndicator";
+import { barsReadable, isActive, pollDelay } from "./writeIndicator";
 
 /** A revalidated copy plus how many reads in a row returned it unchanged (the poll back-off). */
 export interface Polled<T> extends Revalidated<T> {
@@ -89,12 +89,12 @@ export function useMarketBinding(actor: string, workspaceKey: string, bindingRef
   );
 }
 
-/** One bars page of the binding (≤ 2048 bars). DATASET bindings carry no bars here, so they are not read. */
+/** One bars page of the binding (≤ 2048 bars). A DATASET binding without a pinned source revision carries no bars, so it is not read (A3 U-R5). */
 export function useBarsPage(actor: string, workspaceKey: string, binding: AiNativeMarketBinding | null, cursor: string | null) {
   const ref = binding?.binding_ref ?? null;
   return useRevalidated<AiNativeBarsPage>(
     aiNativeKeys.marketBars(actor, workspaceKey, ref ?? "@none", cursor),
-    binding !== null && binding.source_kind !== "DATASET",
+    binding !== null && barsReadable(binding),
     (etag, signal) => analysisApi.bars(ref as string, { cursor, limit: BARS_PAGE_MAX, etag, signal }),
   );
 }

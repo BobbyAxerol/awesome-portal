@@ -226,7 +226,7 @@ export function PreferencesDialog({ onClose }: { onClose: () => void }) {
             />
           ))}
           <span className="mono an-note" data-budget-use>
-            analysis_cpu_ms, analysis_wall_ms and analysis_max_bars pre-fill the Analyze forms on 01 and 02 · batch_max_nodes is a note on the 04 batch composer · an analysis the agent asks for keeps the server's default
+            analysis_cpu_ms, analysis_wall_ms and analysis_max_bars pre-fill the Analyze forms on 01 and 02 and cap an analysis the agent asks for (the lower value wins; the server pins it on the request) · a change applies from the next analysis · batch_max_nodes is a note on the 04 batch composer
           </span>
         </DrawerSection>
         <DrawerSection title="display">

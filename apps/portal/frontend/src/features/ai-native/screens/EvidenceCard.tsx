@@ -29,6 +29,12 @@ import { ResolveLink } from "../shell/LibraryDialog"; // S12-P4A (QF-SH-38)
 export const NOT_PUBLISHED = "not published";
 export const REVISION_ABSENT = "revision not published";
 export const ETAG_ABSENT = "etag not published";
+/**
+ * A3-C item 5 (A3 §13.2): the rule an evidence ETag follows. It is the full-Hub ETag of this read's representation, and the agent
+ * reads without methodology claims, so the Evidence Hub page (which carries the person's claims) shows another ETag at the same
+ * revision. The same evidence is the same revision; ETags compare only reads of one representation.
+ */
+export const ETAG_RULE = "ETag of the agent's read (no methodology claims) · the Evidence Hub page has another ETag at the same revision · compare revisions, not ETags";
 export const CLAIMS_NOT_READ = "not read in this slice";
 export const FIXTURE_NOTICE = "Evidence in this session comes from fixtures";
 
@@ -77,7 +83,7 @@ export function EvidenceCard({ card }: { card: AiNativeEvidenceCard }) {
       </div>
       <div className="ab">
         <Row k="revision" v={card.revision} absent={REVISION_ABSENT} />
-        <Row k="etag" v={card.etag} absent={ETAG_ABSENT} title={card.etag ?? undefined} />
+        <Row k="agent etag" v={card.etag} absent={ETAG_ABSENT} title={card.etag ? `${card.etag} · ${ETAG_RULE}` : ETAG_RULE} />
         {card.availability.reason_code ? <Row k="reason" v={card.availability.reason_code} absent={NOT_PUBLISHED} /> : null}
         <Row k="dataset" v={card.data.dataset_id} absent={NOT_PUBLISHED} />
         <Row k="symbol" v={card.data.symbol} absent={NOT_PUBLISHED} />

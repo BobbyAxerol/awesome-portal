@@ -8,7 +8,8 @@
  * emptied field goes back to the profile's value.
  *
  * What this never does: save a preference, raise a limit or send anything. The server re-checks
- * what the form sends, and an analysis the agent asks for keeps the server's default.
+ * what the form sends; an analysis the agent asks for is capped by the same saved values on the
+ * server (A3-E, `analysis/effective-budget.ts`: the lower of the model's request and the setting).
  */
 
 import { useEffect, useRef, useState } from "react";

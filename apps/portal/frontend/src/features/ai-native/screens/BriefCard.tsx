@@ -13,7 +13,8 @@
  * screen's one `useStartDraft`, passed in as `start`.
  *
  * What this never does: save by itself, edit a past revision or a turn, pin
- * the brief (pinning stays `context.update`), or show typed text as saved.
+ * the brief (pinning stays `context.update`; the card's `Pin to session` is the
+ * screen's, for the working draft), or show typed text as saved.
  */
 
 import { useQueryClient } from "@tanstack/react-query";
@@ -49,6 +50,7 @@ export function BriefCard({
   announce,
   Row,
   draftEntries,
+  pin,
 }: {
   dataLabel: string | null;
   sessionId: string | null;
@@ -58,6 +60,8 @@ export function BriefCard({
   Row: (props: { k: string; v: string; absent?: boolean; title?: string; width?: number }) => ReactElement;
   /** S12-P24 (QF-01-07): `Use template` and `Start blank`, drawn by the screen with its one `useStartDraft`. */
   draftEntries: { template: ReactNode; blank: ReactNode };
+  /** S12-A3I (QF-01-05): the card's `Pin to session` / `Unpin` of the working draft (hi-fi 01 `template`), drawn by the screen. */
+  pin?: ReactNode;
 }) {
   const client = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -141,6 +145,7 @@ export function BriefCard({
           <AbsentAction kind={state.kind ?? "NOT_ENABLED"} label="Edit brief" reason={state.detail ? `${state.reason ?? ""} · ${state.detail}` : state.reason ?? absentReason} variant="quiet" does={BRIEF_SAVE_DOES} />
         )}
         {draftEntries.blank}
+        {pin ?? null}
       </div>
       {open && brief ? (
         <Drawer label="Edit brief" title={`Edit brief · revision ${brief.seq + 1}`} onClose={() => setOpen(false)}>

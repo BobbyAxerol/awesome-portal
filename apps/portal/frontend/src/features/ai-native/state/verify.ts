@@ -46,6 +46,7 @@ import type {
   AiNativeMarketBinding,
   AiNativePacingReceipt,
   AiNativePlanRevision,
+  AiNativePreflightRefusal,
   AiNativePreviewPins,
   AiNativeProbeSpec,
   AiNativeProbeSpecInput,
@@ -115,13 +116,43 @@ export const STOP_DOES = "stops the agent reply — does not cancel the run";
 export const STOP_NOTE = "Stop agent does not cancel the run";
 export const CANCEL_LINE = "cancel run · NOT_AVAILABLE · Run Progress only";
 export const LOOKUP_UNAVAILABLE = "lookup unavailable · BR-14";
+// A3-D (U-R1, F41): what a reconcile answer and a refused preflight say, from the server's receipt fields only.
+export const PREFLIGHT_REFUSED_LINE = "preflight refused · no run created";
+export const NOT_ADMITTED_LINE = "not admitted · proven at the run source · no run created · slot released";
+
+/** A3-D U-R1: the note of a reconcile receipt (typed reason, the deadline of an open lookup), never "not created" from a non-answer. */
+export function reconcileNote(receipt: Pick<AiNativeReconcileReceipt, "answer" | "reason_code" | "next_check_not_before_utc_ms">): string {
+  if (receipt.answer === "CONFIRMED_NOT_ACCEPTED") return `${NOT_ADMITTED_LINE} · ${receipt.reason_code ?? "reason not published"}`;
+  if (receipt.answer !== "UNKNOWN") return receipt.reason_code ?? "";
+  if (receipt.reason_code === "LOOKUP_UNAVAILABLE_BR14" || receipt.reason_code === null) return LOOKUP_UNAVAILABLE;
+  if (receipt.next_check_not_before_utc_ms !== undefined) {
+    return `lookup open · a sent request may still be admitted until ${utcTime(receipt.next_check_not_before_utc_ms)} · reconcile again after it`;
+  }
+  if (receipt.reason_code === "LOOKUP_NOT_AUTHORIZED") return "lookup not authorized · not readable is not \"not created\" · the slot stays held";
+  return `lookup not readable · ${receipt.reason_code} · the slot stays held`;
+}
+
+/** A3-D F41: one refused preflight, its native facts verbatim; an absent value is named, never invented. */
+export function preflightRefusalLine(refusal: AiNativePreflightRefusal): string {
+  const native = refusal.http_status !== null ? `${refusal.http_status} ${refusal.native_code ?? "code not published"}` : `untyped failure · ${refusal.reason_code}`;
+  const gate = refusal.gate !== null ? `gate ${refusal.gate}` : "gate not published";
+  const retry = refusal.retry_after_seconds !== null ? `retry after ${refusal.retry_after_seconds} s` : "retry-after not published";
+  return `${PREFLIGHT_REFUSED_LINE} · ${native} · ${gate} · ${retry} · ${utcTime(refusal.at_utc_ms)} · ${refusal.correlation_id}`;
+}
+
+/** A3-D F41: the newest refusal receipt of a command read (null for a summary, or when none was kept). */
+export function latestRefusal(command: AiNativeCommandSummary | AiNativeCommandRead | null): AiNativePreflightRefusal | null {
+  return command && "preflight_refusals" in command ? command.preflight_refusals?.[0] ?? null : null;
+}
 export const OPEN_LIBRARY = "Open Run Library";
 // S12-P4A (VD-F04-1 closed, QF-04-21): New Run opens bound to the plan's registered version (New Run prefills; it submits nothing).
 /** `Review setup` / `Send to full verification` without a registered source: the typed reason (SOURCE_INVALID). */
 export const REVIEW_SETUP_REASON = "needs a registered version · a workspace draft is registered on 03 first";
 export const REVIEW_SETUP_TITLE = "navigation.resolve · new_run · opens New Run bound to this registered version · you review the protocol there · nothing is submitted";
 /** `Send to full verification` on 04 (composer Actions): same route as Review setup. */
-export function fullVerificationTitle(versionId: string): string {
+export function fullVerificationTitle(versionId: string, fromRunId: string | null = null): string {
+  /* A3 §7.1 (DX-339): from a run, New Run copies its declaration and opens on Optimization, where the protocol is chosen. */
+  if (fromRunId) return `opens New Run with ${versionId} and a copy of ${fromRunId}'s declaration (data, windows, route, pins) on Optimization · you choose the protocol there · preflight and Run are New Run's · navigation.resolve · new_run · nothing is submitted`;
   return `opens New Run with ${versionId} to review · protocol reviewed by you · navigation.resolve · new_run · nothing is submitted`;
 }
 /** QF-04-05: the dock `Run with QuantBT` (the same experiments.approve as Approve & run). */
@@ -544,13 +575,25 @@ export function quotaFacts(command: AiNativeCommandSummary | AiNativeCommandRead
   status: string | null;
   code: string | null;
   gate: string | null;
-  /** S12-P22B (F41): whether an outcome row was read. A refused preflight writes none, so `details.gate` has no carrier here, whatever the server named. */
+  /** S12-P22B (F41): whether a carrier of `details.gate` was read. A3-D: the refusal receipt is that carrier (a refused preflight writes no outcome row). */
   hasOutcome: boolean;
   retryAfter: number | null;
   at: number | null;
 } {
   const attempts = command && "attempts" in command ? command.attempts : [];
   const outcome = attemptFacts(attempts).last?.outcome ?? null;
+  // A3-D F41: the newest refusal receipt, when the read carries one, is the preflight's own facts (verbatim).
+  const refusal = latestRefusal(command);
+  if (refusal && (outcome === null || refusal.at_utc_ms >= outcome.at_utc_ms)) {
+    return {
+      hasOutcome: true,
+      status: refusal.http_status !== null ? String(refusal.http_status) : null,
+      code: refusal.native_code ?? refusal.reason_code,
+      gate: refusal.gate,
+      retryAfter: refusal.retry_after_seconds,
+      at: refusal.at_utc_ms,
+    };
+  }
   return {
     hasOutcome: outcome !== null,
     status: outcome?.native_status !== null && outcome?.native_status !== undefined ? String(outcome.native_status) : null,
@@ -821,7 +864,7 @@ export function resultRows(input: {
         preflight,
         { k: "run_id", v: "UNBOUND", note: "not linked · reconcile first · never by time", absent: true, title: "no run linked to this command yet" },
         last
-          ? { k: "reconcile", v: `${last.answer} · ${last.method}`, note: last.reason_code === "LOOKUP_UNAVAILABLE_BR14" || last.answer === "UNKNOWN" ? LOOKUP_UNAVAILABLE : last.reason_code ?? "", absent: false }
+          ? { k: "reconcile", v: `${last.answer} · ${last.method}`, note: reconcileNote(last), absent: false } /* A3-D U-R1 */
           : { k: "reconcile", v: "NOT_RUN", note: "reconcile with the run source before any retry", absent: true },
       ];
     }
@@ -831,12 +874,32 @@ export function resultRows(input: {
         preflight,
         { k: "run_id", v: command?.run_id ?? "UNBOUND", note: command?.run_id ? "from the run authority receipt" : "not linked", absent: !command?.run_id, title: command?.run_id ? undefined : NOSEL },
       ];
-    case "rejected":
+    case "rejected": {
+      // A3-D F41: refused at the preflight (no attempt was sent): the refusal receipt, not a run outcome that never existed.
+      const refused = latestRefusal(command);
+      if (refused && refused.settled_state === "FAILED_BEFORE_ADMISSION" && outcome === null) {
+        return [
+          { k: "preflight", v: `${refused.http_status ?? "status not published"} ${refused.native_code ?? refused.reason_code}`, note: PREFLIGHT_REFUSED_LINE, absent: false, tone: "red",
+            title: preflightRefusalLine(refused) },
+          { k: "details.gate", v: refused.gate ?? "not published", note: "", absent: refused.gate === null },
+          { k: "run_id", v: "UNBOUND", note: NO_RUN_CREATED, absent: true, title: NOSEL },
+        ];
+      }
+      // A3-D U-R1: settled not-admitted by a reconcile (proof at the run source), not a refusal of the create.
+      const lastAnswer = input.lastReconcile;
+      if (lastAnswer && lastAnswer.answer === "CONFIRMED_NOT_ACCEPTED" && outcome?.outcome !== "FAILED_BEFORE_ADMISSION") {
+        return [
+          { k: "reconcile", v: `${lastAnswer.answer} · ${lastAnswer.method}`, note: reconcileNote(lastAnswer), absent: false, tone: "red" },
+          preflight,
+          { k: "run_id", v: "UNBOUND", note: NO_RUN_CREATED, absent: true, title: NOSEL },
+        ];
+      }
       return [
         { k: "run", v: `${outcome?.native_status ?? "status not published"} ${outcome?.native_code ?? command?.reason_code ?? "code not published"}`, note: outcome?.native_message ?? "", absent: false, tone: "red" },
         preflight,
         { k: "run_id", v: "UNBOUND", note: NO_RUN_CREATED, absent: true, title: NOSEL },
       ];
+    }
     case "expired":
       /* S5-A1 F2 #1: the server's code (or the approval's effective value), never an invented status. */
       return [

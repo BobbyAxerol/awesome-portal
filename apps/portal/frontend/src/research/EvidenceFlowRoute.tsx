@@ -9,9 +9,10 @@
  */
 
 import { useCallback, useEffect } from "react";
-import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
+import { useLocation, useParams, useSearchParams } from "react-router-dom";
 
-import { returnContextOf, returnLinkOf } from "../features/ai-native/state/returnContext";
+import { AiNativeReturnLink } from "../features/ai-native/shell/ReturnLink";
+import { citedEvidenceOf } from "../features/ai-native/state/returnContext";
 import { EvidenceFlow } from "./EvidenceFlow";
 import { RouteCursorNotice } from "./CursorNotice";
 import { useEvidenceCursor } from "./evidenceCursor";
@@ -32,15 +33,27 @@ export function EvidenceFlowRoute() {
   return <EvidenceFlowRun key={`${workspaceId ?? ""}|${runId}`} runId={runId} workspaceId={workspaceId} />;
 }
 
-/** S12-P29 R1: the way back to the AI Native focus a link left from. It lives in history state, so a reload keeps it and a cold URL draws nothing. */
-function ReturnLink() {
-  const back = returnLinkOf(returnContextOf(useLocation().state));
-  if (back === null) return null;
+/* S12-P29 R1: the way back to the AI Native focus a link left from (history state: a reload keeps it, a cold URL draws nothing).
+   A3 §7.6: from an AI Native focus it also hands this run back (`AiNativeReturnLink`). */
+
+/**
+ * A3-G F48: a finding opened from AI Native names the metric it cites. The Hub's cursor has no metric key, so the
+ * locator is shown as the finding wrote it and the Hub opens at the run's head; a locator for another run says so.
+ */
+export function CitedEvidenceLine({ runId }: { runId: string }) {
+  const cited = citedEvidenceOf(useLocation().state);
+  if (cited === null) return null;
+  const other = cited.run_id !== runId;
   return (
-    <div className="no-print mono mx-auto w-full max-w-[1440px] px-7 pt-3 text-[10.5px]">
-      <Link to={back.path} title={back.title} data-return-link style={{ color: "var(--accent)" }}>
-        ← {back.label}
-      </Link>
+    <div className="no-print mono mx-auto w-full max-w-[1440px] px-7 pt-1 text-[10.5px]" data-cited-evidence={cited.evidence_ref} title={cited.evidence_ref}>
+      <span style={{ color: "var(--ink-mute)" }}>cited by the finding · </span>
+      {other ? (
+        <span>locator names run {cited.run_id}, not this run · nothing is placed</span>
+      ) : (
+        <span>
+          lane {cited.lane} · {cited.registry} · metric {cited.metric} · revision {cited.revision} · the Hub opens at the run's head, find the metric in that lane
+        </span>
+      )}
     </div>
   );
 }
@@ -72,7 +85,8 @@ function EvidenceFlowRun({ runId, workspaceId }: { runId: string; workspaceId?: 
 
   return (
     <>
-      <ReturnLink />
+      <AiNativeReturnLink runId={runId} />
+      <CitedEvidenceLine runId={runId} />
       <RouteCursorNotice problems={problems} notes={notes} />
       <EvidenceFlow
         runId={runId}

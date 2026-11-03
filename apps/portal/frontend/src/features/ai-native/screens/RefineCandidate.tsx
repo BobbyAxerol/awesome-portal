@@ -35,6 +35,7 @@ import { iso } from "../../../research/utcMinute";
 import { findAffordance } from "../api/actionDispatcher";
 import { authoringApi, authoringDetails } from "../api/authoringClient";
 import { draftsApi, draftsDetails } from "../api/draftsClient";
+import { usePinWorkingDraft, WORKING_DRAFT_NOT_PINNED } from "../state/workingDraft"; // S12-A3I
 import { aiNativeRefusalState, retryHint, toAiNativeRefusal } from "../api/aiNativeRefusal";
 import type { AiNativeDraft, AiNativePreview, AiNativeRegistrationReceipt, AiNativeValidation } from "../api/types";
 import { svgChartAdapter } from "../chart/SvgChartRenderer";
@@ -53,6 +54,7 @@ import { ProviderContext, RecoverRetry } from "../shell/ProviderPanel"; // S12-P
 import { providerOwnsFailure } from "../state/provider"; // S12-P22B
 import { failureLabel, reasonText } from "../state/axes";
 import { SEND_WAIT_REASON, useConversation } from "../state/ConversationStore";
+import { MatchedPlanCard, useConfoundedPlan } from "./MatchedPlanCard"; // A3-I (QF-03-16)
 import { conversationEntries, stoppedByLine } from "../state/conversation";
 import {
   bindingRows,
@@ -145,7 +147,7 @@ import {
   type RefineRefusal,
   type RefineView,
 } from "../state/refine";
-import { datasetOnlyText, pinnedMarketOf } from "../state/writeIndicator";
+import { barsReadable, datasetOnlyText, pinnedMarketOf } from "../state/writeIndicator";
 import { useBarsPage, useMarketBinding } from "../state/useAnalysis";
 import { useViewState } from "../state/ViewStateStore";
 import { useWorkspace } from "../state/WorkspaceStore";
@@ -155,6 +157,7 @@ import { DiffView } from "./DiffView";
 import { SessionInteractionCard } from "./InteractionCard";
 import { ReceiptCard } from "./ReceiptCard";
 import { SourceEditor } from "./SourceEditor";
+import { RegisteredSourceView } from "./RegisteredSourceView"; // A3 U-R3 (BR-11)
 import { PreviewReceiptCard } from "./WritePathA"; // S10-A1 (F7-19)
 import { BRANCH_NO_SESSION, BRANCH_OPENS, Composer, Kv, LayerGroup, LayerRow, RETRY_ABSENT, retryBlockedReason, ToolbarAbsent, TurnMessage, type ComposerChip } from "./StartResearch";
 import { useTaskControls } from "./TaskControls"; // S12-P4B (QF-SH-06…08)
@@ -235,6 +238,7 @@ export function RefineCandidate() {
   const location = useLocation();
   const keys = useIntentKeys();
   const { snapshot, sessionId, actor, workspaceKey } = workspace;
+  const [viewingSource, setViewingSource] = useState<{ alphaId: string; alphaVersionId: string } | null>(null); // A3 U-R3
   const { projection } = conversation;
 
   /* ------------------------------------------------------------- source */
@@ -483,6 +487,16 @@ export function RefineCandidate() {
     }
   }, [actor, alphaIdText, client, draft, keys, refetchDraft, sessionDraft, validation, workspace, workspaceKey]);
 
+  /* S12-A3I (owner's demo): the draft 03 opens is pinned as the session's DRAFT, so the agent and the snapshot read the same one. */
+  const pinWorkingDraft = usePinWorkingDraft();
+  const pinChosen = useCallback(
+    async (chosen: string) => {
+      const refused = await pinWorkingDraft(chosen);
+      if (refused !== null) pushRefusal({ action: "drafts.create", code: null, message: `${chosen} · ${WORKING_DRAFT_NOT_PINNED} · ${refused}`, status: 0, details: null });
+    },
+    [pinWorkingDraft],
+  );
+
   const branch = useCallback(async () => {
     const parentRevision = receipt?.revision_id ?? (draft?.registration.state === "DRAFT" ? draft.head.revision_id : null);
     if (parentRevision === null || draft === null) return;
@@ -523,6 +537,7 @@ export function RefineCandidate() {
         setPickedDraftId(written.body.draft_id);
         setPickerOpen(false);
         clearRefusal("drafts.create");
+        await pinChosen(written.body.draft_id); // S12-A3I: the opened version's draft is the session's draft
       } catch (error) {
         if (!isTransit(error)) keys.settle(intent);
         pushRefusal(refusalOf("drafts.create", error));
@@ -530,7 +545,7 @@ export function RefineCandidate() {
         inFlight.current.delete(intent);
       }
     },
-    [keys, sessionId],
+    [keys, pinChosen, sessionId],
   );
 
   const runParity = useCallback(async () => {
@@ -725,6 +740,7 @@ export function RefineCandidate() {
     }
   }, [aligning, checkDraft, refetchDraft]);
   // end S12-P4A
+  const confounded = useConfoundedPlan(); // A3-I (QF-03-16): the head plan, when the compiler marked it CONFOUNDED
   // end S11-F2
 
   if (workspace.snapshotRefusal?.notFound || workspace.snapshotRefusal?.notEnabled) {
@@ -922,6 +938,7 @@ export function RefineCandidate() {
               <button type="button" className="an-btn quiet" title={`opens ${item.head.revision_id} here · nothing runs`} onClick={() => {
                 setPickedDraftId(item.draft_id);
                 setPickerOpen(false);
+                void pinChosen(item.draft_id); // S12-A3I: switching drafts re-pins
               }}>
                 Open
               </button>
@@ -948,9 +965,18 @@ export function RefineCandidate() {
                 <button type="button" className="an-btn quiet" title={`drafts.create · origin ${item.versionId} · registered bytes stay immutable`} onClick={() => void openRegistered(item.versionId)}>
                   opens a child draft
                 </button>
+                {/* A3 U-R3 (BR-11): the registered bytes read-only, nothing created; also a version imported outside AI Native. */}
+                <button type="button" className="an-btn quiet" data-view-registered-source={item.versionId} title="reads the registered bytes read-only · nothing is created"
+                  onClick={() => setViewingSource({ alphaId: item.alphaId, alphaVersionId: item.versionId })}>
+                  View source
+                </button>
               </div>
             ),
           )}
+          {viewingSource ? (
+            <RegisteredSourceView actor={actor} workspace={workspaceKey} alphaId={viewingSource.alphaId} alphaVersionId={viewingSource.alphaVersionId}
+              onBranch={() => void openRegistered(viewingSource.alphaVersionId)} onClose={() => setViewingSource(null)} />
+          ) : null}
           <span className="mono an-note">switching opens another workspace · drafts, preview and conversation stay with their alpha</span>
           <span className="an-refine-pick-links">
             <OpenFocusButton label="Start a candidate on 02" target="ai_native_write" sessionRef={sessionId} does="02 Write · Blank study or Start from template creates the draft" />
@@ -988,7 +1014,7 @@ export function RefineCandidate() {
   else if (draftId === null || pickerOpen) chartBody = picker;
   else if (draftRefusal) chartBody = <div className="an-data-card-wrap"><StateNotice title="Draft" state={aiNativeRefusalState(draftRefusal)} /></div>;
   else if (bindingRef === null) chartBody = <div className="an-chart-empty">data UNBOUND · pin a market context on 02 to draw previews · checks need no data</div>;
-  else if (binding?.source_kind === "DATASET") chartBody = <div className="an-chart-empty" data-dataset-binding>{datasetOnlyText(binding.dataset_id)}</div>; // S12-P19 (D2)
+  else if (binding && !barsReadable(binding)) chartBody = <div className="an-chart-empty" data-dataset-binding>{datasetOnlyText(binding.dataset_id)}</div>; // S12-P19 (D2)
   else if (page === null && !barsQuery.error) chartBody = <div className="an-chart-empty">reading bars…</div>;
   else chartBody = <div className="an-chart" data-refine-chart>{svgChartAdapter.render(scene, handlers)}</div>;
 
@@ -1568,9 +1594,11 @@ export function RefineCandidate() {
           <Card kind="Recover" chip="gold" title={RECOVER_TITLE} status={{ label: "context stale", tone: "gold" }} data="recover"
             foot={
               <div className="an-refine-card-actions" role="group" aria-label="Recover">
-                <button type="button" className="an-btn accent" title={ALIGN_DOES} disabled={aligning || checking || checkBlocked !== null} aria-busy={aligning || undefined} onClick={() => void alignAndCheck()} data-action-id="authoring.validate">
-                  {ALIGN_LABEL}
-                </button>
+                {confounded ? null /* A3-I (QF-03-16): the not-comparable card's Align re-checks the head, then prepares the matched plan */ : (
+                  <button type="button" className="an-btn accent" title={ALIGN_DOES} disabled={aligning || checking || checkBlocked !== null} aria-busy={aligning || undefined} onClick={() => void alignAndCheck()} data-action-id="authoring.validate">
+                    {ALIGN_LABEL}
+                  </button>
+                )}
                 <button type="button" className="an-btn quiet" title={SMALLER_DOES} onClick={askSmaller} data-action-id="conversation.send">
                   {SMALLER_LABEL}
                 </button>
@@ -1583,6 +1611,7 @@ export function RefineCandidate() {
           </Card>
         </div>
       ) : null}
+      {confounded ? <MatchedPlanCard confounded={confounded} onRecheck={view === "recover" && draft && checkBlocked === null ? alignAndCheck : null} recheckBusy={aligning || checking} /> : null /* A3-I (QF-03-16) */}
       {view === "expired" ? (
         <div className="mono an-reason" role="status" data-expired-note>
           {EXPIRED_NOTE}
@@ -1739,8 +1768,10 @@ export function RefineCandidate() {
 
   /* -------------------------------------------------------------- composer */
   const composerChips: ComposerChip[] = [
-    { label: "@chart", title: () => (binding ? `@chart → ${binding.binding_ref}` : "@chart · UNBOUND · no market context"), on: () => binding !== null },
-    { label: "@source", title: () => (draft ? `@source → ${dr} · ${digest8(draft.head.source_digest)}` : "@source · UNBOUND · no source"), on: () => draft !== null },
+    { label: "@chart", title: () => (binding ? `@chart → ${binding.binding_ref}` : "@chart · UNBOUND · no market context"), on: () => binding !== null,
+      resolve: () => (binding ? [{ ref_kind: "MARKET", ref: binding.binding_ref }] : []) }, // S12-A3I (QF-SH-16)
+    { label: "@source", title: () => (draft ? `@source → ${dr} · ${digest8(draft.head.source_digest)}` : "@source · UNBOUND · no source"), on: () => draft !== null,
+      resolve: () => (draft ? [{ ref_kind: "DRAFT", ref: draft.draft_id }] : []) }, // S12-A3I (QF-SH-16): the draft on screen becomes the session's on Send
     { label: "@indicator", title: () => `@indicator · ${HELPER_NOT_COMPUTED}`, on: () => false },
     { label: "@run", title: () => "@run · UNBOUND · nothing selected", on: () => false },
     { label: "@window", title: () => "@window · UNBOUND · no run selected · no windows", on: () => false },

@@ -67,7 +67,7 @@ export const COLD_LINES = [
 ] as const;
 export const COLD_TITLES = {
   blank: "starts an empty workspace draft · provenance kept · nothing registered",
-  template: "creates a workspace draft from sma-regime-example 1.0.0 · provenance kept",
+  template: "creates a workspace draft from sma-regime-example 1.1.0 · provenance kept", // A3-C (F10a): the weight template
   pick: "opens the source picker · registered sources open read-only",
   import: ALPHA_IMPORT_PATH,
 } as const;
@@ -258,16 +258,24 @@ export function bindingSourceText(binding: AiNativeMarketBinding): string {
   return binding.dataset_id ?? "dataset not published";
 }
 
-// S12-P19 (D2): a DATASET binding has no bars query at all, so "reading bars…" would never end; every chart surface says this instead.
+/**
+ * A3 U-R5: whether this deployment reads the binding's bars. A DATASET binding is readable once its resolve pinned the
+ * source revision (`researchDatasetBarsV1`, snapshot digest); one bound before bars were readable stays metadata only.
+ */
+export function barsReadable(binding: AiNativeMarketBinding): boolean {
+  return binding.source_kind !== "DATASET" || (binding.snapshot.digest !== null && binding.resolver.operation_ids.includes("researchDatasetBarsV1"));
+}
+
+// S12-P19 (D2): a DATASET binding with no readable bars has no bars query at all, so "reading bars…" would never end; every chart surface says this instead.
 export const DATASET_ONLY_CHIP = "chart · dataset metadata only · bars are not read here";
 export function datasetOnlyText(datasetId: string | null | undefined): string {
   return `dataset metadata only · ${datasetId ?? "dataset not published"} · bars are not read here`;
 }
 // end S12-P19
 
-/** `fixture bars` / `venue bars` / `dataset metadata only` (DATASET bindings carry no bars here, S3-B1). */
+/** `fixture bars` / `venue bars` / `dataset bars` / `dataset metadata only` (a DATASET binding without a pinned revision, A3 U-R5). */
 export function barsKindText(binding: AiNativeMarketBinding): string {
-  return binding.source_kind === "FIXTURE" ? "fixture bars" : binding.source_kind === "VENUE" ? "venue bars" : "dataset metadata only";
+  return binding.source_kind === "FIXTURE" ? "fixture bars" : binding.source_kind === "VENUE" ? "venue bars" : barsReadable(binding) ? "dataset bars" : "dataset metadata only";
 }
 
 // S12-P7 (DX-335, walk-through #19)
@@ -862,7 +870,7 @@ export const FORMULA_BAR_COLUMNS = ["open", "high", "low", "close", "volume"] as
  * an expression the server's static check accepts for those inputs.
  */
 export function formulaHelp(binding: AiNativeMarketBinding | null): { placeholder: string; inputs: string; functions: string } {
-  const bars = binding !== null && binding.source_kind !== "DATASET";
+  const bars = binding !== null && barsReadable(binding);
   return {
     placeholder: bars ? "(high - low) / open" : "sqrt(2) * abs(-1.5)",
     inputs: bars ? `declared inputs · bar columns of ${binding.binding_ref} · ${FORMULA_BAR_COLUMNS.join(" ")}` : "declared inputs · none · numbers and functions only",
@@ -889,7 +897,7 @@ export function analysisBudgetWord(choice: AnalysisBudgetChoice): string {
 
 /** S12-P30B: a readable market input and no range asked, so `max_bars` has a whole binding to bound (an asked range wins over it). */
 export function scansWholeBinding(binding: AiNativeMarketBinding | null, range: AiNativeUtcRange | null): boolean {
-  return binding !== null && binding.source_kind !== "DATASET" && range === null;
+  return binding !== null && barsReadable(binding) && range === null;
 }
 
 export interface AnalyzeForm {
@@ -941,9 +949,9 @@ export function buildSpec(form: AnalyzeForm, binding: AiNativeMarketBinding | nu
   const question = form.question.trim();
   if (question.length === 0) return { kind: "blocked", reason: "write the question first" };
   if (form.kind !== "FORMULA" && binding === null) return { kind: "blocked", reason: "no market context · resolve data first" };
-  if (form.kind !== "FORMULA" && binding?.source_kind === "DATASET") return { kind: "blocked", reason: "dataset bindings are metadata only here · choose a VENUE or FIXTURE context" };
+  if (form.kind !== "FORMULA" && binding && !barsReadable(binding)) return { kind: "blocked", reason: "dataset bindings are metadata only here · choose a VENUE or FIXTURE context" };
   /* A formula declares no inputs on a dataset context (formulaHelp), so it does not name a context whose bars cannot be read. */
-  const input = binding?.source_kind === "DATASET" ? null : binding;
+  const input = binding && !barsReadable(binding) ? null : binding;
   const scan =
     input !== null && range !== null
       ? { cursor_from: `t:${range.start_inclusive_utc_ms}`, max_bars: Math.max(1, Math.floor((range.end_exclusive_utc_ms - range.start_inclusive_utc_ms) / input.interval_ms)) }

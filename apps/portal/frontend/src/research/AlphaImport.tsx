@@ -1080,6 +1080,9 @@ export function AlphaImport(props: AlphaImportProps) {
     /* The pasted source is never persisted: a step that needs the parsed source or its gate receipt
        is restored only when that receipt is in memory, otherwise the wizard opens at step 1, silently. */
     if (wanted === 1 || (wanted === 2 && parse !== null) || (wanted === 3 && parse !== null && gates !== null)) return wanted;
+    /* A3-G (DX-420): a way back to one alpha's registry (`?alpha=` + `#step=register`, e.g. AI Native's Back to Alpha Import)
+       opens the step that lists it; that step reads no held parse, and its Register button says "Run gates first." */
+    if (wanted === 3 && contextAlpha !== null) return wanted;
     return stepForReceipts(gates, registration);
   });
   useEffect(() => { writeStepHash(view); }, [view]);

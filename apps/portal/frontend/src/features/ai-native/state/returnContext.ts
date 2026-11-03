@@ -48,13 +48,16 @@ export const RETURN_ORIGINS = {
   execute_replay: { label: "Execute Replay", build: (ref: string | null) => NAVIGATION_TARGETS.execute_replay(ref) },
   run_progress: { label: "Run Progress", build: (ref: string | null) => NAVIGATION_TARGETS.run_progress(ref) },
   run_library: { label: "Run Library", build: () => NAVIGATION_TARGETS.run_library() },
-  alpha_import: { label: "Alpha Import", build: (ref: string | null) => alphaImportHref(ref) },
+  /* A3-G (DX-420): the link was on that alpha's registry row, which step 3 (Register) lists: Back lands there, not on step 1. */
+  alpha_import: { label: "Alpha Import", build: (ref: string | null) => (ref ? `${alphaImportHref(ref)}#step=register` : alphaImportHref(ref)) },
   /* S12-P29: the ref is the alpha; a pair of runs is not carried, so this returns to the alpha's Compare and browser Back to the pair. */
   research_compare: { label: "Compare", build: (ref: string | null) => (ref ? compareHref(ref) : null) },
   /* S12-P29 R5: the legacy workspace's way back, whichever of its tabs the reader left from. */
   run_overview_legacy: { label: "Run Overview", build: (ref: string | null) => NAVIGATION_TARGETS.run_overview_legacy(ref) },
   new_run: { label: "New Run", build: () => NAVIGATION_TARGETS.new_run() },
   attempt_lineage: { label: "Attempt Lineage", build: (ref: string | null) => NAVIGATION_TARGETS.attempt_lineage(ref) },
+  /* A3-G (B2): the Journey's AI Native Loop cards; the ref is the run the map was scoped to, if any. */
+  journey_map: { label: "Journey Map", build: (ref: string | null) => `${QUANTBT_ROOT}/journey${ref ? `?run_id=${encodeURIComponent(ref)}` : ""}` },
   /* S12-P4A (QF-05-14): 05 opens 06 Lineage (and Research screens) carrying itself as the origin; Back returns to 05 on that session. */
   ai_native_read: { label: "05 Read", build: (ref: string | null) => NAVIGATION_TARGETS.ai_native_read(ref) },
   /* Every other focus, for the Research screens it opens. */
@@ -143,6 +146,39 @@ export function entryAlphaOf(state: unknown): string | null {
   return typeof carried === "string" ? opaqueRef(carried) ?? null : null;
 }
 
+/**
+ * A3-G F48: the evidence locator a finding cites, `<run>@<revision or UNREVISIONED>#<lane>/<registry>/<metric>` (the S9-F12 grammar).
+ * It travels inside `return_context` (the only entry state the Hub's own history writes keep) and is re-checked on every read.
+ */
+export interface CitedEvidence {
+  evidence_ref: string;
+  run_id: string;
+  revision: string;
+  lane: string;
+  registry: string;
+  metric: string;
+}
+
+const EVIDENCE_REF = /^([^@#/\s]{1,256})@([^@#/\s]{1,128})#([^@#/\s]{1,64})\/([^@#/\s]{1,64})\/([^@#/\s]{1,128})$/;
+
+export function parseEvidenceRef(ref: unknown): CitedEvidence | null {
+  if (typeof ref !== "string" || ref.length > 200) return null;
+  const match = EVIDENCE_REF.exec(ref);
+  if (match === null) return null;
+  return { evidence_ref: ref, run_id: match[1]!, revision: match[2]!, lane: match[3]!, registry: match[4]!, metric: match[5]! };
+}
+
+/** The locator a Hub entry was opened with, when the finding had one; null on a cold URL or a finding with no metric locator. */
+export function citedEvidenceOf(state: unknown): CitedEvidence | null {
+  if (state === null || typeof state !== "object") return null;
+  const carried = (state as { return_context?: { cited?: unknown } | null }).return_context;
+  if (carried === null || typeof carried !== "object") return null;
+  return parseEvidenceRef((carried as { cited?: unknown }).cited);
+}
+
+/** What a finding's open button says it does when the finding names no metric locator (F48 fallback). */
+export const NO_METRIC_LOCATOR = "this finding names no metric locator · the Hub opens at the run's head";
+
 /** The return context carried in history state, re-checked on every read (state is not trusted either). */
 export function returnContextOf(state: unknown): ReturnContext | null {
   if (state === null || typeof state !== "object") return null;
@@ -196,4 +232,26 @@ export function returnLinkOf(context: ReturnContext | null): { path: string; lab
   const path = origin.build(context.ref);
   if (path === null) return null;
   return { path, label: `Back to ${origin.label}`, title: `returns to ${origin.label}${context.ref ? ` · ${context.ref}` : ""} · the entry's origin · nothing is carried back` };
+}
+
+/*
+ * A3 §7.6 (DX-339 return path): a run screen reached from an AI Native focus (New Run → Run Progress → Evidence Hub)
+ * hands its run back on `Back to <focus>`, as history state like the return context. It is a proposal the focus shows,
+ * never a pin: the session pins it only when the person says so, through its own `context.update`, and the server
+ * checks access then. A Research origin (the reader came from Research) is not handed a run.
+ */
+
+/** The `Back to <focus>` of a run screen: the return link plus the run it hands back, or null when the origin is not an AI Native focus. */
+export function returnLinkWithRun(context: ReturnContext | null, runId: string): { path: string; label: string; title: string; state: { returned_run_ref: string } } | null {
+  const back = returnLinkOf(context);
+  const run = opaqueRef(runId);
+  if (back === null || context === null || !context.origin.startsWith("ai_native_") || !run) return null;
+  return { ...back, title: `returns to ${RETURN_ORIGINS[context.origin].label}${context.ref ? ` · ${context.ref}` : ""} with run ${run} · nothing is pinned until you pin it there`, state: { returned_run_ref: run } };
+}
+
+/** The run a Research screen handed back, re-checked like every other carried id; null when none. */
+export function returnedRunOf(state: unknown): string | null {
+  if (state === null || typeof state !== "object") return null;
+  const carried = (state as { returned_run_ref?: unknown }).returned_run_ref;
+  return typeof carried === "string" ? opaqueRef(carried) ?? null : null;
 }

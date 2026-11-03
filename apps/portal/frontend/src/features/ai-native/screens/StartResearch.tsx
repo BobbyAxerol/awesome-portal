@@ -80,7 +80,7 @@ import {
   type DataSelection,
 } from "../state/axes";
 import { ATTACHMENT_LIMIT, useConversation } from "../state/ConversationStore";
-import { conversationEntries, stoppedByLine, type ConversationTurn } from "../state/conversation";
+import { conversationEntries, stoppedByLine, type ConversationTurn, type RefusedCall } from "../state/conversation";
 import { selectionRefsOf, useWorkspace } from "../state/WorkspaceStore";
 import { ChooseDataCard } from "./ChooseDataCard";
 import { ChooseRunCard, pinnedRunOf, RUN_PIN_NO_SESSION, runPinPatch } from "./ChooseRunCard";
@@ -98,6 +98,7 @@ import { useMarketBinding } from "../state/useAnalysis"; // S12-P7 (DX-335)
 // S11-F1 (01 Edit brief, Context brief / level rows)
 import { briefContextRow, levelContextRow, useSessionBrief } from "../state/brief";
 import { BriefCard } from "./BriefCard";
+import { chipPinPlan, chipRefWords, PIN_CANDIDATES_EMPTY, PIN_TO_SESSION, pinCandidateDoes, pinCandidates, pinPatch, type PinCandidate } from "../state/pinToSession"; // S12-A3I (QF-SH-16, QF-01-05)
 // end S11-F1
 // S11-F2 (C-M2): the 01 Actions rows from the server's affordances
 import type { ActionId } from "../api/types";
@@ -192,6 +193,13 @@ export const START_DOCK_OPENS = {
   review: "opens 02 Write on this session · Review changes shows a proposal diff there",
   run: "opens 04 Verify on this session · Run with QuantBT approves a plan there",
 } as const;
+
+/** S12-A3I (F63): what the 01 dock holds, read from the snapshot: the session's draft, or where one is made. */
+export function startDockStatus(sessionId: string | null, draft: { draft_id: string; head_seq: number } | null): string {
+  if (sessionId === null) return "no session yet · the tools open from a session";
+  if (draft === null) return "no draft on this session yet · Check and Update chart open where one is picked or created";
+  return `draft ${draft.draft_id} · rev ${draft.head_seq} · each tool opens the screen where it works`;
+}
 
 // S12-P24 (QF-01-07)
 const TEMPLATE_ORIGIN: AiNativeDraftOriginRequest = { kind: "TEMPLATE", template_id: TEMPLATE_ID };
@@ -390,6 +398,34 @@ export function StartResearch() {
         if (outcome.kind === "ok") {
           /* A data pin the reader had picked in this view stops speaking: the session's pins do. */
           if (["DATASET", "SYMBOL", "CLOCK", "RANGE"].includes(ref.ref_kind)) workspace.setSelection(null);
+          void workspace.refetchSnapshot();
+          return;
+        }
+        setContextRefusal(contextRefusalLine(outcome));
+      } finally {
+        setContextPending(false);
+      }
+    },
+    [sessionId, snapshot, workspace],
+  );
+
+  // S12-A3I (QF-01-05): the generic Pin to session — any ref this screen holds, whatever its kind; a one-of kind replaces its pin.
+  const pinRef = useCallback(
+    async (ref: ContextRef) => {
+      if (sessionId === null || snapshot === null) return;
+      const patch = pinPatch(snapshot.context.pinned_refs, [ref]);
+      if (patch === null) return;
+      setContextRefusal(null);
+      setContextPending(true);
+      try {
+        const outcome = await workspace.dispatcher.dispatch(findAffordance(snapshot.available_actions, "context.update"), {
+          action_id: "context.update",
+          sessionId,
+          pin: patch.pin,
+          ...(patch.unpin.length > 0 ? { unpin: patch.unpin } : {}),
+        });
+        if (outcome.kind === "conflict") workspace.reportConflict(outcome.refusal);
+        if (outcome.kind === "ok") {
           void workspace.refetchSnapshot();
           return;
         }
@@ -608,6 +644,40 @@ export function StartResearch() {
       : contextAffordance !== null && !contextAffordance.enabled
         ? reasonText(contextAffordance.reason_code)
         : null;
+  // S12-A3I (QF-01-05): what this screen holds and the session does not pin; the brief card's Pin to session is the working draft's (hi-fi 01 `template`).
+  const pinned = snapshot?.context.pinned_refs ?? [];
+  const candidates = pinCandidates(snapshot, workspace.selectionRefs);
+  const workingDraft = snapshot?.axes.draft?.draft_id ?? null;
+  const draftCandidate = candidates.find((item) => item.ref.ref_kind === "DRAFT") ?? null;
+  const pinControl = (candidate: PinCandidate) => (
+    <ActionButton
+      affordance={contextAffordance}
+      label={PIN_TO_SESSION}
+      reasonLabel={`${PIN_TO_SESSION} · ${candidate.ref.ref_kind.toLowerCase()}`}
+      absentReason="context.update not offered in this session"
+      does={pinCandidateDoes(candidate, pinned)}
+      variant="quiet"
+      pending={contextPending}
+      onClick={() => void pinRef(candidate.ref)}
+    />
+  );
+  const briefPin =
+    sessionId === null ? null : draftCandidate ? (
+      pinControl(draftCandidate)
+    ) : workingDraft !== null && pinned.some((ref) => ref.ref_kind === "DRAFT" && ref.ref === workingDraft) ? (
+      <ActionButton
+        affordance={contextAffordance}
+        label="Unpin"
+        reasonLabel="Unpin draft"
+        absentReason="context.update not offered in this session"
+        does={`context.update · unpins DRAFT ${workingDraft} · chat continues · the next turn no longer reads it`}
+        variant="quiet"
+        pending={contextPending}
+        onClick={() => void unpinRef({ ref_kind: "DRAFT", ref: workingDraft })}
+      />
+    ) : (
+      <AbsentAction kind="SOURCE_INVALID" label={PIN_TO_SESSION} reason="no working draft yet · Use template or Start blank creates one" variant="quiet" does="context.update · pins the session's working draft" />
+    );
   const centre = (
     <>
       {/* N2: the typed chart chip sits on its own strip under the toolbar, so the toolbar keeps Indicators · Alphas · Focus. */}
@@ -761,10 +831,11 @@ export function StartResearch() {
       <>
       {/* S12-P4A (QF-01-14): the dock toolbar opens the focus where each control works (no draft lives on 01). */}
       <div className="an-dock-tools" role="group" aria-label="Dock tools" data-start-dock-tools style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
-        <OpenFocusButton label="Check" target="ai_native_refine" sessionRef={sessionId} does={START_DOCK_OPENS.check} />
-        <OpenFocusButton label="Update chart" target="ai_native_write" sessionRef={sessionId} does={START_DOCK_OPENS.update} />
-        <OpenFocusButton label="Review changes" target="ai_native_write" sessionRef={sessionId} does={START_DOCK_OPENS.review} />
-        <OpenFocusButton label="Run with QuantBT" target="ai_native_verify" sessionRef={sessionId} does={START_DOCK_OPENS.run} />
+        {/* S12-A3I (F63): each tool also reads the action its target performs; switched off or not permitted, it says so. */}
+        <OpenFocusButton label="Check" target="ai_native_refine" sessionRef={sessionId} does={START_DOCK_OPENS.check} requires="authoring.validate" />
+        <OpenFocusButton label="Update chart" target="ai_native_write" sessionRef={sessionId} does={START_DOCK_OPENS.update} requires="preview.request" />
+        <OpenFocusButton label="Review changes" target="ai_native_write" sessionRef={sessionId} does={START_DOCK_OPENS.review} requires="proposal.apply" />
+        <OpenFocusButton label="Run with QuantBT" target="ai_native_verify" sessionRef={sessionId} does={START_DOCK_OPENS.run} requires="experiments.approve" />
       </div>
       <div style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 8, width: 260 }}>
@@ -877,6 +948,7 @@ export function StartResearch() {
               announce={setLiveText}
               Row={Kv}
               draftEntries={{ template: startEntry(USE_TEMPLATE, START_DOES.template, TEMPLATE_ORIGIN, "accent"), blank: startEntry(START_BLANK, START_DOES.blank, BLANK_ORIGIN, "quiet") }}
+              pin={briefPin /* S12-A3I (QF-01-05) */}
             />
           ) : null}
         </div>
@@ -1106,6 +1178,25 @@ export function StartResearch() {
               </div>
             ))
           )}
+          {/* S12-A3I (QF-01-05): one Pin to session for every ref this screen holds and the session does not pin, whatever its kind. */}
+          <span className="an-lbl">can pin</span>
+          {candidates.length === 0 ? (
+            <div className="mono an-absent" data-pin-candidates-empty>
+              {PIN_CANDIDATES_EMPTY}
+            </div>
+          ) : (
+            candidates.map((candidate) => (
+              <div key={`${candidate.ref.ref_kind}:${candidate.ref.ref}`} className="an-kv" data-pin-candidate={`${candidate.ref.ref_kind}:${candidate.ref.ref}`}>
+                <span className="k mono" style={{ width: 60 }}>
+                  {candidate.ref.ref_kind.toLowerCase()}
+                </span>
+                <span className="v mono" title={candidate.from}>
+                  {candidate.ref.ref}
+                </span>
+                {pinControl(candidate)}
+              </div>
+            ))
+          )}
         </div>
       ) : null}
       <ProviderContext width={60} rows="none" /* S8-A1: the curated rows read the axis; this adds the Provider details and the switch */ />
@@ -1173,7 +1264,7 @@ export function StartResearch() {
       inspector={inspector}
       toolbar={toolbar}
       centre={centre}
-      dockStatus="no draft · nothing to check"
+      dockStatus={startDockStatus(sessionId, snapshot?.axes.draft ?? null) /* S12-A3I (F63): never "nothing to check" beside an enabled Check */}
       dock={dock}
       conversation={conversationPanel}
       activityPanel={activityPanel}
@@ -1250,6 +1341,24 @@ const TURN_CHIP: Partial<Record<ConversationTurn["status"], { label: string; ton
   CANCELLED: { label: "stopped", tone: "" },
 };
 
+/**
+ * S12-A3I (A3 §13.2): what the person can do about a refused call, by its code. Generic on purpose: a record the reader cannot
+ * read is never said to exist, belong to someone, or sit elsewhere.
+ */
+export const CALL_REMEDY: Readonly<Record<string, string>> = {
+  TOOL_REF_NOT_PINNED: "pin what the question names in Context (Choose run, the Library, a data pick), then ask again",
+  AI_NATIVE_NOT_READABLE: "nothing readable for you here under that id · pin one you can open, or open it from its own screen",
+  TOOL_NOT_IN_TASK_KIND: "this tool runs in another kind of task · a review is submitted from Request review on 05, a source change from 02's authoring request",
+  TOOL_NOT_IN_TASK_SUBSET: "this tool runs in another kind of task · a review is submitted from Request review on 05, a source change from 02's authoring request",
+  BUILD_MODE_REQUIRED: "switch the session to Build, then ask again",
+};
+
+/** S12-A3I: `reviews.submit · DENIED TOOL_NOT_IN_TASK_KIND · not done · <server words> · next · <remedy> · the reply's words do not change this`. */
+export function refusedCallLine(call: RefusedCall): string {
+  const remedy = call.failureCode ? CALL_REMEDY[call.failureCode] ?? null : null;
+  return `${call.name} · ${call.outcome}${call.failureCode ? ` ${call.failureCode}` : ""} · not done${call.summary ? ` · ${call.summary}` : ""}${remedy ? ` · next · ${remedy}` : ""} · the reply's words do not change this`;
+}
+
 /** S12-P30A (walk-through #20). */
 export const SCRIPTED_REPLY = "scripted reply · test adapter · no AI model wrote this";
 
@@ -1284,6 +1393,14 @@ export function TurnMessage({ turn, runtimeLabel }: { turn: ConversationTurn; ru
           {user ? "message not in the loaded history" : turn.status === "STREAMING" ? "no text yet" : "no text produced"}
         </div>
       )}
+      {!user
+        ? (turn.refusedCalls ?? []).map((call) => (
+            /* S12-A3I (owner's demo): the server's outcome of a call, beside the model's words about it; a refused call is never a result. */
+            <div key={call.key} className="mono an-reason" role="note" data-refused-call={call.name}>
+              {refusedCallLine(call)}
+            </div>
+          ))
+        : null}
       {!user && runtimeLabel === "TEST_ADAPTER" && !turn.continuation ? (
         /* S12-P30A (walk-through #20): the chip names the runtime; this line says what that means for the reply. */
         <span className="mono an-note" data-scripted-note>
@@ -1301,17 +1418,28 @@ export interface ComposerChip {
   on: (data: string | null, pins: readonly ContextRef[]) => boolean;
   /** S10-A1 (F5-23): false → the chip is drawn disabled, its title is the reason; absent → always pressable (the S1 chips). */
   offered?: (data: string | null) => boolean;
+  /**
+   * S12-A3I (QF-SH-16): the refs the chip names when it resolves (`selection` = this view's data pick). A message that mentions it
+   * pins those the session does not hold before it is sent; absent or empty = the chip stays a word.
+   */
+  resolve?: (data: string | null, pins: readonly ContextRef[], selection: readonly ContextRef[]) => readonly ContextRef[];
 }
 
 /** S12-P19 (DX-388): what `@source` names: the pinned alpha, else the pinned draft. */
 const chipSource = (pins: readonly ContextRef[]): string | null => pinnedAlphaOf(pins) ?? pins.find((pin) => pin.ref_kind === "DRAFT")?.ref ?? null;
+/** S12-A3I (QF-SH-16): the pinned ref a chip names on 01 (already pinned: Send writes nothing for it). */
+const pinOf = (pins: readonly ContextRef[], ref: string | null): ContextRef[] => (ref === null ? [] : pins.filter((pin) => pin.ref === ref).slice(0, 1));
+const DATA_KINDS: readonly ContextRef["ref_kind"][] = ["DATASET", "SYMBOL", "CLOCK", "RANGE"];
 
 const CHIPS: ComposerChip[] = [
-  { label: "@chart", title: (data) => (data ? `@chart → ${data} · adds the word · the data pick travels as its pin` : "@chart · UNBOUND · no data picked · optional, chat works without it"), on: (data) => data !== null },
-  { label: "@source", title: (_data, pins) => { const source = chipSource(pins); return source ? `@source → ${source} · adds the word · the pin is what the server reads` : "@source · UNBOUND · no source pinned"; }, on: (_data, pins) => chipSource(pins) !== null },
+  { label: "@chart", title: (data) => (data ? `@chart → ${data} · adds the word · the data pick travels as its pin` : "@chart · UNBOUND · no data picked · optional, chat works without it"), on: (data) => data !== null,
+    resolve: (data, _pins, selection) => (data === null ? [] : selection.filter((ref) => DATA_KINDS.includes(ref.ref_kind))) },
+  { label: "@source", title: (_data, pins) => { const source = chipSource(pins); return source ? `@source → ${source} · adds the word · the pin is what the server reads` : "@source · UNBOUND · no source pinned"; }, on: (_data, pins) => chipSource(pins) !== null,
+    resolve: (_data, pins) => pinOf(pins, chipSource(pins)) },
   { label: "@indicator", title: () => "@indicator · UNBOUND · no indicator selected", on: () => false },
   { label: "@selected-range", title: () => "@selected-range · UNBOUND · no chart selection", on: () => false },
-  { label: "@run", title: (_data, pins) => { const run = pinnedRunOf(pins); return run ? `@run → ${run} · adds the word · the pin is what the server reads` : "@run · UNBOUND · no run selected"; }, on: (_data, pins) => pinnedRunOf(pins) !== null },
+  { label: "@run", title: (_data, pins) => { const run = pinnedRunOf(pins); return run ? `@run → ${run} · adds the word · the pin is what the server reads` : "@run · UNBOUND · no run selected"; }, on: (_data, pins) => pinnedRunOf(pins) !== null,
+    resolve: (_data, pins) => pinOf(pins, pinnedRunOf(pins)) },
   { label: "@window", title: () => "@window · UNBOUND · no evaluation window selected", on: () => false },
 ];
 
@@ -1348,16 +1476,47 @@ export function Composer({
       ? { enabled: conversation.sendBlockedReason === null, reason: conversation.sendBlockedReason, detail: null }
       : actionState(sendAffordance, "the session snapshot has not offered Send yet");
 
+  // S12-P4A (QF-SH-17): the session's own pins may ride on the next message as attachments (refs only; the server checks ACL, trust, cutoff and size).
+  const composerPins = workspace.snapshot?.context.pinned_refs ?? [];
+  /* S12-A3I (QF-SH-16): a mentioned chip that resolves to a ref the session does not pin is pinned (context.update) before the
+     message goes; the send then starts from the revision that write answered (DX-411). A refused pin sends nothing; the text stays. */
+  const resolvedChips = chips.map((chip) => ({ label: chip.label, refs: chip.resolve?.(dataLabel, composerPins, workspace.selectionRefs) ?? [] }));
+  const [chipPending, setChipPending] = useState(false);
+  const [chipRefusal, setChipRefusal] = useState<string | null>(null);
+  const sendWithChips = async () => {
+    if (chipPending) return;
+    setChipRefusal(null);
+    const snapshot = workspace.snapshot;
+    const plan = workspace.sessionId !== null && snapshot !== null ? chipPinPlan(conversation.draft, resolvedChips, composerPins) : null;
+    if (plan !== null && snapshot !== null && workspace.sessionId !== null) {
+      setChipPending(true);
+      try {
+        const outcome = await workspace.dispatcher.dispatch(findAffordance(snapshot.available_actions, "context.update"), {
+          action_id: "context.update",
+          sessionId: workspace.sessionId,
+          pin: plan.pin,
+          ...(plan.unpin.length > 0 ? { unpin: plan.unpin } : {}),
+        });
+        if (outcome.kind !== "ok") {
+          if (outcome.kind === "conflict") workspace.reportConflict(outcome.refusal);
+          setChipRefusal(`not sent · ${plan.chips.join(" ")} not pinned · ${contextRefusalLine(outcome).replace(/^context not changed · /, "")} · your text is kept`);
+          return;
+        }
+        void workspace.refetchSnapshot();
+      } finally {
+        setChipPending(false);
+      }
+    }
+    await conversation.send();
+  };
   /* S12-P4A (QF-SH-03): Cmd/Ctrl+Enter is the Send button's own action — it does nothing while Send is disabled or a send is in flight. */
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
       event.preventDefault();
-      if (!sendState.enabled || conversation.sending) return;
-      void conversation.send();
+      if (!sendState.enabled || conversation.sending || chipPending) return;
+      void sendWithChips();
     }
   };
-  // S12-P4A (QF-SH-17): the session's own pins may ride on the next message as attachments (refs only; the server checks ACL, trust, cutoff and size).
-  const composerPins = workspace.snapshot?.context.pinned_refs ?? [];
   const attachable = workspace.sessionId !== null ? composerPins.filter((ref) => ATTACHABLE_KINDS.includes(ref.ref_kind)) : [];
   const attached = (ref: ContextRef) => conversation.attachments.some((item) => item.ref_kind === ref.ref_kind && item.ref === ref.ref);
   /* S12-P4A: `+` exists only where the screen passes an Actions list (all of 01–06 do); never an always-disabled `+`. */
@@ -1401,10 +1560,10 @@ export function Composer({
       label: "Send",
       state: sendState,
       variant: "primary",
-      pending: conversation.sending,
+      pending: conversation.sending || chipPending,
       actionId: "conversation.send",
-      does: workspace.sessionId === null ? "conversation.send · the session is created at the first send" : "conversation.send · one turn per click",
-      onClick: () => void conversation.send(),
+      does: workspace.sessionId === null ? "conversation.send · the session is created at the first send" : "conversation.send · one turn per click · a mentioned chip's ref is pinned first",
+      onClick: () => void sendWithChips(),
     },
   ];
 
@@ -1432,13 +1591,14 @@ export function Composer({
         </div>
       ) : null}
       <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-        {/* Composer chips are buttons (spec 05 §8.5, VD-V43-X-5): a click adds the mention to the draft, nothing else. */}
-        {chips.map((chip) => (
+        {/* Composer chips are buttons (spec 05 §8.5, VD-V43-X-5): a click adds the mention to the draft; S12-A3I (QF-SH-16): Send pins its ref first. */}
+        {chips.map((chip, index) => (
           <button
             key={chip.label}
             type="button"
             className={`an-chip an-chip-btn ${chip.on(dataLabel, composerPins) ? "teal" : "grey"}`}
-            title={chip.title(dataLabel, composerPins)}
+            title={[chip.title(dataLabel, composerPins), chipRefWords(resolvedChips[index]!.refs, composerPins)].filter(Boolean).join(" · ")}
+            data-chip-refs={resolvedChips[index]!.refs.map((ref) => `${ref.ref_kind}:${ref.ref}`).join(" ") || undefined}
             disabled={chip.offered ? !chip.offered(dataLabel) : undefined /* S10-A1 (F5-23) */}
             onClick={() => conversation.setDraft(conversation.draft.length > 0 ? `${conversation.draft.replace(/\s+$/, "")} ${chip.label} ` : `${chip.label} `)}
           >
@@ -1466,6 +1626,11 @@ export function Composer({
           <span className="mono an-note" data-attach-count>
             {conversation.attachments.length}/{ATTACHMENT_LIMIT} refs · {ATTACH_FILES_NOT_ENABLED}
           </span>
+        </div>
+      ) : null}
+      {chipRefusal ? (
+        <div className="an-reason mono" role="alert" data-chip-refusal>
+          {chipRefusal}
         </div>
       ) : null}
       {conversation.sendRefusal ? (

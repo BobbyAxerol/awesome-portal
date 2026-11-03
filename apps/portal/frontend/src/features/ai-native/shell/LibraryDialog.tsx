@@ -21,13 +21,14 @@
  * ref for the reader.
  */
 
-import { useId, useMemo, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 
 import { aiNativeRefusalState, toAiNativeRefusal } from "../api/aiNativeRefusal";
 import type { ContextRef } from "../api/types";
 import { HELPER_NOT_COMPUTED, useAuthoringSources, useRegisteredPages } from "../state/drafts";
 import { resolveNavigationTarget, type NavigationTargetKey, type NewRunBinding } from "../routes";
 import { reasonKindOf } from "../state/disabledReason"; // S12-P4A
+import { reasonText } from "../state/axes"; // S12-A3I
 import { navigationState, useResolveNavigation } from "../state/navigation"; // S12-P4A
 import { findAffordance } from "../api/actionDispatcher"; // S12-P22B
 import { probeSources } from "../state/verify"; // S12-P22B
@@ -43,6 +44,16 @@ export const LIBRARY_NOT_PUBLISHED = "portal library · NOT_PUBLISHED · no libr
  * A button that opens one AI Native focus (or an allowlisted Research route) by target key; never a free path.
  * S12-P4A: the click goes through `navigation.resolve` (the server's row for that target gates it); a refusal is said beside it.
  */
+/** S12-A3I (F63): the block a target's own action puts on a route to it, or null when the route stays open. */
+function requiredGate(actions: readonly { action_id: string; enabled: boolean; reason_code: string; reason_detail?: string | null }[], actionId: string): ReturnType<typeof navigationState> | null {
+  const row = actions.find((item) => item.action_id === actionId) ?? null;
+  if (row === null) return { enabled: false, reason: `${actionId} is not offered in this session`, reasonCode: null, detail: null };
+  if (row.enabled) return null;
+  const kind = reasonKindOf(row.reason_code);
+  if (kind === "PRECONDITION" || kind === "SOURCE_INVALID") return null;
+  return { enabled: false, reason: reasonText(row.reason_code), reasonCode: row.reason_code, detail: row.reason_detail ?? null };
+}
+
 export function OpenFocusButton({
   label,
   target,
@@ -50,6 +61,7 @@ export function OpenFocusButton({
   does,
   variant = "quiet",
   state,
+  requires,
 }: {
   label: string;
   target: NavigationTargetKey;
@@ -58,13 +70,20 @@ export function OpenFocusButton({
   variant?: "quiet" | "accent" | "default";
   /** S12-P4A: history state the target reads (never in the URL). */
   state?: unknown;
+  /**
+   * S12-A3I (F63, A3 §13.2): the session action the target screen performs for this tool. Without it in the snapshot (switched
+   * off here) or with a row the target cannot help (not permitted, not enabled, upstream) the tool is disabled with that reason;
+   * a precondition the target screen resolves (no draft yet, no proposal yet) leaves the route open.
+   */
+  requires?: string;
 }) {
   const go = useResolveNavigation();
   const snapshot = useOptionalWorkspace()?.snapshot ?? null;
   const reasonId = useId();
   const [refused, setRefused] = useState<string | null>(null);
   const path = resolveNavigationTarget(target, sessionRef);
-  const gate = navigationState(snapshot?.available_actions, target);
+  const routeGate = navigationState(snapshot?.available_actions, target);
+  const gate = routeGate.enabled && requires !== undefined && snapshot !== null ? requiredGate(snapshot.available_actions, requires) ?? routeGate : routeGate;
   const reason = path === null ? "opens from a session" : gate.reason ?? refused;
   return (
     <>
@@ -158,6 +177,10 @@ export function ResolveLink({
   );
 }
 
+/** A3-G B3: how many registered pages the Library reads to find a pinned version's alpha. */
+export const VERSION_SEEK_PAGES = 10;
+export const VERSION_ALPHA_NOT_READ = "this version's alpha is not on the registered pages read · Attempt Lineage needs the alpha · nothing is guessed from a name";
+
 function refsOf(pins: readonly ContextRef[], kinds: readonly ContextRef["ref_kind"][]): ContextRef[] {
   return pins.filter((pin) => kinds.includes(pin.ref_kind));
 }
@@ -179,6 +202,16 @@ function AlphaPins({ pins, sessionId }: { pins: readonly ContextRef[]; sessionId
     const row = probeSources(body).find((item) => item.versionId === versionId);
     return row ? { alpha_id: row.alphaId, alpha_version_id: versionId } : null;
   };
+  /* A3-G B3: a version pin carries no alpha id, so its alpha is read, never guessed: the server's registered pages pair
+     each version with its alpha. While a pinned version is not on the pages held, the next page is read (at most
+     VERSION_SEEK_PAGES pages, one at a time); past that, or with no page left, the row says why it links nowhere. */
+  const unresolved = pinned.some((pin) => pin.ref_kind === "ALPHA_VERSION" && versionBinding(pin.ref) === null);
+  const seeking = unresolved && body?.registered.availability === "AVAILABLE" && Boolean(body.registered.next_cursor)
+    && paged.refusal === null && paged.pageCount < VERSION_SEEK_PAGES;
+  useEffect(() => {
+    if (seeking && !paged.pending) void paged.next();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one read per page count; `next` changes identity each render
+  }, [seeking, paged.pageCount, paged.pending]);
   const write = async (patch: { pin: ContextRef[] } | { unpin: ContextRef[] }) => {
     if (workspace === null || sessionId === null || snapshot === null || pending) return;
     setRefusal(null);
@@ -207,6 +240,11 @@ function AlphaPins({ pins, sessionId }: { pins: readonly ContextRef[]; sessionId
             </span>
             <span className="v mono">{ref.ref}</span>
             {/* An alpha opens its Lineage; a version only when the registered list names its alpha (a version pin carries no alpha id). */}
+            {ref.ref_kind === "ALPHA_VERSION" && versionBinding(ref.ref) === null ? (
+              <span className="mono an-absent" data-library-version-unresolved={ref.ref} title={VERSION_ALPHA_NOT_READ}>
+                {seeking ? "reading its alpha…" : "alpha not read"}
+              </span>
+            ) : null}
             <ResolveLink
               target="attempt_lineage"
               targetRef={ref.ref_kind === "ALPHA" ? ref.ref : null}

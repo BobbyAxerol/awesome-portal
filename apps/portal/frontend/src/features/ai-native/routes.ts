@@ -138,7 +138,7 @@ export const NAVIGATION_TARGETS = {
   /* `Send to full verification`: New Run. S12-P4A (VD-F04-1 closed): with a registered version it opens New Run bound to it
      through New Run's own prefill query (`?alpha=&av=`, percent-encoded, never parsed here); New Run submits nothing by itself. */
   new_run: (_ref: string | null = null, binding?: NewRunBinding | null) =>
-    binding ? newRunPrefillHref(binding.alpha_id, binding.alpha_version_id) : resolveScreenRoute("new_run"),
+    binding ? fullVerificationHref(binding) : resolveScreenRoute("new_run"),
   /* 02 (spec 02 §5, §10): cold-entry `Import source` / `Open Alpha Import` → Alpha Import; nothing is carried. */
   alpha_import: () => ALPHA_IMPORT_PATH,
   /* 02 Write indicator, cold entry or bound to a session (target key `ai_native_write`, spec 02 header). */
@@ -179,6 +179,19 @@ export type NavigationTargetKey = keyof typeof NAVIGATION_TARGETS;
 export interface NewRunBinding {
   alpha_id: string;
   alpha_version_id: string;
+  /**
+   * A3 §7.1 (DX-339): the run 05 reads, when `Send to full verification` starts from one. New Run copies that run's
+   * admitted declaration (`?from=`: dataset, symbol, timeframe, windows, route, pins; the submission names it CLONE_OF)
+   * and opens on its Optimization step, where the person chooses the native protocol. Opaque, never parsed here.
+   */
+  from_run_id?: string | null;
+}
+
+/** New Run bound to the version (`?alpha=&av=`) and, from a run, that run's declaration on the Optimization step (`&from=&step=optimization`). */
+export function fullVerificationHref(binding: NewRunBinding): string {
+  const base = newRunPrefillHref(binding.alpha_id, binding.alpha_version_id);
+  if (!binding.from_run_id) return base;
+  return `${base}&${new URLSearchParams({ from: binding.from_run_id, step: "optimization" }).toString()}`;
 }
 
 /** S12-P4A (QF-05-05): the alpha and the two runs `research_compare` opens (opaque ids the reader picked from server lists). */

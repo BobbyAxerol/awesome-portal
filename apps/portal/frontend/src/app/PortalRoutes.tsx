@@ -26,6 +26,7 @@ import {
 } from "../execution/previewRegistry";
 import { screenDeliveryProfile, screenDeliveryPolicy } from "../execution/profile";
 import { isV2Screen } from "../execution/v2/flags";
+import { ModuleErrorBoundary } from "./ModuleErrorBoundary"; // A3-G (C5)
 
 /**
  * Heavy modules are loaded when their route is entered, not before.
@@ -245,7 +246,8 @@ export function PortalRoutes({ registry }: { registry: PortalRegistryDocument })
             feature.canonical_route === "/"
               ? "/"
               : `${feature.canonical_route}${module?.wildcard ? "/*" : ""}`;
-          return <Route key={feature.id} path={path} element={element} />;
+          /* A3-G (C5): a module that fails to load or to render says so in its pane, with Retry and Back. */
+          return <Route key={feature.id} path={path} element={<ModuleErrorBoundary label={feature.label}>{element}</ModuleErrorBoundary>} />;
         })}
 
         {/* Account administration: session-scoped, not a registry feature. The

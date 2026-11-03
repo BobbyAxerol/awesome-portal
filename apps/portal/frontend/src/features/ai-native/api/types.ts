@@ -264,6 +264,7 @@ export type AiNativeCommandEvidenceState = S["AiNativeCommandEvidenceState"];
 export type AiNativeDispatchAttempt = S["AiNativeDispatchAttempt"];
 export type AiNativeDispatchOutcome = S["AiNativeDispatchOutcome"];
 export type AiNativeReconcileReceipt = S["AiNativeReconcileReceipt"];
+export type AiNativePreflightRefusal = S["AiNativePreflightRefusal"]; // A3-D F41
 export type AiNativeReconcileAnswer = S["AiNativeReconcileAnswer"];
 export type AiNativeCommandReconcileRequest = S["AiNativeCommandReconcileRequest"];
 export type AiNativeCommandReconcileResult = S["AiNativeCommandReconcileResult"];
@@ -477,6 +478,8 @@ export type AiNativeDraftContractParseSummary = S["AiNativeDraftContractParseSum
 export type AiNativeDraftLineSpan = S["AiNativeDraftLineSpan"];
 /** BR-60: the per-revision contract read (declarations with fixed / default / suggested / user-selected kept apart). */
 export type AiNativeDraftRevisionContract = S["AiNativeDraftRevisionContract"];
+/** A3 U-R3 (BR-11): the registered bytes of one version, or its typed absence (no text). */
+export type AiNativeRegisteredSource = S["AiNativeRegisteredSource"];
 export type AiNativeDraftContractParameter = S["AiNativeDraftContractParameter"];
 export type AiNativeDraftParameterDeclaration = S["AiNativeDraftParameterDeclaration"];
 /** BR-49: the session-less affordances of screen 02's cold entry. */
@@ -503,3 +506,8 @@ export type AiNativeUserPreferenceValues = S["AiNativeUserPreferenceValues"];
 export type AiNativeUserPreferencesSaveRequest = S["AiNativeUserPreferencesSaveRequest"];
 export type AiNativeUserPreferencesSaveResult = S["AiNativeUserPreferencesSaveResult"];
 // end S12-P4B
+// A3-G (B4, B1): the shell's availability read and the Run Library's run origins.
+export type AiNativeAvailability = S["AiNativeAvailability"];
+export type AiNativeRunOrigin = S["AiNativeRunOrigin"];
+export type AiNativeRunOrigins = S["AiNativeRunOrigins"];
+// end A3-G

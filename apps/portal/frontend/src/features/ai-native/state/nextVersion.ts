@@ -142,6 +142,17 @@ export const PREPARING = "preparing · one experiment per click";
 export const CAPSULES_OFF = "capsules are not enabled here";
 // end S7-A-F1
 
+// S12-A3I (owner's A→Z demo 2026-11-03): why 06 Register is off when the check on the head bytes cannot register this draft.
+/** The head's bytes are a registered version already (an unedited child of it): registering would only name that version again. */
+export function registeredBytesReason(versionId: string): string {
+  return `already registered · ${versionId} · these are its exact bytes · edit and save the child, check it, then register a new version`;
+}
+/** The check on these bytes belongs to another draft, and a registration names the draft its check belongs to. */
+export function checkedElsewhereReason(draftId: string): string {
+  return `checked on draft ${draftId} · that check registers ${draftId}, not this draft · edit and save this draft and check it, or register ${draftId} on 03 Refine`;
+}
+// end S12-A3I
+
 export function registerLabel(version: string | null): string {
   return version ? `Register ${version}` : REGISTER_NO_VERSION;
 }
@@ -530,6 +541,9 @@ export const BRANCH_GO = "Create branch";
  */
 export const BRANCH_TITLE = "a new session from the last settled turn · that turn's pins copied once and re-checked for you · the parent's later pins, cursor and picks are not carried · exposure carried, never reset · no QuantBT run";
 export const BRANCH_LEAD = "the parent stays as it is · the branch starts from its last settled turn · no turn text is copied";
+/** S12-A3I (QF-06-13, BR-85): the dialog's rows say what the title says: pins as of that turn, the branch's own history. */
+export const BRANCH_PINS = "that turn's pins, copied once and re-checked for you · a pin made after that turn is not carried · the parent's pins stay";
+export const BRANCH_HISTORY = "its own · starts empty · the parent's cursor, picks and turn text are not carried";
 export const BRANCH_REASON_LABEL = "reason · optional";
 /** S11-B4 (BR-112): the evaluation scope line and its explicit switch. */
 export const SWITCH_RETRO = "Switch to retrospective";
