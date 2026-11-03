@@ -12,6 +12,8 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 
+import type { BurstEvidence } from "./burst"; // S12-A3 W3E
+
 export const ROOT = "/research/quantbt/ai-native";
 export const HOME = process.env.AI_NATIVE_CELL_HOME ?? `${process.env.HOME}/.config/ai-native-cell`;
 export const ORIGIN = process.env.AI_NATIVE_CELL_ORIGIN ?? "http://localhost:18490";
@@ -184,6 +186,8 @@ export interface Receipt {
   /** Owner · category when part of the journey could not run (A2 §16.2). */
   blocked_by?: string | null;
   limitation?: string;
+  /** S12-A3 W3E (F69, F70, F75, F76): a burst spec's workload, every read's raw lifecycle with its class, and the stream events it read. */
+  burst?: BurstEvidence;
 }
 
 const TEMPLATE_NOTIONAL = '"notional": {"kind": "fixed", "value": 1000}';
