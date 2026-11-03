@@ -302,6 +302,14 @@
         },
         "pins": {
           "$ref": "#/$defs/Pins"
+        },
+        "helpers": {
+          "type": "array",
+          "maxItems": 7,
+          "items": {
+            "$ref": "#/$defs/HelperBinding"
+          },
+          "description": "A3 U-R6: helper layers of the CANDIDATE only; absent = none."
         }
       }
     },
@@ -358,9 +366,10 @@
         "source_kind": {
           "enum": [
             "VENUE",
-            "FIXTURE"
+            "FIXTURE",
+            "DATASET"
           ],
-          "description": "DATASET is refused by the control-api (PREVIEW_BINDING_REQUIRED, BR-39)."
+          "description": "A3 U-R5: DATASET bars come from the bounded research dataset read (research.dataset-bars.v1), read as the requesting actor."
         },
         "interval_ms": {
           "type": "integer",
@@ -400,6 +409,119 @@
           "$ref": "#/$defs/UtcMs"
         }
       }
+    },
+    "HelperBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "layer_id",
+        "symbol",
+        "args"
+      ],
+      "description": "A3 U-R6 (BR-51): one declared helper of the source and its exact arguments; the worker proves the entrypoint makes this call (ast) before it runs the helper on the entrypoint's per-bar context.",
+      "properties": {
+        "layer_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,24}$",
+          "description": "helper_<layer_id> is the artifact key, which is at most 32 characters."
+        },
+        "symbol": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}([.][A-Za-z_][A-Za-z0-9_]{0,63})?$"
+        },
+        "args": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/HelperArg"
+          }
+        }
+      }
+    },
+    "HelperArg": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "column",
+            "start",
+            "stop"
+          ],
+          "properties": {
+            "kind": {
+              "const": "HISTORY"
+            },
+            "column": {
+              "enum": [
+                "open",
+                "high",
+                "low",
+                "close",
+                "volume"
+              ]
+            },
+            "start": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": -100000,
+              "maximum": 100000
+            },
+            "stop": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": -100000,
+              "maximum": 100000
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "name",
+            "cast"
+          ],
+          "properties": {
+            "kind": {
+              "const": "PIN"
+            },
+            "name": {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+            },
+            "cast": {
+              "enum": [
+                "int",
+                "float",
+                null
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "value"
+          ],
+          "properties": {
+            "kind": {
+              "const": "LITERAL"
+            },
+            "value": {
+              "$ref": "#/$defs/Decimal"
+            }
+          }
+        }
+      ]
     }
   }
 }

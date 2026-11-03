@@ -16,7 +16,7 @@ from __future__ import annotations
 import json
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -115,6 +115,7 @@ class Target:
     source_digest: str
     source_text: str
     pins: dict[str, Any]
+    helpers: list[dict[str, Any]] = field(default_factory=list)  # A3 U-R6: CANDIDATE helper layers (schema-checked)
 
 
 @dataclass
@@ -223,7 +224,12 @@ def validate_job(doc: dict[str, Any], contract: Contract | None = None) -> Previ
         if sha256_bytes(data) != t["source_digest"]:
             raise JobRejected(INPUT_DIGEST_MISMATCH, f"{t['role']}: source_text does not hash to source_digest.", [], doc,
                               failure_code=SOURCE_DIGEST_MISMATCH)
-        targets[t["role"]] = Target(t["role"], t["source_digest"], t["source_text"], dict(t["pins"]))
+        helpers = list(t.get("helpers") or [])
+        if helpers and t["role"] != "CANDIDATE":
+            raise JobRejected(JOB_INVALID, "helper layers belong to the CANDIDATE only.", [], doc)
+        if len({h["layer_id"] for h in helpers}) != len(helpers):
+            raise JobRejected(JOB_INVALID, "helper layer ids must not repeat.", [], doc)
+        targets[t["role"]] = Target(t["role"], t["source_digest"], t["source_text"], dict(t["pins"]), helpers)
     bars = _window(doc["bars"], "bars", doc)
     second_raw = doc.get("second_window")
     second = _window(second_raw, "second_window", doc) if second_raw is not None else None

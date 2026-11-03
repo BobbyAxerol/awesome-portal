@@ -320,6 +320,15 @@ def _definition_module() -> Any:
     return _DEFINITION_MODULE
 
 
+def definition_validator() -> Callable[..., Any]:
+    """A3 U-R6: ``validate_research_alpha_definition`` of the loader's own module (helpers are its declared symbols)."""
+    module = _definition_module()
+    validate = getattr(module, "validate_research_alpha_definition", None)
+    if not callable(validate):
+        raise PreviewError(PREVIEW_LOADER_UNAVAILABLE, f"{DEFINITION_REL} has no validate_research_alpha_definition", code=PREVIEW_UPSTREAM_DRIFT)
+    return validate
+
+
 def _tag(exc: PreviewError, strategy: str) -> PreviewError:
     exc.strategy = strategy
     return exc
@@ -381,5 +390,5 @@ def load(source_text: str, *, preferred: str, allow_definition_file: bool) -> Lo
                                               classification, {"bounds": facts.as_receipt()}, notes))
 
 
-__all__ = ["DEFINITION_FILE", "RESEARCH_CHILD", "LoadOutcome", "UpstreamDrift", "UpstreamFacts", "is_multi_definition",
-           "load", "read_upstream_facts", "upstream_facts"]
+__all__ = ["DEFINITION_FILE", "RESEARCH_CHILD", "LoadOutcome", "UpstreamDrift", "UpstreamFacts", "definition_validator",
+           "is_multi_definition", "load", "read_upstream_facts", "upstream_facts"]

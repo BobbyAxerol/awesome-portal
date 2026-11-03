@@ -39,7 +39,7 @@ from ai_native_analysis.artifacts import ArtifactWriter
 from ai_native_analysis.digests import compact_json
 
 from . import (LABEL, PREVIEW_ENTRYPOINT_RAISED, PREVIEW_OUTPUT_INVALID, RESULT_SCHEMA_VERSION, PreviewError)
-from . import context_loop, loader_port, modes
+from . import context_loop, helper_port, loader_port, modes
 from .job import Contract, JobRejected, PreviewJob, load_contract, read_job_file, validate_job
 from .result import (TEXT_COLUMNS, add_series, base_enforcement, enforcement_map, reproducibility, text_rows)
 
@@ -56,6 +56,7 @@ class Options:
 @dataclass
 class RunState:
     loads: dict[str, loader_port.LoadOutcome] = field(default_factory=dict)
+    helper_plans: list[helper_port.HelperPlan] = field(default_factory=list)  # A3 U-R6
     refused: dict[str, PreviewError] = field(default_factory=dict)
     series: dict[str, list[context_loop.Point]] = field(default_factory=dict)
     receipt: modes.Receipt | None = None
@@ -91,9 +92,27 @@ def _compute(job: PreviewJob, state: RunState, deadline: limits.Deadline) -> Non
         plan.append("target_second")
     if job.mode == "PREFIX_INVARIANCE":
         plan.append("target_perturbed")
+    # A3 U-R6: every helper binding is proven against the source before any bar is computed.
+    candidate = job.targets["CANDIDATE"]
+    if candidate.helpers:
+        validate = loader_port.definition_validator()
+        outcome = state.loads["CANDIDATE"]
+        entry = str(outcome.receipt.get("entrypoint"))
+        for raw in candidate.helpers:
+            state.helper_plans.append(helper_port.check(candidate.source_text, entry, outcome.contract, candidate.pins,
+                                                        helper_port.binding_of(raw), validate))
+        outcome.receipt["helpers"] = [plan.receipt for plan in state.helper_plans]
+    plan += [f"helper_{p.binding.layer_id}" for p in state.helper_plans]
     state.expected_series = plan
     s1 = context_loop.prepare(job.bars.rows, job.bars.interval_ms)
     cand = _evaluate(job, state, "target_candidate", "CANDIDATE", s1, job.bars, deadline)
+    for helper in state.helper_plans:
+        points: list[context_loop.Point] = []
+        state.series[f"helper_{helper.binding.layer_id}"] = points
+        fn = helper_port.callable_of(state.loads["CANDIDATE"].entrypoint, helper.binding.symbol)
+        helper_port.evaluate(fn, helper, state.loads["CANDIDATE"].contract, s1, lead_in=job.bars.lead_in_count,
+                             evaluation_count=job.bars.evaluation_count, pins=candidate.pins, facts=loader_port.upstream_facts(),
+                             deadline=deadline, out=points)
     if job.mode == "OVERLAP":
         assert job.second_window is not None
         s2 = context_loop.prepare(job.second_window.rows, job.second_window.interval_ms)

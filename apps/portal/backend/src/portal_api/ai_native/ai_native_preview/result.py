@@ -84,7 +84,8 @@ def series_rows(points: list[Point]) -> list[dict[str, Any]]:
 
 
 def add_series(writer: ArtifactWriter, key: str, points: list[Point], coverage: str) -> None:
-    writer.add(key, "SERIES", SERIES_TITLES[key] + (" (partial)" if coverage == "PARTIAL" else ""),
+    title = SERIES_TITLES[key] if key in SERIES_TITLES else f"Helper preview · {key[len('helper_'):]}"  # A3 U-R6: helper_<layer_id>
+    writer.add(key, "SERIES", title + (" (partial)" if coverage == "PARTIAL" else ""),
                series_rows(points), columns=SERIES_COLUMNS, coverage=coverage)
 
 
