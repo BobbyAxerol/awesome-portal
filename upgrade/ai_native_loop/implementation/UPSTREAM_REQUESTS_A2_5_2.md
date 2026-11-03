@@ -18,6 +18,12 @@ repro:       unit / DB commands were not rerun by this docs pass; the last lane 
              17 skipped · 1 todo" (phase-reports/S12_P10.md §5). Cell repros follow HANDOFF_TO_BOBBY_PRE_PROVIDER.md §0.2
 ```
 
+> **Superseded owner column (S12-A3, DX-443, 2026-11-03).** Bobby's A3 closeout reassigns the implementation of every request
+> below to thanhvuong (A3 §3.2, §4): U-R1…U-R7, B1…B4, P29-R6, C1…C6, F41, Resume summary. The requests stay as written, as the
+> record of what was asked and why; each row's closure is recorded in `S12_FINAL_SCOPE_AND_IMPACT.md` and the A3 phase report,
+> not by editing the text here. Only the native provider integration (A3 §14.1) stays with Bobby.
+
+
 Paths: `CA/` = `apps/control-api/src/research/` (protected producer), `AN/` = `apps/control-api/src/ai-native/`, `PY/` = `apps/portal/backend/src/portal_api/`, `MIG/` = `apps/control-api/migrations/`, `CT/` = `packages/contracts/`, `FE/` = `apps/portal/frontend/src/`, `CELL/` = `upgrade/ai_native_loop/implementation/cell/`. Owner words follow `QUANTBT_E2E_READINESS.md` Part II: Bobby is the protected-producer owner unless he names another; routing of contract questions goes through codex (backend authority, CLAUDE.md §5).
 
 This file replaces, for sending, the R1–R7 tables of `QUANTBT_E2E_READINESS.md` Part II (written at adaa3b42 with no cell) and the F12 / F10 request texts in `phase-reports/S12_P7_P8.md` §6 and `ANX-00_DECISIONS.md` DX-342 / DX-344. Those stay as the record.
