@@ -230,6 +230,15 @@ function Card({ kind, chip, title, status, children, foot, data }: {
   );
 }
 
+/**
+ * A3 closing 3 (QF-03-14, `qe-w3c-refine-03`): the server has one `preview.request` gate for every preview mode, and it closes with
+ * NOT_IN_PHASE · CHART_CURRENT when the chart already shows the head's target preview — "nothing to redraw" for 02's Update chart
+ * (authoring.affordances.ts). For Test parity that chart is the precondition: its pins and window are what parity runs with. So that one closed
+ * reason reads as met here; any other closed reason, and an absent row, still block.
+ */
+const parityOfferedByChartCurrent = (affordance: ReturnType<typeof findAffordance>): boolean =>
+  affordance !== null && !affordance.enabled && affordance.reason_code === "AI_NATIVE_REASON_NOT_IN_PHASE" && (affordance.reason_detail ?? "").startsWith("CHART_CURRENT");
+
 export function RefineCandidate() {
   const workspace = useWorkspace();
   const conversation = useConversation();
@@ -1313,7 +1322,9 @@ export function RefineCandidate() {
                       ? blocked("no target preview on the chart · pins and window come from it", "SOURCE_INVALID")
                       : conversation.mode === "ASK"
                         ? blocked("Ask never edits · switch to Build", "PRECONDITION")
-                        : actionState(parityAffordance, NOT_OFFERED.preview) /* S12-P4A: absent preview.request is not enabled */,
+                        : parityOfferedByChartCurrent(parityAffordance)
+                          ? { enabled: true, reason: null, detail: null, kind: null }
+                          : actionState(parityAffordance, NOT_OFFERED.preview) /* S12-P4A: absent preview.request is not enabled */,
               onClick: () => void runParity(),
             },
           ]}

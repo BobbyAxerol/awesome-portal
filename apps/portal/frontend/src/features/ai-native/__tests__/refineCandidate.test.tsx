@@ -645,6 +645,30 @@ describe("03 Refine candidate", () => {
     expect(document.body.textContent).not.toMatch(/av_/);
   });
 
+  it("A3 closing 3 (QF-03-14): Test parity stays offered when the one preview.request gate is closed only by CHART_CURRENT (the chart shows the head's target preview), and stays blocked for any other closed reason", async () => {
+    const closedBy = (reason_code: string, reason_detail: string) => {
+      const state = baseServer();
+      state.snapshot = { ...state.snapshot, available_actions: state.snapshot.available_actions.map((row) => row.action_id === "preview.request"
+        ? { ...row, enabled: false, reason_code: reason_code as typeof row.reason_code, reason_detail } : row) };
+      return state;
+    };
+    await openRefine(closedBy("AI_NATIVE_REASON_NOT_IN_PHASE", "CHART_CURRENT · chart already shows pv_aaaaaaaaaaaaaaaaaaaa"));
+    const checkpoint = document.querySelector("[data-refine-card='checkpoint']") as HTMLElement;
+    const parity = await waitFor(() => {
+      const button = within(checkpoint).getByRole("button", { name: "Test parity" }) as HTMLButtonElement;
+      if (button.disabled) throw new Error("parity not offered");
+      return button;
+    });
+    fireEvent.click(parity);
+    await waitFor(() => expect(posts("/previews")).toHaveLength(1));
+    expect(posts("/previews")[0].body).toMatchObject({ mode: "REFACTOR_PARITY", target: { kind: "WORKSPACE_REVISION", revision_id: DR(2) }, baseline_revision_id: DR(1) });
+    cleanup();
+    await openRefine(closedBy("AI_NATIVE_REASON_NO_MARKET_BINDING", "pin a VENUE or FIXTURE market context first"));
+    const blocked = within(document.querySelector("[data-refine-card='checkpoint']") as HTMLElement).getByRole("button", { name: "Test parity" }) as HTMLButtonElement;
+    expect(blocked.disabled).toBe(true);
+    expect(blocked.getAttribute("data-reason-kind")).not.toBeNull();
+  });
+
   it("E2 refactor parity: the parent against the head at the chart's pins, exact, from the vt_ receipt", async () => {
     await openRefine(baseServer());
     const checkpoint = document.querySelector("[data-refine-card='checkpoint']") as HTMLElement;

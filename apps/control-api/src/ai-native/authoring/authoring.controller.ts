@@ -58,6 +58,7 @@ import {
   AI_NATIVE_NEUTRAL_NOT_FOUND_MESSAGE,
   AiNativeDraftIdSchema,
   AiNativePreviewIdSchema,
+  AiNativeTestPreviewIdSchema,
   AiNativeRegistrationIdSchema,
   AiNativeValidationIdSchema,
 } from "../session.contract";
@@ -203,7 +204,8 @@ export class AiNativePreviewController extends AuthoringControllerBase {
 
   @Get("previews/:previewId")
   async get(@Req() request: AiNativeAuthoringHttpRequest, @Res() reply: FastifyReply, @Param("previewId") rawPreviewId: string, @Query() rawQuery: unknown) {
-    this.id(AiNativePreviewIdSchema, rawPreviewId);
+    /* A3 closing 3 (QF-03-14): a REFACTOR_PARITY / E2 preview is a `vt_` row (preview.service mints `vt` for every non-TARGET mode); it reads here too. */
+    this.id(AiNativePreviewIdSchema.or(AiNativeTestPreviewIdSchema), rawPreviewId);
     const query = AiNativePreviewGetV1RequestSchema.safeParse(rawQuery ?? {});
     if (!query.success) this.invalid();
     const preview = await this.previews.get(this.actor(request), rawPreviewId, query.data.points_cursor);
