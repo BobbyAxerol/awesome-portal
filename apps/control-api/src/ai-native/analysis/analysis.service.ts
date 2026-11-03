@@ -60,7 +60,9 @@ import type { AiNativeStore, EventDraft, InteractionRow, TaskKind } from "../ses
 import { AiNativeAnalysisIngestService, AiNativeAnalysisWakeup, resolveFromRepository } from "./analysis.ingest";
 import {
   AI_NATIVE_ANALYSIS_TRANSPORT,
+  AI_NATIVE_PREVIEW_ANALYSIS_KIND, // A3 §9.3
   isPreviewAnalysis,
+  type AiNativeAnalysesSummary, // A3 §9.3
   type AiNativeAnalysisTransport,
   type AiNativeApprovalHandler,
   type AiNativeComputeAxisReader,
@@ -93,6 +95,7 @@ import {
 // S11-F2 (A 3.4): `analysis.find_counterexamples` published on the snapshot and re-checked on the scan that names its analysis.
 import type { AiNativeActionAffordance, AiNativeContextRef } from "../session.contract";
 import type { AiNativeAnalysisStatus } from "../session.contract"; // S11-K4
+import { AI_NATIVE_BUDGET_PREFERENCES, defaultAnalysisBudget, effectiveAnalysisSpec, type AnalysisBudgetPreferenceReader } from "./effective-budget"; // A3-E
 import { counterexampleAffordance, counterexampleCandidate, counterexampleGate, counterexampleRefusal, type CounterexampleCandidate } from "./counterexamples.logic";
 // end S11-F2
 
@@ -228,6 +231,8 @@ export class AiNativeAnalysisService implements AiNativeApprovalHandler, AiNativ
     @Optional() @Inject(AiNativeAnalysisIngestService) private readonly ingest: AiNativeAnalysisIngestService | null = null,
     /* S11-B4 (BR-112): the session's evaluation scope for the causal cutoff refusal; absent → every session CAUSAL. */
     @Optional() @Inject(AI_NATIVE_EVALUATION_SCOPE) private readonly scopes: AiNativeEvaluationScopeReader | null = null,
+    /* A3-E (A3 §11.3): the person's saved budget (Settings' budget_effective); absent → no setting (the request / ceiling, unpinned). */
+    @Optional() @Inject(AI_NATIVE_BUDGET_PREFERENCES) private readonly budgets: AnalysisBudgetPreferenceReader | null = null,
   ) {}
 
   /**
@@ -262,8 +267,11 @@ export class AiNativeAnalysisService implements AiNativeApprovalHandler, AiNativ
     if (!this.transport.available()) {
       throw new AnalysisResourceUnavailable("No analysis runner is configured in this deployment; nothing was queued.", 60_000);
     }
-    const spec = AiNativeAnalysisSpecSchema.parse(request.spec);
-    assertKindRunnable(spec); // S10-B1 (F6-12)
+    const asked = AiNativeAnalysisSpecSchema.parse(request.spec);
+    assertKindRunnable(asked); // S10-B1 (F6-12)
+    // A3-E (A3 §11.3): one effective budget for every origin, pinned here (the digest, the reservation and the job carry it).
+    const budget = this.budgets ? effectiveAnalysisSpec(asked, origin.origin, await this.budgets.analysisBudgetOf(actor.actorUserId)) : null;
+    const spec = budget?.spec ?? asked;
     const specDigest = sha256Digest(spec);
     const prepared = await this.store.withActor(actor, "read", async (tx) => {
       const prior = await tx.findAnalysisByKey(actor.workspaceId, actor.actorUserId, request.idempotency_key);
@@ -310,6 +318,7 @@ export class AiNativeAnalysisService implements AiNativeApprovalHandler, AiNativ
       allowance_grant_ref: origin.allowanceGrantRef ?? null,
       idempotency_key: request.idempotency_key,
       created_at_utc_ms: now,
+      ...(budget ? { budget_ref: budget.ref, budget_basis: budget.basis } : {}), // A3-E (migration 196)
     };
     await this.store.withActor(actor, "write", async (tx) => {
       await tx.insertAnalysis(row);
@@ -392,19 +401,18 @@ export class AiNativeAnalysisService implements AiNativeApprovalHandler, AiNativ
     const window = predicateWindow(request.predicate);
     if (window === "INVALID_WINDOW") throw invalid("The predicate window must be an integer from 2 to 512.");
     const binding = await this.market.binding(actor, bindingRef);
-    if (binding.source_kind === "DATASET") {
-      throw new AiNativeError("MARKET_BINDING_NOT_RESOLVABLE", "Dataset bars are not readable here; choose a VENUE or FIXTURE context.", 422);
-    }
     const cursorFrom = request.scan.cursor_from ?? null;
     parseBarsCursor(cursorFrom, binding);
     await this.assertCausalCutoff(actor, request.session_id ?? null, origin.taskKind, binding, cursorFrom, request.scan.max_bars ?? null, null); // S11-B4 (BR-112)
     const labelsAllowed = request.labels_allowed && origin.taskKind !== "AUTHORING";
+    // A3-E (A3 §11.3): the scan names no budget; it takes the person's setting where set, else the ceiling (was DEFAULT_ANALYSIS_BUDGET).
+    const pinned = this.budgets ? defaultAnalysisBudget(await this.budgets.analysisBudgetOf(actor.actorUserId)) : null;
     const spec = AiNativeAnalysisSpecSchema.parse({
       question: `Episode scan: ${request.predicate.feature} ${request.predicate.op} ${request.predicate.value}`,
       kind: "EPISODES",
       definition_version: AI_NATIVE_ANALYSIS_DEFINITION_VERSIONS.EPISODES,
       inputs: { binding_ref: bindingRef, cursor_from: cursorFrom, max_bars: request.scan.max_bars ?? null, series: {}, scalars: {} },
-      budget: DEFAULT_ANALYSIS_BUDGET,
+      budget: pinned?.budget ?? DEFAULT_ANALYSIS_BUDGET,
       seed: null,
       cutoff_utc_ms: binding.cutoff_utc_ms,
       labels_allowed: request.labels_allowed,
@@ -440,7 +448,7 @@ export class AiNativeAnalysisService implements AiNativeApprovalHandler, AiNativ
       await this.refuseOverAllowance(actor, sessionId, origin, spec, estimate, usage);
     }
     const queuedAt = this.clock.now();
-    const scan = await this.market.scan(binding, cursorFrom, request.scan.max_bars);
+    const scan = await this.market.scan(binding, cursorFrom, request.scan.max_bars, { reader: actor }); // A3 U-R5: a DATASET scan reads as this actor
     const startedAt = this.clock.now();
     const cpuBefore = process.cpuUsage();
     let result: ReturnType<typeof scanEpisodes>;
@@ -476,6 +484,7 @@ export class AiNativeAnalysisService implements AiNativeApprovalHandler, AiNativ
       origin: origin.origin, kind: "EPISODES", definition_version: spec.definition_version, spec, spec_digest: sha256Digest(spec),
       code_digest: renderCode(spec).digest, binding_ref: bindingRef, source_kind: this.sourceKindOf(binding), labels_allowed: labelsAllowed,
       estimate, allowance_grant_ref: origin.allowanceGrantRef ?? null, idempotency_key: request.idempotency_key ?? null, created_at_utc_ms: queuedAt,
+      ...(pinned ? { budget_ref: pinned.ref, budget_basis: pinned.basis } : {}), // A3-E (migration 196)
     };
     const base = { attempt_id: attemptId, analysis_id: analysisId, ordinal: 1, runner: "IN_PROCESS_TS" as const, fencing_token: 1, detail: null, reason_code: null };
     const persisted = { ...set, analysis_id: analysisId };
@@ -623,6 +632,24 @@ export class AiNativeAnalysisService implements AiNativeApprovalHandler, AiNativ
       return null;
     }
   }
+
+  // A3 §9.3 (Resume summary)
+  /** The analyses facts a Resume row draws for a list page: two reads, the list's rules (previews left out, the newest attempt's status). */
+  async summaries(actorUserId: string, workspaceId: string, sessionIds: readonly string[]): Promise<ReadonlyMap<string, AiNativeAnalysesSummary> | null> {
+    if (!this.enabled()) return null;
+    const facts = await this.store.withActor({ actorUserId, workspaceId }, "read", async (tx) => {
+      const tallies = await tx.analysisTalliesOfSessions(sessionIds, AI_NATIVE_PREVIEW_ANALYSIS_KIND);
+      return { tallies, states: await tx.attemptStates(tallies.map((row) => row.newest_analysis_id)) };
+    });
+    const latest = [...latestStates(facts.states).values()];
+    const out = new Map<string, AiNativeAnalysesSummary>(sessionIds.map((id) => [id, { count: 0, newest_status: null }]));
+    for (const tally of facts.tallies) {
+      const current = latest.filter((state) => state.analysis_id === tally.newest_analysis_id).sort((a, b) => b.ordinal - a.ordinal)[0] ?? null;
+      out.set(tally.session_id, { count: tally.count, newest_status: current?.status ?? null });
+    }
+    return out;
+  }
+  // end A3 §9.3
 
   // S11-F2 (A 3.4)
   /** The `analysis.find_counterexamples` affordance of the session (newest negatable analysis vs the snapshot's market pin); null when off. */
@@ -902,9 +929,6 @@ export class AiNativeAnalysisService implements AiNativeApprovalHandler, AiNativ
         throw new AiNativeError("MARKET_BINDING_NOT_RESOLVABLE", "The market context is not resolvable here; resolve one first.", 422);
       }
       binding = row.body;
-      if (binding.source_kind === "DATASET") {
-        throw new AiNativeError("MARKET_BINDING_NOT_RESOLVABLE", "Dataset bars are not readable here; choose a VENUE or FIXTURE context.", 422);
-      }
       parseBarsCursor(spec.inputs.cursor_from, binding);
     }
     if (spec.kind === "EPISODES" || spec.kind === "EVENT_STUDY") {

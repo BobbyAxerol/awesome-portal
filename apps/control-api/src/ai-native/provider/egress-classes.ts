@@ -55,6 +55,7 @@ export const TOOL_EGRESS_CLASSES: Readonly<Record<string, AiNativeEgressClass>> 
   "readouts.read": "AGGREGATE_METRICS",
   "research.read_run_progress": "AGGREGATE_METRICS", // S10-C1 (BR-27): console lines and a ≤ 24-point card curve, no bars
   "research.diagnose": "PRIVATE_NOTES", // S11-K1 (R1): stored hypothesis and rival texts of the profile (as profiles.read), ids and statuses
+  "research.read_alpha_source": "SOURCE", // A3 U-R3 (BR-11): registered source text of a pinned version
 });
 
 /** The class of one catalog tool, or null for a name the table does not know. */

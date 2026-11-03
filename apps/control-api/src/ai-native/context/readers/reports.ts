@@ -2,21 +2,20 @@
  * S2-B2 readers of V11 §12 group `reports_artifacts_metadata`, both keyed by
  * a pinned run:
  *
- * - `research.read_report` → `researchReportDetailGetV1` through
- *   `ResearchReportService.read(scope, runId)`: the sealed Report detail or
- *   its typed `research.report-unavailable.v1` answer; a 409
- *   `RESEARCH_REPORT_NOT_READY` (repair retrying) is carried as a pending
- *   absence, never as a report;
+ * - `research.read_report` → the stored Report of `researchReportDetailGetV1`
+ *   through `ResearchReportService.readStored(scope, runId)` (A3 U-R2): the
+ *   sealed Report detail, or the typed `ai_native.stored_report_absence.v1`
+ *   body naming why none is stored and the action that would build one
+ *   (`build_action`); the read itself never claims, materializes or repairs;
  * - `research.read_release_candidate` → `researchReleaseCandidateComposeGetV1`
  *   through `ResearchReleaseCandidateService.detail(scope, runId)`, and with
  *   view `PACK` the locally sealed pack (`researchReleaseCandidatePackGetV1`,
  *   `pack(scope, releaseCandidateId)`) whose id the compose read names in
  *   `local_seal.release_candidate_id`; an unsealed candidate has no pack.
  *
- * Upstream note (BR-21): `ResearchReportService.read` may itself repair a
- * missing WFO report (claim + materialize) when the current-source feature
- * is on; this reader calls the same read the Report screen's GET calls and
- * adds no effect of its own, but it cannot opt out of that repair.
+ * Upstream note (BR-21, closed by A3 U-R2): `ResearchReportService.read`, the
+ * Report screen's GET, may repair a missing WFO report (claim + materialize);
+ * this reader calls `readStored` instead, so an agent read writes nothing.
  *
  * `FixtureReportReader` / `FixtureReleaseCandidateReader` serve
  * `research-report.wfo-retained.valid.json` and
@@ -33,8 +32,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import { ResearchReleaseCandidateComposeResponseSchema, ResearchReleaseCandidatePackResponseSchema } from "../../../research/release-candidate.contract";
 import { ResearchReleaseCandidateService } from "../../../research/release-candidate.service";
 import { ResearchReportReadResponseSchema } from "../../../research/report.contract";
-import { ResearchReportError } from "../../../research/report.error";
-import { ResearchReportService } from "../../../research/report.service";
+import { ResearchReportService, type ResearchStoredReportAbsence } from "../../../research/report.service";
 import { WorkspacesRepository } from "../../../repos/workspaces";
 import { absenceOf, guardedRead, notAvailable, readResearchFixture, rebind, validated, type ReaderPage } from "./paging";
 import { AiNativeReadError, assertReaderMember, classifyResearchReadError, makeReadReceipt, type ReaderInput, type ReaderSourceKind, type ReadResult } from "./receipt";
@@ -91,7 +89,19 @@ export function reportPage(body: Record<string, unknown>, input: ReportReadInput
   };
 }
 
-function pendingReport(input: ReportReadInput, kind: ReaderSourceKind): ReadResult<ReaderPage> {
+/** A3 U-R2: the typed absence of a run with no stored report; `build_action` is data, never run here. */
+export function storedReportAbsencePage(absence: ResearchStoredReportAbsence, input: ReportReadInput, kind: ReaderSourceKind): ReadResult<ReaderPage> {
+  const body: Record<string, unknown> = {
+    schema_version: "ai_native.stored_report_absence.v1",
+    run_id: absence.run_id,
+    run_state: absence.run_state,
+    availability: { state: "NOT_STORED", reason_code: absence.reason_code },
+    build_action: absence.build_action,
+    ...(absence.repair_failure_code ? { repair_failure_code: absence.repair_failure_code } : {}),
+  };
+  const action = absence.build_action
+    ? `; ${absence.build_action.operation_id} ${absence.build_action.may_materialize ? "may build it (a write this read does not make)" : "follows the run until its terminal report"}`
+    : "; no action builds one";
   return {
     receipt: makeReadReceipt({
       operation_id: "researchReportDetailGetV1",
@@ -100,9 +110,9 @@ function pendingReport(input: ReportReadInput, kind: ReaderSourceKind): ReadResu
       ref: { run_id: input.runId },
       read_at_utc_ms: input.nowUtcMs,
       complete: true,
-      absence: { code: "RESEARCH_REPORT_NOT_READY", detail: "report materialization is retrying upstream; no report exists yet" },
+      absence: { code: absence.reason_code, detail: `no stored report of a ${absence.run_state} run${action}`.slice(0, 500) },
     }),
-    data: { body: {}, next: null },
+    data: { body, next: null },
   };
 }
 
@@ -131,21 +141,24 @@ export class ResearchReportReader implements AiNativeReportReader {
   readonly kind = "REAL" as const;
 
   constructor(
-    @Inject(ResearchReportService) private readonly reports: Pick<ResearchReportService, "read">,
+    @Inject(ResearchReportService) private readonly reports: Pick<ResearchReportService, "readStored">,
     @Inject(WorkspacesRepository) private readonly workspaces: Pick<WorkspacesRepository, "isMember">,
   ) {}
 
   async read(input: ReportReadInput): Promise<ReadResult<ReaderPage>> {
     await assertReaderMember(this.workspaces, input);
-    let raw: unknown;
+    let stored: Awaited<ReturnType<ResearchReportService["readStored"]>>;
     try {
-      raw = await this.reports.read({ workspaceId: input.workspaceId, actorUserId: input.actorUserId }, input.runId);
+      // A3 U-R2 (BR-21): the side-effect-free read; a missing report is typed data, never built here.
+      stored = await this.reports.readStored({ workspaceId: input.workspaceId, actorUserId: input.actorUserId }, input.runId);
     } catch (error) {
-      // Only the upstream's own pending answer becomes data; every other failure keeps its typed mapping (DX-65).
-      if (error instanceof ResearchReportError && error.code === "RESEARCH_REPORT_NOT_READY") return pendingReport(input, this.kind);
       throw classifyResearchReadError(error) ?? error;
     }
-    const body = validated(ResearchReportReadResponseSchema, raw);
+    if (stored.state === "NOT_STORED") {
+      if (stored.run_id !== input.runId) throw new AiNativeReadError("UNAVAILABLE");
+      return storedReportAbsencePage(stored, input, this.kind);
+    }
+    const body = validated(ResearchReportReadResponseSchema, stored.report);
     if (body.run_id !== input.runId) throw new AiNativeReadError("UNAVAILABLE");
     return reportPage(body, input, this.kind);
   }

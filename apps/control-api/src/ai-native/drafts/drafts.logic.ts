@@ -131,18 +131,35 @@ export const DEFAULT_PLOT_BINDING: AiNativePlotBinding = Object.freeze({
   }],
 }) as AiNativePlotBinding;
 
-/** DX-117: only the entrypoint target layer is supported; a helper layer is refused typed (BR-51), never dropped. */
+/**
+ * DX-117: the entrypoint target layer, and (A3 U-R6, BR-51) a HELPER layer
+ * that names a declared helper (`fn` or `Class.method`), output `return`,
+ * unit `source` and its exact `helper_args`; the preview worker proves the
+ * entrypoint makes that call before it plots anything (a mismatch fails the
+ * preview typed). Any other shape is refused typed, never dropped:
+ * `BINDING_HELPER_NOT_SUPPORTED` for another output of the entrypoint or a
+ * helper layer without arguments.
+ */
 export function normalizeBinding(input: AiNativePlotBindingInput): AiNativePlotBinding {
+  const layers: AiNativePlotBinding["layers"] = [];
   for (const layer of input.layers) {
-    if (layer.kind !== "TARGET_PREVIEW" || layer.call_site !== "entrypoint" || layer.output_field !== "signal_notional") {
-      throw new AiNativeError("BINDING_HELPER_NOT_SUPPORTED",
-        "Only the entrypoint's signal_notional can be plotted; helper plots need a reviewed helper binding (BR-51).", 422);
+    const { helper_args: args, ...rest } = layer;
+    if (layer.kind === "TARGET_PREVIEW" && layer.call_site === "entrypoint" && layer.output_field === "signal_notional" && layer.unit === "notional" && args === undefined) {
+      layers.push({ ...rest, kind: "TARGET_PREVIEW", call_site: "entrypoint", output_field: "signal_notional", unit: "notional" });
+      continue;
     }
+    if (layer.kind === "HELPER" && layer.layer_id.length <= 25 && layer.call_site !== "entrypoint" && /^[A-Za-z_][A-Za-z0-9_]{0,63}(\.[A-Za-z_][A-Za-z0-9_]{0,63})?$/.test(layer.call_site)
+      && layer.output_field === "return" && layer.unit === "source" && args !== undefined) {
+      layers.push({ ...rest, kind: "HELPER", call_site: layer.call_site, output_field: "return", unit: "source", helper_args: args });
+      continue;
+    }
+    throw new AiNativeError("BINDING_HELPER_NOT_SUPPORTED",
+      "A layer is the entrypoint's signal_notional, or a HELPER layer (layer_id of at most 25 characters) naming a declared helper with output return, unit source and its exact helper_args (BR-51).", 422);
   }
-  return {
-    schema_version: "ai_native.plot_binding.v1",
-    layers: input.layers.map((layer) => ({ ...layer, kind: "TARGET_PREVIEW", call_site: "entrypoint", output_field: "signal_notional" })),
-  };
+  if (!layers.some((layer) => layer.kind === "TARGET_PREVIEW")) {
+    throw new AiNativeError("BINDING_HELPER_NOT_SUPPORTED", "A binding keeps the entrypoint's signal_notional layer; helper layers come next to it.", 422);
+  }
+  return { schema_version: "ai_native.plot_binding.v1", layers };
 }
 
 /** DX-117: every field except `presentation`, so a colour, label or pane-label change never changes it. */

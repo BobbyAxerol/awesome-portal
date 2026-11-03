@@ -9,6 +9,7 @@
  * same neutral 404 (F-04).
  */
 
+import type { AiNativeAuthorityBinding } from "./authority/session-authority"; // A3-E
 import { markSteerNotesOf, pendingSteerGuidance } from "./steer-notes"; // S12-P2A (QF-SH-07)
 import { AiNativeError } from "./ai-native.error";
 import { sha256Digest } from "./context/canonical";
@@ -140,6 +141,8 @@ export interface OpenAgentTurnInput {
   now: number;
   /* S7-B2 (DX-214…DX-218): a context v1 plan the caller prepared in this transaction; absent = the ANX-01 compile below, byte for byte. */
   precompiled?: { compiled: CompiledContext; extra: Record<string, unknown> };
+  /** A3-E (A3 §10.1): the Portal session binding of the person's request; written on the attempt only when present. */
+  authorityBinding?: AiNativeAuthorityBinding | null;
 }
 
 export interface OpenedAgentTurn {
@@ -214,6 +217,7 @@ export async function openAgentTurn(tx: AiNativeTx, input: OpenAgentTurnInput): 
     context_plan: { plan: compiled.plan, token_estimates: compiled.token_estimates, retained_turn_ids: compiled.retained_turn_ids, fixture: input.fixture,
       /* S7-B2 */ ...(input.precompiled?.extra ?? {}),
       /* S12-P2A (QF-SH-07) */ ...(steerNotes.length > 0 ? { steer_notes: steerNotes } : {}) },
+    ...(input.authorityBinding ? { authority_binding: input.authorityBinding } : {}), // A3-E (migration 195)
   };
   await tx.insertTask(task);
   await tx.insertTurn(userTurn);

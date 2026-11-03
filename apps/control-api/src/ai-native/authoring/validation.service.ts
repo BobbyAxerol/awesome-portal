@@ -323,15 +323,16 @@ export class AiNativeValidationService implements AiNativeDraftValidationLookup 
       const head = await tx.drafts.headRevision(draftId);
       if (!head) throw authoringNotReadable();
       const registration = await tx.registrationByDigest(actor.workspaceId, head.source_digest);
-      return { draft, head, registered: registration && registration.draft_id === draftId ? registration.alpha_version_id : null };
+      return { draft, head, registered: registration && registration.draft_id === draftId ? registration.alpha_version_id : null,
+        elsewhere: registration && registration.draft_id !== draftId ? { alpha_version_id: registration.alpha_version_id, draft_id: registration.draft_id } : null };
     });
     const validation = await this.headFacts(actor, { draft_id: draftId, source_digest: facts.head.source_digest });
     const rows = authoringAffordances({
       contextRevision: 0, previewEnabled: false, authoringEnabled: true, mode: null, marketPinned: false, chartCurrentPreviewId: null,
       draft: { draft_id: draftId, head_revision_id: facts.head.revision_id, head_digest: facts.head.source_digest, owned: facts.draft.owner_user_id === actor.actorUserId,
-        registered_alpha_version_id: facts.registered },
+        registered_alpha_version_id: facts.registered, registered_elsewhere: facts.elsewhere },
       validation: { axis: validation.axis, validation_id: validation.record?.validation_id ?? null, gate_receipt_id: validation.record?.gate_receipt_id ?? null,
-        statement: validation.record?.statement ?? null },
+        statement: validation.record?.statement ?? null, draft_id: validation.record?.draft_id ?? null },
     });
     const check = rows.find((row) => row.action_id === "authoring.validate")!;
     const register = rows.find((row) => row.action_id === "alpha.register_draft")!;
@@ -343,6 +344,18 @@ export class AiNativeValidationService implements AiNativeDraftValidationLookup 
     if (!this.enabled()) return "NOT_CHECKED";
     const facts = await this.headFacts(scope, head);
     return facts.axis;
+  }
+
+  /** A3 §9.3 (Resume summary): `axis` for a list page's draft heads, two reads in all; the rule of `headFacts`. */
+  async axes(scope: DraftsLookupScope, heads: readonly { draft_id: string; source_digest: string }[]): Promise<ReadonlyMap<string, AiNativeDraftValidationAxis>> {
+    if (!this.enabled() || heads.length === 0) return new Map(heads.map((head) => [head.draft_id, "NOT_CHECKED" as const]));
+    const { onBytes, ofDrafts } = await this.store.withActor(scope, "read", async (tx) => ({
+      onBytes: await tx.newestValidationsByDigests(scope.workspaceId, [...new Set(heads.map((head) => head.source_digest))]),
+      ofDrafts: await tx.latestValidationsOfDrafts(heads.map((head) => head.draft_id)),
+    }));
+    const now = this.clock.now();
+    return new Map(heads.map((head) => [head.draft_id, validationAxisOf(onBytes.find((row) => row.source_digest === head.source_digest) ?? null,
+      ofDrafts.find((row) => row.draft_id === head.draft_id) ?? null, now)]));
   }
 
   /** The axis plus the record it came from (the affordances name its gate receipt). */

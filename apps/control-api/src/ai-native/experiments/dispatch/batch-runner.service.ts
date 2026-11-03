@@ -49,6 +49,7 @@
  * approval or a budget, or call upstream outside route 12.
  */
 
+import { authorityRefusal } from "../../authority/session-authority"; // A3-E
 import { Inject, Injectable, Logger, Optional, type OnApplicationBootstrap, type OnModuleDestroy } from "@nestjs/common";
 
 import type { ControlApiConfig } from "../../../config";
@@ -79,6 +80,9 @@ import { AI_NATIVE_BATCH_RUNNER_STORE, type AiNativeBatchRunnerStore, type Runne
 export type BatchRunnerConfig = Partial<Pick<ControlApiConfig, "FEATURE_AI_NATIVE" | "FEATURE_AI_NATIVE_EXPERIMENTS" | "FEATURE_AI_NATIVE_DISPATCH"
   | "FEATURE_AI_NATIVE_BATCH" | "AI_NATIVE_BATCH_RUN_BUDGET" | "AI_NATIVE_DISPATCH_TIMEOUT_MS" | "AI_NATIVE_PACING_READ_TIMEOUT_MS">>;
 
+/** A3-E (A3 §11.5, F12): the most a planned stop waits for the step in flight. */
+export const RUNNER_DRAIN_MS = 6_000;
+
 /** A lease covers one step: the pacing read, the bounded synchronous dispatch and a margin. */
 const LEASE_MARGIN_MS = 30_000;
 
@@ -98,6 +102,8 @@ export class AiNativeBatchRunnerService implements OnApplicationBootstrap, OnMod
   private timer: NodeJS.Timeout | null = null;
   private running: Promise<number> | null = null;
   private again = false;
+  /** A3-E (A3 §11.5, F12): set by a planned shutdown; no new step starts after it (a step in flight finishes under its lease). */
+  private closing = false;
 
   constructor(
     @Inject(AI_NATIVE_EXPERIMENTS_STORE) private readonly experiments: AiNativeExperimentsStore,
@@ -133,9 +139,17 @@ export class AiNativeBatchRunnerService implements OnApplicationBootstrap, OnMod
   }
 
   async onModuleDestroy(): Promise<void> {
+    this.closing = true; // A3-E (F12)
     if (this.timer) clearInterval(this.timer);
     const started = this.timer !== null;
     this.timer = null;
+    // A3-E (F12): a planned stop lets the step in flight settle its lease, at most RUNNER_DRAIN_MS (inside Docker's 10 s); a step still
+    // open keeps its lease and the next process takes it over after expiry with a higher token (the S12-P2A restart path).
+    if (this.running) {
+      let timer: NodeJS.Timeout | undefined;
+      await Promise.race([this.running.catch(() => 0), new Promise((resolve) => { timer = setTimeout(resolve, RUNNER_DRAIN_MS); })]);
+      if (timer) clearTimeout(timer);
+    }
     if (started) await this.store.retire(this.runnerId, this.clock.now()).catch(() => undefined);
   }
 
@@ -167,11 +181,12 @@ export class AiNativeBatchRunnerService implements OnApplicationBootstrap, OnMod
   }
 
   private async once(): Promise<number> {
-    if (!this.deployment().deployed || this.runtime?.off()) return 0;
+    if (!this.deployment().deployed || this.runtime?.off() || this.closing) return 0;
     await this.store.heartbeat(this.runnerId, this.clock.now());
     const candidates = await this.store.candidates(this.clock.now(), RUNNER_PASS_LIMIT);
     let stepped = 0;
     for (const candidate of candidates) {
+      if (this.closing) break; // A3-E (F12): a planned drain starts no further step
       const claimedAt = this.clock.now();
       const token = await this.store.claim({ candidate, runnerId: this.runnerId, nowUtcMs: claimedAt, leaseMs: this.leaseMs() });
       if (token === null) continue;
@@ -213,6 +228,13 @@ export class AiNativeBatchRunnerService implements OnApplicationBootstrap, OnMod
     const user = await (this.actors as AiNativeRunnerActorResolver).resolve(candidate.actor_user_id);
     const refusal = runnerActorRefusal(user, this.dispatcher.admission.runtime);
     if (refusal || !user) return { outcome: "ACTOR_INELIGIBLE", reasonCode: refusal ?? "ACTOR_NOT_FOUND", nodeId };
+    // A3-E (A3 §10.2): a START from a Portal session is a DURABLE_GRANT: DISPATCH only, its approval's expiry and the account generation
+    // at consent (a revoke-all or a password change ends it). Logout does not; the session is never read here. Membership: the unit above.
+    if (candidate.authority_binding) {
+      const grant = authorityRefusal(candidate.authority_binding, { user }, "DISPATCH", this.clock.now(),
+        { actorUserId: candidate.actor_user_id, workspaceId: candidate.workspace_id });
+      if (grant) return { outcome: "ACTOR_INELIGIBLE", reasonCode: grant, nodeId };
+    }
 
     const fence = async (tx: AiNativeExperimentsTx, nowUtcMs: number) => {
       if (!tx.runnerLeaseHolds || !(await tx.runnerLeaseHolds(candidate.experiment_id, this.runnerId, token, nowUtcMs))) throw new RunnerLeaseLost();

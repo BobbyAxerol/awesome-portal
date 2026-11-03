@@ -29,7 +29,7 @@
  *
  * What this service never does: report a metric, a link or a QuantBT result
  * (every read says "Preview — not a QuantBT result", HF-V1-21), show a
- * warmup bar as 0, preview DATASET bars (BR-39), let the public analysis API
+ * warmup bar as 0, read DATASET bars other than as the requesting actor (A3 U-R5), let the public analysis API
  * see the internal rows, count a preview in the analysis allowance, or
  * write a draft, revision or proposal.
  */
@@ -215,10 +215,7 @@ export class AiNativePreviewService {
       if (!session || session.owner_user_id !== actor.actorUserId || session.workspace_id !== actor.workspaceId) throw previewNotReadable();
       const binding = await tx.analysis.getBinding(request.binding_ref);
       if (!binding || binding.workspace_id !== actor.workspaceId) {
-        throw new AiNativeError("PREVIEW_BINDING_REQUIRED", "Pin a VENUE or FIXTURE market context of this workspace; nothing was queued.", 422);
-      }
-      if (binding.body.source_kind === "DATASET") {
-        throw new AiNativeError("PREVIEW_BINDING_REQUIRED", "Dataset bars are not readable for previews yet; pin a VENUE or FIXTURE market context (BR-39).", 422);
+        throw new AiNativeError("PREVIEW_BINDING_REQUIRED", "Pin a market context of this workspace; nothing was queued.", 422);
       }
       return { replay: null, target, baseline, sessionId, binding: binding.body } as const;
     }, () => previewNotReadable());
@@ -240,8 +237,8 @@ export class AiNativePreviewService {
     for (const item of [request.window, request.second_window]) {
       if (item) await this.cutoff?.assertCausalCutoff(actor, read.sessionId, origin.taskKind ?? null, read.binding, item.cursor_from, item.max_bars, null);
     }
-    const window = await readPreviewWindow(this.market, read.binding, request.window);
-    const second = request.second_window ? await readPreviewWindow(this.market, read.binding, request.second_window) : null;
+    const window = await readPreviewWindow(this.market, read.binding, request.window, actor);
+    const second = request.second_window ? await readPreviewWindow(this.market, read.binding, request.second_window, actor) : null;
     if (request.perturbation && request.perturbation.cutoff_index >= window.evaluation_count) {
       throw invalid(`The perturbation cutoff ${request.perturbation.cutoff_index} is past the ${window.evaluation_count} evaluated bars the window holds.`);
     }
@@ -599,6 +596,10 @@ export class AiNativePreviewService {
       const artifact = byKey.get(PREVIEW_SERIES_ARTIFACTS[role]);
       series.push(this.seriesOf(role, artifact, terminal === null || failed, cursor));
     }
+    // A3 U-R6 (BR-51): the helper layers the worker computed for this attempt (`helper_<layer_id>`), in key order; a failed attempt has none.
+    for (const artifact of [...byKey.values()].filter((item) => /^helper_[a-z][a-z0-9_]{0,24}$/.test(item.artifact_key)).sort((a, b) => a.artifact_key.localeCompare(b.artifact_key))) {
+      series.push({ ...this.seriesOf("HELPER", artifact, terminal === null || failed, cursor), layer_id: artifact.artifact_key.slice("helper_".length) });
+    }
     const failure = detail.failure && typeof detail.failure === "object"
       ? { code: String((detail.failure as { code?: unknown }).code ?? terminal?.reason_code ?? "PREVIEW_FAILED"), message: String((detail.failure as { detail?: unknown }).detail ?? "The preview did not complete.").slice(0, 500) }
       : null;
@@ -638,7 +639,7 @@ export class AiNativePreviewService {
     return AiNativePreviewSchema.parse({ ...body, etag });
   }
 
-  private seriesOf(role: keyof typeof PREVIEW_SERIES_ARTIFACTS, artifact: ArtifactManifestRow | undefined, notComputed: boolean,
+  private seriesOf(role: keyof typeof PREVIEW_SERIES_ARTIFACTS | "HELPER", artifact: ArtifactManifestRow | undefined, notComputed: boolean,
     cursor: { r: string; o: number } | null): AiNativePreviewSeries {
     const empty = (state: "NOT_PERSISTED" | "NOT_COMPUTED") => ({ role, state, points_page: { points: [], offset: 0, rows_count: null, next_cursor: null, coverage: "PARTIAL" as const } });
     if (notComputed || !artifact) return empty(notComputed ? "NOT_COMPUTED" : "NOT_PERSISTED");

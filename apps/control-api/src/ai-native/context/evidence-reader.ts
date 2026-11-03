@@ -40,6 +40,8 @@ import { WorkspacesRepository } from "../../repos/workspaces";
 import type { AiNativeEvidenceSourceKind } from "../session.contract";
 // S11-E1 (C1 leftover): the cache facts a tool read carries (`evidence-cache-reader.ts`).
 import type { EvidenceCacheFacts } from "./evidence-cache-reader";
+// A3-C item 2 (C4): the layered consumer read of the Hub (additive fields quarantined, critical fields fail closed).
+import { readProducerPayload, type ProducerCompatResult, type ProducerRefusalCode } from "./producer-compat";
 
 export const AI_NATIVE_EVIDENCE_READER = Symbol("AI_NATIVE_EVIDENCE_READER");
 
@@ -63,9 +65,9 @@ export interface AiNativeEvidenceReader {
   read(input: AiNativeEvidenceReadInput): Promise<AiNativeEvidenceRead>;
 }
 
-/** A typed evidence read failure: NOT_READABLE (404 and 403 alike) or UNAVAILABLE. */
+/** A typed evidence read failure: NOT_READABLE (404 and 403 alike) or UNAVAILABLE (A3-C: with the producer refusal when the payload was refused). */
 export class AiNativeEvidenceReadError extends Error {
-  constructor(readonly reason: "NOT_READABLE" | "UNAVAILABLE") {
+  constructor(readonly reason: "NOT_READABLE" | "UNAVAILABLE", readonly compat: { code: ProducerRefusalCode; path: string } | null = null) {
     super(reason === "NOT_READABLE" ? "evidence not readable" : "evidence unavailable");
     this.name = "AiNativeEvidenceReadError";
   }
@@ -78,6 +80,42 @@ export function classifyUpstreamEvidenceError(error: unknown): AiNativeEvidenceR
     return new AiNativeEvidenceReadError("NOT_READABLE");
   }
   return new AiNativeEvidenceReadError("UNAVAILABLE");
+}
+
+const HUB_SHAPE = ResearchEvidenceHubResponseSchema.shape;
+/** A3-C item 2 (C4): the Hub's envelope and critical fields; any other key is a known field, an optional component or drift. */
+export const HUB_CRITICAL_FIELDS = Object.freeze({
+  schema_version: HUB_SHAPE.schema_version,
+  read_authority: HUB_SHAPE.read_authority,
+  metric_registry_version: HUB_SHAPE.metric_registry_version,
+  run_id: HUB_SHAPE.run_id,
+  revision: HUB_SHAPE.revision,
+  etag: HUB_SHAPE.etag,
+  availability: HUB_SHAPE.availability,
+  readiness: HUB_SHAPE.readiness,
+  as_of_utc_ms: HUB_SHAPE.as_of_utc_ms,
+});
+
+/**
+ * A3-C item 2 (A3 §8.3, C4): the consumer read of one Hub body for the run asked for. Unknown keys go to the quarantine and
+ * the drift count, an optional component that does not validate is removed (its typed absence), and a breaking version,
+ * a provenance mismatch, an unknown critical state or an invalid required field refuses the whole body.
+ */
+export function hubOfProducer(raw: unknown, runId: string): ProducerCompatResult<ResearchEvidenceHubResponse> {
+  return readProducerPayload(ResearchEvidenceHubResponseSchema, raw, {
+    operationId: "researchEvidenceHubGetV1",
+    critical: HUB_CRITICAL_FIELDS,
+    versionKeys: ["schema_version", "read_authority", "metric_registry_version"],
+    expectedRunId: runId,
+    quarantineOptional: true,
+  });
+}
+
+/** The Hub of `hubOfProducer`, or the typed UNAVAILABLE carrying the refusal. */
+export function hubOrRefusal(raw: unknown, runId: string): ResearchEvidenceHubResponse {
+  const read = hubOfProducer(raw, runId);
+  if (!read.ok) throw new AiNativeEvidenceReadError("UNAVAILABLE", { code: read.code, path: read.path });
+  return read.data;
 }
 
 @Injectable()
@@ -98,8 +136,8 @@ export class ResearchEvidenceReader implements AiNativeEvidenceReader {
     } catch (error) {
       throw classifyUpstreamEvidenceError(error) ?? error;
     }
-    if (hub.run_id !== input.runId) throw new AiNativeEvidenceReadError("UNAVAILABLE");
-    return { source_kind: "REAL", hub };
+    // A3-C item 2: the consumer's own layered read of the producer body (provenance included).
+    return { source_kind: "REAL", hub: hubOrRefusal(hub, input.runId) };
   }
 }
 
@@ -121,10 +159,6 @@ export class FixtureEvidenceReader implements AiNativeEvidenceReader {
     } catch {
       throw new AiNativeEvidenceReadError("UNAVAILABLE");
     }
-    const parsed = ResearchEvidenceHubResponseSchema.safeParse(
-      raw !== null && typeof raw === "object" ? { ...(raw as Record<string, unknown>), run_id: input.runId } : raw,
-    );
-    if (!parsed.success) throw new AiNativeEvidenceReadError("UNAVAILABLE");
-    return { source_kind: "FIXTURE", hub: parsed.data };
+    return { source_kind: "FIXTURE", hub: hubOrRefusal(raw !== null && typeof raw === "object" ? { ...(raw as Record<string, unknown>), run_id: input.runId } : raw, input.runId) };
   }
 }

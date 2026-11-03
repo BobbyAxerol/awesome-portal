@@ -160,7 +160,7 @@ export const SKILL_PACK_SOURCES: readonly SkillPackSource[] = Object.freeze([
   },
   {
     name: "readout_reviewer",
-    version: "1.1.0", // S12-P2B (QE-T052): names research.diagnose for REVIEW, where the gateway offers it; 1.0.0 stays registered, retired (READOUT_REVIEWER_V100_RETIRED)
+    version: "1.2.0", // A3-H: the intent list gained PRIOR_ATTEMPTS (A3 §8.6); 1.1.0 and 1.0.0 stay registered, retired (READOUT_REVIEWER_V110_RETIRED, _V100_)
     applies_to: { task_kinds: ["REVIEW"], route: null, condition: "ALWAYS" },
     source_basis: ["G:1189", "G:1777-1791", /* S12-P2B */ "gateway/diagnose.args.ts", "context/diagnose.ts"],
     required_tools: ["readouts.read", "profiles.read", "research.read_evidence", "reviews.submit", /* S12-P2B */ "research.diagnose"],
@@ -176,7 +176,8 @@ export const SKILL_PACK_SOURCES: readonly SkillPackSource[] = Object.freeze([
       `Use research.diagnose when the review asks why a stored hypothesis or a run held up or not. Its arguments: ${DIAGNOSE_ARGUMENT_GUIDANCE}.`,
       "It records nothing and runs nothing: cite its coverage and the items it excluded, and read the sources it names before a proposal relies on a verdict.",
     ],
-    changelog: [...FIRST, { version: "1.1.0", note: "S12-P2B (QE-T052): names research.diagnose with argument guidance generated from its schema." }],
+    changelog: [...FIRST, { version: "1.1.0", note: "S12-P2B (QE-T052): names research.diagnose with argument guidance generated from its schema." },
+      { version: "1.2.0", note: "A3-H (A3 §8.6): the generated guidance names the sixth intent, PRIOR_ATTEMPTS." }],
   },
   {
     name: "recovery_assistant",
@@ -389,7 +390,9 @@ if (P17_DESCRIPTOR.profile_id !== IMPORTED_ALPHA_PROFILE_ID || P17_DESCRIPTOR.ex
 export const IMPORTED_RUNTIME_PACK_SOURCE_V110: SkillPackSource = Object.freeze<SkillPackSource>({
   name: "imported_signal_notional_v1",
   version: "1.1.0",
-  applies_to: { task_kinds: ["AUTHORING"], route: "IMPORTED_SIGNAL_NOTIONAL_V1", condition: "ALWAYS" },
+  // A3-C (F10a/F10b): retired by 1.2.0 (the measured unit, timing and refusal); kept registered and never selected, so a plan recorded
+  // with 1.1.0 still resolves by ref + digest (the S11-K4 precedent). Content and digest unchanged.
+  applies_to: { task_kinds: [], route: "IMPORTED_SIGNAL_NOTIONAL_V1", condition: "NOT_AUTO_SELECTED" },
   source_basis: ["H:930-945", "HF-V11-13", "research/imported-alpha.profile.ts", "research/execution-recipes.ts (p17 budgets)",
     "portal_api/workers/research_child.py (restricted loader, per-bar context, output check)", "A2 §13.3"],
   required_tools: ["draft.read", "draft.propose_change", "authoring.read_validation", "preview.request"],
@@ -416,6 +419,65 @@ export const IMPORTED_RUNTIME_PACK_SOURCE_V110: SkillPackSource = Object.freeze<
   ],
   changelog: [...FIRST,
     { version: "1.1.0", note: "S12-P2B: grammar, context, output, timing and limits from the p17 contract and execution profile (A2 §13.3)." }],
+});
+
+/**
+ * A3-H: `skill:readout_reviewer:1.1.0` exactly as S12-P2B published it (its guidance listed five intents; the published digest is
+ * pinned by ai-native-s12-p2b-packs.spec.ts), kept registered and never selected, so a plan recorded before 1.2.0 still resolves.
+ */
+const DIAGNOSE_ARGUMENT_GUIDANCE_V110 = [
+  "alpha_id (the pinned alpha, required)",
+  "intent (required, one of VERSION_IMPROVEMENT_WHY, COST_VS_SIGNAL, NO_FILL_CAUSE, PARAMETER_SENSITIVITY, DISCRIMINATING_NEXT_TEST)",
+  `run_ids (the scoped runs, at most ${RESEARCH_DIAGNOSE_MAX_RUNS})`,
+  "baseline_run_id (the baseline run of a comparison)",
+  "experiment_id (the pinned experiment)",
+  "hypothesis_id (one stored hypothesis to check)",
+].join("; ");
+export const READOUT_REVIEWER_V110_RETIRED: SkillPackSource = Object.freeze<SkillPackSource>({
+  name: "readout_reviewer",
+  version: "1.1.0",
+  applies_to: { task_kinds: [], route: null, condition: "NOT_AUTO_SELECTED" },
+  source_basis: ["G:1189", "G:1777-1791", "gateway/diagnose.args.ts", "context/diagnose.ts"],
+  required_tools: ["readouts.read", "profiles.read", "research.read_evidence", "reviews.submit", "research.diagnose"],
+  output_expectations: ["observation, assessment and decision proposals that answer the original question with refs", "what to keep, the limits and the next test",
+    "for a why question, the research.diagnose verdict of each hypothesis with its coverage and exclusions, before a proposal relies on it"],
+  forbidden_claims: ["a decision upgrades a claim", "a finding value that the Hub did not return at the cited revision", "a research.diagnose verdict is a recorded decision"],
+  body: [
+    "Skill: readout reviewer.",
+    "Answer the original question of the experiment from canonical outcomes and current refs, then propose the next step.",
+    "Findings are proposals with refs; the user records, accepts or retracts them.",
+    `Use research.diagnose when the review asks why a stored hypothesis or a run held up or not. Its arguments: ${DIAGNOSE_ARGUMENT_GUIDANCE_V110}.`,
+    "It records nothing and runs nothing: cite its coverage and the items it excluded, and read the sources it names before a proposal relies on a verdict.",
+  ],
+  changelog: [...FIRST, { version: "1.1.0", note: "S12-P2B (QE-T052): names research.diagnose with argument guidance generated from its schema." }],
+});
+
+/**
+ * A3-C item 4 (A3 §7.4, F10a / F10b): 1.1.0 plus the unit, timing, sizing and refusal of the route, measured on the cell's installed
+ * QuantBT 1.1.1 with known inputs through the constructor `_run_p17_imported_signal_notional` uses
+ * (`QuantBTEndpoint.signal_notional(initial_capital=20_000, leverage=3, alloc_per_trade=2_000, fee_rate=0.0005, use_funding=False)`):
+ * weight 1 holds 2 000 USD (19.4175 units at close 103), filled at the close of the change bar; weights 30 and up are refused
+ * `REJECT_INSUFFICIENT_MARGIN` on every bar with flat equity; the shipped 1.0.0 template (fixed 1 000) is refused on all 504 exposed
+ * bars, the weight template on none (receipt `a3/C_logs/item4_f10_probes.log`). Engine source read: `quantbt/sizing/modes.py`
+ * `scale_signal_notional`, `quantbt/core/vectorized.py` `REJECT_INSUFFICIENT_MARGIN`. No engine or adapter semantics change.
+ */
+export const IMPORTED_RUNTIME_PACK_SOURCE_V120: SkillPackSource = Object.freeze<SkillPackSource>({
+  ...IMPORTED_RUNTIME_PACK_SOURCE_V110,
+  version: "1.2.0",
+  applies_to: { task_kinds: ["AUTHORING"], route: "IMPORTED_SIGNAL_NOTIONAL_V1", condition: "ALWAYS" },
+  source_basis: [...IMPORTED_RUNTIME_PACK_SOURCE_V110.source_basis, "A3-C F10 known-input probes on the installed QuantBT 1.1.1 (sizing/modes.py, core/vectorized.py)"],
+  forbidden_claims: [...IMPORTED_RUNTIME_PACK_SOURCE_V110.forbidden_claims, "a run with flat equity had no signal, when its orders may have been refused for margin"],
+  body: [
+    ...IMPORTED_RUNTIME_PACK_SOURCE_V110.body.slice(0, -2),
+    "Timing: the entrypoint is called once per bar after that bar closed; a change of signal_notional is filled at that bar's close and held until the next change.",
+    "Unit: signal_notional is a weight, not a currency amount: the engine holds weight × alloc_per_trade (2 000 USD) of notional, sized once per change"
+      + " at that bar's close, on a 20 000 USD account at leverage 3, fee 5 bp per side, no funding. A weight of 1 is 2 000 USD; -1 is the same short.",
+    "Refusal: an order of 60 000 USD of notional or more (initial capital × leverage; a weight of 30 or more) is refused for margin, on every bar it is asked;"
+      + " a run whose orders are all refused completes with flat equity. That is a sizing refusal, not an absence of signal: say so, and size the weight down.",
+    IMPORTED_RUNTIME_PACK_SOURCE_V110.body[IMPORTED_RUNTIME_PACK_SOURCE_V110.body.length - 1]!,
+  ],
+  changelog: [...IMPORTED_RUNTIME_PACK_SOURCE_V110.changelog,
+    { version: "1.2.0", note: "A3-C (F10a/F10b): the measured unit (weight × alloc_per_trade), fill timing and margin refusal of the route." }],
 });
 
 /**

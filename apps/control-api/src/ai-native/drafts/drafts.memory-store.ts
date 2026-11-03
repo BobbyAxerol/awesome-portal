@@ -133,6 +133,9 @@ export class AiNativeDraftsMemoryStore implements AiNativeDraftsStore {
           .slice(0, limit)),
       latestDraftOfSession: async (workspaceId, sessionId) =>
         clone(newestFirst(s().drafts.filter((row) => row.workspace_id === workspaceId && row.session_id === sessionId), (row) => row.draft_id)[0] ?? null),
+      getDrafts: async (draftIds) => clone(s().drafts.filter((row) => draftIds.includes(row.draft_id))), // A3 §9.3
+      latestDraftsOfSessions: async (workspaceId, sessionIds) => // A3 §9.3
+        clone(sessionIds.flatMap((sessionId) => newestFirst(s().drafts.filter((row) => row.workspace_id === workspaceId && row.session_id === sessionId), (row) => row.draft_id).slice(0, 1))),
 
       insertRevision: async (row) => {
         const own = s().revisions.filter((item) => item.draft_id === row.draft_id);

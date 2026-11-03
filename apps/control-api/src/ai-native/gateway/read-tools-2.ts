@@ -58,6 +58,7 @@ import { REPLAY_VIEWS_S10, replayGroupOf, replayLaneOf } from "../context/reader
 import { notEnabledRead, readViewsEnabled } from "./read-gate";
 import { AI_NATIVE_SEARCH_READER, type AiNativeSearchReader } from "../context/readers/search";
 import { AI_NATIVE_SERIES_READER, type AiNativeSeriesReader } from "../context/readers/series";
+import { producerRefusedMessage } from "../context/producer-compat"; // A3-C item 2 (C4)
 import { READ_LANE_CONFLICT_MESSAGE, READ_NOT_READABLE_MESSAGE, READ_UNAVAILABLE_MESSAGE } from "./read-tools-1";
 import {
   READ_TOOLS_2_DEFAULT_ROW_LIMIT,
@@ -73,7 +74,6 @@ import {
 } from "./read-tools-2.args";
 import type { ToolReaderResolver, ToolRegistryEntry } from "./tool-registry";
 import { ToolFailure, ToolReadFailure, ToolRefusal, type ToolExecutionContext, type ToolExecutionOutput } from "./tools";
-import { REPORT_READ_HAS_SIDE_EFFECT, REPORT_READ_HAS_SIDE_EFFECT_MESSAGE } from "./side-effect-reads"; // S11-K2 (A: 7.3c)
 
 export const READ_CONTINUATION_INVALID_MESSAGE = "This continuation does not belong to this read; start again without it.";
 export const PAIR_NOT_PINNED_MESSAGE = "Pin both runs in Context before comparing them.";
@@ -116,7 +116,7 @@ export async function readThrough<R, T>(
       }
       throw new ToolReadFailure("READ_LANE_CONFLICT", READ_LANE_CONFLICT_MESSAGE, receipt);
     }
-    throw new ToolFailure("READ_UNAVAILABLE", READ_UNAVAILABLE_MESSAGE);
+    throw new ToolFailure("READ_UNAVAILABLE", producerRefusedMessage(typed.absence) ?? READ_UNAVAILABLE_MESSAGE);
   }
 }
 
@@ -601,16 +601,14 @@ async function readLineage(raw: Record<string, unknown>, context: ToolExecutionC
 async function readReport(raw: Record<string, unknown>, context: ToolExecutionContext, readers: ToolReaderResolver): Promise<ToolExecutionOutput> {
   const args = raw as ReadReportArguments;
   const tool = "research.read_report";
-  // S11-K2 (A: 7.3c, BR-21): a REAL report read may repair a missing report upstream (a write); refused without calling the reader.
-  const bound = readers.get<{ kind?: unknown }>(AI_NATIVE_REPORT_READER);
-  if (bound && bound.kind !== "FIXTURE") throw new ToolRefusal(REPORT_READ_HAS_SIDE_EFFECT, REPORT_READ_HAS_SIDE_EFFECT_MESSAGE);
+  // A3 U-R2 (BR-21 closed): the REAL reader reads the stored report only (`readStored`); a missing one is a typed absence page.
   const state = continuationOf(args.continuation, { tool, ref: args.run_id, view: "REPORT" });
   const read = await readThrough<AiNativeReportReader, ReaderPage>(readers, AI_NATIVE_REPORT_READER, context,
     { operation_id: "researchReportDetailGetV1", group: "reports_artifacts_metadata", source_kind: "REAL", ref: { run_id: args.run_id } },
     (reader) => reader.read({ ...readerInput(context), runId: args.run_id }));
   return writeBoundedRead({
     tool, ref: args.run_id, view: "REPORT", state, read,
-    headKeys: ["schema_version", "read_authority", "run_id", "display_label", "report_revision", "etag", "sealed_at_utc_ms", "run_state", "availability", "as_of_utc_ms"],
+    headKeys: ["schema_version", "read_authority", "run_id", "display_label", "report_revision", "etag", "sealed_at_utc_ms", "run_state", "availability", "build_action", "repair_failure_code", "as_of_utc_ms"],
     priority: ["frozen_core", "approval_annotation", "linked_final_audit", "exports", "enriched_analysis_availability", "enriched_analysis"],
     rowLimit: READ_TOOLS_2_DEFAULT_ROW_LIMIT,
     what: `report of ${args.run_id}`,

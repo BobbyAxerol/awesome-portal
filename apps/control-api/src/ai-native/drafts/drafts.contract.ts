@@ -97,22 +97,51 @@ const PresentationSchema = z.object({
 }).strict();
 
 /**
+ * A3 U-R6 (BR-51): one argument of a bound helper call, exactly as the source
+ * writes it (the preview worker proves the entrypoint makes this call):
+ * HISTORY = `context["history"][column][start:stop]` (`stop: -1` is
+ * `close[:-1]`); PIN = `context["parameters"][name]` with the source's own
+ * `int(...)` / `float(...)` cast; LITERAL = a decimal number in the source.
+ */
+export const AiNativeHelperArgSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("HISTORY"), column: z.enum(["open", "high", "low", "close", "volume"]),
+    start: z.number().int().min(-100_000).max(100_000).nullable(), stop: z.number().int().min(-100_000).max(100_000).nullable() }).strict(),
+  z.object({ kind: z.literal("PIN"), name: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,63}$/), cast: z.enum(["int", "float"]).nullable() }).strict(),
+  z.object({ kind: z.literal("LITERAL"), value: z.string().regex(/^-?[0-9]+(\.[0-9]+)?([eE][+-]?[0-9]+)?$/).max(64) }).strict(),
+]);
+export type AiNativeHelperArg = z.infer<typeof AiNativeHelperArgSchema>;
+/** A declared helper: a module function or `Class.method` of a helper class (the restricted loader's symbols). */
+const HelperSymbolSchema = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,63}(\.[A-Za-z_][A-Za-z0-9_]{0,63})?$/);
+
+/**
  * DX-117 Plot Binding V1 layer (`ai_native.plot_binding.v1`, outside source
- * v1, `G:1274`): only the entrypoint's `signal_notional` at bar close on the
+ * v1, `G:1274`): the entrypoint's `signal_notional` at bar close on the same
+ * bar, or (A3 U-R6, BR-51) a HELPER layer: the return value of one declared
+ * helper with `helper_args`, in the source's own units, at bar close on the
  * same bar. `binding_digest` covers every field except `presentation`, so a
- * colour or label change never changes it (02-A20).
+ * colour or label change never changes it (02-A20); a change of helper or
+ * arguments does.
  */
 export const AiNativePlotBindingLayerSchema = z.object({
   layer_id: LayerIdSchema,
-  kind: z.literal("TARGET_PREVIEW"),
-  call_site: z.literal("entrypoint"),
-  output_field: z.literal("signal_notional"),
+  kind: z.enum(["TARGET_PREVIEW", "HELPER"]),
+  call_site: z.union([z.literal("entrypoint"), HelperSymbolSchema]),
+  output_field: z.enum(["signal_notional", "return"]),
   pane: z.number().int().min(0).max(7),
-  unit: z.literal("notional"),
+  unit: z.enum(["notional", "source"]),
   timestamp_rule: z.literal("BAR_CLOSE"),
   alignment: z.literal("SAME_BAR"),
+  helper_args: z.array(AiNativeHelperArgSchema).max(8).optional(),
   presentation: PresentationSchema,
-}).strict();
+}).strict().superRefine((layer, context) => {
+  const target = layer.kind === "TARGET_PREVIEW";
+  if (target && (layer.call_site !== "entrypoint" || layer.output_field !== "signal_notional" || layer.unit !== "notional" || layer.helper_args !== undefined)) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["kind"], message: "a TARGET_PREVIEW layer is the entrypoint's signal_notional in notional units, with no helper_args" });
+  }
+  if (!target && (layer.call_site === "entrypoint" || layer.output_field !== "return" || layer.unit !== "source" || layer.helper_args === undefined)) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["kind"], message: "a HELPER layer names a declared helper, output return, unit source and its helper_args" });
+  }
+});
 
 const uniqueLayerIds = (layers: readonly { layer_id: string }[]) => new Set(layers.map((layer) => layer.layer_id)).size === layers.length;
 
@@ -132,7 +161,9 @@ export const AiNativePlotBindingLayerInputSchema = z.object({
   call_site: z.string().regex(/^[A-Za-z_][A-Za-z0-9_.]{0,127}$/),
   output_field: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,63}$/),
   pane: z.number().int().min(0).max(7),
-  unit: z.literal("notional"),
+  unit: z.enum(["notional", "source"]), // A3 U-R6: a helper layer is in the source's own units
+  /* A3 U-R6 (BR-51): the exact arguments of the bound helper call (HELPER layers only). */
+  helper_args: z.array(AiNativeHelperArgSchema).max(8).optional(),
   timestamp_rule: z.literal("BAR_CLOSE"),
   alignment: z.literal("SAME_BAR"),
   presentation: PresentationSchema,
@@ -624,6 +655,44 @@ export const AiNativeDraftColdEntrySchema = z.object({
 /** S11-B1 (BR-60): `GET /drafts/{draftId}/revisions/{revisionId}/contract` takes no query. */
 export const AiNativeDraftRevisionContractGetV1RequestSchema = z.object({}).strict();
 export const AiNativeDraftRevisionContractGetV1ResponseSchema = AiNativeDraftRevisionContractSchema;
+/**
+ * A3 U-R3 (BR-11): `GET /alpha-versions/{alpha_version_id}/source?alpha_id=` —
+ * the registered bytes of one version for the 02 / 03 read-only editor, also
+ * for a version registered outside AI Native. `state` AVAILABLE carries the
+ * exact text and its digest; NOT_PUBLISHED / REFUSED carry the reason and no
+ * text. Registered bytes are never edited: a change is a child draft.
+ */
+export const AiNativeRegisteredSourceGetV1RequestSchema = z.object({ alpha_id: AiNativeDraftAlphaIdSchema }).strict();
+const RegisteredSourceIdsSchema = { alpha_id: AiNativeDraftAlphaIdSchema, alpha_version_id: AiNativeAlphaVersionIdSchema };
+export const AiNativeRegisteredSourceSchema = z.discriminatedUnion("state", [
+  z.object({
+    schema_version: z.literal("ai_native.registered_source.v1"),
+    state: z.literal("AVAILABLE"),
+    ...RegisteredSourceIdsSchema,
+    source_digest: AiNativeDigestSchema,
+    byte_length: z.number().int().min(1).max(AI_NATIVE_DRAFT_LIMITS.sourceBytesMax),
+    line_count: z.number().int().nonnegative(),
+    source_text: z.string().max(AI_NATIVE_DRAFT_LIMITS.sourceBytesMax),
+    entrypoint: z.string().min(1).max(128),
+    lifecycle_state: z.enum(["DRAFT", "ACTIVE", "SUPERSEDED", "ABANDONED"]),
+    registered_at_utc_ms: z.number().int().nonnegative(),
+    origin: z.literal("ALPHA_IMPORT"),
+    retention: z.literal("RETAINED_WITH_VERSION"),
+    etag: z.string().min(1).max(160),
+  }).strict(),
+  z.object({
+    schema_version: z.literal("ai_native.registered_source.v1"),
+    state: z.enum(["NOT_PUBLISHED", "REFUSED"]),
+    ...RegisteredSourceIdsSchema,
+    code_digest: AiNativeDigestSchema,
+    reason_code: z.enum(["SOURCE_NOT_STORED", "SOURCE_RETENTION_GONE", "SOURCE_DIGEST_MISMATCH", "SOURCE_TOO_LARGE", "SOURCE_NOT_UTF8"]),
+    byte_length: z.number().int().nonnegative().optional(),
+    max_bytes: z.number().int().positive().optional(),
+    etag: z.string().min(1).max(160),
+  }).strict(),
+]);
+export type AiNativeRegisteredSource = z.infer<typeof AiNativeRegisteredSourceSchema>;
+export const AiNativeRegisteredSourceGetV1ResponseSchema = AiNativeRegisteredSourceSchema;
 /** S11-B1 (BR-49): `GET /drafts/cold-entry` takes no query. */
 export const AiNativeDraftColdEntryGetV1RequestSchema = z.object({}).strict();
 export const AiNativeDraftColdEntryGetV1ResponseSchema = AiNativeDraftColdEntrySchema;

@@ -148,6 +148,10 @@ export interface AiNativeDraftsTx {
   listDrafts(workspaceId: string, filter: { sessionId?: string; alphaId?: string }, before: DraftsBoundary | null, limit: number): Promise<DraftRow[]>;
   /** The newest draft created in a session of this workspace, or null. */
   latestDraftOfSession(workspaceId: string, sessionId: string): Promise<DraftRow | null>;
+  /** A3 §9.3 (Resume summary): several drafts by id at once (absent ids are left out). */
+  getDrafts(draftIds: readonly string[]): Promise<DraftRow[]>;
+  /** A3 §9.3: the newest draft created in each of these sessions of this workspace (a session with none is left out). */
+  latestDraftsOfSessions(workspaceId: string, sessionIds: readonly string[]): Promise<DraftRow[]>;
 
   insertRevision(row: RevisionRow): Promise<void>;
   getRevision(revisionId: string): Promise<RevisionRow | null>;

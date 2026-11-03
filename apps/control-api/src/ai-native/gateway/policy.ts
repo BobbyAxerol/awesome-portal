@@ -64,6 +64,7 @@ import {
 import type { TaskKind } from "../session.store";
 import { ReadRunProgressArgumentsSchema } from "./read-tools-3.args"; // S10-C1 (BR-27)
 import { ResearchDiagnoseArgumentsSchema } from "./diagnose.args"; // S11-K1 (A: §4.2, R1)
+import { ReadAlphaSourceArgumentsSchema } from "./read-alpha-source.args"; // A3 U-R3 (BR-11)
 import { REPORT_READ_HAS_SIDE_EFFECT_MESSAGE, sideEffectReadOffered, sideEffectReadRefused } from "./side-effect-reads"; // S11-K2 (A: 7.3c)
 
 /** 01_IA §18.1 effect classes (the public contract carries the ANX-01 subset). */
@@ -279,7 +280,7 @@ export const AI_NATIVE_TOOL_CATALOG: readonly ToolDefinition[] = Object.freeze([
     effect_class: "READ_AUTHORIZED",
     arguments: ReadReportArgumentsSchema,
     arguments_schema_ref: "ai_native.tool.read_report.args.v1",
-    request_summary: "Read the sealed report of a pinned run or its typed absence; nothing is exported (the upstream read may run its bounded local repair of a missing WFO report, never QuantBT; DX-77)",
+    request_summary: "Read the stored report of a pinned run or its typed absence with the action that builds one; nothing is built, repaired or exported (A3 U-R2; DX-77)",
   },
   {
     name: "research.read_release_candidate",
@@ -446,6 +447,15 @@ export const AI_NATIVE_TOOL_CATALOG: readonly ToolDefinition[] = Object.freeze([
     arguments_schema_ref: "ai_native.tool.research_diagnose.args.v1",
     request_summary: "Plan one diagnostic question about a pinned alpha: scope, retrieval steps with failed and rejected runs, comparability and the stored hypotheses' evidence; nothing is recorded or run",
   },
+  // A3 U-R3 (BR-11): the registered bytes of a pinned version, also one registered outside AI Native; context v1 subsets only (TOOL_FLAGS).
+  {
+    name: "research.read_alpha_source",
+    effect_class: "READ_AUTHORIZED",
+    task_kinds: ["CHAT", "ANALYSIS", "AUTHORING", "EXPERIMENT"],
+    arguments: ReadAlphaSourceArgumentsSchema,
+    arguments_schema_ref: "ai_native.tool.read_alpha_source.args.v1",
+    request_summary: "Read numbered lines of the registered source of a pinned alpha version with its digest and provenance; registered bytes are never changed",
+  },
 ]);
 
 export type ToolCheck =
@@ -535,6 +545,7 @@ const TOOL_FLAGS: Readonly<Record<string, readonly SubsetFlag[]>> = Object.freez
   "readouts.read": ["FEATURE_AI_NATIVE_READOUT"],
   "research.read_run_progress": ["FEATURE_AI_NATIVE_CONTEXT_V1"], // S10-C1 (BR-27)
   "research.diagnose": ["FEATURE_AI_NATIVE_CONTEXT_V1", "FEATURE_AI_NATIVE_READOUT"], // S11-K1 (R1): the profile and readout it reads need the readout flag
+  "research.read_alpha_source": ["FEATURE_AI_NATIVE_CONTEXT_V1"], // A3 U-R3 (BR-11): never in an ANX-01 compile
 });
 
 const RESEARCH_READS = [
@@ -544,6 +555,7 @@ const RESEARCH_READS = [
   "research.read_release_candidate", "research.search_lexical",
   /* S10-C1 (BR-27) */ "research.read_run_progress",
   /* S11-K1 (R1): offered by task_kinds to ANALYSIS / EXPERIMENT only among these kinds */ "research.diagnose",
+  /* A3 U-R3 (BR-11) */ "research.read_alpha_source",
 ] as const;
 const MEMORY_READS_AND_PROPOSALS = ["profiles.read", "readouts.read", "observations.propose", "decisions.propose"] as const;
 
@@ -644,10 +656,12 @@ export function toolsForConfig(mode: AiNativeSessionMode, flags: Readonly<Record
 /** The tool lists an ANX-01 plan may have been compiled with, for the materializer's digest match (S8-B2 `attemptTools`). */
 export function anx01ToolCandidates(mode: AiNativeSessionMode, taskKind: TaskKind): ToolDefinition[][] {
   const off = { FEATURE_AI_NATIVE_ANALYSIS: "false" };
-  // S11-K2 (A: 7.3c, BR-21): + the lists of a REAL-reader deployment (no research.read_report), with and without the analysis tools.
+  // S11-K2 (A: 7.3c, BR-21): + the lists a REAL-reader deployment compiled before A3 U-R2 (no research.read_report), with and without
+  // the analysis tools, so a plan stored then still materializes; since U-R2 such a deployment compiles the lists above.
   const real = [{ FEATURE_AI_NATIVE_FIXTURE_EVIDENCE: "false" }, { FEATURE_AI_NATIVE_ANALYSIS: "false", FEATURE_AI_NATIVE_FIXTURE_EVIDENCE: "false" }];
+  const beforeReadStored = (tools: ToolDefinition[]) => tools.filter((tool) => tool.name !== "research.read_report");
   return [toolsForMode(mode), toolsForMode(mode, taskKind), toolsForConfig(mode, off), toolsForConfig(mode, off, taskKind),
-    ...real.flatMap((flags) => [toolsForConfig(mode, flags), toolsForConfig(mode, flags, taskKind)])];
+    ...real.flatMap((flags) => [beforeReadStored(toolsForConfig(mode, flags)), beforeReadStored(toolsForConfig(mode, flags, taskKind))])];
 }
 
 // ------------------------------------------------------------ S11-K1 (A: §4.2, R1)

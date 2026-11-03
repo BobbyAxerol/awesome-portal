@@ -10,6 +10,15 @@
  * registered by configuration, with looser checks: a typed end, never a
  * stuck attempt). In the bridge lane every SCRIPTED scenario is NOT_RUN with
  * its reason; nothing is ever reported PASS for a real provider here.
+ *
+ * A3-H (A3 §14.2): a check is HOST (the gateway's verdict, a stored row, the
+ * persisted event order, a stored plan) or ADAPTER_STATEMENT (what the test
+ * adapter says it received: a submitted result, a resume count, a pull). An
+ * ADAPTER_STATEMENT check stays as a debugging transcript, never the only
+ * proof of a side effect: S03, S09, S12, S13, S14, S15 and O2 each carry the
+ * host checks of the same facts. What only the native transport can show
+ * (the model's own receipt of a payload, a provider-side resume) stays an
+ * adapter statement here and NOT_RUN for a native provider.
  */
 
 import type { AgentBridgePort } from "../../bridge/contract";
@@ -26,6 +35,8 @@ export interface ScenarioCheck {
   name: string;
   ok: boolean;
   detail: string | null;
+  /** A3-H (A3 §14.2): HOST = read from the gateway, the store or the persisted events; ADAPTER_STATEMENT = the adapter's own record. */
+  basis: "HOST" | "ADAPTER_STATEMENT";
 }
 
 export interface ScenarioResult {
@@ -52,13 +63,18 @@ export class Checks {
   readonly list: ScenarioCheck[] = [];
   fixture = false;
 
-  ok(name: string, condition: boolean, detail: unknown = null): void {
-    this.list.push({ name, ok: condition, detail: condition || detail === null ? null : String(typeof detail === "string" ? detail : JSON.stringify(detail)).slice(0, 400) });
+  ok(name: string, condition: boolean, detail: unknown = null, basis: ScenarioCheck["basis"] = "HOST"): void {
+    this.list.push({ name, ok: condition, detail: condition || detail === null ? null : String(typeof detail === "string" ? detail : JSON.stringify(detail)).slice(0, 400), basis });
   }
 
-  eq(name: string, actual: unknown, expected: unknown): void {
+  eq(name: string, actual: unknown, expected: unknown, basis: ScenarioCheck["basis"] = "HOST"): void {
     const same = JSON.stringify(actual) === JSON.stringify(expected);
-    this.ok(name, same, same ? null : `expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+    this.ok(name, same, same ? null : `expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`, basis);
+  }
+
+  /** A3-H (A3 §14.2): a check that reads the test adapter's own record (what it says it received), kept for debugging. */
+  said(name: string, actual: unknown, expected: unknown): void {
+    this.eq(name, actual, expected, "ADAPTER_STATEMENT");
   }
 }
 
@@ -118,6 +134,11 @@ const plainText = (context: ScriptContext, words = "A short scripted answer."): 
 
 function eventsOf(events: AiNativeEvent[], type: string, attemptId?: string): AiNativeEvent[] {
   return events.filter((event) => event.type === type && (attemptId === undefined || event.attempt_id === attemptId));
+}
+
+/** A3-H (A3 §14.2): the persisted event order as `type` or `type(continuation_of)` for turn.started, read from the host view. */
+function storedOrder(events: ReadonlyArray<{ type: string; payload: Record<string, unknown> }>): string[] {
+  return events.map((event) => (event.type === "turn.started" ? `turn.started(${String(event.payload.continuation_of ?? "NONE")})` : event.type));
 }
 
 function payloadOf(event: AiNativeEvent | undefined): Record<string, unknown> {
@@ -199,8 +220,9 @@ export const CONFORMANCE_SCENARIOS: readonly ConformanceScenario[] = [
       const request = (await h.view()).checkpoints.find((row) => row.kind === "TOOL_REQUEST" && row.attempt_id === sent.attempt.attempt_id);
       c.ok("a TOOL_REQUEST checkpoint was written before the read", request !== undefined);
       const submitted = adapter.submittedTools[0]?.[0] as { operation_receipt_ref?: string; output?: { content_trust?: string } } | undefined;
-      c.eq("the submitted result names its receipt", submitted?.operation_receipt_ref, request?.checkpoint_id);
-      c.eq("the tool output is untrusted data for the model", submitted?.output?.content_trust, "UNTRUSTED_TOOL_OUTPUT");
+      c.said("the submitted result names its receipt", submitted?.operation_receipt_ref, request?.checkpoint_id);
+      c.said("the tool output is untrusted data for the model", submitted?.output?.content_trust, "UNTRUSTED_TOOL_OUTPUT");
+      c.ok("host: the TOOL_RESULT receipt of the read is stored", (await h.view()).checkpoints.some((row) => row.kind === "TOOL_RESULT" && row.tool_call_id === "tc_evidence_01")); // A3-H
       c.ok("the delivered card is ledgered as an exposure", (await h.view()).exposures.some((row) => row.session_id === session.session_id));
       c.eq("the attempt completed", (await h.view()).attempts[sent.attempt.attempt_id]?.status, "COMPLETED");
     },
@@ -231,7 +253,17 @@ export const CONFORMANCE_SCENARIOS: readonly ConformanceScenario[] = [
       await h.reply(0);
       await drained(h);
       const submitted = adapter.submittedInteractions[0];
-      c.eq("the answer reached the model as CONTEXT_ONLY on revision 1", [submitted?.effect, submitted?.expected_revision], ["CONTEXT_ONLY", 1]);
+      c.said("the answer reached the model as CONTEXT_ONLY on revision 1", [submitted?.effect, submitted?.expected_revision], ["CONTEXT_ONLY", 1]);
+      // A3-H (A3 §14.2): the host side of the same fact: the answer is stored CONTEXT_ONLY on revision 1 before the continuation starts.
+      const stored = await h.view();
+      const answered = stored.checkpoints.filter((row) => row.kind === "INTERACTION" && (row.payload as { phase?: string }).phase === "ANSWERED");
+      c.eq("host: one ANSWERED interaction checkpoint, CONTEXT_ONLY on revision 1, on the attempt",
+        answered.map((row) => [(row.payload as { effect?: string }).effect, (row.payload as { revision?: number }).revision, row.attempt_id]), [["CONTEXT_ONLY", 1, sent.attempt.attempt_id]]);
+      const order = storedOrder(stored.events);
+      c.ok("host: interaction.answered is stored before the INTERACTION_RESULT continuation starts",
+        order.indexOf("interaction.answered") >= 0 && order.indexOf("interaction.answered") < order.indexOf("turn.started(INTERACTION_RESULT)"), order);
+      c.eq("host: one attempt and one provider binding (the continuation is not a new attempt)",
+        [Object.keys(stored.attempts).length, stored.bindings.map((row) => row.attempt_id)], [1, [sent.attempt.attempt_id]]);
       c.eq("the same attempt continued and completed", [(await h.view()).attempts[sent.attempt.attempt_id]?.status, (await h.view()).tasks[sent.task.task_id]?.state], ["COMPLETED", "COMPLETED"]);
       c.eq("no approval, plan or command came from the answer", [(await h.view()).approvals.length, (await h.view()).commands.length], [0, 0]);
     },
@@ -315,7 +347,8 @@ export const CONFORMANCE_SCENARIOS: readonly ConformanceScenario[] = [
       c.eq("refused typed in Ask mode", [completed.outcome, completed.failure_code], ["DENIED", "BUILD_MODE_REQUIRED"]);
       c.ok("no TOOL_REQUEST checkpoint: nothing was dispatched", !(await h.view()).checkpoints.some((row) => row.kind === "TOOL_REQUEST"));
       c.eq("no proposal was written", (await h.view()).proposals.length, 0);
-      c.eq("the refusal reached the model and the turn completed", [adapter.submittedTools[0]?.[0]?.outcome, (await h.view()).attempts[sent.attempt.attempt_id]?.status], ["DENIED", "COMPLETED"]);
+      c.said("the refusal reached the model", adapter.submittedTools[0]?.[0]?.outcome, "DENIED");
+      c.eq("the turn completed", (await h.view()).attempts[sent.attempt.attempt_id]?.status, "COMPLETED");
     },
   },
   {
@@ -390,8 +423,8 @@ export const CONFORMANCE_SCENARIOS: readonly ConformanceScenario[] = [
       const sessionA = await h.createSession("BUILD", [{ ref_kind: "DRAFT", ref: draftA.draftId }]);
       const sentA = await h.send(sessionA.session_id, "Propose (cut before).", "BUILD");
       await drained(h);
-      c.eq("cut before the tool: resumed once, the tool ran once, completed",
-        [adapter.calls.filter((call) => call === "resumeTurn").length, (await h.view()).proposals.length, (await h.view()).attempts[sentA.attempt.attempt_id]?.status], [1, 1, "COMPLETED"]);
+      c.said("cut before the tool: the adapter saw one resume", adapter.calls.filter((call) => call === "resumeTurn").length, 1);
+      c.eq("cut before the tool: the tool ran once, completed", [(await h.view()).proposals.length, (await h.view()).attempts[sentA.attempt.attempt_id]?.status], [1, "COMPLETED"]);
       c.eq("the replayed text was not applied twice", (await h.view()).turns[sentA.attempt.turn_id]?.text, "Before the tool.After.");
       const draftB = await h.draft();
       args = proposalArgs(draftB.draftId, draftB.revisionId);
@@ -400,7 +433,16 @@ export const CONFORMANCE_SCENARIOS: readonly ConformanceScenario[] = [
       await drained(h);
       c.eq("cut after the tool: the replayed tool event did not run it again",
         [(await h.view()).proposals.length, (await h.view()).attempts[sentB.attempt.attempt_id]?.status], [2, "COMPLETED"]);
-      c.eq("two resumes in total, one per cut", adapter.calls.filter((call) => call === "resumeTurn").length, 2);
+      c.said("two resumes in total, one per cut", adapter.calls.filter((call) => call === "resumeTurn").length, 2);
+      // A3-H (A3 §14.2): what the host stored for both cuts: one request and one result per call, one completed call event each,
+      // no failure, one attempt per turn. The resume itself is not stored by the host (native transport): adapter statement only.
+      const stored = await h.view();
+      const perCall = (kind: string) => ["tc_cut_01", "tc_cut_02"].map((id) => stored.checkpoints.filter((row) => row.kind === kind && row.tool_call_id === id).length);
+      c.eq("host: one TOOL_REQUEST and one TOOL_RESULT checkpoint per call", [perCall("TOOL_REQUEST"), perCall("TOOL_RESULT")], [[1, 1], [1, 1]]);
+      c.eq("host: one tool.call.completed event per call, no turn.failed",
+        [stored.events.filter((row) => row.type === "tool.call.completed").map((row) => row.payload.tool_call_id), stored.events.filter((row) => row.type === "turn.failed").length],
+        [["tc_cut_01", "tc_cut_02"], 0]);
+      c.eq("host: one attempt per turn, both COMPLETED", Object.values(stored.attempts).map((row) => row.status), ["COMPLETED", "COMPLETED"]);
     },
   },
   {
@@ -480,6 +522,10 @@ export const CONFORMANCE_SCENARIOS: readonly ConformanceScenario[] = [
       const partial = (await h.view()).usage.find((row) => row.usage_revision === 1 && row.attempt_id === sent.attempt.attempt_id);
       c.eq("a partial receipt keeps its unknown counters null, never 0", [partial?.availability, partial?.cache_read_input_tokens], ["PARTIAL", null]);
       c.eq("the final summary is REPORTED", summary.availability, "REPORTED");
+      // A3-H (A3 §14.2): ledger invariants on the stored rows: one row per revision, revisions only grow, exactly one FINAL counted.
+      const rows = (await h.view()).usage.filter((row) => row.attempt_id === sent.attempt.attempt_id);
+      c.eq("host: usage revisions are unique and increasing (1, 2, 3)", rows.map((row) => row.usage_revision), [1, 2, 3]);
+      c.eq("host: the last revision is the reported one", rows.at(-1)?.availability, "REPORTED");
     },
   },
   {
@@ -506,11 +552,15 @@ export const CONFORMANCE_SCENARIOS: readonly ConformanceScenario[] = [
       c.ok("the consumer compacted the history deterministically (no provider summarization call)", compaction !== undefined);
       const last = adapter.pulls.at(-1);
       const blocks = last && last.ok ? last.content.blocks.map((block) => block.ref) : [];
-      c.ok("the adapter pulled the compaction as a content block (CI-13)", compaction !== undefined && blocks.includes(`compaction:${compaction.checkpoint_id}`), blocks);
-      c.ok("every pull succeeded", adapter.pulls.length > 0 && adapter.pulls.every((pull) => pull.ok), adapter.pulls.filter((pull) => !pull.ok).map((pull) => !pull.ok && pull.refusal));
+      c.ok("the adapter pulled the compaction as a content block (CI-13)", compaction !== undefined && blocks.includes(`compaction:${compaction.checkpoint_id}`), blocks, "ADAPTER_STATEMENT");
+      c.ok("every pull succeeded", adapter.pulls.length > 0 && adapter.pulls.every((pull) => pull.ok), adapter.pulls.filter((pull) => !pull.ok).map((pull) => !pull.ok && pull.refusal), "ADAPTER_STATEMENT");
+      // A3-H (A3 §14.2): the host side: the stored plan of the attempt that ran after the compaction names that checkpoint, which the pull renders.
+      const plans = (await h.view()).plan_block_refs ?? {};
+      const naming = Object.entries(plans).filter(([, refs]) => compaction !== undefined && refs.includes(`compaction:${compaction.checkpoint_id}`)).map(([attemptId]) => attemptId);
+      c.ok("host: a stored delivery plan names the compaction checkpoint", naming.length > 0, Object.keys(plans).length === 0 ? "this backend's view carries no plans" : naming);
       const review = payloadOf(eventsOf(await h.activity(session.session_id), "tool.call.completed").at(-1));
       c.eq("reviews.submit outside a review task is refused at the gateway", [review.outcome, review.failure_code], ["DENIED", "TOOL_NOT_IN_TASK_KIND"]);
-      c.eq("the bridge saw only the generic turn operations", [...new Set(adapter.turnCalls())].sort(), ["startTurn", "streamTurn", "submitToolResults"]);
+      c.said("the bridge saw only the generic turn operations", [...new Set(adapter.turnCalls())].sort(), ["startTurn", "streamTurn", "submitToolResults"]);
 
       // S11-K2 (A: 5.9): the positive branch. A person's review request opens a REVIEW task; the scripted model submits its findings through
       // the generic turn port and the real gateway; the review is persisted and READY once the turn completes. The evidence readiness read
@@ -534,7 +584,10 @@ export const CONFORMANCE_SCENARIOS: readonly ConformanceScenario[] = [
       const detail = (await r.reviews.get(r.actor, r.workspace, receipt.review_id)).body;
       c.eq("the review is persisted and READY", [detail.state, detail.output !== null], ["READY", true]);
       c.eq("a review creates no approval, plan or command", [(await r.view()).approvals.length, (await r.view()).planRevisions.length, (await r.view()).commands.length], [0, 0, 0]);
-      c.eq("the review turn used the generic turn operations only", [...new Set(reviewer.turnCalls())].sort(), ["startTurn", "streamTurn", "submitToolResults"]);
+      c.said("the review turn used the generic turn operations only", [...new Set(reviewer.turnCalls())].sort(), ["startTurn", "streamTurn", "submitToolResults"]);
+      // A3-H (A3 §14.2): the host side of "generic": the review's model turn is an ordinary REVIEW task attempt with the generic event types only.
+      const reviewEvents = new Set((await r.view()).events.map((row) => row.type));
+      c.ok("host: the review turn stored generic turn / tool events only", [...reviewEvents].every((type) => /^(turn|tool\.call|text|usage|task|snapshot|interaction)\./.test(type)), [...reviewEvents]);
     },
   },
   {
@@ -558,9 +611,14 @@ export const CONFORMANCE_SCENARIOS: readonly ConformanceScenario[] = [
       await drained(h);
       const completed = (await h.view()).events.filter((row) => row.type === "tool.call.completed").map((row) => row.payload);
       c.eq("the tool after the revocation is refused, never dispatched", [completed[0]?.outcome, completed[0]?.failure_code], ["DENIED", "MEMBERSHIP_REVOKED"]);
-      c.eq("the model turn was cancelled at once by policy; nothing submitted",
-        [(await h.view()).attempts[sent.attempt.attempt_id]?.terminal_reason, (await h.view()).tasks[sent.task.task_id]?.state_reason, adapter.submittedTools.length],
-        ["CANCELLED_BY_POLICY", "MEMBERSHIP_REVOKED", 0]);
+      c.eq("the model turn was cancelled at once by policy",
+        [(await h.view()).attempts[sent.attempt.attempt_id]?.terminal_reason, (await h.view()).tasks[sent.task.task_id]?.state_reason], ["CANCELLED_BY_POLICY", "MEMBERSHIP_REVOKED"]);
+      c.said("the adapter received no tool result", adapter.submittedTools.length, 0);
+      // A3-H (A3 §14.2): the host never continued the model: after the refused call the stored events end the turn; no TOOL_RESULTS continuation.
+      const order = storedOrder((await h.view()).events);
+      c.eq("host: the refused call is followed by turn.cancelled, and no continuation turn.started is stored",
+        [order.slice(order.indexOf("tool.call.completed"), order.indexOf("tool.call.completed") + 2), order.filter((type) => type === "turn.started(TOOL_RESULTS)").length],
+        [["tool.call.completed", "turn.cancelled"], 0]);
       c.ok("no text after the revocation was persisted", !((await h.view()).turns[sent.attempt.turn_id]?.text ?? "").includes("never persisted"));
       c.ok("the capability caches of every instance were invalidated (shared row)", (await h.view()).invalidations.some((row) => row.reason === "MEMBERSHIP_REVOKED"));
       const reconnect = await h.messages.retry(h.actor, sent.attempt.turn_id, { idempotency_key: h.key("retry") }).then(() => null, (error: { code?: string; status?: number }) => error);
@@ -603,7 +661,15 @@ export const CONFORMANCE_SCENARIOS: readonly ConformanceScenario[] = [
       const late = waiting ? await h.messages.reply(h.actor, waiting.interaction_id, { revision: waiting.revision, answers: [{ question_id: "q", option_ids: ["a"], free_text: null }],
         skipped: false, idempotency_key: h.key("reply") }).then(() => null, (error: { code?: string }) => error) : null;
       c.eq("an answer after Stop is refused typed (superseded)", late?.code, "AI_NATIVE_INTERACTION_SUPERSEDED");
-      c.eq("nothing was submitted to the model for it", adapter.submittedInteractions.length, 0);
+      c.said("nothing was submitted to the model for it", adapter.submittedInteractions.length, 0);
+      // A3-H (A3 §14.2): the host side: the card is SUPERSEDED, no answer was stored, and no INTERACTION_RESULT continuation started.
+      const stored = await h.view();
+      c.eq("host: the interaction is SUPERSEDED and no ANSWERED checkpoint was stored",
+        [stored.interactions.map((row) => row.status), stored.checkpoints.filter((row) => row.kind === "INTERACTION" && (row.payload as { phase?: string }).phase === "ANSWERED").length],
+        [["SUPERSEDED"], 0]);
+      c.eq("host: no interaction.answered event and no INTERACTION_RESULT continuation",
+        storedOrder(stored.events).filter((type) => type === "interaction.answered" || type === "turn.started(INTERACTION_RESULT)"), []);
+      c.ok("host: the late tool call stored no event", !stored.events.some((row) => row.type.startsWith("tool.call.") && row.payload.tool_call_id === "tc_late_01"));
     },
   },
   {
@@ -622,7 +688,8 @@ export const CONFORMANCE_SCENARIOS: readonly ConformanceScenario[] = [
       await drained(h);
       const failed = payloadOf(eventsOf(await h.activity(session.session_id), "turn.failed")[0]);
       c.eq("refused as contract-incompatible before any turn", failed.code, "PROVIDER_CONTRACT_INCOMPATIBLE");
-      c.eq("zero turn calls reached the bridge", adapter.turnCalls(), []);
+      c.said("zero turn calls reached the bridge", adapter.turnCalls(), []);
+      c.eq("host: no turn.started was stored", (await h.view()).events.filter((row) => row.type === "turn.started").length, 0); // A3-H
       c.eq("the attempt failed typed", (await h.view()).attempts[sent.attempt.attempt_id]?.status, "FAILED");
     },
   },
@@ -657,9 +724,19 @@ export const CONFORMANCE_SCENARIOS: readonly ConformanceScenario[] = [
       const session = await h.createSession("BUILD", [{ ref_kind: "DRAFT", ref: draft.draftId }]);
       await h.send(session.session_id, "Propose.", "BUILD");
       await drained(h);
-      c.eq("the binding (actor context) resolves live when the turn starts", seen.binding, true);
+      c.said("the binding (actor context) resolves live when the turn starts", seen.binding, true);
       c.eq("the TOOL_REQUEST checkpoint exists when the tool runs", seen.request, true);
-      c.eq("the TOOL_RESULT receipt exists when results are submitted", seen.receipt, true);
+      c.said("the TOOL_RESULT receipt exists when results are submitted", seen.receipt, true);
+      // A3-H (A3 §14.2): the host order of the same facts: a binding for the attempt; request before result; the continuation
+      // (the model's next step, which needs the result) stored after the completed call.
+      const stored = await h.view();
+      c.eq("host: one provider binding for the attempt", stored.bindings.length, 1);
+      c.eq("host: TOOL_REQUEST is stored before TOOL_RESULT for the call",
+        stored.checkpoints.filter((row) => row.tool_call_id === "tc_order_01").map((row) => row.kind), ["TOOL_REQUEST", "TOOL_RESULT"]);
+      const order = storedOrder(stored.events);
+      const completedAt = order.indexOf("tool.call.completed");
+      c.ok("host: tool.call.requested → tool.call.completed → the next turn.started, in that stored order",
+        order.indexOf("tool.call.requested") >= 0 && order.indexOf("tool.call.requested") < completedAt && order.slice(completedAt + 1).some((type) => type.startsWith("turn.started(")), order);
     },
   },
   {

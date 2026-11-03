@@ -39,6 +39,7 @@
  * off, the S10 reason byte for byte.
  */
 
+import { sessionBindingOf } from "./authority/session-authority"; // A3-E (A3 §10.1)
 import { Inject, Injectable, Optional } from "@nestjs/common";
 
 import type { ControlApiConfig } from "../config";
@@ -204,6 +205,7 @@ export class AiNativeMessageService {
         fixture,
         now,
         ...(prepared ? { precompiled: prepared.precompiled } : {}),
+        authorityBinding: sessionBindingOf(actor.authority, actor.actorUserId, session.workspace_id, now), // A3-E (A3 §10.1)
       });
       const { task, userTurn, attempt } = opened;
       if (unit && prepared && this.planner) {
@@ -314,6 +316,8 @@ export class AiNativeMessageService {
             ...prepared.precompiled.extra,
           },
         } : {}),
+        // A3-E (A3 §10.1): a retry acts under the retrying request's session, never the failed attempt's.
+        ...(actor.authority ? { authority_binding: sessionBindingOf(actor.authority, actor.actorUserId, session.workspace_id, now) } : {}),
       };
       await tx.insertAttempt(attempt);
       if (prepared) await markSteerNotesOf(tx, attempt, now); // S12-P2A (QF-SH-07): a recompiled retry carries the pending STEER notes
@@ -379,7 +383,7 @@ export class AiNativeMessageService {
       // S12-P2A (QF-SH-06..08): PAUSE / RESUME / STEER applied (rules in `taskControlOf`); a store without the 171 methods keeps the S11 refusals.
       const applies = request.control === "PAUSE" || request.control === "RESUME" || request.control === "STEER";
       if (applies && tx.latestControlCheckpoint && tx.insertSteerNote) {
-        const outcome = await this.applyTaskControl(tx, session.session_id, task, request, actor.actorUserId, now);
+        const outcome = await this.applyTaskControl(tx, session.session_id, task, request, actor.actorUserId, now, authorityPayloadOf(actor, session.workspace_id, now));
         applied = outcome.applied;
         reason = outcome.reason;
         drafts.push(...outcome.drafts);
@@ -543,7 +547,8 @@ export class AiNativeMessageService {
         outbox_id: newAiNativeId("obx"),
         session_id: session.session_id,
         kind: "TURN_CONTINUE_INTERACTION",
-        payload: { attempt_id: interaction.attempt_id, interaction_id: interactionId },
+        // A3-E (A3 §10.2): the continuation acts under the answering request's session (a person who logged in again re-authorises it).
+        payload: { attempt_id: interaction.attempt_id, interaction_id: interactionId, ...authorityPayloadOf(actor, session.workspace_id, now) },
         created_at: now,
         claimed_at: null,
         acked_at: null,
@@ -587,7 +592,8 @@ export class AiNativeMessageService {
    * A refusal is `applied: false` with its reason (`TASK_ALREADY_TERMINAL`, `TASK_NOT_RUNNING`, `TASK_NOT_PAUSED`,
    * `STEER_NOTE_REQUIRED`, `TASK_NOT_STEERABLE`); nothing is written but the receipt and the audit row.
    */
-  private async applyTaskControl(tx: AiNativeTx, sessionId: string, task: TaskRow, request: AiNativeTaskControlRequest, actorUserId: string, now: number)
+  private async applyTaskControl(tx: AiNativeTx, sessionId: string, task: TaskRow, request: AiNativeTaskControlRequest, actorUserId: string, now: number,
+    /* A3-E: a RESUME re-queues the held step under the resuming request's session. */ authority: Record<string, unknown> = {})
     : Promise<{ applied: boolean; reason: string | null; drafts: EventDraft[]; rescheduled: boolean }> {
     const refused = (reason: string) => ({ applied: false, reason, drafts: [] as EventDraft[], rescheduled: false });
     if (TERMINAL_TASK_STATES.has(task.state)) return refused("TASK_ALREADY_TERMINAL");
@@ -616,7 +622,7 @@ export class AiNativeMessageService {
       if (held) {
         const continueInteraction = held.payload.resume === "TURN_CONTINUE_INTERACTION" && typeof held.payload.interaction_id === "string";
         await tx.insertOutbox({ outbox_id: newAiNativeId("obx"), session_id: sessionId, kind: continueInteraction ? "TURN_CONTINUE_INTERACTION" : "TURN_START",
-          payload: continueInteraction ? { attempt_id: attempt!.attempt_id, interaction_id: held.payload.interaction_id } : { attempt_id: attempt!.attempt_id },
+          payload: { ...(continueInteraction ? { attempt_id: attempt!.attempt_id, interaction_id: held.payload.interaction_id } : { attempt_id: attempt!.attempt_id }), ...authority },
           created_at: now, claimed_at: null, acked_at: null });
       }
       await record({ control: "RESUME", phase: "APPLIED", rescheduled: held !== null, held_checkpoint_id: held?.checkpoint_id ?? null,
@@ -758,4 +764,10 @@ export const INTERACTION_CANCELLED_REASON = "INTERACTION_CANCELLED";
 /** S11-K2 (A: 5.5): the reply refusal of an expired question card. */
 function interactionExpiredError(): AiNativeError {
   return new AiNativeError("AI_NATIVE_INTERACTION_EXPIRED", "This question expired without an answer; nothing was recorded. Send a new message to continue.", 409);
+}
+
+/** A3-E (A3 §10.2): the `authority_binding` an outbox row carries for the request that scheduled it ({} without a Portal session). */
+function authorityPayloadOf(actor: AiNativeActor, workspaceId: string, now: number): Record<string, unknown> {
+  const binding = sessionBindingOf(actor.authority, actor.actorUserId, workspaceId, now);
+  return binding ? { authority_binding: binding } : {};
 }

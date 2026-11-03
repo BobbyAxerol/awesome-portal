@@ -43,6 +43,8 @@ export const RUN_CREATE_TABLE: ReadonlyArray<readonly [number, string, "BEFORE_I
   [409, "RESEARCH_RUN_PREFLIGHT_STALE", "STALE"],
   // `RESEARCH_IDEMPOTENCY_PAYLOAD_CONFLICT` collapses into this pair (`:532-533`, BR-67).
   [409, "RESEARCH_RUN_CREATE_INVALID", "MAY_FOLLOW_INSERT"],
+  // A3 U-R1 (BR-67): the typed form of the same conflict; the intent holds a request, so a run may exist under it.
+  [409, "RESEARCH_RUN_INTENT_CONFLICT", "MAY_FOLLOW_INSERT"],
   [502, "RESEARCH_RUN_UPSTREAM_REJECTED", "MAY_FOLLOW_INSERT"],
   [503, "RESEARCH_RUN_TRANSPORT_UNKNOWN", "MAY_FOLLOW_INSERT"],
   // Pre-insert only when the producer flag is off; DX-155 checks that flag before D1 (risk 2).

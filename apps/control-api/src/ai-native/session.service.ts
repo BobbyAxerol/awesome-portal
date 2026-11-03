@@ -17,6 +17,7 @@
  * The Ask / Build mode is part of the context revision (F2-05).
  */
 
+import type { AiNativeRequestAuthority } from "./authority/session-authority"; // A3-E
 import { Inject, Injectable, Optional } from "@nestjs/common";
 import { z } from "zod";
 
@@ -56,9 +57,10 @@ import type {
   AiNativeSessionListPage,
   AiNativeSessionListQuery,
   AiNativeSessionSnapshot,
+  AiNativeSessionSummary, // A3 §9.3
   AiNativeUsageSummary,
 } from "./session.contract";
-import type { AiNativeStore, SessionListBoundary, SessionRow } from "./session.store";
+import type { AiNativeStore, SessionListBoundary, SessionListRow, SessionRow } from "./session.store";
 import type { TaskKind } from "./session.store"; // S11-F1
 // S7-B1 (DX-213)
 import { AI_NATIVE_MEMORY_AXIS, type AiNativeMemoryAxisReader } from "./memory/memory.axis";
@@ -75,6 +77,8 @@ import { AI_NATIVE_EFFORT_PLAN, type AiNativeEffortPlanPort, effortLevelOf } fro
 
 export interface AiNativeActor {
   actorUserId: string;
+  /** A3-E (A3 §10.1): the Portal session the request came in with; absent for an in-process caller (its work stays unbound). */
+  authority?: AiNativeRequestAuthority;
 }
 
 const CursorSchema = z.object({ t: z.number().int().nonnegative(), s: z.string().regex(/^ses_[a-z2-7]{20}$/) }).strict();
@@ -226,7 +230,9 @@ export class AiNativeSessionService {
     const before = decodeSessionCursor(query.cursor);
     const rows = await this.store.withActor({ actorUserId: actor.actorUserId, workspaceId }, "read",
       (tx) => tx.listSessions({ workspaceId, ownerUserId: actor.actorUserId, before, limit: query.limit + 1 }));
-    const items = rows.slice(0, query.limit).map(toPublicSessionListItem);
+    const page = rows.slice(0, query.limit);
+    const summaries = await this.listSummaries(actor, workspaceId, page); // A3 §9.3: one batch per module, after the list's own read
+    const items = page.map((row) => ({ ...toPublicSessionListItem(row), summary: summaries.get(row.session_id)! }));
     const last = items[items.length - 1];
     const next_cursor = rows.length > query.limit && last
       ? encodeSessionCursor({ lastActivityAt: last.last_activity_at_utc_ms, sessionId: last.session_id })
@@ -242,11 +248,53 @@ export class AiNativeSessionService {
         actor: actor.actorUserId,
         cursor: query.cursor ?? null,
         limit: query.limit,
-        items: items.map((item) => [item.session_id, item.snapshot_revision, item.event_cursor, item.task_state]),
+        items: items.map((item) => [item.session_id, item.snapshot_revision, item.event_cursor, item.task_state, item.summary]), // A3 §9.3: a summary change is a new representation
       }),
       as_of_utc_ms: this.clock.now(),
     };
   }
+
+  // A3 §9.3 (Resume summary)
+  /**
+   * The Resume summary of a list page: the draft, plan and analyses readers'
+   * batch reads over the page's session ids (a fixed number of statements per
+   * module, never one per row), after the list's own transaction. A reader
+   * that is absent or switched off is NOT_ENABLED for every row; one that
+   * fails is UNAVAILABLE for every row. Nothing is stored or derived here.
+   */
+  private async listSummaries(actor: AiNativeActor, workspaceId: string, rows: readonly SessionListRow[]): Promise<Map<string, AiNativeSessionSummary>> {
+    const ids = rows.map((row) => row.session_id);
+    type Part<T> = { map: ReadonlyMap<string, T> } | { notRead: "NOT_ENABLED" | "UNAVAILABLE" };
+    const part = async <T>(read: (() => Promise<ReadonlyMap<string, T> | null>) | null): Promise<Part<T>> => {
+      if (read === null || ids.length === 0) return read === null ? { notRead: "NOT_ENABLED" } : { map: new Map() };
+      try {
+        const map = await read();
+        return map === null ? { notRead: "NOT_ENABLED" } : { map };
+      } catch {
+        return { notRead: "UNAVAILABLE" };
+      }
+    };
+    const drafts = this.draftAxis?.summaries;
+    const plans = this.experimentAxis?.summaries;
+    const analyses = this.compute?.summaries;
+    const [draftPart, planPart, analysisPart] = await Promise.all([
+      part(drafts ? () => drafts.call(this.draftAxis, actor.actorUserId, workspaceId, rows.map((row) => ({ session_id: row.session_id, pinned_refs: row.pinned_refs ?? [] }))) : null),
+      part(plans ? () => plans.call(this.experimentAxis, actor.actorUserId, workspaceId, ids) : null),
+      part(analyses ? () => analyses.call(this.compute, actor.actorUserId, workspaceId, ids) : null),
+    ]);
+    const notRead = (reason: "NOT_ENABLED" | "UNAVAILABLE") => ({ state: "NOT_READ" as const, reason_code: reason });
+    const firstPin = (row: SessionListRow, kind: AiNativeContextRef["ref_kind"]) => row.pinned_refs?.find((ref) => ref.ref_kind === kind)?.ref ?? null;
+    return new Map(rows.map((row): [string, AiNativeSessionSummary] => [row.session_id, {
+      schema_version: "ai_native.session_summary.v1",
+      pins: { alpha: firstPin(row, "ALPHA"), run: firstPin(row, "RUN"), dataset: firstPin(row, "DATASET") },
+      draft: "map" in draftPart ? { state: "READ", draft: draftPart.map.get(row.session_id) ?? null } : notRead(draftPart.notRead),
+      plan: "map" in planPart ? { state: "READ", plan: planPart.map.get(row.session_id) ?? null } : notRead(planPart.notRead),
+      analyses: "map" in analysisPart
+        ? (() => { const facts = analysisPart.map.get(row.session_id); return facts ? { state: "READ" as const, ...facts } : notRead("UNAVAILABLE"); })()
+        : notRead(analysisPart.notRead),
+    }]));
+  }
+  // end A3 §9.3
 
   async snapshot(actor: AiNativeActor, sessionId: string, viewContextId: string | null,
     /* S6-B1 (DX-184): the snapshot query selection (strict-parsed by the controller; never persisted, BR-78). */

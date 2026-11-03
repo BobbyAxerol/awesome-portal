@@ -42,6 +42,8 @@ import { AiNativeClock } from "../../clock";
 import type { AiNativeCommandState } from "../../session.contract";
 import {
   AI_NATIVE_EXPERIMENT_LIMITS,
+  AI_NATIVE_PREFLIGHT_REFUSALS_MAX, // A3-D F41
+  type AiNativePreflightRefusal,
   AiNativeCommandReadSchema,
   type AiNativeCommandRead,
   type AiNativeCommandSummary,
@@ -60,6 +62,7 @@ import {
   type AiNativeExperimentsStore,
   type DispatchAttemptRow,
   type DispatchOutcomeRow,
+  type PreflightRefusalRow, // A3-D F41
   type ReconcileRow,
 } from "../experiments.store";
 import { deriveEvidenceState, linkMatches, progressNative } from "./classify";
@@ -68,6 +71,7 @@ import { nativeRunStatus } from "../compile.service";
 import { scopeOf, settledCall, type DispatchActor } from "./dispatcher.service";
 import { AI_NATIVE_RUN_ADMISSION, type AiNativeRunAdmission, type UpstreamResult } from "./run-admission.port";
 import { AiNativeRunStatusProjector } from "./run-status.projection"; // S11-B3 (F14-05)
+import { AiNativeIntentResolver } from "./intent-resolve"; // A3 U-R1
 
 /** S6-B2 (F8-03): the stored preflight facts of a token, verbatim. */
 export type AttemptPreflight = { expires_at_utc_ms: number | null; resource_estimate: Record<string, unknown> | null };
@@ -113,6 +117,15 @@ async function storedPreflights(admission: AiNativeRunAdmission, scope: ReturnTy
   return out;
 }
 
+/** A3-D F41: a stored refusal receipt as the command read publishes it (verbatim fields; no ids of the store's own). */
+export function toPreflightRefusal(row: PreflightRefusalRow): AiNativePreflightRefusal {
+  return {
+    refusal_id: row.refusal_id, at_utc_ms: row.at_utc_ms, plan_revision_id: row.plan_revision_id, http_status: row.http_status, native_code: row.native_code,
+    native_message: row.native_message, gate: row.gate, retry_after_seconds: row.retry_after_seconds, settled_state: row.settled_state, reason_code: row.reason_code,
+    correlation_id: row.correlation_id,
+  };
+}
+
 export function toReconcile(row: ReconcileRow): AiNativeReconcileReceipt {
   // S12-P2B (BR-14 consumer half): unproven candidates of a stranded intent, when the reconcile scanned (never a link).
   const candidates = candidateRunIdsOf(row.upstream_refs);
@@ -120,7 +133,15 @@ export function toReconcile(row: ReconcileRow): AiNativeReconcileReceipt {
     reconcile_id: row.reconcile_id, command_id: row.command_id, method: row.method, answer: row.answer, created_on_reconcile: row.created_on_reconcile,
     attempt_id: row.attempt_id, run_id: row.run_id, reason_code: row.reason_code, at_utc_ms: row.at_utc_ms,
     ...(candidates !== null ? { candidate_run_ids: candidates } : {}),
+    // A3 U-R1: the deadline after which a lookup of this intent is decisive (stored with the UNKNOWN answer).
+    ...(nextCheckOf(row) !== null ? { next_check_not_before_utc_ms: nextCheckOf(row) as number } : {}),
   };
+}
+
+/** A3 U-R1: `upstream_refs.next_check_not_before_utc_ms` of an UNKNOWN receipt, when a safe integer; null otherwise. */
+export function nextCheckOf(row: Pick<ReconcileRow, "answer" | "upstream_refs">): number | null {
+  const value = row.answer === "UNKNOWN" ? row.upstream_refs?.next_check_not_before_utc_ms : undefined;
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
 }
 
 /** S12-P2B: the stored candidate list (`upstream_refs.candidates`) when a scan ran, filtered to well-formed run ids; null otherwise. */
@@ -145,6 +166,8 @@ export class AiNativeCommandReadService {
     @Optional() @Inject(AiNativeRunStatusProjector) private readonly projector: AiNativeRunStatusProjector | null = null,
     /* S11-B5 (F8-10): the preflight TTL the stranded sweep waits after the last send. */
     @Optional() @Inject(CONTROL_API_CONFIG) private readonly config: Partial<Pick<ControlApiConfig, "RESEARCH_PREFLIGHT_TTL_SECONDS">> | null = null,
+    /* A3 U-R1 (F36): the automatic lookup of a stranded intent; absent → the S12 read (reconcile stays the user's). */
+    @Optional() @Inject(AiNativeIntentResolver) private readonly resolver: Pick<AiNativeIntentResolver, "resolveMany"> | null = null,
   ) {}
 
   async read(user: PortalUser, actor: DispatchActor, commandId: string): Promise<AiNativeCommandRead> {
@@ -153,6 +176,8 @@ export class AiNativeCommandReadService {
     // S11-B5 (F8-10, BR-63): a stranded intent past its preflight window is stored OUTCOME_UNKNOWN `STRANDED_REPLAY_WINDOW_CLOSED` (idempotent).
     await sweepStrandedOnTouch(this.store, actor, [commandId], () => this.clock.now(),
       (this.config?.RESEARCH_PREFLIGHT_TTL_SECONDS ?? STRANDED_DEFAULT_TTL_MS / 1000) * 1000);
+    // A3 U-R1 (F36): past its preflight window, the owner's read asks the producer by intent and settles a decisive answer.
+    await this.resolver?.resolveMany(actor, [commandId]);
     const facts = await this.store.withActor(actor, "read", async (tx) => {
       const command = await tx.getCommand(commandId);
       if (!command || command.workspace_id !== actor.workspaceId) throw commandNotReadable();
@@ -167,6 +192,8 @@ export class AiNativeCommandReadService {
         reconciles: await tx.reconcilesOfCommand(commandId, AI_NATIVE_EXPERIMENT_LIMITS.reconcilesMax),
         /* S6-B2 (DX-179): a revoked approval reads REVOKED here too. */
         revokedAt: (await tx.revocationsOfApprovals([approval.approval_id]))[0]?.at_utc_ms ?? null,
+        /* A3-D F41: the refused preflights of this command (a store without them answers null: field absent). */
+        refusals: tx.preflightRefusalsOfCommand ? await tx.preflightRefusalsOfCommand(commandId, AI_NATIVE_PREFLIGHT_REFUSALS_MAX) : null,
       };
     });
     const now = this.clock.now();
@@ -216,6 +243,7 @@ export class AiNativeCommandReadService {
       approval: toApproval(facts.approval, now, facts.revokedAt),
       attempts: toAttempts(facts.attempts, facts.outcomes, preflights),
       reconciles: facts.reconciles.map(toReconcile),
+      ...(facts.refusals ? { preflight_refusals: facts.refusals.map(toPreflightRefusal) } : {}), // A3-D F41
     };
     const { observed_at_utc_ms: _observedAt, ...stable } = observation;
     return AiNativeCommandReadSchema.parse({ ...body, observation, etag: etagOf("command", [body, stable, actor.actorUserId]) });

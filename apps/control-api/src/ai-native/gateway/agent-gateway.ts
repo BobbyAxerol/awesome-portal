@@ -104,6 +104,15 @@ import { AI_NATIVE_OPS_METRICS, opsMonotonicMs } from "../metrics/ops-metrics";
 import { evaluationScopeOfPlan } from "../context/evidence-cache-reader";
 // S11-K1 (audit 5.3): the budget ref of a v1 plan resolves to the authority document recorded with it.
 import { ANX01_BUDGET_REF, resolveBudgetRef } from "../context/budget-ref";
+// A3-E (A3 §10.1–§10.2, DX-436 (1)): the work's authority binding, re-checked before every new tool / provider send.
+import {
+  AI_NATIVE_AUTHORITY_FACTS,
+  authorityRefusal,
+  parseAuthorityBinding,
+  type AiNativeAuthorityBinding,
+  type AiNativeAuthorityFactsReader,
+  type AiNativeAuthorityScope,
+} from "../authority/session-authority";
 
 /** `text.delta` batching (API_AND_TOOL §5): flush at 400 chars or 150 ms. */
 export const TEXT_FLUSH_CHARS = 400;
@@ -154,6 +163,10 @@ interface LiveRun {
   opsStepStartedAtMs?: number;
   opsAfterTools?: boolean;
   opsFirstTextSeen?: boolean;
+  /** A3-E: the binding this unit of work acts under (the outbox row's, else the attempt's); null = none. */
+  authority?: AiNativeAuthorityBinding | null;
+  /** A3-E: the authority refusal a tool call was denied for (the model turn ends after it is recorded). */
+  authorityRefused?: string;
 }
 
 type StepOutcome =
@@ -188,6 +201,8 @@ export class AgentGateway {
     @Optional() @Inject(AI_NATIVE_PROVIDER_GATEWAY) private readonly provider: AiNativeProviderGateway | null = null,
     /* S11-B2 (F14-02): the flags of `checkToolFlags`; absent → no flag gate at the gateway. */
     @Optional() @Inject(CONTROL_API_CONFIG) private readonly flags: ToolSubsetFlags | null = null,
+    /* A3-E (A3 §10.2): the Portal session / account facts reader; absent → no authority check (old wirings byte for byte). */
+    @Optional() @Inject(AI_NATIVE_AUTHORITY_FACTS) private readonly authority: AiNativeAuthorityFactsReader | null = null,
   ) {}
 
   /** Run one claimed outbox row to its next durable boundary. */
@@ -205,6 +220,7 @@ export class AgentGateway {
       results: new Map(),
       interactionByBridgeRef: new Map(),
       buffer: null,
+      authority: parseAuthorityBinding(row.payload.authority_binding ?? ctx.attempt.authority_binding ?? null), // A3-E
     };
     this.live.set(attemptId, run);
     try {
@@ -213,6 +229,8 @@ export class AgentGateway {
       if (ctx.task.state === "PAUSED" && fresh
         && await this.holdIfPaused(ctx, row.kind === "TURN_START" ? "TURN_START" : "TURN_CONTINUE_INTERACTION",
           row.kind === "TURN_START" ? null : String(row.payload.interaction_id ?? ""), [])) return;
+      // A3-E (A3 §10.2): nothing is sent to the provider (start, resume, continuation) on a session that ended.
+      if (!(await this.authorityOrCancel(ctx, run, "EGRESS"))) return;
       if (row.kind === "TURN_START") await this.start(ctx, run);
       else await this.continueInteraction(ctx, run, String(row.payload.interaction_id ?? ""));
     } finally {
@@ -494,6 +512,7 @@ export class AgentGateway {
           // S8-B1 (DX-239 c): membership and consents are re-checked before a resume; a loss cancels the model turn (POLICY).
           if (this.provider?.enabled() && !(await this.prepareProvider(ctx, run, "CONTINUE"))) return;
           if (!this.provider?.enabled() && !(await this.memberOrCancel(ctx, run))) return; // S11-B2 (A: §7.3)
+          if (!(await this.authorityOrCancel(ctx, run, "EGRESS"))) return; // A3-E
           resumes += 1;
           try {
             run.handle = await this.bridge.resumeTurn({ ...run.request, resume: { after_sequence: run.seen, reason: "STREAM_LOST" } });
@@ -516,6 +535,7 @@ export class AgentGateway {
       // S8-B1 (DX-239 c): membership and consents are re-checked before tool results leave; a loss cancels the model turn (POLICY).
       if (this.provider?.enabled() && !(await this.prepareProvider(ctx, run, "CONTINUE"))) return;
       if (!this.provider?.enabled() && !(await this.memberOrCancel(ctx, run))) return; // S11-B2 (A: §7.3)
+      if (!(await this.authorityOrCancel(ctx, run, "EGRESS"))) return; // A3-E: no tool result leaves on an ended session
       if (!(await this.resultsMayLeave(ctx, run, outcome.results))) return; // S11-C2 (BR-97, BR-104)
       let ack: unknown;
       if (run.opsStartedAtMs !== undefined) { // S11-C3 (BR-108): the next model step starts with the tool results.
@@ -643,7 +663,7 @@ export class AgentGateway {
     }
     // S11-B2 (F14-02): one gate on every attempt path, a retry's reuse included: membership, catalog / mode / task kind / schema,
     // the recorded subset (S7-B2 DX-215), the deployment flags, then egress (S8-B1 DX-239 b). A refused call is never dispatched or reused.
-    const check = await this.egressCheck(run, await this.gate(ctx, call));
+    const check = await this.egressCheck(run, await this.gate(ctx, call, run));
     this.noteResultTool(run, toolCallId, publicName); // S11-C2 (BR-97)
     // A retry (DX-30): an earlier attempt of this turn already answered this call; reuse its receipt, never run it again.
     const earlier = await this.store.withSystem((tx) => tx.findTurnCheckpoint(ctx.agentTurn.turn_id, "TOOL_RESULT", toolCallId));
@@ -682,6 +702,7 @@ export class AgentGateway {
       run.results.set(toolCallId, result);
       // S11-C2 (F11-04, BR-104): a revocation seen at this tool ends the model turn now; nothing more is read, dispatched or submitted.
       if (check.failure_code === "MEMBERSHIP_REVOKED") return this.revokedMidStream(ctx, run, "MEMBERSHIP_REVOKED");
+      if (run.authorityRefused === check.failure_code) return this.revokedMidStream(ctx, run, check.failure_code); // A3-E
       return null;
     }
 
@@ -1168,9 +1189,15 @@ export class AgentGateway {
    * (A: §7.3, revocation blocks a new tool or write), `checkToolCall` with the
    * task kind (v0 attempts included), the recorded subset, then the flags.
    */
-  private async gate(ctx: AttemptContext, call: Extract<BridgeEvent, { type: "tool.call.completed" }>["payload"]): Promise<ToolCheck> {
+  private async gate(ctx: AttemptContext, call: Extract<BridgeEvent, { type: "tool.call.completed" }>["payload"], run?: LiveRun): Promise<ToolCheck> {
     if (!(await this.ownerIsMember(ctx))) {
       return { ok: false, outcome: "DENIED", failure_code: "MEMBERSHIP_REVOKED", message_safe: "The session owner is no longer a member of this workspace; nothing was dispatched." };
+    }
+    // A3-E (A3 §10.2): the Portal session (or grant) this work acts under still holds; a refusal ends the model turn after this call.
+    const refused = run ? await this.authorityRefusalOf(ctx, run, "TOOL") : null;
+    if (refused !== null && run) {
+      run.authorityRefused = refused;
+      return { ok: false, outcome: "DENIED", failure_code: refused, message_safe: "Your Portal session for this work has ended; sign in again and resend. Nothing was dispatched." };
     }
     const flagged = checkToolFlags(checkAttemptSubset(checkToolCall(call, ctx.task.binding.mode, ctx.task.kind ?? null), ctx.attempt.context_plan), this.flags);
     return checkToolSideEffect(flagged, this.flags as Readonly<Record<string, unknown>> | null); // S11-K2 (A: 7.3c, BR-21)
@@ -1194,6 +1221,36 @@ export class AgentGateway {
     return false;
   }
 
+  // ------------------------------------------------------------ A3-E (A3 §10.1–§10.2, DX-436 (1))
+
+  /**
+   * Why this work may not start new `scope` work now, or null: its binding (outbox row, else attempt) against the Portal facts read
+   * now. Unwired reader → null (old wirings). A missing binding or an unreadable fact refuses (fail-closed): account active is not
+   * a session, and nothing is upgraded from the session owner's id.
+   */
+  private async authorityRefusalOf(ctx: AttemptContext, run: LiveRun, scope: AiNativeAuthorityScope): Promise<string | null> {
+    if (!this.authority) return null;
+    const binding = run.authority ?? null;
+    if (binding === null) return "AUTHORITY_UNBOUND";
+    let facts;
+    try {
+      facts = await this.authority.facts(binding);
+    } catch {
+      return "AUTHORITY_FACTS_UNAVAILABLE";
+    }
+    return authorityRefusal(binding, facts, scope, this.clock.now(), { actorUserId: ctx.session.owner_user_id, workspaceId: ctx.session.workspace_id });
+  }
+
+  /** Before anything is sent to the provider: a refused binding cancels the model turn by policy with its reason (never a run effect). */
+  private async authorityOrCancel(ctx: AttemptContext, run: LiveRun, scope: AiNativeAuthorityScope): Promise<boolean> {
+    const refused = await this.authorityRefusalOf(ctx, run, scope);
+    if (refused === null) return true;
+    const handle = run.handle ?? (ctx.attempt.status !== "PENDING" ? this.handleOf(ctx) : null);
+    if (handle) await this.bridge.cancelModelTurn(handle, "POLICY").catch(() => null);
+    await this.closeCancelled(ctx.attempt.attempt_id, { requested_by: "POLICY", provider_stop: "BEST_EFFORT", quantbt_effect: "NONE_MODEL_TURN_ONLY" }, undefined, refused);
+    return false;
+  }
+
   // ------------------------------------------------------------ S11-C2 (F11-04, BR-104, BR-97, A: §5.4)
 
   private noteResultTool(run: LiveRun, toolCallId: string, name: string): void {
@@ -1204,7 +1261,7 @@ export class AgentGateway {
    * A revocation seen between events: the model turn is cancelled by policy with the typed reason, nothing more is read from this
    * step, and nothing is dispatched or submitted. A lost membership also drops the actor's capability caches on every instance.
    */
-  private async revokedMidStream(ctx: AttemptContext, run: LiveRun, reason: "MEMBERSHIP_REVOKED" | "EGRESS_CONSENT_REQUIRED" | "EGRESS_POLICY_DENIED"): Promise<StepOutcome> {
+  private async revokedMidStream(ctx: AttemptContext, run: LiveRun, reason: "MEMBERSHIP_REVOKED" | "EGRESS_CONSENT_REQUIRED" | "EGRESS_POLICY_DENIED" | /* A3-E */ string): Promise<StepOutcome> {
     if (reason === "MEMBERSHIP_REVOKED" && this.provider?.enabled()) await this.provider.noteMembershipRevoked(ctx.session, ctx.attempt.attempt_id).catch(() => undefined);
     if (run.handle) await this.bridge.cancelModelTurn(run.handle, "POLICY").catch(() => null);
     await this.closeCancelled(ctx.attempt.attempt_id, { requested_by: "POLICY", provider_stop: "BEST_EFFORT", quantbt_effect: "NONE_MODEL_TURN_ONLY" }, undefined, reason);

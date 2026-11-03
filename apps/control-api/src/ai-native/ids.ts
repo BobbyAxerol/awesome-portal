@@ -43,6 +43,8 @@ export type AiNativeIdPrefix = "ses" | "tsk" | "trn" | "att" | "evt" | "int" | "
   | "sbr"
   // S12-P2A (migration 171): batch runner instance, STEER note.
   | "bri" | "stn"
+  // A3-D F41 (migration 193): preflight refusal receipt.
+  | "pfr"
   // S12-P2B (A2 §13.7): user preference revision (migration 180).
   | "upr";
 

@@ -26,6 +26,7 @@
  * public error.
  */
 
+import { parseAuthorityBinding } from "../authority/session-authority"; // A3-E (migration 195)
 import { Inject, Injectable } from "@nestjs/common";
 import type { Pool, PoolClient } from "pg";
 
@@ -52,6 +53,8 @@ import {
   type PacingReceiptRow,
   type ReuseVerificationRow,
   type RunCancelRow,
+  type RunOriginRow, // A3-G (B1)
+  type PreflightRefusalRow, // A3-D F41
 } from "./experiments.store";
 // S11-E1 (C3 leftover): the db_write_rate counter.
 import { countWriteStatements, recordCommittedWrites } from "../metrics/db-writes";
@@ -86,6 +89,7 @@ const T = {
   revocations: "ai_native.approval_revocations",
   pacing: "ai_native.dispatch_pacing_receipts",
   cancels: "ai_native.run_cancel_receipts",
+  refusals: "ai_native.preflight_refusals", // A3-D F41 (migration 193)
   /* S10-B1 (migration 157). */
   verificationOrder: "ai_native.reuse_verification_order",
   selections: "ai_native.view_selections",
@@ -234,6 +238,16 @@ function pacingFromDb(row: Record<string, unknown>): PacingReceiptRow {
     active: json(row.active),
     actor_user_id: String(row.actor_user_id),
     at_utc_ms: Number(row.at_utc_ms),
+  };
+}
+
+/** A3-D F41 (migration 193). */
+function refusalFromDb(row: Record<string, unknown>): PreflightRefusalRow {
+  return {
+    refusal_id: String(row.refusal_id), command_id: String(row.command_id), workspace_id: String(row.workspace_id), plan_revision_id: String(row.plan_revision_id),
+    fencing_token: Number(row.fencing_token), http_status: int(row.http_status), native_code: text(row.native_code), native_message: text(row.native_message),
+    gate: text(row.gate), retry_after_seconds: int(row.retry_after_seconds), settled_state: row.settled_state as PreflightRefusalRow["settled_state"],
+    reason_code: String(row.reason_code), correlation_id: String(row.correlation_id), actor_user_id: String(row.actor_user_id), at_utc_ms: Number(row.at_utc_ms),
   };
 }
 
@@ -474,6 +488,23 @@ export class AiNativeExperimentsRepository implements AiNativeExperimentsStore {
         const row = await one(`SELECT * FROM ${T.experiments} WHERE workspace_id = $1 AND session_id = $2
           ORDER BY created_at_utc_ms DESC, experiment_id DESC LIMIT 1`, [workspaceId, sessionId]);
         return row ? experimentFromDb(row) : null;
+      },
+      // A3 §9.3 (Resume summary): one statement each for a list page's sessions.
+      latestExperimentsOfSessions: async (workspaceId, sessionIds) => {
+        if (sessionIds.length === 0) return [];
+        return (await many(`SELECT DISTINCT ON (session_id) * FROM ${T.experiments} WHERE workspace_id = $1 AND session_id = ANY($2::text[])
+          ORDER BY session_id, created_at_utc_ms DESC, experiment_id DESC`, [workspaceId, [...sessionIds]])).map(experimentFromDb);
+      },
+      headPlanRevisionFacts: async (experimentIds) => {
+        if (experimentIds.length === 0) return [];
+        return (await many(`SELECT DISTINCT ON (experiment_id) experiment_id, plan_revision_id, seq, compilation_status FROM ${T.revisions}
+            WHERE experiment_id = ANY($1::text[]) ORDER BY experiment_id, seq DESC`, [[...experimentIds]]))
+          .map((row) => ({ experiment_id: String(row.experiment_id), plan_revision_id: String(row.plan_revision_id), seq: Number(row.seq),
+            compilation_status: row.compilation_status as PlanRevisionRow["compilation_status"] }));
+      },
+      approvalsOfPlanRevisions: async (planRevisionIds) => {
+        if (planRevisionIds.length === 0) return [];
+        return (await many(`SELECT * FROM ${T.approvals} WHERE plan_revision_id = ANY($1::text[])`, [[...planRevisionIds]])).map(approvalFromDb);
       },
 
       insertPlanRevision: async (row) => {
@@ -717,6 +748,18 @@ export class AiNativeExperimentsRepository implements AiNativeExperimentsStore {
             row.actor_user_id, row.at_utc_ms],
         );
       },
+      // A3-D F41 (migration 193): one append-only refusal receipt per refused preflight.
+      insertPreflightRefusal: async (row) => {
+        await client.query(
+          `INSERT INTO ${T.refusals} (refusal_id, command_id, workspace_id, plan_revision_id, fencing_token, http_status, native_code, native_message, gate,
+             retry_after_seconds, settled_state, reason_code, correlation_id, actor_user_id, at_utc_ms)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+          [row.refusal_id, row.command_id, row.workspace_id, row.plan_revision_id, row.fencing_token, row.http_status, row.native_code, row.native_message, row.gate,
+            row.retry_after_seconds, row.settled_state, row.reason_code, row.correlation_id, row.actor_user_id, row.at_utc_ms],
+        );
+      },
+      preflightRefusalsOfCommand: async (commandId, limit) =>
+        (await many(`SELECT * FROM ${T.refusals} WHERE command_id = $1 ORDER BY at_utc_ms DESC, refusal_id DESC LIMIT $2`, [commandId, limit])).map(refusalFromDb),
       runCancelsOfCommands: async (commandIds) => {
         if (commandIds.length === 0) return [];
         return (await many(`SELECT * FROM ${T.cancels} WHERE command_id = ANY($1::text[]) ORDER BY at_utc_ms DESC, cancel_id DESC`, [[...commandIds]]))
@@ -804,10 +847,11 @@ export class AiNativeExperimentsRepository implements AiNativeExperimentsStore {
       // ------------------------------------------------------------ S11-B5 (migration 162)
       insertContinuation: async (row) => {
         await client.query(
-          `INSERT INTO ${T.continuations} (continuation_id, workspace_id, experiment_id, approval_id, plan_revision_id, seq, action, reason_code, actor_user_id, at_utc_ms)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+          `INSERT INTO ${T.continuations} (continuation_id, workspace_id, experiment_id, approval_id, plan_revision_id, seq, action, reason_code, actor_user_id, at_utc_ms,
+             authority_binding)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
           [row.continuation_id, row.workspace_id, row.experiment_id, row.approval_id, row.plan_revision_id, row.seq, row.action, row.reason_code, row.actor_user_id,
-            row.at_utc_ms],
+            row.at_utc_ms, /* A3-E (migration 195) */ row.authority_binding ? JSON.stringify(row.authority_binding) : null],
         );
       },
       continuationsOfExperiment: async (experimentId, limit) =>
@@ -815,7 +859,7 @@ export class AiNativeExperimentsRepository implements AiNativeExperimentsStore {
           continuation_id: String(row.continuation_id), workspace_id: String(row.workspace_id), experiment_id: String(row.experiment_id),
           approval_id: String(row.approval_id), plan_revision_id: String(row.plan_revision_id), seq: Number(row.seq),
           action: row.action === "STOP" ? "STOP" as const : "START" as const, reason_code: text(row.reason_code), actor_user_id: String(row.actor_user_id),
-          at_utc_ms: Number(row.at_utc_ms),
+          at_utc_ms: Number(row.at_utc_ms), authority_binding: parseAuthorityBinding(row.authority_binding), // A3-E
         })),
 
       // ------------------------------------------------------------ S12-P2A (migration 171)
@@ -857,6 +901,19 @@ export class AiNativeExperimentsRepository implements AiNativeExperimentsStore {
         return { experiment_nodes: n("experiment_nodes"), experiment_nodes_unobserved: n("experiment_nodes_unobserved"), plans_ready: n("plans_ready"),
           failed: n("failed"), expired: n("expired"), needs_action: n("needs_action") };
       },
+      // A3-G (B1): one indexed lookup per page of runs (`ai_native_command_states_run_idx`), never one read per run.
+      runOrigins: async (workspaceId, runIds) =>
+        (await many(
+          `SELECT s.run_id, c.command_id, e.experiment_id, e.session_id, ses.owner_user_id AS session_owner_user_id
+             FROM ${T.states} s
+             JOIN ${T.commands} c ON c.command_id = s.command_id AND c.runtime = 'REAL'
+             JOIN ${T.approvals} a ON a.approval_id = c.approval_id
+             JOIN ${T.experiments} e ON e.experiment_id = a.experiment_id
+             LEFT JOIN ${T.sessions} ses ON ses.session_id = e.session_id
+            WHERE s.workspace_id = $1 AND s.run_id = ANY($2::text[])`,
+          [workspaceId, [...runIds]])).map((row): RunOriginRow => ({ run_id: String(row.run_id), command_id: String(row.command_id),
+          experiment_id: String(row.experiment_id), session_id: row.session_id == null ? null : String(row.session_id),
+          session_owner_user_id: row.session_owner_user_id == null ? null : String(row.session_owner_user_id) })),
     };
   }
 }

@@ -71,7 +71,12 @@ export function historicalSearchPage(body: Record<string, unknown>, input: Searc
   const native = body.native_search as { ledger?: { total?: number; next_cursor?: string | null } } | undefined;
   const next = native?.ledger?.next_cursor ? { ...input.query, native_cursor: native.ledger.next_cursor } : null;
   const availability = body.availability as { state: string; reason_code: string | null };
-  const absence = native ? null : absenceOf(availability, "historical search") ?? {
+  // A3-C item 5 (A3 §13.2): a fixed profile ran no search, so there are no trials to read: NOT_APPLICABLE, never "unavailable".
+  const profile = body.source_profile as { state?: string } | undefined;
+  const absence = native ? null : profile?.state === "FIXED_PROFILE_NO_SEARCH" ? {
+    code: "FIXED_PROFILE_NO_SEARCH",
+    detail: "historical search: NOT_APPLICABLE · this run's profile is fixed and ran no search, so it has no trial ledger to read",
+  } : absenceOf(availability, "historical search") ?? {
     code: "NATIVE_SEARCH_LEDGER_NOT_PUBLISHED",
     detail: "historical search: this run published no native trial ledger; the response carries its typed source absences",
   };
@@ -143,7 +148,9 @@ export class ResearchSearchReader implements AiNativeSearchReader {
 
   async read(input: SearchReadInput): Promise<ReadResult<ReaderPage>> {
     if (input.lane === "HISTORICAL") {
-      const query = ResearchSearchReadQuerySchema.safeParse({ ...input.query, native_limit: SEARCH_UPSTREAM_PAGE_ROWS });
+      // A3-C item 5: no `native_limit`. The producer's own native page is the same 200 rows (`native-read.service.ts` search, limit = 200),
+      // and an explicit bound on a run without a native ledger is a 400 (`search.service.ts`), which made every fixed run READ_UNAVAILABLE.
+      const query = ResearchSearchReadQuerySchema.safeParse({ ...input.query });
       if (!query.success) throw new AiNativeReadError("UNAVAILABLE");
       const raw = await guardedRead(this.workspaces, input, (scope) => this.search.detail(scope, input.runId, query.data));
       const body = validated(ResearchSearchResponseSchema, raw);

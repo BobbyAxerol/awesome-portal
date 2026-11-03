@@ -38,6 +38,14 @@
  * its `pcr_` receipt in the claim transaction). The synchronous dispatch is
  * the shared helper (`dispatch-now.ts`).
  *
+ * A3 U-R1 (BR-14, BR-63): with the producer lookup bound (REAL), COMMAND_LOOKUP
+ * names every token the command sent: FOUND + link verified → ADMITTED;
+ * NOT_ADMITTED (proof: the intent is closed, or held by another request) →
+ * CONFIRMED_NOT_ACCEPTED and FAILED_BEFORE_ADMISSION `NOT_ADMITTED_<proof>`;
+ * OPEN → the replay step as before, else UNKNOWN with
+ * `next_check_not_before_utc_ms`; not readable (lost membership, refused) →
+ * UNKNOWN with that reason, never "not created" (`intent-resolve.ts`).
+ *
  * What it never does: keep the PortalUser, retry an OUTCOME_UNKNOWN create,
  * re-implement the upstream `stableId` (Q-03), or answer "not accepted".
  */
@@ -91,6 +99,7 @@ import { gateError, pacingDeferred, pacingReceiptRow } from "./dispatch.errors";
 import { dispatchGateRefusal, readGateFacts, type DispatchGateFacts } from "./gates";
 import { boundedPacingVerdict, type PacingConfig } from "./pacing.service";
 import { AI_NATIVE_RUN_COMMAND_LOOKUP, UnavailableCommandLookup, type AiNativeRunCommandLookup } from "./run-admission.port";
+import { lookupVerdict, notAdmittedReason } from "./intent-resolve"; // A3 U-R1
 
 /** S12-P2B (BR-14 consumer half): candidate scan bounds (one page, the newest few checked, a clock skew margin). */
 export const RECONCILE_CANDIDATE_PAGE = 50;
@@ -107,6 +116,7 @@ export function replayAmbiguityOf(settled: Pick<SettledCreate, "classification" 
   if (settled.classification.outcome !== "OUTCOME_UNKNOWN") return null;
   if (settled.reason_code === "RESEARCH_RUN_PREFLIGHT_STALE") return "PREFLIGHT_STALE_AFTER_TTL";
   if (settled.reason_code === "RESEARCH_RUN_CREATE_INVALID" && settled.classification.phase === "MAY_FOLLOW_INSERT") return "INTENT_CONFLICT_COLLAPSED";
+  if (settled.reason_code === "RESEARCH_RUN_INTENT_CONFLICT") return "INTENT_CONFLICT_COLLAPSED"; // A3 U-R1 (BR-67): typed, same meaning on a replay
   return null;
 }
 
@@ -226,20 +236,33 @@ export class AiNativeCommandsService {
     // CHAIN under our token.
     const { owned, token } = claim;
     const refs: Record<string, unknown> = {};
-    const lookup = await this.lookup.byClientIntent(scope, owned.command.client_intent_id).catch(() => ({ kind: "UNAVAILABLE" as const, reason_code: "LOOKUP_FAILED" }));
+    // A3 U-R1 (BR-14): the producer's intent lookup with every token this command sent, decided with the link verify.
+    const { verdict, lookup } = await lookupVerdict(this.lookup, this.dispatcher, actor, owned.command, owned.node, claim.attempts);
     refs.lookup = lookup.kind === "UNAVAILABLE" ? lookup.reason_code : lookup.kind;
-    if (lookup.kind === "FOUND") {
-      const verify = await settledCall(() => this.dispatcher.admission.requestedSpec(scope, lookup.run_id));
-      if (verify.kind === "OK" && linkMatches(verify.body, owned.node)) {
-        const id = await this.finishChain(actor, commandId, token, {
-          method: "COMMAND_LOOKUP", answer: "FOUND", created_on_reconcile: false, attempt_id: null, run_id: lookup.run_id, reason_code: null, upstream_refs: refs,
-        }, key, operationId, digest, { state: "ADMITTED", run_id: lookup.run_id });
-        return this.reconcileAnswer(actor, id, commandId, false);
-      }
-      refs.lookup_verify = verify.kind === "OK" ? "MISMATCH" : verify.kind;
+    // A3 U-R1 (BR-63): the producer holds the run but its dispatch is PENDING: a same-intent replay (accepted past the TTL
+    // for a bound intent) finishes it when the replay gates allow; otherwise the run is linked and the state says PENDING.
+    const redrive = verdict.kind === "ADMITTED" && lookup.kind === "FOUND" && lookup.dispatch_state === "PENDING" ? this.redriveToken(owned, claim.attempts, claim.gate) : null;
+    if (verdict.kind === "ADMITTED" && redrive === null) {
+      if (lookup.kind === "FOUND" && lookup.dispatch_state) refs.dispatch_state = lookup.dispatch_state;
+      const id = await this.finishChain(actor, commandId, token, {
+        method: "COMMAND_LOOKUP", answer: "FOUND", created_on_reconcile: false, attempt_id: null, run_id: verdict.run_id, reason_code: null, upstream_refs: refs,
+      }, key, operationId, digest, { state: "ADMITTED", run_id: verdict.run_id });
+      return this.reconcileAnswer(actor, id, commandId, false);
     }
+    if (redrive !== null) refs.dispatch_state = "PENDING";
+    if (verdict.kind === "NOT_ADMITTED") {
+      // A3 U-R1: proof of non-admission at the producer: the command settles FAILED_BEFORE_ADMISSION (slot and budget released).
+      const reason = notAdmittedReason(verdict.proof);
+      const id = await this.finishChain(actor, commandId, token, {
+        method: "COMMAND_LOOKUP", answer: "CONFIRMED_NOT_ACCEPTED", created_on_reconcile: false, attempt_id: null, run_id: null, reason_code: reason, upstream_refs: refs,
+      }, key, operationId, digest, { state: "FAILED_BEFORE_ADMISSION", run_id: null });
+      return this.reconcileAnswer(actor, id, commandId, false);
+    }
+    if (lookup.kind === "FOUND") refs.lookup_verify = "NOT_READABLE";
+    // A3 U-R1: a send may still be admitted until the latest live preflight expires; after it the lookup is decisive.
+    if (verdict.kind === "OPEN" && verdict.open_until_utc_ms !== null) refs.next_check_not_before_utc_ms = verdict.open_until_utc_ms;
 
-    const skip = await this.replaySkipReason(owned, claim.attempts, claim.gate);
+    const skip = redrive !== null ? { reason: null, preflightToken: redrive } : await this.replaySkipReason(owned, claim.attempts, claim.gate);
     if (skip.reason !== null) {
       refs.replay_skipped = skip.reason;
       // S12-P2B (BR-14 consumer half): after the preflight TTL (or with nothing replayable) list unproven candidates from the
@@ -249,8 +272,12 @@ export class AiNativeCommandsService {
         refs.candidate_scan = candidates.state;
         refs.candidates = candidates.run_ids;
       }
+      // A3 U-R1: with the producer lookup bound the reason is its own (open until a deadline, or not readable); BR-14 otherwise.
+      const unknownReason = lookup.kind === "UNAVAILABLE" && lookup.reason_code === "LOOKUP_UNAVAILABLE_BR14" ? "LOOKUP_UNAVAILABLE_BR14"
+        : verdict.kind === "OPEN" ? "INTENT_OPEN_UNTIL_PREFLIGHT_EXPIRY" : verdict.kind === "UNREADABLE" ? verdict.reason_code : "LOOKUP_UNAVAILABLE_BR14";
       const id = await this.finishChain(actor, commandId, token, {
-        method: "NONE", answer: "UNKNOWN", created_on_reconcile: false, attempt_id: null, run_id: null, reason_code: "LOOKUP_UNAVAILABLE_BR14", upstream_refs: refs,
+        method: lookup.kind === "UNAVAILABLE" && lookup.reason_code === "LOOKUP_UNAVAILABLE_BR14" ? "NONE" : "COMMAND_LOOKUP", answer: "UNKNOWN", created_on_reconcile: false,
+        attempt_id: null, run_id: null, reason_code: unknownReason, upstream_refs: refs,
       }, key, operationId, digest, owned.latest.state === "DISPATCHING" ? { state: "OUTCOME_UNKNOWN", run_id: null } : null);
       return this.reconcileAnswer(actor, id, commandId, false);
     }
@@ -337,6 +364,18 @@ export class AiNativeCommandsService {
     return { state: "SCANNED", run_ids: checked.filter((runId): runId is string => runId !== null) };
   }
 
+  /**
+   * A3 U-R1 (BR-63): the token of the last sent attempt when a bound intent's PENDING dispatch may be finished by a
+   * replay now (dispatch flag, runtime, approval and pause as for any replay; the token's own expiry does not apply:
+   * the producer answers a bound intent before its freshness check). Null otherwise.
+   */
+  private redriveToken(owned: OwnedCommand, attempts: readonly DispatchAttemptRow[], gate: DispatchGateFacts): string | null {
+    if (!this.dispatcher.dispatchEnabled()) return null;
+    if (owned.command.runtime !== this.dispatcher.admission.runtime || !this.dispatcher.admission.canCreate) return null;
+    if (dispatchGateRefusal(gate, this.clock.now(), "REPLAY")) return null;
+    return [...attempts].reverse().find((row) => row.sent_at_utc_ms !== null && row.preflight_token !== null)?.preflight_token ?? null;
+  }
+
   /** Why a same-intent replay is not allowed now (DX-149 step 3), or the stored preflight token to replay with. */
   private async replaySkipReason(owned: OwnedCommand, attempts: readonly DispatchAttemptRow[], gate: DispatchGateFacts)
     : Promise<{ reason: string | null; preflightToken: string | null }> {
@@ -356,9 +395,11 @@ export class AiNativeCommandsService {
 
   /** The end of a chain that sent nothing (or linked from a lookup): receipt (+ state), lease released, under our token. */
   private async finishChain(actor: DispatchActor, commandId: string, token: number, draft: ReceiptDraft, key: string, operationId: AiNativeCommandsOperationId,
-    digest: string, move: { state: "OUTCOME_UNKNOWN" | "ADMITTED"; run_id: string | null } | null): Promise<string> {
+    digest: string, move: { state: "OUTCOME_UNKNOWN" | "ADMITTED" | /* A3 U-R1 */ "FAILED_BEFORE_ADMISSION"; run_id: string | null } | null): Promise<string> {
     const id = await this.dispatcher.fenced(actor, commandId, token, async (tx, command, latest, now) => {
-      if (move?.state === "ADMITTED") {
+      if (move?.state === "FAILED_BEFORE_ADMISSION") {
+        await this.dispatcher.append(tx, command, latest, { state: "FAILED_BEFORE_ADMISSION", reason_code: draft.reason_code }, token, actor, now);
+      } else if (move?.state === "ADMITTED") {
         await this.dispatcher.append(tx, command, latest, { state: "ADMITTED", reason_code: null, run_id: move.run_id, link_verified: true }, token, actor, now);
       } else if (move?.state === "OUTCOME_UNKNOWN") {
         await this.dispatcher.append(tx, command, latest, { state: "OUTCOME_UNKNOWN", reason_code: draft.reason_code }, token, actor, now);

@@ -66,6 +66,34 @@ export interface DiagnoseInput {
   /** The readout of a pinned experiment; null when none was asked (typed absence NO_EXPERIMENT). */
   readout: DiagnoseReadoutFacts | null;
   hypothesisId: string | null;
+  /** A3-H (§8.6): the approved core of the alpha (what a next test keeps unchanged); absent → typed absence NO_APPROVED_CORE. */
+  core?: { core_revision: string | null; invariants: readonly unknown[] } | null;
+}
+
+/** A3-H (§8.6): how a frame reads its outcome; a model's prose never settles it, only a recorded assessment of this scope. */
+export const TEST_FRAME_RULES = Object.freeze({
+  supports_if: "a recorded SUPPORTED_IN_SCOPE assessment citing present evidence of this scope",
+  refutes_if: "a recorded CONTRADICTED_IN_SCOPE assessment citing present evidence of this scope; a test not run (budget) refutes nothing",
+});
+
+/**
+ * A3-H (A3 §8.6 "which hypothesis next?"): one bounded frame per classified hypothesis for the next discriminating test: the
+ * baseline it keeps (the pinned baseline run, else NO_BASELINE_PINNED), what stays unchanged (the approved core, else
+ * NO_APPROVED_CORE), what would support or refute it, and its rivals with their state. A frame is a proposal for the user and
+ * the experiment compiler, never a plan, an approval or a run.
+ */
+export function testFrames(input: DiagnoseInput, baselineRunId: string | null, hypotheses: ReadonlyArray<DiagnosedHypothesis | { hypothesis_id: string; absence: string }>) {
+  const rivals = input.profile.hypotheses?.rivals ?? [];
+  const core = input.core && input.core.core_revision !== null ? { core_revision: input.core.core_revision, invariants: input.core.invariants.length } : { absence: "NO_APPROVED_CORE" as const };
+  return hypotheses.filter((item): item is DiagnosedHypothesis => "verdict" in item).map((item) => ({
+    hypothesis_id: item.hypothesis_id,
+    verdict: item.verdict,
+    baseline: baselineRunId !== null ? { run_id: baselineRunId } : { absence: "NO_BASELINE_PINNED" as const },
+    keep_unchanged: core,
+    ...TEST_FRAME_RULES,
+    rivals: rivals.filter((rival) => rival.of_hypothesis_id === item.hypothesis_id).map((rival) => ({ rival: rival.rival, state: rival.state })),
+    status: "PROPOSAL_ONLY" as const,
+  }));
 }
 
 const scopeRefOf = (scope: unknown): string => {
@@ -185,6 +213,7 @@ export function diagnose(input: DiagnoseInput) {
     rivals: (input.profile.hypotheses?.rivals ?? []).map((rival) => ({ rival: rival.rival, of_hypothesis_id: rival.of_hypothesis_id, state: rival.state,
       assessed_hypothesis_id: rival.assessed_hypothesis_id })),
     context: { counts: context.counts, items: context.items.map((item) => ({ ref: item.ref, run_id: item.run_id, status: item.status, role: item.role })) },
+    ...(input.intent === "DISCRIMINATING_NEXT_TEST" ? { test_frames: testFrames(input, scope.baseline_run_id, hypotheses) } : {}), // A3-H (§8.6)
     profile_truncated: input.profile.truncated,
   };
 }

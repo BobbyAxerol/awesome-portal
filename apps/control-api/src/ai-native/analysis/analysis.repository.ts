@@ -114,6 +114,8 @@ function analysisFromDb(row: Record<string, unknown>): AnalysisRow {
     allowance_grant_ref: strOrNull(row.allowance_grant_ref),
     idempotency_key: strOrNull(row.idempotency_key),
     created_at_utc_ms: num(row.created_at_utc_ms),
+    budget_ref: strOrNull(row.budget_ref), // A3-E (migration 196)
+    budget_basis: row.budget_basis === null || row.budget_basis === undefined ? null : json(row.budget_basis),
   };
 }
 
@@ -302,11 +304,13 @@ export class AiNativeAnalysisRepository implements AiNativeAnalysisStore {
       insertAnalysis: async (row) => {
         await client.query(
           `INSERT INTO ${T.analyses} (analysis_id, workspace_id, session_id, task_id, actor_user_id, origin, kind, definition_version, spec,
-             spec_digest, code_digest, binding_ref, source_kind, labels_allowed, estimate, allowance_grant_ref, idempotency_key, created_at_utc_ms)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12, $13, $14, $15::jsonb, $16, $17, $18)`,
+             spec_digest, code_digest, binding_ref, source_kind, labels_allowed, estimate, allowance_grant_ref, idempotency_key, created_at_utc_ms,
+             budget_ref, budget_basis)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12, $13, $14, $15::jsonb, $16, $17, $18, $19, $20::jsonb)`,
           [row.analysis_id, row.workspace_id, row.session_id, row.task_id, row.actor_user_id, row.origin, row.kind, row.definition_version,
             JSON.stringify(row.spec), row.spec_digest, row.code_digest, row.binding_ref, row.source_kind, row.labels_allowed,
-            JSON.stringify(row.estimate), row.allowance_grant_ref, row.idempotency_key, row.created_at_utc_ms],
+            JSON.stringify(row.estimate), row.allowance_grant_ref, row.idempotency_key, row.created_at_utc_ms,
+            /* A3-E (migration 196) */ row.budget_ref ?? null, row.budget_basis ? JSON.stringify(row.budget_basis) : null],
         );
       },
       getAnalysis: async (id) => {
@@ -324,6 +328,16 @@ export class AiNativeAnalysisRepository implements AiNativeAnalysisStore {
           ORDER BY created_at_utc_ms DESC, analysis_id DESC LIMIT $4`,
         [sessionId, before?.createdAtUtcMs ?? null, before?.analysisId ?? null, limit],
       )).map(analysisFromDb),
+      // A3 §9.3 (Resume summary): one statement for a list page; the window count runs before DISTINCT ON keeps the newest row.
+      analysisTalliesOfSessions: async (sessionIds, excludedKind) => {
+        if (sessionIds.length === 0) return [];
+        return (await client.query(
+          `SELECT DISTINCT ON (session_id) session_id, analysis_id AS newest_analysis_id, count(*) OVER (PARTITION BY session_id) AS count
+             FROM ${T.analyses} WHERE session_id = ANY($1::text[]) AND kind <> $2
+            ORDER BY session_id, created_at_utc_ms DESC, analysis_id DESC`,
+          [[...sessionIds], excludedKind],
+        )).rows.map((row: Record<string, unknown>) => ({ session_id: String(row.session_id), count: Number(row.count), newest_analysis_id: String(row.newest_analysis_id) }));
+      },
       allowanceAnalyses: async (sessionId, limit) => (await many(
         `SELECT * FROM ${T.analyses} WHERE session_id = $1 AND allowance_grant_ref IS NULL ORDER BY created_at_utc_ms, analysis_id LIMIT $2`,
         [sessionId, limit],

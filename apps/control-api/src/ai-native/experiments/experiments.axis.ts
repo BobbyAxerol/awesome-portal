@@ -41,7 +41,7 @@ import { AiNativeClock } from "../clock";
 import type { AiNativeActionAffordance, AiNativeApprovalAxis, AiNativeCommandState, AiNativePlanCompilationStatus } from "../session.contract";
 import { AI_NATIVE_EXPERIMENT_LIMITS, AI_NATIVE_PROBE_PROFILE_ID } from "./experiments.contract";
 import { latestStateOf, nodeStateOf, planDerived, toCommandSummary } from "./experiments.logic";
-import type { AiNativeExperimentAxes, AiNativeExperimentAxisReader } from "./experiments.ports";
+import type { AiNativeExperimentAxes, AiNativeExperimentAxisReader, AiNativePlanSummary } from "./experiments.ports";
 import { AiNativeExperimentsService } from "./experiments.service";
 import { AI_NATIVE_EXPERIMENTS_STORE, type AiNativeExperimentsStore } from "./experiments.store";
 import type { ApprovalRow, PlanRevisionRow, ReconcileRow, RunBudgetFacts } from "./experiments.store";
@@ -317,6 +317,40 @@ export class AiNativeExperimentAxis implements AiNativeExperimentAxisReader {
     const projection = (await this.runStatus.latestOf(workspaceId, [cancel.target_ref!])).get(cancel.target_ref!);
     return { ...result, actions: result.actions.map((row) => withTerminalRun(row, projection)) };
   }
+
+  // A3 §9.3 (Resume summary)
+  /**
+   * The plan axis facts a Resume row draws, for a list page in four reads:
+   * newest experiment per session, its head revision, the head's approval and
+   * that approval's revocation (the snapshot's approval rule). A head with no
+   * approval has no command, so it is CURRENT; with one, `derived` needs the
+   * command and is left null here.
+   */
+  async summaries(actorUserId: string, workspaceId: string, sessionIds: readonly string[]): Promise<ReadonlyMap<string, AiNativePlanSummary | null> | null> {
+    if (!this.experiments.enabled()) return null;
+    const facts = await this.store.withActor({ actorUserId, workspaceId }, "read", async (tx) => {
+      const experiments = await tx.latestExperimentsOfSessions(workspaceId, sessionIds);
+      const heads = await tx.headPlanRevisionFacts(experiments.map((row) => row.experiment_id));
+      const approvals = await tx.approvalsOfPlanRevisions(heads.map((head) => head.plan_revision_id));
+      const revocations = await tx.revocationsOfApprovals(approvals.map((row) => row.approval_id));
+      return { experiments, heads, approvals, revocations };
+    });
+    const now = this.clock.now();
+    const out = new Map<string, AiNativePlanSummary | null>(sessionIds.map((id) => [id, null]));
+    for (const experiment of facts.experiments) {
+      const head = facts.heads.find((row) => row.experiment_id === experiment.experiment_id);
+      if (!head || experiment.session_id === null) continue;
+      const approval = facts.approvals.find((row) => row.plan_revision_id === head.plan_revision_id) ?? null;
+      const revokedAt = approval ? facts.revocations.find((row) => row.approval_id === approval.approval_id)?.at_utc_ms ?? null : null;
+      out.set(experiment.session_id, {
+        experiment_id: experiment.experiment_id, plan_revision_id: head.plan_revision_id, seq: head.seq, compilation_status: head.compilation_status,
+        derived: approval ? null : "CURRENT",
+        approval: approval ? approvalEffectiveWithRevocation(approval, now, revokedAt) : "NONE",
+      });
+    }
+    return out;
+  }
+  // end A3 §9.3
 
   async read(actorUserId: string, workspaceId: string, sessionId: string, contextRevision: number, selection: AiNativeExperimentSelection = {}) {
     if (!this.experiments.enabled()) return null;

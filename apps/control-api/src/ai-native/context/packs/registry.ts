@@ -21,7 +21,8 @@ import { CORE_POLICY_V020_CONTENT, CORE_POLICY_V020_FORBIDDEN_CLAIMS, CORE_POLIC
 import { type AiNativeRuntimeRoute, type PackCondition, RUNTIME_PACK_SOURCE, SKILL_PACK_SOURCES, type SkillPackSource } from "./skills";
 import { BUILTIN_DELTA_RUNTIME_PACK_SOURCE, S11_C1_SKILL_PACK_SOURCES } from "./skills"; // S11-C1 (A: §4.3, F15-02)
 import { STRUCTURED_RETRIEVAL_V100_RETIRED } from "./skills"; // S11-K4
-import { IMPORTED_RUNTIME_PACK_SOURCE_V110, READOUT_REVIEWER_V100_RETIRED } from "./skills"; // S12-P2B (A2 §13.3, QE-T052)
+import { IMPORTED_RUNTIME_PACK_SOURCE_V110, IMPORTED_RUNTIME_PACK_SOURCE_V120, READOUT_REVIEWER_V100_RETIRED } from "./skills"; // S12-P2B (A2 §13.3, QE-T052); A3-C 1.2.0
+import { READOUT_REVIEWER_V110_RETIRED } from "./skills"; // A3-H (A3 §8.6)
 
 export type PackKind = "CORE_POLICY" | "SKILL" | "RUNTIME";
 
@@ -146,12 +147,16 @@ export const SKILL_PACKS: readonly InstructionPack[] = Object.freeze([...SKILL_P
   // S11-K4: the retired 1.0.0 stays resolvable (NOT_AUTO_SELECTED, so selection never offers it).
   .concat([fromSource("SKILL", STRUCTURED_RETRIEVAL_V100_RETIRED, [`${S11_K4_SPEC} › retired structured_retrieval 1.0.0 resolves`])])
   // S12-P2B (QE-T052): the retired readout_reviewer 1.0.0 stays resolvable (NOT_AUTO_SELECTED).
-  .concat([fromSource("SKILL", READOUT_REVIEWER_V100_RETIRED, [`${S12_P2B_SPEC} › retired readout_reviewer 1.0.0 resolves`])]));
+  .concat([fromSource("SKILL", READOUT_REVIEWER_V100_RETIRED, [`${S12_P2B_SPEC} › retired readout_reviewer 1.0.0 resolves`])])
+  // A3-H (A3 §8.6): the retired readout_reviewer 1.1.0 (five intents) stays resolvable by ref + its published digest (NOT_AUTO_SELECTED).
+  .concat([fromSource("SKILL", READOUT_REVIEWER_V110_RETIRED, [`${S12_P2B_SPEC} › retired readout_reviewer 1.1.0 resolves`])]));
 export const RUNTIME_PACKS: readonly InstructionPack[] = Object.freeze([
   // S12-P2B (A2 §13.3): 1.0.0 is retired (NOT_AUTO_SELECTED, still resolvable by ref + digest); 1.1.0 is appended and is the one selected.
   fromSource("RUNTIME", RUNTIME_PACK_SOURCE, [`${SPEC} › HF-V11-13`, `${S12_P2B_SPEC} › retired imported 1.0.0 resolves`]),
   fromSource("RUNTIME", BUILTIN_DELTA_RUNTIME_PACK_SOURCE, [`${S11_C1_SPEC} › A: §4.3 runtime packs per route`]), // S11-C1
-  fromSource("RUNTIME", IMPORTED_RUNTIME_PACK_SOURCE_V110, [`${S12_P2B_SPEC} › QE-T065 runtime pack per profile`, `${S12_P2B_SPEC} › QE-T066 route isolation`])]);
+  fromSource("RUNTIME", IMPORTED_RUNTIME_PACK_SOURCE_V110, [`${S12_P2B_SPEC} › QE-T065 runtime pack per profile`, `${S12_P2B_SPEC} › QE-T066 route isolation`]),
+  // A3-C (F10a/F10b): 1.1.0 retired (still resolvable); 1.2.0 adds the measured unit, timing and refusal and is the one selected.
+  fromSource("RUNTIME", IMPORTED_RUNTIME_PACK_SOURCE_V120, ["test/ai-native-a3c-runtime-units.spec.ts › the imported pack states the measured unit"])]);
 
 /** Every registered pack in a stable order: core policies, skills by name, runtime packs. */
 export const PACK_REGISTRY: readonly InstructionPack[] = Object.freeze([

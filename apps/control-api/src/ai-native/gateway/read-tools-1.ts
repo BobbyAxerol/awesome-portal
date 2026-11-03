@@ -60,6 +60,7 @@ import { refKey } from "../context/manifest"; // S12-P20
 import { AI_NATIVE_REF_ACCESS, type AiNativeRefAccess } from "../context/ref-access"; // S12-P20
 import { writeBoundedRows, writeBoundedSections, type ToolReaderResolver, type ToolRegistryEntry } from "./tool-registry";
 import { ToolFailure, ToolReadFailure, type ToolExecutionContext, type ToolExecutionOutput } from "./tools";
+import { producerRefusedMessage } from "../context/producer-compat"; // A3-C item 2 (C4)
 
 /** One neutral message for a missing and a forbidden resource (F-04). */
 export const READ_NOT_READABLE_MESSAGE = "This research resource is not readable here.";
@@ -96,7 +97,7 @@ async function readThrough<R, T>(
       }
       throw new ToolReadFailure("READ_LANE_CONFLICT", READ_LANE_CONFLICT_MESSAGE, receipt);
     }
-    throw new ToolFailure("READ_UNAVAILABLE", READ_UNAVAILABLE_MESSAGE);
+    throw new ToolFailure("READ_UNAVAILABLE", producerRefusedMessage(typed.absence) ?? READ_UNAVAILABLE_MESSAGE);
   }
 }
 
@@ -275,8 +276,14 @@ async function readEvidenceBundle(args: Record<string, unknown>, context: ToolEx
     const sections = hubSections(hub);
     sections.splice(3, 0, ["series", data.series.map((item) => ({ ...item, values: "NOT_INLINED_READ_SERIES_TOOL" }))]);
     sections.push(["candle_overview", data.candle_overview]);
+    // A3-C item 5 (A3 §13.2): name the kinds asked for and the kinds present, so one missing kind never reads as no evidence.
+    const present = data.series.filter((item) => item.availability.state === "AVAILABLE");
+    const missing = data.series.filter((item) => item.availability.state !== "AVAILABLE").map((item) => `${item.kind} ${item.availability.state}`);
+    const seriesNote = seriesKinds.length === 0 ? "no series kind requested"
+      : `series kinds requested ${seriesKinds.length}, present ${present.length}${present.length > 0 ? ` (${present.map((item) => item.kind).join(", ")})` : ""}`
+        + `${missing.length > 0 ? `; not present: ${missing.join(", ")}` : ""}; values not inlined`;
     return output(writeBoundedSections(head, sections), read.receipt,
-      `Read ${read.receipt.source_kind} HISTORICAL evidence of ${parsed.run_id}: readiness ${hub.readiness}, ${seriesKinds.length} series as facts only, values not inlined`);
+      `Read ${read.receipt.source_kind} HISTORICAL evidence of ${parsed.run_id}: readiness ${hub.readiness}, ${seriesNote}`);
   }
   const head = { ...receiptHead(read.receipt), lane: "CURRENT_SOURCE" };
   const evidence = data.evidence as Record<string, unknown> | null;

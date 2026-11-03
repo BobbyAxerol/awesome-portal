@@ -624,6 +624,8 @@ export const AiNativeSessionSchema = z.object({
   created_at_utc_ms: UtcMsSchema,
   updated_at_utc_ms: UtcMsSchema,
   last_activity_at_utc_ms: UtcMsSchema,
+  /** A3 §9.3 (Resume summary): on list rows only; absent on every other answer and from an older producer. */
+  summary: z.lazy(() => AiNativeSessionSummarySchema).optional(),
 }).strict();
 
 export const AiNativeSessionListPageSchema = z.object({
@@ -1050,6 +1052,32 @@ export const AiNativeReadLaneSchema = z.enum(["HISTORICAL", "CURRENT_SOURCE"]);
 /** RF-05 CG-P13-09 refusal states of the retained current-source lane, carried verbatim. */
 export const AiNativeReadLaneStateSchema = z.enum(["PENDING_SOURCE", "PENDING_RETENTION", "NOT_RETAINED_LEGACY", "NOT_RETAINED_TERMINAL"]);
 
+/** A3-H (C1): the record kinds a profile read lists (one page each, `PROFILE_PAGE_LIMIT`). */
+export const AiNativeReceiptRecordKindSchema = z.enum(["OBSERVATION", "ASSESSMENT", "DECISION"]);
+/** A3-H (C1): three kinds × one page of 50 (the profile page bound): a receipt never lists more. */
+export const AI_NATIVE_RECEIPT_RECORD_REFS_MAX = 150;
+
+/**
+ * A3-H (C1, A3 §8.5): the profile records a `profiles.read` or `research.diagnose` read put in front of the model, ids only.
+ * `delivery`: BODY (the record reached the model), TOMBSTONE (retracted: its id and the retraction only), ID_ONLY (research.diagnose
+ * cites the id and a stance, never a body), NOT_DELIVERED (on the page, but the tool budget cut its section). `beyond_page` names the
+ * kinds with more records than one page: those were not read and their ids are not here. A ref grants nothing: following it re-reads
+ * the profile with the reader's current access.
+ */
+export const AiNativeReceiptRecordRefsSchema = z.object({
+  items: z.array(z.object({
+    record_id: AiNativeRefSchema,
+    kind: AiNativeReceiptRecordKindSchema,
+    delivery: z.enum(["BODY", "TOMBSTONE", "ID_ONLY", "NOT_DELIVERED"]),
+  }).strict()).max(AI_NATIVE_RECEIPT_RECORD_REFS_MAX),
+  page_limit: z.number().int().positive().max(1_000),
+  beyond_page: z.array(AiNativeReceiptRecordKindSchema).max(3),
+  complete: z.boolean(),
+}).strict().superRefine((value, context) => {
+  const cut = value.beyond_page.length > 0 || value.items.some((item) => item.delivery === "NOT_DELIVERED");
+  if (value.complete === cut) context.addIssue({ code: z.ZodIssueCode.custom, path: ["complete"], message: "complete is true exactly when nothing is beyond the page or undelivered" });
+});
+
 /**
  * The only envelope of a research read (DX-70). `complete` is false whenever
  * a page, a budget cut or a section drop happened (V11 §12.7): a reader never
@@ -1089,6 +1117,8 @@ export const AiNativeReadReceiptSchema = z.object({
   }).strict().optional(),
   /* S7-B1 (DX-206, BR-31): the read carried a sourced PRESENT value of the profile or a readout (indirect evidence); its exposure always requires review. */
   indirect_evidence: z.boolean().optional(),
+  /* A3-H (C1): the records of an `aiNativeProfileGetV1` read (profiles.read, research.diagnose); absent on every other read. */
+  record_refs: AiNativeReceiptRecordRefsSchema.optional(),
 }).strict().superRefine((value, context) => {
   if (value.complete && (value.truncated || value.continuation !== null)) {
     context.addIssue({ code: z.ZodIssueCode.custom, path: ["complete"], message: "a truncated or continued read is never complete" });
@@ -1119,6 +1149,60 @@ export const AiNativeArtifactKindSchema = z.enum(["TABLE", "SERIES", "PLOT_SPEC"
 export const AiNativeArtifactStateSchema = z.enum(["STAGED", "READY", "NOT_PERSISTED"]);
 export const AiNativeCoverageSchema = z.enum(["COMPLETE", "PARTIAL"]);
 const AnalysisCountSchema = z.number().int().nonnegative().max(MAX_SAFE);
+
+// ------------------------------------------------------------ A3 §9.3 Resume summary
+
+/** A part of the summary the list did not read: its module is switched off or did not answer. Never a default in place of a fact. */
+const AiNativeSessionSummaryNotReadSchema = z.object({
+  state: z.literal("NOT_READ"),
+  reason_code: z.enum(["NOT_ENABLED", "UNAVAILABLE"]),
+}).strict();
+
+/**
+ * A3 §9.3: what a 00 Resume row needs of its session, read by the session
+ * list in one bounded batch per module over the page's session ids (never a
+ * read per row). A projection of the canonical rows the snapshot reads, at
+ * the list's time; it carries no authority and is never stored. `pins` is
+ * the first pin of each kind at the session's current context revision.
+ */
+export const AiNativeSessionSummarySchema = z.object({
+  schema_version: z.literal("ai_native.session_summary.v1"),
+  pins: z.object({ alpha: AiNativeRefSchema.nullable(), run: AiNativeRefSchema.nullable(), dataset: AiNativeRefSchema.nullable() }).strict(),
+  /** The snapshot's draft rule: the last pinned DRAFT of this workspace, else the newest draft created in the session. */
+  draft: z.discriminatedUnion("state", [
+    z.object({
+      state: z.literal("READ"),
+      draft: z.object({
+        draft_id: AiNativeDraftIdSchema,
+        head_revision_id: AiNativeDraftRevisionIdSchema,
+        head_seq: z.number().int().min(1).max(INT32),
+        registration_state: z.enum(["NOT_REGISTERED", "DRAFT"]),
+        validation: AiNativeDraftValidationAxisSchema,
+      }).strict().nullable(),
+    }).strict(),
+    AiNativeSessionSummaryNotReadSchema,
+  ]),
+  /** The newest experiment's head plan revision. `derived` is null when the head has an approval: its command is not read here. */
+  plan: z.discriminatedUnion("state", [
+    z.object({
+      state: z.literal("READ"),
+      plan: z.object({
+        experiment_id: AiNativeExperimentIdSchema,
+        plan_revision_id: AiNativePlanRevisionIdSchema,
+        seq: z.number().int().min(1).max(INT32),
+        compilation_status: AiNativePlanCompilationStatusSchema,
+        derived: AiNativePlanDerivedSchema.nullable(),
+        approval: AiNativeApprovalAxisSchema,
+      }).strict().nullable(),
+    }).strict(),
+    AiNativeSessionSummaryNotReadSchema,
+  ]),
+  /** Every analysis of the session (internal previews excluded, as in the analyses list); `newest_status` of the newest one, null when none. */
+  analyses: z.discriminatedUnion("state", [
+    z.object({ state: z.literal("READ"), count: AnalysisCountSchema, newest_status: AiNativeAnalysisStatusSchema.nullable() }).strict(),
+    AiNativeSessionSummaryNotReadSchema,
+  ]),
+}).strict();
 
 /** Usage of one attempt as the worker measured it (`resource.getrusage`); never an estimate. */
 export const AiNativeAnalysisUsageSchema = z.object({
@@ -2045,6 +2129,7 @@ export type AiNativeContextManifest = z.infer<typeof AiNativeContextManifestSche
 export type AiNativeSessionContext = z.infer<typeof AiNativeSessionContextSchema>;
 export type AiNativeSession = z.infer<typeof AiNativeSessionSchema>;
 export type AiNativeSessionListPage = z.infer<typeof AiNativeSessionListPageSchema>;
+export type AiNativeSessionSummary = z.infer<typeof AiNativeSessionSummarySchema>; // A3 §9.3
 export type AiNativeSessionCreateRequest = z.infer<typeof AiNativeSessionCreateRequestSchema>;
 export type AiNativeSessionCreateResult = z.infer<typeof AiNativeSessionCreateResultSchema>;
 export type AiNativeActionAffordance = z.infer<typeof AiNativeActionAffordanceSchema>;
@@ -2074,6 +2159,7 @@ export type AiNativeReadGroup = z.infer<typeof AiNativeReadGroupSchema>;
 export type AiNativeReadLane = z.infer<typeof AiNativeReadLaneSchema>;
 export type AiNativeReadLaneState = z.infer<typeof AiNativeReadLaneStateSchema>;
 export type AiNativeReadReceipt = z.infer<typeof AiNativeReadReceiptSchema>;
+export type AiNativeReceiptRecordRefs = z.infer<typeof AiNativeReceiptRecordRefsSchema>; // A3-H (C1)
 export type AiNativeToolCard = z.infer<typeof AiNativeToolCardSchema>;
 export type AiNativeEventType = z.infer<typeof AiNativeEventTypeSchema>;
 export type AiNativeStreamTerminalFrame = z.infer<typeof AiNativeStreamTerminalFrameSchema>;
@@ -3547,3 +3633,48 @@ export type AiNativeInteractionCancelResult = z.infer<typeof AiNativeInteraction
 export type AiNativeLoopSummary = z.infer<typeof AiNativeLoopSummarySchema>;
 export type AiNativeLoopSummaryPart = z.infer<typeof AiNativeLoopSummaryPartSchema>;
 // end S12-P2A
+
+// A3-G (A3 §12.1 B4, F57) · `GET availability` (`aiNativeAvailabilityGetV1`): the runtime state of
+// FEATURE_AI_NATIVE and the runtime off switch, read by the shell (sidebar, palette, Journey, deep link).
+// The one AI Native route the module gate does not close: off, it says why instead of a bare 404.
+export const AiNativeAvailabilityReasonSchema = z.enum(["AI_NATIVE_NOT_ENABLED", "AI_NATIVE_RUNTIME_OFF"]);
+export const AiNativeAvailabilitySchema = z.object({
+  schema_version: z.literal("ai_native.availability.v1"),
+  feature_id: z.literal("AI_NATIVE_LOOP"),
+  state: z.enum(["AVAILABLE", "UNAVAILABLE"]),
+  reason_code: AiNativeAvailabilityReasonSchema.nullable(),
+}).strict();
+export const AiNativeAvailabilityGetV1RequestSchema = z.object({}).strict();
+export const AiNativeAvailabilityGetV1ResponseSchema = AiNativeAvailabilitySchema;
+export type AiNativeAvailability = z.infer<typeof AiNativeAvailabilitySchema>;
+
+// A3-G (A3 §12.1 B1) · `GET run-origins` (`aiNativeRunOriginsGetV1`): which of a page of Research runs an AI
+// Native command of the workspace admitted, its experiment, and its session when the reader owns it.
+export const AI_NATIVE_RUN_ORIGINS_MAX = 50;
+const RunOriginRunIdSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/);
+export const AiNativeRunOriginsGetV1RequestSchema = z.object({
+  /** Comma-separated, 1–50 distinct run ids (a page of the Run Library). */
+  run_ids: z.string().min(1).max(AI_NATIVE_RUN_ORIGINS_MAX * 129).transform((value) => value.split(","))
+    .pipe(z.array(RunOriginRunIdSchema).min(1).max(AI_NATIVE_RUN_ORIGINS_MAX).refine((ids) => new Set(ids).size === ids.length)),
+  workspace_id: AiNativeWorkspaceIdSchema.optional(),
+}).strict();
+export const AiNativeRunOriginSchema = z.object({
+  run_id: RunOriginRunIdSchema,
+  /** AI_NATIVE: a REAL command of this workspace admitted the run. NO_AI_NATIVE_COMMAND: none did (it may still be discussed). */
+  origin: z.enum(["AI_NATIVE", "NO_AI_NATIVE_COMMAND"]),
+  experiment_id: AiNativeExperimentIdSchema.nullable(),
+  command_id: AiNativeCommandIdSchema.nullable(),
+  /** Set only when the reader owns the experiment's session; sessions are owner-only. */
+  session_id: AiNativeSessionIdSchema.nullable(),
+  /** OWNER: `session_id` opens. NOT_OWNER: another member's session (not named). NO_SESSION: the experiment has none. Null when not AI Native. */
+  session_access: z.enum(["OWNER", "NOT_OWNER", "NO_SESSION"]).nullable(),
+}).strict();
+export const AiNativeRunOriginsSchema = z.object({
+  schema_version: z.literal("ai_native.run_origins.v1"),
+  workspace_id: AiNativeWorkspaceIdSchema,
+  items: z.array(AiNativeRunOriginSchema).max(AI_NATIVE_RUN_ORIGINS_MAX),
+}).strict();
+export const AiNativeRunOriginsGetV1ResponseSchema = AiNativeRunOriginsSchema;
+export type AiNativeRunOrigin = z.infer<typeof AiNativeRunOriginSchema>;
+export type AiNativeRunOrigins = z.infer<typeof AiNativeRunOriginsSchema>;
+// end A3-G

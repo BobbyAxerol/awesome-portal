@@ -31,12 +31,13 @@ import {
   ResearchCurrentSourceNotApplicableResponseSchema,
 } from "../../../research/current-source.contract";
 import { ResearchCurrentSourceService } from "../../../research/current-source.service";
-import { ResearchEvidenceSeriesResponseSchema, type ResearchEvidenceSeriesKind } from "../../../research/evidence.contract";
+import type { ResearchEvidenceSeriesKind } from "../../../research/evidence.contract";
 import { ResearchEvidenceService } from "../../../research/evidence.service";
 import { WorkspacesRepository } from "../../../repos/workspaces";
 import { absenceOf, guardedRead, notAvailable, rowsAt, validated, type ReaderPage } from "./paging";
 import { AiNativeReadError, makeReadReceipt, type ReaderInput, type ReaderSourceKind, type ReadResult } from "./receipt";
 import type { ResearchLane } from "./search";
+import { seriesOfProducer } from "./evidence";
 
 export const AI_NATIVE_SERIES_READER = Symbol("AI_NATIVE_SERIES_READER");
 
@@ -129,8 +130,10 @@ export class ResearchSeriesReader implements AiNativeSeriesReader {
     if (!seriesKindInLane(input.lane, input.kind)) throw new AiNativeReadError("UNAVAILABLE");
     if (input.lane === "HISTORICAL") {
       const raw = await guardedRead(this.workspaces, input, (scope) => this.evidence.series(scope, input.runId, input.kind as ResearchEvidenceSeriesKind, input.signal));
-      const body = validated(ResearchEvidenceSeriesResponseSchema, raw);
-      if (body.run_id !== input.runId || body.kind !== input.kind) throw new AiNativeReadError("UNAVAILABLE");
+      // A3-C item 2 (C4): the layered consumer read (unknown keys quarantined; known fields strict; provenance checked).
+      const read = seriesOfProducer(raw, input.runId, input.kind);
+      if (!read.ok) throw new AiNativeReadError("UNAVAILABLE", { code: read.code, detail: `The producer payload was refused at ${read.path}.` });
+      const body = read.data as unknown as Record<string, unknown>;
       return seriesPage(body, input, this.kind);
     }
     const raw = await guardedRead(this.workspaces, input, (scope) =>

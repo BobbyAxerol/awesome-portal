@@ -273,6 +273,16 @@ export class AiNativeDraftsRepository implements AiNativeDraftsStore {
           ORDER BY created_at_utc_ms DESC, draft_id DESC LIMIT 1`, [workspaceId, sessionId]);
         return row ? draftFromDb(row) : null;
       },
+      // A3 §9.3 (Resume summary): one statement each for a list page's sessions.
+      getDrafts: async (draftIds) => {
+        if (draftIds.length === 0) return [];
+        return (await many(`SELECT * FROM ${T.drafts} WHERE draft_id = ANY($1::text[])`, [[...draftIds]])).map(draftFromDb);
+      },
+      latestDraftsOfSessions: async (workspaceId, sessionIds) => {
+        if (sessionIds.length === 0) return [];
+        return (await many(`SELECT DISTINCT ON (session_id) * FROM ${T.drafts} WHERE workspace_id = $1 AND session_id = ANY($2::text[])
+          ORDER BY session_id, created_at_utc_ms DESC, draft_id DESC`, [workspaceId, [...sessionIds]])).map(draftFromDb);
+      },
 
       insertRevision: async (row) => {
         await client.query(

@@ -10,8 +10,10 @@
  * `READ_AUTHORIZED` must not cause that write, and the reader cannot opt out
  * (BR-21 asks the producer for a side-effect-free `readStored`).
  *
- * Until that read exists the tool is unavailable wherever the REAL reader is
- * bound (`FEATURE_AI_NATIVE_FIXTURE_EVIDENCE` not "true"):
+ * A3 U-R2: that read now exists (`readStored`) and the REAL reader uses it,
+ * so the table below is empty; the rules stay for any later read with an
+ * upstream write. While a tool is listed it is unavailable wherever the REAL
+ * reader is bound (`FEATURE_AI_NATIVE_FIXTURE_EVIDENCE` not "true"):
  * - offered catalogs drop it (`toolsForConfig`, `toolsForTask`) when the
  *   deployment config names the flag "false" (the parsed config always has
  *   the key; a harness wiring without it keeps its pinned list);
@@ -30,7 +32,7 @@ export const REPORT_READ_HAS_SIDE_EFFECT_MESSAGE =
 
 /** Tools whose REAL read is not side-effect free, with the typed reason and the producer proposal that would lift it. */
 export const SIDE_EFFECT_READ_TOOLS: Readonly<Record<string, { reason_code: string; proposal: string }>> = Object.freeze({
-  "research.read_report": { reason_code: REPORT_READ_HAS_SIDE_EFFECT, proposal: "BR-21" },
+  // A3 U-R2: `research.read_report` left this table when its REAL reader moved to the side-effect-free `readStored` (BR-21 closed).
 });
 
 /** The flag that binds the side-effect-free FIXTURE readers instead of the REAL ones. */

@@ -90,7 +90,16 @@ export interface AiNativeExperimentAxisReader {
     /* S6-B1 (DX-184): the snapshot query selection (optional; unreadable falls back, never an error). */
     selection?: AiNativeExperimentSelection)
     : Promise<{ axes: AiNativeExperimentAxes; actions: AiNativeActionAffordance[]; selected?: AiNativeExperimentSelected; attention?: AiNativePendingAttention[] } | null>;
+  /**
+   * A3 §9.3 (Resume summary): the newest experiment's head plan of each listed
+   * session in one batch, keyed by session id (null = no experiment). Null
+   * when experiments are off.
+   */
+  summaries?(actorUserId: string, workspaceId: string, sessionIds: readonly string[]): Promise<ReadonlyMap<string, AiNativePlanSummary | null> | null>;
 }
+
+/** A3 §9.3: the plan part of a Resume summary. */
+export type AiNativePlanSummary = NonNullable<Extract<import("../session.contract").AiNativeSessionSummary["plan"], { state: "READ" }>["plan"]>;
 
 // ------------------------------------------------------------------ S6-B1 (ANX-06)
 

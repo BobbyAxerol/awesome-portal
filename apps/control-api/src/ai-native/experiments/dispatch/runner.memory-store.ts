@@ -57,7 +57,8 @@ export class AiNativeBatchRunnerMemoryStore implements AiNativeBatchRunnerStore 
         .sort((left, right) => (leases.get(left.experiment_id)?.last_step_at_utc_ms ?? 0) - (leases.get(right.experiment_id)?.last_step_at_utc_ms ?? 0)
           || left.at_utc_ms - right.at_utc_ms || (left.experiment_id < right.experiment_id ? -1 : 1))
         .slice(0, limit)
-        .map((row) => ({ experiment_id: row.experiment_id, workspace_id: row.workspace_id, continuation_id: row.continuation_id, actor_user_id: row.actor_user_id }));
+        .map((row) => ({ experiment_id: row.experiment_id, workspace_id: row.workspace_id, continuation_id: row.continuation_id, actor_user_id: row.actor_user_id,
+          authority_binding: row.authority_binding ?? null /* A3-E */ }));
     });
   }
 

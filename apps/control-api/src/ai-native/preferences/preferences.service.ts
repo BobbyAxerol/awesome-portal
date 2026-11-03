@@ -25,6 +25,7 @@
  * update or delete a revision, or keep a PortalUser.
  */
 
+import type { AnalysisBudgetPreference } from "../analysis/effective-budget"; // A3-E
 import { Inject, Injectable, Optional } from "@nestjs/common";
 
 import type { ControlApiConfig } from "../../config";
@@ -88,6 +89,18 @@ export class AiNativePreferencesService {
       analysis_max_bars: AI_NATIVE_PREFERENCE_BUDGET_CEILINGS.analysis_max_bars,
       batch_max_nodes: Math.min(nodes, AI_NATIVE_PREFERENCE_BUDGET_CEILINGS.batch_max_nodes),
     };
+  }
+
+  /**
+   * A3-E (A3 §11.3, `AI_NATIVE_BUDGET_PREFERENCES`): the analysis bounds the analysis service resolves every request against, as a
+   * read reports them (`budget_effective` = min(saved, today's limit), null = not set) with the revision seq. Never a grant.
+   */
+  async analysisBudgetOf(actorUserId: string): Promise<AnalysisBudgetPreference> {
+    const head = await this.store.head(actorUserId);
+    const limits = this.limits();
+    const saved = (head?.values ?? AI_NATIVE_EMPTY_PREFERENCE_VALUES).budget_defaults;
+    const bound = (field: "analysis_cpu_ms" | "analysis_wall_ms" | "analysis_max_bars") => saved[field] === null ? null : Math.min(saved[field]!, limits[field]);
+    return { seq: head?.seq ?? 0, analysis_cpu_ms: bound("analysis_cpu_ms"), analysis_wall_ms: bound("analysis_wall_ms"), analysis_max_bars: bound("analysis_max_bars") };
   }
 
   async read(actor: PreferencesActor): Promise<{ body: AiNativeUserPreferences; etag: string }> {

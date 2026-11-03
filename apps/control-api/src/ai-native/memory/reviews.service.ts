@@ -18,6 +18,7 @@
  * State is derived on read (`readout.logic` `attemptState`), never stored.
  */
 
+import { sessionBindingOf, type AiNativeRequestAuthority } from "../authority/session-authority"; // A3-E
 import { Inject, Injectable, Optional } from "@nestjs/common";
 
 import type { ControlApiConfig } from "../../config";
@@ -48,7 +49,7 @@ import { AiNativeMemoryError } from "./memory.http";
 import { AI_NATIVE_FINDING_CHECK, type AiNativeFindingCheckPort } from "./memory.ports";
 import { parseToolCard, recentSessionEvents } from "./memory.read";
 import { AI_NATIVE_MEMORY_READ_LIMITS, AI_NATIVE_MEMORY_STORE, type AiNativeMemoryStore, type AiNativeMemoryUnit } from "./memory.store";
-import { attemptState, evidenceFactsOfAttempts, evidenceFactsOfEvents, isAvailable, nodeRun, reviewScopeKey } from "./readout.logic";
+import { attemptState, evidenceFactsOfAttempts, evidenceFactsOfEvents, factsOfLane, isAvailable, nodeRun, REVIEW_EVIDENCE_LANE, reviewScopeKey } from "./readout.logic";
 
 const BUSY_STATES = new Set(["RUNNING", "WAITING_APPROVAL", "WAITING_RESOURCE", "PAUSED"]);
 const OPERATION_ID = "aiNativeReviewRequestV1" as const;
@@ -90,7 +91,7 @@ export class AiNativeReviewsService {
   }
 
   /** S7-1: 202 with a new attempt, or 200 with the stored receipt of an identical earlier request (`replayed`). */
-  async request(actor: { actorUserId: string }, workspaceId: string, request: AiNativeReviewRequest): Promise<AiNativeReviewAttemptReceipt> {
+  async request(actor: { actorUserId: string; authority?: AiNativeRequestAuthority }, workspaceId: string, request: AiNativeReviewRequest): Promise<AiNativeReviewAttemptReceipt> {
     if (!this.enabled()) throw new AiNativeError("AI_NATIVE_REVIEWS_NOT_ENABLED", "AI Native resource was not found.", 404);
     const unitScope = { actorUserId: actor.actorUserId, workspaceId };
     const digest = requestDigest(OPERATION_ID, request.session_id, { ...request, idempotency_key: undefined });
@@ -141,6 +142,7 @@ export class AiNativeReviewsService {
         fixture: null,
         now,
         ...(prepared ? { precompiled: prepared.precompiled } : {}),
+        authorityBinding: sessionBindingOf(actor.authority, actor.actorUserId, workspaceId, now), // A3-E (A3 §10.1)
       });
       // S10-B2 (F10-04): the compaction this review turn's plan decided and its PROMPT rows, in this transaction (like a chat send).
       if (prepared && this.planner) {
@@ -193,7 +195,8 @@ export class AiNativeReviewsService {
       await ownedSession(unit.session, actor.actorUserId, attempt.session_id);
       const { events } = await recentSessionEvents(unit.session, attempt.session_id);
       const attempts = await unit.memory.reviewAttemptsOfSession(attempt.session_id, AI_NATIVE_MEMORY_READ_LIMITS.attemptsPerSession);
-      const facts = [...evidenceFactsOfEvents(events, parseToolCard), ...evidenceFactsOfAttempts(attempts)];
+      // A3-C (A3 §8.2): the attempt's lane only, so a current-source revision never makes a historical review STALE.
+      const facts = factsOfLane([...evidenceFactsOfEvents(events, parseToolCard), ...evidenceFactsOfAttempts(attempts)], attempt.scope.lane ?? REVIEW_EVIDENCE_LANE);
       const output = (await unit.memory.reviewOutputsOf([reviewId]))[0] ?? null;
       const turn = await unit.session.getTurn(attempt.turn_id);
       const derived = attemptState({ attempt, output, turnStatus: turn?.status ?? null, facts });
@@ -248,7 +251,7 @@ export class AiNativeReviewsService {
       if (selected.length === 0) {
         throw new AiNativeMemoryError("REVIEW_EVIDENCE_NOT_READY", "No run of this scope exists yet; nothing was requested.", 409, { evidence_read: [] });
       }
-      return { experiment_id: experimentId, plan_revision_id: head.plan_revision_id, node_id: nodeId ?? null, run_ids: [...new Set(selected)].slice(0, 9), lane: "HISTORICAL" };
+      return { experiment_id: experimentId, plan_revision_id: head.plan_revision_id, node_id: nodeId ?? null, run_ids: [...new Set(selected)].slice(0, 9), lane: REVIEW_EVIDENCE_LANE };
     }
     if (nodeId !== undefined || runIds === undefined) throw scopeInvalid("Name an experiment or the runs to review.");
     const session = await unit.session.getSession(request.session_id);
@@ -257,7 +260,7 @@ export class AiNativeReviewsService {
     const commandIds = (await unit.experiments.commandsOfSession(workspaceId, request.session_id)).map((row) => row.command_id);
     const linked = new Set(commandIds.length > 0 ? (await unit.experiments.commandStates(commandIds)).flatMap((row) => (row.run_id ? [row.run_id] : [])) : []);
     if (runIds.some((id) => !pinned.has(id) && !linked.has(id))) throw scopeInvalid("A named run is not pinned or linked in this session.");
-    return { experiment_id: null, plan_revision_id: null, node_id: null, run_ids: [...new Set(runIds)], lane: "HISTORICAL" };
+    return { experiment_id: null, plan_revision_id: null, node_id: null, run_ids: [...new Set(runIds)], lane: REVIEW_EVIDENCE_LANE };
   }
 }
 

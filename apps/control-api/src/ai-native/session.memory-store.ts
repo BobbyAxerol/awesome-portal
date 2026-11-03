@@ -177,7 +177,8 @@ export class AiNativeMemoryStore implements AiNativeStore {
           .filter((row) => row.workspace_id === workspaceId && row.owner_user_id === ownerUserId && after(row, before))
           .sort((left, right) => right.last_activity_at - left.last_activity_at || (right.session_id > left.session_id ? 1 : -1))
           .slice(0, limit)
-          .map((row): SessionListRow => ({ ...clone(row), ...tallies(row.session_id), task_state: tasksOf(row.session_id)[0]?.state ?? null }));
+          .map((row): SessionListRow => ({ ...clone(row), ...tallies(row.session_id), task_state: tasksOf(row.session_id)[0]?.state ?? null,
+            /* A3 §9.3 */ pinned_refs: clone(s().contexts.find((item) => item.session_id === row.session_id && item.context_revision === row.context_revision)?.pinned_refs ?? null) }));
       },
       sessionTallies: async (id) => tallies(id),
 

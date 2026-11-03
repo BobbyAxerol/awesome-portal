@@ -27,6 +27,7 @@
  * the upstream cancel for that call only (Q-02); nothing here keeps it.
  */
 
+import { requestAuthorityOf } from "../../authority/session-authority"; // A3-E
 import { Body, type CanActivate, Controller, Inject, Injectable, Param, Post, Req, Res, UseFilters, UseGuards } from "@nestjs/common";
 import type { FastifyReply } from "fastify";
 
@@ -97,7 +98,7 @@ export class AiNativeExperimentDispatchRemainingController {
     grammar(AiNativeExperimentIdSchema, raw);
     const parsed = AiNativeExperimentContinuationV1RequestSchema.safeParse(body);
     if (!parsed.success) invalid();
-    const { receipt } = await this.continuations.continuation(actorOf(request), raw, parsed.data);
+    const { receipt } = await this.continuations.continuation(actorOf(request), raw, parsed.data, requestAuthorityOf(request.portalSession) /* A3-E */);
     return reply.code(200).header("cache-control", "no-store").send(receipt);
   }
 }

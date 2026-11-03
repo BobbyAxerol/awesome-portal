@@ -271,6 +271,17 @@ export class AiNativeAuthoringRepository implements AiNativeAuthoringStore {
         const [row] = await many(`SELECT * FROM ${T.validations} WHERE draft_id = $1 ORDER BY created_at_utc_ms DESC, validation_id DESC LIMIT 1`, [draftId]);
         return row ? validationFromDb(row) : null;
       },
+      // A3 §9.3 (Resume summary): the two reads above, one statement each for a list page.
+      newestValidationsByDigests: async (workspaceId, digests) => {
+        if (digests.length === 0) return [];
+        return (await many(`SELECT DISTINCT ON (source_digest) * FROM ${T.validations} WHERE workspace_id = $1 AND source_digest = ANY($2::text[])
+          ORDER BY source_digest, created_at_utc_ms DESC, validation_id DESC`, [workspaceId, [...digests]])).map(validationFromDb);
+      },
+      latestValidationsOfDrafts: async (draftIds) => {
+        if (draftIds.length === 0) return [];
+        return (await many(`SELECT DISTINCT ON (draft_id) * FROM ${T.validations} WHERE draft_id = ANY($1::text[])
+          ORDER BY draft_id, created_at_utc_ms DESC, validation_id DESC`, [[...draftIds]])).map(validationFromDb);
+      },
 
       insertRegistration: async (row) => {
         await client.query(
@@ -289,6 +300,10 @@ export class AiNativeAuthoringRepository implements AiNativeAuthoringStore {
       registrationByDigest: async (workspaceId, digest) => {
         const [row] = await many(`SELECT * FROM ${T.registrations} WHERE workspace_id = $1 AND source_digest = $2`, [workspaceId, digest]);
         return row ? registrationFromDb(row) : null;
+      },
+      registrationsByDigests: async (workspaceId, digests) => { // A3 §9.3 (Resume summary)
+        if (digests.length === 0) return [];
+        return (await many(`SELECT * FROM ${T.registrations} WHERE workspace_id = $1 AND source_digest = ANY($2::text[])`, [workspaceId, [...digests]])).map(registrationFromDb);
       },
       registrationByAlphaVersion: async (workspaceId, versionId) => {
         const [row] = await many(`SELECT * FROM ${T.registrations} WHERE workspace_id = $1 AND alpha_version_id = $2 ORDER BY created_at_utc_ms LIMIT 1`,

@@ -36,6 +36,7 @@ import { requestDigest, type AiNativeOperationId } from "../commands";
 import { AiNativeEventsFanout } from "../events.fanout";
 import { newAiNativeId } from "../ids";
 import { draftAffordances, toPublicEvent } from "../projection";
+import type { AiNativeSessionSummary } from "../session.contract"; // A3 §9.3
 import type { AiNativeActionAffordance, AiNativeContextRef, AiNativeDraftAxis, AiNativeDraftValidationAxis, AiNativePreviewAxis, AiNativeProposalAxis } from "../session.contract";
 import type { AiNativeStore } from "../session.store";
 import {
@@ -59,6 +60,8 @@ import {
   /* S11-B1 */ type AiNativeDraftColdEntry,
   /* S11-B1 */ type AiNativeDraftContractParameter,
   /* S11-B1 */ type AiNativeDraftRevisionContract,
+  AiNativeRegisteredSourceSchema,
+  type AiNativeRegisteredSource,
 } from "./drafts.contract";
 /* S11-B1 (BR-59, BR-60, BR-115) */
 import { ANALYSIS_ORIGIN_CITABLE, analysisScaffold } from "./analysis-origin";
@@ -79,6 +82,7 @@ import {
   NOT_REGISTERED,
   proposalAxisState,
   sourceDigest,
+  splitLines,
   toDraft,
   toProposal,
   toRevision,
@@ -107,6 +111,8 @@ import {
   type RevisionRow,
 } from "./drafts.store";
 import { AiNativeDraftTemplates } from "./templates";
+import { AI_NATIVE_REGISTERED_SOURCE_READER, type AiNativeRegisteredSourceReader, type RegisteredSourceRead } from "../context/readers/alpha-source"; // A3 U-R3
+import { AiNativeReadError } from "../context/readers/receipt"; // A3 U-R3
 
 export interface DraftsActor {
   actorUserId: string;
@@ -121,7 +127,20 @@ export interface AiNativeDraftAxisReader {
     axes: { proposal: AiNativeProposalAxis | null; draft_validation: AiNativeDraftValidationAxis; draft?: AiNativeDraftAxis; preview?: AiNativePreviewAxis };
     actions: AiNativeActionAffordance[];
   } | null>;
+  /**
+   * A3 §9.3 (Resume summary): the draft each listed session works on, by the
+   * rule of `read`, in one batch over the page; keyed by session id (null =
+   * no draft). Null when drafts are off.
+   */
+  summaries?(actorUserId: string, workspaceId: string, sessions: readonly AiNativeDraftSummaryInput[]): Promise<ReadonlyMap<string, AiNativeDraftSummary | null> | null>;
 }
+
+/** A3 §9.3: a listed session as the draft summary needs it. */
+export interface AiNativeDraftSummaryInput {
+  session_id: string;
+  pinned_refs: readonly AiNativeContextRef[];
+}
+export type AiNativeDraftSummary = NonNullable<Extract<AiNativeSessionSummary["draft"], { state: "READ" }>["draft"]>;
 
 /** The built-in Delta alpha is installed, never imported, never a draft origin (HF-V1-23). */
 export function isBuiltInAlpha(alphaId: string | null | undefined, alphaVersionId?: string | null): boolean {
@@ -279,6 +298,7 @@ export class AiNativeDraftsService implements AiNativeDraftAxisReader {
     @Optional() @Inject(AI_NATIVE_DRAFT_VALIDATION_LOOKUP) private readonly validations: AiNativeDraftValidationLookup | null = null,
     @Optional() @Inject(AI_NATIVE_DRAFT_PREVIEW_AXIS) private readonly previews: AiNativeDraftPreviewAxisReader | null = null,
     /* S11-B1 (BR-115) */ @Optional() @Inject(AI_NATIVE_DRAFT_ANALYSIS_LOOKUP) private readonly analyses: AiNativeDraftAnalysisLookup | null = null,
+    /* A3 U-R3 (BR-11) */ @Optional() @Inject(AI_NATIVE_REGISTERED_SOURCE_READER) private readonly registeredSources: AiNativeRegisteredSourceReader | null = null,
   ) {
     this.registrations = registrations ?? NOT_REGISTERED_LOOKUP;
   }
@@ -400,7 +420,10 @@ export class AiNativeDraftsService implements AiNativeDraftAxisReader {
     /* S11-B1 (BR-115): the attempt through the analysis service's own read (session owner, no preview rows); the replay of a key reads nothing new. */
     const cited = origin.kind === "ANALYSIS" ? await this.citedAnalysis(actor, origin.analysis_id, origin.attempt_ordinal, key) : null;
     const registered = origin.kind === "REGISTERED_VERSION" ? await this.registrations.byAlphaVersion(actor, origin.alpha_version_id) : null;
-    if (origin.kind === "REGISTERED_VERSION" && registered === null) throw originNotReadable();
+    /* A3 U-R3 (BR-11): a version registered outside AI Native: its immutable stored bytes seed the child (the registered bytes never change). */
+    const external = origin.kind === "REGISTERED_VERSION" && registered === null
+      ? await this.externalOrigin(actor, origin.alpha_version_id, body.alpha_id ?? null, key) : null;
+    if (origin.kind === "REGISTERED_VERSION" && registered === null && external === undefined) throw originNotReadable();
     if (registered && isBuiltInAlpha(registered.alpha_id, registered.alpha_version_id)) throw builtInRefused();
 
     const { result, replayed } = await keyedCommand({ store: this.store, clock: this.clock }, {
@@ -434,6 +457,12 @@ export class AiNativeDraftsService implements AiNativeDraftAxisReader {
         parent = source.revision_id;
         alphaId = alphaId ?? (/^[a-z][a-z0-9-]{2,63}$/.test(registered.alpha_id) ? registered.alpha_id : null);
         storedOrigin = { kind: "REGISTERED_VERSION", alpha_version_id: registered.alpha_version_id };
+      } else if (origin.kind === "REGISTERED_VERSION" && external) {
+        // A3 U-R3: the exact stored text; the child's first revision has no AI Native parent, its origin names the version (lineage).
+        if (sourceDigest(external.source_text) !== external.source_digest) throw originNotReadable();
+        text = external.source_text;
+        alphaId = alphaId ?? external.alpha_id;
+        storedOrigin = { kind: "REGISTERED_VERSION", alpha_version_id: external.alpha_version_id };
       } else if (origin.kind === "ANALYSIS" && cited) {
         // S11-B1 (BR-115): the scaffold cites the attempt; the definition lines are the source mapping kept on the origin.
         const scaffold = analysisScaffold(cited);
@@ -493,6 +522,58 @@ export class AiNativeDraftsService implements AiNativeDraftAxisReader {
         created_at_utc_ms: now,
       });
     }
+  }
+
+  /**
+   * A3 U-R3 (BR-11): the stored bytes of a version registered outside AI
+   * Native, for a child draft. undefined = not readable here (no reader, a
+   * forbidden or unknown version: one neutral 422); a version with no
+   * servable bytes is refused 422 `DRAFT_ORIGIN_NOT_READABLE` naming its
+   * reason; null = a replay of a key already used (its receipt answers).
+   */
+  private async externalOrigin(actor: DraftsActor, alphaVersionId: string, alphaId: string | null, key: string)
+    : Promise<Extract<RegisteredSourceRead, { state: "AVAILABLE" }> | null | undefined> {
+    const prior = await this.store.withActor(actor, "read", (tx) => tx.findCommandReceipt(actor.workspaceId, key));
+    if (prior) return null;
+    if (!this.registeredSources) return undefined;
+    let read: RegisteredSourceRead;
+    try {
+      read = await this.registeredSources.read({ actorUserId: actor.actorUserId, workspaceId: actor.workspaceId, nowUtcMs: this.clock.now(), alphaId, alphaVersionId });
+    } catch (error) {
+      if (error instanceof AiNativeReadError) return undefined;
+      throw error;
+    }
+    if (read.state === "AVAILABLE") {
+      if (isBuiltInAlpha(read.alpha_id, read.alpha_version_id)) throw builtInRefused();
+      return read;
+    }
+    if (read.state === "NOT_PUBLISHED") throw builtInRefused();
+    throw new AiNativeError("DRAFT_ORIGIN_NOT_READABLE", `The registered source of ${alphaVersionId} is not served (${read.reason_code}); nothing was created.`, 422);
+  }
+
+  /**
+   * A3 U-R3 (BR-11): `GET /alpha-versions/{id}/source` — the registered bytes
+   * for the 02 / 03 read-only editor (members read, drafts flag). A forbidden
+   * or unknown version is the neutral 404; a version without servable bytes
+   * is a 200 with its typed state and no text.
+   */
+  async registeredSource(actor: DraftsActor, alphaId: string, alphaVersionId: string): Promise<AiNativeRegisteredSource> {
+    if (!this.registeredSources) throw AiNativeError.unavailable("Registered source is not readable in this deployment; nothing was read.");
+    let read: RegisteredSourceRead;
+    try {
+      read = await this.registeredSources.read({ actorUserId: actor.actorUserId, workspaceId: actor.workspaceId, nowUtcMs: this.clock.now(), alphaId, alphaVersionId });
+    } catch (error) {
+      if (error instanceof AiNativeReadError && error.reason === "NOT_READABLE") throw draftNotReadable();
+      if (error instanceof AiNativeReadError) throw AiNativeError.unavailable("Registered source could not be read; nothing was read.");
+      throw error;
+    }
+    if (read.state === "NOT_AVAILABLE_IN_FIXTURE") throw AiNativeError.unavailable("No registered source bytes exist in a fixture deployment; nothing was read.");
+    if (read.state === "AVAILABLE") {
+      const body = { schema_version: "ai_native.registered_source.v1" as const, ...read, line_count: splitLines(read.source_text).lines.length };
+      return AiNativeRegisteredSourceSchema.parse({ ...body, etag: etagOf("registered_source", [read.alpha_version_id, read.source_digest, actor.actorUserId]) });
+    }
+    const body = { schema_version: "ai_native.registered_source.v1" as const, ...read };
+    return AiNativeRegisteredSourceSchema.parse({ ...body, etag: etagOf("registered_source", [read.alpha_version_id, read.state, read.reason_code, actor.actorUserId]) });
   }
 
   /**
@@ -799,4 +880,52 @@ export class AiNativeDraftsService implements AiNativeDraftAxisReader {
       return null;
     }
   }
+
+  // A3 §9.3 (Resume summary)
+  /**
+   * `read`'s draft rule for a list page: the last pinned DRAFT of this
+   * workspace, else the newest draft of the session; then its head, the
+   * registration of the head bytes and the validation axis. A fixed number of
+   * reads whatever the page size; an unreadable store throws (the list says
+   * NOT_READ for every row, never "no draft").
+   */
+  async summaries(actorUserId: string, workspaceId: string, sessions: readonly AiNativeDraftSummaryInput[]): Promise<ReadonlyMap<string, AiNativeDraftSummary | null> | null> {
+    if (!this.enabled()) return null;
+    const actor = { actorUserId, workspaceId };
+    const facts = await this.store.withActor(actor, "read", async (tx) => {
+      const pinnedIds = [...new Set(sessions.flatMap((session) => session.pinned_refs.filter((ref) => ref.ref_kind === "DRAFT").map((ref) => ref.ref)))];
+      const pinned = new Map((await tx.getDrafts(pinnedIds)).filter((row) => row.workspace_id === workspaceId).map((row) => [row.draft_id, row]));
+      const chosen = new Map<string, DraftRow>();
+      for (const session of sessions) {
+        const ref = [...session.pinned_refs].reverse().find((item) => item.ref_kind === "DRAFT" && pinned.has(item.ref));
+        if (ref) chosen.set(session.session_id, pinned.get(ref.ref)!);
+      }
+      const unpinned = sessions.map((session) => session.session_id).filter((id) => !chosen.has(id));
+      for (const row of await tx.latestDraftsOfSessions(workspaceId, unpinned)) if (row.session_id) chosen.set(row.session_id, row);
+      const heads = new Map((await tx.headRevisions([...new Set([...chosen.values()].map((row) => row.draft_id))])).map((head) => [head.draft_id, head]));
+      return { chosen, heads };
+    });
+    const heads = [...facts.heads.values()];
+    const digests = [...new Set(heads.map((head) => head.source_digest))];
+    const registrations = this.registrations.byDigests ? await this.registrations.byDigests(actor, digests) : null;
+    if (registrations === null) throw new Error("registration lookup has no batch read");
+    const axes = this.validations
+      ? this.validations.axes ? await this.validations.axes(actor, heads.map((head) => ({ draft_id: head.draft_id, source_digest: head.source_digest }))) : null
+      : new Map<string, AiNativeDraftValidationAxis>();
+    if (axes === null) throw new Error("validation lookup has no batch read");
+    const out = new Map<string, AiNativeDraftSummary | null>();
+    for (const session of sessions) {
+      const draft = facts.chosen.get(session.session_id);
+      const head = draft ? facts.heads.get(draft.draft_id) : undefined;
+      out.set(session.session_id, draft && head ? {
+        draft_id: draft.draft_id,
+        head_revision_id: head.revision_id,
+        head_seq: head.seq,
+        registration_state: registrations.has(head.source_digest) ? "DRAFT" : "NOT_REGISTERED",
+        validation: axes.get(draft.draft_id) ?? "NOT_CHECKED",
+      } : null);
+    }
+    return out;
+  }
+  // end A3 §9.3
 }

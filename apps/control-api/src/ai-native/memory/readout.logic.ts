@@ -23,6 +23,7 @@ import type {
   AiNativeEvidenceValue,
   AiNativeExposureUnit,
   AiNativeProfileRef,
+  AiNativeReadLane,
   AiNativeReviewState,
   AiNativeToolCard,
 } from "../session.contract";
@@ -50,6 +51,19 @@ import type { ReviewAttemptRow, ReviewOutputRow } from "./memory.store";
 export interface EvidenceFact extends AiNativeReviewEvidenceRead {
   read_at_utc_ms: number;
   source_kind: "REAL" | "FIXTURE" | null;
+  /** A3-C (A3 §8.2): the lane the read was made on, from the card or receipt (an EVIDENCE card and a receipt without a lane are historical). */
+  lane: AiNativeReadLane;
+}
+
+/**
+ * A3-C (A3 §8.2): the one lane a review reads. Its evidence read is the scope-only Hub read (`AiNativeEvidenceFindingCheck`), which
+ * publishes the historical lane only, so a review attempt is historical and only historical facts can make it waiting or stale.
+ */
+export const REVIEW_EVIDENCE_LANE: AiNativeReadLane = "HISTORICAL";
+
+/** A3-C (A3 §8.2): the facts read on one lane; evidence of another lane never counts for it. */
+export function factsOfLane(facts: readonly EvidenceFact[], lane: AiNativeReadLane): EvidenceFact[] {
+  return facts.filter((fact) => fact.lane === lane);
 }
 
 const READINESS = new Set(["COMPLETE", "PARTIAL", "NOT_READY"]);
@@ -63,7 +77,7 @@ export function evidenceFactsOfEvents(events: readonly EventRow[], parseCard: (r
     if (!card) continue;
     if (card.kind === "EVIDENCE") {
       facts.push({ run_id: card.run_id, revision: card.revision, readiness: card.readiness, availability_state: card.availability.state,
-        read_at_utc_ms: card.read_at_utc_ms, source_kind: card.source_kind });
+        read_at_utc_ms: card.read_at_utc_ms, source_kind: card.source_kind, lane: "HISTORICAL" });
     } else if (card.kind === "READ_RECEIPT" && card.group === "evidence_claims" && card.ref.run_id !== undefined) {
       facts.push({
         run_id: card.ref.run_id,
@@ -72,6 +86,7 @@ export function evidenceFactsOfEvents(events: readonly EventRow[], parseCard: (r
         availability_state: card.absence ? null : "AVAILABLE",
         read_at_utc_ms: card.read_at_utc_ms,
         source_kind: card.source_kind,
+        lane: card.ref.lane ?? "HISTORICAL",
       });
     }
   }
@@ -80,7 +95,8 @@ export function evidenceFactsOfEvents(events: readonly EventRow[], parseCard: (r
 
 /** Evidence facts of review requests (the reads the request made before its transaction). */
 export function evidenceFactsOfAttempts(attempts: readonly ReviewAttemptRow[]): EvidenceFact[] {
-  return attempts.flatMap((attempt) => attempt.evidence_read.map((read) => ({ ...read, read_at_utc_ms: attempt.created_at_utc_ms, source_kind: null })));
+  return attempts.flatMap((attempt) => attempt.evidence_read.map((read) => ({ ...read, read_at_utc_ms: attempt.created_at_utc_ms, source_kind: null,
+    lane: attempt.scope.lane ?? REVIEW_EVIDENCE_LANE })));
 }
 
 /** The newest fact per run (ties: the later in input order). */

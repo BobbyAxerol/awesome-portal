@@ -28,7 +28,7 @@ import {
 /** Bars a tool page asks for by default; the inline writer may still cut it to 8 192 characters (with a continuation). */
 export const MARKET_READ_BARS_DEFAULT_LIMIT = 128;
 
-/** `ai_native.tool.market_resolve_context.args.v1`: what to bind; DATASET is refused in process (no PortalUser). */
+/** `ai_native.tool.market_resolve_context.args.v1`: what to bind; DATASET reads as the session owner re-read by id (A3 U-R5), typed absence when no resolver is bound. */
 export const MarketResolveContextArgumentsSchema = z.object({
   source_kind: AiNativeMarketSourceKindSchema,
   venue: AiNativeMarketVenueSchema.optional(),

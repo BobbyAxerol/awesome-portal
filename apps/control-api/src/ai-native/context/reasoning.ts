@@ -67,7 +67,7 @@ export function resolveScope(input: ResearchScopeInput): ResolvedScope {
 
 // ------------------------------------------------------------------ retrieval plan
 
-export type DiagnosticIntent = "VERSION_IMPROVEMENT_WHY" | "COST_VS_SIGNAL" | "NO_FILL_CAUSE" | "PARAMETER_SENSITIVITY" | "DISCRIMINATING_NEXT_TEST";
+export type DiagnosticIntent = "VERSION_IMPROVEMENT_WHY" | "COST_VS_SIGNAL" | "NO_FILL_CAUSE" | "PARAMETER_SENSITIVITY" | "PRIOR_ATTEMPTS" | "DISCRIMINATING_NEXT_TEST";
 export type RetrievalInclude = "FAILED_RUNS" | "REJECTED_CANDIDATES" | "CONTRADICTING_EVIDENCE";
 
 interface IntentStep {
@@ -108,6 +108,13 @@ const INTENT_STEPS: Readonly<Record<DiagnosticIntent, readonly IntentStep[]>> = 
     { group: "split_folds", tool: "research.read_split", purpose: "the per-fold selections", fields: ["split_folds.current-source.Split|LaneNotApplicable|SplitTerminalAbsence.fold_plan.folds"] },
     { group: "evidence_claims", tool: "research.read_evidence_bundle", purpose: "weak and strong folds", fields: ["evidence_claims.current-source.Evidence|LaneNotApplicable.fold_verdicts"] },
   ],
+  // A3-H (§8.6 "have we tried this?"): every attempt and run of every status, and the specs they asked for; the profile's
+  // rejected / deprioritised decisions and the failed or budget-skipped nodes travel in the context pack.
+  PRIOR_ATTEMPTS: [
+    { group: "run_library_progress", tool: "research.list_runs", purpose: "every run already tried, failed and cancelled ones included", fields: ["run_library_progress.run-library.RunLibraryResponse.items[*].status"] },
+    { group: "compare_lineage", tool: "research.read_lineage", purpose: "the attempts and versions of the alpha, rejected ones included", fields: ["compare_lineage.attempt-lineage.AttemptLineageResponse.attempts"] },
+    { group: "data_requested_spec", tool: "research.read_run_spec", purpose: "what each earlier run asked for (data, window, costs, parameters)", fields: ["data_requested_spec.progress.RunRequestedSpec.requested_spec"] },
+  ],
   DISCRIMINATING_NEXT_TEST: [
     { group: "runtime_capabilities", tool: "research.read_capabilities", purpose: "the tests the platform can run", fields: ["runtime_capabilities.foundation.JourneyResponse.descriptor"] },
     { group: "compare_lineage", tool: "research.read_lineage", purpose: "what was already tried, rejected attempts included", fields: ["compare_lineage.attempt-lineage.AttemptLineageResponse.attempts"] },
@@ -123,6 +130,7 @@ const INTENT_ABSENCES: Readonly<Record<DiagnosticIntent, readonly string[]>> = O
   COST_VS_SIGNAL: ["evidence_claims.funding_total.NOT_PUBLISHED"],
   NO_FILL_CAUSE: ["execution_replay_native.audited_fills.NOT_PUBLISHED", "execution_replay_native.route_ledger.NOT_PUBLISHED"],
   PARAMETER_SENSITIVITY: [],
+  PRIOR_ATTEMPTS: [],
   DISCRIMINATING_NEXT_TEST: ["operation:researchRunSetupOptionsGetV1"],
 });
 
@@ -214,7 +222,9 @@ export interface PackedEvidence extends EvidenceItem {
 export interface EvidencePack {
   scope_ref: string;
   items: PackedEvidence[];
-  counts: { supports: number; contradicts: number; pending: number; untested_budget: number; out_of_scope: number; failed_runs: number; rejected_candidates: number };
+  /* A3-H (§8.6): a deprioritised candidate ("not prioritised", for budget or otherwise) is counted apart from a rejected one. */
+  counts: { supports: number; contradicts: number; pending: number; untested_budget: number; out_of_scope: number; failed_runs: number; rejected_candidates: number;
+    deprioritised: number };
 }
 
 /**
@@ -241,7 +251,8 @@ export function buildEvidencePack(scopeRef: string, items: readonly EvidenceItem
       untested_budget: packed.filter((item) => item.role === "UNTESTED_BUDGET").length,
       out_of_scope: packed.filter((item) => item.role === "OUT_OF_SCOPE").length,
       failed_runs: packed.filter((item) => item.status === "FAILED_RUN").length,
-      rejected_candidates: packed.filter((item) => item.status === "REJECTED_CANDIDATE" || item.status === "DEPRIORITISED").length,
+      rejected_candidates: packed.filter((item) => item.status === "REJECTED_CANDIDATE").length,
+      deprioritised: packed.filter((item) => item.status === "DEPRIORITISED").length,
     },
   };
 }
@@ -269,6 +280,7 @@ export const DIAGNOSTIC_QUESTIONS: Readonly<Record<DiagnosticIntent, string>> = 
   COST_VS_SIGNAL: "Is a weak result caused by costs or by the signal?",
   NO_FILL_CAUSE: "Is a missing fill caused by sizing, by timing or by the logic?",
   PARAMETER_SENSITIVITY: "Are the parameters sensitive (plateau or peak)?",
+  PRIOR_ATTEMPTS: "Have we tried this direction already, and how did it end (failed, rejected, deprioritised, not run for budget)?",
   DISCRIMINATING_NEXT_TEST: "Which next test would tell the hypotheses apart?",
 });
 

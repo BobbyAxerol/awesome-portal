@@ -27,6 +27,8 @@ import { batchRevisionExtras, isBatchSpec } from "../experiments/batch.logic";
 import type { ExperimentRow, PlanRevisionRow } from "../experiments/experiments.store";
 import { toCommandSummary } from "../experiments/experiments.logic";
 import { readoutNotEnabled } from "../profile/profile.service";
+import { laneOfPins } from "../projection";
+import type { AiNativeReadLane } from "../session.contract";
 import type { TurnStatus } from "../session.store";
 import type { AiNativeReadout, AiNativeReadoutScope } from "./memory.contract";
 import { memoryEtag, parseToolCard, recentSessionEvents } from "./memory.read";
@@ -35,8 +37,10 @@ import {
   buildReadout,
   evidenceFactsOfAttempts,
   evidenceFactsOfEvents,
+  factsOfLane,
   nodeRun,
   type ReadoutHead,
+  REVIEW_EVIDENCE_LANE,
   reviewScopeKey,
   scopeReview,
 } from "./readout.logic";
@@ -44,6 +48,12 @@ import {
 import { type NativeRunFacts, withNativeRunFacts } from "./readout.logic";
 import { raceDeadline, settledCall } from "../experiments/dispatch/dispatcher.service";
 import { AI_NATIVE_RUN_ADMISSION, type AiNativeRunAdmission } from "../experiments/dispatch/run-admission.port";
+
+/**
+ * A3-C (A3 §8.2): the lanes the run authority's evidence availability read publishes. `evidenceAvailability` is the scope-only
+ * Hub read, which is historical; on any other lane it is not made and the stored-fact EVIDENCE row stays as it was.
+ */
+export const READOUT_AUTHORITY_EVIDENCE_LANES: readonly AiNativeReadLane[] = Object.freeze(["HISTORICAL"]);
 
 export interface AiNativeReadoutQuery {
   experimentId?: string;
@@ -58,6 +68,8 @@ interface ReadoutSelection {
   scope: AiNativeReadoutScope;
   source: AiNativeReadout["selection_source"];
   absence: "SELECTION_NOT_READABLE" | null;
+  /** A3-C (A3 §8.2): the session's lane binding (`laneOfPins`), stated on the scope once it has a run. */
+  lane: AiNativeReadLane | null;
 }
 
 @Injectable()
@@ -110,7 +122,8 @@ export class AiNativeReadoutService {
     try {
       const [statusRead, ...evidenceReads] = await Promise.all([
         admission.runStatuses ? raceDeadline(settledCall(() => admission.runStatuses!(scope, runIds)), timeoutMs, controller.signal) : Promise.resolve({ done: false as const }),
-        ...runIds.map((runId) => raceDeadline(settledCall(() => admission.evidenceAvailability(scope, runId)), timeoutMs, controller.signal)),
+        ...(readout.scope.lane !== null && READOUT_AUTHORITY_EVIDENCE_LANES.includes(readout.scope.lane) ? runIds : [])
+          .map((runId) => raceDeadline(settledCall(() => admission.evidenceAvailability(scope, runId)), timeoutMs, controller.signal)),
       ]);
       const statuses = new Map<string, string>();
       if (statusRead.done && statusRead.result.kind === "OK") {
@@ -165,6 +178,8 @@ export class AiNativeReadoutService {
         .filter((runId): runId is string => typeof runId === "string"))];
       if (runIds.length > 9) complete = false;
       selection.scope.run_ids = runIds.slice(0, 9);
+      selection.scope.lane = runIds.length > 0 ? selection.lane : null;
+      if (runIds.length === 0) selection.lane = null;
     }
     const runIds = selection.scope.run_ids;
 
@@ -172,7 +187,9 @@ export class AiNativeReadoutService {
     const { events, truncated } = await recentSessionEvents(unit.session, sessionId);
     if (truncated) complete = false;
     const sessionAttempts = await unit.memory.reviewAttemptsOfSession(sessionId, AI_NATIVE_MEMORY_READ_LIMITS.attemptsPerSession);
-    const facts = [...evidenceFactsOfEvents(events, parseToolCard), ...evidenceFactsOfAttempts(sessionAttempts)];
+    const allFacts = [...evidenceFactsOfEvents(events, parseToolCard), ...evidenceFactsOfAttempts(sessionAttempts)];
+    // A3-C (A3 §8.2): the scope's lane is the session binding; evidence read on another lane never counts for it (no run → no lane).
+    const facts = selection.lane === null ? allFacts : factsOfLane(allFacts, selection.lane);
 
     // Records and ledger rows of the scope's runs.
     const records = runIds.length > 0 ? await unit.profile.recordsOfRuns(workspaceId, "OBSERVATION", runIds, AI_NATIVE_MEMORY_READ_LIMITS.recordsPerScope) : [];
@@ -192,7 +209,8 @@ export class AiNativeReadoutService {
       if (turn) turnStatus.set(turn.turn_id, turn.status);
     }
     const outputs = latest ? await unit.memory.reviewOutputsOf([latest.review_id]) : [];
-    const review = scopeReview({ attempts, outputs, turnStatus, facts, runIds, budgetLimit: this.attemptLimit() });
+    // A review reads one lane (REVIEW_EVIDENCE_LANE): its waiting and stale states come from that lane's facts, whatever lane the scope is on.
+    const review = scopeReview({ attempts, outputs, turnStatus, facts: factsOfLane(allFacts, REVIEW_EVIDENCE_LANE), runIds, budgetLimit: this.attemptLimit() });
 
     const sourceKind = selection.head?.runtime
       ?? facts.filter((fact) => runIds.includes(fact.run_id) && fact.source_kind !== null).sort((l, r) => r.read_at_utc_ms - l.read_at_utc_ms)[0]?.source_kind
@@ -219,12 +237,15 @@ export class AiNativeReadoutService {
   /** DX-184 selection, reused for the readout (unreadable → silent fallback with the typed absence). */
   private async select(unit: AiNativeMemoryUnit, workspaceId: string, sessionId: string, contextRevision: number, query: AiNativeReadoutQuery): Promise<ReadoutSelection> {
     let absence: "SELECTION_NOT_READABLE" | null = null;
+    const pins = (await unit.session.getContext(sessionId, contextRevision))?.pinned_refs ?? [];
+    // A3-C (A3 §8.2): the lane is the session's binding (`UI_SELECTION lane:*`, historical without one), never a default text.
+    const lane = laneOfPins(pins);
     const scopeOf = (experiment: ExperimentRow | null, head: PlanRevisionRow | null, nodeId: string | null, runIds: string[]): AiNativeReadoutScope => ({
       experiment_id: experiment?.experiment_id ?? null,
       plan_revision_id: head?.plan_revision_id ?? null,
       node_id: nodeId,
       run_ids: runIds,
-      lane: runIds.length > 0 ? "HISTORICAL" : null,
+      lane: runIds.length > 0 ? lane : null,
     });
     const withHead = async (experiment: ExperimentRow, source: AiNativeReadout["selection_source"]): Promise<ReadoutSelection> => {
       const head = await unit.experiments.headPlanRevision(experiment.experiment_id);
@@ -234,7 +255,7 @@ export class AiNativeReadoutService {
         if (nodes.some((row) => row.node_id === query.nodeId)) nodeId = query.nodeId;
         else absence = "SELECTION_NOT_READABLE";
       }
-      return { experiment, head, scope: scopeOf(experiment, head, nodeId, []), source, absence };
+      return { experiment, head, scope: scopeOf(experiment, head, nodeId, []), source, absence, lane };
     };
 
     if (query.experimentId !== undefined) {
@@ -242,18 +263,17 @@ export class AiNativeReadoutService {
       if (named && named.workspace_id === workspaceId && named.session_id === sessionId) return withHead(named, "EXPLICIT");
       absence = "SELECTION_NOT_READABLE";
     }
-    const pinnedRuns = ((await unit.session.getContext(sessionId, contextRevision))?.pinned_refs ?? [])
-      .filter((ref) => ref.ref_kind === "RUN").map((ref) => ref.ref);
+    const pinnedRuns = pins.filter((ref) => ref.ref_kind === "RUN").map((ref) => ref.ref);
     if (query.runId !== undefined && query.experimentId === undefined) {
       const commandIds = (await unit.experiments.commandsOfSession(workspaceId, sessionId)).map((row) => row.command_id);
       const linked = commandIds.length > 0 && (await unit.experiments.commandStates(commandIds)).some((row) => row.run_id === query.runId);
-      if (pinnedRuns.includes(query.runId) || linked) return { experiment: null, head: null, scope: scopeOf(null, null, null, [query.runId]), source: "EXPLICIT", absence };
+      if (pinnedRuns.includes(query.runId) || linked) return { experiment: null, head: null, scope: scopeOf(null, null, null, [query.runId]), source: "EXPLICIT", absence, lane };
       absence = "SELECTION_NOT_READABLE";
     }
     const latest = await unit.experiments.latestExperimentOfSession(workspaceId, sessionId);
     if (latest) return withHead(latest, "LATEST_EXPERIMENT");
     if (query.nodeId !== undefined) absence = "SELECTION_NOT_READABLE";
-    if (pinnedRuns.length > 0) return { experiment: null, head: null, scope: scopeOf(null, null, null, [pinnedRuns[0]]), source: "PINNED_RUN", absence };
-    return { experiment: null, head: null, scope: scopeOf(null, null, null, []), source: "NONE", absence };
+    if (pinnedRuns.length > 0) return { experiment: null, head: null, scope: scopeOf(null, null, null, [pinnedRuns[0]]), source: "PINNED_RUN", absence, lane };
+    return { experiment: null, head: null, scope: scopeOf(null, null, null, []), source: "NONE", absence, lane: null };
   }
 }

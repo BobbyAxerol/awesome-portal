@@ -49,6 +49,7 @@ import {
   type ViewSelectionRow,
   type BatchContinuationRow, // S11-B5
   type LoopExperimentCounts, // S12-P2A
+  type PreflightRefusalRow, // A3-D F41
 } from "./experiments.store";
 import type { RunnerInstanceRow, RunnerLeaseRow } from "./dispatch/runner.store"; // S12-P2A
 
@@ -72,6 +73,8 @@ export interface ExperimentsMemoryState {
   revocations: ApprovalRevocationRow[];
   pacing: PacingReceiptRow[];
   cancels: RunCancelRow[];
+  // A3-D F41 (migration 193): preflight refusal receipts (append-only).
+  refusals?: PreflightRefusalRow[];
   /* S10-B1 (F9-03, migration 157): creation order of each reuse verification (the identity of `reuse_verification_order`). */
   verificationSeq?: Record<string, number>;
   /* S10-B1 (BR-78, migration 157): persisted view-context selections (append-only). */
@@ -195,6 +198,13 @@ export class AiNativeExperimentsMemoryStore implements AiNativeExperimentsStore 
           .slice(0, limit)),
       latestExperimentOfSession: async (workspaceId, sessionId) =>
         clone(newestFirst(s().experiments.filter((row) => row.workspace_id === workspaceId && row.session_id === sessionId), (row) => row.experiment_id)[0] ?? null),
+      // A3 §9.3 (Resume summary)
+      latestExperimentsOfSessions: async (workspaceId, sessionIds) => clone(sessionIds.flatMap((sessionId) =>
+        newestFirst(s().experiments.filter((row) => row.workspace_id === workspaceId && row.session_id === sessionId), (row) => row.experiment_id).slice(0, 1))),
+      headPlanRevisionFacts: async (experimentIds) => experimentIds.flatMap((experimentId) =>
+        s().revisions.filter((row) => row.experiment_id === experimentId).sort((l, r) => r.seq - l.seq).slice(0, 1)
+          .map((row) => ({ experiment_id: row.experiment_id, plan_revision_id: row.plan_revision_id, seq: row.seq, compilation_status: row.compilation_status }))),
+      approvalsOfPlanRevisions: async (planRevisionIds) => clone(s().approvals.filter((row) => planRevisionIds.includes(row.plan_revision_id))),
 
       insertPlanRevision: async (row) => {
         const own = s().revisions.filter((item) => item.experiment_id === row.experiment_id);
@@ -365,6 +375,18 @@ export class AiNativeExperimentsMemoryStore implements AiNativeExperimentsStore 
       },
       runCancelsOfCommands: async (commandIds) =>
         clone(s().cancels.filter((row) => commandIds.includes(row.command_id)).sort((l, r) => r.at_utc_ms - l.at_utc_ms)),
+      // A3-D F41 (migration 193): append-only, the command's workspace and node revision (the DB target guard).
+      insertPreflightRefusal: async (row) => {
+        const refusals = (s().refusals ??= []);
+        const command = s().commands.find((item) => item.command_id === row.command_id);
+        const node = command ? s().nodes.find((item) => item.node_id === command.node_id) : undefined;
+        if (refusals.some((item) => item.refusal_id === row.refusal_id) || !command || command.workspace_id !== row.workspace_id
+          || node?.plan_revision_id !== row.plan_revision_id) throw conflict();
+        refusals.push(clone(row));
+      },
+      preflightRefusalsOfCommand: async (commandId, limit) =>
+        clone((s().refusals ?? []).filter((row) => row.command_id === commandId)
+          .sort((l, r) => r.at_utc_ms - l.at_utc_ms || (r.refusal_id > l.refusal_id ? 1 : -1)).slice(0, limit)),
       activeAiCommandsOfActor: async (workspaceId, actorUserId) => {
         const approvals = new Set(s().approvals.filter((row) => row.workspace_id === workspaceId && row.actor_user_id === actorUserId).map((row) => row.approval_id));
         return clone(s().commands.filter((row) => approvals.has(row.approval_id)
@@ -445,6 +467,17 @@ export class AiNativeExperimentsMemoryStore implements AiNativeExperimentsStore 
         (s().runnerLeases ?? []).some((row) => row.experiment_id === experimentId && row.runner_id === runnerId && row.fencing_token === token
           && row.lease_expires_at_utc_ms > nowUtcMs),
       loopExperimentCounts: async (workspaceId, actorUserId, nowUtcMs) => loopCountsOf(s(), workspaceId, actorUserId, nowUtcMs, latestState),
+      // A3-G (B1): the repository's join, over the memory rows.
+      runOrigins: async (workspaceId, runIds) => s().states.flatMap((state) => {
+        if (state.workspace_id !== workspaceId || state.run_id === null || !runIds.includes(state.run_id)) return [];
+        const command = s().commands.find((row) => row.command_id === state.command_id && row.runtime === "REAL");
+        const approval = command ? s().approvals.find((row) => row.approval_id === command.approval_id) : undefined;
+        const experiment = approval ? s().experiments.find((row) => row.experiment_id === approval.experiment_id) : undefined;
+        if (!command || !experiment) return [];
+        const session = experiment.session_id === null ? null : s().sessions[experiment.session_id] ?? null;
+        return [{ run_id: state.run_id, command_id: command.command_id, experiment_id: experiment.experiment_id,
+          session_id: experiment.session_id, session_owner_user_id: session?.owner_user_id ?? null }];
+      }),
     };
   }
 }

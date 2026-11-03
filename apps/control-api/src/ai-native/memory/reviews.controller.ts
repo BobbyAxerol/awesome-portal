@@ -9,6 +9,7 @@
  * exchange runs in the turn worker with ids only.
  */
 
+import { requestAuthorityOf } from "../authority/session-authority"; // A3-E
 import { Body, Controller, Get, Inject, Param, Post, Req, Res, UseFilters, UseGuards } from "@nestjs/common";
 import type { FastifyReply } from "fastify";
 
@@ -42,7 +43,8 @@ export class AiNativeReviewsController {
     assertMemoryMutation(request, this.config);
     const parsed = AiNativeReviewRequestV1RequestSchema.safeParse(body);
     if (!parsed.success) invalidMemoryRequest();
-    const receipt = await this.reviews.request({ actorUserId: request.portalUser.userId }, request.portalWorkspaceId, parsed.data);
+    const receipt = await this.reviews.request({ actorUserId: request.portalUser.userId, authority: requestAuthorityOf(request.portalSession) /* A3-E */ },
+      request.portalWorkspaceId, parsed.data);
     return reply.code(receipt.replayed ? 200 : 202).send(receipt);
   }
 

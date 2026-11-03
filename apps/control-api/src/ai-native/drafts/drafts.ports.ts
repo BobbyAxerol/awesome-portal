@@ -34,11 +34,14 @@ export interface AiNativeDraftRegistrationLookup {
   byDigest(scope: DraftsLookupScope, sourceDigest: string): Promise<DraftRegistrationFacts | null>;
   /** The AI Native registration of an upstream version id in the workspace, or null (DX-118 REGISTERED_VERSION origin). */
   byAlphaVersion(scope: DraftsLookupScope, alphaVersionId: string): Promise<DraftRegistrationFacts | null>;
+  /** A3 §9.3 (Resume summary): `byDigest` for several digests in one read, keyed by digest (a digest with none is absent). */
+  byDigests?(scope: DraftsLookupScope, sourceDigests: readonly string[]): Promise<ReadonlyMap<string, DraftRegistrationFacts>>;
 }
 
 export const NOT_REGISTERED_LOOKUP: AiNativeDraftRegistrationLookup = Object.freeze({
   byDigest: async () => null,
   byAlphaVersion: async () => null,
+  byDigests: async () => new Map<string, DraftRegistrationFacts>(),
 });
 
 /** DI token: S4-B2 binds it to its validations store (DX-124); until then the axis is NOT_CHECKED. */
@@ -47,6 +50,8 @@ export const AI_NATIVE_DRAFT_VALIDATION_LOOKUP = Symbol("AI_NATIVE_DRAFT_VALIDAT
 export interface AiNativeDraftValidationLookup {
   /** The derived validation state of the head (never CHECKING: that is a browser state). */
   axis(scope: DraftsLookupScope, head: { draft_id: string; revision_id: string; source_digest: string }): Promise<AiNativeDraftValidationAxis>;
+  /** A3 §9.3 (Resume summary): `axis` for several heads in one read, keyed by draft id; the same rule. */
+  axes?(scope: DraftsLookupScope, heads: readonly { draft_id: string; source_digest: string }[]): Promise<ReadonlyMap<string, AiNativeDraftValidationAxis>>;
 }
 
 /** DI token: S4-B2 binds it to its previews store (DX-122); until then no preview axis is published. */

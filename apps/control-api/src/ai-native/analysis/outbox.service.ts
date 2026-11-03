@@ -234,7 +234,9 @@ export class AiNativeAnalysisOutboxService implements OnApplicationBootstrap, On
     if (spec.inputs.binding_ref !== null) {
       const binding = await this.store.withSystem(async (tx) => (await tx.getBinding(spec.inputs.binding_ref!))?.body ?? null);
       if (!binding || binding.workspace_id !== analysis.workspace_id) throw new AiNativeError("MARKET_BINDING_NOT_RESOLVABLE", "binding missing", 422);
-      const scan = await this.market.scan(binding, spec.inputs.cursor_from, spec.inputs.max_bars);
+      // A3 U-R5: a DATASET binding is read as the analysis actor (membership and account re-checked at dispatch).
+      const scan = await this.market.scan(binding, spec.inputs.cursor_from, spec.inputs.max_bars,
+        { reader: { actorUserId: analysis.actor_user_id, workspaceId: analysis.workspace_id } });
       if (firstInvalidBar(scan.bars)) throw new AiNativeError("ANALYSIS_INPUT_BARS_INVALID", "inconsistent bar", 422);
       cutoff = cutoff ?? binding.cutoff_utc_ms;
       bars = {

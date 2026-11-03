@@ -19,6 +19,8 @@
  * (that is `continuation.logic.ts`), or dispatch anything.
  */
 
+import type { AiNativeAuthorityBinding } from "../../authority/session-authority"; // A3-E
+
 /** DI token of the runner persistence port. */
 export const AI_NATIVE_BATCH_RUNNER_STORE = Symbol("AI_NATIVE_BATCH_RUNNER_STORE");
 
@@ -55,6 +57,8 @@ export interface RunnerCandidate {
   continuation_id: string;
   /** The START's person: the only actor the runner may act for. */
   actor_user_id: string;
+  /** A3-E (migration 195): the START's durable grant; null = a START written without a Portal session (DX-323 account re-check only). */
+  authority_binding?: AiNativeAuthorityBinding | null;
 }
 
 export interface RunnerSettle {

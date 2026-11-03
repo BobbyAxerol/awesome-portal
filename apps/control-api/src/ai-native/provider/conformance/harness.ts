@@ -113,6 +113,8 @@ export interface ConformanceStateView {
   exposures: Array<{ session_id: string | null }>;
   events: Array<{ type: string; payload: Record<string, unknown> }>;
   usage: Array<{ attempt_id: string; usage_revision: number; availability: string; cache_read_input_tokens: number | null }>;
+  /* A3-H (A3 §14.2): the block refs of each attempt's stored delivery plan (what the host compiled for the pull); absent on a backend that does not read it. */
+  plan_block_refs?: Record<string, string[]>;
   bindings: Array<{ attempt_id: string }>;
   invalidations: Array<{ reason: string }>;
   draftRevisions: unknown[];
@@ -148,6 +150,12 @@ export interface ConformanceBackend<S extends ConformanceStores = ConformanceSto
   view(): Promise<ConformanceStateView>;
 }
 
+/** A3-H (A3 §14.2): attempt id → the block refs of its stored `context_plan.plan` (an attempt without a plan lists none). */
+export function planBlockRefs(rows: ReadonlyArray<{ attempt_id: string; context_plan: unknown }>): Record<string, string[]> {
+  return Object.fromEntries(rows.map((row) => [row.attempt_id,
+    ((row.context_plan as { plan?: { blocks?: Array<{ ref?: unknown }> } } | null | undefined)?.plan?.blocks ?? []).map((block) => String(block.ref))]));
+}
+
 /** The memory backend of the Mac lane and the smoke runner (the S11-C2 wiring). */
 export function memoryConformanceBackend() {
   const store = new AiNativeMemoryStore();
@@ -179,6 +187,7 @@ export function memoryConformanceBackend() {
       draftRevisions: drafts.state.revisions, proposals: drafts.state.proposals,
       experiments: experimentsStore.state.experiments, planRevisions: experimentsStore.state.revisions, approvals: experimentsStore.state.approvals,
       commands: experimentsStore.state.commands,
+      plan_block_refs: planBlockRefs(Object.entries(store.state.attempts).map(([attempt_id, row]) => ({ attempt_id, context_plan: (row as { context_plan?: unknown }).context_plan }))),
     }) as ConformanceStateView,
   };
   return backend;

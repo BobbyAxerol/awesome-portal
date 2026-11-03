@@ -68,6 +68,9 @@ export function gateError(reason: OwnGateReason): AiNativeError {
       return new AiNativeError("PLAN_SUPERSEDED", "A newer plan revision exists; review and approve the current one.", 409);
     case "DISPATCH_PAUSED":
       return new AiNativeError("DISPATCH_PAUSED", "Dispatch of this experiment is paused; resume it to dispatch the next node (nothing was sent).", 409);
+    // A3-D (A3 §6.3): the approved binding no longer holds (manifest digest, node or requested spec); nothing was sent.
+    case "PLAN_BINDING_CHANGED":
+      return new AiNativeError("PLAN_DIGEST_MISMATCH", "The approved plan no longer matches this command; review the plan and approve it again (nothing was sent).", 409);
   }
 }
 

@@ -10,7 +10,7 @@
  * in PostgreSQL.
  */
 
-import { Inject, Injectable, Logger, Optional, type OnApplicationBootstrap, type OnModuleDestroy } from "@nestjs/common";
+import { Inject, Injectable, Logger, Optional, type BeforeApplicationShutdown, type OnApplicationBootstrap, type OnModuleDestroy } from "@nestjs/common";
 
 import type { ControlApiConfig } from "../../config";
 import { CONTROL_API_CONFIG } from "../../tokens";
@@ -26,15 +26,23 @@ export const AI_NATIVE_OUTBOX_LEASE_MS = 120_000;
 export const AI_NATIVE_OUTBOX_SWEEP_MS = 5_000;
 /** Rows claimed per pass; S9-F12 (F12-L1-01): also the most rows one process holds, so the cap of turns in flight. */
 const CLAIM_BATCH = 4;
+/**
+ * A3-E (A3 §11.5, F12): how long a planned shutdown waits for the turns in flight to reach their next durable boundary. Docker
+ * stops with 10 s before SIGKILL; a turn still open after this keeps its claim and the next process resumes it from the persisted
+ * bridge cursor after the lease (an unplanned crash takes the same path), so nothing is acked early and nothing is replayed twice.
+ */
+export const AI_NATIVE_TURN_DRAIN_MS = 6_000;
 
 @Injectable()
-export class AiNativeTurnWorker implements OnApplicationBootstrap, OnModuleDestroy {
+export class AiNativeTurnWorker implements OnApplicationBootstrap, OnModuleDestroy, BeforeApplicationShutdown {
   private readonly logger = new Logger("AiNativeTurnWorker");
   private running: Promise<number> | null = null;
   private again = false;
   /** S9-F12 (F12-L1-01): wakes the running pass when a write kicks the worker; null between passes. */
   private wake: (() => void) | null = null;
   private timer: NodeJS.Timeout | null = null;
+  /** A3-E (F12): set by a planned shutdown; no row is claimed after it. */
+  private closing = false;
 
   constructor(
     @Inject(AI_NATIVE_STORE) private readonly store: AiNativeStore,
@@ -58,6 +66,30 @@ export class AiNativeTurnWorker implements OnApplicationBootstrap, OnModuleDestr
     this.timer = null;
   }
 
+  /**
+   * A3-E (A3 §11.5, F12): planned drain. Stop claiming, then wait up to `drainMs` for the pass in flight (its held rows finish and are
+   * acked as usual). Returns whether it drained; false = turns still open, left claimed for the next process (never acked here).
+   */
+  async beforeApplicationShutdown(): Promise<void> {
+    await this.drainForShutdown(AI_NATIVE_TURN_DRAIN_MS);
+  }
+
+  /** A3-E (F12): the drain itself, with its bound (tests pass a short one). */
+  async drainForShutdown(drainMs: number): Promise<boolean> {
+    this.closing = true;
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+    const running = this.running;
+    if (!running) return true;
+    let timer: NodeJS.Timeout | undefined;
+    const bounded = new Promise<false>((resolve) => { timer = setTimeout(() => resolve(false), drainMs); });
+    try {
+      return await Promise.race([running.then(() => true, () => true), bounded]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
   /** Fire-and-forget drain after a write commits. */
   kick(): void {
     void this.drain().catch((error) => this.logger.error(error));
@@ -65,7 +97,7 @@ export class AiNativeTurnWorker implements OnApplicationBootstrap, OnModuleDestr
 
   /** Drain until no claimable row remains; concurrent callers share one pass. */
   drain(): Promise<number> {
-    if (this.runtime?.off()) return Promise.resolve(0);
+    if (this.runtime?.off() || this.closing) return Promise.resolve(0);
     if (this.running) {
       this.again = true;
       this.wake?.(); // S9-F12 (F12-L1-01): a send that commits while turns run is claimed at once, not after them.
@@ -109,7 +141,7 @@ export class AiNativeTurnWorker implements OnApplicationBootstrap, OnModuleDestr
     arm();
     for (;;) {
       this.again = false;
-      if (outcome.failure === null && held.size < CLAIM_BATCH) {
+      if (outcome.failure === null && held.size < CLAIM_BATCH && !this.closing /* A3-E (F12): a planned drain claims nothing new */) {
         const now = this.clock.now();
         const claimed = await this.store.withSystem((tx) => tx.claimOutbox(CLAIM_BATCH - held.size, now - AI_NATIVE_OUTBOX_LEASE_MS, now));
         for (const row of claimed) {

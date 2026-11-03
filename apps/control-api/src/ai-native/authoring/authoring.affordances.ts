@@ -20,11 +20,16 @@ export interface AuthoringAffordanceInput {
   previewEnabled: boolean;
   authoringEnabled: boolean;
   mode: AiNativeSessionMode | null;
-  draft: { draft_id: string; head_revision_id: string; head_digest: string; owned: boolean; registered_alpha_version_id: string | null } | null;
+  draft: {
+    draft_id: string; head_revision_id: string; head_digest: string; owned: boolean; registered_alpha_version_id: string | null;
+    /** A3: these bytes are registered, by another draft of the workspace. */
+    registered_elsewhere?: { alpha_version_id: string; draft_id: string | null } | null;
+  } | null;
   marketPinned: boolean;
   /** The current TARGET preview when it shows the head (`CHART_CURRENT`). */
   chartCurrentPreviewId: string | null;
-  validation: { axis: AiNativeDraftValidationAxis; validation_id: string | null; gate_receipt_id: string | null; statement: string | null };
+  /** `draft_id`: the draft whose check this is; a check is looked up by bytes, so it may be another draft's (A3). */
+  validation: { axis: AiNativeDraftValidationAxis; validation_id: string | null; gate_receipt_id: string | null; statement: string | null; draft_id?: string | null };
 }
 
 type Gate = { enabled: true; reason_code: "AI_NATIVE_REASON_NONE" } | { enabled: false; reason_code: AiNativeActionAffordance["reason_code"]; reason_detail?: string };
@@ -60,13 +65,18 @@ export function authoringAffordances(input: AuthoringAffordanceInput): AiNativeA
       effect_class: "PREVIEW_CANDIDATE", required_inputs: ["draft_id", "revision_id", "expected_source_digest", "idempotency_key"] });
     const registerGate = draft === null ? off("AI_NATIVE_REASON_NO_DRAFT")
       : draft.registered_alpha_version_id !== null ? off("AI_NATIVE_REASON_HEAD_REGISTERED", `already registered · ${draft.registered_alpha_version_id}`)
+        : draft.registered_elsewhere ? off("AI_NATIVE_REASON_HEAD_REGISTERED",
+          `already registered · ${draft.registered_elsewhere.alpha_version_id}${draft.registered_elsewhere.draft_id ? ` · from draft ${draft.registered_elsewhere.draft_id}` : ""}`)
         : !draft.owned ? off("AI_NATIVE_REASON_PERMISSION", "only the draft owner registers in V1")
           : v.axis === "STALE" ? off("AI_NATIVE_REASON_VALIDATION_STALE", "the head moved since the check · check the current bytes")
             : v.axis === "EXPIRED" ? off("AI_NATIVE_REASON_VALIDATION_REQUIRED", "gate receipt expired · check the same bytes again")
               : v.axis === "FAIL" ? off("AI_NATIVE_REASON_VALIDATION_REQUIRED", v.statement ?? "gates failed · apply the fix, then re-check")
                 : v.axis !== "PASS" || v.validation_id === null ? off("AI_NATIVE_REASON_VALIDATION_REQUIRED", "gates required · Check candidate first")
-                  : none;
-    rows.push({ ...base, action_id: "alpha.register_draft", target_ref: v.axis === "PASS" ? v.validation_id : null, ...registerGate,
+                  // A3: Register sends this check, which registers its own draft; through another draft's check it would register that one.
+                  : v.draft_id && v.draft_id !== draft.draft_id ? off("AI_NATIVE_REASON_NOT_IN_PHASE",
+                    `checked on draft ${v.draft_id} · register it from that draft, or edit this one and check its own bytes`)
+                    : none;
+    rows.push({ ...base, action_id: "alpha.register_draft", target_ref: registerGate.enabled ? v.validation_id : null, ...registerGate,
       approval_requirement: "CONFIRMATION", effect_class: "REGISTER_DRAFT", required_inputs: ["validation_id", "acknowledged_source_digest", "idempotency_key"] });
   }
   return rows;

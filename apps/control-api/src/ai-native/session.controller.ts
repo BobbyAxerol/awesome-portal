@@ -13,6 +13,7 @@
  * never chooses an id. Stop never cancels a QuantBT run.
  */
 
+import { requestAuthorityOf } from "./authority/session-authority"; // A3-E
 import {
   Body,
   Controller,
@@ -379,7 +380,7 @@ export class AiNativeSessionController {
   // --------------------------------------------------------------- helpers
 
   private actor(request: AiNativeHttpRequest) {
-    return { actorUserId: request.portalUser.userId };
+    return { actorUserId: request.portalUser.userId, authority: requestAuthorityOf(request.portalSession) }; // A3-E (A3 §10.1)
   }
 
   private sessionId(raw: string, code: AiNativeErrorCode): string {

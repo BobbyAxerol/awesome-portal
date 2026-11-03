@@ -865,6 +865,9 @@ export class AiNativeProfileService {
     records: Array<Record<string, unknown>>;
     present_values: boolean;
     truncated: boolean;
+    /* A3-H (C1): the kinds with more records than one page (not read; `truncated` is true exactly when one is listed). */
+    beyond_page: Array<"OBSERVATION" | "ASSESSMENT" | "DECISION">;
+    page_limit: number;
     /* S10-B2 (BR-84): the approved core only (drafts are not profile facts, G:1247); absent with the readout flag off. */
     core?: Pick<AiNativeProfileCore, "core_revision" | "core_idea" | "invariants" | "absence">;
     /* S11-K1 (R2): open hypotheses and rivals of the listed assessments (readout flag only; research.diagnose reads them). */
@@ -877,7 +880,8 @@ export class AiNativeProfileService {
         ...await tx.listRecords(workspaceId, alphaId, "ASSESSMENT", null, PROFILE_PAGE_LIMIT + 1),
         ...await tx.listRecords(workspaceId, alphaId, "DECISION", null, PROFILE_PAGE_LIMIT + 1),
       ];
-      const truncated = ["OBSERVATION", "ASSESSMENT", "DECISION"].some((kind) => rows.filter((row) => row.kind === kind).length > PROFILE_PAGE_LIMIT);
+      const beyondPage = (["OBSERVATION", "ASSESSMENT", "DECISION"] as const).filter((kind) => rows.filter((row) => row.kind === kind).length > PROFILE_PAGE_LIMIT);
+      const truncated = beyondPage.length > 0;
       const kept = ["OBSERVATION", "ASSESSMENT", "DECISION"].flatMap((kind) => rows.filter((row) => row.kind === kind).slice(0, PROFILE_PAGE_LIMIT));
       const retracted = new Set((await tx.retractionsOf(kept.map((row) => row.record_id))).map((row) => row.record_id));
       const states = await tx.decisionStates(kept.filter((row) => row.kind === "DECISION").map((row) => row.record_id));
@@ -901,7 +905,7 @@ export class AiNativeProfileService {
       const approved = core ? { core: { core_revision: core.core_revision, core_idea: core.core_idea, invariants: core.invariants, absence: core.absence } } : {};
       const hypotheses = widened ? { hypotheses: projectHypotheses(kept.filter((row) => row.kind === "ASSESSMENT"), retracted, // S11-K1 (R2)
         new Set(acceptances.map((row) => row.record_id))) } : {};
-      return { profile_revision: revision?.profile_revision ?? null, records, present_values: present, truncated, ...approved, ...hypotheses };
+      return { profile_revision: revision?.profile_revision ?? null, records, present_values: present, truncated, beyond_page: beyondPage, page_limit: PROFILE_PAGE_LIMIT, ...approved, ...hypotheses };
     });
   }
 

@@ -67,6 +67,8 @@ import {
   AiNativeProposalRejectV1RequestSchema,
   /* S11-B1 */ AiNativeDraftColdEntryGetV1RequestSchema,
   /* S11-B1 */ AiNativeDraftRevisionContractGetV1RequestSchema,
+  /* A3 U-R3 */ AiNativeAlphaVersionIdSchema,
+  /* A3 U-R3 */ AiNativeRegisteredSourceGetV1RequestSchema,
 } from "./drafts.contract";
 import { draftsErrorDetails } from "./drafts.errors";
 import { etagOf } from "./drafts.logic";
@@ -197,6 +199,17 @@ export class AiNativeDraftsController {
     if (!AiNativeDraftRevisionContractGetV1RequestSchema.safeParse(rawQuery ?? {}).success) this.invalid();
     const contract = await this.drafts.contract(this.actor(request), rawDraftId, rawRevisionId);
     return sendTagged(reply, request, contract.etag, contract);
+  }
+
+  /* A3 U-R3 (BR-11): the registered bytes of one version for the read-only editor, also one registered outside AI Native. */
+  @Get("alpha-versions/:alphaVersionId/source")
+  async registeredSource(@Req() request: AiNativeDraftsHttpRequest, @Res() reply: FastifyReply, @Param("alphaVersionId") rawVersionId: string,
+    @Query() rawQuery: unknown) {
+    if (!AiNativeAlphaVersionIdSchema.safeParse(rawVersionId).success) this.invalid();
+    const query = AiNativeRegisteredSourceGetV1RequestSchema.safeParse(rawQuery ?? {});
+    if (!query.success) this.invalid();
+    const source = await this.drafts.registeredSource(this.actor(request), query.data.alpha_id, rawVersionId);
+    return sendTagged(reply, request, source.etag, source);
   }
 
   @Post("drafts/:draftId/restore")

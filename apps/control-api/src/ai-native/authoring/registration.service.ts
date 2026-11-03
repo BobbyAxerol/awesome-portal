@@ -222,6 +222,12 @@ export class AiNativeRegistrationService implements AiNativeDraftRegistrationLoo
     return row ? factsOf(row) : null;
   }
 
+  /** A3 §9.3 (Resume summary): `byDigest` for a list page's draft heads, one read. */
+  async byDigests(scope: DraftsLookupScope, sourceDigests: readonly string[]): Promise<ReadonlyMap<string, DraftRegistrationFacts>> {
+    const rows = sourceDigests.length === 0 ? [] : await this.store.withActor(scope, "read", (tx) => tx.registrationsByDigests(scope.workspaceId, sourceDigests));
+    return new Map(rows.map((row) => [row.source_digest, factsOf(row)]));
+  }
+
   async byAlphaVersion(scope: DraftsLookupScope, alphaVersionId: string): Promise<DraftRegistrationFacts | null> {
     const row = await this.store.withActor(scope, "read", (tx) => tx.registrationByAlphaVersion(scope.workspaceId, alphaVersionId));
     return row ? factsOf(row) : null;

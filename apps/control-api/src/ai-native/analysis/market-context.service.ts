@@ -6,11 +6,14 @@
  * - VENUE: public venue klines through `ExecutionMarketCandlesService`
  *   (read-only import; bounded, cached, flag-gated). Availability is probed
  *   at the range edges; gaps are learned while reading pages, never filled.
- * - DATASET: the research dataset index metadata, which needs a
- *   `PortalUser` — available on the user-facing route only; the agent path
- *   answers NOT_AVAILABLE_IN_PROCESS (BR-20 pattern). Dataset bars are not
- *   readable in the control-api (metadata only): a DATASET page is an empty
- *   typed absence, and an analysis on it is refused (BR).
+ * - DATASET: the research dataset index metadata and (A3 U-R5) bounded
+ *   bars of the approved HMD reader (`research.dataset-bars.v1`, the source a
+ *   run's P08 snapshot is sealed from). Both need a `PortalUser`: the
+ *   request's on the user-facing route; on the agent path, and for every bar
+ *   read, the reading actor re-read by id (BR-20 `readerPerson`) after a
+ *   workspace membership check. The binding pins the source revision; a read
+ *   against another revision is refused (resolve again). Only closed bars
+ *   are served; the unclosed tail ends the read, it is never a gap.
  * - FIXTURE: `fixture-600 · seed 20261008`, only behind
  *   `FEATURE_AI_NATIVE_FIXTURE_EVIDENCE`, labelled FIXTURE everywhere.
  *
@@ -24,11 +27,14 @@ import { Inject, Injectable, Optional } from "@nestjs/common";
 
 import type { ControlApiConfig } from "../../config";
 import type { PortalUser } from "../../domain";
+import { ResearchDatasetBarsError } from "../../research/dataset-bars.client";
 import { MARKET_CANDLE_INTERVAL_MS, type MarketCandleInterval } from "../../execution/market-candles.service";
 import { CONTROL_API_CONFIG } from "../../tokens";
 import { AiNativeError } from "../ai-native.error";
 import { AiNativeClock } from "../clock";
 import { sha256Digest } from "../context/canonical";
+import { readerPerson } from "../context/readers/reader-person";
+import { AI_NATIVE_RUNNER_ACTOR_RESOLVER, type AiNativeRunnerActorResolver } from "../experiments/dispatch/runner-actor";
 import { newAiNativeId } from "../ids";
 import {
   AI_NATIVE_ANALYSIS_LIMITS,
@@ -43,8 +49,11 @@ import {
 } from "../session.contract";
 import { AI_NATIVE_ANALYSIS_STORE, analysisNotReadable, type AiNativeAnalysisStore, type AiNativeAnalysisTx } from "./analysis.store";
 import {
+  AI_NATIVE_DATASET_BARS,
   AI_NATIVE_DATASET_METADATA,
   AI_NATIVE_VENUE_CANDLES,
+  type AiNativeDatasetBarsPort,
+  type AiNativeDatasetBarsRead,
   type AiNativeDatasetMetadataPort,
   type AiNativeVenueCandlesPort,
 } from "./analysis.ports";
@@ -88,6 +97,30 @@ export interface MarketActor {
   workspaceId: string;
 }
 
+/** A3 U-R5: what a DATASET read answered for, so a consumer can cite it (source revision, clock, each read's content digest). */
+export interface AiNativeMarketReadReceipt {
+  operation_id: "researchDatasetBarsV1";
+  dataset_id: string;
+  source_digest: string;
+  dataset_release_id: string | null;
+  reader_version: string | null;
+  clock_basis: "UTC_FIXED_INTERVAL_OPEN_TIME_V1";
+  interval_convention: "OPEN_TIME_HALF_OPEN_V1";
+  closed_bar_policy: "INTERVAL_END_AT_OR_BEFORE_AS_OF_V1";
+  value_encoding: "FLOAT64_SHORTEST_DECIMAL_V1";
+  units: "NOT_PUBLISHED";
+  as_of_utc_ms: number;
+  content_digests: string[];
+  /** First slot not served because its interval had not closed at `as_of_utc_ms`; null when the read reached its end. */
+  unclosed_from_utc_ms: number | null;
+}
+
+/** Options of a scan: who reads (the ACL and the signed person of a DATASET read), and warmup bars before the start, kept apart. */
+export interface MarketScanOptions {
+  reader?: MarketActor;
+  warmupBars?: number;
+}
+
 /** Bars of one bounded scan, ready for an episode scan or a job. */
 export interface MarketScan {
   binding: AiNativeMarketBinding;
@@ -100,6 +133,19 @@ export interface MarketScan {
   digest: string;
   /** S10-C1 (BR-42, F6-02): when the last page was read (UTC ms); optional for scans built elsewhere. */
   asOfUtcMs?: number;
+  /** A3 U-R5: DATASET scans only. */
+  receipt?: AiNativeMarketReadReceipt;
+  /** A3 U-R5: bars in `[startUtcMs, scanStartUtcMs)` when warmup was asked for; never mixed into `bars`. */
+  warmup?: { startUtcMs: number; bars: AiNativeBar[]; gaps: AiNativeBarGap[] };
+}
+
+interface BarsRead {
+  bars: AiNativeBar[];
+  nextUtcMs: number | null;
+  reasonCode: string | null;
+  /** End of the slots this read accounts for (gaps are counted up to it): the closed end of a DATASET read. */
+  coveredEndUtcMs?: number;
+  dataset?: AiNativeDatasetBarsRead;
 }
 
 export function parseBarsCursor(cursor: string | undefined | null, binding: AiNativeMarketBinding): number {
@@ -121,6 +167,8 @@ export class AiNativeMarketContextService {
     @Inject(CONTROL_API_CONFIG) private readonly config: Pick<ControlApiConfig, "FEATURE_AI_NATIVE_FIXTURE_EVIDENCE">,
     @Optional() @Inject(AI_NATIVE_VENUE_CANDLES) private readonly venue: AiNativeVenueCandlesPort | null = null,
     @Optional() @Inject(AI_NATIVE_DATASET_METADATA) private readonly datasets: AiNativeDatasetMetadataPort | null = null,
+    @Optional() @Inject(AI_NATIVE_DATASET_BARS) private readonly datasetBars: AiNativeDatasetBarsPort | null = null,
+    @Optional() @Inject(AI_NATIVE_RUNNER_ACTOR_RESOLVER) private readonly people: Pick<AiNativeRunnerActorResolver, "resolve"> | null = null,
   ) {}
 
   /** `portalUser` is present on the user-facing route only; the agent path passes null. */
@@ -191,10 +239,11 @@ export class AiNativeMarketContextService {
       snapshot = { ref: `${request.venue} ${head.source.endpoint} ${head.source.instrument}`.slice(0, 200), digest: null };
       operations = ["executionMarketCandlesV1"];
     } else {
-      if (!portalUser || !this.datasets) throw new MarketNotAvailableInProcess();
+      const person = portalUser ?? await this.personOf(actor.actorUserId).catch(() => null);
+      if (!person || !this.datasets) throw new MarketNotAvailableInProcess();
       let metadata;
       try {
-        metadata = await this.datasets.metadata(portalUser, {
+        metadata = await this.datasets.metadata(person, {
           workspace_id: actor.workspaceId, dataset_id: request.dataset_id!, symbol: request.symbol, timeframe: request.timeframe,
           start_utc_ms: start, end_exclusive_utc_ms: end, warmup_bars: 0,
         });
@@ -224,6 +273,19 @@ export class AiNativeMarketContextService {
         digest: revision !== null && /^sha256:[0-9a-f]{64}$/.test(revision) ? revision : null,
       };
       operations = ["researchDatasetBarMetadataV1"];
+      if (this.datasetBars) {
+        // A3 U-R5: one first-bar read pins the source revision every later page is read against.
+        const probe = await this.datasetRead(person, {
+          dataset_id: request.dataset_id!, symbol: request.symbol, timeframe: request.timeframe, start_utc_ms: start,
+          end_exclusive_utc_ms: end, warmup_bars: 0, max_bars: 1, expected_source_digest: null,
+        });
+        const release = probe.source.dataset_release_id ?? "release not published";
+        snapshot = {
+          ref: `dataset ${request.dataset_id} ${release} · index ${revision ?? "not published"}`.slice(0, 200),
+          digest: probe.source.source_digest,
+        };
+        operations = ["researchDatasetBarMetadataV1", "researchDatasetBarsV1"];
+      }
     }
 
     const now = this.clock.now();
@@ -273,14 +335,15 @@ export class AiNativeMarketContextService {
   /** One bounded page (≤ 2 048 bars, default 512). */
   async barsPage(actor: MarketActor, bindingRef: string, cursor: string | undefined, limit: number): Promise<AiNativeBarsPage> {
     const binding = await this.binding(actor, bindingRef);
-    return this.pageOf(binding, cursor, Math.min(limit, AI_NATIVE_ANALYSIS_LIMITS.barsPageMax));
+    return this.pageOf(binding, cursor, Math.min(limit, AI_NATIVE_ANALYSIS_LIMITS.barsPageMax), actor);
   }
 
-  async pageOf(binding: AiNativeMarketBinding, cursor: string | undefined, limit: number): Promise<AiNativeBarsPage> {
+  /** `reader` is who reads a DATASET page (its ACL and signed person); the binding's resolver when absent. */
+  async pageOf(binding: AiNativeMarketBinding, cursor: string | undefined, limit: number, reader?: MarketActor): Promise<AiNativeBarsPage> {
     const from = parseBarsCursor(cursor, binding);
-    const read = await this.read(binding, from, limit);
-    const pageEnd = read.nextUtcMs ?? binding.range.end_exclusive_utc_ms;
-    const gaps = binding.source_kind === "DATASET" ? [] : gapsWithin(read.bars, binding.interval_ms, from, pageEnd);
+    const read = await this.read(binding, from, limit, reader);
+    const pageEnd = read.coveredEndUtcMs ?? read.nextUtcMs ?? binding.range.end_exclusive_utc_ms;
+    const gaps = gapsWithin(read.bars, binding.interval_ms, from, pageEnd);
     const next = read.nextUtcMs === null ? null : `t:${read.nextUtcMs}`;
     const page: AiNativeBarsPage = {
       schema_version: "ai_native.bars_page.v1",
@@ -305,37 +368,69 @@ export class AiNativeMarketContextService {
   }
 
   /** Up to `maxBars` (≤ 8 192) bars from `cursorFrom`, walking pages; never fills a gap. */
-  async scan(binding: AiNativeMarketBinding, cursorFrom: string | null | undefined, maxBars: number | null | undefined): Promise<MarketScan> {
-    if (binding.source_kind === "DATASET") throw notResolvable("Dataset bars are not readable here; choose a VENUE or FIXTURE context for this analysis.");
+  async scan(binding: AiNativeMarketBinding, cursorFrom: string | null | undefined, maxBars: number | null | undefined, options: MarketScanOptions = {}): Promise<MarketScan> {
     const limit = Math.min(maxBars ?? AI_NATIVE_ANALYSIS_LIMITS.scanBarsMax, AI_NATIVE_ANALYSIS_LIMITS.scanBarsMax);
     const start = parseBarsCursor(cursorFrom, binding);
+    const warmupBars = Math.min(Math.max(0, Math.trunc(options.warmupBars ?? 0)), AI_NATIVE_ANALYSIS_LIMITS.barsPageMax);
     const bars: AiNativeBar[] = [];
+    const datasetReads: AiNativeDatasetBarsRead[] = [];
+    let warmup: MarketScan["warmup"];
     let from: number | null = start;
-    while (from !== null && bars.length < limit) {
-      const read = await this.read(binding, from, Math.min(AI_NATIVE_ANALYSIS_LIMITS.barsPageMax, limit - bars.length));
+    let coveredEnd: number | null = null;
+    let unclosed = false;
+    let first = true;
+    // A3 U-R5: `maxBars` counts bars, so a gap would carry the scan past the slot window the causal check admitted. When
+    // that window ends at or before the binding cutoff, the scan never reads a bar whose interval ends after the cutoff.
+    const rangeEnd = binding.range.end_exclusive_utc_ms;
+    const cutoffEnd = binding.cutoff_utc_ms === null ? null : Math.floor(binding.cutoff_utc_ms / binding.interval_ms) * binding.interval_ms;
+    const slotEnd = Math.min(rangeEnd, start + limit * binding.interval_ms);
+    const stopAt = cutoffEnd !== null && slotEnd <= cutoffEnd && cutoffEnd < rangeEnd ? cutoffEnd : rangeEnd;
+    while (from !== null && from < stopAt && bars.length < limit) {
+      const read: BarsRead = await this.read(binding, from, Math.min(AI_NATIVE_ANALYSIS_LIMITS.barsPageMax, limit - bars.length), options.reader,
+        first ? warmupBars : 0, stopAt);
+      first = false;
+      if (read.dataset) datasetReads.push(read.dataset);
       bars.push(...read.bars);
+      coveredEnd = read.coveredEndUtcMs ?? null;
+      if (read.dataset?.viewport.unclosed_from_utc_ms != null) unclosed = true;
       if (read.reasonCode !== null && read.bars.length === 0) break;
       from = read.nextUtcMs;
     }
+    if (warmupBars > 0) {
+      const warmupStart = Math.max(0, start - warmupBars * binding.interval_ms);
+      const section = datasetReads[0]?.warmup;
+      const lead = section
+        ? section.bars.map((bar) => ({ ...bar, source_kind: "DATASET" as const }))
+        : (await this.read(binding, warmupStart, warmupBars, options.reader, 0, start)).bars.filter((bar) => bar.t_open_utc_ms < start);
+      warmup = { startUtcMs: warmupStart, bars: lead, gaps: gapsWithin(lead, binding.interval_ms, warmupStart, start) };
+    }
+    if (from === null && stopAt < rangeEnd && !unclosed) from = stopAt;
     const nextCursor = from === null ? null : `t:${from}`;
-    const scanEnd = from ?? binding.range.end_exclusive_utc_ms;
+    const scanEnd = from ?? coveredEnd ?? rangeEnd;
     const gaps = gapsWithin(bars, binding.interval_ms, start, scanEnd);
+    const last = datasetReads.at(-1);
     return {
       binding,
       bars,
       gaps,
       scanStartUtcMs: start,
       nextCursor,
-      coverage: nextCursor === null && gaps.length === 0 ? "COMPLETE" : "PARTIAL",
+      coverage: nextCursor === null && gaps.length === 0 && !unclosed ? "COMPLETE" : "PARTIAL",
       digest: sha256Digest(bars),
       asOfUtcMs: this.clock.now(), // S10-C1 (F6-02)
+      ...(last ? { receipt: this.receiptOf(binding, datasetReads, last.viewport.unclosed_from_utc_ms) } : {}),
+      ...(warmup ? { warmup } : {}),
     };
   }
 
-  /** Bars in `[from, range end)`, at most `limit`; `nextUtcMs` is the first slot not read, null at the range end. */
-  private async read(binding: AiNativeMarketBinding, from: number, limit: number): Promise<{ bars: AiNativeBar[]; nextUtcMs: number | null; reasonCode: string | null }> {
-    const end = binding.range.end_exclusive_utc_ms;
-    if (binding.source_kind === "DATASET") return { bars: [], nextUtcMs: null, reasonCode: "DATASET_BARS_NOT_READABLE_IN_CONTROL_API" };
+  /**
+   * Bars in `[from, end)` (the range end unless a warmup read names its own), at most `limit`; `nextUtcMs` is the
+   * first slot not read, null at the range end. `warmupBars` applies to a DATASET read only (its own section).
+   */
+  private async read(binding: AiNativeMarketBinding, from: number, limit: number, reader?: MarketActor, warmupBars = 0,
+    endExclusive?: number): Promise<BarsRead> {
+    const end = endExclusive ?? binding.range.end_exclusive_utc_ms;
+    if (binding.source_kind === "DATASET") return this.readDataset(binding, from, end, limit, reader, warmupBars);
     if (binding.source_kind === "FIXTURE") {
       const all = fixtureBars(binding.interval_ms).bars;
       const bars = all.filter((bar) => bar.t_open_utc_ms >= from && bar.t_open_utc_ms < end).slice(0, limit);
@@ -361,5 +456,79 @@ export class AiNativeMarketContextService {
     const cut = bars.length === limit || envelope.coverage.truncated;
     const next = last && cut && last.t_open_utc_ms + binding.interval_ms < end ? last.t_open_utc_ms + binding.interval_ms : null;
     return { bars, nextUtcMs: next, reasonCode: envelope.state === "EMPTY" ? envelope.reason_code : null };
+  }
+
+  /**
+   * A3 U-R5: one DATASET page. The reader must still be a member of the binding's workspace and an account that may
+   * read now; the read is signed as that person and pinned to the binding's source revision.
+   */
+  private async readDataset(binding: AiNativeMarketBinding, from: number, end: number, limit: number, readerOrNull: MarketActor | undefined,
+    warmupBars: number): Promise<BarsRead> {
+    if (!this.datasetBars) {
+      return { bars: [], nextUtcMs: null, reasonCode: "DATASET_BARS_NOT_READABLE_IN_CONTROL_API", coveredEndUtcMs: from };
+    }
+    const reader = readerOrNull ?? { actorUserId: binding.acl.actor_user_id, workspaceId: binding.workspace_id };
+    if (reader.workspaceId !== binding.workspace_id) throw analysisNotReadable();
+    if (!binding.resolver.operation_ids.includes("researchDatasetBarsV1") || binding.snapshot.digest === null) {
+      throw notResolvable("This dataset context was bound before its bars were readable and pins no source revision; resolve it again.");
+    }
+    await this.store.withActor(reader, "read", async () => undefined);
+    const person = await this.personOf(reader.actorUserId);
+    if (!person) throw notResolvable("The reading account cannot read dataset bars now.");
+    const read = await this.datasetRead(person, {
+      dataset_id: binding.dataset_id!, symbol: binding.symbol, timeframe: binding.timeframe, start_utc_ms: from, end_exclusive_utc_ms: end,
+      warmup_bars: Math.min(warmupBars, Math.floor(from / binding.interval_ms)), max_bars: Math.min(limit, AI_NATIVE_ANALYSIS_LIMITS.barsPageMax),
+      expected_source_digest: binding.snapshot.digest,
+    });
+    if (read.interval_ms !== binding.interval_ms) throw new MarketSourceUnavailable("The dataset answered another interval; nothing was read.", 60_000);
+    const bars: AiNativeBar[] = read.viewport.bars.map((bar) => ({ ...bar, source_kind: "DATASET" as const }));
+    const coveredEnd = read.viewport.unclosed_from_utc_ms ?? read.viewport.end_exclusive_utc_ms;
+    return {
+      bars,
+      nextUtcMs: read.viewport.next_start_utc_ms,
+      // An empty chunk that continues is a gap (listed), not the end of the read.
+      reasonCode: read.viewport.truncated ? null
+        : read.reason_code ?? (read.viewport.unclosed_from_utc_ms !== null ? "DATASET_BARS_UNCLOSED_AFTER_AS_OF" : null),
+      coveredEndUtcMs: Math.max(from, coveredEnd),
+      dataset: read,
+    };
+  }
+
+  /** The dataset port with its refusals mapped to the module's typed market errors. */
+  private async datasetRead(person: PortalUser, query: Parameters<AiNativeDatasetBarsPort["read"]>[1]): Promise<AiNativeDatasetBarsRead> {
+    try {
+      return await this.datasetBars!.read(person, query);
+    } catch (error) {
+      if (!(error instanceof ResearchDatasetBarsError)) throw new MarketSourceUnavailable("Dataset bars are unavailable right now; retry shortly.", 5_000);
+      if (error.status === 503) throw new MarketSourceUnavailable(`Dataset bars are unavailable right now (${error.reasonCode}); retry shortly.`, 5_000);
+      if (error.reasonCode === "DATASET_BARS_SOURCE_REVISION_CHANGED") {
+        throw notResolvable("DATASET_BARS_SOURCE_REVISION_CHANGED · the historical source changed since this context was bound; resolve the context again.");
+      }
+      if (error.status === 502) throw new MarketSourceUnavailable(`Dataset bars were refused by their contract (${error.reasonCode}).`, 60_000);
+      throw notResolvable(`Dataset bars cannot be read for this context (${error.reasonCode}).`);
+    }
+  }
+
+  private async personOf(actorUserId: string): Promise<PortalUser | null> {
+    return readerPerson(this.people, actorUserId);
+  }
+
+  private receiptOf(binding: AiNativeMarketBinding, reads: AiNativeDatasetBarsRead[], unclosedFrom: number | null): AiNativeMarketReadReceipt {
+    const last = reads.at(-1)!;
+    return {
+      operation_id: "researchDatasetBarsV1",
+      dataset_id: binding.dataset_id!,
+      source_digest: last.source.source_digest,
+      dataset_release_id: last.source.dataset_release_id,
+      reader_version: last.source.reader_version,
+      clock_basis: last.clock.basis,
+      interval_convention: last.clock.interval_convention,
+      closed_bar_policy: last.clock.closed_bar_policy,
+      value_encoding: last.units.value_encoding,
+      units: last.units.state,
+      as_of_utc_ms: last.clock.as_of_utc_ms,
+      content_digests: reads.map((read) => read.content_digest),
+      unclosed_from_utc_ms: unclosedFrom,
+    };
   }
 }

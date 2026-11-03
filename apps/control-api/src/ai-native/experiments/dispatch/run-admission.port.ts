@@ -135,14 +135,32 @@ export interface AiNativeRunAdmission {
   hubCore?(scope: ResearchScope, runId: string): Promise<UpstreamResult<HubCoreFacts>>;
 }
 
-/** What a lookup by `(workspace_id, client_intent_id)` can answer. A NOT_FOUND is never proof of absence here (UXB-T045). */
+/**
+ * What a lookup by `(workspace_id, client_intent_id)` can answer. A NOT_FOUND is never proof of absence here (UXB-T045).
+ *
+ * A3 U-R1 (BR-14, BR-63): with the producer lookup bound (`real-command-lookup.ts`), absence is answered only with its
+ * proof: NOT_ADMITTED names why no send of this command can be (or have been) admitted under the intent; OPEN says a
+ * send may still be admitted until `open_until_utc_ms` (the latest live preflight of the sent tokens); UNAVAILABLE is
+ * "not readable" (refused, lost membership, producer off), never "not created".
+ */
 export type CommandLookupResult =
-  | { kind: "FOUND"; run_id: string }
+  | { kind: "FOUND"; run_id: string; dispatch_state?: "PENDING" | "DISPATCHED" }
   | { kind: "NOT_FOUND" }
+  | { kind: "NOT_ADMITTED"; proof: CommandLookupProof }
+  | { kind: "OPEN"; open_until_utc_ms: number }
   | { kind: "UNAVAILABLE"; reason_code: string };
 
+/**
+ * A3 U-R1: INTENT_CLOSED = nothing holds the intent and every sent preflight is expired or gone (the producer accepts a new
+ * intent only with a live preflight under the intent lock); INTENT_BOUND_ELSEWHERE = the intent holds another actor's or
+ * another request's run, so this command's request was never accepted under it; INTENT_HELD_WITHOUT_RUN = an attempt row
+ * without a producer row holds the intent (not a P10 acceptance), so no create under it can be accepted.
+ */
+export type CommandLookupProof = "INTENT_CLOSED" | "INTENT_BOUND_ELSEWHERE" | "INTENT_HELD_WITHOUT_RUN";
+
 export interface AiNativeRunCommandLookup {
-  byClientIntent(scope: ResearchScope, clientIntentId: string): Promise<CommandLookupResult>;
+  /** `sent.preflightTokens`: every preflight token this command sent under the intent (its attempt rows). */
+  byClientIntent(scope: ResearchScope, clientIntentId: string, sent?: { preflightTokens: readonly string[] }): Promise<CommandLookupResult>;
 }
 
 /** BR-14: the run authority publishes no command lookup; every reconcile skips this step with `LOOKUP_UNAVAILABLE_BR14`. */

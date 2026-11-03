@@ -27,6 +27,7 @@
  * extend an approval, keep a PortalUser, or call upstream.
  */
 
+import { grantBindingOf, type AiNativeRequestAuthority } from "../../authority/session-authority"; // A3-E
 import { Inject, Injectable, Optional } from "@nestjs/common";
 
 import type { ControlApiConfig } from "../../../config";
@@ -76,7 +77,9 @@ export class AiNativeBatchContinuationService {
     return this.config.AI_NATIVE_BATCH_RUN_BUDGET ?? 8;
   }
 
-  async continuation(actor: DispatchActor, experimentId: string, request: AiNativeBatchContinuationRequest)
+  async continuation(actor: DispatchActor, experimentId: string, request: AiNativeBatchContinuationRequest,
+    /* A3-E (A3 §10.2): the Portal session of the START request; its START pins a DURABLE_GRANT (absent → no grant row, DX-323 only). */
+    authority?: AiNativeRequestAuthority)
     : Promise<{ receipt: AiNativeBatchContinuationReceipt; replayed: boolean }> {
     const { idempotency_key: key, ...body } = request;
     const digest = requestDigest(OPERATION, experimentId, body);
@@ -112,8 +115,12 @@ export class AiNativeBatchContinuationService {
             throw new RunBudgetExhausted(runBudgetOf(budget, now, this.budgetLimit()), 1);
           }
           if (fresh.state !== "ACTIVE" && fresh.state !== "HELD") throw new ContinuationNotApplicable(fresh, "This batch cannot continue now; nothing was changed.");
-          row = { continuation_id: newAiNativeId("bcn"), workspace_id: actor.workspaceId, experiment_id: experimentId, approval_id: approval.approval_id,
-            plan_revision_id: head.plan_revision_id, seq: current.seq + 1, action: "START", reason_code: null, actor_user_id: actor.actorUserId, at_utc_ms: now };
+          const continuationId = newAiNativeId("bcn");
+          const grant = grantBindingOf({ authority, actorUserId: actor.actorUserId, workspaceId: actor.workspaceId, approvalId: approval.approval_id,
+            continuationId, approvalExpiresAtUtcMs: approval.expires_at_utc_ms, nowUtcMs: now }); // A3-E
+          row = { continuation_id: continuationId, workspace_id: actor.workspaceId, experiment_id: experimentId, approval_id: approval.approval_id,
+            plan_revision_id: head.plan_revision_id, seq: current.seq + 1, action: "START", reason_code: null, actor_user_id: actor.actorUserId, at_utc_ms: now,
+            ...(grant ? { authority_binding: grant } : {}) };
         } else {
           if (!continuationRunning(current) || current.approval_id !== approval.approval_id) {
             throw new ContinuationNotApplicable(current, "This batch is not continuing; nothing was changed.");

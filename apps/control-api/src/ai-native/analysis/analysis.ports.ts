@@ -6,7 +6,11 @@
  * - `AI_NATIVE_VENUE_CANDLES` → `ExecutionMarketCandlesService.candles`
  *   (execution module; public venue klines, bounded, cached, flag-gated).
  * - `AI_NATIVE_DATASET_METADATA` → `ResearchDatasetIndexClient.metadata`
- *   (needs a `PortalUser`; used only on the user-facing resolve route).
+ *   (needs a `PortalUser`: the request's, or on the agent path the session
+ *   owner re-read by id, A3 U-R5).
+ * - `AI_NATIVE_DATASET_BARS` → `ResearchDatasetBarsClient.read` (A3 U-R5):
+ *   one bounded `research.dataset-bars.v1` read of the approved HMD reader
+ *   through the private portal-api adapter, revision-pinned, closed bars only.
  * - `AI_NATIVE_ANALYSIS_TRANSPORT` → the sibling of the research scheduler
  *   transport (DX-95): its port type is sealed to `research.scheduler.v1`
  *   and no deployment adapter is provided by the flat AppModule, so this
@@ -22,12 +26,15 @@
 
 import type { PortalUser } from "../../domain";
 import type { MarketCandlesEnvelope, MarketCandlesQuery } from "../../execution/market-candles.service";
+import type { ResearchDatasetBars, ResearchDatasetBarsQuery } from "../../research/dataset-bars.contract";
 import type { AiNativePreviewJob } from "../authoring/authoring.contract";
 import type { AiNativeAnalysisJob } from "./analysis.contract";
 
 export const AI_NATIVE_VENUE_CANDLES = Symbol("AI_NATIVE_VENUE_CANDLES");
 export const AI_NATIVE_DATASET_METADATA = Symbol("AI_NATIVE_DATASET_METADATA");
 export const AI_NATIVE_ANALYSIS_TRANSPORT = Symbol("AI_NATIVE_ANALYSIS_TRANSPORT");
+/** A3 U-R5: bounded dataset bars (`research.dataset-bars.v1`). */
+export const AI_NATIVE_DATASET_BARS = Symbol("AI_NATIVE_DATASET_BARS");
 /** Optional hook the message service calls after an approval answer commits (DX-97). */
 export const AI_NATIVE_APPROVAL_HANDLER = Symbol("AI_NATIVE_APPROVAL_HANDLER");
 /** Optional compute-axis reader the session snapshot calls (DX-96). */
@@ -55,6 +62,18 @@ export interface AiNativeDatasetBarMetadata {
 
 export interface AiNativeDatasetMetadataPort {
   metadata(user: PortalUser, query: Record<string, string | number>): Promise<AiNativeDatasetBarMetadata>;
+}
+
+/**
+ * A3 U-R5: one bounded read (≤ 2 048 viewport bars + ≤ 2 048 warmup bars, one
+ * bounded source span); `expected_source_digest` pins the binding's revision.
+ * Refusals are `ResearchDatasetBarsError` (status 400/404/409/502/503).
+ */
+export type AiNativeDatasetBarsQuery = ResearchDatasetBarsQuery;
+export type AiNativeDatasetBarsRead = ResearchDatasetBars;
+
+export interface AiNativeDatasetBarsPort {
+  read(user: PortalUser, query: AiNativeDatasetBarsQuery, signal?: AbortSignal): Promise<AiNativeDatasetBarsRead>;
 }
 
 export const AI_NATIVE_ANALYSIS_SUBJECT = "ai_native.analysis.v1" as const;
@@ -138,4 +157,12 @@ export interface AiNativeComputeAxisReader {
    */
   counterexamples?(actorUserId: string, workspaceId: string, sessionId: string, contextRevision: number,
     pins: readonly import("../session.contract").AiNativeContextRef[]): Promise<import("../session.contract").AiNativeActionAffordance | null>;
+  /**
+   * A3 §9.3 (Resume summary): each listed session's analyses count and newest
+   * status, in one batch, keyed by session id. Null when analysis is off.
+   */
+  summaries?(actorUserId: string, workspaceId: string, sessionIds: readonly string[]): Promise<ReadonlyMap<string, AiNativeAnalysesSummary> | null>;
 }
+
+/** A3 §9.3: the analyses part of a Resume summary. */
+export type AiNativeAnalysesSummary = Omit<Extract<import("../session.contract").AiNativeSessionSummary["analyses"], { state: "READ" }>, "state">;

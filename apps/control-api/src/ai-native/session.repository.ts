@@ -71,7 +71,7 @@ const T = {
   receipts: "ai_native.command_receipts",
 } as const;
 
-const JSON_COLUMNS = new Set(["manifest", "pinned_refs", "binding", "payload", "card", "answer", "context_plan", "response"]);
+const JSON_COLUMNS = new Set(["manifest", "pinned_refs", "binding", "payload", "card", "answer", "context_plan", "response", /* A3-E (migration 195) */ "authority_binding"]);
 const NUMERIC_COLUMNS = new Set([
   "snapshot_revision",
   "sequence",
@@ -235,7 +235,8 @@ export class AiNativeSessionRepository implements AiNativeStore {
                     ORDER BY t.created_at DESC, t.task_id DESC LIMIT 1) AS task_state,
                   (SELECT count(*) FROM ${T.turns} tr WHERE tr.session_id = s.session_id) AS turns,
                   (SELECT count(*) FROM ${T.tasks} t WHERE t.session_id = s.session_id AND t.state = ANY($3::text[])) AS tasks_active,
-                  (SELECT count(*) FROM ${T.interactions} i WHERE i.session_id = s.session_id AND i.status = 'AWAITING_USER') AS interactions_awaiting
+                  (SELECT count(*) FROM ${T.interactions} i WHERE i.session_id = s.session_id AND i.status = 'AWAITING_USER') AS interactions_awaiting,
+                  (SELECT c.pinned_refs FROM ${T.context} c WHERE c.session_id = s.session_id AND c.context_revision = s.context_revision) AS pinned_refs
              FROM ${T.sessions} s
             WHERE s.workspace_id = $1 AND s.owner_user_id = $2${boundary}
             ORDER BY s.last_activity_at DESC, s.session_id DESC

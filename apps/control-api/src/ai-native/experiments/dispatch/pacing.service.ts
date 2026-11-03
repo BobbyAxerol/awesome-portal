@@ -47,6 +47,7 @@ import { AI_NATIVE_EXPERIMENTS_STORE, type AiNativeExperimentsStore } from "../e
 import { raceDeadline, scopeOf, settledCall, type DispatchActor } from "./dispatcher.service";
 import { AI_NATIVE_RUN_ADMISSION, RUN_LIBRARY_IDS_MAX, type AiNativeRunAdmission } from "./run-admission.port";
 import { AiNativeRunStatusProjector } from "./run-status.projection"; // S11-B3 (BR-80)
+import { AiNativeIntentResolver } from "./intent-resolve"; // A3 U-R1 (F36)
 
 export type PacingConfig = Partial<Pick<ControlApiConfig, "AI_NATIVE_BATCH_MAX_ACTIVE" | "AI_NATIVE_PACING_READ_TIMEOUT_MS">>;
 
@@ -99,11 +100,35 @@ export class AiNativeDispatchPacingService implements AiNativeDispatchPacing {
     @Inject(AI_NATIVE_RUN_ADMISSION) private readonly admission: AiNativeRunAdmission,
     /* S11-B3 (BR-80): absent → every ADMITTED command is read live (S6 behaviour). */
     @Optional() @Inject(AiNativeRunStatusProjector) private readonly projector: Pick<AiNativeRunStatusProjector, "latestOf"> | null = null,
+    /* A3 U-R1 (F36, DX-393): absent → an OUTCOME_UNKNOWN keeps the slot until the user reconciles (S12 behaviour). */
+    @Optional() @Inject(AiNativeIntentResolver) private readonly resolver: Pick<AiNativeIntentResolver, "resolveMany"> | null = null,
   ) {}
+
+  /**
+   * A3 U-R1 (F36, DX-393): before counting, the actor's unknown outcomes past their preflight window are asked at the
+   * producer by intent (`intent-resolve.ts`); only a decisive answer moves one (ADMITTED: its run's status then counts;
+   * NOT_ADMITTED: the slot is released on proof). Raced against the verdict deadline; an overrun leaves the rest held.
+   */
+  private async resolveUnknown(actor: DispatchActor, deadline: number, signal: AbortSignal): Promise<void> {
+    if (!this.resolver || signal.aborted) return;
+    const resolver = this.resolver;
+    const unknown = await this.store.withActor(actor, "read", async (tx) => {
+      const rows = await tx.activeAiCommandsOfActor(actor.workspaceId, actor.actorUserId);
+      const states = rows.length > 0 ? await tx.commandStates(rows.map((row) => row.command_id)) : [];
+      return rows.filter((row) => ["OUTCOME_UNKNOWN", "DISPATCHING"].includes(latestStateOf(row.command_id, states)?.state ?? "")).map((row) => row.command_id);
+    });
+    if (unknown.length === 0) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      resolver.resolveMany(actor, unknown),
+      new Promise<void>((resolve) => { timer = setTimeout(resolve, Math.max(0, deadline - this.clock.now())); }),
+    ]).finally(() => timer && clearTimeout(timer));
+  }
 
   async verdict(user: PortalUser, actor: DispatchActor, signal: AbortSignal): Promise<AiNativePacingVerdict> {
     const limit = pacingLimitOf(this.config);
     const deadline = this.clock.now() + (this.config.AI_NATIVE_PACING_READ_TIMEOUT_MS ?? 5_000);
+    await this.resolveUnknown(actor, deadline, signal).catch(() => undefined); // A3 U-R1 (F36)
     const now = this.clock.now();
     const facts = await this.store.withActor(actor, "read", async (tx) => {
       // S6-B2-F1 (BR-79): leased READY commands of any experiment of the actor count too.

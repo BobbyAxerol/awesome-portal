@@ -28,7 +28,7 @@ import { writeBoundedSections, type ToolReaderResolver, type ToolRegistryEntry }
 // Used inside functions only (tools.ts → tool-registry.ts → this file → tools.ts, the read-tools-N pattern).
 import { ToolFailure, ToolOutcomeError, ToolRefusal, type ToolExecutionContext, type ToolExecutionOutput } from "../gateway/tools";
 import type { AiNativeProfileService } from "../profile/profile.service";
-import { AiNativeReadReceiptSchema, type AiNativeReadReceipt } from "../session.contract";
+import { AI_NATIVE_RECEIPT_RECORD_REFS_MAX, AiNativeReadReceiptSchema, type AiNativeReadReceipt, type AiNativeReceiptRecordRefs } from "../session.contract";
 import type { AiNativeMemoryProposalsService, MemoryToolScope } from "./proposals.service";
 import type { AiNativeReadoutService } from "./readout.service";
 import {
@@ -92,6 +92,31 @@ function receipt(fields: Omit<AiNativeReadReceipt, "kind">): AiNativeReadReceipt
   if (!parsed.success) throw new ToolFailure("AI_NATIVE_PROFILE_INVALID", "The read could not be described; nothing was returned.");
   return parsed.data;
 }
+
+type RecordDelivery = AiNativeReceiptRecordRefs["items"][number]["delivery"];
+const RECORD_KINDS = new Set(["OBSERVATION", "ASSESSMENT", "DECISION"]);
+
+/**
+ * A3-H (C1, A3 §8.5): the bounded refs of the profile records one read put in front of the model, in profile order. `deliveryOf`
+ * says what the model got of each listed record (null: the record is not named on this receipt). Ids only; nothing here grants a
+ * later read, which re-checks the reader's current access.
+ */
+export function profileRecordRefs(records: ReadonlyArray<Record<string, unknown>>, page: { beyond_page: AiNativeReceiptRecordRefs["beyond_page"]; page_limit: number },
+  deliveryOf: (record: Record<string, unknown>) => RecordDelivery | null): AiNativeReceiptRecordRefs {
+  const items: AiNativeReceiptRecordRefs["items"] = [];
+  for (const record of records) {
+    const delivery = deliveryOf(record);
+    if (delivery === null || typeof record.record_id !== "string" || !RECORD_KINDS.has(String(record.kind))) continue;
+    items.push({ record_id: record.record_id, kind: record.kind as AiNativeReceiptRecordRefs["items"][number]["kind"], delivery });
+  }
+  // Three kinds of one page each never exceed the bound; a longer list would be a reader defect, refused like any invalid receipt.
+  if (items.length > AI_NATIVE_RECEIPT_RECORD_REFS_MAX) throw new ToolFailure("AI_NATIVE_PROFILE_INVALID", "The read could not be described; nothing was returned.");
+  return { items, page_limit: page.page_limit, beyond_page: [...page.beyond_page],
+    complete: page.beyond_page.length === 0 && !items.some((item) => item.delivery === "NOT_DELIVERED") };
+}
+
+/** A3-H (C1): the records that reached the model (a cut section, or a cut head, delivered none of them). */
+export const deliveredCount = (refs: AiNativeReceiptRecordRefs) => refs.items.filter((item) => item.delivery !== "NOT_DELIVERED").length;
 
 async function submit(args: Record<string, unknown>, context: ToolExecutionContext, readers: ToolReaderResolver): Promise<ToolExecutionOutput> {
   const { proposals } = services(readers);
@@ -164,6 +189,10 @@ async function readProfile(args: Record<string, unknown>, context: ToolExecution
   }, [...(read.core ? [["core", read.core] as [string, unknown]] : []) /* S10-B2 (BR-84): the user-approved core idea / invariants first (readout only) */,
     ["records", read.records]], MEMORY_TOOL_MAX_CHARS);
   const truncated = written.truncated || read.truncated;
+  // A3-H (C1): a records section left out (or a head cut mid-way) put no record in front of the model.
+  const delivered = !written.omitted.includes("records") && (written.omitted.length > 0 || !written.truncated);
+  const refs = profileRecordRefs(read.records, read,
+    (record) => (!delivered ? "NOT_DELIVERED" : record.retracted === true ? "TOMBSTONE" : "BODY"));
   return {
     content: written.content,
     truncated,
@@ -176,11 +205,12 @@ async function readProfile(args: Record<string, unknown>, context: ToolExecution
       complete: !truncated,
       continuation: null,
       truncated,
-      // S12-P12 (QE-T063): the records the model read, drawn as "rows" on the receipt card (the summary's count).
-      row_count: read.records.length,
+      // S12-P12 (QE-T063): the records the model read, drawn as "rows" on the receipt card; A3-H (C1): only those that reached it.
+      row_count: deliveredCount(refs),
       indirect_evidence: read.present_values,
+      record_refs: refs,
     }),
-    summary: `Read the profile of ${request.alpha_id} (${read.records.length} record(s)${read.present_values ? ", with present values" : ""})`,
+    summary: `Read the profile of ${request.alpha_id} (${deliveredCount(refs)} record(s)${delivered ? "" : `, ${read.records.length} on the page not delivered (tool budget)`}${read.present_values ? ", with present values" : ""})`,
   };
 }
 

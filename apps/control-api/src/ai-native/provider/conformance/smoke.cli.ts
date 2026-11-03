@@ -28,6 +28,12 @@
  * switched on (a self-test of the checks). `loadSmokeBridge` is the one
  * module loader; the benchmark provider lane uses it too.
  *
+ * A3-H (A3 §14.3): `--kit` prints the kit as data (`kit.ts`: entry point,
+ * contract version, examples, registration hunk, callbacks, switches,
+ * commands, exit codes, scenarios) and exits 0 without running anything;
+ * `--kit=receipts` also runs the test adapter lane and lists, per scenario,
+ * the host checks and the adapter statements.
+ *
  * What it never does: open a listener, read a secret itself (the adapter
  * module owns its connection), write a file, or report a real provider PASS
  * for a scripted scenario.
@@ -40,6 +46,7 @@ import { AI_NATIVE_PROVIDER_ADAPTER } from "../provider.tokens";
 import { formatSmokeSummary, runProviderSmoke, type SmokeOptions } from "./scenarios";
 // S11-K3 (CA-22, C-L7): live checks, the shared module loader and the exit codes.
 import { liveCheckSettingsFromEnv, runLiveChecks, withLiveResults } from "./live-checks";
+import { providerKit } from "./kit"; // A3-H (A3 §14.3)
 
 /** S11-K3 (C-L7): the smoke runner's exit codes (documented in the integration kit §7). */
 export const SMOKE_EXIT = Object.freeze({ OK: 0, FAILED: 1, RUNNER_ERROR: 2, NOTHING_RAN: 3 } as const);
@@ -84,6 +91,11 @@ export async function loadSmokeBridge(modulePath: string | undefined, cwd: strin
 }
 
 export async function main(argv: readonly string[], env: NodeJS.ProcessEnv): Promise<number> {
+  const kit = argv.find((arg) => arg === "--kit" || arg.startsWith("--kit="));
+  if (kit) {
+    process.stdout.write(`${JSON.stringify(await providerKit({ receipts: kit === "--kit=receipts" }), null, 2)}\n`);
+    return SMOKE_EXIT.OK;
+  }
   const json = argv.includes("--json");
   const only = argv.find((arg) => arg.startsWith("--only="))?.slice("--only=".length).split(",").filter(Boolean);
   const lane = env.AI_NATIVE_SMOKE_ADAPTER === "bridge" ? "BRIDGE" : "TEST_ADAPTER";

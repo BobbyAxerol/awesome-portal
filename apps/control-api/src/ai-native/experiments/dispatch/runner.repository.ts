@@ -13,6 +13,7 @@
  * identifier from a caller, or hold a transaction across a network call.
  */
 
+import { parseAuthorityBinding } from "../../authority/session-authority"; // A3-E (migration 195)
 import { Inject, Injectable } from "@nestjs/common";
 import type { Pool, PoolClient } from "pg";
 
@@ -71,7 +72,7 @@ export class AiNativeBatchRunnerRepository implements AiNativeBatchRunnerStore {
 
   candidates(nowUtcMs: number, limit: number): Promise<RunnerCandidate[]> {
     return this.run(async (client) => (await client.query(
-      `SELECT c.experiment_id, c.workspace_id, c.continuation_id, c.actor_user_id
+      `SELECT c.experiment_id, c.workspace_id, c.continuation_id, c.actor_user_id, c.authority_binding
          FROM ${T.continuations} c
          LEFT JOIN ${T.leases} l ON l.experiment_id = c.experiment_id
         WHERE c.action = 'START'
@@ -85,7 +86,7 @@ export class AiNativeBatchRunnerRepository implements AiNativeBatchRunnerStore {
         ORDER BY COALESCE(l.last_step_at_utc_ms, 0), c.at_utc_ms, c.experiment_id
         LIMIT $2`, [nowUtcMs, limit, RUNNER_RETRY_AFTER_MS.HELD ?? 0, RUNNER_RETRY_AFTER_MS.REFUSED ?? 0, RUNNER_RETRY_AFTER_MS.ACTOR_INELIGIBLE ?? 0])).rows.map((row: Record<string, unknown>) => ({
       experiment_id: String(row.experiment_id), workspace_id: String(row.workspace_id), continuation_id: String(row.continuation_id),
-      actor_user_id: String(row.actor_user_id),
+      actor_user_id: String(row.actor_user_id), authority_binding: parseAuthorityBinding(row.authority_binding), // A3-E
     })), "read");
   }
 

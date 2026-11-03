@@ -15,6 +15,7 @@
  * artifact reader, or hold a transaction across a worker run.
  */
 
+import type { AnalysisBudgetBasis } from "./effective-budget"; // A3-E
 import { AiNativeError } from "../ai-native.error";
 import { isPreviewAnalysis } from "./analysis.ports"; // S11-B3 (F7-09)
 import type {
@@ -64,6 +65,9 @@ export interface AnalysisRow {
   allowance_grant_ref: string | null;
   idempotency_key: string | null;
   created_at_utc_ms: number;
+  /* A3-E (A3 §11.3, migration 196): the effective budget the request was pinned to; absent (older rows, unwired) or null = none recorded. */
+  budget_ref?: string | null;
+  budget_basis?: AnalysisBudgetBasis | null;
 }
 
 /** One row of the append-only attempt state log; seq 1 (QUEUED) names the attempt. */
@@ -189,6 +193,8 @@ export interface AiNativeAnalysisTx {
   listAnalyses(sessionId: string, before: AnalysisListBoundary | null, limit: number): Promise<AnalysisRow[]>;
   /** Every analysis of a session that counts toward its allowance (no grant ref), bounded. */
   allowanceAnalyses(sessionId: string, limit: number): Promise<AnalysisRow[]>;
+  /** A3 §9.3 (Resume summary): per session, how many analyses of another kind than `excludedKind` it has and the newest one's id (a session with none is left out). */
+  analysisTalliesOfSessions(sessionIds: readonly string[], excludedKind: string): Promise<{ session_id: string; count: number; newest_analysis_id: string }[]>;
 
   insertAttemptState(row: AttemptStateRow): Promise<void>;
   /** Every state row of the given analyses, ordered by attempt then seq. */
@@ -370,6 +376,11 @@ export class AiNativeAnalysisMemoryStore implements AiNativeAnalysisStore {
         .slice(0, limit)),
       allowanceAnalyses: async (sessionId, limit) =>
         clone(s.analyses.filter((item) => item.session_id === sessionId && item.allowance_grant_ref === null).slice(0, limit)),
+      analysisTalliesOfSessions: async (sessionIds, excludedKind) => sessionIds.flatMap((sessionId) => { // A3 §9.3
+        const own = s.analyses.filter((item) => item.session_id === sessionId && item.kind !== excludedKind)
+          .sort((a, b) => b.created_at_utc_ms - a.created_at_utc_ms || (a.analysis_id < b.analysis_id ? 1 : -1));
+        return own[0] ? [{ session_id: sessionId, count: own.length, newest_analysis_id: own[0].analysis_id }] : [];
+      }),
       insertAttemptState: async (row) => {
         if (s.states.some((item) => item.attempt_id === row.attempt_id && (item.seq === row.seq || item.status === row.status))) {
           throw new Error("unique violation");

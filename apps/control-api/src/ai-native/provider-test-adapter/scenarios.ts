@@ -542,7 +542,10 @@ const S: Array<Omit<TestAdapterScenario, "group"> & { group: AgentActionGroup }>
         evidence_status: "INCONCLUSIVE", reasoning_summary: "One readable run is not support either way.", scope: { lane: "HISTORICAL", window: null, fold: null } } : null;
       return sequence(input, [["reviews.submit", { alpha_id: alpha, observations, assessment,
         keep: [{ text: "the pinned run is the one reviewed", refs: run ? [run] : [] }], limits: [], next_test: null, decision: null }]],
-      (done) => `Review submitted; you decide what to keep. ${outcomeLine(done)}`);
+      // S12-A3I (owner's demo): the closing says what the gateway answered, never "submitted" over a refusal.
+      (done) => done.toolResults.every((result) => result.outcome === "SUCCEEDED")
+        ? `Review submitted; you decide what to keep. ${outcomeLine(done)}`
+        : `Review not submitted: the server refused reviews.submit. ${outcomeLine(done)}`);
     },
   },
   {

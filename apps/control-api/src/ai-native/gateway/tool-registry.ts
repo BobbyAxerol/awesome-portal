@@ -35,6 +35,7 @@ import { EXPERIMENT_TOOLS } from "../experiments/experiments.tools";
 import { MEMORY_TOOLS } from "../memory/memory.tools";
 import { READ_TOOLS_3 } from "./read-tools-3"; // S10-C1 (BR-27)
 import { DIAGNOSE_TOOLS } from "./diagnose.tool"; // S11-K1 (A: §4.2, R1)
+import { READ_ALPHA_SOURCE_TOOLS } from "./read-alpha-source"; // A3 U-R3
 import type { ToolExecutionContext, ToolExecutionOutput } from "./tools";
 
 /** Inline output bound shared with `tools.ts` (same value, kept here to avoid a load-order cycle). */
@@ -46,6 +47,8 @@ export const TOOL_ALPHA_NOT_PINNED_MESSAGE = "Pin the alpha in Context before re
 export const TOOL_DRAFT_NOT_PINNED_MESSAGE = "Pin the draft in Context before reading or proposing a change to it.";
 /* S5-B1 (DX-153): experiment tools read only a pinned EXPERIMENT ref. */
 export const TOOL_EXPERIMENT_PIN_MESSAGE = "Pin the experiment in Context before reading or revising it.";
+/* A3 U-R3 (BR-11): the registered source tool reads only a pinned ALPHA_VERSION ref. */
+export const TOOL_ALPHA_VERSION_NOT_PINNED_MESSAGE = "Pin the alpha version in Context before reading its source.";
 
 /** Which pinned ref, if any, a tool needs before it may read (DX-62 extended). */
 export type ToolPinScope =
@@ -55,7 +58,9 @@ export type ToolPinScope =
   /* S4-B1 (DX-126): a workspace draft `dft_…` pinned as a DRAFT ref. */
   | { kind: "DRAFT"; argument: "draft_id" }
   /* S5-B1 (DX-153): an experiment `xpt_…` pinned as an EXPERIMENT ref. */
-  | { kind: "EXPERIMENT"; argument: "experiment_id" };
+  | { kind: "EXPERIMENT"; argument: "experiment_id" }
+  /* A3 U-R3 (BR-11): a registered version `av_…` pinned as an ALPHA_VERSION ref. */
+  | { kind: "ALPHA_VERSION"; argument: "alpha_version_id" };
 
 /** Per-call reader lookup by DI token; null when nothing is bound for that token. */
 export interface ToolReaderResolver {
@@ -89,7 +94,7 @@ export function assertToolPinned(entry: ToolRegistryEntry, args: Record<string, 
   const pinned = typeof value === "string" && pinnedRefs.some((ref) => ref.ref_kind === refKind && ref.ref === value);
   if (!pinned) {
     throw new ToolPinRefusal(refKind === "RUN" ? TOOL_RUN_NOT_PINNED_MESSAGE : refKind === "DRAFT" ? TOOL_DRAFT_NOT_PINNED_MESSAGE
-      : refKind === "EXPERIMENT" ? TOOL_EXPERIMENT_PIN_MESSAGE : TOOL_ALPHA_NOT_PINNED_MESSAGE);
+      : refKind === "EXPERIMENT" ? TOOL_EXPERIMENT_PIN_MESSAGE : refKind === "ALPHA_VERSION" ? TOOL_ALPHA_VERSION_NOT_PINNED_MESSAGE : TOOL_ALPHA_NOT_PINNED_MESSAGE);
   }
 }
 
@@ -177,6 +182,8 @@ export function aiNativeToolRegistry(): Readonly<Record<string, ToolRegistryEntr
     ...READ_TOOLS_3,
     // S11-K1 (A: §4.2, R1): research.diagnose.
     ...DIAGNOSE_TOOLS,
+    // A3 U-R3 (BR-11): research.read_alpha_source.
+    ...READ_ALPHA_SOURCE_TOOLS,
   });
   return registry;
 }

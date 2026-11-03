@@ -124,10 +124,16 @@ export interface AiNativeAuthoringTx {
   /** Validations of the workspace on these bytes, newest first. */
   validationsByDigest(workspaceId: string, sourceDigest: string, limit: number): Promise<ValidationRow[]>;
   latestValidationOfDraft(draftId: string): Promise<ValidationRow | null>;
+  /** A3 §9.3 (Resume summary): the newest record on each of these digests in the workspace (one per digest, none left out when absent). */
+  newestValidationsByDigests(workspaceId: string, sourceDigests: readonly string[]): Promise<ValidationRow[]>;
+  /** A3 §9.3: `latestValidationOfDraft` for several drafts (one per draft). */
+  latestValidationsOfDrafts(draftIds: readonly string[]): Promise<ValidationRow[]>;
 
   insertRegistration(row: RegistrationRow): Promise<void>;
   getRegistration(registrationId: string): Promise<RegistrationRow | null>;
   registrationByDigest(workspaceId: string, sourceDigest: string): Promise<RegistrationRow | null>;
+  /** A3 §9.3 (Resume summary): `registrationByDigest` for several digests. */
+  registrationsByDigests(workspaceId: string, sourceDigests: readonly string[]): Promise<RegistrationRow[]>;
   registrationByAlphaVersion(workspaceId: string, alphaVersionId: string): Promise<RegistrationRow | null>;
   /** S12-P19 (F20, DX-388): the first registration of this alpha in this workspace. */
   registrationOfAlpha(workspaceId: string, alphaId: string): Promise<RegistrationRow | null>;
@@ -263,6 +269,10 @@ export class AiNativeAuthoringMemoryStore implements AiNativeAuthoringStore {
       validationsByDigest: async (workspaceId, digest, limit) =>
         clone(byTime(s.validations.filter((row) => row.workspace_id === workspaceId && row.source_digest === digest)).slice(0, limit)),
       latestValidationOfDraft: async (draftId) => clone(byTime(s.validations.filter((row) => row.draft_id === draftId))[0] ?? null),
+      // A3 §9.3 (Resume summary)
+      newestValidationsByDigests: async (workspaceId, digests) =>
+        clone(digests.flatMap((digest) => byTime(s.validations.filter((row) => row.workspace_id === workspaceId && row.source_digest === digest)).slice(0, 1))),
+      latestValidationsOfDrafts: async (draftIds) => clone(draftIds.flatMap((draftId) => byTime(s.validations.filter((row) => row.draft_id === draftId)).slice(0, 1))),
       insertRegistration: async (row) => {
         if (s.registrations.some((item) => item.registration_id === row.registration_id
           || (item.workspace_id === row.workspace_id && item.source_digest === row.source_digest))) {
@@ -273,6 +283,8 @@ export class AiNativeAuthoringMemoryStore implements AiNativeAuthoringStore {
       getRegistration: async (id) => clone(s.registrations.find((row) => row.registration_id === id) ?? null),
       registrationByDigest: async (workspaceId, digest) =>
         clone(s.registrations.find((row) => row.workspace_id === workspaceId && row.source_digest === digest) ?? null),
+      registrationsByDigests: async (workspaceId, digests) => // A3 §9.3
+        clone(s.registrations.filter((row) => row.workspace_id === workspaceId && digests.includes(row.source_digest))),
       registrationByAlphaVersion: async (workspaceId, versionId) =>
         clone(s.registrations.find((row) => row.workspace_id === workspaceId && row.alpha_version_id === versionId) ?? null),
       registrationOfAlpha: async (workspaceId, alphaId) =>

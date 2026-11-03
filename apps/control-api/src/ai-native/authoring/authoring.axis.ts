@@ -25,7 +25,7 @@ import { CONTROL_API_CONFIG } from "../../tokens";
 import { AI_NATIVE_STORE } from "../ai-native.tokens";
 import type { AiNativeContextRef } from "../session.contract";
 import type { AiNativeStore } from "../session.store";
-import { AiNativeDraftsService, type AiNativeDraftAxisReader } from "../drafts/drafts.service";
+import { AiNativeDraftsService, type AiNativeDraftAxisReader, type AiNativeDraftSummary, type AiNativeDraftSummaryInput } from "../drafts/drafts.service";
 import { authoringAffordances, type AuthoringAffordanceInput } from "./authoring.affordances";
 import { AiNativePreviewService } from "./preview.service";
 import { AiNativeRegistrationService } from "./registration.service";
@@ -37,13 +37,19 @@ export { authoringAffordances, type AuthoringAffordanceInput } from "./authoring
 @Injectable()
 export class AiNativeAuthoringAxis implements AiNativeDraftAxisReader {
   constructor(
-    @Inject(AiNativeDraftsService) private readonly drafts: Pick<AiNativeDraftsService, "read">,
+    @Inject(AiNativeDraftsService) private readonly drafts: Pick<AiNativeDraftsService, "read"> & Partial<Pick<AiNativeDraftsService, "summaries">>,
     @Inject(AiNativePreviewService) private readonly previews: Pick<AiNativePreviewService, "enabled" | "currentTarget">,
     @Inject(AiNativeValidationService) private readonly validations: Pick<AiNativeValidationService, "enabled" | "headFacts">,
     @Inject(AiNativeRegistrationService) private readonly registrations: Pick<AiNativeRegistrationService, "byDigest">,
     @Inject(CONTROL_API_CONFIG) private readonly config: Pick<ControlApiConfig, "FEATURE_AI_NATIVE">,
     @Optional() @Inject(AI_NATIVE_STORE) private readonly sessions: AiNativeStore | null = null,
   ) {}
+
+  /** A3 §9.3 (Resume summary): the drafts half as it is (the authoring rows are affordances, not summary facts). */
+  async summaries(actorUserId: string, workspaceId: string, sessions: readonly AiNativeDraftSummaryInput[]): Promise<ReadonlyMap<string, AiNativeDraftSummary | null> | null> {
+    if (!this.drafts.summaries) throw new Error("drafts reader has no batch read");
+    return this.drafts.summaries(actorUserId, workspaceId, sessions);
+  }
 
   async read(actorUserId: string, workspaceId: string, sessionId: string, pinnedRefs: readonly AiNativeContextRef[], contextRevision: number) {
     const base = await this.drafts.read(actorUserId, workspaceId, sessionId, pinnedRefs, contextRevision);
@@ -64,14 +70,16 @@ export class AiNativeAuthoringAxis implements AiNativeDraftAxisReader {
         const registration = await this.registrations.byDigest(scope, head.head_digest);
         const owned = base.actions.find((item) => item.action_id === "drafts.save_revision")?.reason_code !== "AI_NATIVE_REASON_PERMISSION";
         draft = { draft_id: head.draft_id, head_revision_id: head.head_revision_id, head_digest: head.head_digest, owned,
-          registered_alpha_version_id: registration && registration.draft_id === head.draft_id ? registration.alpha_version_id : null };
+          registered_alpha_version_id: registration && registration.draft_id === head.draft_id ? registration.alpha_version_id : null,
+          registered_elsewhere: registration && registration.draft_id !== head.draft_id ? { alpha_version_id: registration.alpha_version_id, draft_id: registration.draft_id } : null };
         if (previewEnabled) {
           const current = await this.previews.currentTarget(scope, head.draft_id);
           chart = current && current.revision_id === head.head_revision_id ? current.preview_id : null;
         }
         if (authoringEnabled) {
           const facts = await this.validations.headFacts(scope, { draft_id: head.draft_id, source_digest: head.head_digest });
-          validation = { axis: facts.axis, validation_id: facts.record?.validation_id ?? null, gate_receipt_id: facts.record?.gate_receipt_id ?? null, statement: facts.record?.statement ?? null };
+          validation = { axis: facts.axis, validation_id: facts.record?.validation_id ?? null, gate_receipt_id: facts.record?.gate_receipt_id ?? null, statement: facts.record?.statement ?? null,
+            draft_id: facts.record?.draft_id ?? null };
         }
       }
       const actions = authoringAffordances({

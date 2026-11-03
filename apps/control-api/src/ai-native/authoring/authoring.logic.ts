@@ -13,7 +13,7 @@
 import { AiNativeError, type AiNativeErrorStatus } from "../ai-native.error";
 import { canonicalJson, sha256Digest } from "../context/canonical";
 import { gapsWithin } from "../analysis/episodes.engine";
-import { parseBarsCursor, type AiNativeMarketContextService } from "../analysis/market-context.service";
+import { parseBarsCursor, type AiNativeMarketContextService, type MarketActor } from "../analysis/market-context.service";
 import { TERMINAL_ANALYSIS_STATUSES, type ArtifactManifestRow, type AttemptStateRow } from "../analysis/analysis.store";
 import { ResearchAlphaImportError } from "../../research/alpha-import.error";
 import type { AiNativeAnalysisStatus, AiNativeMarketBinding, AiNativePreviewMode, AiNativePreviewStatus } from "../session.contract";
@@ -99,8 +99,7 @@ export class PreviewWindowUnavailable extends AiNativeError {
  * filling a gap). Rows keep the decimal strings the source published.
  */
 export async function readPreviewWindow(market: Pick<AiNativeMarketContextService, "scan">, binding: AiNativeMarketBinding,
-  window: AiNativePreviewWindow): Promise<PreviewWindowBars> {
-  if (binding.source_kind === "DATASET") throw new AiNativeError("PREVIEW_BINDING_REQUIRED", "Dataset bars are not readable here; pin a VENUE or FIXTURE market context (BR-39).", 422);
+  window: AiNativePreviewWindow, reader?: MarketActor): Promise<PreviewWindowBars> {
   let from: number;
   try {
     from = parseBarsCursor(window.cursor_from, binding);
@@ -109,7 +108,7 @@ export async function readPreviewWindow(market: Pick<AiNativeMarketContextServic
   }
   const leadStart = Math.max(binding.range.start_inclusive_utc_ms, from - window.lead_in_bars * binding.interval_ms);
   const leadSlots = Math.round((from - leadStart) / binding.interval_ms);
-  const scan = await market.scan(binding, `t:${leadStart}`, leadSlots + window.max_bars);
+  const scan = await market.scan(binding, `t:${leadStart}`, leadSlots + window.max_bars, { reader }); // A3 U-R5/U-R6: a DATASET window reads as this actor
   const lead = scan.bars.filter((bar) => bar.t_open_utc_ms < from);
   const evaluated = scan.bars.filter((bar) => bar.t_open_utc_ms >= from).slice(0, window.max_bars);
   if (evaluated.length === 0) throw new PreviewWindowUnavailable("The window holds no bar to evaluate; choose another range of the market context.");

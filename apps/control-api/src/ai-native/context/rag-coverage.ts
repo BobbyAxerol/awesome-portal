@@ -64,6 +64,26 @@ export const RAG_TOOL_OPERATIONS: Readonly<Record<string, readonly string[]>> = 
 });
 
 /**
+ * A3-C (C6, A3 §8.4): where a tool's result moves an upstream path (its reader view), as `[result prefix, upstream prefix]`
+ * pairs, first match wins. A runtime field count compares a result's paths with the manifest only after this rebase:
+ * `research.read_alpha` writes the registry page as `registry` and its entries as rows under `registry_entries` (`entries`
+ * before S12-P30); `research.read_run_spec` writes the identity fields under `identity`. Every other tool keeps the
+ * upstream paths (its receipt envelope keys are not manifest fields).
+ */
+export const RAG_TOOL_VIEW_PATHS: Readonly<Record<string, ReadonlyArray<readonly [string, string]>>> = Object.freeze({
+  "research.read_alpha": [["$.registry_entries", "$.entries"], ["$.registry", "$"]],
+  "research.read_run_spec": [["$.identity", "$"]],
+});
+
+/** A3-C (C6): a tool result's path as the upstream path it stands for (`RAG_TOOL_VIEW_PATHS`); unchanged when no prefix matches. */
+export function upstreamPathOf(tool: string, path: string): string {
+  for (const [from, to] of RAG_TOOL_VIEW_PATHS[tool] ?? []) {
+    if (path === from || path.startsWith(`${from}.`) || path.startsWith(`${from}[`)) return `${to}${path.slice(from.length)}`;
+  }
+  return path;
+}
+
+/**
  * Operations of the manifest a tool does not read in-process, each with its typed state and basis. A tool may name an
  * operation that is still PROTECTED_PRODUCER (its executor answers `NOT_AVAILABLE_IN_PROCESS` or a bounded summary, BR-20).
  */
@@ -100,8 +120,7 @@ export const RAG_OPERATION_STATES: Readonly<Record<string, { state: RagTypedStat
   researchRunCreateV1: { state: "COMMAND_NOT_A_READ", basis: "runs are created only through plan, approval and admission" },
   researchP04DeltaBindingInstallV1: { state: "COMMAND_NOT_A_READ", basis: "S2 never list" },
   researchPreflightCreateV1: { state: "COMMAND_NOT_A_READ", basis: "S2 never list" },
-  // S11-K2 (A: 7.3c): the read may run its bounded local WFO report repair (a write); research.read_report stays a typed refusal until readStored exists.
-  researchReportDetailGetV1: { state: "PROTECTED_PRODUCER", basis: "BR-21: ResearchReportService.read may repair a missing WFO report (a write); research.read_report answers REPORT_READ_HAS_SIDE_EFFECT until a side-effect-free readStored exists" },
+  // A3 U-R2: researchReportDetailGetV1 is read again by research.read_report, through the side-effect-free readStored (BR-21 closed).
 });
 
 export type RagCutoffPolicy = "RUN_EXPOSURE_LEDGER" | "NOT_TIME_INDEXED";
@@ -133,9 +152,9 @@ export const RAG_GROUP_COVERAGE: readonly RagGroupCoverage[] = Object.freeze([
   { group: "runtime_capabilities", label: "capabilities", tools: ["research.read_capabilities"], not_published: [],
     provenance: RECEIPT_PROVENANCE, cutoff: "NOT_TIME_INDEXED", acl: ["WORKSPACE"], pagination: "SECTION_CONTINUATION", diagnostics: ["DR-05"] },
   { group: "data_requested_spec", label: "requested spec / data / costs", tools: ["research.read_run_spec"], not_published: [],
-    provenance: RECEIPT_PROVENANCE, cutoff: "RUN_EXPOSURE_LEDGER", acl: ["RUN"], pagination: "SECTION_CONTINUATION", diagnostics: ["DR-01", "DR-02", "DR-03", "DR-05"] },
+    provenance: RECEIPT_PROVENANCE, cutoff: "RUN_EXPOSURE_LEDGER", acl: ["RUN"], pagination: "SECTION_CONTINUATION", diagnostics: ["DR-01", "DR-02", "DR-03", "DR-05", "DR-06"] },
   { group: "run_library_progress", label: "run / progress / failures", tools: ["research.list_runs", "research.read_run_progress", "research.search_lexical"], not_published: [],
-    provenance: RECEIPT_PROVENANCE, cutoff: "RUN_EXPOSURE_LEDGER", acl: ["WORKSPACE", "RUN"], pagination: "CURSOR_PAGES", diagnostics: ["DR-01", "DR-03", "DR-05"] },
+    provenance: RECEIPT_PROVENANCE, cutoff: "RUN_EXPOSURE_LEDGER", acl: ["WORKSPACE", "RUN"], pagination: "CURSOR_PAGES", diagnostics: ["DR-01", "DR-03", "DR-05", "DR-06"] },
   { group: "evidence_claims", label: "claims / metrics", tools: ["research.read_evidence", "research.read_evidence_bundle"],
     not_published: [{ field_id: "evidence_claims.benchmark_return.NOT_PUBLISHED", gap_ref: "GAP-A2-08" }, { field_id: "evidence_claims.funding_total.NOT_PUBLISHED", gap_ref: "GAP-A2-08" },
       { field_id: "evidence_claims.oos_sharpe_decay.NOT_PUBLISHED", gap_ref: "GAP-A2-08" }],
@@ -154,9 +173,9 @@ export const RAG_GROUP_COVERAGE: readonly RagGroupCoverage[] = Object.freeze([
     not_published: [{ field_id: "series_episodes.event_episodes.NOT_PUBLISHED", gap_ref: "GAP-A2-06" }, { field_id: "series_episodes.rolling_beta_63.NOT_PUBLISHED", gap_ref: "GAP-A2-08" }],
     provenance: RECEIPT_PROVENANCE, cutoff: "RUN_EXPOSURE_LEDGER", acl: ["RUN"], pagination: "ROW_CONTINUATION", diagnostics: [] },
   { group: "compare_lineage", label: "compare / lineage", tools: ["research.read_compare", "research.read_lineage"], not_published: [],
-    provenance: RECEIPT_PROVENANCE, cutoff: "RUN_EXPOSURE_LEDGER", acl: ["RUN"], pagination: "SECTION_CONTINUATION", diagnostics: ["DR-01", "DR-02", "DR-05"] },
-  // S11-K2 (A: 7.3c): research.read_report is not a read tool while its upstream read can write (BR-21); the operation carries its typed state.
-  { group: "reports_artifacts_metadata", label: "reports / artifacts", tools: ["research.read_release_candidate"], not_published: [],
+    provenance: RECEIPT_PROVENANCE, cutoff: "RUN_EXPOSURE_LEDGER", acl: ["RUN"], pagination: "SECTION_CONTINUATION", diagnostics: ["DR-01", "DR-02", "DR-05", "DR-06"] },
+  // A3 U-R2: research.read_report reads the stored report through readStored (no repair), so it is a read tool of this group again (BR-21).
+  { group: "reports_artifacts_metadata", label: "reports / artifacts", tools: ["research.read_report", "research.read_release_candidate"], not_published: [],
     provenance: RECEIPT_PROVENANCE, cutoff: "RUN_EXPOSURE_LEDGER", acl: ["RUN"], pagination: "SECTION_CONTINUATION", diagnostics: [] },
 ] satisfies RagGroupCoverage[]);
 
@@ -262,6 +281,7 @@ export function ragCoverageDocument(manifest: RagManifest, catalogTools: Readonl
     runtime: "NOT_RUN · catalog and code measurements; no read receipt of a real session",
     groups: RAG_GROUP_COVERAGE,
     tool_operations: RAG_TOOL_OPERATIONS,
+    tool_view_paths: RAG_TOOL_VIEW_PATHS, // A3-C (C6)
     operation_states: RAG_OPERATION_STATES,
     measurements: measureRagCoverage(manifest, catalogTools, toolsOfTask),
   };

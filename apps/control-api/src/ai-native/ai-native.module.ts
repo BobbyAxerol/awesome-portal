@@ -70,6 +70,7 @@ import {
   ResearchReleaseCandidateReader,
   ResearchReportReader,
 } from "./context/readers/reports";
+import { AI_NATIVE_REGISTERED_SOURCE_READER, FixtureRegisteredSourceReader, ResearchRegisteredSourceReader } from "./context/readers/alpha-source"; // A3 U-R3
 import { AI_NATIVE_SEARCH_READER, FixtureSearchReader, ResearchSearchReader } from "./context/readers/search";
 import { AI_NATIVE_SERIES_READER, FixtureSeriesReader, ResearchSeriesReader } from "./context/readers/series";
 import { AiNativeTurnWorker } from "./gateway/turn-worker";
@@ -84,6 +85,7 @@ import { AI_NATIVE_PROFILE_STORE, AiNativeProfileRepository } from "./profile/pr
 import { AiNativeProfileService } from "./profile/profile.service";
 // S3-B1: market context, analysis jobs, governor, dispatch and the worker ingress (migration 148).
 import { ExecutionMarketCandlesService } from "../execution/market-candles.service";
+import { ResearchDatasetBarsClient } from "../research/dataset-bars.client";
 import { ResearchDatasetIndexClient } from "../research/dataset-index.client";
 import { AiNativeAnalysisIngressController } from "./analysis/analysis-ingress.controller";
 import { AiNativeAnalysisController, AiNativeAnalysisEnabledGuard } from "./analysis/analysis.controller";
@@ -92,6 +94,7 @@ import {
   AI_NATIVE_ANALYSIS_TRANSPORT,
   AI_NATIVE_APPROVAL_HANDLER,
   AI_NATIVE_COMPUTE_AXIS,
+  AI_NATIVE_DATASET_BARS,
   AI_NATIVE_DATASET_METADATA,
   AI_NATIVE_VENUE_CANDLES,
   type AiNativeAnalysisTransport,
@@ -157,7 +160,9 @@ import { FixtureRunAdmission } from "./experiments/dispatch/fixture-run-admissio
 import { RealRunAdmission } from "./experiments/dispatch/real-run-admission";
 import { AI_NATIVE_RUN_SETUP_PRODUCER, ResearchRouteRunSetupProducer } from "./experiments/run-setup.producer"; // S12-P2B (BR-64, BR-65)
 import { AiNativeCommandsService } from "./experiments/dispatch/reconcile.service";
-import { AI_NATIVE_RUN_ADMISSION, AI_NATIVE_RUN_COMMAND_LOOKUP, UnavailableCommandLookup, type AiNativeRunAdmission } from "./experiments/dispatch/run-admission.port";
+import { AI_NATIVE_RUN_ADMISSION, AI_NATIVE_RUN_COMMAND_LOOKUP, UnavailableCommandLookup, type AiNativeRunAdmission, type AiNativeRunCommandLookup } from "./experiments/dispatch/run-admission.port";
+import { RealCommandLookup } from "./experiments/dispatch/real-command-lookup"; // A3 U-R1
+import { AiNativeIntentResolver } from "./experiments/dispatch/intent-resolve"; // A3 U-R1 (F36)
 // S6-B1 (ANX-06): batch routes 10–11, the batch flag guard and the default pacing port.
 import { AiNativeBatchEnabledGuard, AiNativeExperimentBatchController } from "./experiments/experiments.controller";
 import { AI_NATIVE_DISPATCH_PACING, UnavailablePacing } from "./experiments/experiments.ports";
@@ -249,6 +254,7 @@ import { AiNativeBriefsService } from "./briefs/briefs.service";
 // S12-P2B (A2 §13.7): server-side user preferences (per user, never a grant).
 import { AiNativePreferencesController } from "./preferences/preferences.controller";
 import { AiNativePreferencesService } from "./preferences/preferences.service";
+import { AI_NATIVE_BUDGET_PREFERENCES } from "./analysis/effective-budget"; // A3-E
 import { AI_NATIVE_PREFERENCES_STORE, AiNativePreferencesRepository } from "./preferences/preferences.store";
 import { AiNativeBaselineComparabilityController } from "./memory/baseline.controller";
 import { AiNativeBaselineComparabilityService } from "./memory/baseline.service";
@@ -256,12 +262,17 @@ import { AI_NATIVE_EFFORT_PLAN, AiNativeEffortPlanReader } from "./context/effor
 // S12-P2A (QF-04-14, QF-00-07): the durable batch continuation runner (store, actor resolver, service, status read) and the Loop Map summary.
 import { AiNativeBatchRunnerService } from "./experiments/dispatch/batch-runner.service";
 import { AI_NATIVE_RUNNER_ACTOR_RESOLVER, PortalUserRunnerActorResolver } from "./experiments/dispatch/runner-actor";
+import { AI_NATIVE_AUTHORITY_FACTS, PortalAuthorityFactsReader } from "./authority/session-authority"; // A3-E
 import { AiNativeBatchRunnerController } from "./experiments/dispatch/runner.controller";
 import { AiNativeBatchRunnerRepository } from "./experiments/dispatch/runner.repository";
 import { AI_NATIVE_BATCH_RUNNER_STORE } from "./experiments/dispatch/runner.store";
 import { AiNativeLoopSummaryController } from "./loop/loop-summary.controller";
 import { AiNativeLoopSummaryService } from "./loop/loop-summary.service";
 import { AiNativeRuntimeSwitch } from "./runtime-switch";
+// A3-G (B4, B1): the shell's availability read and the Run Library's run origins.
+import { AiNativeAvailabilityController } from "./loop/availability.controller";
+import { AiNativeRunOriginsController } from "./loop/run-origins.controller";
+import { AiNativeRunOriginsService } from "./loop/run-origins.service";
 
 export const AI_NATIVE_CONTROLLERS: Type<unknown>[] = [AiNativeSessionController, AiNativeProfileController,
   // S3-B1 controllers below this line.
@@ -297,7 +308,9 @@ export const AI_NATIVE_CONTROLLERS: Type<unknown>[] = [AiNativeSessionController
   // S12-P2A controllers (the runner status behind the route 12 flags; the Loop Map summary behind the module gate).
   AiNativeBatchRunnerController, AiNativeLoopSummaryController,
   // S12-P2B controllers (the actor's own preferences behind the module gate).
-  AiNativePreferencesController];
+  AiNativePreferencesController,
+  // A3-G controllers (availability behind the session only, it reports the module gate; run origins behind the experiments gate).
+  AiNativeAvailabilityController, AiNativeRunOriginsController];
 
 export const AI_NATIVE_PROVIDERS: Provider[] = [
   AiNativeEnabledGuard,
@@ -353,6 +366,8 @@ export const AI_NATIVE_PROVIDERS: Provider[] = [
   ...fixtureOrReal(AI_NATIVE_RELEASE_CANDIDATE_READER, ResearchReleaseCandidateReader, () => new FixtureReleaseCandidateReader()),
   // S10-C1 (BR-27): CONSOLE / SPARKLINE of a pinned run; every BR-27 read answers only with FEATURE_AI_NATIVE_CONTEXT_V1 on.
   ...fixtureOrReal(AI_NATIVE_RUN_PROGRESS_READER, ResearchRunProgressReader, () => new FixtureRunProgressReader()),
+  // A3 U-R3 (BR-11): registered source bytes of a version (agent tool and the 02 / 03 read-only editor route).
+  ...fixtureOrReal(AI_NATIVE_REGISTERED_SOURCE_READER, ResearchRegisteredSourceReader, () => new FixtureRegisteredSourceReader()),
   { provide: AI_NATIVE_READ_VIEWS_GATE, useFactory: (config: ControlApiConfig) => readViewsGateFor(config), inject: [CONTROL_API_CONFIG] },
   // Lexical index (DX-71): REAL builds from the run library into migration 146; FIXTURE builds from two fixtures in memory only.
   ...fixtureOrReal(AI_NATIVE_LEXICAL_SOURCE, RunLibraryLexicalSource, () => new FixtureLexicalSource()),
@@ -389,6 +404,9 @@ export const AI_NATIVE_PROVIDERS: Provider[] = [
   { provide: AI_NATIVE_ANALYSIS_STORE, useExisting: AiNativeAnalysisRepository },
   { provide: AI_NATIVE_VENUE_CANDLES, useExisting: ExecutionMarketCandlesService },
   { provide: AI_NATIVE_DATASET_METADATA, useExisting: ResearchDatasetIndexClient },
+  // A3 U-R5: bounded dataset bars (the approved HMD reader through the private portal-api adapter); the client is AI Native's own.
+  ResearchDatasetBarsClient,
+  { provide: AI_NATIVE_DATASET_BARS, useExisting: ResearchDatasetBarsClient },
   AiNativeAnalysisWakeup,
   AiNativeAnalysisIngestService,
   AiNativeAnalysisGovernor,
@@ -491,11 +509,19 @@ export const AI_NATIVE_PROVIDERS: Provider[] = [
       config.FEATURE_AI_NATIVE_FIXTURE_RUNS === "true" ? new FixtureRunAdmission() : real,
     inject: [CONTROL_API_CONFIG, RealRunAdmission],
   },
-  { provide: AI_NATIVE_RUN_COMMAND_LOOKUP, useClass: UnavailableCommandLookup },
+  // A3 U-R1 (BR-14): the producer's intent lookup for the REAL runtime; FIXTURE keeps the unavailable lookup.
+  RealCommandLookup,
+  {
+    provide: AI_NATIVE_RUN_COMMAND_LOOKUP,
+    useFactory: (config: ControlApiConfig, real: RealCommandLookup): AiNativeRunCommandLookup =>
+      config.FEATURE_AI_NATIVE_FIXTURE_RUNS === "true" ? new UnavailableCommandLookup() : real,
+    inject: [CONTROL_API_CONFIG, RealCommandLookup],
+  },
   AiNativeDispatcherService,
   { provide: AI_NATIVE_DISPATCHER, useExisting: AiNativeDispatcherService },
   AiNativeCommandReadService,
   AiNativeCommandsService,
+  AiNativeIntentResolver, // A3 U-R1 (F36): the automatic lookup of a stranded intent (command read, pacing)
   /* S6-B1 (DX-172, DX-187): the batch flag guard and the default pacing port (always DEFER PACING_STATUS_NOT_READABLE,
      consulted only while FEATURE_AI_NATIVE_BATCH is on); S6-B2 re-binds AI_NATIVE_DISPATCH_PACING after this line. */
   AiNativeBatchEnabledGuard,
@@ -600,6 +626,8 @@ export const AI_NATIVE_PROVIDERS: Provider[] = [
   AiNativePreferencesRepository,
   { provide: AI_NATIVE_PREFERENCES_STORE, useExisting: AiNativePreferencesRepository },
   AiNativePreferencesService,
+  // A3-E (A3 §11.3): the analysis service resolves every request against the person's saved budget (one effective budget).
+  { provide: AI_NATIVE_BUDGET_PREFERENCES, useExisting: AiNativePreferencesService },
   AiNativeBaselineComparabilityService,
   AiNativeEffortPlanReader,
   { provide: AI_NATIVE_EFFORT_PLAN, useExisting: AiNativeEffortPlanReader },
@@ -609,9 +637,14 @@ export const AI_NATIVE_PROVIDERS: Provider[] = [
   { provide: AI_NATIVE_BATCH_RUNNER_STORE, useExisting: AiNativeBatchRunnerRepository },
   PortalUserRunnerActorResolver,
   { provide: AI_NATIVE_RUNNER_ACTOR_RESOLVER, useExisting: PortalUserRunnerActorResolver },
+  // A3-E (A3 §10.2): the Portal session / account facts the gateway and the runner re-check before new work.
+  PortalAuthorityFactsReader,
+  { provide: AI_NATIVE_AUTHORITY_FACTS, useExisting: PortalAuthorityFactsReader },
   AiNativeBatchRunnerService,
   // S12-P2A (QF-00-07): the Loop Map summary.
   AiNativeLoopSummaryService,
+  // A3-G (B1): the run origins of a Run Library page.
+  AiNativeRunOriginsService,
 ];
 
 /**

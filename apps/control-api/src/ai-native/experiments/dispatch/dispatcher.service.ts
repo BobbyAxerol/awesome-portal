@@ -70,6 +70,7 @@ import {
   type CommandStateRow,
   type DispatchAttemptRow,
   type PlanNodeRow,
+  type PreflightRefusalRow, // A3-D F41
 } from "../experiments.store";
 import { classifyPreflightRefusal, classifyRunCreate, linkMatches, nativeOf, type CreateClassification } from "./classify";
 // S6-B2 (DX-174): the own gates re-checked at D0 and D3.
@@ -155,6 +156,31 @@ export function createBodyOf(command: CommandRow, node: PlanNodeRow, preflightTo
     requested_spec: node.requested_spec as unknown as ResearchRunCreateRequest["requested_spec"],
     intent_kind: "NEW",
   } as ResearchRunCreateRequest;
+}
+
+/** A3-D F41: the native facts of a refused preflight, before the ids and time of its transaction. */
+export type PreflightRefusalFacts = Omit<PreflightRefusalRow, "refusal_id" | "command_id" | "workspace_id" | "fencing_token" | "actor_user_id" | "at_utc_ms">;
+
+/**
+ * A3-D F41: `details.gate` and `details.retry_after_seconds` verbatim only when the source gave them in range, the code
+ * and the fixed message verbatim; an untyped failure (no refusal) has no status and no code. Pure.
+ */
+export function preflightRefusalFacts(refusal: { status: number; code: string | null; message: string | null; details: Record<string, unknown> | null } | null,
+  context: { node: Pick<PlanNodeRow, "plan_revision_id">; requestId: string; state: PreflightRefusalRow["settled_state"]; reason: string }): PreflightRefusalFacts {
+  const gate = refusal?.details?.gate;
+  const retry = refusal?.details?.retry_after_seconds;
+  const bounded = (value: string | null, max: number) => (value !== null && value.length > 0 ? value.slice(0, max) : null);
+  return {
+    plan_revision_id: context.node.plan_revision_id,
+    http_status: refusal && Number.isInteger(refusal.status) && refusal.status >= 100 && refusal.status <= 599 ? refusal.status : null,
+    native_code: refusal ? bounded(refusal.code, 160) : null,
+    native_message: refusal ? bounded(refusal.message, 1_024) : null,
+    gate: typeof gate === "string" ? bounded(gate, 160) : null,
+    retry_after_seconds: typeof retry === "number" && Number.isInteger(retry) && retry >= 0 && retry <= 86_400 ? retry : null,
+    settled_state: context.state,
+    reason_code: context.reason.slice(0, 160),
+    correlation_id: (context.requestId.length > 0 ? context.requestId : "request-id-not-published").slice(0, 200),
+  };
 }
 
 function boundedBody(body: unknown): Record<string, unknown> | null {
@@ -257,12 +283,17 @@ export class AiNativeDispatcherService implements AiNativeDispatcher {
       const native = nativeOf(result);
       const cls = classifyPreflightRefusal(native, result.kind === "REFUSED" ? result.details : null);
       const reason = native.code ?? (result.kind === "ABSENT" ? result.reason_code : "PREFLIGHT_FAILED_UNTYPED");
-      return this.settleWithoutSend(actor, commandId, token, cls.state, reason, cls.retry_after_seconds);
+      return this.settleWithoutSend(actor, commandId, token, cls.state, reason, cls.retry_after_seconds,
+        /* A3-D F41 */ preflightRefusalFacts(result.kind === "REFUSED" ? result : null, { node, requestId, state: cls.state, reason }));
     }
     const admission = result.body.run_admission;
     const mayCreate = admission ? admission.may_create_run : result.body.may_create_run === true;
     if (!mayCreate) {
-      return this.settleWithoutSend(actor, commandId, token, "FAILED_BEFORE_ADMISSION", admission?.code ?? "RUN_ADMISSION_NOT_ESTABLISHED", null);
+      const reason = admission?.code ?? "RUN_ADMISSION_NOT_ESTABLISHED";
+      return this.settleWithoutSend(actor, commandId, token, "FAILED_BEFORE_ADMISSION", reason, null,
+        /* A3-D F41: the preflight answered, its run admission said no (status of the preflight answer, admission code verbatim) */
+        preflightRefusalFacts({ status: result.status, code: admission?.code ?? null, message: admission?.message ?? null, details: null },
+          { node, requestId, state: "FAILED_BEFORE_ADMISSION", reason }));
     }
     if (result.body.requested_spec_digest !== node.requested_spec_digest.replace(/^sha256:/, "")) {
       return this.settleWithoutSend(actor, commandId, token, "FAILED_BEFORE_ADMISSION", "PLAN_BINDING_DRIFTED", null);
@@ -449,11 +480,15 @@ export class AiNativeDispatcherService implements AiNativeDispatcher {
     this.lateWrites.add(tracked);
   }
 
-  /** Nothing was sent: one state row (when it changes something) and the lease released. */
+  /** Nothing was sent: one state row (when it changes something) and the lease released; A3-D F41: a refused preflight's receipt with it. */
   private async settleWithoutSend(actor: DispatchActor, commandId: string, token: number, state: "READY" | "WAITING_RESOURCE" | "FAILED_BEFORE_ADMISSION",
-    reason: string, retryAfterSeconds: number | null): Promise<AiNativeDispatchStartResult> {
+    reason: string, retryAfterSeconds: number | null, refusal: PreflightRefusalFacts | null = null): Promise<AiNativeDispatchStartResult> {
     const written = await this.fenced(actor, commandId, token, async (tx, command, latest, now) => {
       await this.append(tx, command, latest, { state, reason_code: reason, retry_after_seconds: retryAfterSeconds }, token, actor, now);
+      if (refusal && tx.insertPreflightRefusal) {
+        await tx.insertPreflightRefusal({ ...refusal, refusal_id: newAiNativeId("pfr"), command_id: command.command_id, workspace_id: command.workspace_id,
+          fencing_token: token, actor_user_id: actor.actorUserId, at_utc_ms: now });
+      }
       await this.release(tx, command, token);
       return true;
     });
@@ -480,7 +515,8 @@ export class AiNativeDispatcherService implements AiNativeDispatcher {
       if (command.fencing_token !== token) return null;
       const latest = latestStateOf(commandId, await tx.commandStates([commandId]));
       if (!latest) throw AiNativeError.unavailable("The command state could not be read; nothing was changed.");
-      return work(tx, command, latest, this.clock.now(), await readGateFacts(tx, approval));
+      // A3-D (A3 §6.3): the permit also re-checks the approved binding of this command (manifest digest, node, requested spec).
+      return work(tx, command, latest, this.clock.now(), await readGateFacts(tx, approval, { binding: { command, node: await tx.getPlanNode(command.node_id) } }));
     });
   }
 

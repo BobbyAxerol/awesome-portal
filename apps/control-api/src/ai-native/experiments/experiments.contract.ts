@@ -603,6 +603,11 @@ export const AiNativeReconcileReceiptSchema = z.object({
    * none is linked; present only when such a scan ran (an empty list = scanned, nothing matched).
    */
   candidate_run_ids: z.array(AiNativeQuantbtRunIdSchema).max(8).optional(),
+  /**
+   * A3 U-R1 (BR-14): an UNKNOWN answer while a sent preflight of the intent is still live: the producer may still admit
+   * that send until this time; a reconcile after it gets a decisive lookup (FOUND or CONFIRMED_NOT_ACCEPTED).
+   */
+  next_check_not_before_utc_ms: UtcMsSchema.optional(),
 }).strict();
 
 /** DX-150: evidence readiness of the linked run, derived from the native fields (shown verbatim beside it). */
@@ -643,12 +648,36 @@ export const AiNativeCommandObservationSchema = z.object({
   projection: AiNativeRunStatusProjectionSchema.nullable().optional(),
 }).strict();
 
+/** A3-D F41: refusal receipts one command read returns at most (newest first). */
+export const AI_NATIVE_PREFLIGHT_REFUSALS_MAX = 16;
+
+/**
+ * A3-D F41 (migration 193): one refused JIT preflight of the command, a command-stage receipt (no run intent was sent, so
+ * no attempt exists for it). Status, code and message verbatim; `gate` and `retry_after_seconds` only when the source gave
+ * them (null otherwise); `settled_state` is the command state the refusal wrote; `correlation_id` the request id.
+ */
+export const AiNativePreflightRefusalSchema = z.object({
+  refusal_id: z.string().regex(/^pfr_[a-z2-7]{20}$/),
+  at_utc_ms: UtcMsSchema,
+  plan_revision_id: AiNativePlanRevisionIdSchema,
+  http_status: z.number().int().min(100).max(599).nullable(),
+  native_code: z.string().min(1).max(160).nullable(),
+  native_message: z.string().min(1).max(1_024).nullable(),
+  gate: z.string().min(1).max(160).nullable(),
+  retry_after_seconds: z.number().int().min(0).max(86_400).nullable(),
+  settled_state: z.enum(["WAITING_RESOURCE", "FAILED_BEFORE_ADMISSION", "READY"]),
+  reason_code: z.string().min(1).max(160),
+  correlation_id: z.string().min(1).max(200),
+}).strict();
+
 /** S5-B2 route 7 body: the summary plus approval, attempts, reconciles and the live observation. */
 export const AiNativeCommandReadSchema = commandSummaryObject.extend({
   schema_version: z.literal("ai_native.command_read.v1"),
   approval: AiNativeApprovalSchema,
   attempts: z.array(AiNativeDispatchAttemptSchema).max(AI_NATIVE_EXPERIMENT_LIMITS.attemptsMax),
   reconciles: z.array(AiNativeReconcileReceiptSchema).max(AI_NATIVE_EXPERIMENT_LIMITS.reconcilesMax),
+  /* A3-D F41: newest first; absent from a deployment whose store keeps no refusal receipts. */
+  preflight_refusals: z.array(AiNativePreflightRefusalSchema).max(AI_NATIVE_PREFLIGHT_REFUSALS_MAX).optional(),
   observation: AiNativeCommandObservationSchema,
   etag: z.string().min(1).max(160),
 }).strict();
@@ -1098,6 +1127,7 @@ export type AiNativeDispatchAttempt = z.infer<typeof AiNativeDispatchAttemptSche
 export type AiNativeReconcileMethod = z.infer<typeof AiNativeReconcileMethodSchema>;
 export type AiNativeReconcileAnswer = z.infer<typeof AiNativeReconcileAnswerSchema>;
 export type AiNativeReconcileReceipt = z.infer<typeof AiNativeReconcileReceiptSchema>;
+export type AiNativePreflightRefusal = z.infer<typeof AiNativePreflightRefusalSchema>; // A3-D F41
 export type AiNativeCommandEvidenceState = z.infer<typeof AiNativeCommandEvidenceStateSchema>;
 export type AiNativeCommandObservation = z.infer<typeof AiNativeCommandObservationSchema>;
 export type AiNativeCommandRead = z.infer<typeof AiNativeCommandReadSchema>;

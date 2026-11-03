@@ -41,7 +41,6 @@ import {
 } from "../../../research/current-source.contract";
 import { ResearchCurrentSourceService } from "../../../research/current-source.service";
 import {
-  ResearchEvidenceHubResponseSchema,
   ResearchEvidenceSeriesResponseSchema,
   type ResearchEvidenceHubResponse,
   type ResearchEvidenceSeriesKind,
@@ -49,7 +48,8 @@ import {
 import { ResearchEvidenceService } from "../../../research/evidence.service";
 import { WorkspacesRepository } from "../../../repos/workspaces";
 import type { AiNativeReadLane } from "../../session.contract";
-import { FixtureEvidenceReader } from "../evidence-reader";
+import { AiNativeEvidenceReadError, FixtureEvidenceReader, hubOfProducer } from "../evidence-reader";
+import { readProducerPayload } from "../producer-compat";
 import {
   AiNativeReadError,
   assertReaderMember,
@@ -84,6 +84,24 @@ interface RegistryMetric {
 }
 
 /** `<run>@<revision>#<lane>/<registry>/<metric>`: which run, revision and lane a value came from. */
+const SERIES_SHAPE = (ResearchEvidenceSeriesResponseSchema._def.schema as typeof ResearchEvidenceSeriesResponseSchema._def.schema).shape;
+
+/**
+ * A3-C item 2 (C4): the consumer read of one historical series body: unknown keys quarantined and counted as drift, every
+ * known field strict (no optional component is dropped: points, counts and sampling are all critical to a chart).
+ */
+export function seriesOfProducer(raw: unknown, runId: string, kind: string) {
+  const read = readProducerPayload(ResearchEvidenceSeriesResponseSchema, raw, {
+    operationId: "researchEvidenceSeriesGetV1",
+    critical: { schema_version: SERIES_SHAPE.schema_version, run_id: SERIES_SHAPE.run_id, kind: SERIES_SHAPE.kind, revision: SERIES_SHAPE.revision,
+      availability: SERIES_SHAPE.availability },
+    versionKeys: ["schema_version"],
+    expectedRunId: runId,
+    quarantineOptional: false,
+  });
+  return read.ok && read.data.kind !== kind ? { ok: false as const, code: "PRODUCER_PROVENANCE_MISMATCH" as const, path: "$.kind" } : read;
+}
+
 export function evidenceRef(runId: string, revision: string | null, lane: AiNativeReadLane, path: string): string {
   return `${runId}@${revision ?? "UNREVISIONED"}#${lane}/${path}`;
 }
@@ -211,12 +229,13 @@ export class ResearchEvidenceBundleReader implements AiNativeEvidenceBundleReade
     } catch (error) {
       throw classifyResearchReadError(error) ?? error;
     }
-    const hub = ResearchEvidenceHubResponseSchema.safeParse(bundle.hub);
-    if (!hub.success || hub.data.run_id !== input.runId) throw new AiNativeReadError("UNAVAILABLE");
+    // A3-C item 2 (C4): layered consumer reads; a refusal is the typed UNAVAILABLE with its producer code (never a path or a value).
+    const hub = hubOfProducer(bundle.hub, input.runId);
+    if (!hub.ok) throw new AiNativeReadError("UNAVAILABLE", { code: hub.code, detail: `The producer payload was refused at ${hub.path}.` });
     const series: EvidenceSeriesFacts[] = [];
     for (const kind of input.seriesKinds) {
-      const parsed = ResearchEvidenceSeriesResponseSchema.safeParse(bundle.series.get(kind));
-      if (!parsed.success) throw new AiNativeReadError("UNAVAILABLE");
+      const parsed = seriesOfProducer(bundle.series.get(kind), input.runId, kind);
+      if (!parsed.ok) throw new AiNativeReadError("UNAVAILABLE", { code: parsed.code, detail: `The producer payload was refused at ${parsed.path}.` });
       series.push({ kind, availability: parsed.data.availability, source_sample: parsed.data.source_sample, revision: parsed.data.revision });
     }
     return {
@@ -249,8 +268,9 @@ export class FixtureEvidenceBundleReader implements AiNativeEvidenceBundleReader
     let hub: ResearchEvidenceHubResponse;
     try {
       hub = (await this.hubs.read({ actorUserId: input.actorUserId, workspaceId: input.workspaceId, runId: input.runId })).hub;
-    } catch {
-      throw new AiNativeReadError("UNAVAILABLE");
+    } catch (error) {
+      const compat = error instanceof AiNativeEvidenceReadError ? error.compat : null;
+      throw new AiNativeReadError("UNAVAILABLE", compat ? { code: compat.code, detail: `The producer payload was refused at ${compat.path}.` } : null);
     }
     const series: EvidenceSeriesFacts[] = input.seriesKinds.map((kind) => ({
       kind, availability: { state: "FIXTURE_NOT_PUBLISHED", reason_code: null }, source_sample: null, revision: null,

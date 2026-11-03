@@ -30,6 +30,7 @@
  * from a caller, or hold a transaction across a network call.
  */
 
+import type { AiNativeAuthorityBinding } from "../authority/session-authority"; // A3-E
 import { AiNativeError } from "../ai-native.error";
 import type {
   AiNativeCommandState,
@@ -287,6 +288,28 @@ export interface RunCancelRow {
   at_utc_ms: number;
 }
 
+/**
+ * A3-D F41 (migration 193): the native facts of one refused JIT preflight, a command-stage receipt (no run intent was
+ * sent). `gate` / `retry_after_seconds` are what `details` gave, never derived; status and code are null on an untyped failure.
+ */
+export interface PreflightRefusalRow {
+  refusal_id: string;
+  command_id: string;
+  workspace_id: string;
+  plan_revision_id: string;
+  fencing_token: number;
+  http_status: number | null;
+  native_code: string | null;
+  native_message: string | null;
+  gate: string | null;
+  retry_after_seconds: number | null;
+  settled_state: "WAITING_RESOURCE" | "FAILED_BEFORE_ADMISSION" | "READY";
+  reason_code: string;
+  correlation_id: string;
+  actor_user_id: string;
+  at_utc_ms: number;
+}
+
 /** DX-182: the rows a session (or experiment) run budget is derived from. */
 export interface RunBudgetFacts {
   approvals: Array<{ approval_id: string; plan_revision_id: string; node_ids: string[]; expires_at_utc_ms: number; revoked_at_utc_ms: number | null; is_head: boolean;
@@ -345,6 +368,12 @@ export interface AiNativeExperimentsTx {
   listExperiments(workspaceId: string, filter: { sessionId?: string }, before: ExperimentsBoundary | null, limit: number): Promise<ExperimentRow[]>;
   /** The newest experiment of a session of this workspace (Q-11), or null. */
   latestExperimentOfSession(workspaceId: string, sessionId: string): Promise<ExperimentRow | null>;
+  /** A3 §9.3 (Resume summary): the newest experiment of each of these sessions (a session with none is left out). */
+  latestExperimentsOfSessions(workspaceId: string, sessionIds: readonly string[]): Promise<ExperimentRow[]>;
+  /** A3 §9.3: the head revision of each of these experiments, its identity and status only (no spec read). */
+  headPlanRevisionFacts(experimentIds: readonly string[]): Promise<Pick<PlanRevisionRow, "experiment_id" | "plan_revision_id" | "seq" | "compilation_status">[]>;
+  /** A3 §9.3: the approval of each of these plan revisions (one per revision at most). */
+  approvalsOfPlanRevisions(planRevisionIds: readonly string[]): Promise<ApprovalRow[]>;
 
   insertPlanRevision(row: PlanRevisionRow): Promise<void>;
   getPlanRevision(planRevisionId: string): Promise<PlanRevisionRow | null>;
@@ -410,6 +439,10 @@ export interface AiNativeExperimentsTx {
   pacingReceiptsOfExperiment(experimentId: string, limit: number): Promise<PacingReceiptRow[]>;
   /** DX-180: append one cancel receipt. */
   insertRunCancel(row: RunCancelRow): Promise<void>;
+  /** A3-D F41 (migration 193): append one preflight refusal receipt (optional: a store without it keeps the S12 behaviour). */
+  insertPreflightRefusal?(row: PreflightRefusalRow): Promise<void>;
+  /** A3-D F41: the newest `limit` refusal receipts of a command, newest first. */
+  preflightRefusalsOfCommand?(commandId: string, limit: number): Promise<PreflightRefusalRow[]>;
   /** Newest first. */
   runCancelsOfCommands(commandIds: readonly string[]): Promise<RunCancelRow[]>;
   /**
@@ -453,6 +486,18 @@ export interface AiNativeExperimentsTx {
   runnerLeaseHolds?(experimentId: string, runnerId: string, token: number, nowUtcMs: number): Promise<boolean>;
   /** The actor's own experiment counts for the Loop Map (QF-00-07); optional (absent = the part is not readable here). */
   loopExperimentCounts?(workspaceId: string, actorUserId: string, nowUtcMs: number): Promise<LoopExperimentCounts>;
+  // A3-G (B1): the AI Native origin of runs a Research list shows; optional (absent = origins are not readable here).
+  /** The REAL commands of `workspaceId` that admitted one of `runIds` (at most one per run, `command_states_run_idx`), with their experiment and session owner. */
+  runOrigins?(workspaceId: string, runIds: readonly string[]): Promise<RunOriginRow[]>;
+}
+
+/** A3-G (B1): one run an AI Native command of the workspace admitted; `session_owner_user_id` null when the experiment has no session. */
+export interface RunOriginRow {
+  run_id: string;
+  command_id: string;
+  experiment_id: string;
+  session_id: string | null;
+  session_owner_user_id: string | null;
 }
 
 /** S12-P2A (QF-00-07): the actor's experiment counts of the Loop Map summary (definitions in `loop/loop-summary.service.ts`). */
@@ -481,6 +526,8 @@ export interface BatchContinuationRow {
   reason_code: string | null;
   actor_user_id: string;
   at_utc_ms: number;
+  /* A3-E (migration 195): the DURABLE_GRANT of a START written from a Portal session; absent (memory, older rows) or null = none. */
+  authority_binding?: AiNativeAuthorityBinding | null;
 }
 
 /** S10-B1 (BR-78): one persisted view-context selection; both ids null = the selection was cleared. */

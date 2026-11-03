@@ -35,6 +35,7 @@ import { AI_NATIVE_CONTEXT_COMPONENT_KEYS, AiNativeEvidenceCardSchema } from "..
 import type { ReadEvidenceArguments, ReadEvidenceSection, ReadSessionContextArguments } from "./policy";
 import { assertToolPinned, toolRegistryEntry, ToolPinRefusal, type ToolReaderResolver } from "./tool-registry";
 import { hubClaims, hubMetricCells, hubOosPerformance } from "../context/readers/evidence";
+import { producerRefusedMessage } from "../context/producer-compat"; // A3-C item 2 (C4)
 // S11-E1 (C1 leftover): the session scope facts of a cache-capable evidence read.
 import { CAUSAL_TASK_KINDS, type EvaluationScopeMode } from "../context/cutoff";
 
@@ -185,7 +186,8 @@ export class AiNativeToolExecutor {
       if (error instanceof AiNativeEvidenceReadError) {
         throw error.reason === "NOT_READABLE"
           ? new ToolFailure("EVIDENCE_NOT_READABLE", EVIDENCE_NOT_READABLE_MESSAGE)
-          : new ToolFailure("EVIDENCE_UNAVAILABLE", EVIDENCE_UNAVAILABLE_MESSAGE);
+          : new ToolFailure("EVIDENCE_UNAVAILABLE", (error.compat // A3-C item 2 (C4): say the producer body was refused, and which layer
+            ? producerRefusedMessage({ code: error.compat.code, detail: `refused at ${error.compat.path}` }) : null) ?? EVIDENCE_UNAVAILABLE_MESSAGE);
       }
       throw error;
     }

@@ -50,7 +50,7 @@ import {
   AiNativeValidationIdSchema,
   AiNativeWorkspaceIdSchema,
 } from "../session.contract";
-import { AiNativeAlphaVersionIdSchema, AiNativeDraftAlphaIdSchema, AiNativeDraftSchema } from "../drafts/drafts.contract";
+import { AiNativeAlphaVersionIdSchema, AiNativeDraftAlphaIdSchema, AiNativeDraftSchema, AiNativeHelperArgSchema } from "../drafts/drafts.contract";
 
 /** DX-S4-B1-1: the card body is owned by `session.contract.ts`; this module re-exports it. */
 export { AiNativePreviewReceiptCardSchema, AI_NATIVE_PREVIEW_LABEL };
@@ -228,10 +228,13 @@ export const AiNativePreviewPointSchema = z.object({
   }
 });
 
-export const AiNativePreviewSeriesRoleSchema = z.enum(["CANDIDATE", "BASELINE", "SECOND_WINDOW", "PERTURBED"]);
+/* A3 U-R6 (BR-51): + HELPER, one helper layer of the CANDIDATE named by `layer_id`. */
+export const AiNativePreviewSeriesRoleSchema = z.enum(["CANDIDATE", "BASELINE", "SECOND_WINDOW", "PERTURBED", "HELPER"]);
 
 export const AiNativePreviewSeriesSchema = z.object({
   role: AiNativePreviewSeriesRoleSchema,
+  /** A3 U-R6: the binding layer a HELPER series plots (absent for every other role). */
+  layer_id: z.string().regex(/^[a-z][a-z0-9_]{0,31}$/).optional(),
   /** READY rows; NOT_PERSISTED (worker or cap); NOT_COMPUTED (no terminal result yet, or the attempt failed). */
   state: z.enum(["READY", "NOT_PERSISTED", "NOT_COMPUTED"]),
   points_page: z.object({
@@ -558,7 +561,7 @@ export const AiNativePreviewJobRowSchema = z.object({
 
 export const AiNativePreviewJobWindowSchema = z.object({
   binding_ref: AiNativeMarketBindingIdSchema,
-  source_kind: z.enum(["VENUE", "FIXTURE"]),
+  source_kind: z.enum(["VENUE", "FIXTURE", "DATASET"]), // A3 U-R5
   interval_ms: z.number().int().min(1_000).max(604_800_000),
   rows: z.array(AiNativePreviewJobRowSchema).min(1).max(AI_NATIVE_PREVIEW_LIMITS.rowsMax),
   gaps: z.array(z.object({
@@ -579,6 +582,12 @@ export const AiNativePreviewJobTargetSchema = z.object({
   source_text: z.string().min(1).max(AI_NATIVE_PREVIEW_LIMITS.sourceBytesMax),
   expected_entrypoint: z.null(),
   pins: AiNativePreviewJobPinsSchema,
+  /* A3 U-R6 (BR-51): the CANDIDATE's helper layers, proven against the source by the worker (job.schema.json `HelperBinding`). */
+  helpers: z.array(z.object({
+    layer_id: z.string().regex(/^[a-z][a-z0-9_]{0,24}$/), // helper_<layer_id> is the artifact key (≤ 32)
+    symbol: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,63}(\.[A-Za-z_][A-Za-z0-9_]{0,63})?$/),
+    args: z.array(AiNativeHelperArgSchema).max(8),
+  }).strict()).max(7).optional(),
 }).strict();
 
 export const AiNativePreviewJobBudgetSchema = z.object({
@@ -670,7 +679,8 @@ export const AiNativePreviewArtifactRowsSchema = z.discriminatedUnion("artifact_
   z.object({ artifact_key: z.literal("target_second"), kind: z.literal("SERIES"), rows: z.array(AiNativePreviewSeriesRowSchema).max(2_048) }).strict(),
   z.object({ artifact_key: z.literal("target_perturbed"), kind: z.literal("SERIES"), rows: z.array(AiNativePreviewSeriesRowSchema).max(2_048) }).strict(),
   z.object({ artifact_key: z.literal("e2"), kind: z.literal("TABLE"), rows: z.array(AiNativePreviewE2RowSchema).min(1).max(1) }).strict(),
-]);
+]).or(/* A3 U-R6 (BR-51): one helper layer `helper_<layer_id>` */ z.object({ artifact_key: z.string().regex(/^helper_[a-z][a-z0-9_]{0,24}$/), kind: z.literal("SERIES"),
+  rows: z.array(AiNativePreviewSeriesRowSchema).max(2_048) }).strict());
 
 export type AiNativePreviewPins = z.infer<typeof AiNativePreviewPinsSchema>;
 export type AiNativePreviewWindow = z.infer<typeof AiNativePreviewWindowSchema>;

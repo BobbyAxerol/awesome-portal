@@ -13,6 +13,7 @@
  * workspace membership check of a scoped unit of work.
  */
 
+import type { AiNativeAuthorityBinding } from "./authority/session-authority"; // A3-E
 import type {
   AiNativeContextManifest,
   AiNativeContextRef,
@@ -45,6 +46,8 @@ export interface SessionListRow extends SessionRow {
   turns: number;
   tasks_active: number;
   interactions_awaiting: number;
+  /** A3 §9.3 (Resume summary): the pins of the session's current context revision (null when that row is not readable). */
+  pinned_refs: AiNativeContextRef[] | null;
 }
 
 export interface SessionContextRow {
@@ -119,6 +122,8 @@ export interface AttemptRow {
   ended_at: number | null;
   prefix_fingerprint: string | null;
   context_plan: Record<string, unknown> | null;
+  /* A3-E (migration 195): the Portal session binding of the request that opened the attempt; absent (memory, older rows) or null = none. */
+  authority_binding?: AiNativeAuthorityBinding | null;
 }
 
 export interface EventRow {
