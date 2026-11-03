@@ -132,6 +132,10 @@ BOBBY-2026-11-03-A3), and three caps were raised to the measured deletions: NewR
 contracts-snapshot 4→6. Vuong approved this second manifest batch in chat on 2026-11-03 after the classifier stopped the
 first attempt. Guard on the wave-2 tree: 1 692 rows, 15 FAIL (the DX-446 fourteen plus migration 198).
 
+Wave 3E (DX-473…476) and the second closing triage (DX-471/472) touch AI Native files, the cell folder and one
+wired line pair in `durable_worker.py` (additive inside its wave-2 entry, 0 deletions after 1a25ad5b); no new manifest
+entry. Guard on 1a25ad5b: 1 714 rows, 15 FAIL.
+
 ## 3. Not changed, and why
 
 | Item | Reason |
