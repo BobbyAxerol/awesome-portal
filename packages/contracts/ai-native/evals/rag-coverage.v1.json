@@ -1,9 +1,9 @@
 {
   "schema_version": "ai_native.rag_coverage.v1",
   "manifest": {
-    "fields": 12554,
+    "fields": 12567,
     "groups": 12,
-    "field_set_digest": "sha256:ef39aa9d423bd6f247452f7cb8ff79f31b82b770aad2635004b760120c409203"
+    "field_set_digest": "sha256:fcc8b69c5aec92b0949735f84574a2d7faa3de7db335dda6f2cc215b978d74a7"
   },
   "runtime": "NOT_RUN · catalog and code measurements; no read receipt of a real session",
   "groups": [
@@ -613,8 +613,8 @@
   },
   "measurements": {
     "catalog": {
-      "fields": 12554,
-      "classified": 12554,
+      "fields": 12567,
+      "classified": 12567,
       "placeholders": 8
     },
     "retrieval": {
@@ -660,14 +660,14 @@
           "reachable_share": "246/964"
         },
         "evidence_claims": {
-          "READ_IN_PROCESS": 2260,
-          "NOT_UNDERSTOOD": 536,
+          "READ_IN_PROCESS": 2268,
+          "NOT_UNDERSTOOD": 541,
           "NOT_PUBLISHED": 3,
           "PROTECTED_PRODUCER": 1,
           "COMMAND_NOT_A_READ": 0,
           "DEPRECATED": 0,
           "UNCLASSIFIED": 0,
-          "reachable_share": "2796/2800"
+          "reachable_share": "2809/2813"
         },
         "split_folds": {
           "READ_IN_PROCESS": 506,

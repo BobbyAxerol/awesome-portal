@@ -63,8 +63,8 @@ const ENVELOPE = new Set(["$.source_kind", "$.operation_id", "$.group", "$.ref",
 const outsideEnvelope = (paths: string[]) => paths.filter((path) => ![...ENVELOPE].some((key) => path === key || path.startsWith(`${key}.`)));
 
 describe("A3-C · C6 field rows for research.read_alpha and research.read_run_spec", () => {
-  it("is mapping 0.5.0 and the two operations have rows below the body", () => {
-    expect(manifest.mapping_version).toBe("0.5.0");
+  it("is mapping 0.6.0 (0.5.0 rows kept) and the two operations have rows below the body", () => {
+    expect(manifest.mapping_version).toBe("0.6.0"); // A3 W3D: 0.6.0 adds the 13 EvidenceHub.core.execution_refusals rows (W2B, F10b)
     expect(rowsOf("researchAlphaRegistryListV1").filter((row) => row.schema_path !== "$").length).toBeGreaterThan(40);
     expect(rowsOf("researchRunRequestedSpecGetV1").filter((row) => row.schema_path.startsWith("$.requested_spec.")).length).toBeGreaterThan(60);
     expect(new Set(rowsOf("researchAlphaRegistryListV1").map((row) => row.group))).toEqual(new Set(["alpha_source_version"]));
