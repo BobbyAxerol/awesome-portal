@@ -1048,7 +1048,7 @@
       "post": {
         "operationId": "aiNativeMarketContextResolveV1",
         "summary": "Resolve a market context binding (VENUE, DATASET or FIXTURE)",
-        "description": "DX-92: persists one mkt_ binding (symbol, timeframe, UTC range, clock, cutoff, selection, snapshot, bar availability, resolver operation ids, ACL). VENUE reads bounded venue history through the execution candles service; DATASET reads dataset metadata with the Portal user (its bars are not readable in this wave); FIXTURE (fixture-600 \u00b7 seed 20261008) only with FEATURE_AI_NATIVE_FIXTURE_EVIDENCE. 409 MARKET_RANGE_UNAVAILABLE carries the available range; 422 MARKET_BINDING_NOT_RESOLVABLE; 503 with retry_after_ms when the source is unavailable. Effect READ_AUTHORIZED. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_ANALYSIS is off, 404 AI_NATIVE_ANALYSIS_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "description": "DX-92: persists one mkt_ binding (symbol, timeframe, UTC range, clock, cutoff, selection, snapshot, bar availability, resolver operation ids, ACL). VENUE reads bounded venue history through the execution candles service; DATASET reads dataset metadata and (A3 U-R5) one first-bar read of research.dataset-bars.v1 as the Portal user (the agent path re-reads the session owner by id) and pins the source revision in snapshot.digest; FIXTURE (fixture-600 \u00b7 seed 20261008) only with FEATURE_AI_NATIVE_FIXTURE_EVIDENCE. 409 MARKET_RANGE_UNAVAILABLE carries the available range; 422 MARKET_BINDING_NOT_RESOLVABLE; 503 with retry_after_ms when the source is unavailable. Effect READ_AUTHORIZED. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_ANALYSIS is off, 404 AI_NATIVE_ANALYSIS_NOT_ENABLED. 403 and 404 share one neutral message.",
         "parameters": [
           {
             "$ref": "#/components/parameters/PortalCsrf"
@@ -6548,6 +6548,179 @@
           }
         }
       }
+    },
+    "/api/v1/quantbt/ai-native/availability": {
+      "get": {
+        "operationId": "aiNativeAvailabilityGetV1",
+        "summary": "Whether AI Native serves right now, and why not",
+        "description": "A3-G (A3 \u00a712.1 B4, F57): the runtime state of FEATURE_AI_NATIVE and of the runtime off switch, in the order AiNativeEnabledGuard checks them, for the shell's sidebar entry, palette row, Journey cards and deep-link refusal. The one AI Native route the module gate does not close (Portal session only): with the flag off it answers 200 UNAVAILABLE AI_NATIVE_NOT_ENABLED instead of 404. No database read, no ETag (private, no-cache), grants nothing.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The module gate's state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeAvailability"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/run-origins": {
+      "get": {
+        "operationId": "aiNativeRunOriginsGetV1",
+        "summary": "Which runs of a Research page an AI Native command admitted",
+        "description": "A3-G (A3 \u00a712.1 B1): for 1\u201350 distinct run ids (comma-separated `run_ids`), the REAL AI Native command of the workspace that admitted each run, its experiment, and its session when the reader owns it (sessions are owner-only; experiments are member-readable). NO_AI_NATIVE_COMMAND only for a run id that was looked up. One indexed read per page. workspace_id absent: the Portal session's; membership is checked (neutral 404). Behind FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_EXPERIMENTS (404 AI_NATIVE_NOT_ENABLED / AI_NATIVE_EXPERIMENTS_NOT_ENABLED).",
+        "parameters": [
+          {
+            "name": "run_ids",
+            "in": "query",
+            "required": true,
+            "description": "1\u201350 distinct run ids, comma-separated.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 6450
+            }
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceIdQuery"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The origin of each requested run, in request order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeRunOrigins"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeError"
+          }
+        }
+      }
+    },
+    "/api/v1/quantbt/ai-native/alpha-versions/{alphaVersionId}/source": {
+      "get": {
+        "operationId": "aiNativeRegisteredSourceGetV1",
+        "summary": "Read the registered source of an alpha version",
+        "description": "A3 U-R3 (BR-11): the immutable stored bytes of one registered AlphaVersion of this workspace, also one registered outside AI Native (Alpha Import), for the read-only editor of 02 / 03, with digest, size, retention and provenance. A version without servable bytes answers 200 with state NOT_PUBLISHED (the installed built-in kernel) or REFUSED (retention gone, digest mismatch, too large, not UTF-8) and no text. Registered bytes are never edited: a change is a child draft (drafts.create origin REGISTERED_VERSION). Members read. Effect READ_AUTHORIZED. When FEATURE_AI_NATIVE is off every route answers 404 AI_NATIVE_NOT_ENABLED; when FEATURE_AI_NATIVE_DRAFTS is off, 404 AI_NATIVE_DRAFTS_NOT_ENABLED. 403 and 404 share one neutral message.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AlphaVersionIdPath"
+          },
+          {
+            "$ref": "#/components/parameters/RegisteredSourceAlphaIdQuery"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Registered source",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeRegisteredSource"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeDraftsError"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -7150,6 +7323,22 @@
           ],
           "default": "ACTOR"
         }
+      },
+      "AlphaVersionIdPath": {
+        "name": "alphaVersionId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/AiNativeAlphaVersionId"
+        }
+      },
+      "RegisteredSourceAlphaIdQuery": {
+        "name": "alpha_id",
+        "in": "query",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/AiNativeDraftAlphaId"
+        }
       }
     },
     "responses": {
@@ -7733,6 +7922,284 @@
           },
           "last_activity_at_utc_ms": {
             "$ref": "#/components/schemas/UtcMilliseconds"
+          },
+          "summary": {
+            "description": "A3 \u00a79.3 (Resume summary): on session list rows only; absent on every other answer and from an older producer.",
+            "$ref": "#/components/schemas/SessionSummary"
+          }
+        }
+      },
+      "SessionSummary": {
+        "type": "object",
+        "description": "A3 \u00a79.3 (Resume summary): what a 00 Resume row needs of its session, read by the session list in one bounded batch per module over the page's session ids (never a read per row). A projection of the canonical rows the snapshot reads, at the list's time; no authority, never stored. Each part is READ or NOT_READ with a reason, never a default in place of a fact.",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "pins",
+          "draft",
+          "plan",
+          "analyses"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.session_summary.v1"
+          },
+          "pins": {
+            "type": "object",
+            "description": "The first pin of each kind at the session's current context revision.",
+            "additionalProperties": false,
+            "required": [
+              "alpha",
+              "run",
+              "dataset"
+            ],
+            "properties": {
+              "alpha": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/Ref"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "run": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/Ref"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "dataset": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/Ref"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "draft": {
+            "description": "The snapshot's draft rule: the last pinned DRAFT of this workspace, else the newest draft created in the session.",
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "state",
+                  "draft"
+                ],
+                "properties": {
+                  "state": {
+                    "const": "READ"
+                  },
+                  "draft": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "draft_id",
+                          "head_revision_id",
+                          "head_seq",
+                          "registration_state",
+                          "validation"
+                        ],
+                        "properties": {
+                          "draft_id": {
+                            "$ref": "#/components/schemas/AiNativeDraftId"
+                          },
+                          "head_revision_id": {
+                            "$ref": "#/components/schemas/AiNativeDraftRevisionId"
+                          },
+                          "head_seq": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          },
+                          "registration_state": {
+                            "enum": [
+                              "NOT_REGISTERED",
+                              "DRAFT"
+                            ]
+                          },
+                          "validation": {
+                            "$ref": "#/components/schemas/AiNativeDraftValidationAxis"
+                          }
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "state",
+                  "reason_code"
+                ],
+                "properties": {
+                  "state": {
+                    "const": "NOT_READ"
+                  },
+                  "reason_code": {
+                    "enum": [
+                      "NOT_ENABLED",
+                      "UNAVAILABLE"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "plan": {
+            "description": "The newest experiment's head plan revision. `derived` is null when the head has an approval: its command is not read by the list.",
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "state",
+                  "plan"
+                ],
+                "properties": {
+                  "state": {
+                    "const": "READ"
+                  },
+                  "plan": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "experiment_id",
+                          "plan_revision_id",
+                          "seq",
+                          "compilation_status",
+                          "derived",
+                          "approval"
+                        ],
+                        "properties": {
+                          "experiment_id": {
+                            "$ref": "#/components/schemas/AiNativeExperimentId"
+                          },
+                          "plan_revision_id": {
+                            "$ref": "#/components/schemas/AiNativePlanRevisionId"
+                          },
+                          "seq": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          },
+                          "compilation_status": {
+                            "$ref": "#/components/schemas/AiNativePlanCompilationStatus"
+                          },
+                          "derived": {
+                            "anyOf": [
+                              {
+                                "$ref": "#/components/schemas/AiNativePlanDerived"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "approval": {
+                            "$ref": "#/components/schemas/AiNativeApprovalAxis"
+                          }
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "state",
+                  "reason_code"
+                ],
+                "properties": {
+                  "state": {
+                    "const": "NOT_READ"
+                  },
+                  "reason_code": {
+                    "enum": [
+                      "NOT_ENABLED",
+                      "UNAVAILABLE"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "analyses": {
+            "description": "Every analysis of the session (internal previews excluded, as in the analyses list); `newest_status` is the newest one's latest attempt status, null when there is none.",
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "state",
+                  "count",
+                  "newest_status"
+                ],
+                "properties": {
+                  "state": {
+                    "const": "READ"
+                  },
+                  "count": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "newest_status": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/AiNativeAnalysisStatus"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "state",
+                  "reason_code"
+                ],
+                "properties": {
+                  "state": {
+                    "const": "NOT_READ"
+                  },
+                  "reason_code": {
+                    "enum": [
+                      "NOT_ENABLED",
+                      "UNAVAILABLE"
+                    ]
+                  }
+                }
+              }
+            ]
           }
         }
       },
@@ -8520,7 +8987,7 @@
       },
       "AiNativeReadReceipt": {
         "type": "object",
-        "description": "S2 (ANX-02): the only envelope of a research read, persisted as the card of its tool.call.completed event. complete is false whenever a page, a budget cut or a section drop happened; absence carries the upstream typed absence verbatim (PENDING_*, NOT_PUBLISHED, NOT_APPLICABLE, a lane conflict with its lane_state, or NOT_AVAILABLE_IN_PROCESS), never a zero. S7-B1 (DX-206): indirect_evidence=true when a profiles.read / readouts.read carried a PRESENT value (its exposure then requires review).",
+        "description": "S2 (ANX-02): the only envelope of a research read, persisted as the card of its tool.call.completed event. complete is false whenever a page, a budget cut or a section drop happened; absence carries the upstream typed absence verbatim (PENDING_*, NOT_PUBLISHED, NOT_APPLICABLE, a lane conflict with its lane_state, or NOT_AVAILABLE_IN_PROCESS), never a zero. S7-B1 (DX-206): indirect_evidence=true when a profiles.read / readouts.read carried a PRESENT value (its exposure then requires review). A3-H (C1): record_refs names the profile records an aiNativeProfileGetV1 read (profiles.read, research.diagnose) put in front of the model, ids only; a later read re-checks access.",
         "additionalProperties": false,
         "required": [
           "kind",
@@ -8634,6 +9101,9 @@
           },
           "indirect_evidence": {
             "type": "boolean"
+          },
+          "record_refs": {
+            "$ref": "#/components/schemas/AiNativeReceiptRecordRefs"
           }
         },
         "if": {
@@ -8656,6 +9126,73 @@
             }
           }
         }
+      },
+      "AiNativeReceiptRecordRefs": {
+        "type": "object",
+        "description": "A3-H (C1, A3 \u00a78.5): the profile records a profiles.read or research.diagnose read put in front of the model, ids only, bounded by the profile page. delivery: BODY (the record reached the model), TOMBSTONE (retracted: id and retraction only), ID_ONLY (research.diagnose cites the id and a stance, never a body), NOT_DELIVERED (on the page, but the tool budget cut its section). beyond_page names the kinds with more records than one page (not read; their ids are not listed). complete is true exactly when beyond_page is empty and nothing is NOT_DELIVERED. A ref grants nothing: following it re-reads the profile with the reader's current access.",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "page_limit",
+          "beyond_page",
+          "complete"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 150,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "record_id",
+                "kind",
+                "delivery"
+              ],
+              "properties": {
+                "record_id": {
+                  "$ref": "#/components/schemas/Ref"
+                },
+                "kind": {
+                  "$ref": "#/components/schemas/ReceiptRecordKind"
+                },
+                "delivery": {
+                  "type": "string",
+                  "enum": [
+                    "BODY",
+                    "TOMBSTONE",
+                    "ID_ONLY",
+                    "NOT_DELIVERED"
+                  ]
+                }
+              }
+            }
+          },
+          "page_limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "beyond_page": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+              "$ref": "#/components/schemas/ReceiptRecordKind"
+            }
+          },
+          "complete": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ReceiptRecordKind": {
+        "type": "string",
+        "description": "A3-H (C1): the record kinds a profile read lists.",
+        "enum": [
+          "OBSERVATION",
+          "ASSESSMENT",
+          "DECISION"
+        ]
       },
       "AiNativeToolCard": {
         "description": "What a tool.call.completed event may carry as card: the NA-05 evidence card or an S2 read receipt (additive union on kind). S3-B1 adds the ANALYSIS_RECEIPT of an analysis tool. S4-B1 adds PROPOSAL (draft.propose_change) and PREVIEW_RECEIPT (preview.request). S5-B1 adds EXPERIMENT_PLAN (experiments.prepare). S7-B1 adds MEMORY_PROPOSAL (reviews.submit, observations.propose, decisions.propose).",
@@ -15750,7 +16287,7 @@
       },
       "AiNativePlotBindingLayer": {
         "type": "object",
-        "description": "DX-117 Plot Binding V1 layer: the entrypoint's signal_notional at bar close, same bar. binding_digest covers every field except presentation.",
+        "description": "DX-117 Plot Binding V1 layer: the entrypoint's signal_notional at bar close, same bar. binding_digest covers every field except presentation. A3 U-R6 (BR-51): or a HELPER layer: a declared helper (fn or Class.method), output return, unit source, with helper_args the preview worker proves against the source.",
         "additionalProperties": false,
         "required": [
           "layer_id",
@@ -15769,13 +16306,22 @@
             "pattern": "^[a-z][a-z0-9_]{0,31}$"
           },
           "kind": {
-            "const": "TARGET_PREVIEW"
+            "type": "string",
+            "enum": [
+              "TARGET_PREVIEW",
+              "HELPER"
+            ]
           },
           "call_site": {
-            "const": "entrypoint"
+            "type": "string",
+            "pattern": "^(entrypoint|[A-Za-z_][A-Za-z0-9_]{0,63}([.][A-Za-z_][A-Za-z0-9_]{0,63})?)$"
           },
           "output_field": {
-            "const": "signal_notional"
+            "type": "string",
+            "enum": [
+              "signal_notional",
+              "return"
+            ]
           },
           "pane": {
             "type": "integer",
@@ -15783,13 +16329,24 @@
             "maximum": 7
           },
           "unit": {
-            "const": "notional"
+            "type": "string",
+            "enum": [
+              "notional",
+              "source"
+            ]
           },
           "timestamp_rule": {
             "const": "BAR_CLOSE"
           },
           "alignment": {
             "const": "SAME_BAR"
+          },
+          "helper_args": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeHelperArg"
+            }
           },
           "presentation": {
             "type": "object",
@@ -15836,7 +16393,7 @@
       },
       "AiNativePlotBindingLayerInput": {
         "type": "object",
-        "description": "A requested layer: a HELPER kind, another call site or another output is refused 422 BINDING_HELPER_NOT_SUPPORTED (BR-51), never dropped.",
+        "description": "A requested layer: the entrypoint's signal_notional, or (A3 U-R6) a HELPER layer naming a declared helper with output return, unit source and helper_args; anything else is refused 422 BINDING_HELPER_NOT_SUPPORTED (BR-51), never dropped.",
         "additionalProperties": false,
         "required": [
           "layer_id",
@@ -15874,13 +16431,24 @@
             "maximum": 7
           },
           "unit": {
-            "const": "notional"
+            "type": "string",
+            "enum": [
+              "notional",
+              "source"
+            ]
           },
           "timestamp_rule": {
             "const": "BAR_CLOSE"
           },
           "alignment": {
             "const": "SAME_BAR"
+          },
+          "helper_args": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeHelperArg"
+            }
           },
           "presentation": {
             "type": "object",
@@ -17647,7 +18215,8 @@
           "CANDIDATE",
           "BASELINE",
           "SECOND_WINDOW",
-          "PERTURBED"
+          "PERTURBED",
+          "HELPER"
         ]
       },
       "AiNativePreviewSeries": {
@@ -17661,6 +18230,11 @@
         "properties": {
           "role": {
             "$ref": "#/components/schemas/AiNativePreviewSeriesRole"
+          },
+          "layer_id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,31}$",
+            "description": "A3 U-R6: the binding layer a HELPER series plots (absent for every other role)."
           },
           "state": {
             "type": "string",
@@ -21084,6 +21658,122 @@
             "items": {
               "$ref": "#/components/schemas/AiNativeQuantbtRunId"
             }
+          },
+          "next_check_not_before_utc_ms": {
+            "description": "A3 U-R1 (BR-14): an UNKNOWN answer while a sent preflight of the intent is still live: the producer may still admit that send until this time; a reconcile after it gets a decisive lookup (FOUND or CONFIRMED_NOT_ACCEPTED).",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "AiNativePreflightRefusal": {
+        "description": "A3-D F41 (migration 193): one refused JIT preflight of the command, a command-stage receipt (no run intent was sent, so no attempt exists for it). Status, code and message verbatim; gate and retry_after_seconds only when the source gave them (null otherwise); settled_state is the command state the refusal wrote; correlation_id the request id.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "refusal_id",
+          "at_utc_ms",
+          "plan_revision_id",
+          "http_status",
+          "native_code",
+          "native_message",
+          "gate",
+          "retry_after_seconds",
+          "settled_state",
+          "reason_code",
+          "correlation_id"
+        ],
+        "properties": {
+          "refusal_id": {
+            "type": "string",
+            "pattern": "^pfr_[a-z2-7]{20}$"
+          },
+          "at_utc_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "plan_revision_id": {
+            "$ref": "#/components/schemas/AiNativePlanRevisionId"
+          },
+          "http_status": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 100,
+                "maximum": 599
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "native_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "native_message": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "retry_after_seconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 86400
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "settled_state": {
+            "type": "string",
+            "enum": [
+              "WAITING_RESOURCE",
+              "FAILED_BEFORE_ADMISSION",
+              "READY"
+            ]
+          },
+          "reason_code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "correlation_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
           }
         }
       },
@@ -21328,6 +22018,14 @@
               "$ref": "#/components/schemas/AiNativeReconcileReceipt"
             },
             "maxItems": 32
+          },
+          "preflight_refusals": {
+            "description": "A3-D F41: the command's refused JIT preflights, newest first; absent from a deployment whose store keeps no refusal receipts.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiNativePreflightRefusal"
+            },
+            "maxItems": 16
           },
           "observation": {
             "$ref": "#/components/schemas/AiNativeCommandObservation"
@@ -33317,6 +34015,424 @@
           },
           "replayed": {
             "type": "boolean"
+          }
+        }
+      },
+      "AiNativeAvailability": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "A3-G (B4): the module gate's state as data. UNAVAILABLE names its reason: AI_NATIVE_NOT_ENABLED (FEATURE_AI_NATIVE off, read at boot) or AI_NATIVE_RUNTIME_OFF (the no-restart off switch is set).",
+        "required": [
+          "schema_version",
+          "feature_id",
+          "state",
+          "reason_code"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.availability.v1"
+          },
+          "feature_id": {
+            "const": "AI_NATIVE_LOOP"
+          },
+          "state": {
+            "enum": [
+              "AVAILABLE",
+              "UNAVAILABLE"
+            ]
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "enum": [
+                  "AI_NATIVE_NOT_ENABLED",
+                  "AI_NATIVE_RUNTIME_OFF"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AiNativeRunOrigin": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "A3-G (B1): AI_NATIVE when a REAL command of this workspace admitted the run (FIXTURE commands are not origins). session_id is set only for the session's owner; session_access says OWNER, NOT_OWNER (another member's session, not named) or NO_SESSION; null when not AI Native.",
+        "required": [
+          "run_id",
+          "origin",
+          "experiment_id",
+          "command_id",
+          "session_id",
+          "session_access"
+        ],
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+          },
+          "origin": {
+            "enum": [
+              "AI_NATIVE",
+              "NO_AI_NATIVE_COMMAND"
+            ]
+          },
+          "experiment_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeExperimentId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "command_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiNativeCommandId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "session_access": {
+            "anyOf": [
+              {
+                "enum": [
+                  "OWNER",
+                  "NOT_OWNER",
+                  "NO_SESSION"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AiNativeRunOrigins": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "A3-G (B1): the origins of a page of Research runs, in request order.",
+        "required": [
+          "schema_version",
+          "workspace_id",
+          "items"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.run_origins.v1"
+          },
+          "workspace_id": {
+            "$ref": "#/components/schemas/WorkspaceId"
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/AiNativeRunOrigin"
+            }
+          }
+        }
+      },
+      "AiNativeHelperArg": {
+        "description": "A3 U-R6 (BR-51): one argument of a bound helper call as the source writes it.",
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "column",
+              "start",
+              "stop"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "HISTORY"
+                ]
+              },
+              "column": {
+                "type": "string",
+                "enum": [
+                  "open",
+                  "high",
+                  "low",
+                  "close",
+                  "volume"
+                ]
+              },
+              "start": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -100000,
+                    "maximum": 100000
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "stop": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -100000,
+                    "maximum": 100000
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "name",
+              "cast"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "PIN"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+              },
+              "cast": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "int",
+                      "float"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "value"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "LITERAL"
+                ]
+              },
+              "value": {
+                "type": "string",
+                "maxLength": 64,
+                "pattern": "^-?[0-9]+([.][0-9]+)?([eE][+-]?[0-9]+)?$"
+              }
+            }
+          }
+        ]
+      },
+      "AiNativeRegisteredSource": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/AiNativeRegisteredSourceAvailable"
+          },
+          {
+            "$ref": "#/components/schemas/AiNativeRegisteredSourceAbsent"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "state",
+          "mapping": {
+            "AVAILABLE": "#/components/schemas/AiNativeRegisteredSourceAvailable",
+            "NOT_PUBLISHED": "#/components/schemas/AiNativeRegisteredSourceAbsent",
+            "REFUSED": "#/components/schemas/AiNativeRegisteredSourceAbsent"
+          }
+        }
+      },
+      "AiNativeRegisteredSourceAbsent": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "A3 U-R3 (BR-11): a version whose bytes are not served here, with the reason and no text.",
+        "required": [
+          "schema_version",
+          "state",
+          "alpha_id",
+          "alpha_version_id",
+          "code_digest",
+          "reason_code",
+          "etag"
+        ],
+        "properties": {
+          "schema_version": {
+            "type": "string",
+            "enum": [
+              "ai_native.registered_source.v1"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "NOT_PUBLISHED",
+              "REFUSED"
+            ]
+          },
+          "alpha_id": {
+            "$ref": "#/components/schemas/AiNativeDraftAlphaId"
+          },
+          "alpha_version_id": {
+            "$ref": "#/components/schemas/AiNativeAlphaVersionId"
+          },
+          "code_digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "reason_code": {
+            "type": "string",
+            "enum": [
+              "SOURCE_NOT_STORED",
+              "SOURCE_RETENTION_GONE",
+              "SOURCE_DIGEST_MISMATCH",
+              "SOURCE_TOO_LARGE",
+              "SOURCE_NOT_UTF8"
+            ]
+          },
+          "byte_length": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "max_bytes": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        }
+      },
+      "AiNativeRegisteredSourceAvailable": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "A3 U-R3 (BR-11): the exact registered bytes of one version and their provenance.",
+        "required": [
+          "schema_version",
+          "state",
+          "alpha_id",
+          "alpha_version_id",
+          "source_digest",
+          "byte_length",
+          "line_count",
+          "source_text",
+          "entrypoint",
+          "lifecycle_state",
+          "registered_at_utc_ms",
+          "origin",
+          "retention",
+          "etag"
+        ],
+        "properties": {
+          "schema_version": {
+            "type": "string",
+            "enum": [
+              "ai_native.registered_source.v1"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE"
+            ]
+          },
+          "alpha_id": {
+            "$ref": "#/components/schemas/AiNativeDraftAlphaId"
+          },
+          "alpha_version_id": {
+            "$ref": "#/components/schemas/AiNativeAlphaVersionId"
+          },
+          "source_digest": {
+            "$ref": "#/components/schemas/Digest"
+          },
+          "byte_length": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 262144
+          },
+          "line_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "source_text": {
+            "type": "string",
+            "maxLength": 262144
+          },
+          "entrypoint": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "lifecycle_state": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "ACTIVE",
+              "SUPERSEDED",
+              "ABANDONED"
+            ]
+          },
+          "registered_at_utc_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "ALPHA_IMPORT"
+            ]
+          },
+          "retention": {
+            "type": "string",
+            "enum": [
+              "RETAINED_WITH_VERSION"
+            ]
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
           }
         }
       }

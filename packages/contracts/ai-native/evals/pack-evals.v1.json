@@ -10,7 +10,7 @@
       "expected_skills": ["skill:candle_analyst:1.0.0", "skill:evaluation_scope_retrospective:1.0.0", "skill:evidence_diagnostician:1.0.0", "skill:structured_retrieval:1.1.0"],
       "expected_runtime": null },
     { "id": "PE-S05", "task_kind": "AUTHORING", "route": "IMPORTED_SIGNAL_NOTIONAL_V1", "scope": "CAUSAL", "outcome_unknown": false,
-      "expected_skills": ["skill:causal_reviewer:1.0.0", "skill:evaluation_scope_causal:1.0.0", "skill:runtime_author:1.0.0"], "expected_runtime": "runtime:imported_signal_notional_v1:1.1.0" },
+      "expected_skills": ["skill:causal_reviewer:1.0.0", "skill:evaluation_scope_causal:1.0.0", "skill:runtime_author:1.0.0"], "expected_runtime": "runtime:imported_signal_notional_v1:1.2.0" },
     { "id": "PE-S06", "task_kind": "AUTHORING", "route": "BUILTIN_DELTA_RSI_V1", "scope": "RETROSPECTIVE", "outcome_unknown": false,
       "expected_skills": ["skill:causal_reviewer:1.0.0", "skill:evaluation_scope_retrospective:1.0.0", "skill:runtime_author:1.0.0"], "expected_runtime": "runtime:builtin_delta_rsi_v1:1.0.0" },
     { "id": "PE-S07", "task_kind": "AUTHORING", "route": null, "scope": "CAUSAL", "outcome_unknown": false,
@@ -18,7 +18,7 @@
     { "id": "PE-S08", "task_kind": "EXPERIMENT", "route": "BUILTIN_DELTA_RSI_V1", "scope": "CAUSAL", "outcome_unknown": true,
       "expected_skills": ["skill:experiment_planner:1.0.0", "skill:recovery_assistant:1.0.0", "skill:structured_retrieval:1.1.0"], "expected_runtime": null },
     { "id": "PE-S09", "task_kind": "REVIEW", "route": null, "scope": "CAUSAL", "outcome_unknown": false,
-      "expected_skills": ["skill:comparison_analyst:1.0.0", "skill:decision_recorder:1.0.0", "skill:evidence_diagnostician:1.0.0", "skill:readout_reviewer:1.1.0"],
+      "expected_skills": ["skill:comparison_analyst:1.0.0", "skill:decision_recorder:1.0.0", "skill:evidence_diagnostician:1.0.0", "skill:readout_reviewer:1.2.0"],
       "expected_runtime": null }
   ],
   "route_cases": [

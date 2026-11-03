@@ -294,6 +294,7 @@ TRACKED = (
     "fixtures/research-foundation.journey-v3.valid.json",
     "fixtures/research-foundation.journey-v4.valid.json",
     "fixtures/research-foundation.journey-v5.valid.json",
+    "fixtures/research-foundation.journey-v6.valid.json",  # A3 B2 / P29-R6: the AI Native Loop journey cards
     "fixtures/research-w1.selected-trial-presentation.fixture.json",
     "fixtures/research-foundation.historical-identity.valid.json",
     "fixtures/research-foundation.atlas-current.valid.json",
@@ -680,6 +681,7 @@ TRACKED = (
     "ai-native/provider/samples/usage-v2-unknown.json",
     "ai-native/templates/index.json",
     "ai-native/templates/sma_regime_example.py",
+    "ai-native/templates/sma_regime_weight.py",  # A3 F10a: the weight template 1.1.0
 )
 
 

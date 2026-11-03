@@ -12,14 +12,23 @@
   ],
   "properties": {
     "artifact_key": {
-      "enum": [
-        "loader",
-        "contract",
-        "target_candidate",
-        "target_baseline",
-        "target_second",
-        "target_perturbed",
-        "e2"
+      "anyOf": [
+        {
+          "enum": [
+            "loader",
+            "contract",
+            "target_candidate",
+            "target_baseline",
+            "target_second",
+            "target_perturbed",
+            "e2"
+          ]
+        },
+        {
+          "type": "string",
+          "pattern": "^helper_[a-z][a-z0-9_]{0,24}$",
+          "description": "A3 U-R6: one helper layer (helper_<layer_id>), SERIES."
+        }
       ]
     },
     "kind": {
@@ -109,6 +118,30 @@
             "maxItems": 1,
             "items": {
               "$ref": "#/$defs/E2Row"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "artifact_key": {
+            "type": "string",
+            "pattern": "^helper_"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "kind": {
+            "const": "SERIES"
+          },
+          "rows": {
+            "type": "array",
+            "maxItems": 2048,
+            "items": {
+              "$ref": "#/$defs/SeriesRow"
             }
           }
         }

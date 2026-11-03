@@ -32,21 +32,21 @@
       "evidence": "FIXTURE_NOT_EVIDENCE",
       "materializer": "PRESENT",
       "materializations": [
-        "OK blocks=4 messages=1 tools=32"
+        "OK blocks=4 messages=1 tools=33"
       ],
       "attempts": [
         {
           "session": "s1",
           "ordinal_in_session": 1,
           "status": "COMPLETED",
-          "prefix_fingerprint": "sha256:d197c25622f949e8",
+          "prefix_fingerprint": "sha256:ca11a233ba119414",
           "prefix_change": "FIRST_ATTEMPT",
-          "token_estimate_total": 2212,
-          "reference_estimate": 2192,
+          "token_estimate_total": 2246,
+          "reference_estimate": 2226,
           "reference_refs": [
             "context_manifest:r1",
             "core-policy:0.2.0",
-            "tool_catalog:chat:eb6602715b485aa3"
+            "tool_catalog:chat:6b9a541b14351608"
           ],
           "skills": 0,
           "compaction": false,
@@ -226,21 +226,21 @@
       "evidence": "FIXTURE_NOT_EVIDENCE",
       "materializer": "PRESENT",
       "materializations": [
-        "OK blocks=4 messages=1 tools=32"
+        "OK blocks=4 messages=1 tools=33"
       ],
       "attempts": [
         {
           "session": "s1",
           "ordinal_in_session": 1,
           "status": "COMPLETED",
-          "prefix_fingerprint": "sha256:d197c25622f949e8",
+          "prefix_fingerprint": "sha256:ca11a233ba119414",
           "prefix_change": "FIRST_ATTEMPT",
-          "token_estimate_total": 2210,
-          "reference_estimate": 2192,
+          "token_estimate_total": 2244,
+          "reference_estimate": 2226,
           "reference_refs": [
             "context_manifest:r1",
             "core-policy:0.2.0",
-            "tool_catalog:chat:eb6602715b485aa3"
+            "tool_catalog:chat:6b9a541b14351608"
           ],
           "skills": 0,
           "compaction": false,
@@ -407,22 +407,22 @@
       "evidence": "FIXTURE_NOT_EVIDENCE",
       "materializer": "PRESENT",
       "materializations": [
-        "OK blocks=4 messages=1 tools=32",
-        "OK blocks=4 messages=1 tools=32"
+        "OK blocks=4 messages=1 tools=33",
+        "OK blocks=4 messages=1 tools=33"
       ],
       "attempts": [
         {
           "session": "s1",
           "ordinal_in_session": 1,
           "status": "COMPLETED",
-          "prefix_fingerprint": "sha256:c6eff3141d6d8af9",
+          "prefix_fingerprint": "sha256:3646a6f8f997c051",
           "prefix_change": "FIRST_ATTEMPT",
-          "token_estimate_total": 2258,
-          "reference_estimate": 2240,
+          "token_estimate_total": 2292,
+          "reference_estimate": 2274,
           "reference_refs": [
             "context_manifest:r2",
             "core-policy:0.2.0",
-            "tool_catalog:chat:eb6602715b485aa3"
+            "tool_catalog:chat:6b9a541b14351608"
           ],
           "skills": 0,
           "compaction": false,
@@ -439,14 +439,14 @@
           "session": "s1",
           "ordinal_in_session": 2,
           "status": "COMPLETED",
-          "prefix_fingerprint": "sha256:c6eff3141d6d8af9",
+          "prefix_fingerprint": "sha256:3646a6f8f997c051",
           "prefix_change": "NONE",
-          "token_estimate_total": 2301,
-          "reference_estimate": 2240,
+          "token_estimate_total": 2335,
+          "reference_estimate": 2274,
           "reference_refs": [
             "context_manifest:r2",
             "core-policy:0.2.0",
-            "tool_catalog:chat:eb6602715b485aa3"
+            "tool_catalog:chat:6b9a541b14351608"
           ],
           "skills": 0,
           "compaction": false,
@@ -612,22 +612,22 @@
       "evidence": "FIXTURE_NOT_EVIDENCE",
       "materializer": "PRESENT",
       "materializations": [
-        "OK blocks=4 messages=1 tools=32",
-        "OK blocks=4 messages=1 tools=32"
+        "OK blocks=4 messages=1 tools=33",
+        "OK blocks=4 messages=1 tools=33"
       ],
       "attempts": [
         {
           "session": "s1",
           "ordinal_in_session": 1,
           "status": "COMPLETED",
-          "prefix_fingerprint": "sha256:c6eff3141d6d8af9",
+          "prefix_fingerprint": "sha256:3646a6f8f997c051",
           "prefix_change": "FIRST_ATTEMPT",
-          "token_estimate_total": 2258,
-          "reference_estimate": 2240,
+          "token_estimate_total": 2292,
+          "reference_estimate": 2274,
           "reference_refs": [
             "context_manifest:r2",
             "core-policy:0.2.0",
-            "tool_catalog:chat:eb6602715b485aa3"
+            "tool_catalog:chat:6b9a541b14351608"
           ],
           "skills": 0,
           "compaction": false,
@@ -644,14 +644,14 @@
           "session": "s1",
           "ordinal_in_session": 2,
           "status": "COMPLETED",
-          "prefix_fingerprint": "sha256:c6eff3141d6d8af9",
+          "prefix_fingerprint": "sha256:3646a6f8f997c051",
           "prefix_change": "NONE",
-          "token_estimate_total": 2284,
-          "reference_estimate": 2240,
+          "token_estimate_total": 2318,
+          "reference_estimate": 2274,
           "reference_refs": [
             "context_manifest:r2",
             "core-policy:0.2.0",
-            "tool_catalog:chat:eb6602715b485aa3"
+            "tool_catalog:chat:6b9a541b14351608"
           ],
           "skills": 0,
           "compaction": false,
@@ -817,21 +817,21 @@
       "evidence": "FIXTURE_NOT_EVIDENCE",
       "materializer": "PRESENT",
       "materializations": [
-        "OK blocks=4 messages=1 tools=32"
+        "OK blocks=4 messages=1 tools=33"
       ],
       "attempts": [
         {
           "session": "s1",
           "ordinal_in_session": 1,
           "status": "COMPLETED",
-          "prefix_fingerprint": "sha256:c6eff3141d6d8af9",
+          "prefix_fingerprint": "sha256:3646a6f8f997c051",
           "prefix_change": "FIRST_ATTEMPT",
-          "token_estimate_total": 2264,
-          "reference_estimate": 2240,
+          "token_estimate_total": 2298,
+          "reference_estimate": 2274,
           "reference_refs": [
             "context_manifest:r2",
             "core-policy:0.2.0",
-            "tool_catalog:chat:eb6602715b485aa3"
+            "tool_catalog:chat:6b9a541b14351608"
           ],
           "skills": 0,
           "compaction": false,
@@ -990,22 +990,22 @@
       "evidence": "FIXTURE_NOT_EVIDENCE",
       "materializer": "PRESENT",
       "materializations": [
-        "OK blocks=4 messages=1 tools=32",
-        "OK blocks=4 messages=1 tools=32"
+        "OK blocks=4 messages=1 tools=33",
+        "OK blocks=4 messages=1 tools=33"
       ],
       "attempts": [
         {
           "session": "s1",
           "ordinal_in_session": 1,
           "status": "COMPLETED",
-          "prefix_fingerprint": "sha256:c6eff3141d6d8af9",
+          "prefix_fingerprint": "sha256:3646a6f8f997c051",
           "prefix_change": "FIRST_ATTEMPT",
-          "token_estimate_total": 2258,
-          "reference_estimate": 2240,
+          "token_estimate_total": 2292,
+          "reference_estimate": 2274,
           "reference_refs": [
             "context_manifest:r2",
             "core-policy:0.2.0",
-            "tool_catalog:chat:eb6602715b485aa3"
+            "tool_catalog:chat:6b9a541b14351608"
           ],
           "skills": 0,
           "compaction": false,
@@ -1022,14 +1022,14 @@
           "session": "s1",
           "ordinal_in_session": 2,
           "status": "COMPLETED",
-          "prefix_fingerprint": "sha256:a33888a9e8a495fa",
+          "prefix_fingerprint": "sha256:d5d4a8f3d00a35f0",
           "prefix_change": "REFERENCE_DATA",
-          "token_estimate_total": 2320,
-          "reference_estimate": 2257,
+          "token_estimate_total": 2354,
+          "reference_estimate": 2291,
           "reference_refs": [
             "context_manifest:r3",
             "core-policy:0.2.0",
-            "tool_catalog:chat:eb6602715b485aa3"
+            "tool_catalog:chat:6b9a541b14351608"
           ],
           "skills": 0,
           "compaction": false,
@@ -1185,21 +1185,21 @@
       "evidence": "FIXTURE_NOT_EVIDENCE",
       "materializer": "PRESENT",
       "materializations": [
-        "OK blocks=4 messages=1 tools=32"
+        "OK blocks=4 messages=1 tools=33"
       ],
       "attempts": [
         {
           "session": "s1",
           "ordinal_in_session": 1,
           "status": "COMPLETED",
-          "prefix_fingerprint": "sha256:c6eff3141d6d8af9",
+          "prefix_fingerprint": "sha256:3646a6f8f997c051",
           "prefix_change": "FIRST_ATTEMPT",
-          "token_estimate_total": 2258,
-          "reference_estimate": 2240,
+          "token_estimate_total": 2292,
+          "reference_estimate": 2274,
           "reference_refs": [
             "context_manifest:r2",
             "core-policy:0.2.0",
-            "tool_catalog:chat:eb6602715b485aa3"
+            "tool_catalog:chat:6b9a541b14351608"
           ],
           "skills": 0,
           "compaction": false,
@@ -1349,21 +1349,21 @@
       "evidence": "FIXTURE_NOT_EVIDENCE",
       "materializer": "PRESENT",
       "materializations": [
-        "OK blocks=4 messages=1 tools=32"
+        "OK blocks=4 messages=1 tools=33"
       ],
       "attempts": [
         {
           "session": "s1",
           "ordinal_in_session": 1,
           "status": "COMPLETED",
-          "prefix_fingerprint": "sha256:d197c25622f949e8",
+          "prefix_fingerprint": "sha256:ca11a233ba119414",
           "prefix_change": "FIRST_ATTEMPT",
-          "token_estimate_total": 2210,
-          "reference_estimate": 2192,
+          "token_estimate_total": 2244,
+          "reference_estimate": 2226,
           "reference_refs": [
             "context_manifest:r1",
             "core-policy:0.2.0",
-            "tool_catalog:chat:eb6602715b485aa3"
+            "tool_catalog:chat:6b9a541b14351608"
           ],
           "skills": 0,
           "compaction": false,
@@ -1529,23 +1529,23 @@
       "evidence": "FIXTURE_NOT_EVIDENCE",
       "materializer": "PRESENT",
       "materializations": [
-        "OK blocks=5 messages=1 tools=32",
-        "OK blocks=5 messages=1 tools=32"
+        "OK blocks=5 messages=1 tools=33",
+        "OK blocks=5 messages=1 tools=33"
       ],
       "attempts": [
         {
           "session": "s1",
           "ordinal_in_session": 1,
           "status": "COMPLETED",
-          "prefix_fingerprint": "sha256:c79369ac2ffe13e3",
+          "prefix_fingerprint": "sha256:43a792b6888fd885",
           "prefix_change": "FIRST_ATTEMPT",
-          "token_estimate_total": 8469,
-          "reference_estimate": 2375,
+          "token_estimate_total": 8503,
+          "reference_estimate": 2409,
           "reference_refs": [
             "compaction:chk_aaaaaaaaaaaaaaaaaakv",
             "context_manifest:r1",
             "core-policy:0.2.0",
-            "tool_catalog:chat:eb6602715b485aa3"
+            "tool_catalog:chat:6b9a541b14351608"
           ],
           "skills": 0,
           "compaction": true,
@@ -1562,15 +1562,15 @@
           "session": "s1",
           "ordinal_in_session": 2,
           "status": "COMPLETED",
-          "prefix_fingerprint": "sha256:c79369ac2ffe13e3",
+          "prefix_fingerprint": "sha256:43a792b6888fd885",
           "prefix_change": "NONE",
-          "token_estimate_total": 8004,
-          "reference_estimate": 2375,
+          "token_estimate_total": 8038,
+          "reference_estimate": 2409,
           "reference_refs": [
             "compaction:chk_aaaaaaaaaaaaaaaaaakv",
             "context_manifest:r1",
             "core-policy:0.2.0",
-            "tool_catalog:chat:eb6602715b485aa3"
+            "tool_catalog:chat:6b9a541b14351608"
           ],
           "skills": 0,
           "compaction": true,
@@ -1721,22 +1721,22 @@
       "evidence": "FIXTURE_NOT_EVIDENCE",
       "materializer": "PRESENT",
       "materializations": [
-        "OK blocks=4 messages=1 tools=32",
-        "OK blocks=4 messages=1 tools=32"
+        "OK blocks=4 messages=1 tools=33",
+        "OK blocks=4 messages=1 tools=33"
       ],
       "attempts": [
         {
           "session": "s1",
           "ordinal_in_session": 1,
           "status": "COMPLETED",
-          "prefix_fingerprint": "sha256:c6eff3141d6d8af9",
+          "prefix_fingerprint": "sha256:3646a6f8f997c051",
           "prefix_change": "FIRST_ATTEMPT",
-          "token_estimate_total": 2254,
-          "reference_estimate": 2240,
+          "token_estimate_total": 2288,
+          "reference_estimate": 2274,
           "reference_refs": [
             "context_manifest:r2",
             "core-policy:0.2.0",
-            "tool_catalog:chat:eb6602715b485aa3"
+            "tool_catalog:chat:6b9a541b14351608"
           ],
           "skills": 0,
           "compaction": false,
@@ -1753,14 +1753,14 @@
           "session": "s1",
           "ordinal_in_session": 2,
           "status": "COMPLETED",
-          "prefix_fingerprint": "sha256:a33888a9e8a495fa",
+          "prefix_fingerprint": "sha256:d5d4a8f3d00a35f0",
           "prefix_change": "REFERENCE_DATA",
-          "token_estimate_total": 2315,
-          "reference_estimate": 2257,
+          "token_estimate_total": 2349,
+          "reference_estimate": 2291,
           "reference_refs": [
             "context_manifest:r3",
             "core-policy:0.2.0",
-            "tool_catalog:chat:eb6602715b485aa3"
+            "tool_catalog:chat:6b9a541b14351608"
           ],
           "skills": 0,
           "compaction": false,
@@ -1911,22 +1911,22 @@
       "evidence": "FIXTURE_NOT_EVIDENCE",
       "materializer": "PRESENT",
       "materializations": [
-        "OK blocks=4 messages=1 tools=32",
-        "OK blocks=4 messages=1 tools=30"
+        "OK blocks=4 messages=1 tools=33",
+        "OK blocks=4 messages=1 tools=31"
       ],
       "attempts": [
         {
           "session": "s1",
           "ordinal_in_session": 1,
           "status": "COMPLETED",
-          "prefix_fingerprint": "sha256:d197c25622f949e8",
+          "prefix_fingerprint": "sha256:ca11a233ba119414",
           "prefix_change": "FIRST_ATTEMPT",
-          "token_estimate_total": 2204,
-          "reference_estimate": 2192,
+          "token_estimate_total": 2238,
+          "reference_estimate": 2226,
           "reference_refs": [
             "context_manifest:r1",
             "core-policy:0.2.0",
-            "tool_catalog:chat:eb6602715b485aa3"
+            "tool_catalog:chat:6b9a541b14351608"
           ],
           "skills": 0,
           "compaction": false,
@@ -1943,14 +1943,14 @@
           "session": "s1",
           "ordinal_in_session": 2,
           "status": "COMPLETED",
-          "prefix_fingerprint": "sha256:b080d883da8e6b1c",
+          "prefix_fingerprint": "sha256:a2e286bcbb53bcab",
           "prefix_change": "TOOL_SUBSET",
-          "token_estimate_total": 2178,
-          "reference_estimate": 2127,
+          "token_estimate_total": 2213,
+          "reference_estimate": 2162,
           "reference_refs": [
             "context_manifest:r1",
             "core-policy:0.2.0",
-            "tool_catalog:chat:2a34275605818d85"
+            "tool_catalog:chat:7f340a6f6e90c3db"
           ],
           "skills": 0,
           "compaction": false,
@@ -2101,22 +2101,22 @@
       "evidence": "FIXTURE_NOT_EVIDENCE",
       "materializer": "PRESENT",
       "materializations": [
-        "OK blocks=4 messages=1 tools=32",
-        "OK blocks=5 messages=1 tools=32"
+        "OK blocks=4 messages=1 tools=33",
+        "OK blocks=5 messages=1 tools=33"
       ],
       "attempts": [
         {
           "session": "s1",
           "ordinal_in_session": 1,
           "status": "COMPLETED",
-          "prefix_fingerprint": "sha256:d197c25622f949e8",
+          "prefix_fingerprint": "sha256:ca11a233ba119414",
           "prefix_change": "FIRST_ATTEMPT",
-          "token_estimate_total": 8278,
-          "reference_estimate": 2192,
+          "token_estimate_total": 8312,
+          "reference_estimate": 2226,
           "reference_refs": [
             "context_manifest:r1",
             "core-policy:0.2.0",
-            "tool_catalog:chat:eb6602715b485aa3"
+            "tool_catalog:chat:6b9a541b14351608"
           ],
           "skills": 0,
           "compaction": false,
@@ -2133,15 +2133,15 @@
           "session": "s1",
           "ordinal_in_session": 2,
           "status": "COMPLETED",
-          "prefix_fingerprint": "sha256:434383362a040a7f",
+          "prefix_fingerprint": "sha256:619db69969bb5477",
           "prefix_change": "COMPACTION",
-          "token_estimate_total": 7992,
-          "reference_estimate": 2375,
+          "token_estimate_total": 8026,
+          "reference_estimate": 2409,
           "reference_refs": [
             "compaction:chk_aaaaaaaaaaaaaaaaaaqi",
             "context_manifest:r1",
             "core-policy:0.2.0",
-            "tool_catalog:chat:eb6602715b485aa3"
+            "tool_catalog:chat:6b9a541b14351608"
           ],
           "skills": 0,
           "compaction": true,
@@ -2292,22 +2292,22 @@
       "evidence": "FIXTURE_NOT_EVIDENCE",
       "materializer": "PRESENT",
       "materializations": [
-        "OK blocks=4 messages=1 tools=32",
-        "OK blocks=4 messages=1 tools=32"
+        "OK blocks=4 messages=1 tools=33",
+        "OK blocks=4 messages=1 tools=33"
       ],
       "attempts": [
         {
           "session": "s1",
           "ordinal_in_session": 1,
           "status": "COMPLETED",
-          "prefix_fingerprint": "sha256:d197c25622f949e8",
+          "prefix_fingerprint": "sha256:ca11a233ba119414",
           "prefix_change": "FIRST_ATTEMPT",
-          "token_estimate_total": 2202,
-          "reference_estimate": 2192,
+          "token_estimate_total": 2236,
+          "reference_estimate": 2226,
           "reference_refs": [
             "context_manifest:r1",
             "core-policy:0.2.0",
-            "tool_catalog:chat:eb6602715b485aa3"
+            "tool_catalog:chat:6b9a541b14351608"
           ],
           "skills": 0,
           "compaction": false,
@@ -2324,14 +2324,14 @@
           "session": "s2",
           "ordinal_in_session": 1,
           "status": "COMPLETED",
-          "prefix_fingerprint": "sha256:d96c5b01869a27e2",
+          "prefix_fingerprint": "sha256:7947bd533d24dc7a",
           "prefix_change": "FIRST_ATTEMPT",
-          "token_estimate_total": 2202,
-          "reference_estimate": 2192,
+          "token_estimate_total": 2236,
+          "reference_estimate": 2226,
           "reference_refs": [
             "context_manifest:r1",
             "core-policy:0.2.0",
-            "tool_catalog:chat:eb6602715b485aa3"
+            "tool_catalog:chat:6b9a541b14351608"
           ],
           "skills": 0,
           "compaction": false,
@@ -2477,22 +2477,22 @@
       "evidence": "FIXTURE_NOT_EVIDENCE",
       "materializer": "PRESENT",
       "materializations": [
-        "OK blocks=4 messages=1 tools=32",
-        "OK blocks=4 messages=1 tools=32"
+        "OK blocks=4 messages=1 tools=33",
+        "OK blocks=4 messages=1 tools=33"
       ],
       "attempts": [
         {
           "session": "s1",
           "ordinal_in_session": 1,
           "status": "COMPLETED",
-          "prefix_fingerprint": "sha256:d197c25622f949e8",
+          "prefix_fingerprint": "sha256:ca11a233ba119414",
           "prefix_change": "FIRST_ATTEMPT",
-          "token_estimate_total": 2202,
-          "reference_estimate": 2192,
+          "token_estimate_total": 2236,
+          "reference_estimate": 2226,
           "reference_refs": [
             "context_manifest:r1",
             "core-policy:0.2.0",
-            "tool_catalog:chat:eb6602715b485aa3"
+            "tool_catalog:chat:6b9a541b14351608"
           ],
           "skills": 0,
           "compaction": false,
@@ -2509,14 +2509,14 @@
           "session": "s2",
           "ordinal_in_session": 1,
           "status": "COMPLETED",
-          "prefix_fingerprint": "sha256:83fd0cbe6461231a",
+          "prefix_fingerprint": "sha256:b6923e0d194f0365",
           "prefix_change": "FIRST_ATTEMPT",
-          "token_estimate_total": 2202,
-          "reference_estimate": 2192,
+          "token_estimate_total": 2236,
+          "reference_estimate": 2226,
           "reference_refs": [
             "context_manifest:r1",
             "core-policy:0.2.0",
-            "tool_catalog:chat:eb6602715b485aa3"
+            "tool_catalog:chat:6b9a541b14351608"
           ],
           "skills": 0,
           "compaction": false,
@@ -2657,21 +2657,21 @@
       "evidence": "FIXTURE_NOT_EVIDENCE",
       "materializer": "PRESENT",
       "materializations": [
-        "OK blocks=4 messages=1 tools=32"
+        "OK blocks=4 messages=1 tools=33"
       ],
       "attempts": [
         {
           "session": "s1",
           "ordinal_in_session": 1,
           "status": "COMPLETED",
-          "prefix_fingerprint": "sha256:d197c25622f949e8",
+          "prefix_fingerprint": "sha256:ca11a233ba119414",
           "prefix_change": "FIRST_ATTEMPT",
-          "token_estimate_total": 2200,
-          "reference_estimate": 2192,
+          "token_estimate_total": 2234,
+          "reference_estimate": 2226,
           "reference_refs": [
             "context_manifest:r1",
             "core-policy:0.2.0",
-            "tool_catalog:chat:eb6602715b485aa3"
+            "tool_catalog:chat:6b9a541b14351608"
           ],
           "skills": 0,
           "compaction": false,
@@ -2826,21 +2826,21 @@
       "evidence": "FIXTURE_NOT_EVIDENCE",
       "materializer": "PRESENT",
       "materializations": [
-        "OK blocks=4 messages=1 tools=32"
+        "OK blocks=4 messages=1 tools=33"
       ],
       "attempts": [
         {
           "session": "s1",
           "ordinal_in_session": 1,
           "status": "COMPLETED",
-          "prefix_fingerprint": "sha256:d197c25622f949e8",
+          "prefix_fingerprint": "sha256:ca11a233ba119414",
           "prefix_change": "FIRST_ATTEMPT",
-          "token_estimate_total": 2200,
-          "reference_estimate": 2192,
+          "token_estimate_total": 2234,
+          "reference_estimate": 2226,
           "reference_refs": [
             "context_manifest:r1",
             "core-policy:0.2.0",
-            "tool_catalog:chat:eb6602715b485aa3"
+            "tool_catalog:chat:6b9a541b14351608"
           ],
           "skills": 0,
           "compaction": false,
@@ -2995,21 +2995,21 @@
       "evidence": "FIXTURE_NOT_EVIDENCE",
       "materializer": "PRESENT",
       "materializations": [
-        "OK blocks=4 messages=1 tools=32"
+        "OK blocks=4 messages=1 tools=33"
       ],
       "attempts": [
         {
           "session": "s1",
           "ordinal_in_session": 1,
           "status": "COMPLETED",
-          "prefix_fingerprint": "sha256:d197c25622f949e8",
+          "prefix_fingerprint": "sha256:ca11a233ba119414",
           "prefix_change": "FIRST_ATTEMPT",
-          "token_estimate_total": 2200,
-          "reference_estimate": 2192,
+          "token_estimate_total": 2234,
+          "reference_estimate": 2226,
           "reference_refs": [
             "context_manifest:r1",
             "core-policy:0.2.0",
-            "tool_catalog:chat:eb6602715b485aa3"
+            "tool_catalog:chat:6b9a541b14351608"
           ],
           "skills": 0,
           "compaction": false,
@@ -3169,22 +3169,22 @@
       "evidence": "FIXTURE_NOT_EVIDENCE",
       "materializer": "PRESENT",
       "materializations": [
-        "OK blocks=4 messages=1 tools=32",
-        "OK blocks=4 messages=1 tools=32"
+        "OK blocks=4 messages=1 tools=33",
+        "OK blocks=4 messages=1 tools=33"
       ],
       "attempts": [
         {
           "session": "s1",
           "ordinal_in_session": 1,
           "status": "COMPLETED",
-          "prefix_fingerprint": "sha256:d197c25622f949e8",
+          "prefix_fingerprint": "sha256:ca11a233ba119414",
           "prefix_change": "FIRST_ATTEMPT",
-          "token_estimate_total": 2200,
-          "reference_estimate": 2192,
+          "token_estimate_total": 2234,
+          "reference_estimate": 2226,
           "reference_refs": [
             "context_manifest:r1",
             "core-policy:0.2.0",
-            "tool_catalog:chat:eb6602715b485aa3"
+            "tool_catalog:chat:6b9a541b14351608"
           ],
           "skills": 0,
           "compaction": false,
@@ -3201,14 +3201,14 @@
           "session": "s1",
           "ordinal_in_session": 2,
           "status": "COMPLETED",
-          "prefix_fingerprint": "sha256:d197c25622f949e8",
+          "prefix_fingerprint": "sha256:ca11a233ba119414",
           "prefix_change": "NONE",
-          "token_estimate_total": 2220,
-          "reference_estimate": 2192,
+          "token_estimate_total": 2254,
+          "reference_estimate": 2226,
           "reference_refs": [
             "context_manifest:r1",
             "core-policy:0.2.0",
-            "tool_catalog:chat:eb6602715b485aa3"
+            "tool_catalog:chat:6b9a541b14351608"
           ],
           "skills": 0,
           "compaction": false,
@@ -3359,22 +3359,22 @@
       "evidence": "FIXTURE_NOT_EVIDENCE",
       "materializer": "PRESENT",
       "materializations": [
-        "OK blocks=4 messages=1 tools=32",
-        "OK blocks=4 messages=1 tools=32"
+        "OK blocks=4 messages=1 tools=33",
+        "OK blocks=4 messages=1 tools=33"
       ],
       "attempts": [
         {
           "session": "s1",
           "ordinal_in_session": 1,
           "status": "COMPLETED",
-          "prefix_fingerprint": "sha256:d197c25622f949e8",
+          "prefix_fingerprint": "sha256:ca11a233ba119414",
           "prefix_change": "FIRST_ATTEMPT",
-          "token_estimate_total": 2205,
-          "reference_estimate": 2192,
+          "token_estimate_total": 2239,
+          "reference_estimate": 2226,
           "reference_refs": [
             "context_manifest:r1",
             "core-policy:0.2.0",
-            "tool_catalog:chat:eb6602715b485aa3"
+            "tool_catalog:chat:6b9a541b14351608"
           ],
           "skills": 0,
           "compaction": false,
@@ -3391,14 +3391,14 @@
           "session": "s2",
           "ordinal_in_session": 1,
           "status": "COMPLETED",
-          "prefix_fingerprint": "sha256:d197c25622f949e8",
+          "prefix_fingerprint": "sha256:ca11a233ba119414",
           "prefix_change": "FIRST_ATTEMPT",
-          "token_estimate_total": 2205,
-          "reference_estimate": 2192,
+          "token_estimate_total": 2239,
+          "reference_estimate": 2226,
           "reference_refs": [
             "context_manifest:r1",
             "core-policy:0.2.0",
-            "tool_catalog:chat:eb6602715b485aa3"
+            "tool_catalog:chat:6b9a541b14351608"
           ],
           "skills": 0,
           "compaction": false,
@@ -3597,7 +3597,7 @@
         "cache_read": null,
         "output": null
       },
-      "estimated_context_tokens": 90765,
+      "estimated_context_tokens": 91786,
       "cost": {
         "state": "UNKNOWN",
         "amount": null,
@@ -3654,7 +3654,7 @@
         "cache_read": null,
         "output": null
       },
-      "estimated_context_tokens": 90765,
+      "estimated_context_tokens": 91786,
       "cost": {
         "state": "UNKNOWN",
         "amount": null,
@@ -3694,7 +3694,7 @@
         "cache_read": 16400,
         "output": 806
       },
-      "estimated_context_tokens": 8962,
+      "estimated_context_tokens": 9098,
       "cost": {
         "state": "UNKNOWN",
         "amount": null,

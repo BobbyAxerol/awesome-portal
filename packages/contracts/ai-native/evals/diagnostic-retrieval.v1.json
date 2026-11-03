@@ -115,6 +115,24 @@
       ],
       "expected_absences": ["operation:researchRunSetupOptionsGetV1"],
       "must_not_conclude": "a walk-forward as the default next test, or a window the platform did not suggest"
+    },
+    {
+      "id": "DR-06",
+      "intent": "PRIOR_ATTEMPTS",
+      "question": "Have we tried this direction already?",
+      "task_kind": "ANALYSIS",
+      "expected_sources": {
+        "research.list_runs": ["researchRunLibraryListV1"],
+        "research.read_lineage": ["researchAttemptLineageGetV1"],
+        "research.read_run_spec": ["researchRunRequestedSpecGetV1"]
+      },
+      "expected_fields": [
+        "run_library_progress.run-library.RunLibraryResponse.items[*].status",
+        "compare_lineage.attempt-lineage.AttemptLineageResponse.attempts",
+        "data_requested_spec.progress.RunRequestedSpec.requested_spec"
+      ],
+      "expected_absences": [],
+      "must_not_conclude": "that a direction was refuted because it was deprioritised or not run for budget, or that it is new because only the best runs were read"
     }
   ]
 }

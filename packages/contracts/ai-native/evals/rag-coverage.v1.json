@@ -1,9 +1,9 @@
 {
   "schema_version": "ai_native.rag_coverage.v1",
   "manifest": {
-    "fields": 12378,
+    "fields": 12554,
     "groups": 12,
-    "field_set_digest": "sha256:caed3d691dafc27dd166f3e4f6737f0380f56b3e27d529a5d295426f0bca2001"
+    "field_set_digest": "sha256:ef39aa9d423bd6f247452f7cb8ff79f31b82b770aad2635004b760120c409203"
   },
   "runtime": "NOT_RUN · catalog and code measurements; no read receipt of a real session",
   "groups": [
@@ -96,7 +96,8 @@
         "DR-01",
         "DR-02",
         "DR-03",
-        "DR-05"
+        "DR-05",
+        "DR-06"
       ]
     },
     {
@@ -129,7 +130,8 @@
       "diagnostics": [
         "DR-01",
         "DR-03",
-        "DR-05"
+        "DR-05",
+        "DR-06"
       ]
     },
     {
@@ -362,13 +364,15 @@
       "diagnostics": [
         "DR-01",
         "DR-02",
-        "DR-05"
+        "DR-05",
+        "DR-06"
       ]
     },
     {
       "group": "reports_artifacts_metadata",
       "label": "reports / artifacts",
       "tools": [
+        "research.read_report",
         "research.read_release_candidate"
       ],
       "not_published": [],
@@ -457,6 +461,24 @@
     "research.read_run_progress": [
       "researchProgressConsoleGetV1",
       "researchRunLibrarySparklineV1"
+    ]
+  },
+  "tool_view_paths": {
+    "research.read_alpha": [
+      [
+        "$.registry_entries",
+        "$.entries"
+      ],
+      [
+        "$.registry",
+        "$"
+      ]
+    ],
+    "research.read_run_spec": [
+      [
+        "$.identity",
+        "$"
+      ]
     ]
   },
   "operation_states": {
@@ -587,29 +609,25 @@
     "researchPreflightCreateV1": {
       "state": "COMMAND_NOT_A_READ",
       "basis": "S2 never list"
-    },
-    "researchReportDetailGetV1": {
-      "state": "PROTECTED_PRODUCER",
-      "basis": "BR-21: ResearchReportService.read may repair a missing WFO report (a write); research.read_report answers REPORT_READ_HAS_SIDE_EFFECT until a side-effect-free readStored exists"
     }
   },
   "measurements": {
     "catalog": {
-      "fields": 12378,
-      "classified": 12378,
+      "fields": 12554,
+      "classified": 12554,
       "placeholders": 8
     },
     "retrieval": {
       "per_group": {
         "alpha_source_version": {
-          "READ_IN_PROCESS": 4,
-          "NOT_UNDERSTOOD": 1,
+          "READ_IN_PROCESS": 43,
+          "NOT_UNDERSTOOD": 8,
           "NOT_PUBLISHED": 1,
           "PROTECTED_PRODUCER": 2,
-          "COMMAND_NOT_A_READ": 4,
+          "COMMAND_NOT_A_READ": 66,
           "DEPRECATED": 0,
           "UNCLASSIFIED": 0,
-          "reachable_share": "5/12"
+          "reachable_share": "51/120"
         },
         "runtime_capabilities": {
           "READ_IN_PROCESS": 35,
@@ -622,14 +640,14 @@
           "reachable_share": "53/1032"
         },
         "data_requested_spec": {
-          "READ_IN_PROCESS": 11,
-          "NOT_UNDERSTOOD": 0,
+          "READ_IN_PROCESS": 52,
+          "NOT_UNDERSTOOD": 27,
           "NOT_PUBLISHED": 0,
           "PROTECTED_PRODUCER": 289,
           "COMMAND_NOT_A_READ": 0,
           "DEPRECATED": 0,
           "UNCLASSIFIED": 0,
-          "reachable_share": "11/300"
+          "reachable_share": "79/368"
         },
         "run_library_progress": {
           "READ_IN_PROCESS": 200,
@@ -712,14 +730,14 @@
           "reachable_share": "1159/1159"
         },
         "reports_artifacts_metadata": {
-          "READ_IN_PROCESS": 199,
-          "NOT_UNDERSTOOD": 34,
+          "READ_IN_PROCESS": 1294,
+          "NOT_UNDERSTOOD": 289,
           "NOT_PUBLISHED": 0,
-          "PROTECTED_PRODUCER": 1611,
+          "PROTECTED_PRODUCER": 261,
           "COMMAND_NOT_A_READ": 7,
           "DEPRECATED": 0,
           "UNCLASSIFIED": 0,
-          "reachable_share": "233/1851"
+          "reachable_share": "1583/1851"
         }
       },
       "unclassified": []

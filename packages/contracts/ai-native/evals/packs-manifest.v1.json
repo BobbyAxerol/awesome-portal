@@ -343,6 +343,33 @@
         "estimate": true
       },
       "applies_to": {
+        "task_kinds": [],
+        "route": null,
+        "condition": "NOT_AUTO_SELECTED"
+      },
+      "required_tools": [
+        "readouts.read",
+        "profiles.read",
+        "research.read_evidence",
+        "reviews.submit",
+        "research.diagnose"
+      ],
+      "eval_refs": [
+        "test/ai-native-s12-p2b-packs.spec.ts › retired readout_reviewer 1.1.0 resolves"
+      ]
+    },
+    {
+      "ref": "skill:readout_reviewer:1.2.0",
+      "kind": "SKILL",
+      "version": "1.2.0",
+      "owner": "T",
+      "digest": "sha256:4cd9f5239280a6dce424d212b8894e4dc6b8707db6a1aac64554c64953ac210b",
+      "token_estimate": {
+        "tokens": 356,
+        "method": "CHARS_DIV_4",
+        "estimate": true
+      },
+      "applies_to": {
         "task_kinds": [
           "REVIEW"
         ],
@@ -546,6 +573,33 @@
         "estimate": true
       },
       "applies_to": {
+        "task_kinds": [],
+        "route": "IMPORTED_SIGNAL_NOTIONAL_V1",
+        "condition": "NOT_AUTO_SELECTED"
+      },
+      "required_tools": [
+        "draft.read",
+        "draft.propose_change",
+        "authoring.read_validation",
+        "preview.request"
+      ],
+      "eval_refs": [
+        "test/ai-native-s12-p2b-packs.spec.ts › QE-T065 runtime pack per profile",
+        "test/ai-native-s12-p2b-packs.spec.ts › QE-T066 route isolation"
+      ]
+    },
+    {
+      "ref": "runtime:imported_signal_notional_v1:1.2.0",
+      "kind": "RUNTIME",
+      "version": "1.2.0",
+      "owner": "T",
+      "digest": "sha256:fcd546362cb43627b9630ba60ad0dd8e66fa7fa62a4df797dfb464026f370d44",
+      "token_estimate": {
+        "tokens": 757,
+        "method": "CHARS_DIV_4",
+        "estimate": true
+      },
+      "applies_to": {
         "task_kinds": [
           "AUTHORING"
         ],
@@ -559,8 +613,7 @@
         "preview.request"
       ],
       "eval_refs": [
-        "test/ai-native-s12-p2b-packs.spec.ts › QE-T065 runtime pack per profile",
-        "test/ai-native-s12-p2b-packs.spec.ts › QE-T066 route isolation"
+        "test/ai-native-a3c-runtime-units.spec.ts › the imported pack states the measured unit"
       ]
     }
   ]
