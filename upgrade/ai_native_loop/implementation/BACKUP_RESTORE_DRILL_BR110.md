@@ -113,3 +113,7 @@ The header counts (69 / 25 / 116, static at migration 170) are older than the li
 ## Closing-3 run (S12-A3, 2026-11-04)
 
 On `1f39275e` fresh volumes (migration 1723680000204): row / facts / content diff 0 over 76 tables, 31 654 rows; ops_check PASS ×3; leak scan none. Receipt under `receipts/1f39275e0912/` (the closing runner `/tmp/cellrun_a3w3.sh` on the host, DX-477).
+
+## Closing-4 run (S12-A3, 2026-11-04; the run CLOSING_MANIFEST.json pins)
+
+On `74e99572` fresh volumes (migration 1723680000204): row / facts / content diff 0 over 76 tables, 32 258 rows; facts tables 76 · functions 30 · triggers 126 on both sides (`receipts/br110-74e9957297d0/summary.txt`, sha256-16 `7d97fdcc6bceaec1`); ops_check PASS ×3 (`ops-check/74e9957297d0.txt` `2d1ccbf6cc0651f5`, `.db-pause.txt` `b1186997f43df886`, `.db-stop.txt` `8a3a8deb70de080b`: readyz 503 naming postgres within 2.3 s, ready after the fault); leak scan none (`leak-scan/74e9957297d0.txt` `a5b65494befa9dc2`). The closing runner `/tmp/cellrun_a3w4.sh` on the host (DX-479).

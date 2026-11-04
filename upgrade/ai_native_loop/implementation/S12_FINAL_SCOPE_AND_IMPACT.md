@@ -1,10 +1,10 @@
 # S12 final scope and impact (A3 §3.3, §17)
 
 ```text
-status:     OPEN · started 2026-11-03 on 9d618e51 (= primus-origin head, verified by ls-remote on the server checkout)
+status:     CLOSED 2026-11-04 · range 7818d563..abb978ab plus the DX-480 docs commit · started 2026-11-03 on 9d618e51 (= primus-origin head then, verified by ls-remote on the server checkout); the closing-4 cell ran 74e99572
 authority:  A3 (Bobby, 2026-11-03, sha256-16 d2392551b8c49c93) · DX-443 (owner split) · DX-444 (AP-01…04) · DX-446 (guard rows)
 base:       7818d5631e0da37563bca5715fd46d40b66ef1de (approved base) · range reviewed: 7818d563..HEAD
-guard:      scope/scope_check.py on 7818d563..9d618e51: 1 481 rows, 14 FAIL, all explained in DX-446
+guard:      scope/scope_check.py --patch on 7818d563..abb978ab: 1 724 rows, 15 FAIL (the 14 of DX-446 and migration 1723680000198, each named in §1); on 7818d563..9d618e51 at the start: 1 481 rows, 14 FAIL
 counts:     every count here and in the summaries comes from tools/closing_manifest.py (DX-445)
 ```
 

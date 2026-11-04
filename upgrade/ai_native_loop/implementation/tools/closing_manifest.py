@@ -10,7 +10,8 @@ Inputs (read, next to this tools/ dir):
                         cell_config_digest, flags_digest, actor_capability_manifest_ref, run_set_id,
                         canonical_run_refs, scope_approval_refs, actual_draft_pr_url, merged_to_dev_or_main,
                         and `not_applicable` {field: reason} for a field that genuinely has no value;
-  --receipts DIR        the receipt directory of the run set (`<test_id>.json`, each with `status` and `attempts`).
+  --receipts DIR        the receipt directory of the run set (`<test_id>.json`, each with `status` and
+                        `failed_attempt_refs`; failed and skipped earlier attempts are counted apart, A3 §16.5).
 Execution status and disposition are separate columns (A3 §16.5): the matrix's blocker_category becomes the
 disposition, and the execution status is derived from it, never from a decision:
   PASS row                     → PASS            disposition —
@@ -36,8 +37,8 @@ HERE = pathlib.Path(__file__).resolve().parent.parent
 VOCAB = ("PASS", "PARTIAL", "BLOCKED", "FAIL", "NOT_RUN", "NOT_APPLICABLE")
 PINS = ("approved_base_sha", "product_code_sha", "test_code_sha", "docs_sha", "dirty_tree", "runtime_binding_ref",
         "images", "dataset_snapshot_refs", "db_migration_head", "cell_config_digest", "flags_digest",
-        "actor_capability_manifest_ref", "run_set_id", "canonical_run_refs", "scope_approval_refs",
-        "actual_draft_pr_url", "merged_to_dev_or_main")
+        "actor_capability_manifest_ref", "run_set_id", "receipt_manifest_ref", "canonical_run_refs",
+        "scope_approval_refs", "actual_draft_pr_url", "merged_to_dev_or_main")
 BLOCKED = {"EXTERNAL_BLOCKED", "PROTECTED_HOOK_NOT_MOUNTED"}
 
 
@@ -99,15 +100,24 @@ def receipts(path, errors):
         return None
     files = sorted(pathlib.Path(path).glob("*.json"))
     st = collections.Counter()
-    attempts = first_pass = 0
+    attempts = first_pass = failed = skipped = with_failed = 0
     for f in files:
         rec = json.loads(f.read_text())
         st[rec.get("status")] += 1
-        tries = rec.get("attempts") or []
-        attempts += max(len(tries), 1)
-        first_pass += 1 if (tries[0].get("status") if tries else rec.get("status")) == "PASS" else 0
+        # `failed_attempt_refs` keeps every earlier attempt directory of the receipt's spec file (A3 §16.5: failed
+        # first attempts are kept, never replaced by the last green run); a "(skipped: …)" entry is a run that did
+        # not reach the assertions and is counted apart from a "(failed: …)" one.
+        refs = rec.get("failed_attempt_refs") or []
+        n_failed = sum(1 for r in refs if "(failed:" in r)
+        n_skipped = len(refs) - n_failed
+        failed += n_failed
+        skipped += n_skipped
+        with_failed += 1 if n_failed else 0
+        attempts += 1 + n_failed
+        first_pass += 1 if rec.get("status") == "PASS" and not n_failed else 0
     return {"receipts": len(files), "by_status": dict(sorted(st.items(), key=lambda kv: str(kv[0]))),
-            "attempts": attempts, "first_attempt_pass": first_pass,
+            "attempts": attempts, "first_attempt_pass": first_pass, "failed_attempts": failed,
+            "receipts_with_failed_attempts": with_failed, "skipped_attempt_dirs": skipped,
             "digest": hashlib.sha256(b"".join(f.read_bytes() for f in files)).hexdigest()[:16]}
 
 

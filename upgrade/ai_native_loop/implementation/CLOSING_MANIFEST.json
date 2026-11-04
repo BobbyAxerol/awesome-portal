@@ -24,6 +24,7 @@
   "flags_digest": "sha256-16:59e3e5ff42d283b5 (cell-identity.json features, sorted JSON)",
   "actor_capability_manifest_ref": "~/.config/ai-native-cell/identities.json sha256-16:e6e0674999054b41 (cell-admin ADMIN, cell-researcher USER member, cell-outsider non-member, cell-revoked); workspaces.json sha256-16:647c91cc023fd084",
   "run_set_id": "closing-4 74e9957297d0 cellrun_a3w4",
+  "receipt_manifest_ref": "~/.config/ai-native-cell/receipts/74e9957297d0/ on the host (291 <test_id>.json, mode 600, never in Git); per-file sha256-16 in REAL_BROWSER_E2E_REPORT.md §Receipts, the set digest in `receipts.digest` below; host receipts outside the set (ops-check, br110, leak-scan, runbook-check, sandbox-probe) by digest in HANDOFF §0.1",
   "canonical_run_refs": [
     "rrun_0b93ee3c5c570a9dc5fc8e8164ec7474",
     "rrun_0bb82202d01bde0fee2c62ee29226d9c",
@@ -142,8 +143,11 @@
       "BLOCKED": 1,
       "PASS": 290
     },
-    "attempts": 291,
-    "first_attempt_pass": 290,
+    "attempts": 313,
+    "first_attempt_pass": 280,
+    "failed_attempts": 22,
+    "receipts_with_failed_attempts": 10,
+    "skipped_attempt_dirs": 13,
     "digest": "a1b6d88218caf0a6"
   },
   "status": "DOMAIN_READY_PROVIDER_PENDING"

@@ -26,11 +26,11 @@ This section supersedes §0-A2 and §1 for the current state; §0-A2 (now §0.A2
                    restricted loader (U-R6); preview with the contract pins (QF-GW-26); 02 preview / stale / range
    sources:        stored report read (U-R2), registered source text (U-R3), full history paged (C3 pages); RAG field manifest 0.6.0 (12 567 rows)
    reconcile:      past-TTL lookup by command identity (U-R1), refusal receipts (F41), one Reconcile state on 04 (DX-471), no duplicate run
-   occupancy:      one compute occupancy shared by manual and AI (U-R4, QE-T082); permit resource eligibility and authority
+   occupancy:      one compute occupancy authority for manual and AI (U-R4: `compute-occupancy.ts`, migration 201, W2A unit + DB specs; QE-T082); on the real lane QE-P15-load measures the aggregate only — a browser receipt of the shared slot is backlog (§0.3); permit resource eligibility and authority
    full verif.:    beyond p17 (A3-F): protocol / schedule / cutoff on 04/05, the experiment record, Inner frequency, return path to 05
    session:        authority binding, effective budget, logout ends the agent's readers (QE-A3E), causal cutoff, ACL negatives
    entry:          Run Library / Hub / Compare / Lineage → AI Native (B1–B4, U-R7, P29-R6: registry revision 8, Operations highlight, reverse links)
-   worker:         F12: receipt retry and the terminal flush wait out a Control API restart (QE-A3W2B-restart-run); F10b refusal facts typed end to end
+   worker:         F12: receipt retry and the terminal flush wait out a Control API restart (QE-A3W2B-F12-restart-run); F10b refusal facts typed end to end
    readiness:      C2 bounded readyz (2 s, dependency 503 kept)
    latest state:   F76 event re-reads never cancel (readAfterRead), gap recovery per session (DX-474); burst spec ≥ 202 versions with a request classifier;
                    stability_burst.sh 3 → 3 of 3 PASS at workload 202 (0 cancels, 0 invalid 304, 0 timeouts; the first set passed 2 of 3 and exposed the classifier's strong/weak ETag gap behind nginx gzip, DX-477) (on the closing-3 cell; the classifier fix is test code)
@@ -48,14 +48,14 @@ This section supersedes §0-A2 and §1 for the current state; §0-A2 (now §0.A2
    receipts:       ~/.config/ai-native-cell/receipts/74e9957297d0/ (mode 600, never in Git); 291 (one per test id, the failed attempts under each receipt's failed_attempt_refs) receipts, sha256-16 per row in REAL_BROWSER_E2E_REPORT.md §Receipts
 4) Core rows (A3 §16.3: regenerated from the matrix, not frozen)
    matrix:         232 / 236 PASS, 0 PARTIAL, 0 BLOCKED, 3 decided (never counted as PASS), 1 (QF-06-10 provider capsule export, NATIVE_PROVIDER_EXCLUDED) NOT_RUN (FEATURE_ACTION_TEST_MATRIX.json, one status per row, disposition apart)
-   core open:      none — 209 of 209 core rows PASS on closing-4 receipts (target 0 outside the provider). QF-05-12 stays BLOCKED, not N/A: the native-execution Hub branch exists only for native
-                   imported profiles, which the cell keeps off (owner action: qualify and enable one; DX-465)
+   core open:      none — 209 of 209 core rows PASS on closing-4 receipts (target 0 outside the provider). QF-05-12 is PASS on its closing-4 receipts (the typed absence rows and the modelled current-source lane: QE-P29C-modelled-absent / -retained, QE-P19D-read-readout) with one recorded
+                   limitation: the Hub's own `core.native_execution` value branch needs a native imported profile the cell keeps off (owner action §0.3; DX-465's BLOCKED grade is superseded by these receipts, DX-480)
    QE-T register:  106 PASS · 1 BLOCKED (QE-T101, the DX-298 review of the 14 guard rows, Bobby) · 1 NOT_RUN (QE-T105, the Draft PR, Vuong) of 108 (QE_T_REGISTER.md); QE-T101 stays BLOCKED on the DX-298 guard review (Bobby), QE-T105 is the PR row (opened by Vuong after this commit)
    DX-400 rows:    the five decided rows were reopened and implemented or proved equivalent (A3-I, DX-455); DECISION_RECORDED is not PASS anywhere
 5) Activation / access
    every screen 00–06 opened in a real browser with every core flag on, as cell-admin (ADMIN), cell-researcher (USER member) and cell-outsider (non-member),
    each in its own session (QE-P13-effective-flags, QE-T003); provider OFF fails every turn typed and locks no manual action the actor already had
-   (QE-P13-provider-off, A3 §13); flag off → 404 without a restart, a run in flight continues (QE-J01 OFF); walk 00–06 at 1280 × 800, 1440 × 900, 1680 × 1050: PASS — 21 screens at the three viewports and 7 with the provider OFF: each renders its root inside main, never scrolls sideways, carries no NOT_BUILT control; with the provider OFF (mode NATIVE, no profile) no control is disabled for the provider reason (receipts QE-A3-walk-viewports, QE-A3-walk-provider-off; DX-477)
+   (QE-A3-walk-provider-off and QE-J01-manual-delta-ai-native-OFF on 74e99572; QE-P13-provider-off is the A2 record; A3 §13); flag off → 404 without a restart, a run in flight continues (QE-J01 OFF); walk 00–06 at 1280 × 800, 1440 × 900, 1680 × 1050: PASS — 21 screens at the three viewports and 7 with the provider OFF: each renders its root inside main, never scrolls sideways, carries no NOT_BUILT control; with the provider OFF (mode NATIVE, no profile) no control is disabled for the provider reason (receipts QE-A3-walk-viewports, QE-A3-walk-provider-off; DX-477)
 6) Safety / recovery
    ACL and session: other workspace cannot read (QE-T004), logout ends the readers (QE-A3E), revoke blocks SSE / late reply / tool / dispatch (QE-J09);
    causal cutoff refused through data, notes, attachments, summary, the brief and attachments injection (QE-P16, W2E); idempotency: same key / different
@@ -81,11 +81,11 @@ This section supersedes §0-A2 and §1 for the current state; §0-A2 (now §0.A2
 | What | Where |
 |---|---|
 | One closing manifest (pins, matrix / QE-T / receipt totals, core open ids, matrix digest) | `CLOSING_MANIFEST.json` (`tools/closing_manifest.py --refs … --receipts … --check`) |
-| Real-lane receipts of closing 3 (one row per receipt, sha256-16), images, A2 Pass line per journey, findings, fault matrix, walk-through | `REAL_BROWSER_E2E_REPORT.md` |
+| Real-lane receipts of closing 4 (one row per receipt, sha256-16), images, A2 Pass line per journey, findings, fault matrix, walk-through | `REAL_BROWSER_E2E_REPORT.md` |
 | QE-T001…T108 status with evidence | `QE_T_REGISTER.md` |
 | HiFi action → status → receipt, one execution status per row, disposition apart | `FEATURE_ACTION_TEST_MATRIX.json` + `_NOTES.md` |
 | What A3 changed, per file / hunk, with authority, behaviour change, regression and rollback; what was not changed and why | `S12_FINAL_SCOPE_AND_IMPACT.md` |
-| Decisions DX-443…479 (owner split, AP-01…04, guard rows, packets, closings, rulings, defects) | `ANX-00_DECISIONS.md` |
+| Decisions DX-443…480 (owner split, AP-01…04, guard rows, packets, closings, rulings, defects, the audit closure) | `ANX-00_DECISIONS.md` |
 | Packet as-builts A3-A…I, W2A…W2E, W3A…W3C, W3E | `phase-reports/s12-asbuilt/S12_A3_*_ASBUILT.md` |
 | A3 phase report (waves, lanes, three closings, triage, burst, walk) | `phase-reports/S12_A3.md` |
 | Upstream requests with the superseded owner column (implementation moved to thanhvuong, A3 §3.2) | `UPSTREAM_REQUESTS_A2_5_2.md` (`SEND_TO_CODEX_BOBBY_S12.md` named by A3 §18.1 does not exist on the branch; the reassignment record is here and in DX-443) |
@@ -95,6 +95,8 @@ This section supersedes §0-A2 and §1 for the current state; §0-A2 (now §0.A2
 | Real-lane specs | `apps/portal/frontend/e2e/ai-native/real/*.real-spec.ts` (config `playwright.real.config.ts`; `burst.ts` classifier; `cell.ts` receipts) |
 | BR-110 drill | `BACKUP_RESTORE_DRILL_BR110.md` + the closing-4 receipt (row / facts / content diff 0 over 76 tables, 32 258 rows); closing 3: diff 0 over 76 tables / 31 654 rows |
 | Lanes on the final tree (74e99572) | contracts 1 148 · control-api + test DB 3 763 passed / 20 skipped / 1 todo · portal FE 5 839 passed (2 files = base: axe-core absent) · FE tsc 8 = base · e2e strict tsc 3 = base (files unchanged since 9d618e51) · Portal py: the Mac fails the same 72 runtime-bound tests on the base and on this head |
+| Host receipts outside the JSON set, closing 4: ops_check ×3 (`ops-check/74e9957297d0.txt` `2d1ccbf6cc0651f5`, `.db-pause.txt` `b1186997f43df886`, `.db-stop.txt` `8a3a8deb70de080b`), BR-110 (`br110-74e9957297d0/summary.txt` `7d97fdcc6bceaec1`), leak scan (`leak-scan/74e9957297d0.txt` `a5b65494befa9dc2`), runbook check (`2c79c3a009dbcb45`), sandbox probe (`e5d1d52e38668a94`) | `~/.config/ai-native-cell/receipts/…` on the host (mode 600); the digests are here, in `QE_T_REGISTER.md` and in `BACKUP_RESTORE_DRILL_BR110.md` |
+| Independent read-only audit of this closeout against the A3 text (2026-11-04): 11 findings, each answered | DX-480; `phase-reports/S12_A3.md` §9 |
 | Scope guard, manifest, approved hunks | `scope/SCOPE_MANIFEST.yaml`, `scope/approved_hunks.json`, `scope/scope_check.py` |
 
 ### 0.2 Reproduce
@@ -124,7 +126,10 @@ The three flag-slot specs (`qe-w3b-egress-consent`, `qe-w3b-provider-select`, `q
 | The Access layer (`AUTH_MODE=dev` on the cell) | platform · gateway | a run behind Cloudflare Access when the gateway → BFF wiring allows it |
 | Modes 4 / 5 and the imported search (J07 partial): the cell keeps the WFO / FULL05 profiles PROFILE_NOT_OPENED | Bobby · cell flags | open the profiles on the cell and run A3F-full-verification-return again |
 | A second worker replica's fencing token (J10 partial) | platform · resource | a second ai-native-worker replica on the cell; the token is unit-tested |
-| F77 (no HTML heading element on 00–06, hi-fi §26.4); F69 (`workspaceRoutes.test.tsx` flake, did not recur in this round) | thanhvuong · UX / test backlog | headings per screen; keep watching the lane | | |
+| U-R4 shared occupancy on the real lane | thanhvuong · test backlog | a browser receipt that fills the shared slot from manual and AI and reads the refusal on both sides; the code and the W2A unit + DB specs are in, QE-P15-load measures the aggregate only |
+| Visual baselines (`visual.spec.ts`, the AP-02 regression owed) | Bobby · accept or regenerate | the expected diffs are listed in `phase-reports/s12-asbuilt/S12_A3_G_ASBUILT.md` §2 6b; not regenerated blind (A3 §12.3) |
+| Edits beyond AP-01…04 made on Vuong's chat approval: `scripts/research-loop-v11/p09-foundation.spec.ts`, `scripts/research-p23/w1-w2-read-receipt.mjs` (Journey pin 5 → 6), the n29 pack under `services/portal-execution-edge-rs/contracts/n29-product-acceptance-v1/` (registry revision 7 → 8 and two digests) | Bobby · approval confirmation | the manifest entries and hunks name the delegation (`approval_ref BOBBY-2026-11-03-A3`, "Vuong approved in chat"); confirm, or ask for a revert before the merge |
+| F77 (no HTML heading element on 00–06, hi-fi §26.4); F69 (`workspaceRoutes.test.tsx` flake, did not recur in this round) | thanhvuong · UX / test backlog | headings per screen; keep watching the lane |
 
 ## 0.A2 S12 · A2 real E2E qualification summary (A2 §18.2), 2026-10-29 — superseded by §0 (A3)
 
