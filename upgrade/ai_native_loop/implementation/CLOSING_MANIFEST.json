@@ -3,8 +3,8 @@
   "branch": "feat/ai-native/anx-00-01-thanhvuong",
   "approved_base_sha": "7818d5631e0da37563bca5715fd46d40b66ef1de",
   "product_code_sha": "3c1564c86ed145fe775013cb8d90136b8c0aef8e",
-  "test_code_sha": "f64c14a8617486a5a77bc743c496447637d5683e",
-  "docs_sha": "74e9957297d046c0155941d04f4549472cc806e0",
+  "test_code_sha": "df1ee61020758eab424bfc74f6b329620dd4d32a",
+  "docs_sha": "64a53939f7dfba58e32bb89508fecec9b868adaa",
   "dirty_tree": false,
   "runtime_binding_ref": "quantbt-engine==1.1.1; quantbt-native==0.4.2; primus-historical-market-data==0.1.0rc3 (constraints/portal.txt; cell-identity.json engine_release)",
   "images": {

@@ -473,6 +473,8 @@ Base of this round: `9d618e51b89f481a2bc00f354e5a663d067912ed` (P31 + comments).
 | S12-A3-31 | `3c1564c86ed145fe775013cb8d90136b8c0aef8e` | `fix(ai-native): S12-A3 closing 3 — 03 offers Test parity while the chart shows the head's target; parity previews readable by id` |
 | S12-A3-32 | `f64c14a8617486a5a77bc743c496447637d5683e` | `test(ai-native): S12-A3 closing 3 — nine real-spec fixes, the 00–06 walk spec, weak entity-tag comparison in the burst classifier` |
 | S12-A3-33 | `74e9957297d046c0155941d04f4549472cc806e0` | `docs(ai-native-loop): S12-A3 — DX-477 (third closing, walk, burst), DX-478 (triage), cell flag slots, test-adapter keys, COMMIT_PLAN §S12-A3` |
-| S12-A3-34 | this commit (closing-4 docs) | `docs(ai-native-loop): S12-A3 closing 4 — registers, report, closing manifest, hand-off §0, phase report (DX-479)` |
+| S12-A3-34 | `df1ee61020758eab424bfc74f6b329620dd4d32a` | `test(ai-native): S12-A3 closing 4 — two real-spec fixes (nav-lane pin write, unknown-lookup Q-08 branch)` |
+| S12-A3-35 | `64a53939f7dfba58e32bb89508fecec9b868adaa` | `docs(ai-native-loop): S12-A3 closing 4 — registers, report, closing manifest, hand-off §0, phase report (DX-479)` |
+| S12-A3-36 | this commit (follow-up) | `docs(ai-native-loop): S12-A3 — COMMIT_PLAN rows 34–36, closing manifest pins the closing-4 spec commit` |
 
-Code head of the closing-4 cell: `74e9957297d046c0155941d04f4549472cc806e0` (A3-33; product code A3-31, test code A3-32). The closing-4 docs commit (A3-34) carries the registers, the report, the closing manifest and HANDOFF §0; `CLOSING_MANIFEST.json` pins `docs_sha` to A3-33, the last docs commit before it.
+Code head of the closing-4 cell: `74e9957297d046c0155941d04f4549472cc806e0` (A3-33; product code A3-31, test code A3-32). The two spec fixes the closing-4 reruns used are A3-34 (`df1ee610`, after the run set); the closing-4 docs commit (A3-35) carries the registers, the report, the closing manifest and HANDOFF §0; `CLOSING_MANIFEST.json` pins `test_code_sha` to A3-34 and `docs_sha` to A3-35 (this follow-up only renames the rows).

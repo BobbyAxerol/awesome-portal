@@ -9,10 +9,10 @@ This section supersedes §0-A2 and §1 for the current state; §0-A2 (now §0.A2
 ```text
 1) Branch, refs, images, data
    remote / ref:   primus-origin/feat/ai-native/anx-00-01-thanhvuong (base 7818d5631e0da37563bca5715fd46d40b66ef1de, BR-00)
-   A3 round:       9d618e51 (A2 P31) → 74e9957297d046c0155941d04f4549472cc806e0, 33 commits (COMMIT_PLAN.md §S12-A3, full SHAs) + the closing-4 docs commit
+   A3 round:       9d618e51 (A2 P31) → 74e9957297d046c0155941d04f4549472cc806e0, 33 commits + df1ee610 / 64a53939 (closing-4 specs and docs) + this follow-up (COMMIT_PLAN.md §S12-A3, full SHAs)
    product code:   3c1564c8 (last code commit: 03 parity offer, previews/:id read; contracts 2645d96f/5550550f, control-api 9e65265e/edee51f5/f7865b62/3c1564c8,
                    portal-api c4b545b7/1bd60388/4a0853bc/1a25ad5b, portal 79abbaec/5186d375/f7b851a9/4fe15f87/35b882fc/3c1564c8)
-   test code:      f64c14a8 (real specs, the walk spec, the burst classifier; unit, DB)
+   test code:      f64c14a8 (real specs, the walk spec, the burst classifier; unit, DB) + df1ee610 (two spec fixes after the run set, used by the reruns)
    docs head:      the commit that carries this section (COMMIT_PLAN.md §S12-A3 last row)
    cell:           ai-native-cell on primus-research, rootless Docker, port 18490, PORTAL_ENV=local, AUTH_MODE=dev; closing 4 = `reset_p15.sh 74e99572`
                    (teardown → export 74e99572 → build → up → activate → seed → index; fresh volumes), analysis / preview in the separate ai-native-worker,
