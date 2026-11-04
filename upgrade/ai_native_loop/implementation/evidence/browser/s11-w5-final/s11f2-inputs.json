@@ -1,0 +1,330 @@
+{
+  "label": "PASS · fixture",
+  "lane": "AI Native e2e · fixture · system Chrome · page.route stubs",
+  "rows": [
+    {
+      "key": "s11f2-inputs@1280",
+      "journey": "s11f2-inputs",
+      "title": "S11-F2 · 03 Inputs by provenance (template contract) → 02 Update chart blocked by the missing range pin → value chosen elsewhere → one POST previews with the declared pins",
+      "width": 1280,
+      "height": 800,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "I1 03 Inputs: the head's contract read, one row per declared parameter with its provenance",
+          "ms": 202,
+          "ok": true
+        },
+        {
+          "step": "I2 02 Write: Update chart disabled with the missing pin named; nothing is posted",
+          "ms": 655,
+          "ok": true
+        },
+        {
+          "step": "I3 the value is chosen elsewhere → reload → Update chart → one POST previews with every declared pin (never {})",
+          "ms": 162,
+          "ok": true
+        }
+      ],
+      "step_count": 3,
+      "settled": [
+        {
+          "state": "03 inputs by provenance",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "02 pins required",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "02 preview requested",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 75,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 3,
+        "REGISTRY fixtures/registry.public.json": 3,
+        "REGISTRY fixtures/summary.healthy.json": 3,
+        "SHELL access self": 3,
+        "FE_FIXTURE r3Sources(…)": 1,
+        "ENGINE activity": 3,
+        "ENGINE snapshot + FE_FIXTURE r3Snapshot / s5Snapshot": 3,
+        "ENGINE session list": 3,
+        "FE_FIXTURE pathAFixture(applied).draft": 3,
+        "FE_FIXTURE previewList (no current preview · the posted one running)": 4,
+        "FE_FIXTURE previews list": 1,
+        "FE_FIXTURE marketBinding()": 3,
+        "FE_FIXTURE pathAFixture(applied).revisions": 6,
+        "SAMPLE drafts/validation-latest.fail re-keyed (EXPIRED derived)": 1,
+        "SAMPLE drafts/draft-revision-contract.template re-keyed (partial)": 2,
+        "FE_FIXTURE barsPage()": 3,
+        "BUILT AiNativeErrorSchema · context v1 off on this lane": 2,
+        "KNOWN 404 catalog-v2 (F6-21)": 2,
+        "BUILT empty analysis list (AiNativeAnalysisListV1ResponseSchema)": 4,
+        "ENGINE exposures": 4,
+        "SAMPLE drafts/draft-cold-entry re-keyed": 2,
+        "CONTRACT research-preflight.dataset-catalog": 2,
+        "FE_FIXTURE pathAFixture(applied).proposal": 2,
+        "ENGINE event stream": 2,
+        "SAMPLE drafts/draft-revision-contract.template re-keyed (full)": 2,
+        "FE_FIXTURE previewDoc(3) QUEUED with the request's pins and window": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/previews 202"
+      ],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/evaluation-scope · BUILT AiNativeErrorSchema · context v1 off on this lane",
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)",
+        "404 GET /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/evaluation-scope · BUILT AiNativeErrorSchema · context v1 off on this lane",
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)"
+      ]
+    },
+    {
+      "key": "s11f2-inputs@1440",
+      "journey": "s11f2-inputs",
+      "title": "S11-F2 · 03 Inputs by provenance (template contract) → 02 Update chart blocked by the missing range pin → value chosen elsewhere → one POST previews with the declared pins",
+      "width": 1440,
+      "height": 900,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "I1 03 Inputs: the head's contract read, one row per declared parameter with its provenance",
+          "ms": 199,
+          "ok": true
+        },
+        {
+          "step": "I2 02 Write: Update chart disabled with the missing pin named; nothing is posted",
+          "ms": 653,
+          "ok": true
+        },
+        {
+          "step": "I3 the value is chosen elsewhere → reload → Update chart → one POST previews with every declared pin (never {})",
+          "ms": 164,
+          "ok": true
+        }
+      ],
+      "step_count": 3,
+      "settled": [
+        {
+          "state": "03 inputs by provenance",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "02 pins required",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "02 preview requested",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 75,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 3,
+        "REGISTRY fixtures/registry.public.json": 3,
+        "REGISTRY fixtures/summary.healthy.json": 3,
+        "SHELL access self": 3,
+        "FE_FIXTURE r3Sources(…)": 1,
+        "ENGINE activity": 3,
+        "ENGINE snapshot + FE_FIXTURE r3Snapshot / s5Snapshot": 3,
+        "ENGINE session list": 3,
+        "FE_FIXTURE pathAFixture(applied).draft": 3,
+        "FE_FIXTURE previewList (no current preview · the posted one running)": 4,
+        "FE_FIXTURE previews list": 1,
+        "FE_FIXTURE marketBinding()": 3,
+        "FE_FIXTURE pathAFixture(applied).revisions": 6,
+        "SAMPLE drafts/validation-latest.fail re-keyed (EXPIRED derived)": 1,
+        "SAMPLE drafts/draft-revision-contract.template re-keyed (partial)": 2,
+        "FE_FIXTURE barsPage()": 3,
+        "BUILT AiNativeErrorSchema · context v1 off on this lane": 2,
+        "KNOWN 404 catalog-v2 (F6-21)": 2,
+        "BUILT empty analysis list (AiNativeAnalysisListV1ResponseSchema)": 4,
+        "ENGINE exposures": 4,
+        "SAMPLE drafts/draft-cold-entry re-keyed": 2,
+        "CONTRACT research-preflight.dataset-catalog": 2,
+        "FE_FIXTURE pathAFixture(applied).proposal": 2,
+        "ENGINE event stream": 2,
+        "SAMPLE drafts/draft-revision-contract.template re-keyed (full)": 2,
+        "FE_FIXTURE previewDoc(3) QUEUED with the request's pins and window": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/previews 202"
+      ],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/evaluation-scope · BUILT AiNativeErrorSchema · context v1 off on this lane",
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)",
+        "404 GET /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/evaluation-scope · BUILT AiNativeErrorSchema · context v1 off on this lane",
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)"
+      ]
+    },
+    {
+      "key": "s11f2-inputs@1680",
+      "journey": "s11f2-inputs",
+      "title": "S11-F2 · 03 Inputs by provenance (template contract) → 02 Update chart blocked by the missing range pin → value chosen elsewhere → one POST previews with the declared pins",
+      "width": 1680,
+      "height": 1050,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "I1 03 Inputs: the head's contract read, one row per declared parameter with its provenance",
+          "ms": 199,
+          "ok": true
+        },
+        {
+          "step": "I2 02 Write: Update chart disabled with the missing pin named; nothing is posted",
+          "ms": 663,
+          "ok": true
+        },
+        {
+          "step": "I3 the value is chosen elsewhere → reload → Update chart → one POST previews with every declared pin (never {})",
+          "ms": 165,
+          "ok": true
+        }
+      ],
+      "step_count": 3,
+      "settled": [
+        {
+          "state": "03 inputs by provenance",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "02 pins required",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "02 preview requested",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 75,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 3,
+        "REGISTRY fixtures/registry.public.json": 3,
+        "REGISTRY fixtures/summary.healthy.json": 3,
+        "SHELL access self": 3,
+        "FE_FIXTURE r3Sources(…)": 1,
+        "ENGINE activity": 3,
+        "ENGINE snapshot + FE_FIXTURE r3Snapshot / s5Snapshot": 3,
+        "ENGINE session list": 3,
+        "FE_FIXTURE pathAFixture(applied).draft": 3,
+        "FE_FIXTURE previewList (no current preview · the posted one running)": 4,
+        "FE_FIXTURE previews list": 1,
+        "FE_FIXTURE marketBinding()": 3,
+        "FE_FIXTURE pathAFixture(applied).revisions": 6,
+        "SAMPLE drafts/validation-latest.fail re-keyed (EXPIRED derived)": 1,
+        "SAMPLE drafts/draft-revision-contract.template re-keyed (partial)": 2,
+        "FE_FIXTURE barsPage()": 3,
+        "BUILT AiNativeErrorSchema · context v1 off on this lane": 2,
+        "KNOWN 404 catalog-v2 (F6-21)": 2,
+        "BUILT empty analysis list (AiNativeAnalysisListV1ResponseSchema)": 4,
+        "ENGINE exposures": 4,
+        "SAMPLE drafts/draft-cold-entry re-keyed": 2,
+        "CONTRACT research-preflight.dataset-catalog": 2,
+        "FE_FIXTURE pathAFixture(applied).proposal": 2,
+        "ENGINE event stream": 2,
+        "SAMPLE drafts/draft-revision-contract.template re-keyed (full)": 2,
+        "FE_FIXTURE previewDoc(3) QUEUED with the request's pins and window": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/previews 202"
+      ],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/evaluation-scope · BUILT AiNativeErrorSchema · context v1 off on this lane",
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)",
+        "404 GET /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/evaluation-scope · BUILT AiNativeErrorSchema · context v1 off on this lane",
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)"
+      ]
+    }
+  ]
+}

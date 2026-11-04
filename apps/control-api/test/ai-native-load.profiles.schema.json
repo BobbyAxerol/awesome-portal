@@ -1,0 +1,279 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ai_native.load_profiles.v1",
+  "title": "AI Native S9-L1 load profiles (declared before any run)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "status", "declared_at", "source", "note", "labels", "lanes", "sampling", "actors", "n", "scripted_latency.v1", "profiles", "probes", "invariants", "research_budget"],
+  "properties": {
+    "schema_version": { "const": "ai_native.load_profiles.v1" },
+    "status": { "const": "DECLARED_BEFORE_ANY_RUN" },
+    "declared_at": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+    "source": { "type": "string", "minLength": 1 },
+    "note": { "type": "string", "minLength": 1 },
+    "labels": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
+    "lanes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["IN_PROCESS_FIXTURE_MEMORY", "IN_PROCESS_FIXTURE_TEST_DB"],
+      "properties": {
+        "IN_PROCESS_FIXTURE_MEMORY": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["store", "spec", "machines"],
+          "properties": {
+            "store": { "const": "memory" },
+            "spec": { "type": "string" },
+            "machines": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "IN_PROCESS_FIXTURE_TEST_DB": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["store", "spec", "requires", "opt_in", "envelope"],
+          "properties": {
+            "store": { "const": "test-db" },
+            "spec": { "type": "string" },
+            "requires": { "type": "array", "items": { "type": "string" } },
+            "opt_in": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["env", "value", "reason"],
+              "properties": { "env": { "type": "string" }, "value": { "type": "string" }, "reason": { "type": "string" } }
+            },
+            "envelope": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["max_sessions", "max_python_workers", "max_minutes", "database", "listener"],
+              "properties": {
+                "max_sessions": { "type": "integer", "minimum": 1, "maximum": 20 },
+                "max_python_workers": { "type": "integer", "minimum": 1, "maximum": 2 },
+                "max_minutes": { "type": "integer", "minimum": 1, "maximum": 15 },
+                "database": { "type": "string" },
+                "listener": { "const": "none" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "sampling": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["period_ms", "memory", "workers", "runner_inflight", "database"],
+      "properties": {
+        "period_ms": { "type": "integer", "minimum": 50, "maximum": 1000 },
+        "memory": { "type": "string" },
+        "workers": { "type": "string" },
+        "runner_inflight": { "type": "string" },
+        "database": { "type": "string" }
+      }
+    },
+    "actors": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["count", "role", "workspaces", "assignment", "identity"],
+      "properties": {
+        "count": { "type": "integer", "minimum": 2, "maximum": 20 },
+        "role": { "enum": ["ADMIN", "USER"] },
+        "workspaces": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["workspace_id", "actors"],
+            "properties": { "workspace_id": { "type": "string", "pattern": "^ws_[a-z0-9_]{1,40}$" }, "actors": { "type": "integer", "minimum": 1 } }
+          }
+        },
+        "assignment": { "type": "string" },
+        "identity": { "type": "string" }
+      }
+    },
+    "n": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["default", "full", "full_switch"],
+      "properties": {
+        "default": { "$ref": "#/$defs/nList" },
+        "full": { "$ref": "#/$defs/nList" },
+        "full_switch": { "const": "AI_NATIVE_LOAD_FULL=1" }
+      }
+    },
+    "scripted_latency.v1": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ttft_ms", "chunk_ms", "chunks", "label", "bridge"],
+      "properties": {
+        "ttft_ms": { "const": 800 },
+        "chunk_ms": { "const": 50 },
+        "chunks": { "const": 40 },
+        "label": { "const": "SCRIPTED_LATENCY" },
+        "bridge": { "type": "string" }
+      }
+    },
+    "profiles": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["IDLE", "STREAM", "ANALYSIS", "PROBE", "MIX"],
+      "properties": {
+        "IDLE": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["description", "poll_ms", "window_ms", "full_window_n", "requests_per_poll", "flags"],
+          "properties": {
+            "description": { "type": "string" },
+            "poll_ms": { "const": 2000 },
+            "window_ms": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["default", "full"],
+              "properties": { "default": { "type": "integer", "minimum": 2000, "maximum": 10000 }, "full": { "const": 120000 } }
+            },
+            "full_window_n": { "$ref": "#/$defs/nList" },
+            "requests_per_poll": { "type": "array", "items": { "type": "string" } },
+            "flags": { "$ref": "#/$defs/flags" }
+          }
+        },
+        "STREAM": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["description", "latency_profile", "viewers_per_session", "reconnect_after_events", "duplicate_send", "default_n", "full_n", "default_n_reason", "timeout_ms_per_session", "flags"],
+          "properties": {
+            "description": { "type": "string" },
+            "latency_profile": { "const": "scripted_latency.v1" },
+            "viewers_per_session": { "const": 1 },
+            "reconnect_after_events": { "type": "integer", "minimum": 1, "maximum": 40 },
+            "duplicate_send": { "type": "boolean" },
+            "default_n": { "$ref": "#/$defs/nList" },
+            "full_n": { "$ref": "#/$defs/nList" },
+            "default_n_reason": { "type": "string" },
+            "timeout_ms_per_session": { "type": "integer", "minimum": 3000 },
+            "flags": { "$ref": "#/$defs/flags" }
+          }
+        },
+        "ANALYSIS": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["description", "caps", "kind", "market", "timeout_ms", "flags"],
+          "properties": {
+            "description": { "type": "string" },
+            "caps": { "type": "array", "items": { "type": "integer", "minimum": 1, "maximum": 2 }, "minItems": 1, "uniqueItems": true },
+            "kind": { "const": "EPISODES" },
+            "market": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["source_kind", "symbol", "timeframe", "start_inclusive_utc_ms", "end_exclusive_utc_ms"],
+              "properties": {
+                "source_kind": { "const": "FIXTURE" },
+                "symbol": { "type": "string" },
+                "timeframe": { "type": "string" },
+                "start_inclusive_utc_ms": { "type": "integer" },
+                "end_exclusive_utc_ms": { "type": "integer" }
+              }
+            },
+            "timeout_ms": { "type": "integer", "minimum": 1000 },
+            "flags": { "$ref": "#/$defs/flags" }
+          }
+        },
+        "PROBE": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["description", "approvals_per_session", "duplicate_click", "authority", "flags"],
+          "properties": {
+            "description": { "type": "string" },
+            "approvals_per_session": { "type": "integer", "minimum": 1, "maximum": 3 },
+            "duplicate_click": { "type": "boolean" },
+            "authority": { "type": "string" },
+            "flags": { "$ref": "#/$defs/flags" }
+          }
+        },
+        "MIX": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["description", "weights", "assignment", "analysis_cap", "default_n", "full_n"],
+          "properties": {
+            "description": { "type": "string" },
+            "weights": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["IDLE", "STREAM", "ANALYSIS", "PROBE"],
+              "properties": { "IDLE": { "const": 60 }, "STREAM": { "const": 25 }, "ANALYSIS": { "const": 10 }, "PROBE": { "const": 5 } }
+            },
+            "assignment": { "type": "string" },
+            "analysis_cap": { "type": "integer", "minimum": 1, "maximum": 2 },
+            "default_n": { "$ref": "#/$defs/nList" },
+            "full_n": { "$ref": "#/$defs/nList" }
+          }
+        }
+      }
+    },
+    "probes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["capacity", "isolation"],
+      "properties": {
+        "capacity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["viewers_before", "request", "expected"],
+          "properties": {
+            "viewers_before": { "const": 20 },
+            "request": { "type": "string" },
+            "expected": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["status", "code"],
+              "properties": { "status": { "const": 503 }, "code": { "const": "AI_NATIVE_EVENTS_CAPACITY" } }
+            }
+          }
+        },
+        "isolation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["request", "expected"],
+          "properties": {
+            "request": { "type": "string" },
+            "expected": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["status", "list_foreign_ids"],
+              "properties": { "status": { "const": 404 }, "list_foreign_ids": { "const": 0 } }
+            }
+          }
+        }
+      }
+    },
+    "invariants": {
+      "type": "array",
+      "minItems": 9,
+      "maxItems": 9,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "text", "ref"],
+        "properties": { "id": { "type": "string", "pattern": "^INV-0[1-9]$" }, "text": { "type": "string" }, "ref": { "type": "string" } }
+      }
+    },
+    "research_budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ram_gb_min", "ram_gb_max", "source", "use"],
+      "properties": {
+        "ram_gb_min": { "const": 5 },
+        "ram_gb_max": { "const": 8 },
+        "source": { "const": "G:1320" },
+        "use": { "type": "string" }
+      }
+    }
+  },
+  "$defs": {
+    "nList": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": [1, 10, 15, 20] } },
+    "flags": {
+      "type": "object",
+      "propertyNames": { "pattern": "^FEATURE_AI_NATIVE[A-Z_]*$" },
+      "additionalProperties": { "enum": ["true", "false"] }
+    }
+  }
+}

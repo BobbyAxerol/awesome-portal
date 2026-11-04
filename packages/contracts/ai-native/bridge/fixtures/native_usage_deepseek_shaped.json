@@ -1,0 +1,46 @@
+{
+  "schema_version": "ai_native.agent_bridge.native_usage_sample.v1",
+  "status": "PROPOSED · BASELINE_RECEIVED 7818d563 (2026-10-22)",
+  "provider_family": "deepseek_shaped",
+  "source_locator": "V11 §14.9",
+  "note": "Shape only: hit maps to cache read and miss to ordinary input. A separate write category is not confirmed by contract, so cache write and total stay null rather than 0 (V11 §14.9). Hit is best-effort and never inferred from resent history.",
+  "native_usage": {
+    "prompt_cache_hit_tokens": 5100,
+    "prompt_cache_miss_tokens": 3500
+  },
+  "expected_receipt": {
+    "schema_version": "ai_native.agent_bridge.usage_receipt.v1",
+    "receipt_id": "rcpt_native_deepseek_shaped_s0_r1",
+    "turn_id": "turn_native_deepseek_shaped",
+    "attempt_id": "attempt_01",
+    "provider_request_ref": "preq_native_deepseek_shaped_s0",
+    "model_profile_ref": "profile_test_adapter_a",
+    "usage_revision": 1,
+    "marker": "FINAL",
+    "mapping_version": "usage_mapping_test_v1",
+    "usage_schema_ref": "deepseek_shaped.usage.placeholder",
+    "availability": "PARTIAL",
+    "cache_outcome": "UNKNOWN",
+    "quantities": {
+      "ordinary_input_tokens": 3500,
+      "cache_read_input_tokens": 5100,
+      "cache_write_input_tokens": null,
+      "cache_write_buckets": [],
+      "input_total_tokens": null,
+      "output_tokens": null,
+      "reasoning_tokens_in_output": null
+    },
+    "category_basis": {
+      "ordinary_input": "REPORTED",
+      "cache_read": "REPORTED",
+      "cache_write": "UNKNOWN",
+      "output": "UNKNOWN"
+    },
+    "cost": {
+      "state": "UNKNOWN",
+      "pricing_ref": null
+    },
+    "raw_usage_ref": "raw_usage_redacted_native_deepseek_shaped_s0_r1",
+    "recorded_at": "2026-10-19T09:01:47Z"
+  }
+}

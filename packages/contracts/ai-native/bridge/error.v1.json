@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ai-native.example/bridge/v1/error.v1.json",
+  "title": "ai_native.agent_bridge.error.v1",
+  "description": "status PROPOSED · BASELINE_RECEIVED 7818d563 (2026-10-22). Typed bridge failure, used as turn.failed payload.error and as the body of a failed port call (V11 §9.6, §9.7). Owner P. Quota never triggers an automatic paid or cross-account fallback.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "code", "retryable", "consumer_action", "side_effect_state", "auto_fallback", "message_safe"],
+  "properties": {
+    "schema_version": {"const": "ai_native.agent_bridge.error.v1"},
+    "code": {"enum": ["PROVIDER_UNAVAILABLE", "QUOTA_EXCEEDED", "TIMEOUT", "MALFORMED_TOOL_CALL", "CANCELLED", "CONTEXT_TOO_LARGE", "CAPABILITY_UNSUPPORTED", "AUTH_REVOKED"]},
+    "retryable": {"type": "boolean"},
+    "consumer_action": {
+      "description": "What the AI Native workflow may do next. RECONCILE_RECEIPTS_FIRST = read operation receipts before any new model request (V11 §9.6).",
+      "enum": ["RETRY_SAME_ATTEMPT", "RECONCILE_RECEIPTS_FIRST", "NEW_ATTEMPT", "WAIT_USER", "SHRINK_CONTEXT", "RECONNECT_CONNECTION", "NONE"]
+    },
+    "side_effect_state": {
+      "description": "NONE_DISPATCHED = no tool was dispatched in this step. TOOL_RESULTS_COMMITTED = tool results were accepted before the failure. UNKNOWN = consumer must reconcile.",
+      "enum": ["NONE_DISPATCHED", "TOOL_RESULTS_COMMITTED", "UNKNOWN"]
+    },
+    "auto_fallback": {"const": false},
+    "retry_after_seconds": {"type": ["integer", "null"], "minimum": 0},
+    "tool_call_id": {"type": ["string", "null"], "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:\\-]{0,199}$"},
+    "provider_request_ref": {"type": ["string", "null"], "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:\\-]{0,199}$"},
+    "raw_error_ref": {"type": ["string", "null"], "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:\\-]{0,199}$", "description": "Redacted raw provider error kept by the bridge."},
+    "message_safe": {"type": "string", "minLength": 1, "maxLength": 500},
+    "occurred_at": {"type": "string", "format": "date-time"}
+  }
+}

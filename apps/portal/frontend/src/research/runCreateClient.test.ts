@@ -23,13 +23,19 @@ const refused = (status: number, code: string | null, requestId: string | null =
 
 describe("FG-08 — run create refusal copy is client-owned", () => {
   it("gives every contract code a fixed sentence that is not the server message", () => {
-    expect(RUN_CREATE_PROBLEM_CODES).toHaveLength(13);
+    expect(RUN_CREATE_PROBLEM_CODES).toHaveLength(14); // A3 U-R1 (BR-67): + RESEARCH_RUN_INTENT_CONFLICT
     for (const code of RUN_CREATE_PROBLEM_CODES) {
       const refusal = refused(400, code);
       expect(refusal.copy, code).toMatch(/\S/);
       expect(refusal.copy, code).not.toContain(SENTINEL);
       expect(refusal.copy, code).not.toBe(RUN_CREATE_REFUSAL_GENERIC_COPY);
     }
+  });
+
+  it("A3 U-R1 (BR-67): an intent bound to another request is terminal, never retried, and points at the Run Library", () => {
+    const refusal = refused(409, "RESEARCH_RUN_INTENT_CONFLICT");
+    expect(refusal).toMatchObject({ code: "RESEARCH_RUN_INTENT_CONFLICT", state: "terminal", mayRetry: false });
+    expect(refusal.copy).toContain("Run Library");
   });
 
   it("keeps the server message on the object for diagnostics without using it as copy", () => {

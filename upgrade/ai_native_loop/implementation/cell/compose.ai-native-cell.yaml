@@ -1,0 +1,137 @@
+# AI Native dev cell overlay (S12 P5, DX-319). Applied by cell.sh only, last,
+# on top of compose.yaml + deploy/compose.research-progress.yaml +
+# deploy/research-preview/compose.research-preview.yaml. It runs under the
+# contributor's rootless Docker with its own compose project, network, volumes
+# and one loopback port (cell.sh refuses the reserved ports). It changes no
+# tracked deploy file. Values come from the owner-only env file cell.sh writes.
+# S12-P13 (QE-T103): every cell container keeps at most 3 × 10 MB of json-file
+# log (the daemon default keeps logs without bound).
+x-cell-logging: &cell-logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+services:
+  control-api:
+    logging: *cell-logging
+    build:
+      context: .
+      dockerfile: upgrade/ai_native_loop/implementation/cell/control-api-python.Containerfile
+      args:
+        CONTROL_API_IMAGE: ${PORTAL_IMAGE_PREFIX:-local/ai-native-cell}-control-api:${PORTAL_IMAGE_TAG:-cell}
+    image: ${PORTAL_IMAGE_PREFIX:-local/ai-native-cell}-control-api-python:${PORTAL_IMAGE_TAG:-cell}
+    mem_limit: 1536m
+    pids_limit: 512
+    tmpfs: !override
+      - /tmp:rw,nosuid,nodev,size=256m
+    volumes:
+      - ai-native-artifacts:/var/lib/ai-native
+    environment:
+      FEATURE_AI_NATIVE: ${FEATURE_AI_NATIVE:-false}
+      FEATURE_AI_NATIVE_ANALYSIS: ${FEATURE_AI_NATIVE_ANALYSIS:-false}
+      FEATURE_AI_NATIVE_ANALYSIS_LOCAL_RUNNER: ${FEATURE_AI_NATIVE_ANALYSIS_LOCAL_RUNNER:-false}
+      FEATURE_AI_NATIVE_DRAFTS: ${FEATURE_AI_NATIVE_DRAFTS:-false}
+      FEATURE_AI_NATIVE_PREVIEW: ${FEATURE_AI_NATIVE_PREVIEW:-false}
+      FEATURE_AI_NATIVE_AUTHORING: ${FEATURE_AI_NATIVE_AUTHORING:-false}
+      FEATURE_AI_NATIVE_EXPERIMENTS: ${FEATURE_AI_NATIVE_EXPERIMENTS:-false}
+      FEATURE_AI_NATIVE_DISPATCH: ${FEATURE_AI_NATIVE_DISPATCH:-false}
+      FEATURE_AI_NATIVE_BATCH: ${FEATURE_AI_NATIVE_BATCH:-false}
+      FEATURE_AI_NATIVE_READOUT: ${FEATURE_AI_NATIVE_READOUT:-false}
+      FEATURE_AI_NATIVE_REVIEWS: ${FEATURE_AI_NATIVE_REVIEWS:-false}
+      FEATURE_AI_NATIVE_CONTEXT_V1: ${FEATURE_AI_NATIVE_CONTEXT_V1:-false}
+      FEATURE_AI_NATIVE_CAPSULES: ${FEATURE_AI_NATIVE_CAPSULES:-false}
+      FEATURE_AI_NATIVE_PROVIDER: ${FEATURE_AI_NATIVE_PROVIDER:-false}
+      FEATURE_AI_NATIVE_USAGE_V2: ${FEATURE_AI_NATIVE_USAGE_V2:-false}
+      FEATURE_AI_NATIVE_BRANCHES: ${FEATURE_AI_NATIVE_BRANCHES:-false}
+      FEATURE_AI_NATIVE_CAPSULE_IMPORT: ${FEATURE_AI_NATIVE_CAPSULE_IMPORT:-false}
+      FEATURE_AI_NATIVE_FIXTURE_BRIDGE: ${FEATURE_AI_NATIVE_FIXTURE_BRIDGE:-false}
+      # A real cell never serves fixture runs or fixture evidence (A2 §2.2,
+      # §6.4). The provider adapter slot is either empty (NATIVE with no
+      # registration → typed PROVIDER_ADAPTER_NOT_REGISTERED) or the S12 P3
+      # scripted test adapter (DX-325); boot refuses TEST_ADAPTER next to a
+      # non-empty egress policy, and its results are never counted as an AI
+      # lane PASS (DX-322).
+      FEATURE_AI_NATIVE_FIXTURE_RUNS: "false"
+      FEATURE_AI_NATIVE_FIXTURE_EVIDENCE: "false"
+      FEATURE_AI_NATIVE_PROVIDER_ADAPTER: ${FEATURE_AI_NATIVE_PROVIDER_ADAPTER:-false}
+      AI_NATIVE_PROVIDER_ADAPTER_MODE: ${AI_NATIVE_PROVIDER_ADAPTER_MODE:-NATIVE}
+      # S12-P10 (DX-340): test-adapter hook only (boot-refused outside TEST_ADAPTER): the first review of
+      # a pinned ALPHA with this id prefix plays the scripted model failure, so QE-J05 drives Retry review.
+      AI_NATIVE_TEST_ADAPTER_REVIEW_FAIL_FIRST_ALPHA_PREFIX: ${AI_NATIVE_TEST_ADAPTER_REVIEW_FAIL_FIRST_ALPHA_PREFIX:-}
+      AI_NATIVE_TEST_ADAPTER_EXCHANGE_LOOP_MODE: ${AI_NATIVE_TEST_ADAPTER_EXCHANGE_LOOP_MODE:-}
+      # A3-W3B: test-adapter hooks only (boot-refused outside TEST_ADAPTER), each in its own flag slot of the closing: a second scripted
+      # TEST_ADAPTER profile (QF-SH-32) and a TEST_ADAPTER-only egress policy with one class CONSENT_REQUIRED (QF-SH-33/34).
+      AI_NATIVE_TEST_ADAPTER_SECOND_PROFILE: ${AI_NATIVE_TEST_ADAPTER_SECOND_PROFILE:-}
+      AI_NATIVE_TEST_ADAPTER_EGRESS_POLICY: ${AI_NATIVE_TEST_ADAPTER_EGRESS_POLICY:-}
+      FEATURE_AI_NATIVE_RUN_CANCEL: ${FEATURE_AI_NATIVE_RUN_CANCEL:-false}
+      # S12-P12: the question card TTL (config default 24 h; `cell.sh ttl <ms>` sets a short one for the expiry run, QE-T054).
+      AI_NATIVE_INTERACTION_TTL_MS: ${AI_NATIVE_INTERACTION_TTL_MS:-86400000}
+      AI_NATIVE_BATCH_MAX_NODES: ${AI_NATIVE_BATCH_MAX_NODES:-9}
+      AI_NATIVE_EGRESS_POLICY: ""
+      AI_NATIVE_ARTIFACT_ROOT: /var/lib/ai-native
+      # S12-P10 (F12, DX-344): `cell.sh ai-native off|on` creates / removes this file; AI Native answers as
+      # with the flag off and its background passes stop, without recreating control-api.
+      AI_NATIVE_RUNTIME_OFF_FILE: /var/lib/ai-native/.runtime-off
+      FEATURE_RESEARCH_EVIDENCE: ${CONTROL_API_FEATURE_RESEARCH_EVIDENCE:-false}
+  # S12-P11 (A7, QE-T077 / QE-T078): the separate analysis / preview worker. `cell.sh worker separate` turns
+  # the local runner off (control-api then binds the file staging transport, S11-B3) and starts this service;
+  # `cell.sh worker local` goes back to the subprocess in control-api. The worker shares only the artifact
+  # volume with control-api: no network at all (egress NONE is the container's, not a promise), a read-only
+  # root filesystem, no capabilities, no privilege gain, its own memory and pids limits (this rootless daemon
+  # cannot cap CPU; the job's RLIMIT_CPU does). Jobs still run under the worker's own sandbox profile (rlimits).
+  ai-native-worker:
+    logging: *cell-logging
+    profiles: ["separate-worker"]
+    image: ${PORTAL_IMAGE_PREFIX:-local/ai-native-cell}-control-api-python:${PORTAL_IMAGE_TAG:-cell}
+    entrypoint: ["python3", "-I", "-B", "/apps/portal/backend/src/portal_api/ai_native/transport_worker.py", "--root", "/var/lib/ai-native"]
+    command: []
+    network_mode: none
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=128m
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    pids_limit: 64
+    restart: unless-stopped
+    volumes:
+      - ai-native-artifacts:/var/lib/ai-native
+  control-api-bootstrap:
+    logging: *cell-logging
+    volumes:
+      - ./upgrade/ai_native_loop/implementation/cell/bootstrap-users.cell.yaml:/opt/control-api/bootstrap-users.yaml:ro
+  quant-worker-py:
+    logging: *cell-logging
+    # Rootless Docker cannot attach a host AppArmor profile, so the cell keeps
+    # the reviewed seccomp policy and drops only the AppArmor entry. The child
+    # confinement claim of deploy/research-preview stays NOT_PROVEN in this
+    # cell (REAL_E2E_BASELINE_RECEIPT §5); only trusted test sources run here.
+    security_opt: !override
+      - seccomp=./deploy/research-preview/seccomp-research-child.json
+      - systempaths=unconfined
+    mem_limit: 3g
+    pids_limit: 512
+  portal-api:
+    logging: *cell-logging
+    mem_limit: 1536m
+  # The rootless daemon is delegated only the memory and pids cgroup
+  # controllers (no cpu), so CPU quotas cannot be applied: the preview's
+  # `cpus: 2` is reset and CPU limits stay NOT_ENFORCED in this cell; memory
+  # and pids limits are enforced.
+  portal-postgres:
+    logging: *cell-logging
+    cpus: !reset null
+  roadmap-task-board-api:
+    logging: *cell-logging
+    mem_limit: 256m
+  portal-web:
+    logging: *cell-logging
+  portal-nats:
+    logging: *cell-logging
+  # No code path uses object storage (artifacts are filesystem only,
+  # QUANTBT_E2E_READINESS Q1) and the pinned quay.io digest no longer resolves
+  # anonymously, so the cell does not start it.
+  portal-minio:
+    profiles: ["cell-unused"]
+volumes:
+  ai-native-artifacts:

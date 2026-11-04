@@ -1,0 +1,20 @@
+{
+  "schema_version": "ai_native.lane_receipt.v1",
+  "lane": "R4-snapshot-bridge",
+  "machine": "darwin-arm64 node-v24.11.1 python-3.13.3 (Mac, 18 cpu)",
+  "tree": "s9@7fa9910b+Q2",
+  "command": "cd packages/contracts && python3 -I -B tooling/snapshot.py --check; python3 -I -B <pushed>/upgrade/ai_native_loop/implementation/tools/validate_bridge_fixtures.py packages/contracts/ai-native/bridge",
+  "exit_code": 0,
+  "files": 2,
+  "passed": 2,
+  "failed": 0,
+  "skipped": 0,
+  "failing_files": [],
+  "file_counts": {
+    "passed": 2,
+    "failed": 0,
+    "skipped": 0
+  },
+  "source_format": "shell",
+  "note": "snapshot matches all 516 tracked files; bridge fixtures PASS 20 fixtures, negative probes 9/9 rejected"
+}

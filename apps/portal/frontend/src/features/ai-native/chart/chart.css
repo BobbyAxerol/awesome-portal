@@ -1,0 +1,290 @@
+/* ------------------------------------------------------------------------
+ * S4-A3 · ChartAdapter SVG renderer. Tokens only; strokes carry role
+ * (baseline dotted, candidate dashed, solid) so colour is never the only cue.
+ * Candle, range and wick classes come from the S3 market pane (aiNative.css).
+ * --------------------------------------------------------------------- */
+
+.an-cs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.an-cs-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.an-cs-plot {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.an-cs-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.an-cs-pane-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  color: var(--ink-soft);
+}
+.an-cs-pane-label {
+  color: var(--ink);
+}
+.an-cs-preview-label {
+  color: var(--ink);
+}
+.an-cs-extremes {
+  margin-left: auto;
+}
+.an-cs-svg {
+  display: block;
+  width: 100%;
+  background: var(--paper-raised);
+  border: 1px solid var(--line);
+}
+.an-cs-gap {
+  stroke: var(--line-strong);
+  stroke-dasharray: 2 2;
+  vector-effect: non-scaling-stroke;
+}
+.an-cs-hatch-bg {
+  fill: var(--paper-sunken);
+}
+.an-cs-hatch {
+  stroke: var(--line-strong);
+  stroke-width: 1.5;
+}
+.an-cs-warmup {
+  fill: var(--paper-sunken);
+  stroke: var(--line);
+  vector-effect: non-scaling-stroke;
+}
+.an-cs-brush {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+  stroke-dasharray: 3 2;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+.an-cs-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+.an-cs-line.held {
+  stroke: var(--ink-soft);
+}
+.an-cs-stroke-solid {
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+.an-cs-stroke-dashed {
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 3;
+}
+.an-cs-stroke-dotted {
+  stroke: var(--ink-soft);
+  stroke-width: 1.5;
+  stroke-dasharray: 1.5 2.5;
+}
+.an-cs-annotation {
+  stroke: var(--accent-2);
+  stroke-dasharray: 2 2;
+  vector-effect: non-scaling-stroke;
+}
+.an-cs-crosshair {
+  stroke: var(--exec-chart-crosshair);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+.an-cs-hit {
+  fill: transparent;
+}
+.an-cs-svg.market .an-cs-hit {
+  cursor: crosshair;
+}
+.an-cs-hit:hover {
+  fill: var(--accent-soft);
+  fill-opacity: 0.5;
+}
+
+/* legend */
+.an-cs-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 10.5px;
+}
+.an-cs-chip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  background: var(--paper-raised);
+}
+.an-cs-chip.hidden .an-cs-chip-label {
+  color: var(--ink-soft);
+  text-decoration: line-through;
+}
+.an-cs-chip-label {
+  color: var(--ink);
+}
+.an-cs-chip-meta,
+.an-cs-reason {
+  color: var(--ink-soft);
+}
+.an-cs-chip-actions {
+  display: inline-flex;
+  gap: 2px;
+}
+.an-cs-swatch {
+  width: 24px;
+  height: 8px;
+}
+.an-cs-swatch line {
+  fill: none;
+}
+
+/* inspector */
+.an-cs-inspector {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 10px;
+  font-size: 10.5px;
+  color: var(--ink-soft);
+}
+.an-cs-inspector-title {
+  color: var(--ink);
+}
+.an-cs-inspector-keys {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.an-cs-inspector-rows {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin: 0;
+  width: 100%;
+}
+.an-cs-inspector-row {
+  display: inline-flex;
+  gap: 4px;
+}
+.an-cs-inspector-row dt {
+  color: var(--ink-soft);
+}
+.an-cs-inspector-row dd {
+  margin: 0;
+  color: var(--ink);
+}
+.an-cs-inspector-row dd.an-absent {
+  color: var(--ink-soft);
+}
+.an-cs-footer {
+  display: flex;
+  gap: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .an-cs * {
+    transition: none;
+    animation: none;
+  }
+}
+
+/* S4-A1 F-05a · PV8 #2: inside the bounded `.an-chart` the chart fits its container: one legend row,
+   a plot region that takes the rest (panes fitted by `fit.ts`, scrolls below the readable minimum),
+   and the inspector with the keyboard cursor buttons always visible. */
+.an-chart > .an-cs {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+.an-chart .an-cs-legend {
+  flex: none;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.an-chart .an-cs-chip {
+  flex: none;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+.an-chart .an-cs-plot {
+  flex: 1 1 0;
+  min-height: 60px;
+  overflow-y: auto;
+}
+.an-chart .an-cs-inspector,
+.an-chart .an-cs-footer {
+  flex: none;
+}
+.an-chart .an-cs-inspector-rows {
+  max-height: 32px;
+  overflow-y: auto;
+}
+/* end S4-A1 F-05a */
+
+/* S4-A1 F-06 · PV8 r2: panes never shrink below their fitted height; when the minimums exceed the room the
+   plot body (only) scrolls, the legend row and the keyboard cursor buttons stay outside it. */
+.an-chart .an-cs-plot > .an-cs-pane {
+  flex: none;
+}
+.an-chart .an-cs-plot[data-chart-fit="scroll"] {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* end S4-A1 F-06 */
+
+/* S12-P4A (QF-SH-27): the display-only view bar above the plot; wraps at narrow widths, never widens the centre. */
+.an-cs-viewbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+}
+.an-cs-goto {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.an-cs-goto input {
+  width: 108px;
+  font-size: 10.5px;
+}
+.an-cs-view-shown {
+  color: var(--ink-soft);
+}
+
+/* S12-P10 (QF-SH-27): the timeframe control in the view bar, and the grab cursor while a pan drag is held. */
+.an-cs-timeframe {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.an-cs-timeframe select {
+  font-size: 10.5px;
+}
+.an-cs-plot[data-chart-pan="panning"] {
+  cursor: grabbing;
+}

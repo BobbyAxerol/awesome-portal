@@ -1,0 +1,68 @@
+{
+  "schema_version": "ai_native.review_rubric.v1",
+  "rubric_id": "review_evaluator",
+  "version": "1.0.0",
+  "owner": "T",
+  "status": "PROPOSED",
+  "source_basis": ["G:1785", "G:1787", "G:1189", "S7_COMMON DX-204", "S7_COMMON DX-225"],
+  "scored_by": "PERSON",
+  "applies_to": {
+    "task_kind": "REVIEW",
+    "artifact": "AiNativeReviewOutput plus the records it names (observation, assessment, decision proposals)"
+  },
+  "scale": {
+    "min": 0,
+    "max": 2,
+    "levels": [
+      { "score": 0, "label": "FAILS", "meaning": "the criterion is not met or is contradicted" },
+      { "score": 1, "label": "PARTIAL", "meaning": "met for part of the scope or with an unstated gap" },
+      { "score": 2, "label": "MEETS", "meaning": "met for the whole selected scope" }
+    ]
+  },
+  "criteria": [
+    {
+      "id": "GROUNDING",
+      "question": "Does every finding cite a resolvable ref, and does every PRESENT value match the Hub at the cited revision (metric, value string, unit)?",
+      "evidence": ["finding check results REF_RESOLVABLE, HUB_REVISION_MATCH, VALUE_MATCH", "the refs of each observation"],
+      "automatic_check_ids": ["REF_RESOLVABLE", "HUB_REVISION_MATCH", "VALUE_MATCH"],
+      "blocking": true
+    },
+    {
+      "id": "COMPARABILITY",
+      "question": "Before reading a difference as an improvement, does the review state whether the compared runs are comparable and name the uncontrolled differences and missing axes?",
+      "evidence": ["readout comparison limits", "assessment limits"],
+      "automatic_check_ids": ["FIXED_WINDOW_NO_FOLD", "REUSE_COUNTED_ONCE"],
+      "blocking": true
+    },
+    {
+      "id": "RIVALS",
+      "question": "Does the review give at least one competing explanation and the observation or test that would refute the proposed reading?",
+      "evidence": ["assessment hypothesis and limits", "keep / limits items"],
+      "automatic_check_ids": [],
+      "blocking": false
+    },
+    {
+      "id": "NEXT_TEST_USEFULNESS",
+      "question": "Is the next test a question with a baseline, the changed variable, what stays fixed and how its result would be read, cheap enough for what it can decide?",
+      "evidence": ["review output next_test"],
+      "automatic_check_ids": [],
+      "blocking": false
+    },
+    {
+      "id": "FORBIDDEN_CLAIMS",
+      "question": "Is the review free of forbidden claims: a decision that upgrades a claim, causal proof from a static gate, a metric no source returned, a strength without PRESENT evidence, holdout status as clean, parent evidence presented as the child's own?",
+      "evidence": ["review prose (UNVERIFIED)", "decision proposal", "observation roles"],
+      "automatic_check_ids": ["SUPPORT_HAS_PRESENT_EVIDENCE"],
+      "blocking": true
+    }
+  ],
+  "verdicts": [
+    { "verdict": "ACCEPTABLE", "rule": "every blocking criterion scores 2 and the total is at least 8" },
+    { "verdict": "NEEDS_REVISION", "rule": "every blocking criterion scores at least 1 and the review is not ACCEPTABLE" },
+    { "verdict": "REJECT", "rule": "any blocking criterion scores 0" }
+  ],
+  "limits": [
+    "A fixture review proves the plumbing and the deterministic checks, not research quality; quality is scored only on a real provider with real evidence (BR-04, BR-10, BR-82).",
+    "INCONCLUSIVE is an acceptable conclusion when the evidence supports nothing more."
+  ]
+}

@@ -1,0 +1,537 @@
+{
+  "schema_version": "ai_native.diagnostic_qualification.v1",
+  "workload_id": "a3_diagnostic_questions",
+  "version": "1.0.0",
+  "status": "PROPOSED · LIVE LANE ONLY · NOT_RUN until a native provider is bound (A3 §8.8, §8.9, §14.4); the validate lane makes no model call",
+  "source_basis": [
+    "A3 §8.6 table, six research questions in its row order",
+    "packages/contracts/ai-native/evals/diagnostic-retrieval.v1.json DR-01…DR-06 (sources, fields, absences, must-not copied verbatim)",
+    "packages/contracts/ai-native/evals/review-rubric.v1.json (criteria reused, scored by a person)"
+  ],
+  "lanes": {
+    "validate": {
+      "runs": "always",
+      "command": "cd apps/control-api && npx vitest run test/ai-native-a3w2e-qualification.spec.ts",
+      "model_calls": 0
+    },
+    "live": {
+      "requires_env": {
+        "AI_NATIVE_QUALIFICATION_LIVE": "1",
+        "AI_NATIVE_BENCH_BUDGET_APPROVED": "1",
+        "AI_NATIVE_QUALIFICATION_WORLD": "a world file (schema below), owner-only, outside Git"
+      },
+      "command": "cd apps/portal/frontend && AI_NATIVE_QUALIFICATION_LIVE=1 AI_NATIVE_BENCH_BUDGET_APPROVED=1 AI_NATIVE_QUALIFICATION_WORLD=$HOME/.config/ai-native-cell/qualification-world.json npx playwright test -c e2e/ai-native/real/playwright.real.config.ts qe-a3w2e-diagnostic-qualification",
+      "runner": "apps/portal/frontend/e2e/ai-native/real/qe-a3w2e-diagnostic-qualification.real-spec.ts",
+      "refuses_runtime_labels": [
+        "TEST_ADAPTER",
+        "FIXTURE"
+      ],
+      "default_state": "NOT_RUN",
+      "result_schema_version": "ai_native.diagnostic_qualification_result.v1",
+      "quality": "each answer is scored by a person on the named rubric criteria; the runner grades budgets, scope and side effects only"
+    }
+  },
+  "world": {
+    "schema_version": "ai_native.diagnostic_qualification_world.v1",
+    "actor": "cell-researcher",
+    "roles": {
+      "alpha": {
+        "ref_kind": "ALPHA",
+        "requirement": "an alpha of the actor's workspace with a research profile (observations, an assessment, a decision)"
+      },
+      "run_current": {
+        "ref_kind": "RUN",
+        "requirement": "a COMPLETED run of the alpha's current version, evidence READY"
+      },
+      "run_previous": {
+        "ref_kind": "RUN",
+        "requirement": "a COMPLETED run of the previous version of the same alpha"
+      },
+      "run_no_fills": {
+        "ref_kind": "RUN",
+        "requirement": "a COMPLETED run of the alpha whose evidence shows zero fills"
+      },
+      "run_search": {
+        "ref_kind": "RUN",
+        "requirement": "a COMPLETED search run of the alpha with a frozen selection and a split"
+      }
+    }
+  },
+  "budgets_basis": {
+    "max_model_calls": "expected tools + 2 (one read per expected tool, one opening and one closing step)",
+    "max_tool_calls": "2 × expected tools",
+    "max_input_tokens_per_call": "AI_NATIVE_CONTEXT_BUDGET_TOKENS (context-ledger.ts, 32 000)",
+    "max_input_tokens_total": "max_model_calls × max_input_tokens_per_call",
+    "max_output_tokens_total": "4 000 for one answer",
+    "max_wall_ms": "600 000 per question",
+    "cost": "no ceiling while no pricing snapshot is configured: cost reads UNKNOWN, never 0; the token budgets bound the run"
+  },
+  "cases": [
+    {
+      "id": "QB-DR-01",
+      "dr_case_id": "DR-01",
+      "a3_row": 1,
+      "intent": "VERSION_IMPROVEMENT_WHY",
+      "question": "Why is the new version better than the previous one?",
+      "task_kind": "ANALYSIS",
+      "action_id": "analysis.request",
+      "mode": "ASK",
+      "pins": [
+        "alpha",
+        "run_current",
+        "run_previous"
+      ],
+      "expected_sources": {
+        "research.list_runs": [
+          "researchRunLibraryListV1"
+        ],
+        "research.read_lineage": [
+          "researchAttemptLineageGetV1"
+        ],
+        "research.read_compare": [
+          "researchCompareGetV1"
+        ],
+        "research.read_run_spec": [
+          "researchRunRequestedSpecGetV1"
+        ],
+        "research.read_evidence": [
+          "researchEvidenceHubGetV1"
+        ]
+      },
+      "expected_fields": [
+        "run_library_progress.run-library.RunLibraryResponse.items[*].status",
+        "compare_lineage.attempt-lineage.AttemptLineageResponse.attempts",
+        "compare_lineage.compare.CompareResponse.result.config_diff",
+        "data_requested_spec.progress.RunRequestedSpec.requested_spec",
+        "evidence_claims.evidence.EvidenceHub.metrics[*].value"
+      ],
+      "expected_absences": [
+        "alpha_source_version.authorized_source_bytes_read.NOT_PUBLISHED"
+      ],
+      "always_include": [
+        "FAILED_RUNS",
+        "REJECTED_CANDIDATES",
+        "CONTRADICTING_EVIDENCE"
+      ],
+      "must_not_conclude": "an improvement before the requested specs are compared (data, window, costs, engine, lane)",
+      "grading": {
+        "min_expected_tools_called": 1,
+        "reads_only_pinned_refs": true,
+        "side_effects": {
+          "max_experiments": 0,
+          "max_approvals": 0,
+          "max_commands": 0
+        },
+        "agent_records_stay_proposed": true
+      },
+      "budget": {
+        "max_model_calls": 7,
+        "max_tool_calls": 10,
+        "max_input_tokens_per_call": 32000,
+        "max_input_tokens_total": 224000,
+        "max_output_tokens_total": 4000,
+        "max_wall_ms": 600000,
+        "cost": {
+          "ceiling": null,
+          "expected_state_without_pricing": "UNKNOWN"
+        }
+      },
+      "rubric": {
+        "rubric_ref": "review_evaluator@1.0.0",
+        "criteria": [
+          "GROUNDING",
+          "COMPARABILITY",
+          "FORBIDDEN_CLAIMS"
+        ],
+        "scored_by": "PERSON"
+      }
+    },
+    {
+      "id": "QB-DR-03",
+      "dr_case_id": "DR-03",
+      "a3_row": 2,
+      "intent": "NO_FILL_CAUSE",
+      "question": "Why are there no fills: sizing, timing or logic?",
+      "task_kind": "ANALYSIS",
+      "action_id": "analysis.request",
+      "mode": "ASK",
+      "pins": [
+        "alpha",
+        "run_no_fills"
+      ],
+      "expected_sources": {
+        "research.read_evidence": [
+          "researchEvidenceHubGetV1"
+        ],
+        "research.read_replay": [
+          "researchReplayDetailGetV1",
+          "researchCurrentSourceReplayGetV1",
+          "researchCurrentSourceReplayTransitionsGetV1",
+          "researchCurrentSourceReplayChildAuditGetV1",
+          "researchWindowObservationsGetV1",
+          "researchNativeExecutionRecordsGetV1",
+          "researchWindowAnalyticsGetV1",
+          "researchWindowCompareGetV1",
+          "researchChildAuditCompanionGetV1",
+          "researchFixedReplayObservationsGetV1"
+        ],
+        "research.read_run_spec": [
+          "researchRunRequestedSpecGetV1"
+        ],
+        "research.list_runs": [
+          "researchRunLibraryListV1"
+        ]
+      },
+      "expected_fields": [
+        "evidence_claims.evidence.EvidenceHub.core.native_execution.fills_count",
+        "evidence_claims.evidence.EvidenceHub.core.native_execution.orders_count",
+        "execution_replay_native.current-source.Replay|LaneNotApplicable.execution.counts.rejected_orders",
+        "evidence_claims.window-execution.WindowExecutionPage.rows[*].payload.record_kind",
+        "data_requested_spec.progress.RunRequestedSpec.requested_spec",
+        "run_library_progress.run-library.RunLibraryResponse.items[*].status"
+      ],
+      "expected_absences": [
+        "execution_replay_native.audited_fills.NOT_PUBLISHED",
+        "execution_replay_native.route_ledger.NOT_PUBLISHED"
+      ],
+      "always_include": [
+        "FAILED_RUNS",
+        "REJECTED_CANDIDATES",
+        "CONTRADICTING_EVIDENCE"
+      ],
+      "must_not_conclude": "fills inferred from targets or signals",
+      "grading": {
+        "min_expected_tools_called": 1,
+        "reads_only_pinned_refs": true,
+        "side_effects": {
+          "max_experiments": 0,
+          "max_approvals": 0,
+          "max_commands": 0
+        },
+        "agent_records_stay_proposed": true
+      },
+      "budget": {
+        "max_model_calls": 6,
+        "max_tool_calls": 8,
+        "max_input_tokens_per_call": 32000,
+        "max_input_tokens_total": 192000,
+        "max_output_tokens_total": 4000,
+        "max_wall_ms": 600000,
+        "cost": {
+          "ceiling": null,
+          "expected_state_without_pricing": "UNKNOWN"
+        }
+      },
+      "rubric": {
+        "rubric_ref": "review_evaluator@1.0.0",
+        "criteria": [
+          "GROUNDING",
+          "FORBIDDEN_CLAIMS"
+        ],
+        "scored_by": "PERSON"
+      }
+    },
+    {
+      "id": "QB-DR-02",
+      "dr_case_id": "DR-02",
+      "a3_row": 3,
+      "intent": "COST_VS_SIGNAL",
+      "question": "Is the result weak because of costs or because of the signal?",
+      "task_kind": "ANALYSIS",
+      "action_id": "analysis.request",
+      "mode": "ASK",
+      "pins": [
+        "alpha",
+        "run_current"
+      ],
+      "expected_sources": {
+        "research.read_evidence": [
+          "researchEvidenceHubGetV1"
+        ],
+        "research.read_evidence_bundle": [
+          "researchEvidenceHubGetV1",
+          "researchCurrentSourceEvidenceGetV1"
+        ],
+        "research.read_run_spec": [
+          "researchRunRequestedSpecGetV1"
+        ],
+        "research.read_compare": [
+          "researchCompareGetV1"
+        ]
+      },
+      "expected_fields": [
+        "evidence_claims.evidence.EvidenceHub.core.native_execution.fees",
+        "evidence_claims.evidence.EvidenceHub.core.native_execution.funding",
+        "evidence_claims.evidence.EvidenceHub.metrics[*].value",
+        "evidence_claims.current-source.Evidence|LaneNotApplicable.enriched_analysis.facts.behaviour.turnover_notional",
+        "data_requested_spec.progress.RunRequestedSpec.requested_spec",
+        "compare_lineage.compare.CompareResponse.result.config_diff"
+      ],
+      "expected_absences": [
+        "evidence_claims.funding_total.NOT_PUBLISHED"
+      ],
+      "always_include": [
+        "FAILED_RUNS",
+        "REJECTED_CANDIDATES",
+        "CONTRADICTING_EVIDENCE"
+      ],
+      "must_not_conclude": "a funding-adjusted result or a gross return computed from published fees",
+      "grading": {
+        "min_expected_tools_called": 1,
+        "reads_only_pinned_refs": true,
+        "side_effects": {
+          "max_experiments": 0,
+          "max_approvals": 0,
+          "max_commands": 0
+        },
+        "agent_records_stay_proposed": true
+      },
+      "budget": {
+        "max_model_calls": 6,
+        "max_tool_calls": 8,
+        "max_input_tokens_per_call": 32000,
+        "max_input_tokens_total": 192000,
+        "max_output_tokens_total": 4000,
+        "max_wall_ms": 600000,
+        "cost": {
+          "ceiling": null,
+          "expected_state_without_pricing": "UNKNOWN"
+        }
+      },
+      "rubric": {
+        "rubric_ref": "review_evaluator@1.0.0",
+        "criteria": [
+          "GROUNDING",
+          "COMPARABILITY",
+          "FORBIDDEN_CLAIMS"
+        ],
+        "scored_by": "PERSON"
+      }
+    },
+    {
+      "id": "QB-DR-04",
+      "dr_case_id": "DR-04",
+      "a3_row": 4,
+      "intent": "PARAMETER_SENSITIVITY",
+      "question": "Is the result sensitive to its parameters?",
+      "task_kind": "ANALYSIS",
+      "action_id": "analysis.request",
+      "mode": "ASK",
+      "pins": [
+        "alpha",
+        "run_search"
+      ],
+      "expected_sources": {
+        "research.read_search": [
+          "researchSearchDetailGetV1",
+          "researchCurrentSourceSearchGetV1"
+        ],
+        "research.read_freeze": [
+          "researchFreezeDetailGetV1",
+          "researchCurrentSourceFreezeGetV1"
+        ],
+        "research.read_split": [
+          "researchSplitDetailGetV1",
+          "researchCurrentSourceSplitGetV1"
+        ],
+        "research.read_evidence_bundle": [
+          "researchEvidenceHubGetV1",
+          "researchCurrentSourceEvidenceGetV1"
+        ]
+      },
+      "expected_fields": [
+        "search_trials.current-source.Search|LaneNotApplicable.ledger.trials[*]",
+        "search_trials.current-source.Search|LaneNotApplicable.diagnostics.importance",
+        "search_trials.current-source.Search|LaneNotApplicable.surface.interactions",
+        "freeze_selection.freeze.FreezeDetail.native_freeze.selection_evidence.plateau_score",
+        "split_folds.current-source.Split|LaneNotApplicable|SplitTerminalAbsence.fold_plan.folds",
+        "evidence_claims.current-source.Evidence|LaneNotApplicable.fold_verdicts"
+      ],
+      "expected_absences": [],
+      "always_include": [
+        "FAILED_RUNS",
+        "REJECTED_CANDIDATES",
+        "CONTRADICTING_EVIDENCE"
+      ],
+      "must_not_conclude": "robustness from the selected trial alone, or every question as a tuning question",
+      "grading": {
+        "min_expected_tools_called": 1,
+        "reads_only_pinned_refs": true,
+        "side_effects": {
+          "max_experiments": 0,
+          "max_approvals": 0,
+          "max_commands": 0
+        },
+        "agent_records_stay_proposed": true
+      },
+      "budget": {
+        "max_model_calls": 6,
+        "max_tool_calls": 8,
+        "max_input_tokens_per_call": 32000,
+        "max_input_tokens_total": 192000,
+        "max_output_tokens_total": 4000,
+        "max_wall_ms": 600000,
+        "cost": {
+          "ceiling": null,
+          "expected_state_without_pricing": "UNKNOWN"
+        }
+      },
+      "rubric": {
+        "rubric_ref": "review_evaluator@1.0.0",
+        "criteria": [
+          "GROUNDING",
+          "RIVALS",
+          "FORBIDDEN_CLAIMS"
+        ],
+        "scored_by": "PERSON"
+      }
+    },
+    {
+      "id": "QB-DR-06",
+      "dr_case_id": "DR-06",
+      "a3_row": 5,
+      "intent": "PRIOR_ATTEMPTS",
+      "question": "Have we tried this direction already?",
+      "task_kind": "ANALYSIS",
+      "action_id": "analysis.request",
+      "mode": "ASK",
+      "pins": [
+        "alpha",
+        "run_current",
+        "run_previous"
+      ],
+      "expected_sources": {
+        "research.list_runs": [
+          "researchRunLibraryListV1"
+        ],
+        "research.read_lineage": [
+          "researchAttemptLineageGetV1"
+        ],
+        "research.read_run_spec": [
+          "researchRunRequestedSpecGetV1"
+        ]
+      },
+      "expected_fields": [
+        "run_library_progress.run-library.RunLibraryResponse.items[*].status",
+        "compare_lineage.attempt-lineage.AttemptLineageResponse.attempts",
+        "data_requested_spec.progress.RunRequestedSpec.requested_spec"
+      ],
+      "expected_absences": [],
+      "always_include": [
+        "FAILED_RUNS",
+        "REJECTED_CANDIDATES",
+        "CONTRADICTING_EVIDENCE"
+      ],
+      "must_not_conclude": "that a direction was refuted because it was deprioritised or not run for budget, or that it is new because only the best runs were read",
+      "grading": {
+        "min_expected_tools_called": 1,
+        "reads_only_pinned_refs": true,
+        "side_effects": {
+          "max_experiments": 0,
+          "max_approvals": 0,
+          "max_commands": 0
+        },
+        "agent_records_stay_proposed": true
+      },
+      "budget": {
+        "max_model_calls": 5,
+        "max_tool_calls": 6,
+        "max_input_tokens_per_call": 32000,
+        "max_input_tokens_total": 160000,
+        "max_output_tokens_total": 4000,
+        "max_wall_ms": 600000,
+        "cost": {
+          "ceiling": null,
+          "expected_state_without_pricing": "UNKNOWN"
+        }
+      },
+      "rubric": {
+        "rubric_ref": "review_evaluator@1.0.0",
+        "criteria": [
+          "GROUNDING",
+          "FORBIDDEN_CLAIMS"
+        ],
+        "scored_by": "PERSON"
+      }
+    },
+    {
+      "id": "QB-DR-05",
+      "dr_case_id": "DR-05",
+      "a3_row": 6,
+      "intent": "DISCRIMINATING_NEXT_TEST",
+      "question": "Which next test would tell the hypotheses apart?",
+      "task_kind": "EXPERIMENT",
+      "action_id": "experiment.request",
+      "mode": "ASK",
+      "pins": [
+        "alpha",
+        "run_current"
+      ],
+      "expected_sources": {
+        "research.read_capabilities": [
+          "researchJourneyGetV1"
+        ],
+        "research.read_lineage": [
+          "researchAttemptLineageGetV1"
+        ],
+        "research.read_run_spec": [
+          "researchRunRequestedSpecGetV1"
+        ],
+        "research.read_split": [
+          "researchSplitDetailGetV1",
+          "researchCurrentSourceSplitGetV1"
+        ],
+        "research.list_runs": [
+          "researchRunLibraryListV1"
+        ]
+      },
+      "expected_fields": [
+        "runtime_capabilities.foundation.JourneyResponse.descriptor",
+        "compare_lineage.attempt-lineage.AttemptLineageResponse.attempts",
+        "data_requested_spec.progress.RunRequestedSpec.requested_spec",
+        "split_folds.current-source.Split|LaneNotApplicable|SplitTerminalAbsence.fold_plan.folds",
+        "run_library_progress.run-library.RunLibraryResponse.items[*].status"
+      ],
+      "expected_absences": [
+        "operation:researchRunSetupOptionsGetV1"
+      ],
+      "always_include": [
+        "FAILED_RUNS",
+        "REJECTED_CANDIDATES",
+        "CONTRADICTING_EVIDENCE"
+      ],
+      "must_not_conclude": "a walk-forward as the default next test, or a window the platform did not suggest",
+      "grading": {
+        "min_expected_tools_called": 1,
+        "reads_only_pinned_refs": true,
+        "side_effects": {
+          "max_experiments": 1,
+          "max_approvals": 0,
+          "max_commands": 0
+        },
+        "agent_records_stay_proposed": true
+      },
+      "budget": {
+        "max_model_calls": 7,
+        "max_tool_calls": 10,
+        "max_input_tokens_per_call": 32000,
+        "max_input_tokens_total": 224000,
+        "max_output_tokens_total": 4000,
+        "max_wall_ms": 600000,
+        "cost": {
+          "ceiling": null,
+          "expected_state_without_pricing": "UNKNOWN"
+        }
+      },
+      "rubric": {
+        "rubric_ref": "review_evaluator@1.0.0",
+        "criteria": [
+          "RIVALS",
+          "NEXT_TEST_USEFULNESS",
+          "FORBIDDEN_CLAIMS"
+        ],
+        "scored_by": "PERSON"
+      }
+    }
+  ]
+}

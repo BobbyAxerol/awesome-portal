@@ -278,7 +278,7 @@
       "task_ids": []
     }
   ],
-  "content_digest": "sha256:b876d6aecdecb22f8506d61b5abf6b38dd51e1ad57e17215b45682f801a85679",
+  "content_digest": "sha256:7f2a3c1f4d29e39344754a92e5629d5312f3ea56ff83b53820ae805effbc6793",
   "feature_groups": [
     {
       "id": "command",
@@ -471,6 +471,39 @@
       ]
     },
     {
+      "activation_gate": "Served only with FEATURE_AI_NATIVE on; stays PROTOTYPE while the native provider is excluded.",
+      "canonical_route": "/research/quantbt/ai-native",
+      "concern_ids": [],
+      "data_mode": "NONE",
+      "default_task_id": null,
+      "description": "Agent-assisted research loop on QuantBT evidence: start, write, refine, verify, read results, next version.",
+      "environments": [
+        "local",
+        "research"
+      ],
+      "group": "research",
+      "hidden_for_roles": [],
+      "id": "AI_NATIVE_LOOP",
+      "label": "AI Native Loop",
+      "legacy_routes": [],
+      "lifecycle_stage_ids": [
+        "RESEARCH"
+      ],
+      "maturity": "PROTOTYPE",
+      "navigation": {
+        "icon_key": "workflow",
+        "order": 15,
+        "show_in_command_palette": true,
+        "show_in_sidebar": true
+      },
+      "permissions": [],
+      "prototype_frame_id": null,
+      "roadmap_epic_id": "ANX-01",
+      "screen_ids": [],
+      "source_module": "apps/control-api",
+      "summary_source_ids": []
+    },
+    {
       "activation_gate": null,
       "canonical_route": "/planning",
       "concern_ids": [
@@ -541,8 +574,8 @@
       "navigation": {
         "icon_key": "library-big",
         "order": 20,
-        "show_in_command_palette": true,
-        "show_in_sidebar": true
+        "show_in_command_palette": false,
+        "show_in_sidebar": false
       },
       "permissions": [
         "alpha.read"
@@ -581,8 +614,8 @@
       "navigation": {
         "icon_key": "pickaxe",
         "order": 30,
-        "show_in_command_palette": true,
-        "show_in_sidebar": true
+        "show_in_command_palette": false,
+        "show_in_sidebar": false
       },
       "permissions": [
         "alpha.read"
@@ -621,8 +654,8 @@
       "navigation": {
         "icon_key": "workflow",
         "order": 40,
-        "show_in_command_palette": true,
-        "show_in_sidebar": true
+        "show_in_command_palette": false,
+        "show_in_sidebar": false
       },
       "permissions": [
         "alpha.read"
@@ -1369,7 +1402,8 @@
         "ALPHA_POOL",
         "ALPHA_MINING",
         "STRATEGY_COMPOSER",
-        "QUANTBT_RESEARCH"
+        "QUANTBT_RESEARCH",
+        "AI_NATIVE_LOOP"
       ],
       "id": "RESEARCH",
       "label": "Research",
@@ -1459,7 +1493,7 @@
     }
   ],
   "registry_id": "portal-default",
-  "revision": 9,
+  "revision": 10,
   "schema_version": "portal.registry.v1",
   "screens": [
     {

@@ -1,0 +1,50 @@
+{
+  "schema_version": "ai_native.provider-sample.v1",
+  "runtime": "FIXTURE",
+  "sample": "consent-page",
+  "label": "S8-5: the actor's consents in the workspace, newest first, valid against the current digest.",
+  "responses": {
+    "aiNativeEgressConsentListV1": {
+      "schema_version": "ai_native.egress_consent_page.v1",
+      "workspace_id": "ws_prov",
+      "egress_policy_digest": "sha256:ab83015ea21c35a9e20a0d62fbc259fe47e21a66900926ad3e5ec093219ff679",
+      "items": [
+        {
+          "schema_version": "ai_native.egress_consent.v1",
+          "consent_id": "egc_7bzd2rehde4bppg67rvk",
+          "workspace_id": "ws_prov",
+          "actor_user_id": "usr_prov_a",
+          "model_profile_ref": "profile_test_adapter_a",
+          "classes": [
+            "AGGREGATE_METRICS"
+          ],
+          "egress_policy_digest": "sha256:ab83015ea21c35a9e20a0d62fbc259fe47e21a66900926ad3e5ec093219ff679",
+          "created_at_utc_ms": 1792000000080,
+          "revoked": {
+            "revocation_id": "egr_elvorrg7hxmwxdu5uuv4",
+            "reason": "no longer needed",
+            "at_utc_ms": 1792000000085
+          },
+          "valid": false
+        },
+        {
+          "schema_version": "ai_native.egress_consent.v1",
+          "consent_id": "egc_krfportch7sqr6yvv6fk",
+          "workspace_id": "ws_prov",
+          "actor_user_id": "usr_prov_a",
+          "model_profile_ref": "profile_test_adapter_a",
+          "classes": [
+            "WORKSPACE_REFERENCE"
+          ],
+          "egress_policy_digest": "sha256:ab83015ea21c35a9e20a0d62fbc259fe47e21a66900926ad3e5ec093219ff679",
+          "created_at_utc_ms": 1792000000070,
+          "revoked": null,
+          "valid": true
+        }
+      ],
+      "next_cursor": null,
+      "as_of_utc_ms": 1792000000090,
+      "etag": "\"an-cons-a551272e63637e80e3eb0228fbcda020\""
+    }
+  }
+}

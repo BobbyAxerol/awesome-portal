@@ -2,7 +2,7 @@
   "schema": "research-loop.live-route-ledger.v1",
   "statement": "Live static route ledger. Regenerate with --write-live-routes in the same change that adds or removes a route.",
   "protected_kernel_sha256": "34dc1847d051ca40f9ae3d2fbbf2d7e8fdc6b8d1e853beb0cc480b69afe2054d",
-  "route_count": 329,
+  "route_count": 437,
   "routes": [
     {
       "method": "DELETE",
@@ -886,6 +886,271 @@
     },
     {
       "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/alpha-versions/:alphaVersionId/source",
+      "owner": "apps/control-api/src/ai-native/drafts/drafts.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/analyses",
+      "owner": "apps/control-api/src/ai-native/analysis/analysis.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/analyses/:analysisId",
+      "owner": "apps/control-api/src/ai-native/analysis/analysis.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/analyses/:analysisId/rows",
+      "owner": "apps/control-api/src/ai-native/analysis/analysis.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/authoring/registrations/:registrationId",
+      "owner": "apps/control-api/src/ai-native/authoring/authoring.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/authoring/sources",
+      "owner": "apps/control-api/src/ai-native/authoring/authoring.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/authoring/validations",
+      "owner": "apps/control-api/src/ai-native/authoring/authoring.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/authoring/validations/:validationId",
+      "owner": "apps/control-api/src/ai-native/authoring/authoring.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/availability",
+      "owner": "apps/control-api/src/ai-native/loop/availability.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/capsules/exports",
+      "owner": "apps/control-api/src/ai-native/capsules/capsules.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/capsules/exports/:capsuleId",
+      "owner": "apps/control-api/src/ai-native/capsules/capsules.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/capsules/imports/:importId",
+      "owner": "apps/control-api/src/ai-native/capsules/capsules.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/capsules/selection",
+      "owner": "apps/control-api/src/ai-native/capsules/capsules.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/commands/:commandId",
+      "owner": "apps/control-api/src/ai-native/experiments/dispatch/commands.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/drafts",
+      "owner": "apps/control-api/src/ai-native/drafts/drafts.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/drafts/:draftId",
+      "owner": "apps/control-api/src/ai-native/drafts/drafts.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/drafts/:draftId/previews",
+      "owner": "apps/control-api/src/ai-native/authoring/authoring.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/drafts/:draftId/proposals",
+      "owner": "apps/control-api/src/ai-native/drafts/drafts.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/drafts/:draftId/revisions",
+      "owner": "apps/control-api/src/ai-native/drafts/drafts.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/drafts/:draftId/revisions/:revisionId",
+      "owner": "apps/control-api/src/ai-native/drafts/drafts.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/drafts/:draftId/revisions/:revisionId/contract",
+      "owner": "apps/control-api/src/ai-native/drafts/drafts.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/drafts/cold-entry",
+      "owner": "apps/control-api/src/ai-native/drafts/drafts.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/experiments",
+      "owner": "apps/control-api/src/ai-native/experiments/experiments.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/experiments/:experimentId",
+      "owner": "apps/control-api/src/ai-native/experiments/experiments.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/experiments/:experimentId/continuation/runner",
+      "owner": "apps/control-api/src/ai-native/experiments/dispatch/runner.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/loop/summary",
+      "owner": "apps/control-api/src/ai-native/loop/loop-summary.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/market-context/:bindingRef",
+      "owner": "apps/control-api/src/ai-native/analysis/analysis.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/market-context/:bindingRef/bars",
+      "owner": "apps/control-api/src/ai-native/analysis/analysis.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/ops/metrics",
+      "owner": "apps/control-api/src/ai-native/metrics/ops-metrics.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/plans/:planRevisionId",
+      "owner": "apps/control-api/src/ai-native/experiments/experiments.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/preferences",
+      "owner": "apps/control-api/src/ai-native/preferences/preferences.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/previews/:previewId",
+      "owner": "apps/control-api/src/ai-native/authoring/authoring.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/profiles/:alphaId",
+      "owner": "apps/control-api/src/ai-native/profile/profile.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/profiles/:alphaId/lineage",
+      "owner": "apps/control-api/src/ai-native/profile/profile.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/proposals/:proposalId",
+      "owner": "apps/control-api/src/ai-native/drafts/drafts.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/provider/capabilities",
+      "owner": "apps/control-api/src/ai-native/provider/provider.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/provider/consents",
+      "owner": "apps/control-api/src/ai-native/provider/provider.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/reviews/:reviewId",
+      "owner": "apps/control-api/src/ai-native/memory/reviews.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/run-origins",
+      "owner": "apps/control-api/src/ai-native/loop/run-origins.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/sessions",
+      "owner": "apps/control-api/src/ai-native/session.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/sessions/:sessionId/activity",
+      "owner": "apps/control-api/src/ai-native/session.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/sessions/:sessionId/baseline-comparability",
+      "owner": "apps/control-api/src/ai-native/memory/baseline.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/sessions/:sessionId/branches",
+      "owner": "apps/control-api/src/ai-native/branches/branches.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/sessions/:sessionId/brief",
+      "owner": "apps/control-api/src/ai-native/briefs/briefs.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/sessions/:sessionId/compactions",
+      "owner": "apps/control-api/src/ai-native/context/context.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/sessions/:sessionId/evaluation-scope",
+      "owner": "apps/control-api/src/ai-native/branches/branches.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/sessions/:sessionId/events",
+      "owner": "apps/control-api/src/ai-native/session.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/sessions/:sessionId/exposures",
+      "owner": "apps/control-api/src/ai-native/profile/profile.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/sessions/:sessionId/readout",
+      "owner": "apps/control-api/src/ai-native/memory/readout.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/sessions/:sessionId/snapshot",
+      "owner": "apps/control-api/src/ai-native/session.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/sessions/:sessionId/usage",
+      "owner": "apps/control-api/src/ai-native/session.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/usage/actor",
+      "owner": "apps/control-api/src/ai-native/usage/usage.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/quantbt/ai-native/usage/totals",
+      "owner": "apps/control-api/src/ai-native/usage/usage.controller.ts"
+    },
+    {
+      "method": "GET",
       "path": "/api/v1/quantbt/runs",
       "owner": "apps/control-api/src/research/run-library.controller.ts"
     },
@@ -1136,6 +1401,11 @@
     },
     {
       "method": "GET",
+      "path": "/internal/research/dataset-bars",
+      "owner": "apps/portal/backend/src/portal_api/api/routes_research_internal.py"
+    },
+    {
+      "method": "GET",
       "path": "/internal/research/datasets",
       "owner": "apps/portal/backend/src/portal_api/api/routes_research_internal.py"
     },
@@ -1158,6 +1428,11 @@
       "method": "PATCH",
       "path": "/api/auth/profile",
       "owner": "apps/control-api/src/auth/profile.controller.ts"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/quantbt/ai-native/sessions/:sessionId/context",
+      "owner": "apps/control-api/src/ai-native/session.controller.ts"
     },
     {
       "method": "PATCH",
@@ -1461,6 +1736,266 @@
     },
     {
       "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/analyses",
+      "owner": "apps/control-api/src/ai-native/analysis/analysis.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/analyses/:analysisId/attempts",
+      "owner": "apps/control-api/src/ai-native/analysis/analysis.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/analyses/:analysisId/attempts/:attemptOrdinal/cancel",
+      "owner": "apps/control-api/src/ai-native/analysis/analysis.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/approvals/:approvalId/revoke",
+      "owner": "apps/control-api/src/ai-native/experiments/dispatch/batch.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/assessments",
+      "owner": "apps/control-api/src/ai-native/profile/profile.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/authoring/registrations",
+      "owner": "apps/control-api/src/ai-native/authoring/authoring.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/authoring/validations",
+      "owner": "apps/control-api/src/ai-native/authoring/authoring.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/capsules/exports",
+      "owner": "apps/control-api/src/ai-native/capsules/capsules.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/capsules/imports",
+      "owner": "apps/control-api/src/ai-native/capsules/capsules.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/commands/:commandId/cancel-run",
+      "owner": "apps/control-api/src/ai-native/experiments/dispatch/batch.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/commands/:commandId/dispatch",
+      "owner": "apps/control-api/src/ai-native/experiments/dispatch/commands.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/commands/:commandId/reconcile",
+      "owner": "apps/control-api/src/ai-native/experiments/dispatch/commands.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/decisions",
+      "owner": "apps/control-api/src/ai-native/profile/profile.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/decisions/:decisionId/accept",
+      "owner": "apps/control-api/src/ai-native/profile/profile.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/decisions/:decisionId/reject",
+      "owner": "apps/control-api/src/ai-native/profile/profile.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/drafts",
+      "owner": "apps/control-api/src/ai-native/drafts/drafts.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/drafts/:draftId/restore",
+      "owner": "apps/control-api/src/ai-native/drafts/drafts.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/drafts/:draftId/revisions",
+      "owner": "apps/control-api/src/ai-native/drafts/drafts.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/experiments",
+      "owner": "apps/control-api/src/ai-native/experiments/experiments.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/experiments/:experimentId/approvals",
+      "owner": "apps/control-api/src/ai-native/experiments/experiments.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/experiments/:experimentId/continuation",
+      "owner": "apps/control-api/src/ai-native/experiments/dispatch/batch.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/experiments/:experimentId/controls",
+      "owner": "apps/control-api/src/ai-native/experiments/dispatch/batch.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/experiments/:experimentId/dispatch",
+      "owner": "apps/control-api/src/ai-native/experiments/dispatch/batch.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/experiments/:experimentId/full-verifications",
+      "owner": "apps/control-api/src/ai-native/experiments/experiments.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/experiments/:experimentId/plans",
+      "owner": "apps/control-api/src/ai-native/experiments/experiments.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/experiments/:experimentId/remaining-plan",
+      "owner": "apps/control-api/src/ai-native/experiments/experiments.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/experiments/:experimentId/steer",
+      "owner": "apps/control-api/src/ai-native/experiments/experiments.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/interactions/:interactionId/cancel",
+      "owner": "apps/control-api/src/ai-native/session.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/interactions/:interactionId/reply",
+      "owner": "apps/control-api/src/ai-native/session.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/market-context/:bindingRef/episodes",
+      "owner": "apps/control-api/src/ai-native/analysis/analysis.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/market-context/resolve",
+      "owner": "apps/control-api/src/ai-native/analysis/analysis.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/observations",
+      "owner": "apps/control-api/src/ai-native/profile/profile.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/preferences/revisions",
+      "owner": "apps/control-api/src/ai-native/preferences/preferences.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/previews",
+      "owner": "apps/control-api/src/ai-native/authoring/authoring.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/profile-records/:recordId/accept",
+      "owner": "apps/control-api/src/ai-native/profile/profile.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/profile-records/:recordId/retract",
+      "owner": "apps/control-api/src/ai-native/profile/profile.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/profiles/:alphaId/core-entries",
+      "owner": "apps/control-api/src/ai-native/profile/profile.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/profiles/:alphaId/core/approve",
+      "owner": "apps/control-api/src/ai-native/profile/profile.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/proposals/:proposalId/apply",
+      "owner": "apps/control-api/src/ai-native/drafts/drafts.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/proposals/:proposalId/reject",
+      "owner": "apps/control-api/src/ai-native/drafts/drafts.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/provider/consents",
+      "owner": "apps/control-api/src/ai-native/provider/provider.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/provider/consents/:consentId/revoke",
+      "owner": "apps/control-api/src/ai-native/provider/provider.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/reviews",
+      "owner": "apps/control-api/src/ai-native/memory/reviews.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/sessions",
+      "owner": "apps/control-api/src/ai-native/session.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/sessions/:sessionId/branches",
+      "owner": "apps/control-api/src/ai-native/branches/branches.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/sessions/:sessionId/brief/revisions",
+      "owner": "apps/control-api/src/ai-native/briefs/briefs.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/sessions/:sessionId/evaluation-scope/retrospective",
+      "owner": "apps/control-api/src/ai-native/branches/branches.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/sessions/:sessionId/messages",
+      "owner": "apps/control-api/src/ai-native/session.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/sessions/:sessionId/provider",
+      "owner": "apps/control-api/src/ai-native/provider/provider.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/sessions/:sessionId/view-contexts/:viewContextId/selection",
+      "owner": "apps/control-api/src/ai-native/experiments/view-selection.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/tasks/:taskId/control",
+      "owner": "apps/control-api/src/ai-native/session.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/quantbt/ai-native/turns/:turnId/retry",
+      "owner": "apps/control-api/src/ai-native/session.controller.ts"
+    },
+    {
+      "method": "POST",
       "path": "/api/v1/quantbt/runs/:runId/current-source/freeze/what-if/evaluate",
       "owner": "apps/control-api/src/research/whatif.controller.ts"
     },
@@ -1538,6 +2073,11 @@
       "method": "POST",
       "path": "/api/v1/research/runs/window-suggestions",
       "owner": "apps/control-api/src/research/run-setup.controller.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/internal/ai-native/analysis/:analysisId/attempts/:attemptId",
+      "owner": "apps/control-api/src/ai-native/analysis/analysis-ingress.controller.ts"
     },
     {
       "method": "POST",

@@ -15,7 +15,7 @@ import { ResearchFoundationError } from "../../apps/control-api/src/research/fou
 import { ResearchFoundationService } from "../../apps/control-api/src/research/foundation.service";
 import {
   RESEARCH_JOURNEY_DESCRIPTOR_SHA256,
-} from "../../apps/control-api/src/research/journey.descriptor.v5";
+} from "../../apps/control-api/src/research/journey.descriptor.v6"; // A3 B2: the served revision is 6 (DX-443)
 import { RESEARCH_JOURNEY_DESCRIPTOR_SHA256 as JOURNEY_V4_SHA256 } from "../../apps/control-api/src/research/journey.descriptor.v4";
 import { ResearchMetadataRepository } from "../../apps/control-api/src/research/repository";
 import { migrateTestDatabase, truncateAll } from "../../apps/control-api/test/harness";
@@ -111,7 +111,7 @@ describe("Research Loop P09 · Journey/Atlas same-origin foundation", () => {
     });
     expect(response).toMatchObject({
       schema_version: "research.journey-response.v1",
-      descriptor: { revision: 5, content_sha256: RESEARCH_JOURNEY_DESCRIPTOR_SHA256 },
+      descriptor: { revision: 6, content_sha256: RESEARCH_JOURNEY_DESCRIPTOR_SHA256 },
       inspection: {
         canonical_query: "?run_id=run-p09&study=study-p09&trial=trial-p09&pick=pick-p09&seq=42",
         pick_effect: "INSPECTION_ONLY", ambiguity_state: "NOT_APPLICABLE",

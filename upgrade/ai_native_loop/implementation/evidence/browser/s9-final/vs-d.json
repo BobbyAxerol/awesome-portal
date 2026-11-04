@@ -1,0 +1,633 @@
+{
+  "label": "PASS · fixture",
+  "lane": "AI Native e2e · fixture · system Chrome · page.route stubs",
+  "rows": [
+    {
+      "key": "vs-d@1280",
+      "journey": "vs-d",
+      "title": "VS-D · 05 readout → Request review → decision draft → 06 accept → child draft → Register DRAFT → Prepare next experiment",
+      "width": 1280,
+      "height": 800,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "D1 05 readout: review NOT_REQUESTED, Request review offered (one model turn · no QuantBT run)",
+          "ms": 192,
+          "ok": true
+        },
+        {
+          "step": "D2 Request review (double click = one POST) → GENERATING, locked Retry review with its reason",
+          "ms": 104,
+          "ok": true
+        },
+        {
+          "step": "D3 the screen polls the attempt: READY shown only after the stub served READY; the loop stops",
+          "ms": 10347,
+          "ok": true
+        },
+        {
+          "step": "D4 Save lesson → record as decision draft (rationale required) → one POST decisions → PROPOSED card with Review decision",
+          "ms": 211,
+          "ok": true
+        },
+        {
+          "step": "D5 Review decision → 06 Next version with the decision card (no accept call made by 05)",
+          "ms": 60,
+          "ok": true
+        },
+        {
+          "step": "D6 Reject dialog: modal, focus on Keep proposal, Esc closes and returns focus to Reject (nothing posted)",
+          "ms": 42,
+          "ok": true
+        },
+        {
+          "step": "D7 Accept decision (double click = one POST against the revision on screen) → ACCEPTED, you · USER, new revision",
+          "ms": 58,
+          "ok": true
+        },
+        {
+          "step": "D8 Ask session: Create child draft disabled with its reason → Build (one PATCH context.update) → enabled",
+          "ms": 39,
+          "ok": true
+        },
+        {
+          "step": "D9 Create child draft from the registered parent → one POST drafts → child card UNBOUND, nothing inherited",
+          "ms": 58,
+          "ok": true
+        },
+        {
+          "step": "D10 Register 1.1.0 → dialog (focus Cancel) → Register DRAFT → registered card from the receipt",
+          "ms": 96,
+          "ok": true
+        },
+        {
+          "step": "D11 Prepare next experiment → one POST experiments (REGISTERED_ALPHA_VERSION child) → 04 review, run UNBOUND",
+          "ms": 57,
+          "ok": true
+        }
+      ],
+      "step_count": 11,
+      "settled": [
+        {
+          "state": "05 review not requested",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "05 review READY",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "05 decision proposed",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "06 decision proposed",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "06 decision accepted",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "06 child draft",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "06 registered",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "04 after VS-D",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 62,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "FE_FIXTURE readFixture(available).exposures": 2,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE s7Fixture / s7aSnapshot (SAMPLE memory/*)": 9,
+        "ENGINE session list": 1,
+        "REPO e2e/research-foundation/run-library.json": 1,
+        "FE_FIXTURE evidenceHub(HUB_VALUES) (research contract)": 1,
+        "FE_FIXTURE requestedSpec() (research contract)": 1,
+        "SAMPLE memory/profile-retracted-strength via s7Profile": 4,
+        "SAMPLE memory/readout-available (review state per attempt)": 5,
+        "SAMPLE memory/review-attempt-receipt#aiNativeReviewRequestV1": 1,
+        "ENGINE event stream": 3,
+        "SAMPLE memory/review-attempt-stale reshaped by s7Attempt(GENERATING)": 1,
+        "SAMPLE memory/review-attempt-stale reshaped by s7Attempt(READY)": 1,
+        "SAMPLE memory/decision-proposed-pending#aiNativeDecisionCreateV1": 1,
+        "SAMPLE memory/lineage-child": 4,
+        "FE_FIXTURE s7aAccepted(SAMPLE decision-proposed-pending)": 1,
+        "ENGINE context patch": 1,
+        "FE_FIXTURE s7aDraft()": 4,
+        "FE_FIXTURE draftRevision DR(2)": 1,
+        "FE_FIXTURE s7aRevisions()": 1,
+        "FE_FIXTURE s7aValidation()": 1,
+        "FE_FIXTURE draftRevision DR(1)": 1,
+        "FE_FIXTURE s7aRegistration()": 1,
+        "SAMPLE experiments/ready-to-approve (experiment + plan) in a create result": 1,
+        "SAMPLE experiments/ready-to-approve#aiNativeExperimentGetV1": 1,
+        "FE_FIXTURE r3Sources(registered parent)": 1,
+        "SAMPLE experiments/ready-to-approve#aiNativePlanGetV1": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/reviews 202",
+        "POST /api/v1/quantbt/ai-native/decisions 201",
+        "POST /api/v1/quantbt/ai-native/decisions/dcn_3qvmtpfepjx35vhjd7ny/accept 200",
+        "PATCH /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/context 200",
+        "POST /api/v1/quantbt/ai-native/drafts 201",
+        "POST /api/v1/quantbt/ai-native/authoring/registrations 201",
+        "POST /api/v1/quantbt/ai-native/experiments 201"
+      ],
+      "console_errors": [],
+      "refusals": []
+    },
+    {
+      "key": "vs-d@1440",
+      "journey": "vs-d",
+      "title": "VS-D · 05 readout → Request review → decision draft → 06 accept → child draft → Register DRAFT → Prepare next experiment",
+      "width": 1440,
+      "height": 900,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "D1 05 readout: review NOT_REQUESTED, Request review offered (one model turn · no QuantBT run)",
+          "ms": 194,
+          "ok": true
+        },
+        {
+          "step": "D2 Request review (double click = one POST) → GENERATING, locked Retry review with its reason",
+          "ms": 127,
+          "ok": true
+        },
+        {
+          "step": "D3 the screen polls the attempt: READY shown only after the stub served READY; the loop stops",
+          "ms": 10351,
+          "ok": true
+        },
+        {
+          "step": "D4 Save lesson → record as decision draft (rationale required) → one POST decisions → PROPOSED card with Review decision",
+          "ms": 208,
+          "ok": true
+        },
+        {
+          "step": "D5 Review decision → 06 Next version with the decision card (no accept call made by 05)",
+          "ms": 57,
+          "ok": true
+        },
+        {
+          "step": "D6 Reject dialog: modal, focus on Keep proposal, Esc closes and returns focus to Reject (nothing posted)",
+          "ms": 41,
+          "ok": true
+        },
+        {
+          "step": "D7 Accept decision (double click = one POST against the revision on screen) → ACCEPTED, you · USER, new revision",
+          "ms": 62,
+          "ok": true
+        },
+        {
+          "step": "D8 Ask session: Create child draft disabled with its reason → Build (one PATCH context.update) → enabled",
+          "ms": 37,
+          "ok": true
+        },
+        {
+          "step": "D9 Create child draft from the registered parent → one POST drafts → child card UNBOUND, nothing inherited",
+          "ms": 62,
+          "ok": true
+        },
+        {
+          "step": "D10 Register 1.1.0 → dialog (focus Cancel) → Register DRAFT → registered card from the receipt",
+          "ms": 101,
+          "ok": true
+        },
+        {
+          "step": "D11 Prepare next experiment → one POST experiments (REGISTERED_ALPHA_VERSION child) → 04 review, run UNBOUND",
+          "ms": 61,
+          "ok": true
+        }
+      ],
+      "step_count": 11,
+      "settled": [
+        {
+          "state": "05 review not requested",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "05 review READY",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "05 decision proposed",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "06 decision proposed",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "06 decision accepted",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "06 child draft",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "06 registered",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "04 after VS-D",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 62,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "FE_FIXTURE readFixture(available).exposures": 2,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE s7Fixture / s7aSnapshot (SAMPLE memory/*)": 9,
+        "ENGINE session list": 1,
+        "REPO e2e/research-foundation/run-library.json": 1,
+        "FE_FIXTURE evidenceHub(HUB_VALUES) (research contract)": 1,
+        "FE_FIXTURE requestedSpec() (research contract)": 1,
+        "SAMPLE memory/profile-retracted-strength via s7Profile": 4,
+        "SAMPLE memory/readout-available (review state per attempt)": 5,
+        "SAMPLE memory/review-attempt-receipt#aiNativeReviewRequestV1": 1,
+        "ENGINE event stream": 3,
+        "SAMPLE memory/review-attempt-stale reshaped by s7Attempt(GENERATING)": 1,
+        "SAMPLE memory/review-attempt-stale reshaped by s7Attempt(READY)": 1,
+        "SAMPLE memory/decision-proposed-pending#aiNativeDecisionCreateV1": 1,
+        "SAMPLE memory/lineage-child": 4,
+        "FE_FIXTURE s7aAccepted(SAMPLE decision-proposed-pending)": 1,
+        "ENGINE context patch": 1,
+        "FE_FIXTURE s7aDraft()": 4,
+        "FE_FIXTURE draftRevision DR(2)": 1,
+        "FE_FIXTURE s7aRevisions()": 1,
+        "FE_FIXTURE s7aValidation()": 1,
+        "FE_FIXTURE draftRevision DR(1)": 1,
+        "FE_FIXTURE s7aRegistration()": 1,
+        "SAMPLE experiments/ready-to-approve (experiment + plan) in a create result": 1,
+        "SAMPLE experiments/ready-to-approve#aiNativeExperimentGetV1": 1,
+        "FE_FIXTURE r3Sources(registered parent)": 1,
+        "SAMPLE experiments/ready-to-approve#aiNativePlanGetV1": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/reviews 202",
+        "POST /api/v1/quantbt/ai-native/decisions 201",
+        "POST /api/v1/quantbt/ai-native/decisions/dcn_3qvmtpfepjx35vhjd7ny/accept 200",
+        "PATCH /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/context 200",
+        "POST /api/v1/quantbt/ai-native/drafts 201",
+        "POST /api/v1/quantbt/ai-native/authoring/registrations 201",
+        "POST /api/v1/quantbt/ai-native/experiments 201"
+      ],
+      "console_errors": [],
+      "refusals": []
+    },
+    {
+      "key": "vs-d@1680",
+      "journey": "vs-d",
+      "title": "VS-D · 05 readout → Request review → decision draft → 06 accept → child draft → Register DRAFT → Prepare next experiment",
+      "width": 1680,
+      "height": 1050,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "D1 05 readout: review NOT_REQUESTED, Request review offered (one model turn · no QuantBT run)",
+          "ms": 191,
+          "ok": true
+        },
+        {
+          "step": "D2 Request review (double click = one POST) → GENERATING, locked Retry review with its reason",
+          "ms": 101,
+          "ok": true
+        },
+        {
+          "step": "D3 the screen polls the attempt: READY shown only after the stub served READY; the loop stops",
+          "ms": 10351,
+          "ok": true
+        },
+        {
+          "step": "D4 Save lesson → record as decision draft (rationale required) → one POST decisions → PROPOSED card with Review decision",
+          "ms": 135,
+          "ok": true
+        },
+        {
+          "step": "D5 Review decision → 06 Next version with the decision card (no accept call made by 05)",
+          "ms": 59,
+          "ok": true
+        },
+        {
+          "step": "D6 Reject dialog: modal, focus on Keep proposal, Esc closes and returns focus to Reject (nothing posted)",
+          "ms": 42,
+          "ok": true
+        },
+        {
+          "step": "D7 Accept decision (double click = one POST against the revision on screen) → ACCEPTED, you · USER, new revision",
+          "ms": 60,
+          "ok": true
+        },
+        {
+          "step": "D8 Ask session: Create child draft disabled with its reason → Build (one PATCH context.update) → enabled",
+          "ms": 36,
+          "ok": true
+        },
+        {
+          "step": "D9 Create child draft from the registered parent → one POST drafts → child card UNBOUND, nothing inherited",
+          "ms": 63,
+          "ok": true
+        },
+        {
+          "step": "D10 Register 1.1.0 → dialog (focus Cancel) → Register DRAFT → registered card from the receipt",
+          "ms": 96,
+          "ok": true
+        },
+        {
+          "step": "D11 Prepare next experiment → one POST experiments (REGISTERED_ALPHA_VERSION child) → 04 review, run UNBOUND",
+          "ms": 57,
+          "ok": true
+        }
+      ],
+      "step_count": 11,
+      "settled": [
+        {
+          "state": "05 review not requested",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "05 review READY",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "05 decision proposed",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "06 decision proposed",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "06 decision accepted",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "06 child draft",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "06 registered",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "04 after VS-D",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 62,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "FE_FIXTURE readFixture(available).exposures": 2,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE s7Fixture / s7aSnapshot (SAMPLE memory/*)": 9,
+        "ENGINE session list": 1,
+        "REPO e2e/research-foundation/run-library.json": 1,
+        "FE_FIXTURE evidenceHub(HUB_VALUES) (research contract)": 1,
+        "FE_FIXTURE requestedSpec() (research contract)": 1,
+        "SAMPLE memory/profile-retracted-strength via s7Profile": 4,
+        "SAMPLE memory/readout-available (review state per attempt)": 5,
+        "SAMPLE memory/review-attempt-receipt#aiNativeReviewRequestV1": 1,
+        "ENGINE event stream": 3,
+        "SAMPLE memory/review-attempt-stale reshaped by s7Attempt(GENERATING)": 1,
+        "SAMPLE memory/review-attempt-stale reshaped by s7Attempt(READY)": 1,
+        "SAMPLE memory/decision-proposed-pending#aiNativeDecisionCreateV1": 1,
+        "SAMPLE memory/lineage-child": 4,
+        "FE_FIXTURE s7aAccepted(SAMPLE decision-proposed-pending)": 1,
+        "ENGINE context patch": 1,
+        "FE_FIXTURE s7aDraft()": 4,
+        "FE_FIXTURE draftRevision DR(2)": 1,
+        "FE_FIXTURE s7aRevisions()": 1,
+        "FE_FIXTURE s7aValidation()": 1,
+        "FE_FIXTURE draftRevision DR(1)": 1,
+        "FE_FIXTURE s7aRegistration()": 1,
+        "SAMPLE experiments/ready-to-approve (experiment + plan) in a create result": 1,
+        "SAMPLE experiments/ready-to-approve#aiNativeExperimentGetV1": 1,
+        "FE_FIXTURE r3Sources(registered parent)": 1,
+        "SAMPLE experiments/ready-to-approve#aiNativePlanGetV1": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/reviews 202",
+        "POST /api/v1/quantbt/ai-native/decisions 201",
+        "POST /api/v1/quantbt/ai-native/decisions/dcn_3qvmtpfepjx35vhjd7ny/accept 200",
+        "PATCH /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/context 200",
+        "POST /api/v1/quantbt/ai-native/drafts 201",
+        "POST /api/v1/quantbt/ai-native/authoring/registrations 201",
+        "POST /api/v1/quantbt/ai-native/experiments 201"
+      ],
+      "console_errors": [],
+      "refusals": []
+    }
+  ]
+}

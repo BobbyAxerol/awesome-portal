@@ -24,6 +24,8 @@ import { progressApi } from "./progressClient";
 import { toResearchRefusal } from "./researchRefusal";
 import { preloadKatex } from "./Formula";
 import { JourneyMap } from "./JourneyMap";
+import { useAiNativeAvailability } from "../features/ai-native/state/entryAvailability"; // A3-G (B4)
+import { isAiNativeEntryKey } from "./screenRoutes"; // A3-G (B4)
 import type { AtlasDocument } from "./atlas";
 import {
   type AtlasQuery,
@@ -145,6 +147,10 @@ function JourneyMapContainer() {
   const snapshotAllowed =
     !read.data && (read.state.state === "unavailable" || read.state.state === "failed-retryable" || read.state.state === "stale");
   const accepted = read.data ?? (snapshotAllowed ? journeySnapshot as JourneyResponse : null);
+  /* A3-G (B4): the AI Native Loop cards say so when the server does not serve AI Native; read only for a map that draws them. */
+  const aiNative = useAiNativeAvailability(
+    accepted?.descriptor.phases.some((phase) => phase.cards.some((card) => isAiNativeEntryKey(card.target_key))) ?? false,
+  );
   const viewState: ResearchState = snapshotAllowed ? {
     state: "stale",
     reason: "Showing the saved map. Live status unavailable.",
@@ -160,6 +166,7 @@ function JourneyMapContainer() {
       onRetry={() => setRetry((value) => value + 1)}
       linkProblems={linkProblems}
       runId={query?.run_id ?? null}
+      aiNative={aiNative}
     />
   );
 }

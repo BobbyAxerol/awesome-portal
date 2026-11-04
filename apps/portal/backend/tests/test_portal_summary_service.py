@@ -463,7 +463,8 @@ async def test_healthy_sources_produce_available_schema_valid_summary() -> None:
         section.availability.state == "available" for section in summary.sections
     )
     assert summary.registry_counts.by_maturity["AVAILABLE"] == 4
-    assert summary.registry_counts.by_maturity["PROTOTYPE"] == 5
+    # Integration keeps self-access (AVAILABLE) and AI Native (PROTOTYPE).
+    assert summary.registry_counts.by_maturity["PROTOTYPE"] == 6
     assert summary.registry_counts.by_maturity["COMMISSIONED"] == 15
     assert summary.registry_counts.blocking_concerns == 5
     payload = summary.model_dump(mode="json")
@@ -927,7 +928,7 @@ def test_registry_counts_exact_for_default_source() -> None:
 
     assert dict(summary_counts.by_maturity) == {
         "AVAILABLE": 4,
-        "PROTOTYPE": 5,
+        "PROTOTYPE": 6,
         "COMMISSIONED": 15,
         "BLOCKED": 0,
         "HIDDEN": 0,

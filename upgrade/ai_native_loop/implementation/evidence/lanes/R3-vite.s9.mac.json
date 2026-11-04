@@ -1,0 +1,22 @@
+{
+  "schema_version": "ai_native.lane_receipt.v1",
+  "lane": "R3-vite",
+  "machine": "darwin-arm64 node-v24.11.1 python-3.13.3 (Mac, 18 cpu)",
+  "tree": "s9@7fa9910b+Q2",
+  "command": "cd apps/portal/frontend && npx vite build --outDir <scratchpad>/s9q2/dist_<tree> --emptyOutDir",
+  "exit_code": 1,
+  "files": 1,
+  "passed": 0,
+  "failed": 1,
+  "skipped": 0,
+  "failing_files": [
+    "apps/portal/frontend/src/research/NewRun.tsx"
+  ],
+  "file_counts": {
+    "passed": 0,
+    "failed": 1,
+    "skipped": 0
+  },
+  "source_format": "vite",
+  "note": "Build failed with 6 errors: MISSING_EXPORT CoverageWarnings, DatasetIdentity, SymbolCombobox, SymbolFacts, TimeframeChips ... from ./DataDeclaration (macOS casing); identical on both trees apart from the timing line"
+}

@@ -1,0 +1,414 @@
+{
+  "label": "PASS · fixture",
+  "lane": "AI Native e2e · fixture · system Chrome · page.route stubs",
+  "rows": [
+    {
+      "key": "vs-d-reject@1280",
+      "journey": "vs-d-reject",
+      "title": "VS-D · 06 reject: dialog with an optional reason → REJECTED with the reason, no Accept, nothing created",
+      "width": 1280,
+      "height": 800,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "D1 05 readout: review NOT_REQUESTED, Request review offered (one model turn · no QuantBT run)",
+          "ms": 153,
+          "ok": true
+        },
+        {
+          "step": "D2 Request review (double click = one POST) → GENERATING, locked Retry review with its reason",
+          "ms": 69,
+          "ok": true
+        },
+        {
+          "step": "D3 the screen polls the attempt: READY shown only after the stub served READY; the loop stops",
+          "ms": 10348,
+          "ok": true
+        },
+        {
+          "step": "D4 Save lesson → record as decision draft (rationale required) → one POST decisions → PROPOSED card with Review decision",
+          "ms": 204,
+          "ok": true
+        },
+        {
+          "step": "D5 Review decision → 06 Next version with the decision card (no accept call made by 05)",
+          "ms": 63,
+          "ok": true
+        },
+        {
+          "step": "DR1 Reject → reason → Reject (double click = one POST) → REJECTED card with the server reason",
+          "ms": 95,
+          "ok": true
+        }
+      ],
+      "step_count": 6,
+      "settled": [
+        {
+          "state": "05 review not requested",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "05 review READY",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "05 decision proposed",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "06 decision proposed",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "06 decision rejected",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 38,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "FE_FIXTURE readFixture(available).exposures": 2,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE s7Fixture / s7aSnapshot (SAMPLE memory/*)": 6,
+        "ENGINE session list": 1,
+        "REPO e2e/research-foundation/run-library.json": 1,
+        "FE_FIXTURE evidenceHub(HUB_VALUES) (research contract)": 1,
+        "FE_FIXTURE requestedSpec() (research contract)": 1,
+        "SAMPLE memory/profile-retracted-strength via s7Profile": 4,
+        "SAMPLE memory/readout-available (review state per attempt)": 5,
+        "SAMPLE memory/review-attempt-receipt#aiNativeReviewRequestV1": 1,
+        "ENGINE event stream": 3,
+        "SAMPLE memory/review-attempt-stale reshaped by s7Attempt(GENERATING)": 1,
+        "SAMPLE memory/review-attempt-stale reshaped by s7Attempt(READY)": 1,
+        "SAMPLE memory/decision-proposed-pending#aiNativeDecisionCreateV1": 1,
+        "SAMPLE memory/lineage-child": 2,
+        "SAMPLE memory/decision-rejected#aiNativeDecisionRejectV1 (record id of the proposal)": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/reviews 202",
+        "POST /api/v1/quantbt/ai-native/decisions 201",
+        "POST /api/v1/quantbt/ai-native/decisions/dcn_3qvmtpfepjx35vhjd7ny/reject 200"
+      ],
+      "console_errors": [],
+      "refusals": []
+    },
+    {
+      "key": "vs-d-reject@1440",
+      "journey": "vs-d-reject",
+      "title": "VS-D · 06 reject: dialog with an optional reason → REJECTED with the reason, no Accept, nothing created",
+      "width": 1440,
+      "height": 900,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "D1 05 readout: review NOT_REQUESTED, Request review offered (one model turn · no QuantBT run)",
+          "ms": 166,
+          "ok": true
+        },
+        {
+          "step": "D2 Request review (double click = one POST) → GENERATING, locked Retry review with its reason",
+          "ms": 69,
+          "ok": true
+        },
+        {
+          "step": "D3 the screen polls the attempt: READY shown only after the stub served READY; the loop stops",
+          "ms": 10353,
+          "ok": true
+        },
+        {
+          "step": "D4 Save lesson → record as decision draft (rationale required) → one POST decisions → PROPOSED card with Review decision",
+          "ms": 205,
+          "ok": true
+        },
+        {
+          "step": "D5 Review decision → 06 Next version with the decision card (no accept call made by 05)",
+          "ms": 62,
+          "ok": true
+        },
+        {
+          "step": "DR1 Reject → reason → Reject (double click = one POST) → REJECTED card with the server reason",
+          "ms": 99,
+          "ok": true
+        }
+      ],
+      "step_count": 6,
+      "settled": [
+        {
+          "state": "05 review not requested",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "05 review READY",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "05 decision proposed",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "06 decision proposed",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "06 decision rejected",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 38,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "FE_FIXTURE readFixture(available).exposures": 2,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE s7Fixture / s7aSnapshot (SAMPLE memory/*)": 6,
+        "ENGINE session list": 1,
+        "REPO e2e/research-foundation/run-library.json": 1,
+        "FE_FIXTURE evidenceHub(HUB_VALUES) (research contract)": 1,
+        "FE_FIXTURE requestedSpec() (research contract)": 1,
+        "SAMPLE memory/profile-retracted-strength via s7Profile": 4,
+        "SAMPLE memory/readout-available (review state per attempt)": 5,
+        "SAMPLE memory/review-attempt-receipt#aiNativeReviewRequestV1": 1,
+        "ENGINE event stream": 3,
+        "SAMPLE memory/review-attempt-stale reshaped by s7Attempt(GENERATING)": 1,
+        "SAMPLE memory/review-attempt-stale reshaped by s7Attempt(READY)": 1,
+        "SAMPLE memory/decision-proposed-pending#aiNativeDecisionCreateV1": 1,
+        "SAMPLE memory/lineage-child": 2,
+        "SAMPLE memory/decision-rejected#aiNativeDecisionRejectV1 (record id of the proposal)": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/reviews 202",
+        "POST /api/v1/quantbt/ai-native/decisions 201",
+        "POST /api/v1/quantbt/ai-native/decisions/dcn_3qvmtpfepjx35vhjd7ny/reject 200"
+      ],
+      "console_errors": [],
+      "refusals": []
+    },
+    {
+      "key": "vs-d-reject@1680",
+      "journey": "vs-d-reject",
+      "title": "VS-D · 06 reject: dialog with an optional reason → REJECTED with the reason, no Accept, nothing created",
+      "width": 1680,
+      "height": 1050,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "D1 05 readout: review NOT_REQUESTED, Request review offered (one model turn · no QuantBT run)",
+          "ms": 163,
+          "ok": true
+        },
+        {
+          "step": "D2 Request review (double click = one POST) → GENERATING, locked Retry review with its reason",
+          "ms": 71,
+          "ok": true
+        },
+        {
+          "step": "D3 the screen polls the attempt: READY shown only after the stub served READY; the loop stops",
+          "ms": 10345,
+          "ok": true
+        },
+        {
+          "step": "D4 Save lesson → record as decision draft (rationale required) → one POST decisions → PROPOSED card with Review decision",
+          "ms": 202,
+          "ok": true
+        },
+        {
+          "step": "D5 Review decision → 06 Next version with the decision card (no accept call made by 05)",
+          "ms": 62,
+          "ok": true
+        },
+        {
+          "step": "DR1 Reject → reason → Reject (double click = one POST) → REJECTED card with the server reason",
+          "ms": 93,
+          "ok": true
+        }
+      ],
+      "step_count": 6,
+      "settled": [
+        {
+          "state": "05 review not requested",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "05 review READY",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "05 decision proposed",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "06 decision proposed",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "06 decision rejected",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 38,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "FE_FIXTURE readFixture(available).exposures": 2,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE s7Fixture / s7aSnapshot (SAMPLE memory/*)": 6,
+        "ENGINE session list": 1,
+        "REPO e2e/research-foundation/run-library.json": 1,
+        "FE_FIXTURE evidenceHub(HUB_VALUES) (research contract)": 1,
+        "FE_FIXTURE requestedSpec() (research contract)": 1,
+        "SAMPLE memory/profile-retracted-strength via s7Profile": 4,
+        "SAMPLE memory/readout-available (review state per attempt)": 5,
+        "SAMPLE memory/review-attempt-receipt#aiNativeReviewRequestV1": 1,
+        "ENGINE event stream": 3,
+        "SAMPLE memory/review-attempt-stale reshaped by s7Attempt(GENERATING)": 1,
+        "SAMPLE memory/review-attempt-stale reshaped by s7Attempt(READY)": 1,
+        "SAMPLE memory/decision-proposed-pending#aiNativeDecisionCreateV1": 1,
+        "SAMPLE memory/lineage-child": 2,
+        "SAMPLE memory/decision-rejected#aiNativeDecisionRejectV1 (record id of the proposal)": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/reviews 202",
+        "POST /api/v1/quantbt/ai-native/decisions 201",
+        "POST /api/v1/quantbt/ai-native/decisions/dcn_3qvmtpfepjx35vhjd7ny/reject 200"
+      ],
+      "console_errors": [],
+      "refusals": []
+    }
+  ]
+}

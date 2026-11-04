@@ -1,0 +1,246 @@
+{
+  "label": "PASS · fixture",
+  "lane": "AI Native e2e · fixture · system Chrome · page.route stubs",
+  "rows": [
+    {
+      "key": "vs-a-lesson@1280",
+      "journey": "vs-a-lesson",
+      "title": "VS-A · Save lesson on the analysis card with an alpha pinned (POST observations, no value, refs from the read)",
+      "width": 1280,
+      "height": 800,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "AL1 02 agent view: analysis card with alpha pinned (not required)",
+          "ms": 171,
+          "ok": true
+        },
+        {
+          "step": "AL2 Save lesson → Record observation → one POST, receipt from the server",
+          "ms": 85,
+          "ok": true
+        }
+      ],
+      "step_count": 2,
+      "settled": [
+        {
+          "state": "02 agent",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "02 lesson saved",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [
+              "div.mono.an-note.an-card-note · Lesson saved as obs_7qzijts6htjvkplzupfx · nothing on this s"
+            ],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 18,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "KNOWN 404 catalog-v2 (F6-21)": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · list": 3,
+        "FE_FIXTURE writeFixture(agent).exposures": 3,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE writeFixture(agent)": 1,
+        "ENGINE session list": 1,
+        "CONTRACT research-preflight.dataset-catalog": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · staged read": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · binding": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · bars": 1,
+        "FE_FIXTURE observation(…) re-keyed from the request": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/observations 201"
+      ],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)"
+      ]
+    },
+    {
+      "key": "vs-a-lesson@1440",
+      "journey": "vs-a-lesson",
+      "title": "VS-A · Save lesson on the analysis card with an alpha pinned (POST observations, no value, refs from the read)",
+      "width": 1440,
+      "height": 900,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "AL1 02 agent view: analysis card with alpha pinned (not required)",
+          "ms": 181,
+          "ok": true
+        },
+        {
+          "step": "AL2 Save lesson → Record observation → one POST, receipt from the server",
+          "ms": 90,
+          "ok": true
+        }
+      ],
+      "step_count": 2,
+      "settled": [
+        {
+          "state": "02 agent",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "02 lesson saved",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [
+              "div.mono.an-note.an-card-note · Lesson saved as obs_qcf7rx6m2pnvau3ed4ut · nothing on this s"
+            ],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 18,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "KNOWN 404 catalog-v2 (F6-21)": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · list": 3,
+        "FE_FIXTURE writeFixture(agent).exposures": 3,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE writeFixture(agent)": 1,
+        "ENGINE session list": 1,
+        "CONTRACT research-preflight.dataset-catalog": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · staged read": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · binding": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · bars": 1,
+        "FE_FIXTURE observation(…) re-keyed from the request": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/observations 201"
+      ],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)"
+      ]
+    },
+    {
+      "key": "vs-a-lesson@1680",
+      "journey": "vs-a-lesson",
+      "title": "VS-A · Save lesson on the analysis card with an alpha pinned (POST observations, no value, refs from the read)",
+      "width": 1680,
+      "height": 1050,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "AL1 02 agent view: analysis card with alpha pinned (not required)",
+          "ms": 183,
+          "ok": true
+        },
+        {
+          "step": "AL2 Save lesson → Record observation → one POST, receipt from the server",
+          "ms": 87,
+          "ok": true
+        }
+      ],
+      "step_count": 2,
+      "settled": [
+        {
+          "state": "02 agent",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "02 lesson saved",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [
+              "div.mono.an-note.an-card-note · Lesson saved as obs_qv3kwlxxd4ns547iaxaz · nothing on this s"
+            ],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 18,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "KNOWN 404 catalog-v2 (F6-21)": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · list": 3,
+        "FE_FIXTURE writeFixture(agent).exposures": 3,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE writeFixture(agent)": 1,
+        "ENGINE session list": 1,
+        "CONTRACT research-preflight.dataset-catalog": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · staged read": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · binding": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · bars": 1,
+        "FE_FIXTURE observation(…) re-keyed from the request": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/observations 201"
+      ],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)"
+      ]
+    }
+  ]
+}

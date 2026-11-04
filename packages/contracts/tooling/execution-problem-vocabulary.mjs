@@ -9,7 +9,8 @@
 //  - MUTATION_SECURITY_CODES: `MutationSecurityDenial` of auth/mutation-security.ts, thrown by both controllers with status 403.
 //  - SHARED_TRANSPORT_CODES: the session guard (SESSION_REQUIRED), CurrentHumanWorkspaceProvisioner
 //    (WORKSPACE_PROVISIONING_CONFLICT, PORTAL_AUTHORITY_UNAVAILABLE) and http-error.filter.ts (REQUEST_REJECTED for any other
-//    HttpException, PORTAL_READ_STORE_UNAVAILABLE for a GET read-store outage, INTERNAL_ERROR for every unclassified failure;
+//    HttpException, SERVICE_UNAVAILABLE for a generic HttpException503,
+//    PORTAL_READ_STORE_UNAVAILABLE for a GET read-store outage, INTERNAL_ERROR for every unclassified failure;
 //    the last is the only code that appears with an undeclared status, 500).
 //  - ACCESS_ROUTE_CODES: the two codes access.controller.ts itself raises. PENDING_CONTROL_ROUTE_CODES: the code
 //    pending-control.controller.ts itself raises besides the PendingControlReason members (NOT_FOUND and UNAVAILABLE are members).
@@ -24,7 +25,7 @@ export const ACCESS_REFUSAL_CODES = Object.freeze([
 export const MUTATION_SECURITY_CODES = Object.freeze(['ORIGIN_MISSING', 'ORIGIN_DENIED', 'CSRF_MISSING', 'CSRF_INVALID']);
 export const SHARED_TRANSPORT_CODES = Object.freeze([
   'SESSION_REQUIRED', 'WORKSPACE_PROVISIONING_CONFLICT', 'PORTAL_AUTHORITY_UNAVAILABLE', 'REQUEST_REJECTED',
-  'PORTAL_READ_STORE_UNAVAILABLE', 'INTERNAL_ERROR',
+  'SERVICE_UNAVAILABLE', 'PORTAL_READ_STORE_UNAVAILABLE', 'INTERNAL_ERROR',
 ]);
 export const ACCESS_ROUTE_CODES = Object.freeze(['ACCESS_INPUT_INVALID', 'IDEMPOTENCY_KEY_REQUIRED']);
 export const PENDING_CONTROL_ROUTE_CODES = Object.freeze(['PENDING_CONTROL_INPUT_INVALID']);

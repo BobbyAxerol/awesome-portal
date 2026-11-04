@@ -63,6 +63,13 @@ function mount({ route = "/", registryDocument = registry, registryStatus }: Mou
     if (url.includes("/api/v1/research/")) {
       return new Response(JSON.stringify({ error: { code: "NOT_UNDER_TEST", message: "not under test" } }), { status: 404 });
     }
+    // The AI Native server flag off: the module's one typed panel, not a run of the loop.
+    if (url.includes("/api/v1/quantbt/ai-native")) {
+      return new Response(JSON.stringify({ error: { code: "AI_NATIVE_NOT_ENABLED", message: "not enabled" } }), { status: 404 });
+    }
+    if (url.includes("/api/v1/quantbt/runs")) {
+      return new Response(JSON.stringify({ error: { code: "NOT_UNDER_TEST", message: "not under test" } }), { status: 404 });
+    }
     // QuantBT run endpoints are not under test here.
     return new Response(JSON.stringify([]), { status: 200 });
   }) as unknown as typeof fetch;
@@ -161,15 +168,17 @@ describe("registry-driven sidebar", () => {
   });
 
   it("adds a new commissioned feature from a registry entry alone", async () => {
+    const template = registry.features.find((f) => f.id === "ALPHA_POOL")!;
     const extended: PortalRegistryDocument = {
       ...registry,
       features: [
         ...registry.features,
         {
-          ...registry.features.find((f) => f.id === "ALPHA_POOL")!,
+          ...template,
           id: "SYNTHETIC_FEATURE",
           label: "Synthetic Feature",
           canonical_route: "/research/synthetic",
+          navigation: { ...template.navigation, show_in_sidebar: true },
         },
       ],
     };
@@ -183,6 +192,47 @@ describe("registry-driven sidebar", () => {
     const nav = await screen.findByRole("navigation", { name: "Primary navigation" });
     const active = nav.querySelector(".portal-navitem-active");
     expect(active?.textContent).toContain("Portal Map");
+  });
+
+  it("gives AI Native Loop the rail and the breadcrumb on its own routes, and mounts the module", async () => {
+    mount({ route: "/research/quantbt/ai-native/start" });
+    const nav = await screen.findByRole("navigation", { name: "Primary navigation" });
+    const active = nav.querySelectorAll(".portal-navitem-active");
+    expect(active.length).toBe(1);
+    expect(active[0].textContent).toContain("AI Native Loop");
+    expect(active[0].getAttribute("aria-current")).toBe("page");
+    const quantbt = within(nav).getByText("QuantBT Backtest").closest("a");
+    expect(quantbt?.getAttribute("aria-current")).not.toBe("page");
+    const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect(within(crumbs).getByText("Research")).toBeTruthy();
+    expect(within(crumbs).getByText("AI Native Loop")).toBeTruthy();
+    expect(within(crumbs).queryByText("QuantBT Backtest")).toBeNull();
+    // The module, not a preview: it keeps the frame the QuantBT module used to supply.
+    await waitFor(() => expect(document.querySelector(".research-screen:not([data-own-frame]) .an-map")).toBeTruthy(), {
+      timeout: 15_000,
+    });
+    expect(screen.queryByText(/not built yet/)).toBeNull();
+  }, 20_000);
+
+  it("keeps QuantBT Backtest as the one active entry on its other routes", async () => {
+    mount({ route: "/research/quantbt/journey" });
+    const nav = await screen.findByRole("navigation", { name: "Primary navigation" });
+    const active = nav.querySelectorAll(".portal-navitem-active");
+    expect(active.length).toBe(1);
+    expect(active[0].textContent).toContain("QuantBT Backtest");
+    expect(active[0].getAttribute("aria-current")).toBe("page");
+    const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect(within(crumbs).getByText("QuantBT Backtest")).toBeTruthy();
+  });
+
+  it("marks one entry under any nested canonical route, not its parent as well", async () => {
+    mount({ route: "/execution/operations" });
+    const nav = await screen.findByRole("navigation", { name: "Primary navigation" });
+    const active = nav.querySelectorAll(".portal-navitem-active");
+    expect(active.length).toBe(1);
+    expect(active[0].textContent).toContain(
+      registry.features.find((f) => f.id === "EXECUTION_OPERATIONS")!.label,
+    );
   });
 });
 
@@ -201,10 +251,18 @@ describe("commissioned preview", () => {
       "portal.preferences.v1",
       JSON.stringify({ showCommissioned: false, theme: "research", density: "comfortable" }),
     );
+    mount({ route: "/data/catalog" });
+    await waitFor(() => expect(screen.getByText(/not built yet/)).toBeTruthy());
+    const nav = screen.getByRole("navigation", { name: "Primary navigation" });
+    expect(within(nav).queryByText("Data Catalog")).toBeNull();
+  });
+
+  it("still reaches a route the registry keeps off the sidebar and the palette", async () => {
     mount({ route: "/research/alphas" });
     await waitFor(() => expect(screen.getByText(/not built yet/)).toBeTruthy());
     const nav = screen.getByRole("navigation", { name: "Primary navigation" });
     expect(within(nav).queryByText("Alpha Pool")).toBeNull();
+    expect(nav.querySelector(".portal-navitem-active")).toBeNull();
   });
 });
 

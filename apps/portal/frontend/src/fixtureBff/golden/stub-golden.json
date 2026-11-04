@@ -194,8 +194,8 @@
   "default GET /screens/accounts/acc_bnc_core": {
    "status": 200,
    "contentType": "application/json",
-   "sha256": "fe6d03dd0e024b3c2dd19ea8055faeed057e19d74ef89cf368fab338a67103e6",
-   "bytes": 1857,
+   "sha256": "97bbe8a84f7589f66c697f4d245391d0891897239da3629832338c7e7173b3a0",
+   "bytes": 2032,
    "gap": false
   },
   "default GET /resources/alphas/alpha_a": {
@@ -285,64 +285,64 @@
   "default GET /resources/accounts/acc_a": {
    "status": 200,
    "contentType": "application/json",
-   "sha256": "616482ae8543f620a3df60e7a30d9a5ad09a242c3354ea3aad5edd6b1188cfde",
-   "bytes": 3984,
+   "sha256": "3bac248caf997fbc9fbefdbc276d429c1537729f515e2508d456681d8a7aaab1",
+   "bytes": 4026,
    "gap": false
   },
   "default GET /resources/accounts/acc_bnc_core": {
    "status": 200,
    "contentType": "application/json",
-   "sha256": "b69af080a63f26139392a8a6a32c6ea9bfa03e02ad0bc09a81b049b5adbe8b99",
-   "bytes": 4089,
+   "sha256": "2140920de569f83c3677a3c2647ee72c0fdaae59f77b1fd68c4a8bf7846b5425",
+   "bytes": 4131,
    "gap": false
   },
   "default GET /resources/accounts/acc_bnc_sub": {
    "status": 200,
    "contentType": "application/json",
-   "sha256": "0c1a3c39ceceae406ca83850f63e05646d517390c0c44b0720c59ed49f11f119",
-   "bytes": 4074,
+   "sha256": "254fe16ba12a43447ddef8f7a20587e264993a92f4121e62fb4a955f4128d9a6",
+   "bytes": 4116,
    "gap": false
   },
   "default GET /resources/accounts/acc_bnc_sat": {
    "status": 200,
    "contentType": "application/json",
-   "sha256": "04e002d09e6858681b07e4c8eb41884a205202b93b48cdf7135b65e6b9a455c3",
-   "bytes": 4074,
+   "sha256": "1b12060d92db5f0bea67dc53fa1d504b0f123aa92d2f885753bec18403266a10",
+   "bytes": 4116,
    "gap": false
   },
   "default GET /resources/accounts/acc_okx_main": {
    "status": 200,
    "contentType": "application/json",
-   "sha256": "198ea1b8b0396d2763d856c88936c9b63aafb3cca3634b22d354370859bf2bb1",
-   "bytes": 4089,
+   "sha256": "3cd2b3b8f34ce3e58c296847c5b63fc366877254dcb2b5e7731a2047b1b7b0e4",
+   "bytes": 4131,
    "gap": false
   },
   "default GET /resources/accounts/acc_pap_sim": {
    "status": 200,
    "contentType": "application/json",
-   "sha256": "d2f66c852789ddd1d5d8a01ad96fc8ecef1da27eb19c9aa51bd7b7a99ef2e7bb",
-   "bytes": 4074,
+   "sha256": "7e536b3d0b5981aab65b10d4365e378ab3e14d7b79f91c8bfb294746e900462b",
+   "bytes": 4116,
    "gap": false
   },
   "default GET /resources/accounts/acc_tn_bnc": {
    "status": 200,
    "contentType": "application/json",
-   "sha256": "166b8df1f506f55c0b2de36e900a0d51529a1b593d4a2fcaf290d3d1a9bdd634",
-   "bytes": 4059,
+   "sha256": "fec62154d22a7a5f521183c205a491fbf43e443d55d03c3b1154d24de889c880",
+   "bytes": 4101,
    "gap": false
   },
   "default GET /resources/accounts/acc_err": {
    "status": 200,
    "contentType": "application/json",
-   "sha256": "8f376c420b9fdbb5051b971a432be2abb510064c701c435543a5499897a2d4bb",
-   "bytes": 4014,
+   "sha256": "4fa1ae397e61e6c34684b16abedcffd80c05bf9327fc862a6fc89ae206be8589",
+   "bytes": 4056,
    "gap": false
   },
   "default GET /resources/accounts/acc_unknown": {
    "status": 200,
    "contentType": "application/json",
-   "sha256": "4e97b90f1f18affa2302503d3328077f5026e60fcc3979a651aaf7684c6a4078",
-   "bytes": 4074,
+   "sha256": "633ca57a257623af3264dad7fcf851c21550fdf1f8fab7ef0c14d33591385d5b",
+   "bytes": 4116,
    "gap": false
   },
   "default GET /resources/bindings/bnc_main@BINANCE": {
@@ -1706,8 +1706,8 @@
   "operationsV2 GET /screens/accounts/acc_bnc_core": {
    "status": 200,
    "contentType": "application/json",
-   "sha256": "fe6d03dd0e024b3c2dd19ea8055faeed057e19d74ef89cf368fab338a67103e6",
-   "bytes": 1857,
+   "sha256": "97bbe8a84f7589f66c697f4d245391d0891897239da3629832338c7e7173b3a0",
+   "bytes": 2032,
    "gap": false
   },
   "operationsV2 GET /resources/alphas/alpha_a": {
@@ -1797,64 +1797,64 @@
   "operationsV2 GET /resources/accounts/acc_a": {
    "status": 200,
    "contentType": "application/json",
-   "sha256": "616482ae8543f620a3df60e7a30d9a5ad09a242c3354ea3aad5edd6b1188cfde",
-   "bytes": 3984,
+   "sha256": "3bac248caf997fbc9fbefdbc276d429c1537729f515e2508d456681d8a7aaab1",
+   "bytes": 4026,
    "gap": false
   },
   "operationsV2 GET /resources/accounts/acc_bnc_core": {
    "status": 200,
    "contentType": "application/json",
-   "sha256": "b69af080a63f26139392a8a6a32c6ea9bfa03e02ad0bc09a81b049b5adbe8b99",
-   "bytes": 4089,
+   "sha256": "2140920de569f83c3677a3c2647ee72c0fdaae59f77b1fd68c4a8bf7846b5425",
+   "bytes": 4131,
    "gap": false
   },
   "operationsV2 GET /resources/accounts/acc_bnc_sub": {
    "status": 200,
    "contentType": "application/json",
-   "sha256": "0c1a3c39ceceae406ca83850f63e05646d517390c0c44b0720c59ed49f11f119",
-   "bytes": 4074,
+   "sha256": "254fe16ba12a43447ddef8f7a20587e264993a92f4121e62fb4a955f4128d9a6",
+   "bytes": 4116,
    "gap": false
   },
   "operationsV2 GET /resources/accounts/acc_bnc_sat": {
    "status": 200,
    "contentType": "application/json",
-   "sha256": "04e002d09e6858681b07e4c8eb41884a205202b93b48cdf7135b65e6b9a455c3",
-   "bytes": 4074,
+   "sha256": "1b12060d92db5f0bea67dc53fa1d504b0f123aa92d2f885753bec18403266a10",
+   "bytes": 4116,
    "gap": false
   },
   "operationsV2 GET /resources/accounts/acc_okx_main": {
    "status": 200,
    "contentType": "application/json",
-   "sha256": "198ea1b8b0396d2763d856c88936c9b63aafb3cca3634b22d354370859bf2bb1",
-   "bytes": 4089,
+   "sha256": "3cd2b3b8f34ce3e58c296847c5b63fc366877254dcb2b5e7731a2047b1b7b0e4",
+   "bytes": 4131,
    "gap": false
   },
   "operationsV2 GET /resources/accounts/acc_pap_sim": {
    "status": 200,
    "contentType": "application/json",
-   "sha256": "d2f66c852789ddd1d5d8a01ad96fc8ecef1da27eb19c9aa51bd7b7a99ef2e7bb",
-   "bytes": 4074,
+   "sha256": "7e536b3d0b5981aab65b10d4365e378ab3e14d7b79f91c8bfb294746e900462b",
+   "bytes": 4116,
    "gap": false
   },
   "operationsV2 GET /resources/accounts/acc_tn_bnc": {
    "status": 200,
    "contentType": "application/json",
-   "sha256": "166b8df1f506f55c0b2de36e900a0d51529a1b593d4a2fcaf290d3d1a9bdd634",
-   "bytes": 4059,
+   "sha256": "fec62154d22a7a5f521183c205a491fbf43e443d55d03c3b1154d24de889c880",
+   "bytes": 4101,
    "gap": false
   },
   "operationsV2 GET /resources/accounts/acc_err": {
    "status": 200,
    "contentType": "application/json",
-   "sha256": "8f376c420b9fdbb5051b971a432be2abb510064c701c435543a5499897a2d4bb",
-   "bytes": 4014,
+   "sha256": "4fa1ae397e61e6c34684b16abedcffd80c05bf9327fc862a6fc89ae206be8589",
+   "bytes": 4056,
    "gap": false
   },
   "operationsV2 GET /resources/accounts/acc_unknown": {
    "status": 200,
    "contentType": "application/json",
-   "sha256": "4e97b90f1f18affa2302503d3328077f5026e60fcc3979a651aaf7684c6a4078",
-   "bytes": 4074,
+   "sha256": "633ca57a257623af3264dad7fcf851c21550fdf1f8fab7ef0c14d33591385d5b",
+   "bytes": 4116,
    "gap": false
   },
   "operationsV2 GET /resources/bindings/bnc_main@BINANCE": {
@@ -3239,8 +3239,8 @@
   "screensV2 GET /screens/accounts/acc_bnc_core": {
    "status": 200,
    "contentType": "application/json",
-   "sha256": "fe6d03dd0e024b3c2dd19ea8055faeed057e19d74ef89cf368fab338a67103e6",
-   "bytes": 1857,
+   "sha256": "97bbe8a84f7589f66c697f4d245391d0891897239da3629832338c7e7173b3a0",
+   "bytes": 2032,
    "gap": false
   },
   "screensV2 GET /resources/alphas/alpha_a": {
@@ -4842,8 +4842,8 @@
   "operationsV2+screensV2 GET /screens/accounts/acc_bnc_core": {
    "status": 200,
    "contentType": "application/json",
-   "sha256": "fe6d03dd0e024b3c2dd19ea8055faeed057e19d74ef89cf368fab338a67103e6",
-   "bytes": 1857,
+   "sha256": "97bbe8a84f7589f66c697f4d245391d0891897239da3629832338c7e7173b3a0",
+   "bytes": 2032,
    "gap": false
   },
   "operationsV2+screensV2 GET /resources/alphas/alpha_a": {

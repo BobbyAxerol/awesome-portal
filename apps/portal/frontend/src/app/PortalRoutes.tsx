@@ -26,6 +26,7 @@ import {
 } from "../execution/previewRegistry";
 import { screenDeliveryProfile, screenDeliveryPolicy } from "../execution/profile";
 import { isV2Screen } from "../execution/v2/flags";
+import { ModuleErrorBoundary } from "./ModuleErrorBoundary"; // A3-G (C5)
 import { withContext } from "../execution/v2/urlState";
 import { SELF_ENTRY_PATH, SelfWorkspaceContext } from "./selfNavView";
 
@@ -48,6 +49,9 @@ const QuantBTModule = lazy(() =>
 );
 const PlanningModule = lazy(() =>
   import("../features/planning/PlanningModule").then((m) => ({ default: m.PlanningModule })),
+);
+const AiNativeModule = lazy(() =>
+  import("../features/ai-native/AiNativeModule").then((m) => ({ default: m.AiNativeModule })),
 );
 const UsersAccess = lazy(() =>
   import("../features/admin/UsersAccess").then((m) => ({ default: m.UsersAccess })),
@@ -139,6 +143,7 @@ const MODULES: Record<string, { component: ComponentType; wildcard?: boolean }> 
   PROFILE_ACCESS: { component: V2Access !== null ? ProfileAccessEntry : ProfileAccess },
   PORTAL_MAP: { component: PortalMap },
   QUANTBT_RESEARCH: { component: QuantBTModule, wildcard: true },
+  AI_NATIVE_LOOP: { component: AiNativeModule, wildcard: true },
   PLANNING: { component: PlanningModule, wildcard: true },
 };
 
@@ -301,7 +306,8 @@ export function PortalRoutes({ registry }: { registry: PortalRegistryDocument })
             feature.canonical_route === "/"
               ? "/"
               : `${feature.canonical_route}${module?.wildcard ? "/*" : ""}`;
-          return <Route key={feature.id} path={path} element={element} />;
+          /* A3-G (C5): a module that fails to load or to render says so in its pane, with Retry and Back. */
+          return <Route key={feature.id} path={path} element={<ModuleErrorBoundary label={feature.label}>{element}</ModuleErrorBoundary>} />;
         })}
 
         {/* Account administration: session-scoped, not a registry feature. The

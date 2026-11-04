@@ -1,0 +1,233 @@
+[
+  {
+    "schema_version": "ai_native.agent_bridge.request.v1",
+    "task_id": "task_example",
+    "turn_id": "turn_write_proposal",
+    "attempt_id": "attempt_01",
+    "request_key": "turn_write_proposal:attempt_01",
+    "actor_context_ref": "actor_context_server_resolved",
+    "connection_ref": "approved_connection_ref",
+    "model_profile_ref": "profile_test_adapter_a",
+    "instruction_pack_ref": "instruction_pack_versioned_ref",
+    "context_manifest_ref": "context_manifest_frozen_ref",
+    "message_bundle_ref": "message_bundle_ref",
+    "tool_catalog_ref": "approved_tool_catalog_ref",
+    "budget_ref": "model_budget_ref",
+    "policy_revision": "policy_revision_ref"
+  },
+  {
+    "schema_version": "ai_native.agent_bridge.event.v1",
+    "event_id": "evt_write_proposal_001",
+    "turn_id": "turn_write_proposal",
+    "attempt_id": "attempt_01",
+    "sequence": 1,
+    "step_index": 0,
+    "emitted_at": "2026-10-19T09:00:18Z",
+    "type": "turn.started",
+    "payload": {
+      "model_profile_ref": "profile_test_adapter_a",
+      "capability_revision": "cap_rev_0001",
+      "bridge_version": "bridge_test_0.1.0",
+      "provider_request_ref": "preq_write_proposal_s0",
+      "continuation_of": "NONE"
+    }
+  },
+  {
+    "schema_version": "ai_native.agent_bridge.event.v1",
+    "event_id": "evt_write_proposal_002",
+    "turn_id": "turn_write_proposal",
+    "attempt_id": "attempt_01",
+    "sequence": 2,
+    "step_index": 0,
+    "emitted_at": "2026-10-19T09:00:19Z",
+    "type": "tool.call.completed",
+    "payload": {
+      "tool_call_id": "tc_prop_01",
+      "name": "ai_native.propose_source_change",
+      "arguments": {
+        "draft_ref": "draft_example_0002",
+        "base_revision": "draft_rev_0001",
+        "diff_ref": "diff_example_0001"
+      },
+      "arguments_complete": true
+    }
+  },
+  {
+    "schema_version": "ai_native.agent_bridge.event.v1",
+    "event_id": "evt_write_proposal_003",
+    "turn_id": "turn_write_proposal",
+    "attempt_id": "attempt_01",
+    "sequence": 3,
+    "step_index": 0,
+    "emitted_at": "2026-10-19T09:00:21Z",
+    "type": "usage.updated",
+    "payload": {
+      "receipt": {
+        "schema_version": "ai_native.agent_bridge.usage_receipt.v1",
+        "receipt_id": "rcpt_write_proposal_s0_r1",
+        "turn_id": "turn_write_proposal",
+        "attempt_id": "attempt_01",
+        "provider_request_ref": "preq_write_proposal_s0",
+        "model_profile_ref": "profile_test_adapter_a",
+        "usage_revision": 1,
+        "marker": "FINAL",
+        "mapping_version": "usage_mapping_test_v1",
+        "usage_schema_ref": "test_adapter.usage.v1",
+        "availability": "REPORTED",
+        "cache_outcome": "NO_READ_NO_WRITE",
+        "quantities": {
+          "ordinary_input_tokens": 1500,
+          "cache_read_input_tokens": 0,
+          "cache_write_input_tokens": 0,
+          "cache_write_buckets": [],
+          "input_total_tokens": 1500,
+          "output_tokens": 260,
+          "reasoning_tokens_in_output": null
+        },
+        "category_basis": {
+          "ordinary_input": "REPORTED",
+          "cache_read": "CONFIRMED_ABSENT",
+          "cache_write": "CONFIRMED_ABSENT",
+          "output": "REPORTED"
+        },
+        "cost": {
+          "state": "PRICEABLE_BY_SNAPSHOT",
+          "pricing_ref": "pricing_snapshot_example_ref"
+        },
+        "raw_usage_ref": "raw_usage_redacted_write_proposal_s0_r1",
+        "recorded_at": "2026-10-19T09:00:20Z"
+      }
+    }
+  },
+  {
+    "schema_version": "ai_native.agent_bridge.event.v1",
+    "event_id": "evt_write_proposal_004",
+    "turn_id": "turn_write_proposal",
+    "attempt_id": "attempt_01",
+    "sequence": 4,
+    "step_index": 0,
+    "emitted_at": "2026-10-19T09:00:22Z",
+    "type": "turn.completed",
+    "payload": {
+      "terminal_reason": "AWAITING_TOOL_RESULTS",
+      "pending_tool_call_ids": [
+        "tc_prop_01"
+      ],
+      "pending_interaction_id": null,
+      "final_usage_receipt_id": null,
+      "notices": []
+    }
+  },
+  {
+    "schema_version": "ai_native.agent_bridge.tool_result.v1",
+    "turn_id": "turn_write_proposal",
+    "attempt_id": "attempt_01",
+    "tool_call_id": "tc_prop_01",
+    "request_key": "turn_write_proposal:attempt_01:tc_prop_01",
+    "outcome": "SUCCEEDED",
+    "operation_receipt_ref": "op_receipt_proposal_01",
+    "produced_at": "2026-10-19T09:00:23Z",
+    "output": {
+      "kind": "INLINE_BOUNDED",
+      "content": "proposal stored as PROPOSED; not applied; user review required",
+      "artifact_ref": null,
+      "truncated": false,
+      "content_trust": "UNTRUSTED_TOOL_OUTPUT"
+    }
+  },
+  {
+    "schema_version": "ai_native.agent_bridge.event.v1",
+    "event_id": "evt_write_proposal_005",
+    "turn_id": "turn_write_proposal",
+    "attempt_id": "attempt_01",
+    "sequence": 5,
+    "step_index": 1,
+    "emitted_at": "2026-10-19T09:00:24Z",
+    "type": "turn.started",
+    "payload": {
+      "model_profile_ref": "profile_test_adapter_a",
+      "capability_revision": "cap_rev_0001",
+      "bridge_version": "bridge_test_0.1.0",
+      "provider_request_ref": "preq_write_proposal_s1",
+      "continuation_of": "TOOL_RESULTS"
+    }
+  },
+  {
+    "schema_version": "ai_native.agent_bridge.event.v1",
+    "event_id": "evt_write_proposal_006",
+    "turn_id": "turn_write_proposal",
+    "attempt_id": "attempt_01",
+    "sequence": 6,
+    "step_index": 1,
+    "emitted_at": "2026-10-19T09:00:25Z",
+    "type": "text.delta",
+    "payload": {
+      "block_index": 0,
+      "text": "Da tao de xuat tach vol_len khoi slow. Ban review diff roi Apply theo revision."
+    }
+  },
+  {
+    "schema_version": "ai_native.agent_bridge.event.v1",
+    "event_id": "evt_write_proposal_007",
+    "turn_id": "turn_write_proposal",
+    "attempt_id": "attempt_01",
+    "sequence": 7,
+    "step_index": 1,
+    "emitted_at": "2026-10-19T09:00:27Z",
+    "type": "usage.updated",
+    "payload": {
+      "receipt": {
+        "schema_version": "ai_native.agent_bridge.usage_receipt.v1",
+        "receipt_id": "rcpt_write_proposal_s1_r1",
+        "turn_id": "turn_write_proposal",
+        "attempt_id": "attempt_01",
+        "provider_request_ref": "preq_write_proposal_s1",
+        "model_profile_ref": "profile_test_adapter_a",
+        "usage_revision": 1,
+        "marker": "FINAL",
+        "mapping_version": "usage_mapping_test_v1",
+        "usage_schema_ref": "test_adapter.usage.v1",
+        "availability": "REPORTED",
+        "cache_outcome": "NO_READ_NO_WRITE",
+        "quantities": {
+          "ordinary_input_tokens": 1900,
+          "cache_read_input_tokens": 0,
+          "cache_write_input_tokens": 0,
+          "cache_write_buckets": [],
+          "input_total_tokens": 1900,
+          "output_tokens": 60,
+          "reasoning_tokens_in_output": null
+        },
+        "category_basis": {
+          "ordinary_input": "REPORTED",
+          "cache_read": "CONFIRMED_ABSENT",
+          "cache_write": "CONFIRMED_ABSENT",
+          "output": "REPORTED"
+        },
+        "cost": {
+          "state": "PRICEABLE_BY_SNAPSHOT",
+          "pricing_ref": "pricing_snapshot_example_ref"
+        },
+        "raw_usage_ref": "raw_usage_redacted_write_proposal_s1_r1",
+        "recorded_at": "2026-10-19T09:00:26Z"
+      }
+    }
+  },
+  {
+    "schema_version": "ai_native.agent_bridge.event.v1",
+    "event_id": "evt_write_proposal_008",
+    "turn_id": "turn_write_proposal",
+    "attempt_id": "attempt_01",
+    "sequence": 8,
+    "step_index": 1,
+    "emitted_at": "2026-10-19T09:00:28Z",
+    "type": "turn.completed",
+    "payload": {
+      "terminal_reason": "END_TURN",
+      "pending_tool_call_ids": [],
+      "pending_interaction_id": null,
+      "final_usage_receipt_id": "rcpt_write_proposal_s1_r1",
+      "notices": []
+    }
+  }
+]

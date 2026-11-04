@@ -1,0 +1,32 @@
+{
+  "label": "negative",
+  "probe": "tool result with output and failure",
+  "kind": "DOCUMENT",
+  "expected": {
+    "zod": false,
+    "ajv": false,
+    "outcome": "SUBMIT_REFUSED_NOTHING_SENT"
+  },
+  "document": {
+    "schema_version": "ai_native.agent_bridge.tool_result.v1",
+    "turn_id": "turn_read_tool",
+    "attempt_id": "attempt_01",
+    "tool_call_id": "tc_read_01",
+    "request_key": "turn_read_tool:attempt_01:tc_read_01",
+    "outcome": "SUCCEEDED",
+    "operation_receipt_ref": "op_receipt_read_01",
+    "produced_at": "2026-10-19T09:00:12Z",
+    "output": {
+      "kind": "INLINE_BOUNDED",
+      "content": "evidence summary excerpt (bounded, untrusted)",
+      "artifact_ref": null,
+      "truncated": false,
+      "content_trust": "UNTRUSTED_TOOL_OUTPUT"
+    },
+    "failure": {
+      "code": "X_FAILED",
+      "message_safe": "x",
+      "retryable": false
+    }
+  }
+}

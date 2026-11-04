@@ -30,6 +30,10 @@ class ResearchProgressRelayError(RuntimeError):
     """A private relay response cannot be trusted as an acknowledgement."""
 
 
+class _RelayUnreachable(ResearchProgressRelayError):
+    """F12: no HTTP answer at all (refused, unresolved, timed out), as opposed to an answer that refused."""
+
+
 def _service_principal(secret: str) -> str:
     now = int(time.time())
     payload = {
@@ -81,6 +85,9 @@ class ResearchProgressRelay:
         self.secret = secret
         self.timeout_seconds = timeout_seconds
         self._ack_path = self.journal.root / "relay-ack.json"
+        # F12: whether the last failed flush met no Control API at all; the
+        # start gate waits longer through an outage than through a refusal.
+        self.last_flush_unreachable = False
 
     @classmethod
     def from_environment(
@@ -155,8 +162,10 @@ class ResearchProgressRelay:
                         raise ResearchProgressRelayError("P14 terminal split source is unavailable") from exc
             try:
                 await asyncio.to_thread(self._post, body)
-            except ResearchProgressRelayError:
+            except ResearchProgressRelayError as exc:
+                self.last_flush_unreachable = isinstance(exc, _RelayUnreachable)
                 return False
+            self.last_flush_unreachable = False
             self._write_ack(int(event["sequence"]))
         return int(self._read_ack()) >= int(page["latest_sequence"])
 
@@ -190,8 +199,10 @@ class ResearchProgressRelay:
                 if response.status != 202:
                     raise ResearchProgressRelayError("P11 progress relay was rejected")
                 raw = response.read(8_192)
-        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        except urllib.error.HTTPError as exc:
             raise ResearchProgressRelayError("P11 progress relay is unavailable") from exc
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            raise _RelayUnreachable("P11 progress relay is unavailable") from exc
         try:
             decoded = json.loads(raw.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:

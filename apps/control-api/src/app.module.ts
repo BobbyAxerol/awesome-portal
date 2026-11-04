@@ -260,6 +260,8 @@ import { ResearchAlphaVersionPublicationController } from "./research/alpha-vers
 import { ResearchReleaseCandidatePublicationController } from "./research/release-candidate-publication.controller";
 import { ResearchReleaseCandidatePublicationRepository } from "./research/release-candidate-publication.repository";
 import { ResearchReleaseCandidatePublicationService } from "./research/release-candidate-publication.service";
+// AI Native (ANX-01)
+import { AI_NATIVE_CONTROLLERS, AI_NATIVE_PROVIDERS } from "./ai-native/ai-native.module";
 import { P22PublicationBridgeService } from "./research/p22-publication-bridge.service";
 import { CurrentHumanWorkspaceProvisioner } from "./execution-v2/current-human-workspace";
 import { CurrentViewCoreComposition } from "./execution-v2/current-view-composition";
@@ -473,6 +475,8 @@ export class AppModule implements OnApplicationShutdown {
         ResearchReleaseCandidateController,
         ResearchReleaseCandidatePublicationController,
         ResearchAlphaVersionPublicationController,
+        // AI Native (ANX-01)
+        ...AI_NATIVE_CONTROLLERS,
       ],
       providers: [
         { provide: BINDING_FINANCIAL_BATCH_SOURCE, useValue: dependencies.bindingFinancialBatch ?? createRetainedBindingFinancialBatchSource() },
@@ -849,6 +853,8 @@ export class AppModule implements OnApplicationShutdown {
         AdminGuard,
         OwnerAccessGuard,
         OwnerAccessService,
+        // AI Native (ANX-01)
+        ...AI_NATIVE_PROVIDERS,
       ],
     };
   }

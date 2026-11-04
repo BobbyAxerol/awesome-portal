@@ -1,0 +1,179 @@
+{
+  "schema_version": "ai_native.draft_revision_contract.v1",
+  "draft_id": "dft_7bv6qetizeu4s7bfhy5o",
+  "revision_id": "dr_xuhhgbll7ozoaoa2o6dc",
+  "source_digest": "sha256:03bd222551a803c56cc05e52dbbe549800350262d785a81fad928f03dd768652",
+  "parse": {
+    "state": "PARSED",
+    "reason_code": null,
+    "message": null,
+    "line": null
+  },
+  "version_label": "1.0.0",
+  "declaration": {
+    "state": "VALID",
+    "reason": null,
+    "schema_version": "research.alpha-source.v1",
+    "entrypoint": "generate_signals",
+    "timeframes": [
+      "1h",
+      "4h",
+      "1d"
+    ],
+    "required_columns": [
+      "close"
+    ],
+    "warmup_bars": 96,
+    "seed_required": false
+  },
+  "parameters": [
+    {
+      "name": "fast",
+      "declaration": {
+        "kind": "int_range",
+        "low": 5,
+        "high": 20,
+        "step": 1
+      },
+      "role": "RANGE",
+      "fixed": null,
+      "default": {
+        "state": "NOT_DECLARED"
+      },
+      "suggested": null,
+      "user_selected": {
+        "value": 12,
+        "preview_id": "pv_td2ohvltnssn43ftnpdn"
+      },
+      "span": {
+        "start_line": 12,
+        "end_line": 12
+      }
+    },
+    {
+      "name": "gate",
+      "declaration": {
+        "kind": "float_range",
+        "low": "0.002",
+        "high": "0.02",
+        "step": "0.002"
+      },
+      "role": "RANGE",
+      "fixed": null,
+      "default": {
+        "state": "NOT_DECLARED"
+      },
+      "suggested": null,
+      "user_selected": {
+        "value": {
+          "decimal": "0.003"
+        },
+        "preview_id": "pv_td2ohvltnssn43ftnpdn"
+      },
+      "span": {
+        "start_line": 14,
+        "end_line": 14
+      }
+    },
+    {
+      "name": "notional",
+      "declaration": {
+        "kind": "fixed",
+        "value": 1000
+      },
+      "role": "FIXED",
+      "fixed": {
+        "value": 1000
+      },
+      "default": {
+        "state": "NOT_DECLARED"
+      },
+      "suggested": null,
+      "user_selected": {
+        "value": 1000,
+        "preview_id": "pv_td2ohvltnssn43ftnpdn"
+      },
+      "span": {
+        "start_line": 15,
+        "end_line": 15
+      }
+    },
+    {
+      "name": "slow",
+      "declaration": {
+        "kind": "int_range",
+        "low": 24,
+        "high": 80,
+        "step": 2
+      },
+      "role": "RANGE",
+      "fixed": null,
+      "default": {
+        "state": "NOT_DECLARED"
+      },
+      "suggested": null,
+      "user_selected": {
+        "value": 48,
+        "preview_id": "pv_td2ohvltnssn43ftnpdn"
+      },
+      "span": {
+        "start_line": 13,
+        "end_line": 13
+      }
+    }
+  ],
+  "required_pins": [
+    "fast",
+    "gate",
+    "notional",
+    "slow"
+  ],
+  "pins_source": "PREVIEWS",
+  "spans": {
+    "contract": {
+      "start_line": 3,
+      "end_line": 17
+    },
+    "keys": {
+      "schema_version": {
+        "start_line": 4,
+        "end_line": 4
+      },
+      "version": {
+        "start_line": 5,
+        "end_line": 5
+      },
+      "entrypoint": {
+        "start_line": 6,
+        "end_line": 6
+      },
+      "timeframes": {
+        "start_line": 7,
+        "end_line": 7
+      },
+      "required_columns": {
+        "start_line": 8,
+        "end_line": 8
+      },
+      "warmup_bars": {
+        "start_line": 9,
+        "end_line": 9
+      },
+      "determinism": {
+        "start_line": 10,
+        "end_line": 10
+      },
+      "parameter_space": {
+        "start_line": 11,
+        "end_line": 16
+      }
+    },
+    "entrypoint": {
+      "start_line": 34,
+      "end_line": 49
+    },
+    "located_by": "AI_NATIVE_PARSE"
+  },
+  "as_of_utc_ms": 1790600000006,
+  "etag": "\"an-contract-8b055ffa8f43f142db1d3e2b20312c3c\""
+}

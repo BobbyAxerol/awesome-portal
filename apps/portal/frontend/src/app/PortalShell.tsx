@@ -23,10 +23,11 @@ import { opensV2CommandBar, V2_SHELL_ON } from "./commandRouting";
 import { PortalContext } from "./context";
 import { PortalRoutes } from "./PortalRoutes";
 import { NO_NAV_BADGES, NO_SELF_NAV, SELF_ENTRY_PATH, SelfWorkspaceContext, type NavBadges, type SelfNavShellView } from "./selfNavView";
-import { Sidebar } from "./Sidebar";
+import { Sidebar, type RuntimeOff } from "./Sidebar";
 import { TopBar } from "./TopBar";
 import { usePreferences } from "./preferences";
 import { installPrintLightTheme } from "./printTheme";
+import { useAiNativeAvailability } from "../features/ai-native/state/entryAvailability"; // A3-G (B4)
 
 // V2 command bar (concept C1). Lazy on the RAW env string, like the other V2 mounts, so a build
 // without the manifest emits no V2 chunk and never evaluates this module. Whether it is used on
@@ -119,6 +120,14 @@ export function PortalShell() {
     [environment, preferences.showCommissioned, capabilities],
   );
 
+  /* A3-G (B4, F57): a feature the server does not serve right now is drawn with its reason, not offered as a working entry.
+     Only AI Native publishes such a runtime state; the registry stays the navigation. */
+  const aiNative = useAiNativeAvailability();
+  const runtimeOff = useMemo<RuntimeOff>(
+    (): RuntimeOff => (aiNative.state === "unavailable" ? { AI_NATIVE_LOOP: aiNative.words } : {}),
+    [aiNative],
+  );
+
   const contextValue = useMemo(
     () => ({ registry: registry.data ?? null, environment }),
     [registry.data, environment],
@@ -186,6 +195,7 @@ export function PortalShell() {
               registry={registry.data}
               options={navOptions}
               collapsed={preferences.sidebarCollapsed}
+              runtimeOff={runtimeOff}
               notice={selfNav.notice ?? undefined}
               selfEntry={selfNav.selfEntry}
               badges={navBadges}
@@ -207,6 +217,7 @@ export function PortalShell() {
                   options={navOptions}
                   collapsed={false}
                   onNavigate={() => setMobileNavOpen(false)}
+                  runtimeOff={runtimeOff}
                   notice={selfNav.notice ?? undefined}
                   selfEntry={selfNav.selfEntry}
                   badges={navBadges}
@@ -228,6 +239,7 @@ export function PortalShell() {
           options={navOptions}
           open={paletteOpen}
           onClose={() => setPaletteOpen(false)}
+          runtimeOff={runtimeOff}
         />
         {V2SelfNavigation && V2_SHELL_ON ? (
           <Suspense fallback={null}>

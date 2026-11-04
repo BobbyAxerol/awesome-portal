@@ -12,6 +12,8 @@ import hashlib
 import json
 import os
 import re
+import socket
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -44,6 +46,29 @@ from portal_api.services.research_fixed_replay_retention import (
 class ResearchRetainedReceiptError(RuntimeError):
     """A P05 private authority or sealed-byte operation failed closed."""
     code = "ARTIFACT_COMMIT_FAILED"
+
+
+class _ControlApiUnreachable(ResearchRetainedReceiptError):
+    """F12: no HTTP answer came back. ``sent`` is False only when the request provably never left."""
+
+    def __init__(self, *, sent: bool) -> None:
+        super().__init__("P05 private authority is unavailable")
+        self.sent = sent
+
+
+# F12 (A3 §11.5): a Control API restart (deploy, env-flag toggle) of a few
+# seconds must not abort an admitted run. One outage window, well inside the
+# P06 lease (RESEARCH_RUN_PRODUCER_LEASE_SECONDS, 90 s by default): a longer
+# outage ends as before and Control API's lease sweep settles the run.
+_OUTAGE_WINDOW_SECONDS = 45.0
+_OUTAGE_BACKOFF_SECONDS = (0.5, 1.0, 2.0, 4.0, 5.0)
+# Control API replays these by the receipt identity (artifact_id, attempt,
+# lease epoch; seal also the manifest digest and totals), so an answer lost
+# after the request left is safe to ask again. Other operations are retried
+# only when the request provably never reached Control API.
+_REPLAY_SAFE_OPERATIONS = frozenset({"reserve", "seal"})
+_monotonic = time.monotonic
+_sleep = time.sleep
 
 
 _RECEIPT_SCHEMA = pa.schema([
@@ -360,6 +385,22 @@ class ResearchRetainedReceiptClient:
         return digest
 
     def _post(self, operation: str, body: dict[str, Any]) -> dict[str, Any]:
+        """One operation, retried across a short Control API outage; an HTTP answer is never retried."""
+        deadline = _monotonic() + _OUTAGE_WINDOW_SECONDS
+        attempt = 0
+        while True:
+            try:
+                return self._post_once(operation, body)
+            except _ControlApiUnreachable as exc:
+                if exc.sent and operation not in _REPLAY_SAFE_OPERATIONS:
+                    raise
+                delay = _OUTAGE_BACKOFF_SECONDS[min(attempt, len(_OUTAGE_BACKOFF_SECONDS) - 1)]
+                if _monotonic() + delay > deadline:
+                    raise
+            _sleep(delay)
+            attempt += 1
+
+    def _post_once(self, operation: str, body: dict[str, Any]) -> dict[str, Any]:
         encoded = json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")
         request = urllib.request.Request(
             self.endpoint + "/" + operation,
@@ -383,7 +424,12 @@ class ResearchRetainedReceiptClient:
                 f"P05 {operation} was refused ({exc.code}{_problem_code(exc)})"
             ) from exc
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
-            raise ResearchRetainedReceiptError("P05 private authority is unavailable") from exc
+            # Refused or unresolved: the connection never opened, nothing was
+            # applied. Anything else (timeout, reset) may follow the send.
+            reason = exc.reason if isinstance(exc, urllib.error.URLError) else exc
+            raise _ControlApiUnreachable(
+                sent=not isinstance(reason, (ConnectionRefusedError, socket.gaierror))
+            ) from exc
         if len(raw) > 8192:
             raise ResearchRetainedReceiptError("P05 private acknowledgement exceeds bound")
         try:

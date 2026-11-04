@@ -145,15 +145,17 @@ describe("sidebar", () => {
   });
 
   it("adds a brand-new commissioned feature from registry data alone", () => {
+    const template = registry.features.find((f) => f.id === "ALPHA_POOL")!;
     const extended: PortalRegistryDocument = {
       ...registry,
       features: [
         ...registry.features,
         {
-          ...registry.features.find((f) => f.id === "ALPHA_POOL")!,
+          ...template,
           id: "NEW_COMMISSIONED",
           label: "A brand-new feature",
           canonical_route: "/research/brand-new",
+          navigation: { ...template.navigation, show_in_sidebar: true, show_in_command_palette: true },
         },
       ],
     };
@@ -161,6 +163,58 @@ describe("sidebar", () => {
     expect(shown).toContain("NEW_COMMISSIONED");
     expect(featureForPath(extended, "/research/brand-new")?.id).toBe("NEW_COMMISSIONED");
     expect(commandPaletteEntries(extended).some((e) => e.id === "NEW_COMMISSIONED")).toBe(true);
+  });
+});
+
+describe("research group (registry revision 8)", () => {
+  const RETIRED = ["ALPHA_POOL", "ALPHA_MINING", "STRATEGY_COMPOSER"];
+
+  it("lists AI Native Loop directly below QuantBT Backtest and nothing else", () => {
+    const research = sidebarGroups(registry).find((entry) => entry.group.id === "research");
+    expect(research?.features.map((f) => f.id)).toEqual(["QUANTBT_RESEARCH", "AI_NATIVE_LOOP"]);
+  });
+
+  it("offers AI Native Loop in the command palette", () => {
+    const entry = commandPaletteEntries(registry).find((e) => e.id === "AI_NATIVE_LOOP");
+    expect(entry?.route).toBe("/research/quantbt/ai-native");
+    expect(entry?.kind).toBe("feature");
+  });
+
+  it("drops Alpha Pool, Alpha Mining and Strategy Composer from the sidebar and the palette", () => {
+    const shown = sidebarGroups(registry).flatMap((g) => g.features.map((f) => f.id));
+    const entries = commandPaletteEntries(registry);
+    for (const id of RETIRED) {
+      expect(shown, id).not.toContain(id);
+      expect(entries.map((e) => e.id), id).not.toContain(id);
+      expect(entries.map((e) => e.id), id).not.toContain(`${id}_SCREEN`);
+    }
+  });
+
+  it("keeps their registry rows, so their routes still resolve", () => {
+    expect(featureForPath(registry, "/research/alphas")?.id).toBe("ALPHA_POOL");
+    expect(featureForPath(registry, "/research/mining")?.id).toBe("ALPHA_MINING");
+    expect(featureForPath(registry, "/research/composer")?.id).toBe("STRATEGY_COMPOSER");
+  });
+
+  it("gives AI Native Loop every path under its canonical route, by longest prefix", () => {
+    for (const path of ["/research/quantbt/ai-native", "/research/quantbt/ai-native/start"]) {
+      expect(featureForPath(registry, path)?.id, path).toBe("AI_NATIVE_LOOP");
+    }
+    expect(breadcrumbsFor(registry, "/research/quantbt/ai-native/start").map((c) => c.label)).toEqual([
+      "Research",
+      "AI Native Loop",
+    ]);
+  });
+
+  it("leaves every other QuantBT path with QuantBT Backtest", () => {
+    for (const path of [
+      "/research/quantbt",
+      "/research/quantbt/runs",
+      "/research/quantbt/runs/new",
+      "/research/quantbt/ai-native-other",
+    ]) {
+      expect(featureForPath(registry, path)?.id, path).toBe("QUANTBT_RESEARCH");
+    }
   });
 });
 

@@ -1,0 +1,1317 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<title>AI Native — Verify with QuantBT</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300..600;1,6..72,400&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&display=swap">
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@5/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+  html, body { margin:0; padding:0; background:#faf9f5; }
+  * { box-sizing: border-box; }
+  a { color:#0f4c5c; text-decoration:none; }
+  a:hover { color:#226173; text-decoration:underline; }
+  button { font:inherit; cursor:pointer; transition: border-color 120ms cubic-bezier(.2,0,.2,1), background 120ms cubic-bezier(.2,0,.2,1); }
+  @media (prefers-reduced-motion: reduce) { button { transition:none; } }   /* v4.3 a11y (guide v0.4 §26.4) */
+  button:focus-visible, a:focus-visible, textarea:focus-visible { outline:none; box-shadow:0 0 0 2px #ffffff, 0 0 0 4px #0f4c5c; }
+  ::selection { background:#9a6a1f; color:#ffffff; }
+  .mono { font-family:'JetBrains Mono',monospace; }
+  .serif { font-family:Newsreader,Georgia,serif; }
+  .lbl { font-size:10px; text-transform:uppercase; letter-spacing:.07em; font-weight:500; color:#4e5a6e; }
+  .card { border:1px solid #e3e0d7; border-radius:8px; background:#ffffff; box-shadow:0 1px 2px rgba(28,37,50,.05); }
+  .hair { border-bottom:1px solid #efede4; }
+  .tab { border:0; background:transparent; padding:6px 10px; font-size:11.5px; color:#4e5a6e; border-bottom:2px solid transparent; }
+  .tab.on { color:#1c2532; border-bottom-color:#0f4c5c; font-weight:500; }
+  .chip { display:inline-flex; align-items:center; gap:4px; font-family:'JetBrains Mono',monospace; font-size:9.5px; font-weight:600; border-radius:999px; padding:1px 7px; border:1px solid #e3e0d7; color:#4e5a6e; background:#ffffff; white-space:nowrap; }
+  .chip.teal { border-color:#0f4c5c; color:#0f4c5c; background:#e2edf0; }
+  .chip.gold { border-color:#9a6a1f; color:#9a6a1f; background:#fdfbf5; }
+  .chip.gold.dash { border-style:dashed; }
+  .chip.green { border-color:#1e7b4f; color:#1e7b4f; background:#e3f1e9; }
+  .chip.red { border-color:#b43a3a; color:#b43a3a; background:#f7e8e8; }
+  .chip.grey { border-style:dashed; border-color:#c9c5ba; color:#4e5a6e; background:#faf9f5; }
+  .btn { border:1px solid #e3e0d7; border-radius:6px; background:#ffffff; padding:5px 10px; font-size:11.5px; color:#1c2532; }
+  .btn.primary { border-color:#0f4c5c; background:#0f4c5c; color:#ffffff; }
+  .btn.quiet { border-color:transparent; color:#4e5a6e; }
+  .btn:disabled { color:#939db0; background:#f4f2ec; cursor:not-allowed; }
+  .kv { display:flex; gap:8px; align-items:baseline; font-size:11px; padding:3px 0; }
+  .kv .k { width:120px; flex:none; color:#4e5a6e; font-family:'JetBrains Mono',monospace; font-size:10px; }
+  .kv .v { font-family:'JetBrains Mono',monospace; font-size:10.5px; color:#1c2532; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .absent { color:#4e5a6e; font-style:italic; }
+  pre.src { margin:0; padding:10px 12px; background:#fdfdfa; font-family:'JetBrains Mono',monospace; font-size:10.5px; line-height:1.65; color:#1c2532; overflow:auto; white-space:pre; }
+  .ln { display:inline-block; width:28px; color:#c9c5ba; text-align:right; margin-right:12px; user-select:none; }
+  .ln-hl { background:#f4ecdb; display:block; margin:0 -12px; padding:0 12px; }
+  .msg { display:flex; flex-direction:column; gap:6px; padding:10px 12px; border-bottom:1px solid #efede4; }
+  .msg .who { font-family:'JetBrains Mono',monospace; font-size:9.5px; color:#4e5a6e; display:flex; gap:8px; align-items:center; }
+  .msg .txt { font-size:12px; line-height:1.5; color:#1c2532; }
+  .acard { border:1px solid #e3e0d7; border-radius:6px; background:#faf9f5; overflow:hidden; }
+  .acard .ah { display:flex; align-items:center; gap:6px; padding:5px 9px; border-bottom:1px solid #efede4; background:#ffffff; }
+  .acard .ab { padding:7px 9px; font-size:11px; line-height:1.5; color:#4e5a6e; display:flex; flex-direction:column; gap:4px; }
+  .acard .af { display:flex; gap:6px; padding:6px 9px; border-top:1px solid #efede4; background:#ffffff; }
+  .prev-lbl { font-family:'JetBrains Mono',monospace; font-size:9px; font-weight:600; color:#9a6a1f; border:1px dashed #9a6a1f; border-radius:3px; padding:1px 5px; background:#fdfbf5; }
+  /* ===== portal shell (mirrors research-portal header.portal-topbar + .portal-rail, scanned 2026-10-08) ===== */
+  .pt-topbar { position:sticky; top:0; z-index:30; flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-height:56px; padding:0 16px; border-bottom:1px solid #e3e0d7; background:#faf9f5; }
+  .pt-iconbtn { display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; border:1px solid #e3e0d7; border-radius:3px; background:#ffffff; color:#4e5a6e; flex:none; }
+  .pt-brand { font-family:Newsreader,Georgia,serif; font-size:16px; color:#1c2532; white-space:nowrap; }
+  .pt-brand:hover { color:#1c2532; }
+  .pt-ws { font-size:11px; color:#939db0; padding:2px 8px; border:1px solid #e3e0d7; border-radius:3px; white-space:nowrap; }
+  .pt-env { font-size:10px; font-weight:600; letter-spacing:.025em; color:#0f4c5c; border:1px solid #0f4c5c; border-radius:2px; padding:1px 6px; display:inline-flex; align-items:center; }
+  .pt-crumbs { display:flex; align-items:center; gap:4px; font-size:12px; color:#4e5a6e; min-width:0; overflow:hidden; white-space:nowrap; }
+  .pt-crumbs a { color:#4e5a6e; }
+  .pt-crumbs a:hover { color:#1c2532; }
+  .pt-crumbs .cur { color:#1c2532; overflow:hidden; text-overflow:ellipsis; }
+  .pt-sep { color:#939db0; }
+  .pt-search { margin-left:auto; display:inline-flex; align-items:center; gap:8px; font-size:12px; color:#4e5a6e; border:1px solid #e3e0d7; border-radius:6px; background:#ffffff; padding:4px 12px; white-space:nowrap; }
+  .pt-search kbd { font-family:'JetBrains Mono',monospace; font-size:10px; color:#939db0; border:1px solid #e3e0d7; border-radius:3px; padding:0 4px; }
+  .pt-pref { font:inherit; font-family:'JetBrains Mono',monospace; font-size:11px; color:#4e5a6e; background:#ffffff; border:1px solid #e3e0d7; border-radius:3px; padding:3px 8px; }
+  .pt-check { display:inline-flex; align-items:center; gap:6px; font-family:'JetBrains Mono',monospace; font-size:11px; color:#4e5a6e; white-space:nowrap; }
+  .pt-check input { margin:0; }
+  .pt-rail { flex:none; width:248px; border-right:1px solid #e3e0d7; background:#f4f2ec; overflow:hidden auto; padding:12px 8px; }
+  .pt-rail.sticky { position:sticky; top:56px; height:calc(100vh - 56px); align-self:flex-start; }
+  .pt-group + .pt-group { margin-top:16px; }
+  .pt-glabel { font-family:'JetBrains Mono',monospace; font-size:10px; text-transform:uppercase; letter-spacing:.06em; color:#939db0; padding:0 8px 4px; }
+  .pt-rail ul { list-style:none; margin:0; padding:0; }
+  .pt-item { display:flex; align-items:center; gap:8px; padding:6px 8px; border-radius:3px; color:#4e5a6e; min-height:30px; font-size:13px; text-decoration:none; }
+  .pt-item svg { width:15px; height:15px; flex:none; }
+  .pt-item .pt-label { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .pt-item.soon { color:#939db0; }
+  a.pt-item.active { background:#e2edf0; color:#1c2532; font-weight:500; }
+  a.pt-item.active:hover { text-decoration:none; }
+</style>
+</helmet>
+
+<div data-screen-label="04 Verify with QuantBT" style="height:100vh; display:flex; flex-direction:column; background:#faf9f5; color:#1c2532; font-family:Inter,system-ui,sans-serif; font-size:13px; overflow:hidden">
+
+  <!-- ===== PORTAL TOPBAR (mirrors research-portal header.portal-topbar; scanned 2026-10-08; breadcrumb Research / QuantBT Backtest / AI Native Loop / step) ===== -->
+  <div class="pt-topbar" data-portal-topbar role="banner">
+    <span class="pt-iconbtn" title="Collapse sidebar"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M9 3v18"></path><path d="m16 15-3-3 3-3"></path></svg></span>
+    <a class="pt-brand" href="index.html">Quant Ecosystem Portal</a>
+    <span class="pt-ws mono" title="The prototype has a single workspace">Default Workspace</span>
+    <span class="pt-env mono" data-environment="research">RESEARCH</span>
+    <span class="pt-crumbs" aria-label="Breadcrumb">
+      <span>Research</span>
+      <span class="pt-sep">/</span><a href="index.html" title="/research/quantbt · Journey Map">QuantBT Backtest</a>
+      <span class="pt-sep">/</span><a href="AI Native 00 Loop Map.dc.html" title="/research/quantbt/ai-native · Loop Map">AI Native Loop</a>
+      <span class="pt-sep">/</span><span class="cur">{{ screenName }}</span>
+    </span>
+    <span class="pt-search" title="Search ⌘K"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg><span>Search</span><kbd>⌘K</kbd></span>
+    <select class="pt-pref" aria-label="Theme"><option>Research Light</option><option>Operations Dark</option></select>
+    <select class="pt-pref" aria-label="Density"><option>Comfortable</option><option>Compact</option><option>Operational</option></select>
+    <label class="pt-check" title="Show or hide modules that are not built yet"><input type="checkbox" checked> Planned modules</label>
+  </div>
+
+  <div style="display:flex; flex:1; min-height:0">
+    <!-- ===== PORTAL RAIL 248 (mirrors research-portal .portal-rail; groups/items verbatim from registry revision 6; QuantBT Backtest active — AI Native Loop is a sub-route, not a nav item) ===== -->
+    <div class="pt-rail" data-portal-rail role="navigation" aria-label="Portal">
+      <div class="pt-group"><div class="pt-glabel">Command</div><ul>
+        <li><span class="pt-item" data-route="/" data-maturity="PROTOTYPE" title="Command Center · /"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1"></rect><rect width="7" height="5" x="14" y="3" rx="1"></rect><rect width="7" height="9" x="14" y="12" rx="1"></rect><rect width="7" height="5" x="3" y="16" rx="1"></rect></svg><span class="pt-label">Command Center</span></span></li>
+        <li><span class="pt-item" data-route="/portal-map" data-maturity="PROTOTYPE" title="Portal Map · /portal-map"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"></path><path d="M15 5.764v15"></path><path d="M9 3.236v15"></path></svg><span class="pt-label">Portal Map</span></span></li>
+        <li><span class="pt-item soon" data-route="/execution" data-maturity="COMMISSIONED" title="Execution Command Center · /execution · soon"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 14 4-4"></path><path d="M3.34 19a10 10 0 1 1 17.32 0"></path></svg><span class="pt-label">Execution Command Center</span></span></li>
+        <li><span class="pt-item soon" data-route="/execution/operations" data-maturity="COMMISSIONED" title="Operations Queue · /execution/operations · soon"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4"></path><path d="m3 7 2 2 4-4"></path><path d="M13 6h8"></path><path d="M13 12h8"></path><path d="M13 18h8"></path></svg><span class="pt-label">Operations Queue</span></span></li>
+      </ul></div>
+      <div class="pt-group"><div class="pt-glabel">Governance</div><ul>
+        <li><span class="pt-item soon" data-route="/governance/approvals" data-maturity="COMMISSIONED" title="Approval Inbox · /governance/approvals · soon"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"></path><path d="m9 12 2 2 4-4"></path></svg><span class="pt-label">Approval Inbox</span></span></li>
+        <li><span class="pt-item" data-route="/governance/waivers" data-maturity="PROTOTYPE" title="Waivers · /governance/waivers"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"></path><path d="m9 12 2 2 4-4"></path></svg><span class="pt-label">Waivers</span></span></li>
+        <li><span class="pt-item soon" data-route="/governance/exit-reviews" data-maturity="COMMISSIONED" title="Exit Reviews · /governance/exit-reviews · soon"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"></rect><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><path d="m9 14 2 2 4-4"></path></svg><span class="pt-label">Exit Reviews</span></span></li>
+      </ul></div>
+      <div class="pt-group"><div class="pt-glabel">Deployments</div><ul>
+        <li><span class="pt-item soon" data-route="/deployments/portfolios" data-maturity="COMMISSIONED" title="Portfolios · /deployments/portfolios · soon"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path><rect width="20" height="14" x="2" y="6" rx="2"></rect></svg><span class="pt-label">Portfolios</span></span></li>
+        <li><span class="pt-item" data-route="/deployments/alphas" data-maturity="PROTOTYPE" title="Alpha Fleet · /deployments/alphas"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="16" y="16" width="6" height="6" rx="1"></rect><rect x="2" y="16" width="6" height="6" rx="1"></rect><rect x="9" y="2" width="6" height="6" rx="1"></rect><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"></path><path d="M12 12V8"></path></svg><span class="pt-label">Alpha Fleet</span></span></li>
+        <li><span class="pt-item soon" data-route="/deployments/paper" data-maturity="COMMISSIONED" title="Paper Trading · /deployments/paper · soon"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 22h2a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v3"></path><path d="M14 2v4a2 2 0 0 0 2 2h4"></path><circle cx="8" cy="16" r="6"></circle><path d="M9.5 17.5 8 16.25V14"></path></svg><span class="pt-label">Paper Trading</span></span></li>
+        <li><span class="pt-item soon" data-route="/deployments/sandbox" data-maturity="COMMISSIONED" title="Sandbox · /deployments/sandbox · soon"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3-4.03 2.42Z"></path><path d="m7 16.5-4.74-2.85"></path><path d="m7 16.5 5-3"></path><path d="M7 16.5v5.17"></path><path d="M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5l-5 3Z"></path><path d="m17 16.5-5-3"></path><path d="m17 16.5 4.74-2.85"></path><path d="M17 16.5v5.17"></path><path d="M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0l-3 1.8Z"></path><path d="M12 8 7.26 5.15"></path><path d="m12 8 4.74-2.85"></path><path d="M12 13.5V8"></path></svg><span class="pt-label">Sandbox</span></span></li>
+        <li><span class="pt-item soon" data-route="/deployments/live" data-maturity="COMMISSIONED" title="Live Operations · /deployments/live · soon"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.9 16.1C1 12.2 1 5.8 4.9 1.9"></path><path d="M7.8 4.7a6.14 6.14 0 0 0-.8 7.5"></path><circle cx="12" cy="9" r="2"></circle><path d="M16.2 4.8c2 2 2.26 5.11.8 7.47"></path><path d="M19.1 1.9a9.96 9.96 0 0 1 0 14.1"></path><path d="M9.5 18h5"></path><path d="m8 22 4-11 4 11"></path></svg><span class="pt-label">Live Operations</span></span></li>
+        <li><span class="pt-item" data-route="/deployments/accounts" data-maturity="PROTOTYPE" title="Accounts &amp; Bindings · /deployments/accounts"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"></path><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"></path></svg><span class="pt-label">Accounts &amp; Bindings</span></span></li>
+        <li><span class="pt-item soon" data-route="/deployments/blotter" data-maturity="COMMISSIONED" title="Blotter · /deployments/blotter · soon"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M21 9H3"></path><path d="M21 15H3"></path></svg><span class="pt-label">Blotter</span></span></li>
+      </ul></div>
+      <div class="pt-group"><div class="pt-glabel">Research</div><ul>
+        <li><a class="pt-item active" href="index.html" data-route="/research/quantbt" data-maturity="AVAILABLE" aria-current="page" title="Current QuantBT backtest, WFO, results and audit capability."><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2"></path><path d="M8.5 2h7"></path><path d="M7 16h10"></path></svg><span class="pt-label">QuantBT Backtest</span></a></li>
+        <li><span class="pt-item soon" data-route="/research/alphas" data-maturity="COMMISSIONED" title="Alpha Pool · /research/alphas · soon"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="8" height="18" x="3" y="3" rx="1"></rect><path d="M7 3v18"></path><path d="M20.4 18.9c.2.5-.1 1.1-.6 1.3l-1.9.7c-.5.2-1.1-.1-1.3-.6L11.1 5.1c-.2-.5.1-1.1.6-1.3l1.9-.7c.5-.2 1.1.1 1.3.6Z"></path></svg><span class="pt-label">Alpha Pool</span></span></li>
+        <li><span class="pt-item soon" data-route="/research/mining" data-maturity="COMMISSIONED" title="Alpha Mining · /research/mining · soon"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.531 12.469 6.619 20.38a1 1 0 1 1-3-3l7.912-7.912"></path><path d="M15.686 4.314A12.5 12.5 0 0 0 5.461 2.958 1 1 0 0 0 5.58 4.71a22 22 0 0 1 6.318 3.393"></path><path d="M17.7 3.7a1 1 0 0 0-1.4 0l-4.6 4.6a1 1 0 0 0 0 1.4l2.6 2.6a1 1 0 0 0 1.4 0l4.6-4.6a1 1 0 0 0 0-1.4z"></path><path d="M19.686 8.314a12.501 12.501 0 0 1 1.356 10.225 1 1 0 0 1-1.751-.119 22 22 0 0 0-3.393-6.319"></path></svg><span class="pt-label">Alpha Mining</span></span></li>
+        <li><span class="pt-item soon" data-route="/research/composer" data-maturity="COMMISSIONED" title="Strategy Composer · /research/composer · soon"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="8" height="8" x="3" y="3" rx="2"></rect><path d="M7 11v4a2 2 0 0 0 2 2h4"></path><rect width="8" height="8" x="13" y="13" rx="2"></rect></svg><span class="pt-label">Strategy Composer</span></span></li>
+      </ul></div>
+      <div class="pt-group"><div class="pt-glabel">Backtests</div><ul>
+        <li><span class="pt-item soon" data-route="/backtests/approvals" data-maturity="COMMISSIONED" title="Approvals · /backtests/approvals · soon"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path><path d="m9 12 2 2 4-4"></path></svg><span class="pt-label">Approvals</span></span></li>
+      </ul></div>
+      <div class="pt-group"><div class="pt-glabel">Data &amp; Operations</div><ul>
+        <li><span class="pt-item soon" data-route="/data/catalog" data-maturity="COMMISSIONED" title="Data Catalog · /data/catalog · soon"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M3 5V19A9 3 0 0 0 21 19V5"></path><path d="M3 12A9 3 0 0 0 21 12"></path></svg><span class="pt-label">Data Catalog</span></span></li>
+      </ul></div>
+      <div class="pt-group"><div class="pt-glabel">Planning</div><ul>
+        <li><span class="pt-item" data-route="/planning" data-maturity="AVAILABLE" title="Roadmap &amp; Task Board · /planning"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M8 7v7"></path><path d="M12 7v4"></path><path d="M16 7v9"></path></svg><span class="pt-label">Roadmap &amp; Task Board</span></span></li>
+      </ul></div>
+    </div>
+
+
+    <!-- ===== MAIN ===== -->
+    <div data-portal-content role="main" style="flex:1; min-width:0; display:flex; flex-direction:column">
+
+      <!-- v3.3 Library dialog (D4): static; zero-height anchor so the overlay covers [data-portal-content] without touching its wrapper; helpers come from parsing the alpha source -->
+      <sc-if value="{{ libOpen }}" hint-placeholder-val="{{ false }}">
+        <div style="position:relative; height:0; z-index:30">
+          <div data-lib-overlay style="position:absolute; top:0; left:0; right:0; height:calc(100vh - 56px)">
+            <div onClick="{{ closeLib }}" style="position:absolute; top:0; left:0; right:0; bottom:0; background:#1c2532; opacity:.35"></div>
+            <div data-lib-dialog role="dialog" aria-modal="true" aria-label="Indicators, helpers and alphas" style="position:absolute; top:50%; left:50%; width:760px; height:620px; margin:-310px 0 0 -380px; background:#ffffff; border:1px solid #e3e0d7; border-radius:8px; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 1px 2px rgba(28,37,50,.05)">
+              <div style="flex:none; height:48px; display:flex; align-items:center; gap:8px; padding:0 16px; border-bottom:1px solid #efede4">
+                <span class="serif" style="font-size:18px; font-weight:300; letter-spacing:-.01em">Indicators, helpers and alphas</span><span style="flex:1"></span>
+                <button class="btn quiet" onClick="{{ closeLib }}" title="close · Esc" style="padding:0 8px; font-size:16px; line-height:24px" aria-label="Close" data-a11y-close>×</button>
+              </div>
+              <div style="flex:none; padding:8px 16px; border-bottom:1px solid #efede4">
+                <span class="mono" title="static in this hi-fi" style="display:flex; align-items:center; gap:8px; border:1px solid #e3e0d7; border-radius:6px; padding:5px 10px; font-size:11px; color:#939db0; background:#faf9f5"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>Search</span>
+              </div>
+              <div style="flex:1; min-height:0; display:flex">
+                <div style="flex:none; width:200px; border-right:1px solid #efede4; background:#faf9f5; padding:6px 8px; display:flex; flex-direction:column; gap:2px">
+                  <sc-for list="{{ libNavs }}" as="ln" hint-placeholder-count="7">
+                    <sc-if value="{{ ln.isHead }}" hint-placeholder-val="{{ false }}"><div class="lbl" style="padding:8px 8px 2px">{{ ln.label }}</div></sc-if>
+                    <sc-if value="{{ ln.isItem }}" hint-placeholder-val="{{ true }}"><button class="btn quiet" onClick="{{ ln.on }}" style="text-align:left; padding:4px 8px; {{ ln.style }}">{{ ln.label }}</button></sc-if>
+                  </sc-for>
+                </div>
+                <div style="flex:1; min-width:0; overflow:auto; padding:10px 16px; display:flex; flex-direction:column; gap:6px">
+                  <sc-if value="{{ libShowPills }}" hint-placeholder-val="{{ true }}"><div style="display:flex; gap:4px"><sc-for list="{{ libPills }}" as="lp" hint-placeholder-count="2"><button class="btn quiet" onClick="{{ lp.on }}" style="padding:2px 10px; border-radius:999px; {{ lp.style }}">{{ lp.label }}</button></sc-for></div></sc-if>
+                  <sc-if value="{{ libHasDetail }}" hint-placeholder-val="{{ false }}">
+                    <div style="display:flex; flex-direction:column; gap:2px">
+                      <div style="font-size:13px; font-weight:600; color:#1c2532; padding-bottom:4px; border-bottom:1px solid #efede4">{{ libDetailTitle }}</div>
+                      <sc-for list="{{ libDetailRows }}" as="dr" hint-placeholder-count="4"><div class="kv"><span class="k" style="width:72px">{{ dr.k }}</span><span class="v" style="white-space:normal">{{ dr.v }}</span></div></sc-for>
+                      <div><button class="btn quiet" onClick="{{ libBack }}" style="padding:2px 8px; font-size:11px">Back</button></div>
+                    </div>
+                  </sc-if>
+                  <sc-for list="{{ libRows }}" as="lr" hint-placeholder-count="2">
+                    <div title="{{ lr.title }}" style="display:flex; align-items:center; gap:8px; padding:6px 0; border-bottom:1px solid #efede4; {{ lr.style }}">
+                      <span style="flex:1; min-width:0; display:flex; flex-direction:column; gap:1px"><span style="font-size:12px; color:#1c2532; {{ lr.nameStyle }}">{{ lr.name }}</span><sc-if value="{{ lr.hasSig }}" hint-placeholder-val="{{ true }}"><span class="mono" style="font-size:10px; color:#4e5a6e">{{ lr.sig }}</span></sc-if></span>
+                      <sc-if value="{{ lr.hasTag }}" hint-placeholder-val="{{ true }}"><span class="chip" style="{{ lr.tagStyle }}">{{ lr.tag }}</span></sc-if>
+                      <sc-if value="{{ lr.hasDetails }}" hint-placeholder-val="{{ true }}"><button class="btn quiet" onClick="{{ lr.onDetails }}" title="helper doc" style="flex:none; padding:2px 8px; font-size:11px">Details</button></sc-if>
+                    </div>
+                  </sc-for>
+                  <sc-if value="{{ libHasEmpty }}" hint-placeholder-val="{{ false }}"><div class="mono" style="font-size:10.5px; color:#4e5a6e; font-style:italic; border:1px dashed #c9c5ba; border-radius:6px; padding:8px 10px; background:#faf9f5">{{ libEmpty }}</div></sc-if>
+                  <sc-if value="{{ libHasNote }}" hint-placeholder-val="{{ true }}"><div class="mono" style="padding-top:2px; font-size:9.5px; color:#4e5a6e">{{ libNote }}</div></sc-if>
+                  <sc-if value="{{ libHasImport }}" hint-placeholder-val="{{ false }}"><span class="mono" title="/research/quantbt/alpha-import" style="font-size:9.5px; color:#0f4c5c; text-decoration:underline; cursor:pointer">Open Alpha Import</span></sc-if>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+
+      <!-- WORKSPACE HEADER (lean v2): row 1 title · step strip · activity · one CTA · demo / row 2 identity line + route chip -->
+      <div style="flex:none; position:relative; border-bottom:1px solid #e3e0d7; background:#ffffff">
+        <div style="min-height:44px; display:flex; flex-wrap:wrap; align-items:center; gap:2px 12px; padding:2px 16px; white-space:nowrap; overflow:hidden">
+          <span style="display:flex; align-items:center; gap:8px"><a href="AI Native 00 Loop Map.dc.html" style="font-size:11px">Loop Map</a><span style="color:#939db0">/</span><span class="serif" style="font-size:18px; font-weight:300; letter-spacing:-.01em">{{ screenTitle }}</span></span>
+          <span style="display:flex; align-items:center; gap:2px; margin-left:18px">
+            <sc-for list="{{ steps }}" as="s" hint-placeholder-count="6">
+              <a href="{{ s.href }}" class="mono" title="{{ s.title }}" style="{{ s.style }}">{{ s.n }} {{ s.label }}</a>
+            </sc-for>
+          </span>
+          <span style="flex:1"></span>
+          <span class="chip" style="{{ activityStyle }}">{{ activityState }}</span>
+          <span style="display:inline-flex; flex-direction:column; align-items:flex-end; gap:1px"><button class="btn primary" onClick="{{ primaryClick }}" disabled="{{ primaryDisabled }}" title="{{ primaryTitle }}">{{ primaryLabel }}</button>
+          <sc-if value="{{ primaryDisabled }}" hint-placeholder-val="{{ false }}"><span class="mono" style="font-size:9.5px; color:#4e5a6e; line-height:1.2" data-reason>{{ primaryReason }}</span></sc-if></span>
+          <span class="mono" title="fixture views of this screen · not product states" style="display:inline-flex; align-items:center; gap:3px; font-size:9.5px; color:#4e5a6e">fixture:<sc-for list="{{ demo }}" as="d" hint-placeholder-count="3"><button onClick="{{ d.on }}" style="{{ d.style }}">{{ d.label }}</button></sc-for>
+          </span>
+        </div>
+        <div style="height:26px; display:flex; align-items:center; gap:10px; padding:0 16px; border-top:1px solid #efede4">
+          <button class="btn quiet mono" onClick="{{ togglePicker }}" title="switch alpha · opens the workspace picker · this conversation stays with this workspace" style="flex:none; padding:1px 6px; font-size:10.5px; color:#0f4c5c; {{ pickerBtnStyle }}">{{ identityHead }}</button>
+          <span class="mono" title="{{ identity }}" style="flex:1; min-width:0; margin-left:-8px; font-size:10.5px; color:#4e5a6e; white-space:nowrap; overflow:hidden; text-overflow:ellipsis">{{ identityRest }}</span>
+          <a href="AI Native 00 Loop Map.dc.html" class="chip green" title="capability view lives on the Loop Map" style="flex:none; text-decoration:none">route signal_notional · 1h · admitted</a>
+        </div>
+        <!-- v3.2 workspace picker (D1): list source is docs-only; switching opens another workspace, this one keeps its drafts and conversation -->
+        <sc-if value="{{ pickerOpen }}" hint-placeholder-val="{{ false }}">
+          <div style="position:absolute; top:calc(100% + 2px); left:16px; width:520px; background:#ffffff; border:1px solid #e3e0d7; border-radius:6px; z-index:20; padding:8px; box-shadow:0 1px 2px rgba(28,37,50,.05)">
+            <sc-for list="{{ pickerRows }}" as="pk" hint-placeholder-count="3">
+              <div class="kv" title="{{ pk.title }}" style="align-items:center; padding:4px 0; border-bottom:1px solid #efede4; {{ pk.style }}"><span class="v" style="flex:1; white-space:normal; {{ pk.vStyle }}">{{ pk.v }}</span><span class="chip" style="{{ pk.chipStyle }}">{{ pk.chip }}</span></div>
+            </sc-for>
+            <div class="mono" style="display:flex; align-items:baseline; gap:8px; padding-top:6px; font-size:9.5px; color:#4e5a6e"><span style="flex:1; min-width:0">switching opens another workspace · drafts, preview and conversation stay with their alpha</span><span title="/research/quantbt/alpha-import" style="flex:none; color:#0f4c5c; text-decoration:underline; cursor:pointer">Open Alpha Import</span></div>
+          </div>
+        </sc-if>
+      </div>
+
+      <div style="display:flex; flex:1; min-height:0">
+
+        <!-- LAYERS 232 -->
+        <div style="flex:none; width:232px; border-right:1px solid #e3e0d7; background:#faf9f5; display:flex; flex-direction:column; min-height:0">
+          <div style="display:flex; border-bottom:1px solid #e3e0d7; padding:0 6px"><sc-for list="{{ leftTabs }}" as="lt" hint-placeholder-count="2"><button class="{{ lt.cls }}" onClick="{{ lt.onPick }}">{{ lt.label }}</button></sc-for></div>
+          <div style="flex:1; overflow:auto; padding:8px 10px; display:flex; flex-direction:column; gap:10px">
+            <!-- v3.2 Layers / Tools (D3, D9): one group template; row title = author · binding · version · update state -->
+            <sc-for list="{{ panelGroups }}" as="g" hint-placeholder-count="5">
+              <div>
+                <div style="display:flex; align-items:center; gap:6px; margin-bottom:4px"><span class="lbl">{{ g.name }}</span><sc-if value="{{ g.hasChip }}" hint-placeholder-val="{{ true }}"><span class="chip" style="{{ g.chipStyle }}">{{ g.chip }}</span></sc-if></div>
+                <sc-if value="{{ g.hasLine }}" hint-placeholder-val="{{ false }}"><div class="mono" style="font-size:9.5px; color:#4e5a6e; padding-bottom:2px">{{ g.line }}</div></sc-if>
+                <sc-for list="{{ g.rows }}" as="r" hint-placeholder-count="1">
+                  <div title="{{ r.title }}" style="display:flex; align-items:center; gap:6px; padding:3px 0; font-size:11px; color:#1c2532">
+                    <span style="{{ r.swatch }}"></span>
+                    <span style="flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; {{ r.nameStyle }}">{{ r.name }}</span>
+                    <span class="mono" style="font-size:9px; color:#4e5a6e; {{ r.metaStyle }}">{{ r.meta }}</span>
+                    <sc-if value="{{ r.hasSwitch }}" hint-placeholder-val="{{ false }}"><button class="btn quiet" onClick="{{ r.onSwitch }}" title="switch alpha · opens the workspace picker · this conversation stays with this workspace" style="flex:none; padding:0 6px; font-size:10px">Switch</button></sc-if>
+                  </div>
+                </sc-for>
+                <sc-for list="{{ g.chipLines }}" as="cl" hint-placeholder-count="1">
+                  <div style="display:flex; gap:4px; padding:3px 0 3px 16px"><sc-for list="{{ cl.chips }}" as="mc" hint-placeholder-count="3"><span class="chip" style="{{ mc.style }}" title="{{ mc.title }}">{{ mc.label }}</span></sc-for></div>
+                </sc-for>
+                <sc-if value="{{ g.hasBtns }}" hint-placeholder-val="{{ false }}"><div style="display:flex; gap:4px"><sc-for list="{{ g.btns }}" as="sk" hint-placeholder-count="3"><button class="btn quiet" title="{{ sk.title }}" onClick="{{ sk.on }}" style="font-size:10.5px; padding:2px 8px; {{ sk.style }}">{{ sk.label }}</button></sc-for></div></sc-if>
+              </div>
+            </sc-for>
+          </div>
+          <div style="flex:none; border-top:1px solid #e3e0d7; padding:8px 10px">
+            <div class="lbl" style="margin-bottom:4px">Bar inspector</div>
+            <sc-for list="{{ inspector }}" as="i" hint-placeholder-count="4">
+              <div class="kv"><span class="k" style="width:60px">{{ i.k }}</span><span class="v" style="{{ i.style }}" title="{{ i.title }}">{{ i.v }}</span></div>
+            </sc-for>
+          </div>
+        </div>
+
+        <!-- v3.3 DRAWING RAIL 46 (D2): sketch tools only · author user · never engine data · static -->
+        <div data-draw-rail style="flex:none; width:46px; border-right:1px solid #e3e0d7; background:#ffffff; display:flex; flex-direction:column; align-items:center; gap:2px; padding:6px 0; overflow:hidden">
+          <button class="btn quiet" title="Cross" style="width:28px; height:28px; padding:0; display:inline-flex; align-items:center; justify-content:center; flex:none; border-color:#0f4c5c; color:#0f4c5c" aria-label="Cross"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"></path><path d="M3 12h18"></path></svg></button>
+          <button class="btn quiet" title="Trend line" style="width:28px; height:28px; padding:0; display:inline-flex; align-items:center; justify-content:center; flex:none" aria-label="Trend line"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19 19 5"></path><circle cx="5" cy="19" r="2"></circle><circle cx="19" cy="5" r="2"></circle></svg></button>
+          <button class="btn quiet" title="Fib retracement" style="width:28px; height:28px; padding:0; display:inline-flex; align-items:center; justify-content:center; flex:none" aria-label="Fib retracement"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18"></path><path d="M3 9h18"></path><path d="M3 14h18"></path><path d="M3 20h18"></path></svg></button>
+          <button class="btn quiet" title="Rectangle" style="width:28px; height:28px; padding:0; display:inline-flex; align-items:center; justify-content:center; flex:none" aria-label="Rectangle"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="12" x="3" y="6" rx="1"></rect></svg></button>
+          <button class="btn quiet" disabled="{{ true }}" title="Long position · target preview is not an order" style="width:28px; height:28px; padding:0; display:inline-flex; align-items:center; justify-content:center; flex:none" aria-label="Long position"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 7 13.5 15.5 8.5 10.5 2 17"></path><path d="M16 7h6v6"></path></svg></button>
+          <button class="btn quiet" title="Brush" style="width:28px; height:28px; padding:0; display:inline-flex; align-items:center; justify-content:center; flex:none" aria-label="Brush"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17c3-6 6 2 9-4s6 2 9-4"></path></svg></button>
+          <button class="btn quiet" title="Text" style="width:28px; height:28px; padding:0; display:inline-flex; align-items:center; justify-content:center; flex:none" aria-label="Text"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7V4h16v3"></path><path d="M9 20h6"></path><path d="M12 4v16"></path></svg></button>
+          <button class="btn quiet" title="Measure" style="width:28px; height:28px; padding:0; display:inline-flex; align-items:center; justify-content:center; flex:none" aria-label="Measure"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"></path><path d="m14.5 12.5 2-2"></path><path d="m11.5 9.5 2-2"></path><path d="m8.5 6.5 2-2"></path><path d="m17.5 15.5 2-2"></path></svg></button>
+          <span style="flex:none; width:24px; height:1px; margin:4px 0; background:#e3e0d7"></span>
+          <button class="btn quiet" title="Zoom in" style="width:28px; height:28px; padding:0; display:inline-flex; align-items:center; justify-content:center; flex:none" aria-label="Zoom in"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path><path d="M11 8v6"></path><path d="M8 11h6"></path></svg></button>
+          <button class="btn quiet" title="Zoom out" style="width:28px; height:28px; padding:0; display:inline-flex; align-items:center; justify-content:center; flex:none" aria-label="Zoom out"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path><path d="M8 11h6"></path></svg></button>
+          <span style="flex:none; width:24px; height:1px; margin:4px 0; background:#e3e0d7"></span>
+          <button class="btn quiet" title="Magnet mode" style="width:28px; height:28px; padding:0; display:inline-flex; align-items:center; justify-content:center; flex:none" aria-label="Magnet mode"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15-4-4 6.75-6.77a7.79 7.79 0 0 1 11 11L13 22l-4-4 6.39-6.36a2.14 2.14 0 0 0-3-3L6 15"></path><path d="m5 8 4 4"></path><path d="m12 15 4 4"></path></svg></button>
+          <button class="btn quiet" title="Stay in drawing mode" style="width:28px; height:28px; padding:0; display:inline-flex; align-items:center; justify-content:center; flex:none" aria-label="Stay in drawing mode"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg></button>
+          <button class="btn quiet" title="Lock all drawings" style="width:28px; height:28px; padding:0; display:inline-flex; align-items:center; justify-content:center; flex:none" aria-label="Lock all drawings"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg></button>
+          <button class="btn quiet" title="Hide all drawings" style="width:28px; height:28px; padding:0; display:inline-flex; align-items:center; justify-content:center; flex:none" aria-label="Hide all drawings"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
+          <span style="flex:none; width:24px; height:1px; margin:4px 0; background:#e3e0d7"></span>
+          <button class="btn quiet" disabled="{{ true }}" title="Remove all drawings · no sketch" style="width:28px; height:28px; padding:0; display:inline-flex; align-items:center; justify-content:center; flex:none" aria-label="Remove all drawings"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg></button>
+        </div>
+
+        <!-- CENTER: stage chips (one row + one detail line) · chart · dock -->
+        <div style="flex:1; min-width:0; display:flex; flex-direction:column; background:#faf9f5">
+          <div style="flex:none; border-bottom:1px solid #e3e0d7; background:#ffffff">
+            <div style="display:flex; align-items:center; gap:6px; padding:6px 12px 3px; white-space:nowrap; overflow:hidden">
+              <sc-for list="{{ stages }}" as="p" hint-placeholder-count="6"><button class="chip" title="{{ p.ep }}" onClick="{{ p.on }}" style="{{ p.style }}">{{ p.label }}</button></sc-for>
+            </div>
+            <div class="mono" title="{{ stageDetail }}" style="padding:0 12px 5px; font-size:10px; color:#4e5a6e; white-space:nowrap; overflow:hidden; text-overflow:ellipsis">{{ stageDetail }}</div>
+          </div>
+          <div style="flex:1; min-height:0; display:flex; flex-direction:column; border-bottom:1px solid #e3e0d7">
+            <!-- v3.3 CHART TOOLBAR 40 (D1): symbol · published clocks · chart type · Indicators · Alphas · Replay · Undo/Redo · layout · Focus · Snapshot; popovers reuse the picker box -->
+            <div data-chart-toolbar style="flex:none; position:relative; height:40px; display:flex; align-items:center; gap:2px; padding:0 8px; border-bottom:1px solid #efede4; font-size:11px; color:#4e5a6e; white-space:nowrap; overflow-x:auto; overflow-y:hidden; scrollbar-width:thin">
+              <span style="position:relative; display:inline-flex; flex:none">
+                <button class="btn quiet mono" onClick="{{ toggleSymbol }}" title="symbol search · receipted symbols only" style="display:inline-flex; align-items:center; gap:6px; padding:4px 8px; color:#1c2532; font-weight:600; {{ symbolBtnStyle }}"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>BTCUSDT</button>
+                <sc-if value="{{ symbolOpen }}" hint-placeholder-val="{{ false }}">
+                  <div data-symbol-popover style="position:absolute; top:calc(100% + 6px); left:0; width:380px; background:#ffffff; border:1px solid #e3e0d7; border-radius:6px; z-index:20; padding:8px; box-shadow:0 1px 2px rgba(28,37,50,.05); white-space:normal">
+                    <sc-for list="{{ symRows }}" as="sy" hint-placeholder-count="4">
+                      <div class="kv" title="{{ sy.title }}" style="padding:4px 0; border-bottom:1px solid #efede4; {{ sy.style }}"><span class="v" style="flex:1; white-space:normal; {{ sy.vStyle }}">{{ sy.v }}</span></div>
+                    </sc-for>
+                  </div>
+                </sc-if>
+              </span>
+              <span style="flex:none; width:1px; height:20px; margin:0 4px; background:#e3e0d7"></span>
+              <sc-for list="{{ tfStrip }}" as="tf" hint-placeholder-count="3"><button class="btn quiet mono" title="{{ tf.title }}" style="flex:none; padding:4px 8px; font-size:11px; {{ tf.style }}">{{ tf.label }}</button></sc-for>
+              <span style="position:relative; display:inline-flex; flex:none">
+                <button class="btn quiet" onClick="{{ toggleTf }}" title="time interval · published clocks only" style="display:inline-flex; align-items:center; padding:4px 4px; {{ tfBtnStyle }}" aria-label="time interval"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+                <sc-if value="{{ tfOpen }}" hint-placeholder-val="{{ false }}">
+                  <div data-tf-menu style="position:absolute; top:calc(100% + 6px); left:0; width:200px; background:#ffffff; border:1px solid #e3e0d7; border-radius:6px; z-index:20; padding:6px 8px; box-shadow:0 1px 2px rgba(28,37,50,.05)">
+                    <sc-for list="{{ tfMenu }}" as="tg" hint-placeholder-count="3">
+                      <div class="lbl" style="padding:6px 0 2px">{{ tg.head }}</div>
+                      <sc-for list="{{ tg.items }}" as="ti" hint-placeholder-count="5">
+                        <div style="display:flex; align-items:center; gap:4px"><button class="btn quiet mono" disabled="{{ ti.disabled }}" title="{{ ti.title }}" style="flex:1; text-align:left; padding:2px 6px; font-size:10.5px; background:transparent; {{ ti.style }}">{{ ti.label }}</button><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none; {{ ti.starStyle }}"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9Z"></path></svg></div>
+                      </sc-for>
+                    </sc-for>
+                  </div>
+                </sc-if>
+              </span>
+              <span style="flex:none; width:1px; height:20px; margin:0 4px; background:#e3e0d7"></span>
+              <button class="btn quiet" disabled="{{ true }}" title="Candles · one chart type in this hi-fi" style="flex:none; display:inline-flex; align-items:center; padding:4px 6px" aria-label="Candles"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5v4"></path><rect width="4" height="6" x="7" y="9" rx="1"></rect><path d="M9 15v2"></path><path d="M17 3v2"></path><rect width="4" height="8" x="15" y="5" rx="1"></rect><path d="M17 13v3"></path></svg></button>
+              <span style="flex:none; width:1px; height:20px; margin:0 4px; background:#e3e0d7"></span>
+              <button class="btn quiet" onClick="{{ openLib }}" title="indicators, helpers and alphas · opens the Library" style="flex:none; padding:4px 8px; {{ libBtnStyle }}">Indicators</button>
+              <button class="btn quiet" onClick="{{ togglePicker }}" title="switch alpha · opens the workspace picker · this conversation stays with this workspace" style="flex:none; padding:4px 8px; {{ pickerBtnStyle }}">Alphas</button>
+              <span style="flex:none; width:1px; height:20px; margin:0 4px; background:#e3e0d7"></span>
+              <button class="btn quiet" disabled="{{ true }}" title="replay · when a run is published" style="flex:none; padding:4px 8px">Replay</button>
+              <button class="btn quiet" disabled="{{ true }}" title="Undo · no sketch yet" style="flex:none; display:inline-flex; align-items:center; padding:4px 6px" aria-label="Undo"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"></path><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"></path></svg></button>
+              <button class="btn quiet" disabled="{{ true }}" title="Redo · no sketch yet" style="flex:none; display:inline-flex; align-items:center; padding:4px 6px" aria-label="Redo"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"></path><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"></path></svg></button>
+              <span style="flex:1"></span>
+              <button class="btn quiet" disabled="{{ true }}" title="1 chart · multi-chart in Compare" style="flex:none; display:inline-flex; align-items:center; padding:4px 6px" aria-label="1 chart"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"></rect></svg></button>
+              <button class="btn quiet" title="focus mode: chart only · draft and viewport kept" style="flex:none; padding:4px 8px">Focus</button>
+              <button class="btn quiet" disabled="{{ true }}" title="Snapshot · product only" style="flex:none; display:inline-flex; align-items:center; padding:4px 6px" aria-label="Snapshot"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"></path><circle cx="12" cy="13" r="3"></circle></svg></button>
+            </div>
+            <div style="flex:1; min-height:0; position:relative">
+              <div ref="{{ chartRef }}" style="position:absolute; top:0; left:0; right:0; bottom:0"></div>
+              <!-- v3.3 LEGEND (D3): price pane title + OHLC of the hovered fixture bar + one row per Study layer; pane 2 / pane 3 one row each -->
+              <div data-legend="price" class="mono" style="position:absolute; top:6px; left:8px; right:72px; z-index:5; pointer-events:none; display:flex; flex-direction:column; align-items:flex-start; gap:2px; font-size:11px">
+                <div style="pointer-events:auto; display:flex; flex-wrap:wrap; align-items:center; gap:3px 8px">
+                  <span style="color:#1c2532; font-weight:600">BTCUSDT · 1h · fixture</span>
+                  <span class="chip grey">FIXTURE BARS · synthetic</span>
+                  <span style="{{ lgOhlcStyle }}">{{ lgOhlc }}</span><sc-if value="{{ lgHasDelta }}" hint-placeholder-val="{{ false }}"><span style="{{ lgDeltaStyle }}">{{ lgDelta }}</span></sc-if>
+                  <span class="prev-lbl">Preview — not a QuantBT result</span>
+                </div>
+                <sc-for list="{{ lgStudies }}" as="ls" hint-placeholder-count="1">
+                  <div class="kv" style="pointer-events:auto; align-items:center; gap:6px; padding:0">
+                    <span style="{{ ls.swatch }}"></span>
+                    <span class="v" style="font-size:11px; color:#4e5a6e">{{ ls.name }}</span>
+                    <span class="v" style="font-size:11px; {{ ls.valStyle }}">{{ ls.val }}</span>
+                    <span style="display:inline-flex; gap:1px; color:#939db0">
+                      <button class="btn quiet" title="hide" style="width:16px; height:16px; padding:0; display:inline-flex; align-items:center; justify-content:center" aria-label="hide"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
+                      <button class="btn quiet" title="inputs" style="width:16px; height:16px; padding:0; display:inline-flex; align-items:center; justify-content:center" aria-label="inputs"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3"></path><path d="M12 19v3"></path><path d="M2 12h3"></path><path d="M19 12h3"></path><path d="m4.9 4.9 2.1 2.1"></path><path d="m17 17 2.1 2.1"></path><path d="m4.9 19.1 2.1-2.1"></path><path d="m17 7 2.1-2.1"></path></svg></button>
+                      <button class="btn quiet" title="{{ ls.infoTitle }}" aria-label="{{ ls.infoTitle }}" style="width:16px; height:16px; padding:0; display:inline-flex; align-items:center; justify-content:center"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg></button>
+                      <button class="btn quiet" title="remove from chart" style="width:16px; height:16px; padding:0; display:inline-flex; align-items:center; justify-content:center" aria-label="remove from chart"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+                    </span>
+                  </div>
+                </sc-for>
+              </div>
+              <sc-for list="{{ lgPanes }}" as="lq" hint-placeholder-count="2">
+                <div data-legend="{{ lq.id }}" class="mono kv" style="position:absolute; top:{{ lq.top }}px; left:8px; z-index:5; align-items:center; gap:6px; padding:0; font-size:11px; {{ lq.style }}">
+                  <span style="{{ lq.swatch }}"></span><span class="v" style="font-size:11px; color:#4e5a6e">{{ lq.name }}</span><span class="v" style="font-size:11px; {{ lq.valStyle }}">{{ lq.val }}</span>
+                </div>
+              </sc-for>
+            </div>
+            <!-- v3.3 RANGE BAR 30 (D5): only ranges inside the fixture look enabled · static -->
+            <div data-range-bar class="mono" style="flex:none; height:30px; display:flex; align-items:center; gap:2px; padding:0 8px; border-top:1px solid #efede4; font-size:10.5px; color:#4e5a6e; white-space:nowrap">
+              <sc-for list="{{ ranges }}" as="rg" hint-placeholder-count="9"><button class="btn quiet mono" disabled="{{ rg.disabled }}" title="{{ rg.title }}" style="flex:none; padding:2px 6px; font-size:10.5px; background:transparent">{{ rg.label }}</button></sc-for>
+              <span style="flex:none; width:1px; height:16px; margin:0 4px; background:#e3e0d7"></span>
+              <button class="btn quiet" disabled="{{ true }}" title="go to date · product only" style="flex:none; display:inline-flex; align-items:center; padding:2px 5px; background:transparent" aria-label="go to date"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"></rect><path d="M16 2v4"></path><path d="M8 2v4"></path><path d="M3 10h18"></path></svg></button>
+              <span style="flex:1"></span>
+              <span title="timezone fixed to UTC · research convention" style="flex:none; padding:2px 6px">UTC</span>
+              <span style="flex:none; width:1px; height:16px; margin:0 4px; background:#e3e0d7"></span>
+              <button class="btn quiet mono" disabled="{{ true }}" title="price pane only" style="flex:none; padding:2px 6px; font-size:10.5px; background:transparent" aria-label="Percent scale">%</button>
+              <button class="btn quiet mono" disabled="{{ true }}" title="price pane only" style="flex:none; padding:2px 6px; font-size:10.5px; background:transparent">log</button>
+              <button class="btn quiet mono" title="auto scale · on" style="flex:none; padding:2px 6px; font-size:10.5px; border-color:#0f4c5c; color:#0f4c5c">auto</button>
+            </div>
+          </div>
+          <div style="flex:none; height:220px; display:flex; flex-direction:column; background:#ffffff">
+            <div style="flex:none; display:flex; align-items:center; border-bottom:1px solid #e3e0d7; padding:0 8px; white-space:nowrap">
+              <sc-for list="{{ dockTabs }}" as="dt" hint-placeholder-count="4"><button class="{{ dt.cls }}" onClick="{{ dt.onPick }}">{{ dt.label }}</button></sc-for>
+              <span style="flex:1"></span>
+              <span class="mono" style="font-size:9.5px; color:#4e5a6e">{{ dockStatus }}</span>
+            </div>
+            <!-- v3.1 editor toolbar (guide §13.1): only the action this step already has is enabled -->
+            <div class="mono" style="flex:none; display:flex; align-items:center; gap:2px; padding:1px 8px; border-bottom:1px solid #efede4; font-size:10px; white-space:nowrap">
+              <sc-for list="{{ dockTools }}" as="tb" hint-placeholder-count="4"><button class="btn quiet" style="font-size:10px; padding:2px 8px" disabled="{{ tb.disabled }}" title="{{ tb.title }}" onClick="{{ tb.on }}">{{ tb.label }}</button></sc-for>
+            </div>
+            <!-- v3.1 Plots / Console: one head line + kv rows -->
+            <sc-if value="{{ isDockList }}" hint-placeholder-val="{{ false }}">
+              <div style="flex:1; min-height:0; overflow:auto; padding:6px 12px">
+                <div class="mono" style="font-size:9.5px; color:#4e5a6e; padding-bottom:4px; border-bottom:1px solid #efede4">{{ dockHead }}</div>
+                <sc-for list="{{ dockList }}" as="dl" hint-placeholder-count="4">
+                  <div class="kv" style="padding:4px 0; border-bottom:1px solid #efede4"><span class="k" style="width:120px">{{ dl.k }}</span><span class="v"><span style="{{ dl.style }}">{{ dl.v }}</span></span></div>
+                </sc-for>
+              </div>
+            </sc-if>
+            <sc-if value="{{ isEditor }}" hint-placeholder-val="{{ false }}"><pre class="src" style="flex:1; min-height:0">{{ sourceText }}</pre></sc-if>
+            <sc-if value="{{ isResults }}" hint-placeholder-val="{{ true }}">
+              <div style="flex:1; min-height:0; overflow:auto; padding:8px 12px">
+                <sc-for list="{{ resultRows }}" as="r" hint-placeholder-count="4">
+                  <div class="kv" style="padding:4px 0; border-bottom:1px solid #efede4"><span class="k" style="width:150px">{{ r.k }}</span><span class="v" style="flex:none; max-width:340px"><span style="{{ r.style }}" title="{{ r.title }}">{{ r.v }}</span></span><span class="mono" style="min-width:0; font-size:9.5px; color:#4e5a6e; white-space:nowrap; overflow:hidden; text-overflow:ellipsis">{{ r.note }}</span></div>
+                </sc-for>
+              </div>
+            </sc-if>
+          </div>
+        </div>
+
+        <!-- AGENT 380 (Conversation only: ≤ 3 rows + ≤ 1 card + Next line) -->
+        <div style="flex:none; width:380px; border-left:1px solid #e3e0d7; background:#ffffff; display:flex; flex-direction:column; min-height:0">
+          <div style="flex:none; display:flex; align-items:center; border-bottom:1px solid #e3e0d7; padding:0 6px">
+            <sc-for list="{{ agentTabs }}" as="at" hint-placeholder-count="3"><button class="{{ at.cls }}" style="flex:none" onClick="{{ at.onPick }}">{{ at.label }}</button></sc-for>
+            <span style="flex:1"></span>
+            <!-- v4.0 D3: Expand conversation (icon only) -->
+            <button class="btn quiet" style="{{ expandBtnStyle }}" onClick="{{ openExpand }}" title="Expand conversation · long-form answers, code and tables" aria-label="Expand conversation"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M9 21H3v-6"></path><path d="M21 3l-7 7"></path><path d="M3 21l7-7"></path></svg></button>
+          </div>
+          <!-- v3.1 agent tabs (guide §12.4, §17.2): Activity · Context; proposals and the checkpoint live in Conversation -->
+          <sc-if value="{{ showActivity }}" hint-placeholder-val="{{ false }}">
+            <div style="flex:1; overflow:auto; min-height:0; padding:4px 12px">
+              <!-- v3.2 Stop / Resume (D7): Stop never cancels a QuantBT run -->
+              <sc-if value="{{ ctlTwo }}" hint-placeholder-val="{{ true }}"><div style="display:flex; gap:4px; padding:4px 0; border-bottom:1px solid #efede4"><button class="btn quiet" style="font-size:10.5px; padding:2px 8px" disabled="{{ stopDisabled }}" title="{{ stopTitle }}">Stop agent</button><button class="btn quiet" style="font-size:10.5px; padding:2px 8px" disabled="{{ true }}" title="nothing to resume">Resume</button><span class="mono" style="align-self:center; font-size:9.5px; color:#4e5a6e" data-reason>{{ ctlReason }}</span></div></sc-if>
+              <!-- v4.0 D4 (agent only): run controls (§8.4) · Stop never cancels a QuantBT run -->
+              <sc-if value="{{ ctlFive }}" hint-placeholder-val="{{ false }}">
+                <div style="display:flex; flex-direction:column; gap:3px; padding:4px 0; border-bottom:1px solid #efede4">
+                  <div style="display:flex; gap:4px; flex-wrap:wrap"><sc-for list="{{ ctlBtns }}" as="cb" hint-placeholder-count="5"><button class="btn quiet" style="font-size:10.5px; padding:2px 8px" disabled="{{ cb.disabled }}" title="{{ cb.title }}">{{ cb.label }}</button></sc-for></div>
+                  <div class="mono" style="font-size:9.5px; color:#4e5a6e" title="hard cancel needs a backend contract · read state in Run Progress">cancel run · <span style="font-style:italic">NOT_AVAILABLE</span> · Run Progress only</div>
+                  <!-- v4.2 D1: drawer entry · receipts and audit -->
+                  <sc-if value="{{ showDetailsBtn }}" hint-placeholder-val="{{ false }}"><div><button class="btn quiet mono" style="margin-top:8px; font-size:10.5px" onClick="{{ openDetails }}" title="receipts and audit · what was called, approved and persisted">Receipts ›</button></div></sc-if>
+                </div>
+              </sc-if>
+              <div aria-live="polite" style="display:contents"><sc-for list="{{ activityLog }}" as="ac" hint-placeholder-count="3">
+                <div style="display:flex; flex-direction:column; gap:3px; padding:6px 0; border-bottom:1px solid #efede4">
+                  <div style="display:flex; align-items:center; gap:6px"><span class="mono" style="font-size:9.5px; color:#4e5a6e">{{ ac.when }}</span><span class="chip" style="{{ ac.style }}">{{ ac.label }}</span></div>
+                  <span class="mono" style="font-size:10.5px; color:#1c2532" title="{{ ac.title }}">{{ ac.detail }}</span>
+                </div>
+              </sc-for></div>
+            </div>
+          </sc-if>
+          <sc-if value="{{ showContext }}" hint-placeholder-val="{{ false }}">
+            <div style="flex:1; overflow:auto; min-height:0; padding:8px 12px">
+              <sc-for list="{{ context }}" as="cx" hint-placeholder-count="8">
+                <div class="kv"><span class="k" style="width:64px">{{ cx.k }}</span><span class="v" style="white-space:normal; {{ cx.style }}" title="{{ cx.title }}">{{ cx.v }}</span></div>
+              </sc-for>
+              <!-- v4.2 D1: drawer entry · binding details -->
+              <sc-if value="{{ showDetailsBtn }}" hint-placeholder-val="{{ false }}"><button class="btn quiet mono" style="margin-top:8px; font-size:10.5px" onClick="{{ openDetails }}" title="binding details · hashes, cutoff, snapshot, receipts, tools called">Details ›</button></sc-if>
+            </div>
+          </sc-if>
+          <sc-if value="{{ showConv }}" hint-placeholder-val="{{ true }}">
+          <div style="flex:1; overflow:auto; min-height:0">
+            <sc-for list="{{ messages }}" as="m" hint-placeholder-count="1">
+              <div class="msg">
+                <div class="who"><span style="{{ m.whoStyle }}">{{ m.who }}</span><span>{{ m.when }}</span></div>
+                <sc-if value="{{ m.hasChips }}" hint-placeholder-val="{{ false }}"><div style="display:flex; gap:4px; flex-wrap:wrap"><sc-for list="{{ m.chips }}" as="mc" hint-placeholder-count="1"><span class="chip" style="{{ mc.style }}" title="{{ mc.title }}">{{ mc.label }}</span></sc-for></div></sc-if>
+                <sc-if value="{{ m.hasText }}" hint-placeholder-val="{{ true }}"><div class="txt" style="{{ m.txtStyle }}">{{ m.text }}</div></sc-if>
+                <sc-if value="{{ m.hasCard }}" hint-placeholder-val="{{ true }}">
+                  <div class="acard">
+                    <div class="ah"><span class="chip" style="{{ m.cardChipStyle }}">{{ m.cardKind }}</span><span style="flex:1; min-width:0; font-size:11.5px; font-weight:500; color:#1c2532">{{ m.cardTitle }}</span><sc-if value="{{ m.hasNote }}" hint-placeholder-val="{{ true }}"><span class="chip" style="{{ m.noteStyle }}">{{ m.note }}</span></sc-if></div>
+                    <div class="ab">
+                      <sc-for list="{{ m.cardRows }}" as="cr" hint-placeholder-count="4"><div class="kv"><span class="k" style="{{ cr.kStyle }}">{{ cr.k }}</span><span class="v" style="white-space:normal; {{ cr.style }}" title="{{ cr.title }}">{{ cr.v }}</span></div></sc-for>
+                    </div>
+                    <sc-if value="{{ m.hasFoot }}" hint-placeholder-val="{{ true }}">
+                    <div class="af">
+                      <sc-for list="{{ m.cardActions }}" as="ca" hint-placeholder-count="2">
+                        <sc-if value="{{ ca.isLink }}" hint-placeholder-val="{{ false }}"><a class="btn" href="{{ ca.href }}" style="display:inline-block; text-decoration:none; {{ ca.style }}">{{ ca.label }}</a></sc-if>
+                        <sc-if value="{{ ca.isBtn }}" hint-placeholder-val="{{ true }}"><button class="btn" style="{{ ca.style }}" disabled="{{ ca.disabled }}" title="{{ ca.title }}" onClick="{{ ca.on }}">{{ ca.label }}</button></sc-if><sc-if value="{{ ca.hasReason }}" hint-placeholder-val="{{ false }}"><span class="mono" style="align-self:center; flex:1; min-width:0; white-space:normal; font-size:9.5px; color:#4e5a6e" data-reason>{{ ca.reason }}</span></sc-if>
+                      </sc-for>
+                    </div>
+                    </sc-if>
+                  </div>
+                </sc-if>
+              </div>
+            </sc-for>
+            <sc-if value="{{ showChangesLine }}" hint-placeholder-val="{{ true }}"><div class="mono" style="padding:8px 12px 0; font-size:10.5px; color:#4e5a6e; border-top:1px solid #efede4">{{ changesLine }}</div></sc-if>
+            <div class="mono" style="padding:10px 12px; font-size:10.5px; color:#4e5a6e">{{ nextLine }}</div>
+          </div>
+          </sc-if>
+          <div style="flex:none; position:relative; border-top:1px solid #e3e0d7; padding:8px 10px; display:flex; flex-direction:column; gap:6px">
+            <!-- v3.2 chip popover (D10): names exactly what the chip pins; applicable chips only -->
+            <sc-if value="{{ popoverOpen }}" hint-placeholder-val="{{ false }}">
+              <div style="position:absolute; bottom:calc(100% + 4px); left:10px; width:360px; background:#ffffff; border:1px solid #e3e0d7; border-radius:6px; z-index:20; padding:8px; box-shadow:0 1px 2px rgba(28,37,50,.05)">
+                <div class="mono" style="font-size:10.5px; font-weight:700; color:#1c2532; padding-bottom:4px; border-bottom:1px solid #efede4">{{ popTitle }}</div>
+                <sc-for list="{{ popRows }}" as="pr" hint-placeholder-count="2"><div class="kv" title="{{ pr.title }}"><span class="v" style="{{ pr.style }}">{{ pr.v }}</span><sc-if value="{{ pr.hasReason }}" hint-placeholder-val="{{ false }}"><span class="mono" style="flex:none; max-width:170px; font-size:9.5px; color:#4e5a6e; white-space:normal" data-reason>{{ pr.reason }}</span></sc-if></div></sc-for>
+                <div class="mono" style="padding-top:4px; border-top:1px solid #efede4; font-size:9.5px; color:#4e5a6e">{{ popNote }}</div>
+              </div>
+            </sc-if>
+            <!-- v3.1 context chips (guide §12.1): title = exactly what the chip puts into context, or why it is not applicable -->
+            <div style="display:flex; gap:4px; flex-wrap:wrap">
+              <sc-for list="{{ chips }}" as="cp" hint-placeholder-count="6"><button type="button" class="chip" style="{{ cp.style }}" title="{{ cp.title }}" onClick="{{ cp.onClick }}">{{ cp.label }}</button></sc-for>
+            </div>
+            <textarea rows="2" placeholder="{{ composerHint }}" value="{{ draft }}" onChange="{{ onDraft }}" style="width:100%; resize:none; border:1px solid #e3e0d7; border-radius:6px; padding:6px 8px; font:inherit; font-size:12px; color:#1c2532; background:#faf9f5"></textarea>
+            <div style="display:flex; align-items:center; gap:6px">
+              <!-- v4.0 D3: Actions (icon only) · opens the Actions popover in the chip popover container -->
+              <button class="btn quiet" style="{{ plusBtnStyle }}" onClick="{{ toggleActions }}" title="Actions · shortcuts for the conversation" aria-label="Actions"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg></button>
+              <span style="flex:none; display:inline-flex; border:1px solid #e3e0d7; border-radius:6px; overflow:hidden"><button class="btn quiet" style="border-radius:0; {{ askStyle }}">Ask</button><button class="btn quiet" style="border-radius:0; {{ buildStyle }}">Build</button></span>
+              <span class="mono" style="font-size:9.5px; color:#4e5a6e">Build does not run QuantBT by itself</span>
+              <span style="flex:1"></span>
+              <button class="btn quiet" title="stops the agent reply — never cancels a QuantBT run">Stop</button><button class="btn primary">Send</button>
+            </div>
+          </div>
+          <!-- v4.0 D5: Expanded conversation · fixed over the main column (top 56 = topbar, left 248 = rail); backdrop click or Esc closes; chart untouched -->
+          <sc-if value="{{ expanded }}" hint-placeholder-val="{{ false }}">
+            <div data-expand-overlay style="position:fixed; top:56px; left:248px; right:0; bottom:0; z-index:40; background:rgba(28,37,50,.35)">
+              <div onClick="{{ closeExpand }}" style="position:absolute; top:0; left:0; right:0; bottom:0"></div>
+              <div data-expand-panel role="dialog" aria-modal="true" aria-label="Conversation · expanded" style="position:absolute; top:0; right:0; bottom:0; width:900px; background:#ffffff; border-left:1px solid #e3e0d7; display:flex; flex-direction:column">
+                <div style="flex:none; height:36px; display:flex; align-items:center; gap:8px; padding:0 8px 0 16px; border-bottom:1px solid #e3e0d7">
+                  <span class="mono" style="font-size:11px; font-weight:600; color:#1c2532">Conversation · expanded</span><span style="flex:1"></span>
+                  <button class="btn quiet mono" onClick="{{ closeExpand }}" title="back to chart, dock and agent column · the draft stays" style="font-size:10.5px; padding:2px 8px">Back to layout</button>
+                  <span class="mono" style="font-size:9.5px; color:#4e5a6e">Esc</span>
+                  <button class="btn quiet" style="padding:0 8px; font-size:16px; line-height:24px" onClick="{{ closeExpand }}" title="close" aria-label="Close" data-a11y-close>×</button>
+                </div>
+                <div style="flex:1; min-height:0; overflow:auto; padding:4px 12px 16px">
+                  <sc-for list="{{ messages }}" as="m" hint-placeholder-count="1">
+                    <div class="msg">
+                      <div class="who"><span style="{{ m.whoStyle }}">{{ m.who }}</span><span>{{ m.when }}</span></div>
+                      <sc-if value="{{ m.hasChips }}" hint-placeholder-val="{{ false }}"><div style="display:flex; gap:4px; flex-wrap:wrap"><sc-for list="{{ m.chips }}" as="mc" hint-placeholder-count="1"><span class="chip" style="{{ mc.style }}" title="{{ mc.title }}">{{ mc.label }}</span></sc-for></div></sc-if>
+                      <sc-if value="{{ m.hasText }}" hint-placeholder-val="{{ true }}"><div class="txt" style="{{ m.txtStyle }}">{{ m.text }}</div></sc-if>
+                      <sc-if value="{{ m.hasCard }}" hint-placeholder-val="{{ true }}">
+                        <div class="acard" style="max-width:640px">
+                          <div class="ah"><span class="chip" style="{{ m.cardChipStyle }}">{{ m.cardKind }}</span><span style="flex:1; min-width:0; font-size:11.5px; font-weight:500; color:#1c2532">{{ m.cardTitle }}</span><sc-if value="{{ m.hasNote }}" hint-placeholder-val="{{ true }}"><span class="chip" style="{{ m.noteStyle }}">{{ m.note }}</span></sc-if></div>
+                          <div class="ab">
+                            <sc-for list="{{ m.cardRows }}" as="cr" hint-placeholder-count="4"><div class="kv"><span class="k" style="{{ cr.kStyle }}">{{ cr.k }}</span><span class="v" style="white-space:normal; {{ cr.style }}" title="{{ cr.title }}">{{ cr.v }}</span></div></sc-for>
+                          </div>
+                          <sc-if value="{{ m.hasFoot }}" hint-placeholder-val="{{ true }}">
+                          <div class="af">
+                            <sc-for list="{{ m.cardActions }}" as="ca" hint-placeholder-count="2">
+                              <sc-if value="{{ ca.isLink }}" hint-placeholder-val="{{ false }}"><a class="btn" href="{{ ca.href }}" style="display:inline-block; text-decoration:none; {{ ca.style }}">{{ ca.label }}</a></sc-if>
+                              <sc-if value="{{ ca.isBtn }}" hint-placeholder-val="{{ true }}"><button class="btn" style="{{ ca.style }}" disabled="{{ ca.disabled }}" title="{{ ca.title }}" onClick="{{ ca.on }}">{{ ca.label }}</button></sc-if><sc-if value="{{ ca.hasReason }}" hint-placeholder-val="{{ false }}"><span class="mono" style="align-self:center; flex:1; min-width:0; white-space:normal; font-size:9.5px; color:#4e5a6e" data-reason>{{ ca.reason }}</span></sc-if>
+                            </sc-for>
+                          </div>
+                          </sc-if>
+                        </div>
+                      </sc-if>
+                      <sc-if value="{{ m.hasLong }}" hint-placeholder-val="{{ false }}"><div style="font-size:12px; line-height:1.55; color:#1c2532; max-width:70ch">{{ m.longText }}</div></sc-if>
+                      <sc-if value="{{ m.hasCode }}" hint-placeholder-val="{{ false }}"><pre style="margin:0; max-width:820px; padding:8px; background:#faf9f5; border:1px solid #e3e0d7; border-radius:6px; font-family:'JetBrains Mono',monospace; font-size:10.5px; line-height:1.55; color:#1c2532; white-space:pre; overflow:auto">{{ m.codeText }}</pre></sc-if>
+                      <sc-if value="{{ m.hasTable }}" hint-placeholder-val="{{ false }}"><div class="mono" style="display:grid; grid-template-columns:{{ m.tableCols }}; max-width:820px; border:1px solid #e3e0d7; border-radius:6px; overflow:hidden; font-size:10.5px; color:#1c2532"><sc-for list="{{ m.tableCells }}" as="tc" hint-placeholder-count="12"><span style="{{ tc.style }}">{{ tc.t }}</span></sc-for></div></sc-if>
+                    </div>
+                  </sc-for>
+                </div>
+                <!-- v5.0 P2 (X-5): the same composer as the agent column, same draft text; Esc or Back to layout closes -->
+                <div data-expand-composer style="flex:none; position:relative; border-top:1px solid #e3e0d7; padding:8px 16px; display:flex; flex-direction:column; gap:6px">
+                  <sc-if value="{{ popoverOpen }}" hint-placeholder-val="{{ false }}">
+                    <div style="position:absolute; bottom:calc(100% + 4px); left:16px; width:360px; background:#ffffff; border:1px solid #e3e0d7; border-radius:6px; z-index:20; padding:8px; box-shadow:0 1px 2px rgba(28,37,50,.05)">
+                      <div class="mono" style="font-size:10.5px; font-weight:700; color:#1c2532; padding-bottom:4px; border-bottom:1px solid #efede4">{{ popTitle }}</div>
+                      <sc-for list="{{ popRows }}" as="pr" hint-placeholder-count="2"><div class="kv" title="{{ pr.title }}"><span class="v" style="{{ pr.style }}">{{ pr.v }}</span><sc-if value="{{ pr.hasReason }}" hint-placeholder-val="{{ false }}"><span class="mono" style="flex:none; max-width:170px; font-size:9.5px; color:#4e5a6e; white-space:normal" data-reason>{{ pr.reason }}</span></sc-if></div></sc-for>
+                      <div class="mono" style="padding-top:4px; border-top:1px solid #efede4; font-size:9.5px; color:#4e5a6e">{{ popNote }}</div>
+                    </div>
+                  </sc-if>
+                  <div style="display:flex; gap:4px; flex-wrap:wrap">
+                    <sc-for list="{{ chips }}" as="cp" hint-placeholder-count="6"><button type="button" class="chip" style="{{ cp.style }}" title="{{ cp.title }}" onClick="{{ cp.onClick }}">{{ cp.label }}</button></sc-for>
+                  </div>
+                  <textarea rows="3" placeholder="{{ composerHint }}" value="{{ draft }}" onChange="{{ onDraft }}" style="width:100%; resize:none; border:1px solid #e3e0d7; border-radius:6px; padding:6px 8px; font:inherit; font-size:12px; color:#1c2532; background:#faf9f5"></textarea>
+                  <div style="display:flex; align-items:center; gap:6px">
+                    <button class="btn quiet" style="{{ plusBtnStyle }}" onClick="{{ toggleActions }}" title="Actions · shortcuts for the conversation" aria-label="Actions"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg></button>
+                    <span style="flex:none; display:inline-flex; border:1px solid #e3e0d7; border-radius:6px; overflow:hidden"><button class="btn quiet" style="border-radius:0; {{ askStyle }}">Ask</button><button class="btn quiet" style="border-radius:0; {{ buildStyle }}">Build</button></span>
+                    <span class="mono" style="font-size:9.5px; color:#4e5a6e">Build does not run QuantBT by itself</span>
+                    <span style="flex:1"></span>
+                    <button class="btn quiet" title="stops the agent reply — never cancels a QuantBT run">Stop</button><button class="btn primary">Send</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </sc-if>
+          <!-- v4.2 D1: Details drawer · binding · receipts · audit · grant (guide §19.2 · §19.3 · §8.3); agent + recover only; Esc or backdrop closes -->
+          <sc-if value="{{ detailsOpen }}" hint-placeholder-val="{{ false }}">
+            <div data-detail-drawer style="position:fixed; top:56px; left:248px; right:0; bottom:0; z-index:41">
+              <div onClick="{{ closeDetails }}" style="position:absolute; inset:0; background:rgba(28,37,50,.35)"></div>
+              <div role="dialog" aria-modal="true" aria-label="Details" style="position:absolute; top:0; right:0; bottom:0; width:460px; background:#ffffff; border-left:1px solid #e3e0d7; display:flex; flex-direction:column">
+                <div style="flex:none; height:36px; display:flex; align-items:center; gap:8px; padding:0 8px 0 16px; border-bottom:1px solid #e3e0d7">
+                  <span class="mono" style="font-size:11px; font-weight:600; color:#1c2532">Details · {{ detailsTitle }}</span>
+                  <span style="flex:1"></span>
+                  <span class="mono" style="font-size:9.5px; color:#4e5a6e">Esc</span>
+                  <button class="btn quiet" style="padding:0 8px; font-size:16px; line-height:24px" onClick="{{ closeDetails }}" title="close" aria-label="Close" data-a11y-close>×</button>
+                </div>
+                <div style="flex:1; min-height:0; overflow:auto; padding:4px 16px 16px">
+                  <sc-for list="{{ detailSections }}" as="ds" hint-placeholder-count="3">
+                    <div class="lbl" style="padding:12px 0 4px">{{ ds.title }}</div>
+                    <sc-for list="{{ ds.rows }}" as="dr" hint-placeholder-count="4">
+                      <div class="kv"><span class="k" style="width:112px">{{ dr.k }}</span><span class="v" style="{{ dr.style }}" title="{{ dr.tip }}">{{ dr.v }}</span><sc-if value="{{ dr.hasLink }}" hint-placeholder-val="{{ false }}"><button class="btn quiet mono" style="flex:none; font-size:10px; padding:0 6px; line-height:18px" disabled="{{ dr.linkDisabled }}" title="{{ dr.linkTitle }}" onClick="{{ dr.linkClick }}">open ›</button></sc-if></div>
+                    </sc-for>
+                  </sc-for>
+                </div>
+              </div>
+            </div>
+          </sc-if>
+        </div>
+      </div>
+
+      <!-- FOOTER (lean v2): one line · labels left · source-basis doc link right -->
+      <div style="flex:none; height:28px; display:flex; align-items:center; gap:10px; padding:0 16px; border-top:1px solid #e3e0d7; background:#f4f2ec; font-size:10px; color:#4e5a6e; white-space:nowrap; overflow:hidden">
+        <span class="mono">Preview — not a QuantBT result · FIXTURE BARS · synthetic · not crypto-binance-1m</span>
+        <span style="flex:1"></span>
+        <a class="mono" href="{{ basisHref }}">source basis → {{ basisHref }}</a>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;: {&quot;width&quot;: 1680, &quot;height&quot;: 1000}, &quot;phase&quot;: {&quot;editor&quot;: &quot;enum&quot;, &quot;options&quot;: [&quot;review&quot;, &quot;intent&quot;, &quot;running&quot;, &quot;quota&quot;, &quot;agent&quot;, &quot;recover&quot;], &quot;default&quot;: &quot;review&quot;, &quot;tsType&quot;: &quot;string&quot;, &quot;section&quot;: &quot;Demo&quot;}}">
+// ===== Shared tokens (release-v1.1 "Research Light" palette, verbatim) =====
+const T = { paper:"#faf9f5", raised:"#ffffff", sidebar:"#f4f2ec", border:"#e3e0d7", hair:"#efede4", ink:"#1c2532", inkSoft:"#4e5a6e", inkFaint:"#939db0", dashed:"#c9c5ba",
+  teal:"#0f4c5c", tealHover:"#226173", tealSoft:"#e2edf0", gold:"#9a6a1f", goldSoft:"#fdfbf5", goldBand:"#f4ecdb", green:"#1e7b4f", greenSoft:"#e3f1e9", red:"#b43a3a", redSoft:"#f7e8e8", code:"#fdfdfa", slate:"#7a8699" };
+const MONO = "'JetBrains Mono',monospace";
+const chipStyle = (tone) => ({ teal:"border-color:#0f4c5c; color:#0f4c5c; background:#e2edf0;", gold:"border-color:#9a6a1f; color:#9a6a1f; background:#fdfbf5;", goldDash:"border-style:dashed; border-color:#9a6a1f; color:#9a6a1f; background:#fdfbf5;", green:"border-color:#1e7b4f; color:#1e7b4f; background:#e3f1e9;", red:"border-color:#b43a3a; color:#b43a3a; background:#f7e8e8;", grey:"border-style:dashed; border-color:#c9c5ba; color:#4e5a6e; background:#faf9f5;", plain:"" })[tone] || "";
+
+// ===== Fixture bars: deterministic synthetic 1h series (NOT dataset data) =====
+function fixtureBars(n, seed) {
+  let s = seed >>> 0; const rnd = () => { s = (1664525 * s + 1013904223) >>> 0; return s / 4294967296; };
+  const bars = []; let px = 42000; let t = Date.UTC(2024, 1, 1) / 1000; // 2024-02-01T00:00Z
+  for (let i = 0; i < n; i++) {
+    const regime = Math.sin(i / 90) * 0.5 + 0.5;                 // slow volatility regime 0..1
+    const vol = 0.0025 + 0.009 * regime;
+    const drift = 0.0004 * Math.sin(i / 140);
+    const o = px; const r1 = (rnd() - 0.5) * 2, r2 = (rnd() - 0.5) * 2;
+    const c = o * (1 + drift + vol * r1); const h = Math.max(o, c) * (1 + vol * Math.abs(r2) * 0.6); const l = Math.min(o, c) * (1 - vol * Math.abs(rnd() - 0.5) * 1.2);
+    const v = 800 + 2200 * regime * rnd();
+    bars.push({ time: t + i * 3600, open: +o.toFixed(1), high: +h.toFixed(1), low: +l.toFixed(1), close: +c.toFixed(1), volume: Math.round(v) });
+    px = c;
+  }
+  return bars;
+}
+// ===== JS port of the §8 helpers (same formulas, used ONLY for preview shapes) =====
+const Ind = {
+  sma: (values, length) => { let s = 0; for (let i = values.length - length; i < values.length; i++) s += values[i]; return s / length; },
+  meanAbsReturn: (values, length) => { const w = values.slice(-(length + 1)); let t = 0; for (let i = 1; i < w.length; i++) t += Math.abs(w[i] / w[i - 1] - 1); return t / length; }
+};
+// Mirrors generate_signals(context) for one bar: history = close[index-warmup : index+1], known = close[:-1]
+function previewSeries(bars, p) {
+  const closes = bars.map(b => b.close); const out = [];
+  for (let i = 0; i < bars.length; i++) {
+    if (i < p.warmup) { out.push({ time: bars[i].time, fast: null, slow: null, vol: null, target: 0 }); continue; }
+    const hist = closes.slice(i - p.warmup, i + 1); const known = hist.slice(0, -1);
+    let target = 0, fast = null, slow = null, vol = null; const volLen = p.volLen || p.slow;   // 1.1.0: gate window = vol_len
+    if (p.fast < p.slow && known.length > Math.max(p.slow, volLen)) {
+      fast = Ind.sma(known, p.fast); slow = Ind.sma(known, p.slow); vol = Ind.meanAbsReturn(known, volLen);
+      if (vol >= p.gate) target = fast > slow ? p.notional : -p.notional;
+    }
+    out.push({ time: bars[i].time, fast, slow, vol, target });
+  }
+  return out;
+}
+const SOURCE_110 = `"""Minimal valid imported alpha: SMA crossover with a volatility gate (illustrative template)."""
+
+ALPHA_CONTRACT = {
+    "schema_version": "research.alpha-source.v1",
+    "version": "1.1.0",
+    "entrypoint": "generate_signals",
+    "timeframes": ["1h", "4h", "1d"],
+    "required_columns": ["close"],
+    "warmup_bars": 96,
+    "determinism": {"seed_required": False},
+    "parameter_space": {
+        "fast": {"kind": "int_range", "low": 5, "high": 20, "step": 1},
+        "slow": {"kind": "int_range", "low": 24, "high": 80, "step": 2},
+        "gate": {"kind": "float_range", "low": 0.002, "high": 0.02, "step": 0.002},
+        "vol_len": {"kind": "int_range", "low": 24, "high": 80, "step": 2},
+        "notional": {"kind": "fixed", "value": 1000},
+    },
+}
+
+
+class Indicators:
+    @staticmethod
+    def sma(values, length):
+        return sum(values[-length:]) / length
+
+    @staticmethod
+    def mean_abs_return(values, length):
+        window = values[-(length + 1):]
+        total = 0.0
+        for index in range(1, len(window)):
+            total = total + abs(window[index] / window[index - 1] - 1.0)
+        return total / length
+
+
+def generate_signals(context):
+    close = context["history"]["close"]
+    parameters = context["parameters"]
+    fast = int(parameters["fast"])
+    slow = int(parameters["slow"])
+    gate = float(parameters["gate"])
+    vol_len = int(parameters["vol_len"])
+    notional = float(parameters["notional"])
+    known = close[:-1]
+    target = 0.0
+    if fast < slow and len(known) > max(slow, vol_len):
+        if Indicators.mean_abs_return(known, vol_len) >= gate:
+            if Indicators.sma(known, fast) > Indicators.sma(known, slow):
+                target = notional
+            else:
+                target = -notional
+    return {"schema_version": "research.imported-signal-notional-output.v1", "signal_notional": target}`;
+
+// ===== Lean v2 shared bits (identical across 01–06): step strip + hollow chip =====
+const HOLLOW = "border:1px dashed #c9c5ba; color:#4e5a6e; background:transparent;";
+const STEPS = [["01", "Start", "AI Native 01 Start Research.dc.html", "01 Start Research"], ["02", "Write", "AI Native 02 Write Indicator.dc.html", "02 Write Indicator"], ["03", "Refine", "AI Native 03 Refine Candidate.dc.html", "03 Refine Candidate"], ["04", "Verify", "AI Native 04 Verify with QuantBT.dc.html", "04 Verify with QuantBT"], ["05", "Read", "AI Native 05 Read Results.dc.html", "05 Read Results"], ["06", "Next", "AI Native 06 Next Version.dc.html", "06 Next Version"]];
+const stepStrip = (cur) => STEPS.map(([n, label, href, title]) => {
+  const base = "font-size:10px; padding:3px 8px; border-radius:5px; ";
+  const style = n === cur ? base + "background:#0f4c5c; color:#ffffff; font-weight:600; text-decoration:none"
+    : +n < +cur ? base + "background:#e2edf0; color:#0f4c5c; text-decoration:none"
+    : base + "background:transparent; color:#4e5a6e; border:1px dashed #c9c5ba; text-decoration:none";
+  return { n, label, href, title, style };
+});
+// Source tab shows a ≤ 12-line read-only excerpt of the registered bytes (entrypoint body)
+const SOURCE_EXCERPT = (() => { const L = SOURCE_110.split("\n"); const a = L.findIndex(l => l.startsWith("def generate_signals")); return [L[a], "    # …", ...L.slice(a + 8)].join("\n"); })();
+const PINS_LINE = "pins fast 12 · slow 48 · gate 0.006 · notional 1000 · vol_len 24 · example pins · not tuned";
+
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    /* v5.0 P2: a #fixture fragment opens that view (00 Resume -> #recover); otherwise the prop */
+    let h = ""; try { h = String(window.location.hash || "").slice(1); } catch (e) {}
+    const start = ["review", "intent", "running", "quota", "agent", "recover"].indexOf(h) >= 0 ? h : (props.phase ?? "review");
+    this.state = { phase: start, dock: "results", stage: null, hover: null, agentTab: "conv", leftTab: "layers", pickerOpen: false, chipOpen: null,
+      symbolOpen: false, tfOpen: false, libOpen: false, libNav: "helpers", libPill: "indicators", libDetail: null, tops: [0, 0, 0], expanded: false, detailsOpen: false, draft: "" };   // v3.3 chart shell · v4.0 expanded · v4.2 details drawer · v5.0 P2 shared composer draft
+    this.bars = fixtureBars(600, 20261008);
+    this.pins = { fast: 12, slow: 48, gate: 0.006, notional: 1000, volLen: 24, warmup: 96 };   // example pins · not tuned (registered 1.1.0)
+    this.series = previewSeries(this.bars, this.pins);
+    this.chart = null; this.chartEl = null;
+    this.chartRef = (el) => { if (el) { this.chartEl = el; this.queueSync(); } else { this.dispose(); this.chartEl = null; } };
+  }
+  queueSync() { if (this._q) return; this._q = true; setTimeout(() => { this._q = false; this.sync(); }, 30); }
+  componentDidMount() { /* v4.3 a11y (guide v0.4 §26.4): the top-most dialog takes focus on open, Tab cycles inside it, focus returns to the opener on close */ this._a11yTop = () => document.querySelector("[data-detail-drawer]") || document.querySelector("[data-expand-dialog], [data-expand-overlay]") || document.querySelector("[data-lib-dialog]"); this._trap = (e) => { if (e.key !== "Tab") return; const top = this._a11yTop(); if (!top) return; const f = Array.prototype.filter.call(top.querySelectorAll("button, a[href], select, textarea, input"), el => !el.disabled && el.offsetParent !== null); if (!f.length) return; const i = f.indexOf(document.activeElement); if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && (i === -1 || i === f.length - 1)) { e.preventDefault(); f[0].focus(); } }; window.addEventListener("keydown", this._trap);  this._resize = () => { try { if (this.chart) this.chart.chart.applyOptions({ width: this.chartEl.clientWidth, height: this.chartEl.clientHeight }); this.fitPanes(); } catch (e) {} }; window.addEventListener("resize", this._resize);
+    this._key = (e) => { if (e.key !== "Escape") return; const s = this.state; if (s.detailsOpen) { this.setState({ detailsOpen: false }); return; } /* v4.2: drawer closes first */ if (s.pickerOpen || s.chipOpen || s.symbolOpen || s.tfOpen || s.libOpen || s.expanded) this.setState({ pickerOpen: false, chipOpen: null, symbolOpen: false, tfOpen: false, libOpen: false, libDetail: null, expanded: false }); }; /* v3.4: Esc closes every overlay · v4.0 also Expand and Actions */ window.addEventListener("keydown", this._key); this.queueSync(); }
+  componentWillUnmount() { window.removeEventListener("keydown", this._trap);  window.removeEventListener("resize", this._resize); window.removeEventListener("keydown", this._key); clearTimeout(this._tt); this.dispose(); }
+  componentDidUpdate() { /* v4.3 a11y: move focus into the dialog that just opened, give it back when the last one closes */ const a11yTop = this._a11yTop ? this._a11yTop() : null; if (a11yTop !== (this._a11yLast || null)) { if (a11yTop) { if (!this._a11yLast) this._a11yOpener = document.activeElement; const c = a11yTop.querySelector("[data-a11y-close]") || a11yTop.querySelector("button"); if (c) c.focus(); } else if (this._a11yOpener && document.contains(this._a11yOpener)) { this._a11yOpener.focus(); } this._a11yLast = a11yTop; }  this.queueSync(); clearTimeout(this._tt); this._tt = setTimeout(() => this.updateTops(), 120); }   // v3.3: keep pane legends on their pane
+  fitPanes() { try { const h = this.chartEl.clientHeight; if (!this.chart || !h) return; const panes = this.chart.chart.panes(); [0.58, 0.21, 0.21].forEach((f, k) => { if (panes[k]) panes[k].setStretchFactor(f); }); } catch (e) {} setTimeout(() => this.updateTops(), 60); }
+  // v3.3 legend (D3): pane 2 / pane 3 legends sit at the top of their pane, read from the chart
+  updateTops() { try { if (!this.chart || !this.chartEl) return; let y = 0;
+    const tops = this.chart.chart.panes().map((p) => { const t = y; y += p.getHeight() + 1; return t; });   // pane heights + 1 px separator
+    const o = this.state.tops || []; if (tops.some((t, k) => t !== o[k])) this.setState({ tops }); } catch (e) {} }
+  dispose() { if (this.chart) { try { this.chart.chart.remove(); } catch (e) {} this.chart = null; } }
+  sync() {
+    const el = this.chartEl; const LC = window.LightweightCharts;
+    if (!el) return; if (!LC) { setTimeout(() => this.sync(), 350); return; }
+    if (!this.chart || this.chart._el !== el) {
+      this.dispose();
+      const chart = LC.createChart(el, {
+        autoSize: true,
+        localization: { locale: "en-US" }, /* v5.0 P4: axis labels never follow the browser locale */
+        layout: { background: { color: T.paper }, textColor: T.inkFaint, fontFamily: "JetBrains Mono, monospace", fontSize: 10, panes: { separatorColor: T.border } },
+        grid: { vertLines: { color: T.hair }, horzLines: { color: T.hair } },
+        rightPriceScale: { borderColor: T.border },
+        timeScale: { borderColor: T.border, timeVisible: true },
+        crosshair: { vertLine: { color: T.inkFaint, style: 2 }, horzLine: { color: T.inkFaint, style: 2 } }
+      });
+      const candles = chart.addSeries(LC.CandlestickSeries, { upColor: T.green, downColor: T.red, borderUpColor: "#0f5c3a", borderDownColor: "#7c2626", wickUpColor: T.green, wickDownColor: T.red });
+      const fast = chart.addSeries(LC.LineSeries, { color: T.teal, lineWidth: 1, priceLineVisible: false, lastValueVisible: false, title: "SMA fast (12)" });
+      const slow = chart.addSeries(LC.LineSeries, { color: T.gold, lineWidth: 1, priceLineVisible: false, lastValueVisible: false, title: "SMA slow (48)" });
+      const vol = chart.addSeries(LC.LineSeries, { color: T.slate, lineWidth: 1, priceLineVisible: false, lastValueVisible: false, title: "mean_abs_return (vol_len 24)" }, 1);
+      const target = chart.addSeries(LC.LineSeries, { color: T.teal, lineWidth: 1, lineType: 1, lineStyle: 2, priceLineVisible: false, lastValueVisible: false, title: "signal_notional — target preview" }, 2);
+      vol.createPriceLine({ price: this.pins.gate, color: T.gold, lineWidth: 1, lineStyle: 2, title: "gate 0.006" });
+      chart.subscribeCrosshairMove((p) => { if (!p || !p.time) return; const i = this.bars.findIndex(b => b.time === p.time); if (i >= 0 && i !== this.state.hover) this.setState({ hover: i }); });
+      this.chart = { chart, candles, fast, slow, vol, target, _el: el, _data: false };
+      setTimeout(() => this.fitPanes(), 60);
+    }
+    const C = this.chart; const S = this.series;
+    if (C._data) return;   // data is static on this screen; hover re-renders do not re-push series
+    C._data = true;
+    C.candles.setData(this.bars.map(b => ({ time: b.time, open: b.open, high: b.high, low: b.low, close: b.close })));
+    C.fast.setData(S.filter(s => s.fast !== null).map(s => ({ time: s.time, value: +s.fast.toFixed(1) })));
+    C.slow.setData(S.filter(s => s.slow !== null).map(s => ({ time: s.time, value: +s.slow.toFixed(1) })));
+    C.vol.setData(S.filter(s => s.vol !== null).map(s => ({ time: s.time, value: +s.vol.toFixed(5) })));
+    C.target.setData(S.map(s => ({ time: s.time, value: s.target })));
+  }
+  renderVals() {
+    const s = this.state; const ph = s.phase; const i = s.hover; const b = i != null ? this.bars[i] : null; const sv = i != null ? this.series[i] : null;
+    const isRunning = ph === "running", isQuota = ph === "quota", isReview = ph === "review";
+    const isIntent = ph === "intent";   /* v5.0 P2: reached by Approve & run in review · approval + dispatch intent receipt, no run yet (C04, C08) */
+    const isRecover = ph === "recover";   // v4.1 (D1): things go wrong and the agent recovers (guide §19.4 · §19.5 · §13.2–13.4 · §20.3)
+    const isAgent = ph === "agent" || isRecover;   // v4.0: agent column story (guide §20.3 · §7 · §8.2, E4)
+    const hasRun = isRunning || isRecover;   /* v5.0 P2 (RV45-01): base panels follow the selected node · recover = A w1 admitted */
+    const isWaitAgent = isAgent && !isRecover;
+    const absent = "color:#4e5a6e; font-style:italic;";
+    const typed = "font-style:italic; color:#4e5a6e; border:1px dashed #c9c5ba; border-radius:3px; padding:0 5px; background:#faf9f5;";
+    // v3.1 inspector (guide §14.4): bar · ohlc · indicator values · target · trace · execution; absence is typed text
+    const HOV = "hover a bar";
+    // v3.2 (D1): workspace picker toggle; v3.3: picker, chip popover, Symbol popover and TF menu close each other
+    const CLOSED = { pickerOpen: false, chipOpen: null, symbolOpen: false, tfOpen: false };
+    const togglePicker = () => this.setState(Object.assign({}, CLOSED, { pickerOpen: !s.pickerOpen }));
+    const openLib = () => this.setState(Object.assign({}, CLOSED, { libOpen: true, libNav: "helpers", libPill: "indicators", libDetail: null }));
+    const ALPHA_HEAD = "sma-regime-example · dr_0002 · 1.1.0", stateText = "workspace draft", REG = "av_sma_regime_example_1_1_0 · DRAFT";   /* v5.0 P2: DRAFT only on the registered version */
+    const inspector = [
+      { k: "bar", v: b ? new Date(b.time * 1000).toISOString().slice(0, 16) + "Z" : HOV, style: b ? "" : absent },
+      { k: "ohlc", v: b ? "o " + b.open.toFixed(1) + " · h " + b.high.toFixed(1) + " · l " + b.low.toFixed(1) + " · c " + b.close.toFixed(1) : HOV, style: b ? "white-space:normal;" : absent },
+      { k: "volume", v: b ? "v " + b.volume + " · fixture" : HOV, style: b ? "" : absent },
+      { k: "fast", v: !sv ? HOV : sv.fast !== null ? sv.fast.toFixed(1) + " preview" : "not computed", style: sv && sv.fast !== null ? "" : absent },
+      { k: "slow", v: !sv ? HOV : sv.slow !== null ? sv.slow.toFixed(1) + " preview" : "not computed", style: sv && sv.slow !== null ? "" : absent },
+      { k: "target", v: sv ? String(sv.target) + " preview" : HOV, style: sv ? "" : absent },
+      { k: "trace", v: "NOT_PUBLISHED", style: absent },
+      hasRun ? { k: "execution", v: "NOT_PUBLISHED", style: absent, title: "run_p17_probe_7f2a · execution events not published yet" } : { k: "execution", v: "UNBOUND", style: absent, title: "no run selected" }
+    ];
+    const sw = (c, dash) => "width:14px; height:0; border-top:" + (dash ? "1.5px dashed " : "2px solid ") + c + "; flex:none;";
+    const box = "width:10px; height:10px; border:1px dashed #c9c5ba; flex:none;";
+    const faint = "color:#4e5a6e; font-style:italic;";
+    // v3.2 (D3, D9): group template shared by Layers and Tools; meta starts with the author, title = author · binding · version · update state
+    const G = (name, chip, chipSt, rows, extra) => Object.assign({ name, chip: chip || "", chipStyle: chipSt || "", hasChip: !!chip, hasLine: false, line: "", chipLines: [], hasBtns: false, btns: [],
+      rows: rows.map(r => Object.assign({ meta: "", nameStyle: "", metaStyle: "", title: r.name, hasSwitch: false, onSwitch: undefined }, r)) }, extra || {});
+    const mk = (label, on, title) => ({ label, title, style: chipStyle(on ? "teal" : "grey") });
+    const wrap = "white-space:normal;", metaWrap = "max-width:84px; text-align:right;";
+    const alphaGroup = G("Alpha", "", "", [{ name: ALPHA_HEAD, meta: stateText, swatch: "display:none;", nameStyle: wrap, hasSwitch: true, onSwitch: togglePicker, title: ALPHA_HEAD + " · " + stateText }]);
+    const layerGroups = [
+      G("Market", "", "", [{ name: "BTCUSDT 1h candles", meta: "dataset · fixture", title: "dataset · BTCUSDT 1h candles · fixture bars · synthetic", swatch: "width:10px; height:10px; background:#1e7b4f; border:1px solid #0f5c3a; flex:none;" }],
+        { chipLines: [{ chips: [mk("BTCUSDT", true, "on chart · fixture bars"), mk("ETHUSDT", false, "built-in only · no receipt"), mk("SOLUSDT", false, "built-in only · no receipt")] },
+          { chips: [mk("1h", true, "on chart"), mk("4h", false, "resampled from 1m · published"), mk("1d", false, "resampled from 1m · published")] }] }),
+      G("Study", "1.1.0", chipStyle("teal"), [{ name: "SMA fast 12 · slow 48", meta: "source · both", title: "source · Indicators.sma · dr_0002 · current", swatch: sw(T.teal) }, { name: "mean_abs_return · vol_len 24", meta: "source · pane 2", title: "source · Indicators.mean_abs_return · dr_0002 · current", swatch: sw(T.slate) }]),
+      G("Sketch", "", "", [{ name: "none", meta: "user · none", title: "user · no sketch · not versioned · never engine data", swatch: box, nameStyle: faint }]),
+      G("Target preview", "proposed", HOLLOW, [{ name: "signal_notional", meta: "alpha · pane 3", title: "alpha · signal_notional · dr_0002 · preview only", swatch: sw(T.teal, true) }]),
+      G("QuantBT", hasRun ? "running" : "NO RUN", hasRun ? chipStyle("teal") : chipStyle("grey"), [{ name: "equity · replay", meta: "run · " + (hasRun ? "PENDING_RUN_EVIDENCE" : "UNBOUND"), title: "run · equity · replay · " + (hasRun ? "run_p17_probe_7f2a · PENDING_RUN_EVIDENCE" : "UNBOUND · no run selected"), swatch: box }]),
+      alphaGroup
+    ];
+    const toolGroups = [
+      G("Library", "", "", [
+        { name: "Indicators.sma", meta: "on chart · price", title: "source · Indicators.sma · dr_0002 · current", swatch: sw(T.teal), nameStyle: wrap },
+        { name: "Indicators.\u200bmean_abs_return", metaStyle: metaWrap, meta: "on chart · pane 2", title: "source · Indicators.mean_abs_return · dr_0002 · current", swatch: sw(T.slate), nameStyle: wrap },
+        { name: "portal library", meta: "NOT_AVAILABLE", title: "helpers come from the alpha source", swatch: box, nameStyle: faint }
+      ], { hasLine: true, line: "from source · 2 helpers", hasBtns: true, btns: [{ label: "Browse library", title: "opens the Library · helpers, alphas, research runs", style: "", on: openLib }] }),
+      G("", "", "", [], { hasLine: true, line: "sketch tools · drawing rail" }),   // v3.3 (D6): the drawing rail owns the sketch tools
+      alphaGroup
+    ];
+
+    // ---- stage chips (one row) + one detail line for the selected / current stage
+    const tone = { done: chipStyle("green"), wait: chipStyle("goldDash"), run: chipStyle("teal"), fail: chipStyle("red"), off: chipStyle("grey") };
+    const defs = [
+      ["parse", "parse ✓", "done", "POST /research/alphas/import/parse", "parse · source_file_ref src_… · TTL 600 s"],
+      ["gates", "gates 7/7", "done", "POST /research/alphas/import/gates", "gates · 7/7 PASS · gate_receipt_id gr_…"],
+      ["register", "register DRAFT", "done", "POST /research/alphas/import/register", "register · av_sma_regime_example_1_1_0 · DRAFT · replayed: false"],
+      ["options", "options", "done", "GET /research/runs/version-options · GET /research/runs/setup-options", "options · version-options / setup-options loaded"],
+      /* v5.0 P2 (guide 13.5): no preflight before approval · the dispatcher takes it just in time */
+      isQuota ? ["preflight", "preflight 503", "fail", "POST /research/preflights", "preflight · JIT at dispatch · 503 · 8 of 8 manifests active"]
+        : hasRun ? ["preflight", "preflight 3/8", "done", "POST /research/preflights", "preflight · JIT at dispatch · pf_a1b2c3 · 3 of 8 active · TTL 10 min"]
+        : ["preflight", "preflight · JIT", "off", "POST /research/preflights", "preflight · not created · the dispatcher takes it at dispatch, after approval"],
+      isRunning ? ["run", "run admitted", "run", "POST /research/runs", "run · run_p17_probe_7f2a admitted · sealing next"]
+        : isRecover ? ["run", "run admitted", "run", "POST /research/runs", "run · A w1 admitted as run_p17_probe_7f2a after reconcile · 3 not started"]
+        : isQuota ? ["run", "run blocked", "off", "POST /research/runs", "run · not attempted — preflight refused"]
+        : isIntent ? ["run", "run · intent", "wait", "POST /research/runs", "run · 202 · dispatch intent · not a run · admission next"]
+        : isWaitAgent ? ["run", "run · queued", "wait", "POST /research/runs", "run · approved · waiting for a worker · nothing submitted"]
+        : ["run", "run", "wait", "POST /research/runs", "run · awaiting your approval"]
+    ];
+    const current = isQuota ? "preflight" : "run"; const sel = s.stage || current;
+    const stages = defs.map(([id, label, t, ep]) => ({ label, ep, on: () => this.setState({ stage: id }),
+      style: "cursor:pointer; " + tone[t] + (id === sel ? " outline:1px solid #0f4c5c; outline-offset:1px;" : "") }));
+    const stageDetail = defs.find(d => d[0] === sel)[4];
+
+    // ---- dock · QuantBT Results: field names + typed absences only
+    const R = (k, v, note, style, title) => ({ k, v, note: note || "", style: style == null ? typed : style, title: title || v });
+    const ink = "color:#1c2532;";
+    const fillRow = R("fill timing", "SAME_CLOSE · inferred", "", HOLLOW + " border-radius:3px; padding:0 5px;");
+    const NOSEL = "UNBOUND · no run selected";
+    const COUNTS_T = "canonical counts · compute and reuse nodes only until the backend rules on validation / review nodes";
+    const resultRows = isRunning ? [
+      R("run_id", "run_p17_probe_7f2a", "RUNNING · illustrative id", "color:#0f4c5c; font-weight:600;"),
+      R("stage", "engine er_quantbt_111", "sealing next", ink),
+      R("evidence", "PENDING_RUN_EVIDENCE", "readable after seal"),
+      R("cancel run", "NOT_AVAILABLE", "Stop agent does not cancel the run"), fillRow
+    ] : isRecover ? [   /* v5.0 P2 (RV45-01, C05): the dock follows the selected node, not the review base */
+      R("selected", "A w1 · node 3 of 6", "pl_0002 rev 3", ink),
+      R("run_id", "run_p17_probe_7f2a", "RUNNING · illustrative id", "color:#0f4c5c; font-weight:600;"),
+      R("evidence", "PENDING_RUN_EVIDENCE", "review WAITING_EVIDENCE"),
+      R("counts", "planned 6 · reused 2 · admitted 1 · not started 3 · skipped 0", "", ink, COUNTS_T),
+      R("approval", "approved 14:29Z · EXPIRED 14:34Z", "3 not started are blocked", ink),
+      R("cancel run", "NOT_AVAILABLE", "Stop agent does not cancel the run")
+    ] : isWaitAgent ? [
+      R("approval", "approved 14:26Z", "record · one per batch", ink),
+      R("effective", "VALID until 14:55Z", "authorization · undispatched nodes", ink),
+      R("counts", "planned 2 · reused 1 · admitted 0 · not started 1 · skipped 0", "", ink, COUNTS_T),
+      R("run_id", "UNBOUND", "waiting for resource · nothing submitted", null, NOSEL), fillRow
+    ] : isQuota ? [
+      R("preflight", "503 RESEARCH_PREFLIGHT_UNAVAILABLE", "JIT at dispatch · TTL 10 min · 8/actor", "color:#b43a3a; font-weight:600;"),
+      R("details.gate", "preflight_manifest_quota", "", ink),
+      R("retry_after_seconds", "412", "no automatic retry", ink),
+      R("run_id", "UNBOUND", "no run created", null, NOSEL), fillRow
+    ] : isIntent ? [
+      R("approval", "202 · dispatch intent", "not a run · admission comes later", "color:#0f4c5c; font-weight:600;"),
+      R("preflight", "NOT_CREATED", "JIT by the dispatcher", null, "preflight is taken at dispatch, after approval"),
+      R("run_id", "UNBOUND", "admission pending", null, NOSEL),
+      R("evidence", "UNBOUND", "no run bound", null, NOSEL), fillRow
+    ] : [
+      R("preflight", "NOT_CREATED", "JIT at dispatch, after approval", null, "no preflight before approval · the dispatcher takes it at dispatch"),
+      R("run_id", "UNBOUND", "awaiting your approval", null, NOSEL),
+      R("progress", "UNBOUND", "no run admitted", null, NOSEL),
+      R("evidence", "UNBOUND", "no run bound", null, NOSEL), fillRow
+    ];
+
+    // ---- agent: 1 message + Experiment card + Next line
+    const bld = "color:#0f4c5c; font-weight:600;";
+    const S02 = "../../research_loop/release-v1.1/QuantBT 02 New Run Preflight.dc.html";
+    const lnk = (label, href, style) => ({ isBtn: false, isLink: true, label, href, style: style || "" });
+    const btn = (label, title, style) => ({ isBtn: true, isLink: false, label, title: title || "", style: style || "", disabled: false, hasReason: false, reason: "" });
+    const off = (b, reason) => Object.assign(b, { disabled: true, hasReason: true, reason });   /* v5.0 P2 (X-2): a disabled card button shows its reason as text */
+    const cardPrimary = "border-color:#0f4c5c; color:#0f4c5c;", quiet = "border-color:transparent; color:#4e5a6e;";
+    const KV64 = "width:64px", KV104 = "width:104px";
+    const M = (o) => { const m = Object.assign({ who: "agent · build", when: "", whoStyle: bld, hasText: true, text: "", txtStyle: "", hasChips: false, chips: [], hasCard: true, cardKind: "", cardChipStyle: "", cardTitle: "",
+        note: "", noteStyle: "", hasNote: true, cardRows: [], hasFoot: true, cardActions: [], hasLong: false, longText: "", hasCode: false, codeText: "", hasTable: false, tableCols: "", tableCells: [] }, o);
+      m.cardRows = m.cardRows.map(r => Object.assign({ kStyle: o.kStyle || KV64, title: undefined, style: /^(NOT_|UNBOUND)/.test(r.v) ? absent : "" }, r)); return m; };
+    const probeApproved = isRunning || isQuota || isIntent;
+    const msg = M({
+      who: "agent · build", when: isRunning || isIntent ? "14:31Z" : "14:25Z", whoStyle: bld, hasText: true, hasCard: true, txtStyle: "",
+      text: isRunning ? "Run admitted. Evidence is readable after sealing; nothing to report yet."
+        : isIntent ? "Approved: 202, a dispatch intent, not a run. The dispatcher takes a preflight just in time, then admission; a run shows here only with its receipt."
+        : isQuota ? "Approved, but at dispatch the preflight was refused: 8 of 8 manifests active. No automatic retry; reading history does not use quota."
+        : "1.1.0 is registered as av_sma_regime_example_1_1_0 · DRAFT after 7/7 gates. Run this probe first and keep the search for its own approval?",
+      cardKind: "Experiment", cardChipStyle: chipStyle("teal"), cardTitle: probeApproved ? "#1 probe p17 · approved " + (isQuota ? "14:25Z" : "14:31Z") : "#1 probe p17",
+      note: probeApproved ? "approved" : "proposed", noteStyle: probeApproved ? chipStyle("teal") : HOLLOW,
+      cardRows: [   /* v5.0 P2 (RV45-08): five questions · digests in Details */
+        { k: "testing", v: "does the vol_len 24 gate open a position regime on the probe window" },
+        { k: "keeps", v: "fast 12 · slow 48 · gate 0.006 · window 2024-02-01 → 2024-03-31 UTC" },
+        { k: "changes", v: "vol_len 24 · own window for the gate · example pins · not tuned" },
+        { k: "will run", v: "1 new run · p17 fixed · 1 trial · CPU 120 s" },
+        { k: "counts", v: "planned 1 · reused 0 · admitted " + (isRunning ? "1 · not started 0" : "0 · not started 1") + " · skipped 0", title: COUNTS_T }
+      ],
+      cardActions: [lnk("Review setup", S02, cardPrimary),
+        isRunning ? btn("Stop agent", "stops the agent reply — does not cancel the run", quiet)
+          : isQuota ? btn("Read past evidence", "reading history does not use preflight quota", quiet)
+          : btn("Ask follow-up", "", quiet)]
+    });
+    // ---- v4.0 agent tweak: matched fixed batch, one approval (guide §20.3, §7.2–7.3, §8.2)
+    const EX = "example · not measured";
+    const mchip = (label, tone, title) => ({ label, title, style: chipStyle(tone) });
+    const TH = "padding:4px 8px; background:#faf9f5; color:#4e5a6e; font-size:9.5px; border-bottom:1px solid #e3e0d7;", TD = "padding:4px 8px; border-bottom:1px solid #efede4; white-space:normal;";
+    const cells = (rows) => rows.flatMap((r, k) => r.map(t => ({ t, style: k === 0 ? TH : TD })));
+    const PLAN_CODE = [
+      '{"plan_id": "pl_0001", "plan_revision": "1", "mode": "MATCHED_FIXED_BATCH",',
+      ' "children": [',
+      '  {"node_id": "parity", "kind": "SOURCE_VALIDATION", "depends_on": []},',
+      '  {"node_id": "baseline", "kind": "QUANTBT_RUN_OR_EXACT_REUSE", "depends_on": ["parity"]},',
+      '  {"node_id": "candidate", "kind": "QUANTBT_RUN", "depends_on": ["parity"]},',
+      '  {"node_id": "review", "kind": "EVIDENCE_REVIEW", "depends_on": ["baseline", "candidate"]}],',
+      ' "comparability": "COMPARABLE_FOR_QUESTION",',
+      ' "budget": {"max_new_runs": 1, "max_concurrent_heavy": 1},',
+      ' "approval": {"scope": "batch", "digest": "sha256 7c1e…", "expires_at": "14:55Z"}}'
+    ].join("\n");
+    const agentMsgs = [
+      M({ who: "you", whoStyle: "color:#1c2532; font-weight:600;", when: "14:25Z", hasCard: false, text: "Run the three filters as one batch. Keep the baseline.",
+        hasChips: true, chips: [mchip("@run", "grey", "@run · UNBOUND · nothing selected · the plan resolves the binding")] }),
+      M({ when: "14:25Z", text: "Compiled a matched fixed batch for the first filter; the other two wait for its readout. One approval covers the whole batch; it is bound to the plan digest and expires.",
+        cardKind: "Experiment plan", cardChipStyle: chipStyle("teal"), cardTitle: "pl_0001 · rev 1", hasNote: false, kStyle: KV104,
+        cardRows: [{ k: "testing", v: "does the vol_len 24 gate beat the baseline on the same binding" },   /* v5.0 P2 (RV45-08): five questions, then plan · approval record · effective authorization as three facts */
+          { k: "keeps", v: "baseline · exact reuse · same binding · no new run" }, { k: "changes", v: "candidate vol_len 24 · probe p17" },
+          { k: "will run", v: "1 new run · parity check and review use no run" }, { k: "counts", v: "planned 2 · reused 1 · admitted 0 · not started 1 · skipped 0", title: COUNTS_T },
+          { k: "comparability", v: "COMPARABLE_FOR_QUESTION" }, { k: "plan", v: "READY_TO_APPROVE · refs resolved", title: "plan state · compiled with snapshot, runtime, recipe and cutoff resolved" }, { k: "approval", v: "approved 14:26Z", title: "approval record · history · digest in Details" }, { k: "effective", v: "VALID until 14:55Z", title: "effective authorization · blocks undispatched nodes when it expires" }],
+        cardActions: [off(btn("Batch approved", "approved 14:26Z · bound to the plan digest · valid until 14:55Z · nothing to approve again", quiet), "approved 14:26Z · nothing to approve again"), btn("Cheapest check only", "runs the parity node only · the rest waits · a new revision asks a new approval", quiet)],
+        hasLong: true, longText: "One approval covers the whole batch. It is bound to the plan digest, the source revision, the window and the aggregate budget, and it expires at 14:55Z. Each child still goes through real admission. A new child or a wider window raises the plan revision and asks again.",
+        hasCode: true, codeText: PLAN_CODE,
+        hasTable: true, tableCols: "110px 1fr 180px 190px", tableCells: cells([["node", "kind", "reuse", "cost"],
+          ["parity", "source validation · vol_len = slow", "no run", "preview only"],
+          ["baseline", "QuantBT run or exact reuse", "exact reuse", "0 new runs"],
+          ["candidate", "QuantBT run · vol_len 24", "new · probe p17", "1 new run · 1 heavy"],
+          ["review", "evidence review", "critic lane", "model only · 0 runs"]]) }),
+      M({ when: "14:27Z", hasText: false, cardKind: "Budget summary", cardChipStyle: chipStyle("plain"), cardTitle: "pl_0001", note: "approval VALID", noteStyle: chipStyle("teal"), kStyle: KV104, hasFoot: false,
+        cardRows: [{ k: "compute", v: "1 of 1 heavy · 1 new run", title: "compute budget · " + EX }, { k: "model", v: "5.4k in · 1.6k out · 4 tool rounds", title: "model budget · " + EX },
+          { k: "queue", v: "waiting for resource · 1 ahead", title: "queue position · " + EX }, { k: "preflight", v: "NOT_CREATED · JIT at dispatch" }] }),
+      M({ when: "14:36Z", hasCard: false, text: "Still waiting for a worker. The approval is still valid until 14:55Z; nothing has been submitted.",
+        hasChips: true, chips: [mchip("waiting for resource", "grey", "waiting for resource · 1 ahead · nothing submitted · approval valid until 14:55Z")] })
+    ];
+
+    // ---- v4.1 recover tweak: six fixed runs (§20.3), cheapest check first (§19.4), quota / submit unknown / approval expired / waiting for resource (§19.5, §13.2–13.4)
+    const PLAN2_CODE = [   /* v5.0 P2 (C03 shape, renumbered): node 1–2 REUSE_RUN, 3–6 NEW_QUANTBT_RUN · hi-fi A / B = fixture candidate_a / candidate_c */
+      '{"schema_version": "ai_native.experiment-plan.v1",',
+      ' "fixture_only": true, "plan_id": "pl_0002", "plan_revision": "2", "compilation_status": "READY_TO_APPROVE",',
+      ' "question": "does splitting vol_len change gate behaviour against the baseline on w1 and w2",',
+      ' "hypothesis_refs": ["hy_0003"], "rival_refs": ["hy_0003_rival_1"],',
+      ' "protocol": {"kind": "FIXED_WINDOW_BATCH", "window_refs": ["w1", "w2"], "fold_refs": []},',
+      ' "binding_manifest_ref": "bm_pl_0002_r2", "binding_manifest_digest": "sha256:<digest>", "bindings_resolved": true,',
+      ' "comparability": {"status": "COMPARABLE_FOR_QUESTION", "intended_difference": "volatility lookback configuration", "report_ref": "cmp_pl_0002_r2"},',
+      ' "nodes": [',
+      '   {"node_id": "baseline_w1", "operation": "REUSE_RUN", "run_ref": "fixture_run_baseline_w1", "verified_reuse_receipt_ref": "reuse_w1_r1"},',
+      '   {"node_id": "baseline_w2", "operation": "REUSE_RUN", "run_ref": "fixture_run_baseline_w2", "verified_reuse_receipt_ref": "reuse_w2_r1"},',
+      '   {"node_id": "candidate_a_w1", "operation": "NEW_QUANTBT_RUN", "execution_intent_id": "intent_a_w1"},',
+      '   {"node_id": "candidate_a_w2", "operation": "NEW_QUANTBT_RUN", "execution_intent_id": "intent_a_w2"},',
+      '   {"node_id": "candidate_c_w1", "operation": "NEW_QUANTBT_RUN", "execution_intent_id": "intent_c_w1"},',
+      '   {"node_id": "candidate_c_w2", "operation": "NEW_QUANTBT_RUN", "execution_intent_id": "intent_c_w2"}],',
+      ' "stop_policy": {"kind": "FINITE_NODE_SET", "stop_new_dispatch_on": "GRANT_EXPIRED_REVOKED_OR_BUDGET_EXHAUSTED",',
+      '   "on_node_failure": "PAUSE_FOR_REVIEW", "on_reuse_unavailable": "PAUSE_FOR_REVIEW", "automatic_new_experiment": false},',
+      ' "budget": {"max_new_runs": 4, "max_active_heavy_jobs": 1, "model_review_budget_ref": "allowance_r2"},',
+      ' "evaluation_policy_ref": "retrospective_policy_r1", "exposure_ref": "exposure_r3",',
+      ' "execution_manifest_digest": "sha256:<digest>"}'
+    ].join("\n");
+    const recoverMsgs = [
+      M({ who: "you", whoStyle: "color:#1c2532; font-weight:600;", when: "14:25Z", hasCard: false, text: "Three filters, two windows. Cheapest check first, then the rest.",
+        hasChips: true, chips: [mchip("@run", "grey", "@run · UNBOUND · nothing selected · the plan resolves the binding"), mchip("@experiment", "teal", "@experiment → pl_0002 · rev 1 · DRAFT")] }),
+      M({ when: "14:25Z", text: "rev 1 cannot be approved yet: the recipe binding, the data snapshot and the cutoff are not resolved.",   /* v5.0 P2 (RV45-05): unresolved refs → INCOMPLETE, no approve */
+        cardKind: "Experiment plan", cardChipStyle: chipStyle("teal"), cardTitle: "pl_0002 · rev 1", note: "INCOMPLETE", noteStyle: chipStyle("gold"), kStyle: KV104,
+        cardRows: [{ k: "runtime", v: "resolve:engine-route-recipe-binding", style: absent }, { k: "data", v: "resolve:immutable-data-binding", style: absent }, { k: "cutoff", v: "NOT_RESOLVED" }],
+        cardActions: [off(btn("Approve batch", "experiments.approve needs a READY_TO_APPROVE plan", quiet), "PLAN_INCOMPLETE · resolve runtime, snapshot, cutoff")] }),
+      M({ when: "14:26Z", hasText: false,
+        cardKind: "Experiment plan", cardChipStyle: chipStyle("teal"), cardTitle: "pl_0002 · rev 2", note: "READY_TO_APPROVE", noteStyle: chipStyle("gold"), kStyle: KV104,
+        cardRows: [{ k: "testing", v: "does splitting vol_len change gate behaviour against the baseline on w1 and w2" },
+          { k: "keeps", v: "baseline · exact reuse on w1 and w2 · no new run" },
+          { k: "changes", v: "A vol_len 24 · B entry filter and vol_len 48" },
+          { k: "will run", v: "4 new runs · fixed windows w1 · w2 · no folds · serial on 1 heavy slot" },
+          { k: "counts", v: "planned 6 · reused 2 · admitted 0 · not started 4 · skipped 0", title: COUNTS_T },
+          { k: "budget", v: "4 new runs · 1 heavy · fee stress NOT_AVAILABLE", title: "fee stress · recipe locks fees · kept as a capability request" },
+          { k: "approval", v: "one per batch · would be valid until 14:34Z", title: "requested expiry · digest in Details" }],
+        cardActions: [btn("Approve batch", "one approval · bound to the plan digest and budget · returns a dispatch intent, not a run", cardPrimary),
+          btn("Cheapest check first", "reorders the batch · A on w1 dispatches first, the 3 other new runs wait for its result · a new revision with its own digest, not an edit after approval", quiet)],
+        hasLong: true, longText: "Six nodes, one trial each, not one p17 run with six trials: the two baselines are exact reuse, the four others are new runs, serial on the single heavy slot. Fixed windows are windows, not folds.",
+        hasCode: true, codeText: PLAN2_CODE,
+        hasTable: true, tableCols: "60px 110px 90px 1fr", tableCells: cells([["node", "config", "window", "operation"],
+          ["1", "baseline", "w1", "REUSE_RUN"], ["2", "baseline", "w2", "REUSE_RUN"], ["3", "A", "w1", "NEW_QUANTBT_RUN · cheapest check"],
+          ["4", "A", "w2", "NEW_QUANTBT_RUN"], ["5", "B", "w1", "NEW_QUANTBT_RUN"], ["6", "B", "w2", "NEW_QUANTBT_RUN"]]) }),
+      M({ when: "14:29Z", text: "Approved rev 3 with the cheapest check first: 202, a dispatch intent, not a run. At dispatch the preflight found 8 of 8 manifests active, so nothing was submitted. Plan kept; one retry when a manifest frees, no loop.",
+        hasChips: true, chips: [mchip("quota limited", "grey", "quota limited · JIT preflight at dispatch · manifest not issued, 8 of 8 active · retry after TTL, plan kept")],
+        cardKind: "Budget summary", cardChipStyle: chipStyle("plain"), cardTitle: "", hasNote: false, kStyle: KV104, hasFoot: false,
+        cardRows: [{ k: "reserved", v: "0 of 1 heavy · 1 new run queued" },
+          { k: "estimate", v: "≈ 4 min wall · 1 slot · from profile telemetry", title: "estimate · not a receipt" }] }),
+      M({ when: "14:33Z", hasCard: false, text: "A manifest freed; the request for A on w1 went out at 14:32Z, but the connection dropped before a receipt. I will not resend; reconciling with the run source first.",
+        hasChips: true, chips: [mchip("submit outcome unknown", "grey", "submit outcome unknown · run request sent · receipt not persisted · reconcile with the run source before any retry")] }),
+      M({ when: "14:35Z", text: "Reconciled: A on w1 was admitted as run_p17_probe_7f2a and is running. The approval expired at 14:34Z, so the 3 runs not started need a new approval; the 2 reused baselines are never rerun.",
+        hasChips: true, chips: [mchip("approval expired", "grey", "approval EXPIRED 14:34Z · the admitted run keeps running · 3 not started are blocked · review remaining work")],
+        cardKind: "Experiment plan", cardChipStyle: chipStyle("teal"), cardTitle: "pl_0002 · rev 3", note: "approval EXPIRED", noteStyle: chipStyle("gold"), kStyle: KV104,
+        cardRows: [{ k: "counts", v: "planned 6 · reused 2 · admitted 1 · not started 3 · skipped 0", title: COUNTS_T },
+          { k: "admitted", v: "A w1 · run_p17_probe_7f2a · RUNNING" },
+          { k: "not started", v: "A w2 · B w1 · B w2" },
+          { k: "plan", v: "READY_TO_APPROVE · refs resolved", title: "plan state · runtime, snapshot and cutoff resolved before approval" },
+          { k: "approval", v: "approved 14:29Z", title: "approval record · history" },
+          { k: "effective", v: "EXPIRED 14:34Z", title: "effective authorization · blocks the not-started nodes only" }],
+        cardActions: [btn("Review remaining work", "new plan revision for the 3 not-started nodes · asks a new approval · reused and admitted nodes keep their keys · experiments.prepare_remaining", cardPrimary),
+          off(btn("Run the rest", "experiments.dispatch_remaining · needs a valid approval on the remaining revision", quiet), "APPROVAL_EXPIRED")] })
+    ];
+    const nextLine = isRecover ? "Next: Review remaining work → new approval → 05 Read" : isWaitAgent ? "Next: wait for a worker → 05 Read" : isRunning ? "Next: wait for evidence → 05 Read" : isIntent ? "Next: wait for admission → 05 Read" : isQuota ? "Next: retry after TTL → 04 Verify" : "Next: approve → 05 Read";
+    const demoBtn = (v) => ({ label: v, on: () => this.setState({ phase: v, stage: null, dock: "results", expanded: false, chipOpen: null, detailsOpen: false }), style: "border:1px solid " + (ph === v ? "#0f4c5c" : "#e3e0d7") + "; border-radius:3px; background:" + (ph === v ? "#e2edf0" : "#ffffff") + "; color:" + (ph === v ? "#0f4c5c" : "#4e5a6e") + "; font-family:'JetBrains Mono',monospace; font-size:9.5px; padding:1px 6px;" });
+    const isEditor = s.dock === "editor";
+    /* v5.0 P2 (X-2): primaryTitle = full title · primaryReason = the short inline reason shown while the CTA is disabled */
+    const primaryTitle = isRunning ? "approved 14:31Z · run_p17_probe_7f2a admitted through Research admission" : isQuota ? "approved 14:25Z · JIT preflight 503 · quota 8/actor · TTL 10 min" : isIntent ? "approved 14:31Z · 202 · dispatch intent receipt · not a run · admission comes later" : "approve Experiment #1 · probe p17 · 1 trial · returns a dispatch intent, not a run";
+    const primaryReason = isRunning ? "approved · run admitted" : isQuota ? "approved · JIT 503 · retry after TTL" : isIntent ? "approved · 202 intent · not a run" : "";
+    const runClick = isReview ? () => this.setState({ phase: "intent", stage: null, dock: "results" }) : undefined;   /* v5.0 P2: approve → intent receipt first, never straight to a run */
+    // v4.2 D4: agent / recover header primary = the batch card's action (static in this hi-fi) · v5.0 P2: recover = Review remaining work (experiments.prepare_remaining)
+    const batchCta = isRecover ? { primaryLabel: "Review remaining work", primaryTitle: "new plan revision for the 3 not-started runs · asks a new approval · reused and admitted nodes keep their keys", primaryReason: "", primaryClick: undefined, disabled: false }
+      : isAgent ? { primaryLabel: "Batch approved", primaryTitle: "pl_0001 approved 14:26Z · bound to the plan digest · effective VALID until 14:55Z · children start through admission", primaryReason: "approved 14:26Z · VALID until 14:55Z", primaryClick: undefined, disabled: true } : null;   /* one approval per batch, never asked twice */
+
+    // ---- v3.1 · agent tabs, composer chips, dock tabs + toolbar, Plots / Console
+    const tabCls = (on) => "tab" + (on ? " on" : ""); const setS = (o) => () => this.setState(o);
+    const at = s.agentTab || "conv";
+    const agentTabs = [["conv", "Conversation"], ["activity", "Activity"], ["context", "Context"]].map(([id, label]) => ({ label, cls: tabCls(at === id), onPick: setS({ agentTab: id }) }));
+    const stStyle = (st) => st === "proposed" ? HOLLOW : st === "applied" ? chipStyle("green") : chipStyle("teal");
+    const change = (kind, title, status, rev) => ({ kind, kindStyle: chipStyle("teal"), title, status, statusStyle: stStyle(status), rev });
+    const changes = [change("Source change", "Own window for the gate", "applied", "dr_0002"),
+      change("Experiment", "#1 probe p17", isReview ? "proposed" : "approved", isRunning ? "run_p17_probe_7f2a" : "dr_0002")];
+    const checkpoint = "checkpoint · dr_0002 · undo available";
+    const tally35 = (rows) => { const c = {}; rows.forEach(r => { c[r.status] = (c[r.status] || 0) + 1; }); const k = Object.keys(c); return k.length ? k.map(x => c[x] + " " + x).join(" · ") : "none"; };
+    const changesLine = "changes · " + tally35(changes) + " · " + checkpoint;
+    /* v5.0 P2 (X-3): one tone per label, by axis · Task grey / teal · Approval gold (awaiting) / teal (approved) */
+    const actTone = { "fetching context": "plain", "composing proposal": "plain", "awaiting approval": "gold", "approved": "teal", "running QuantBT": "teal", "quota limited": "gold", "waiting for resource": "grey", "submit outcome unknown": "grey" };
+    const act = (when, label, detail, title) => ({ when, label, detail, title, style: chipStyle(actTone[label]) });
+    const actBase = [act("14:25Z", "fetching context", "version-options · setup-options · dr_0002 1.1.0"), act("14:25Z", "composing proposal", "experiment #1 probe p17 · 1 trial · CPU 120 s")];
+    const INTENT = "202 · dispatch intent · not a run";
+    const activityLog = isRecover ? [   // v4.1 recover: error states in the §19.3 / §19.5 vocabulary · v5.0 P2: C05 counts, intent receipt, remaining work
+        act("14:25Z", "composing proposal", "pl_0002 rev 1 · INCOMPLETE · recipe, snapshot, cutoff unresolved"), act("14:26Z", "awaiting approval", "pl_0002 rev 2 · READY_TO_APPROVE"),
+        act("14:29Z", "approved", "rev 3 cheapest first · " + INTENT),
+        act("14:29Z", "quota limited", "JIT preflight · 8 of 8 · TTL 10 min", "preflight manifests · no automatic retry loop"), act("14:32Z", "submit outcome unknown", "request sent 14:32Z · reconciling", "receipt not persisted · no blind retry"),
+        act("14:35Z", "running QuantBT", "A w1 · run_p17_probe_7f2a · admitted 14:35Z"), act("14:35Z", "awaiting approval", "3 not started · approval expired 14:34Z · review remaining work")]
+      : isAgent ? [   // v4.0 agent: §19.3 vocabulary, duration in the detail (example telemetry)
+        act("14:25Z", "fetching context", "run binding · 0.1 s", EX), act("14:26Z", "approved", "pl_0001 · " + INTENT + " · VALID until 14:55Z"), act("14:36Z", "waiting for resource", "1 ahead · 9 min · nothing submitted", EX)]
+      : isRunning ? actBase.concat([act("14:31Z", "approved", "Experiment #1 · " + INTENT), act("14:31Z", "running QuantBT", "run_p17_probe_7f2a · JIT preflight pf_a1b2c3 · Stop agent does not cancel the run")])
+      : isIntent ? actBase.concat([act("14:31Z", "approved", "Experiment #1 · " + INTENT + " · admission next")])
+      : isQuota ? actBase.concat([act("14:25Z", "approved", "Experiment #1 · " + INTENT), act("14:25Z", "quota limited", "JIT preflight · 8 of 8 manifests · no automatic retry")])
+      : actBase.concat([act("14:25Z", "awaiting approval", "Approve & run · nothing dispatched before approval")]);
+    const lastAct = activityLog[activityLog.length - 1];   /* v5.0 P2 (X-3): header chip = the last Activity row of this view */
+    const SRC_REF = "dr_0002 · 1.1.0 · sha256:7c41e9a0…";
+    const co = s.chipOpen;   // v3.2 (D10): applicable chips toggle a popover; not-applicable chips have no handler
+    const chipOn = (label, title) => ({ label, title, on: true, style: chipStyle("teal") + " cursor:pointer;" + (co === label ? " outline:1px solid #0f4c5c; outline-offset:1px;" : ""), onClick: () => this.setState(Object.assign({}, CLOSED, { chipOpen: co === label ? null : label })) });
+    const chipOff = (label, title) => ({ label, title, on: false, style: chipStyle("grey"), onClick: undefined });
+    const chips = [
+      chipOn("@chart", "@chart → BTCUSDT 1h · fixture bars · price, pane 2, pane 3"),
+      chipOn("@source", "@source → " + SRC_REF),
+      chipOn("@indicator", "@indicator → Indicators.sma(close[:-1], fast / slow) · Indicators.mean_abs_return(close[:-1], vol_len)"),
+      chipOff("@selected-range", "@selected-range · no selection"),
+      isRunning ? chipOn("@run", "@run → run_p17_probe_7f2a · RUNNING · PENDING_RUN_EVIDENCE") : isRecover ? chipOn("@run", "@run → run_p17_probe_7f2a · A w1 · RUNNING · PENDING_RUN_EVIDENCE") : chipOff("@run", "@run · UNBOUND · no run selected"),
+      chipOn("@window", isRecover ? "@window → w1 · 2024-07-01 → 2024-09-30" : "@window → probe · 2024-02-01 → 2024-03-31 UTC")   /* v5.0 P2 (X-7): fixed windows, never a fold chip */
+    ].concat(isAgent ? [   /* v4.1 (D3): @experiment context chip, agent and recover only */
+      chipOn("@experiment", isRecover ? "@experiment → pl_0002 · rev 3 · approval EXPIRED · 3 not started" : "@experiment → pl_0001 · approved 14:26Z · VALID · waiting for resource")] : []);
+    const context = [
+      { k: "brief", v: "pinned" },
+      { k: "source", v: SRC_REF },
+      { k: "data", v: "crypto-binance-1m · BTCUSDT 1h · fixture bars in this hi-fi" },
+      { k: "inputs", v: "pins fast 12 · slow 48 · gate 0.006 · vol_len 24 · example · not tuned" },
+      hasRun ? { k: "run", v: isRunning ? "run_p17_probe_7f2a · RUNNING" : "run_p17_probe_7f2a · A w1 · RUNNING · PENDING_RUN_EVIDENCE" } : { k: "run", v: "UNBOUND", title: "nothing selected · no run yet" },
+      { k: "provider", v: "claude · server-side adapter · key never in prompt" },
+      { k: "policy", v: "private source stays on admitted providers · swap keeps the research" }
+    ].concat(isRecover ? [   // v4.1 recover: probe level (E3) · two budgets · exposure ledger
+      { k: "level", v: "E4 · mini batch" },
+      { k: "compute", v: "1 of 1 heavy · 2 reused · 1 admitted · 3 not started", title: "compute budget · example · not measured" },
+      { k: "model", v: "4.4k in · 1.6k out · 6 tool rounds", title: "model budget · example · not measured" },
+      { k: "exposure", v: "w1 w2 read · holdout not read · per evaluation unit", title: "exposure ledger · baseline evidence on w1 and w2 read through reuse · A w1 evidence pending" }
+    ] : isAgent ? [   // v4.0 agent: level · two budgets (§14.5) · exposure ledger (§11.3)
+      { k: "level", v: "E4 · mini batch" },
+      { k: "compute", v: "1 of 1 heavy · 1 new run · 0.0 s cpu used", title: "compute budget · example · not measured" },
+      { k: "model", v: "5.4k in · 1.6k out · 4 tool rounds", title: "model budget · example · not measured" },
+      { k: "exposure", v: "probe window: baseline read, candidate not read · holdout not read · per evaluation unit", title: "exposure ledger · what this branch has read" }
+    ] : []).map(r => Object.assign({ style: /^(NOT_|UNBOUND)/.test(r.v) ? absent : "" }, r));
+    // ---- v4.2 D1: Details drawer (guide §19.2 · §19.3 receipts + audit · §8.3 grant shape); agent + recover only; ids already on this screen, else typed absence
+    const drow = (k, v, tip, o) => Object.assign({ k, v, style: /^(NOT_|UNBOUND)/.test(v) ? absent : "", tip: tip || v, hasLink: false, linkTitle: "", linkDisabled: true, linkClick: undefined }, o || {});
+    const rlink = (linkTitle, off) => ({ hasLink: true, linkLabel: "open ›", linkTitle, linkDisabled: !!off });
+    const exposureV = context.filter(r => r.k === "exposure").map(r => r.v)[0] || "NOT_RESOLVED";
+    const GRANT_TIP = "grant field · would be set when delegated research is enabled";
+    const detailSections = !isAgent ? [] : [
+      { title: "binding", rows: [
+        drow("alpha", REG, "registered from dr_0002 · 1.1.0 after 7/7 gates"),
+        isRecover ? drow("plan", "pl_0002 · rev 3 · digest sha256 9b2f…", "approval binds this digest · source revision, windows, children, budget")
+          : drow("plan", "pl_0001 · rev 1 · digest sha256 7c1e…", "approval binds this digest · source revision, window, children, budget"),
+        drow("source", SRC_REF, "registered bytes · digest the plan binds"),
+        isRecover ? drow("data", "ds_2024q4 · w1 Jul–Sep · w2 Oct–Dec", "snapshot ds_2024q4 · BTCUSDT 1h · warmup 96")
+          : drow("data", "ds_2024q1 · 2024-02-01 → 2024-03-31 UTC", "snapshot ds_2024q1 · BTCUSDT 1h · warmup 96 · resolved before approval"),   /* v5.0 P2 (guide 12.1, 12.3): refs resolved before READY_TO_APPROVE */
+        drow("cutoff", isRecover ? "2024-12-31 23:00Z · last bar close" : "2024-03-31 23:00Z · last bar close", "cutoff resolved before approval · part of the digest"),
+        drow("clock", "UTC-naive · bar close · no offset applied", "clock semantics · 1h bars · decisions read close[:-1]"),
+        isRecover ? drow("engine", "er_quantbt_111 · imported v1 · recipe p17 fixed", "runtime binding resolved before approval · part of the digest")
+          : drow("engine", "er_quantbt_111", "engine release named in this screen's run stage"),
+        drow("exposure", exposureV, exposureV + " · exposure ledger · same as the Context row")
+      ] },
+      { title: "receipts", rows: (isRecover ? [
+        drow("approval", "rev 3 · " + INTENT, "approval record 14:29Z · dispatch intent receipt · no run by itself"),
+        drow("preflight", "pf_a1b2c3 · run lane", "JIT at dispatch 14:32Z · 3 of 8 active · TTL 10 min", rlink("opens the preflight receipt read-only · Run Progress")),
+        Object.assign(drow("submit 14:32Z", "receipt not persisted · run lane", "submit outcome unknown · connection dropped before a receipt · no blind retry", rlink("not persisted · reconcile first · the 14:35Z reconcile found run_p17_probe_7f2a", true)), { style: absent }),
+        drow("A w1", "run_p17_probe_7f2a · run lane", "node 3 · admitted 14:35Z · PENDING_RUN_EVIDENCE · numbers never in prompt", rlink("opens the receipt read-only · Run Progress")),
+        drow("reused", "baseline w1 · w2 · reuse receipts", "nodes 1 and 2 · verified exact reuse · never rerun", rlink("opens the reuse receipts read-only · Run Progress")),
+        Object.assign(drow("not started", "A w2 · B w1 · B w2 · no intent", "nodes 4, 5, 6 · approval expired 14:34Z · review remaining work, then a new approval", rlink("no intent · approval expired · nothing dispatched", true)), { style: absent })
+      ] : [
+        drow("approval", "pl_0001 · " + INTENT, "approval record 14:26Z · dispatch intent receipt · no run by itself"),
+        Object.assign(drow("preflight", "NOT_CREATED · JIT at dispatch", "the dispatcher takes the preflight when a worker is free", rlink("not created yet · nothing dispatched", true)), { style: absent }),
+        drow("candidate", "UNBOUND · run lane", "probe p17 · 1 new run · not submitted · no run selected", rlink("not persisted yet · nothing submitted · waiting for resource", true))
+      ]) },
+      { title: "audit", rows: (isRecover ? [
+        drow("tools called", "1 · prepare experiment · pl_0002 rev 2 · ok", "experiments.prepare · resolved plan, comparability, estimate"),
+        drow("", "2 · prepare experiment · rev 3 cheapest · ok", "experiments.prepare · rescoped to one probe · new revision"),
+        drow("", "3 · dispatch A w1 · outcome unknown", "dispatcher · POST /research/runs · 14:32Z · connection dropped before a receipt · no blind retry"),
+        drow("", "4 · reconcile · admitted", "commands.reconcile · 14:35Z · run_p17_probe_7f2a found · no new intent")
+      ] : [
+        drow("tools called", "1 · resolve context · ok · 0.1 s", "context.update · run binding · " + EX),
+        drow("", "2 · prepare experiment · pl_0001 · ok", "experiments.prepare · resolved plan, comparability, estimate"),
+        drow("", "3 · dispatch intent · queued · 1 ahead", "experiments.approve · user approval 14:26Z · waits for the heavy slot · nothing submitted · " + EX)
+      ]).concat([
+        isRecover ? drow("approvals", "pl_0002 rev 3 · you · approved 14:29Z · digest sha256 9b2f…", "approval record · history · rev 3 cheapest check first")
+          : drow("approvals", "pl_0001 · you · approved 14:26Z · digest sha256 7c1e…", "approval record · history · one batch approval bound to the plan digest"),
+        isRecover ? drow("effective", "EXPIRED 14:34Z", "effective authorization · blocks the 3 not-started nodes · the admitted run keeps running")
+          : drow("effective", "VALID until 14:55Z", "effective authorization · covers the undispatched nodes"),
+        isRecover ? drow("transitions", "DISPATCHING → OUTCOME_UNKNOWN → ADMITTED", "node A w1 · task WAITING_APPROVAL · REMAINING_SCOPE_APPROVAL_EXPIRED · Research run states unchanged")
+          : drow("transitions", "RUNNING → WAITING_APPROVAL → WAITING_RESOURCE", "task states · Research run states unchanged"),
+        drow("model turns", isRecover ? "4 turns · 6 tool rounds" : "3 turns · 4 tool rounds", "model turns · " + EX)
+      ]) },
+      { title: "grant", rows: [
+        drow("delegated research", "NOT_ENABLED", "later phase · feature flag · never activates, publishes or trades")
+      ].concat(["allowed alphas", "allowed data", "routes", "decision rounds", "trials / runs", "budget", "deadline", "protected sets"].map(k => drow(k, "NOT_GRANTED", GRANT_TIP))) }
+    ];
+    const openDetails = () => this.setState(Object.assign({}, CLOSED, { expanded: false, libOpen: false, libDetail: null, detailsOpen: true }));   // closes Expand, Actions / chip popover, picker, symbol, tf, Library
+    const closeDetails = () => this.setState({ detailsOpen: false });
+    // v4.0 D4 (agent only): run controls (§8.4), all enabled while the batch waits for a worker
+    const ctlBtns = [["Stop agent", "stops the next model / tool turn · never cancels a QuantBT run"], ["Pause", "pause experiment · stops dispatch of unstarted children · never freezes a running run"],
+      ["Steer", "steer next tests · edits the plan revision for unexecuted nodes · re-approval if scope grows"], ["Resume", "re-attach to the task and its receipts · nothing re-submitted"],
+      ["Branch", "new research branch from this checkpoint · exposure carried · holdout not reset"]].map(([label, title]) => ({ label, title, disabled: false }));
+    // ---- v3.2 · picker rows (docs-only source), popover rows, left tabs
+    const pickerRows = [
+      { v: ALPHA_HEAD + " · " + stateText, vStyle: "font-weight:700;", chip: "this workspace", chipStyle: chipStyle("teal"), style: "", title: "this conversation stays with this workspace" },
+      { v: "sma-regime-example · 1.0.0 · example · registered · read-only", vStyle: "", chip: "opens a child draft", chipStyle: chipStyle("grey"), style: "", title: "the template dr_0001 was loaded from this example" },   // v3.3 fix X-2
+      { v: "delta-rsi-polynomial-alpha · built-in · not editable in this loop", vStyle: "", chip: "built-in", chipStyle: chipStyle("grey"), style: "opacity:.6;", title: "built-in alphas run in Backtest Loop only" }
+    ];
+    const viewport = () => { let r = null; try { r = this.chart && this.chart.chart.timeScale().getVisibleLogicalRange(); } catch (e) {}
+      return r ? "BTCUSDT 1h · viewport bars #" + Math.max(0, Math.ceil(r.from)) + " to #" + Math.min(this.bars.length - 1, Math.floor(r.to)) + " · market only" : "BTCUSDT 1h · viewport · market only"; };
+    const POP = {
+      "@chart": () => [viewport(), "fixture bars · synthetic"],
+      "@source": () => [SRC_REF, "whole file · " + SOURCE_110.split("\n").length + " lines"],
+      "@indicator": () => ["Indicators.sma(close[:-1], fast / slow) · price · bound", "Indicators.mean_abs_return(close[:-1], vol_len) · pane 2 · bound"],
+      "@run": () => isRecover ? ["run_p17_probe_7f2a · A w1 · admitted · cheapest check", "PENDING_RUN_EVIDENCE · numbers never in prompt"] : ["run_p17_probe_7f2a · RUNNING", "PENDING_RUN_EVIDENCE · numbers never in prompt"],
+      "@window": () => isRecover ? ["w1 · 2024-07-01 → 2024-09-30 UTC", "w2 · 2024-10-01 → 2024-12-31 UTC", "fixed windows · no folds"] : ["probe · 2024-02-01 → 2024-03-31 UTC", "fixed window · no folds"],
+      "@experiment": () => isRecover ? ["plan · pl_0002 · revision 3", "approval · approved 14:29Z · effective EXPIRED 14:34Z", "counts · planned 6 · reused 2 · admitted 1 · not started 3 · skipped 0", "budget · 4 new runs"]
+        : ["plan · pl_0001 · revision 1", "approval · approved 14:26Z · effective VALID until 14:55Z", "counts · planned 2 · reused 1 · admitted 0 · not started 1 · skipped 0", "budget · 1 new run"]   // v5.0 P2: plan · approval record + effective · canonical counts · budget
+    };
+    const popOn = chips.some(c => c.on && c.label === co) && !!POP[co];
+    // v4.0 D3: Actions popover (guide §3.2) shares the chip popover container (chipOpen "+"); same rows in every tweak
+    const isAct = co === "+";
+    const ACT_ON = "white-space:normal; font-family:Inter,system-ui,sans-serif; font-size:12px; color:#1c2532; cursor:pointer;";
+    const ACT_OFF = "white-space:normal; font-family:Inter,system-ui,sans-serif; font-size:12px; color:#4e5a6e; font-style:italic; cursor:not-allowed;";
+    /* v5.0 P2: [label, enabled, title (tool name per spec section 5), visible reason when disabled (X-2)] */
+    const actionRows = (isRecover ? [   // recover: A w1 admitted, 3 not started wait for a new approval
+      ["Test this claim", false, "experiments.prepare", "claim already in the plan"],
+      ["Analyze this", true, "bounded scratchpad on this binding · returns an artifact and a receipt · analysis.execute"],
+      ["Quick QuantBT probe", false, "experiments.prepare", "probe already admitted"],
+      ["Find counterexamples", false, "market.find_episodes", "after the run"],
+      ["Compare with baseline", true, "comparability check first · shows where source, config and evidence differ"],
+      ["Keep this, try another direction", true, "pins the invariant and opens an unexecuted branch · old run bytes untouched · tasks.control"],
+      ["Run this batch", false, "experiments.approve", "APPROVAL_EXPIRED · review remaining work first"],
+      ["Send to full verification", false, "navigation.resolve", "batch not finished"],
+      ["Save lesson", true, "saves the observation with its source · agent text never becomes fact · POST /observations"]
+    ] : [
+      ["Test this claim", false, "experiments.prepare", "claim already in the plan"],
+      ["Analyze this", true, "bounded scratchpad on this binding · returns an artifact and a receipt · analysis.execute"],
+      ["Quick QuantBT probe", false, "experiments.prepare", isAgent ? "covered by the batch" : "covered by Experiment #1"],
+      ["Find counterexamples", false, "market.find_episodes", "after the run"],
+      ["Compare with baseline", true, "comparability check first · shows where source, config and evidence differ"],
+      ["Keep this, try another direction", true, "pins the invariant and opens an unexecuted branch · old run bytes untouched · tasks.control"],
+      isAgent ? ["Run this batch", false, "experiments.approve", "batch approved 14:26Z · waiting for resource"] : isReview ? ["Run this batch", true, "same as Approve & run · experiments.approve"] : ["Run this batch", false, "experiments.approve", "already approved"],
+      ["Send to full verification", false, "navigation.resolve", "no evidence yet"],
+      ["Save lesson", true, "saves the observation with its source · agent text never becomes fact · POST /observations"]
+    ]).map(([v, on, title, reason]) => ({ v, title: on ? title : "disabled · " + reason + " · " + title, style: on ? ACT_ON : ACT_OFF, hasReason: !on, reason: reason || "" }));
+    const ICONB = "display:inline-flex; align-items:center; justify-content:center; width:24px; height:24px; padding:0; flex:none;";
+    const ONX = " border-color:#0f4c5c; color:#0f4c5c; background:#e2edf0;";
+    const lt = s.leftTab || "layers";
+    const leftTabs = [["layers", "Layers"], ["tools", "Tools"]].map(([id, label]) => ({ label, cls: tabCls(lt === id), onPick: setS({ leftTab: id }) }));
+    const dk = s.dock;
+    const dockTabs = [["results", "QuantBT Results"], ["editor", "Source"], ["plots", "Plots"], ["console", "Console"]].map(([id, label]) => ({ label, cls: tabCls(dk === id), onPick: setS({ dock: id }) }));
+    const tool = (label, enabled, title, on) => ({ label, disabled: !enabled, title, on });
+    const dockTools = [
+      tool("Check", false, "checked in 03 Refine · gates 7/7 · registered DRAFT"),
+      tool("Update chart", false, "no chart change pending · chart shows dr_0002 1.1.0"),
+      tool("Review changes", false, "no source change pending on this step"),
+      batchCta ? tool("Run with QuantBT", false, isRecover ? "APPROVAL_EXPIRED · review remaining work first" : "batch approved · pl_0001 · nothing to approve again")   /* v4.2 D4 · v5.0 P2: dock toolbar keeps title-only reasons */
+        : tool("Run with QuantBT", isReview, isReview ? "same as Approve & run · Experiment #1 · probe p17" : primaryTitle, runClick)
+    ];
+    const L = (k, v, style) => ({ k, v, style: style || "" });
+    const plotRows = [
+      L("sma_fast · sma_slow", "Indicators.sma(close[:-1], fast / slow) · price · bound"),
+      L("vol_gate", "Indicators.mean_abs_return(close[:-1], vol_len) · pane 2 · unit ratio · bound"),
+      L("signal_notional", "entrypoint output · pane 3 · unit notional · step")
+    ];
+    const consoleRows = [
+      L("parse", "ok"), L("gates", "7/7 PASS"), L("preview", "fixture 600 bars · warmup 96 · ok"),
+      isQuota ? L("preflight", "JIT · 503 · preflight_manifest_quota", "color:#b43a3a;") : hasRun ? L("preflight", "JIT · pf_a1b2c3 · 3 of 8 active") : L("preflight", "NOT_CREATED · JIT at dispatch", typed),
+      L("run log", hasRun ? "NOT_PUBLISHED · progress via Run Progress" : isQuota ? "UNBOUND · no run created" : "UNBOUND · no run admitted", typed)
+    ];
+    const isPlots = dk === "plots", isConsole = dk === "console";
+
+    // ---- v3.3 chart shell: toolbar (D1), legend (D3), range bar (D5), Library dialog (D4)
+    const ON = "border-color:#0f4c5c; color:#0f4c5c;";
+    const toggleSymbol = () => this.setState(Object.assign({}, CLOSED, { symbolOpen: !s.symbolOpen }));
+    const toggleTf = () => this.setState(Object.assign({}, CLOSED, { tfOpen: !s.tfOpen }));
+    const symRows = [
+      { v: "BTCUSDT · receipted", vStyle: "font-weight:700;", style: "", title: "on chart · fixture bars" },
+      { v: "ETHUSDT · built-in only", vStyle: "", style: "opacity:.6;", title: "built-in only · no receipt" },
+      { v: "SOLUSDT · built-in only", vStyle: "", style: "opacity:.6;", title: "built-in only · no receipt" },
+      { v: "vn-stock-daily · IMPORTED_SOURCE_PROFILE_UNQUALIFIED", vStyle: "", style: "opacity:.6;", title: "imported source profile not qualified · not selectable" }
+    ];
+    const tfStrip = [["1h", "on chart · fixture bars", true], ["4h", "resampled from 1m · published", false], ["1d", "resampled from 1m · published", false]].map(([label, title, on]) => ({ label, title, style: on ? ON : "" }));
+    const PUB = { "1 hour": "on chart · fixture bars", "4 hours": "resampled from 1m · published", "1 day": "resampled from 1m · published" };
+    const tfMenu = [["Minutes", ["1 minute", "3 minutes", "5 minutes", "15 minutes", "30 minutes"]], ["Hours", ["1 hour", "2 hours", "4 hours", "6 hours", "8 hours", "12 hours"]], ["Days", ["1 day", "1 week", "1 month"]]]
+      .map(([head, items]) => ({ head, items: items.map(label => ({ label, disabled: !PUB[label], title: PUB[label] || "not published for imported alphas",
+        style: label === "1 hour" ? ON : "", starStyle: PUB[label] ? "color:#9a6a1f; fill:currentColor;" : "color:#c9c5ba;" })) }));
+    // legend: OHLC of the hovered fixture bar (same bar as the inspector); change = close − open
+    const f1 = (x) => x.toFixed(1), sgn = (x) => (x >= 0 ? "+" : "");
+    const dlt = b ? b.close - b.open : 0;
+    const lgOhlc = b ? "O " + f1(b.open) + " H " + f1(b.high) + " L " + f1(b.low) + " C " + f1(b.close) : HOV;
+    const lgStudies = [{ name: "SMA fast 12 · slow 48", swatch: sw(T.teal), infoTitle: "helper doc · Indicators.sma",
+      val: !sv ? "" : sv.fast !== null ? f1(sv.fast) + " · " + f1(sv.slow) : "not computed", valStyle: sv && sv.fast !== null ? "color:#1c2532;" : absent }];
+    const tp = s.tops || [0, 0, 0];
+    const lgPanes = [
+      { id: "pane2", top: tp[1] + 4, swatch: sw(T.slate), name: "mean_abs_return · vol_len 24", val: !sv ? "" : sv.vol !== null ? sv.vol.toFixed(5) : "not computed", valStyle: sv && sv.vol !== null ? "color:#1c2532;" : absent },
+      { id: "pane3", top: tp[2] + 4, swatch: sw(T.teal, true), name: "target · dr_0002 · step", val: "", valStyle: "" }
+    ].map(r => Object.assign(r, { style: tp[1] > 0 ? "" : "display:none;" }));
+    const RANGE_OUT = "outside fixture · 600 bars";
+    const ranges = [["1D", "1 day · 1h bars"], ["5D", "5 days · 1h bars"], ["1M", "1 month · 1h bars · the fixture holds 25 days"], ["3M"], ["6M"], ["YTD"], ["1Y"], ["5Y"], ["All"]]
+      .map(([label, title]) => ({ label, disabled: !title, title: title || RANGE_OUT }));
+    // Library dialog: helpers found by parsing the alpha source; Alphas = picker rows; Research runs = this workspace's runs
+    const ln = s.libNav || "helpers", lpill = s.libPill || "indicators";
+    const HELPERS = [
+      { id: "sma", name: "SMA", sig: "Indicators.sma(close[:-1], fast / slow)", tag: "overlay", computes: "simple moving average of close[:-1] over fast / slow", inputs: "fast 12 · slow 48 · from parameter_space", pane: "overlay · price scale" },
+      { id: "mar", name: "Mean abs return", sig: "Indicators.mean_abs_return(close[:-1], vol_len)", tag: "pane", computes: "mean absolute bar return of close[:-1] over vol_len", inputs: "vol_len 24 · from parameter_space", pane: "pane 2 · gate 0.006 line" }
+    ];
+    const LR = (o) => Object.assign({ name: "", nameStyle: "", sig: "", hasSig: false, tag: "", tagStyle: "", hasTag: false, hasDetails: false, onDetails: undefined, style: "", title: "" }, o);
+    const runRow = hasRun ? LR({ name: "run_p17_probe_7f2a · BTCUSDT 1h", nameStyle: "font-family:" + MONO + "; font-size:11px;", tag: "RUNNING · progress via Run Progress", tagStyle: chipStyle("teal"), hasTag: true, title: "run_p17_probe_7f2a · RUNNING · PENDING_RUN_EVIDENCE" })
+      : LR({ name: isQuota ? "UNBOUND · no run created" : isReview ? "UNBOUND · awaiting your approval" : "UNBOUND · nothing submitted yet", nameStyle: "font-family:" + MONO + "; font-size:11px; " + absent, title: "no run selected" });
+    const libRows = s.libDetail ? []
+      : ln === "helpers" ? (lpill === "indicators"
+          ? HELPERS.map(h => LR({ name: h.name, sig: h.sig, hasSig: true, tag: h.tag, hasTag: true, hasDetails: true, onDetails: () => this.setState({ libDetail: h.id }), title: "source · " + h.sig.split("(")[0] + " · dr_0002 · current" }))
+          : [LR({ name: "generate_signals", sig: "entrypoint · signal_notional", hasSig: true, tag: "pane", hasTag: true, title: "alpha · signal_notional · dr_0002 · pane 3" })])
+      : ln === "alphas" ? pickerRows.map(pk => LR({ name: pk.v, nameStyle: "font-family:" + MONO + "; font-size:11px; " + pk.vStyle, tag: pk.chip, tagStyle: pk.chipStyle, hasTag: true, style: pk.style, title: pk.title }))
+      : ln === "runs" ? [runRow] : [];
+    const hd = HELPERS.find(h => h.id === s.libDetail);
+    const navItem = (id, label) => ({ isHead: false, isItem: true, label, on: () => this.setState({ libNav: id, libDetail: null }), style: ln === id ? "background:#e2edf0; color:#1c2532; font-weight:500;" : "" });
+    const navHead = (label) => ({ isHead: true, isItem: false, label, on: undefined, style: "" });
+    const libNavs = [navHead("From source"), navItem("helpers", "Helpers"), navHead("Portal"), navItem("library", "Library"), navHead("Your work"), navItem("alphas", "Alphas"), navItem("runs", "Research runs")];
+    const libPills = [["indicators", "Indicators"], ["alphas", "Alphas"]].map(([id, label]) => ({ label, on: () => this.setState({ libPill: id, libDetail: null }), style: lpill === id ? ON : "border-color:#e3e0d7;" }));
+    const libNote = ln === "helpers" ? "helpers are found by parsing the alpha source · plot binding is workspace metadata" : ln === "runs" ? "runs open in QuantBT Results · numbers never enter the prompt" : "";
+    return {
+      screenName: "Verify with QuantBT", screenTitle: "Verify with QuantBT",
+      steps: stepStrip("04"),
+      activityState: lastAct.label, activityStyle: lastAct.style,
+      primaryLabel: batchCta ? batchCta.primaryLabel : "Approve & run", primaryDisabled: batchCta ? batchCta.disabled : !isReview,
+      primaryReason: batchCta ? batchCta.primaryReason : primaryReason, primaryTitle: batchCta ? batchCta.primaryTitle : primaryTitle, primaryClick: batchCta ? batchCta.primaryClick : runClick,
+      draft: s.draft || "", onDraft: (e) => this.setState({ draft: e.target.value }), ctlReason: isRunning ? "nothing to resume" : "agent idle · nothing to resume",
+      demo: ["review", "intent", "running", "quota", "agent", "recover"].map(demoBtn),
+      identity: ALPHA_HEAD + " · " + stateText + " · registered " + REG + " · crypto-binance-1m · BTCUSDT 1h · " + PINS_LINE,
+      identityHead: ALPHA_HEAD, identityRest: "· " + stateText + " · registered " + REG + " · crypto-binance-1m · BTCUSDT 1h · " + PINS_LINE,
+      togglePicker, pickerOpen: !!s.pickerOpen, pickerRows, pickerBtnStyle: s.pickerOpen ? "border-color:#0f4c5c;" : "",
+      leftTabs, showLayers: lt === "layers", panelGroups: lt === "tools" ? toolGroups : layerGroups,
+      popoverOpen: popOn || isAct, popTitle: isAct ? "Actions" : co || "", popRows: isAct ? actionRows : popOn ? POP[co]().map(v => ({ v, style: "white-space:normal", hasReason: false, reason: "" })) : [],
+      popNote: isAct ? "shortcuts · the agent also understands plain requests" : "pinned only when you send · hover never rewrites chat",
+      toggleActions: () => this.setState(Object.assign({}, CLOSED, { chipOpen: isAct ? null : "+" })), plusBtnStyle: ICONB + (isAct ? ONX : ""),
+      expanded: !!s.expanded, openExpand: () => this.setState(Object.assign({}, CLOSED, { libOpen: false, libDetail: null, expanded: true })), closeExpand: () => this.setState({ expanded: false }),
+      expandBtnStyle: ICONB + (s.expanded ? ONX : ""), ctlTwo: !isAgent, ctlFive: isAgent, ctlBtns,
+      detailsOpen: !!s.detailsOpen, detailsTitle: isRecover ? "pl_0002 · rev 3 · BTCUSDT 1h" : "pl_0001 · dr_0002 · BTCUSDT 1h", detailSections, showDetailsBtn: isAgent, openDetails, closeDetails,   // v4.2 D1
+      stopDisabled: !isRunning, stopTitle: isRunning ? "stops the agent · run_p17_probe_7f2a keeps running · cancel run only from Run Progress" : "agent idle",
+      inspector, chartRef: this.chartRef, hollow: HOLLOW,
+      toggleSymbol, symbolOpen: !!s.symbolOpen, symRows, symbolBtnStyle: s.symbolOpen ? ON : "",
+      tfStrip, toggleTf, tfOpen: !!s.tfOpen, tfMenu, tfBtnStyle: s.tfOpen ? ON : "",
+      openLib, libBtnStyle: s.libOpen ? ON : "",
+      lgOhlc, lgOhlcStyle: b ? "color:#1c2532;" : absent, lgHasDelta: !!b, lgDelta: b ? sgn(dlt) + f1(dlt) + " (" + sgn(dlt) + (dlt / b.open * 100).toFixed(2) + "%)" : "", lgDeltaStyle: dlt >= 0 ? "color:#1e7b4f;" : "color:#b43a3a;",
+      lgStudies, lgPanes, ranges,
+      libOpen: !!s.libOpen, closeLib: () => this.setState({ libOpen: false, libDetail: null }), libNavs, libPills, libShowPills: ln === "helpers" && !hd,
+      libHasDetail: !!hd, libDetailTitle: hd ? hd.name + " · " + hd.sig.split("(")[0] : "", libBack: () => this.setState({ libDetail: null }),
+      libDetailRows: hd ? [{ k: "computes", v: hd.computes }, { k: "inputs", v: hd.inputs }, { k: "pane", v: hd.pane }, { k: "source", v: "dr_0002 · 1.1.0" }] : [],
+      libRows, libHasEmpty: ln === "library", libEmpty: "portal library · NOT_AVAILABLE · helpers come from the alpha source",
+      libHasNote: !!libNote && !hd, libNote, libHasImport: ln === "alphas",
+      stages, stageDetail,
+      dockTabs, dockTools, isEditor, isResults: dk === "results", sourceText: SOURCE_EXCERPT, resultRows,
+      isDockList: isPlots || isConsole, dockHead: isPlots ? "binding is workspace metadata · source file unchanged" : "published log only · source has no IO", dockList: isPlots ? plotRows : consoleRows,
+      dockStatus: isEditor ? "Alpha Editor — Python · read-only excerpt" : isPlots ? "bound to dr_0002 · 1.1.0" : isConsole ? "sandbox / task log" : hasRun ? "published fields only" : isQuota ? "no run created" : isIntent ? "approved · not a run yet" : isWaitAgent ? "approved · waiting for a worker" : "nothing runs until you approve",
+      agentTabs, showConv: at === "conv", showActivity: at === "activity", showContext: at === "context",
+      changesLine, showChangesLine: !isRecover, activityLog, context, chips,   // v4.1: recover drops the v3.5 change tally (word budget D5)
+      messages: isRecover ? recoverMsgs : isAgent ? agentMsgs : [msg], nextLine,
+      composerHint: "Ask about the run setup…",
+      askStyle: "", buildStyle: "background:#e2edf0; color:#0f4c5c; font-weight:500;",
+      basisHref: "docs/screens/04_verify_with_quantbt.md"
+    };
+  }
+}
+</script>
+</body>
+</html>

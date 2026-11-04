@@ -1,0 +1,246 @@
+{
+  "label": "PASS · fixture",
+  "lane": "AI Native e2e · fixture · system Chrome · page.route stubs",
+  "rows": [
+    {
+      "key": "s11f-verify-inputs@1280",
+      "journey": "s11f-verify-inputs",
+      "title": "S11-F1 · 04 INCOMPLETE (WORKSPACE_REVISION) → plan inputs from the B1 contract → Check plan (one compile on the head) → READY_TO_APPROVE from the re-read",
+      "width": 1280,
+      "height": 800,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "I1 04: the plan inputs read the revision's contract; FIXED notional prefilled, ranges empty, Check plan gated by the issues",
+          "ms": 159,
+          "ok": true
+        },
+        {
+          "step": "I2 type every asked pin → Check plan enabled → one POST plans against the head with the typed pins and seed",
+          "ms": 51,
+          "ok": true
+        },
+        {
+          "step": "I3 READY_TO_APPROVE from the re-read: the plan row names the new revision, the inputs close, Approve is the server's; no model, no run",
+          "ms": 106,
+          "ok": true
+        }
+      ],
+      "step_count": 3,
+      "settled": [
+        {
+          "state": "04 plan inputs",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "04 plan ready",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 21,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "SAMPLE experiments/ready-to-approve (experiment, head moved) in a list page": 1,
+        "FE_FIXTURE r3Sources([], [])": 1,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE s5Snapshot(SAMPLE experiments/incomplete, WORKSPACE_REVISION source)": 3,
+        "ENGINE session list": 1,
+        "SAMPLE experiments/ready-to-approve (head = the held plan revision)": 4,
+        "SAMPLE experiments/incomplete (WORKSPACE_REVISION source) | ready-to-approve re-keyed": 1,
+        "SAMPLE drafts/draft-revision-contract.template": 1,
+        "SAMPLE experiments/ready-to-approve#aiNativePlanGetV1 re-keyed (new id, parent, seq, spec = the request)": 1,
+        "ENGINE event stream": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/experiments/xpt_sampleprobeaaaaaaaaa/plans 201"
+      ],
+      "console_errors": [],
+      "refusals": []
+    },
+    {
+      "key": "s11f-verify-inputs@1440",
+      "journey": "s11f-verify-inputs",
+      "title": "S11-F1 · 04 INCOMPLETE (WORKSPACE_REVISION) → plan inputs from the B1 contract → Check plan (one compile on the head) → READY_TO_APPROVE from the re-read",
+      "width": 1440,
+      "height": 900,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "I1 04: the plan inputs read the revision's contract; FIXED notional prefilled, ranges empty, Check plan gated by the issues",
+          "ms": 148,
+          "ok": true
+        },
+        {
+          "step": "I2 type every asked pin → Check plan enabled → one POST plans against the head with the typed pins and seed",
+          "ms": 52,
+          "ok": true
+        },
+        {
+          "step": "I3 READY_TO_APPROVE from the re-read: the plan row names the new revision, the inputs close, Approve is the server's; no model, no run",
+          "ms": 105,
+          "ok": true
+        }
+      ],
+      "step_count": 3,
+      "settled": [
+        {
+          "state": "04 plan inputs",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "04 plan ready",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 21,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "SAMPLE experiments/ready-to-approve (experiment, head moved) in a list page": 1,
+        "FE_FIXTURE r3Sources([], [])": 1,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE s5Snapshot(SAMPLE experiments/incomplete, WORKSPACE_REVISION source)": 3,
+        "ENGINE session list": 1,
+        "SAMPLE experiments/ready-to-approve (head = the held plan revision)": 3,
+        "SAMPLE experiments/incomplete (WORKSPACE_REVISION source) | ready-to-approve re-keyed": 1,
+        "SAMPLE drafts/draft-revision-contract.template": 1,
+        "SAMPLE experiments/ready-to-approve#aiNativePlanGetV1 re-keyed (new id, parent, seq, spec = the request)": 1,
+        "ENGINE event stream": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/experiments/xpt_sampleprobeaaaaaaaaa/plans 201"
+      ],
+      "console_errors": [],
+      "refusals": []
+    },
+    {
+      "key": "s11f-verify-inputs@1680",
+      "journey": "s11f-verify-inputs",
+      "title": "S11-F1 · 04 INCOMPLETE (WORKSPACE_REVISION) → plan inputs from the B1 contract → Check plan (one compile on the head) → READY_TO_APPROVE from the re-read",
+      "width": 1680,
+      "height": 1050,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "I1 04: the plan inputs read the revision's contract; FIXED notional prefilled, ranges empty, Check plan gated by the issues",
+          "ms": 175,
+          "ok": true
+        },
+        {
+          "step": "I2 type every asked pin → Check plan enabled → one POST plans against the head with the typed pins and seed",
+          "ms": 52,
+          "ok": true
+        },
+        {
+          "step": "I3 READY_TO_APPROVE from the re-read: the plan row names the new revision, the inputs close, Approve is the server's; no model, no run",
+          "ms": 106,
+          "ok": true
+        }
+      ],
+      "step_count": 3,
+      "settled": [
+        {
+          "state": "04 plan inputs",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "04 plan ready",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 21,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "SAMPLE experiments/ready-to-approve (experiment, head moved) in a list page": 1,
+        "FE_FIXTURE r3Sources([], [])": 1,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE s5Snapshot(SAMPLE experiments/incomplete, WORKSPACE_REVISION source)": 3,
+        "ENGINE session list": 1,
+        "SAMPLE experiments/ready-to-approve (head = the held plan revision)": 3,
+        "SAMPLE experiments/incomplete (WORKSPACE_REVISION source) | ready-to-approve re-keyed": 1,
+        "SAMPLE drafts/draft-revision-contract.template": 1,
+        "SAMPLE experiments/ready-to-approve#aiNativePlanGetV1 re-keyed (new id, parent, seq, spec = the request)": 1,
+        "ENGINE event stream": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/experiments/xpt_sampleprobeaaaaaaaaa/plans 201"
+      ],
+      "console_errors": [],
+      "refusals": []
+    }
+  ]
+}

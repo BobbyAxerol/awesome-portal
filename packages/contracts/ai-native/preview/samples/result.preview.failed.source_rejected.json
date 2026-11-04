@@ -1,0 +1,73 @@
+{
+ "analysis_id": "an_sampleforbidden22222",
+ "artifacts": [
+  {
+   "artifact_key": "loader",
+   "columns": [
+    "role",
+    "part",
+    "json"
+   ],
+   "coverage": "COMPLETE",
+   "digest": "sha256:dafa378287332e4133be852f52c125aceb791e093721733aaf8386dbed52109a",
+   "inline_rows": [
+    {
+     "json": "{\"code\":\"PREVIEW_SOURCE_REJECTED\",\"label\":\"Preview — not a QuantBT result\",\"notes\":[\"RESEARCH_CHILD not requested (AI_NATIVE_PREVIEW_PYTHON unset)\"],\"origin\":\"UPSTREAM\",\"outcome\":\"PREVIEW_SOURCE_REJECTED\",\"strategy\":\"DEFINITION_FILE\"}",
+     "part": 0,
+     "role": "CANDIDATE"
+    }
+   ],
+   "kind": "TEXT",
+   "not_persisted_reason": null,
+   "rows_count": 1,
+   "schema_version": "ai_native.artifact.text.v1",
+   "size_bytes": 301,
+   "staged_ref": null,
+   "storage": "INLINE",
+   "title": "Preview loader receipt",
+   "truncated": false
+  }
+ ],
+ "attempt_id": "ana_sampleforbidden22222",
+ "coverage": null,
+ "enforcement": {
+  "container": "NOT_ENFORCED",
+  "network": "BEST_EFFORT",
+  "rlimit_as": "NOT_APPLICABLE",
+  "rlimit_core": "NOT_APPLICABLE",
+  "rlimit_cpu": "NOT_APPLICABLE",
+  "rlimit_fsize": "NOT_APPLICABLE",
+  "rlimit_nofile": "NOT_APPLICABLE",
+  "subprocess": "BEST_EFFORT",
+  "wall_alarm": "ENFORCED"
+ },
+ "episode_set": null,
+ "failure": {
+  "code": "PREVIEW_SOURCE_REJECTED",
+  "detail": "Imported Alpha definition rejected: forbidden syntax Import"
+ },
+ "fencing_token": 1,
+ "reproducibility": {
+  "code_digest": "sha256:3c42c66293de0f4e7e9a58c0678dd92630dddc8e73a2b704989e621b5d3f6573",
+  "definitions_version": "alpha_preview.v1",
+  "job_digest": "sha256:b696a1b2f8eb3882b3005226daab8856410b3fb3be8fa8623684c9fa2b21f12d",
+  "numpy": null,
+  "python_version": "3.13.3",
+  "seed": null,
+  "worker_digest": "sha256:f8a206851beec4ac2bf80abfea19ad0b588866248df70a25d98c7cee0e6c81c6",
+  "worker_package": "ai_native_preview",
+  "worker_version": "0.1.0"
+ },
+ "schema_version": "ai_native.analysis_result.v1",
+ "status": "FAILED",
+ "stderr_tail": "limits: container=NOT_ENFORCED network=ENFORCED rlimit_as=SKIPPED rlimit_core=SKIPPED rlimit_cpu=SKIPPED rlimit_fsize=SKIPPED rlimit_nofile=SKIPPED subprocess=ENFORCED wall_alarm=ENFORCED\nmodules: numpy=absent pydantic=absent\npreview pv_sampleforbidden22222 analysis an_sampleforbidden22222 mode TARGET loader none finished\n",
+ "stdout_tail": "",
+ "terminal_reason": "PREVIEW_SOURCE_REJECTED",
+ "usage": {
+  "cpu_ms": 60,
+  "elapsed_ms": 21,
+  "io_read_bytes": 53543,
+  "io_write_bytes": 0,
+  "rss_peak_bytes": 38731776
+ }
+}

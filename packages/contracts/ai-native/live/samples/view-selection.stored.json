@@ -1,0 +1,11 @@
+{
+  "schema_version": "ai_native.view_selection.v1",
+  "selection_id": "vsl_bflnts4l62duzmcpambi",
+  "session_id": "ses_vua6xwwxwqczjrlocow3",
+  "view_context_id": "vc_main",
+  "seq": 1,
+  "experiment_id": "xpt_llwzuktemgj5hyabdrzk",
+  "node_id": "nod_2wjfd7absiv2djzlx2uk",
+  "selected_at_utc_ms": 1790900001000,
+  "replayed": false
+}

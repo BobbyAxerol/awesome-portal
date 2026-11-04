@@ -1,0 +1,83 @@
+{
+  "label": "negative",
+  "probe": "interaction claiming approval in a stream",
+  "kind": "SCRIPT",
+  "expected": {
+    "zod": false,
+    "ajv": false,
+    "outcome": "GATEWAY_S7_POLICY_REFUSAL"
+  },
+  "script": [
+    {
+      "schema_version": "ai_native.agent_bridge.request.v1",
+      "task_id": "task_example",
+      "turn_id": "turn_neg_approval",
+      "attempt_id": "attempt_01",
+      "request_key": "turn_neg_approval:attempt_01",
+      "actor_context_ref": "actor_context_server_resolved",
+      "connection_ref": "approved_connection_ref",
+      "model_profile_ref": "profile_test_adapter_a",
+      "instruction_pack_ref": "instruction_pack_versioned_ref",
+      "context_manifest_ref": "context_manifest_frozen_ref",
+      "message_bundle_ref": "message_bundle_ref",
+      "tool_catalog_ref": "approved_tool_catalog_ref",
+      "budget_ref": "model_budget_ref",
+      "policy_revision": "policy_revision_ref"
+    },
+    {
+      "schema_version": "ai_native.agent_bridge.event.v1",
+      "event_id": "evt_neg_approval_001",
+      "turn_id": "turn_neg_approval",
+      "attempt_id": "attempt_01",
+      "sequence": 1,
+      "step_index": 0,
+      "emitted_at": "2026-10-23T09:00:01Z",
+      "type": "turn.started",
+      "payload": {
+        "model_profile_ref": "profile_test_adapter_a",
+        "capability_revision": "cap_rev_0001",
+        "bridge_version": "bridge_test_0.1.0",
+        "provider_request_ref": "preq_neg_approval_s0",
+        "continuation_of": "NONE"
+      }
+    },
+    {
+      "schema_version": "ai_native.agent_bridge.event.v1",
+      "event_id": "evt_neg_approval_002",
+      "turn_id": "turn_neg_approval",
+      "attempt_id": "attempt_01",
+      "sequence": 2,
+      "step_index": 0,
+      "emitted_at": "2026-10-19T09:00:31Z",
+      "type": "interaction.requested",
+      "payload": {
+        "schema_version": "ai_native.user_interaction.v1",
+        "interaction_id": "interaction_example",
+        "task_id": "task_example",
+        "revision": 1,
+        "kind": "clarification",
+        "status": "AWAITING_USER",
+        "title": "Chon dieu can kiem truoc",
+        "questions": [
+          {
+            "id": "research_focus",
+            "type": "single_choice",
+            "options": [
+              {
+                "id": "gate_timing",
+                "label": "Do tre cua volatility gate"
+              },
+              {
+                "id": "entry_timing",
+                "label": "Do tre cua entry filter"
+              }
+            ],
+            "allow_free_text": true,
+            "required": false
+          }
+        ],
+        "effect": "APPROVE_RUN"
+      }
+    }
+  ]
+}

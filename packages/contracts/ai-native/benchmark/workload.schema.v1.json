@@ -1,0 +1,628 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ai-native.example/benchmark/v1/workload.schema.v1.json",
+  "title": "ai_native.benchmark_workload.v1",
+  "description": "status PROPOSED (S8-D1, DX-249). The cost / RAG benchmark workload: the 8 groups of handoff §14.11 (H:1208-1215), cases with scripted steps on the fixture lane, cohorts declared before any run, expected refs and absences copied by id from the RAG manifest evaluation cases (never invented), and the invariant checks each case runs. Read by apps/control-api/test/ai-native-benchmark.harness.ts and tmp/ai-native-impl/tools/gen_cost_benchmark.py.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "workload_id",
+    "version",
+    "status",
+    "source_basis",
+    "manifest_ref",
+    "lanes",
+    "cohorts",
+    "groups",
+    "invariants",
+    "cases"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "ai_native.benchmark_workload.v1"
+    },
+    "workload_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "status": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_basis": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "manifest_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "lanes": {
+      "type": "object",
+      "required": [
+        "fixture",
+        "provider"
+      ],
+      "properties": {
+        "fixture": {
+          "type": "object"
+        },
+        "provider": {
+          "type": "object",
+          "required": [
+            "requires_env",
+            "default_state"
+          ],
+          "properties": {
+            "requires_env": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "AI_NATIVE_BENCH_BRIDGE",
+                "AI_NATIVE_BENCH_BUDGET_APPROVED"
+              ],
+              "properties": {
+                "AI_NATIVE_BENCH_BRIDGE": {
+                  "const": "provider"
+                },
+                "AI_NATIVE_BENCH_BUDGET_APPROVED": {
+                  "const": "1"
+                }
+              }
+            },
+            "default_state": {
+              "const": "NOT_RUN"
+            }
+          }
+        }
+      }
+    },
+    "cohorts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "WHOLE",
+        "CACHE_CAPABLE",
+        "WARM_REPEAT"
+      ],
+      "properties": {
+        "WHOLE": {
+          "type": "object",
+          "required": [
+            "definition"
+          ]
+        },
+        "CACHE_CAPABLE": {
+          "type": "object",
+          "required": [
+            "definition"
+          ]
+        },
+        "WARM_REPEAT": {
+          "type": "object",
+          "required": [
+            "definition",
+            "members"
+          ],
+          "properties": {
+            "members": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "pattern": "^BM-[A-Z]{3,4}-[0-9]{2}:[a-z][a-z0-9_]{0,15}$"
+              }
+            }
+          }
+        }
+      }
+    },
+    "groups": {
+      "type": "array",
+      "minItems": 8,
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "handoff",
+          "label",
+          "measures"
+        ],
+        "properties": {
+          "id": {
+            "enum": [
+              "CHAT_NO_RAG",
+              "SAME_EVIDENCE_FOLLOWUP",
+              "DRILL_DOWN",
+              "MULTI_TURN_CHAIN",
+              "SOURCE_OR_SCHEMA_CHANGE",
+              "SCOPE_CHANGE",
+              "NO_CACHE_OR_UNREPORTED",
+              "COLD_WARM_EXPIRY_CONCURRENT"
+            ]
+          },
+          "handoff": {
+            "type": "string",
+            "pattern": "^H:[0-9]+$"
+          },
+          "label": {
+            "type": "string"
+          },
+          "measures": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "invariants": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "description",
+          "source"
+        ],
+        "properties": {
+          "id": {
+            "enum": [
+              "TOOL_ONCE",
+              "USAGE_REPLAY_ONCE",
+              "UNKNOWN_NEVER_ZERO",
+              "PREFIX_STABLE",
+              "SCOPE_NO_REUSE",
+              "NO_WARMUP",
+              "NO_CONTEXT_PADDING",
+              "COUNTER_EVIDENCE_KEPT",
+              "CACHE_OPTION_REJECTED_CONTINUES"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 16,
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "group",
+          "title",
+          "repeats",
+          "cohorts",
+          "steps",
+          "expect",
+          "manifest_case_id",
+          "expected_refs",
+          "expected_absences",
+          "counter_evidence_refs",
+          "checks"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^BM-[A-Z]{3,4}-[0-9]{2}$"
+          },
+          "group": {
+            "enum": [
+              "CHAT_NO_RAG",
+              "SAME_EVIDENCE_FOLLOWUP",
+              "DRILL_DOWN",
+              "MULTI_TURN_CHAIN",
+              "SOURCE_OR_SCHEMA_CHANGE",
+              "SCOPE_CHANGE",
+              "NO_CACHE_OR_UNREPORTED",
+              "COLD_WARM_EXPIRY_CONCURRENT"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 200
+          },
+          "repeats": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "cohorts": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "WHOLE",
+                "CACHE_CAPABLE",
+                "WARM_REPEAT"
+              ]
+            },
+            "contains": {
+              "const": "WHOLE"
+            }
+          },
+          "steps": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 32,
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "op",
+                    "as"
+                  ],
+                  "properties": {
+                    "op": {
+                      "const": "session"
+                    },
+                    "as": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{0,15}$"
+                    },
+                    "actor": {
+                      "enum": [
+                        "A",
+                        "B"
+                      ]
+                    },
+                    "workspace": {
+                      "enum": [
+                        "A",
+                        "B"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "op",
+                    "session",
+                    "text"
+                  ],
+                  "properties": {
+                    "op": {
+                      "const": "send"
+                    },
+                    "session": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{0,15}$"
+                    },
+                    "text": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 2000
+                    },
+                    "transcript": {
+                      "type": "string",
+                      "pattern": "^(cache|transcript)_[A-Za-z_]{3,48}$"
+                    },
+                    "actor": {
+                      "enum": [
+                        "A",
+                        "B"
+                      ]
+                    },
+                    "tag": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{0,15}$"
+                    },
+                    "drain": {
+                      "type": "boolean"
+                    },
+                    "tool_rewrite": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "name",
+                        "arguments"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$"
+                        },
+                        "arguments": {
+                          "type": "object"
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "op"
+                  ],
+                  "properties": {
+                    "op": {
+                      "const": "drain"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "op",
+                    "session",
+                    "pairs"
+                  ],
+                  "properties": {
+                    "op": {
+                      "const": "seed"
+                    },
+                    "session": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{0,15}$"
+                    },
+                    "pairs": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 64
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "op",
+                    "session",
+                    "refs"
+                  ],
+                  "properties": {
+                    "op": {
+                      "const": "pin"
+                    },
+                    "session": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{0,15}$"
+                    },
+                    "refs": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 8,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "ref_kind",
+                          "ref"
+                        ],
+                        "properties": {
+                          "ref_kind": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 32
+                          },
+                          "ref": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "op",
+                    "name",
+                    "value"
+                  ],
+                  "properties": {
+                    "op": {
+                      "const": "flag"
+                    },
+                    "name": {
+                      "type": "string",
+                      "pattern": "^FEATURE_AI_NATIVE_[A-Z_]+$"
+                    },
+                    "value": {
+                      "enum": [
+                        "true",
+                        "false"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "expect": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "task_states": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 16
+              },
+              "attempts": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "tool_runs": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "model_calls": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "prefix_changes": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "FIRST_ATTEMPT",
+                    "NONE",
+                    "POLICY_PACK",
+                    "TOOL_SUBSET",
+                    "SKILLS",
+                    "REFERENCE_DATA",
+                    "COMPACTION"
+                  ]
+                },
+                "maxItems": 16
+              },
+              "same_fingerprint": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 63
+                  }
+                }
+              },
+              "different_fingerprint": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 63
+                  }
+                }
+              },
+              "compaction": {
+                "type": "boolean"
+              },
+              "input_total_tokens": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "availability": {
+                "enum": [
+                  "REPORTED",
+                  "PARTIAL",
+                  "NOT_REPORTED",
+                  "UNKNOWN"
+                ]
+              },
+              "cache_outcomes": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "NO_CACHE_SUPPORT",
+                    "USAGE_NOT_REPORTED",
+                    "COLD_WRITE",
+                    "PARTIAL_READ",
+                    "WARM_READ",
+                    "CACHE_OPTION_REJECTED",
+                    "NO_READ_NO_WRITE",
+                    "UNKNOWN"
+                  ]
+                }
+              },
+              "resumes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "pins_kept": {
+                "type": "boolean"
+              },
+              "usage_isolated": {
+                "type": "boolean"
+              },
+              "skills_loaded": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "manifest_case_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^EV-[A-Z]{3}-[0-9]{2}$"
+          },
+          "expected_refs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "maxItems": 64
+          },
+          "expected_absences": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "maxItems": 64
+          },
+          "counter_evidence_refs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "maxItems": 16
+          },
+          "checks": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "TOOL_ONCE",
+                "USAGE_REPLAY_ONCE",
+                "UNKNOWN_NEVER_ZERO",
+                "PREFIX_STABLE",
+                "SCOPE_NO_REUSE",
+                "NO_WARMUP",
+                "NO_CONTEXT_PADDING",
+                "COUNTER_EVIDENCE_KEPT",
+                "CACHE_OPTION_REJECTED_CONTINUES"
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

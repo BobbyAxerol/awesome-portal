@@ -1,0 +1,2596 @@
+/*
+ * AI Native Loop — screen styles (hi-fi `AI Native 00 Loop Map.dc.html`,
+ * `AI Native 01 Start Research.dc.html`, v5.0).
+ *
+ * The hi-fi's class vocabulary (.chip, .btn, .kv, .msg, .acard, .lbl, .tab)
+ * reproduced under an `an-` prefix so nothing leaks into other modules, with
+ * every colour a token from styles/tokens.css. The hi-fi mirrors the portal
+ * topbar and rail; the product has the real ones, so only the
+ * `data-portal-content` part is reproduced here.
+ *
+ * Never here: a raw colour, a gradient, a glow, or a transition beyond the
+ * hi-fi's 120 ms colour change (removed under reduced motion).
+ */
+
+/* The module owns its frame like the Research screens that draw their own. */
+.portal-content:has(.an-root) {
+  padding: 0;
+  max-width: none;
+}
+
+.an-root {
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: normal;
+  color: var(--ink);
+  background: var(--paper);
+}
+.an-root button {
+  font: inherit;
+  cursor: pointer;
+  transition:
+    border-color 120ms cubic-bezier(0.2, 0, 0.2, 1),
+    background-color 120ms cubic-bezier(0.2, 0, 0.2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .an-root button {
+    transition: none;
+  }
+}
+.an-root a {
+  color: var(--accent);
+  text-decoration: none;
+}
+.an-root a:hover {
+  color: var(--accent-strong);
+  text-decoration: underline;
+}
+.an-root button:focus-visible,
+.an-root a:focus-visible,
+.an-root textarea:focus-visible,
+.an-root input:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--paper-raised),
+    0 0 0 4px var(--accent);
+}
+
+/*
+ * PV7 F-04: mono text is shown verbatim — no programming ligatures (JetBrains
+ * Mono would draw `>=` as `≥`, `->` as an arrow). One rule for the whole
+ * feature: every mono surface, the code block and the key/value values.
+ */
+.an-root,
+.an-root .mono,
+.an-root .an-code,
+.an-root .an-kv .v,
+.an-root .an-chip,
+.an-root code,
+.an-root pre {
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "calt" 0;
+}
+.an-root .mono {
+  font-family: var(--font-mono);
+}
+.an-serif {
+  font-family: var(--font-display);
+}
+.an-lbl {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+.an-faint {
+  color: var(--ink-soft);
+}
+.an-absent {
+  color: var(--ink-soft);
+  font-style: italic;
+}
+.an-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.an-card {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper-raised);
+  box-shadow: var(--shadow-e1);
+}
+
+/* --- chips (one chip = one axis value) ---------------------------------- */
+.an-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  border-radius: 999px;
+  padding: 1px 7px;
+  border: 1px solid var(--line);
+  color: var(--ink-soft);
+  background: var(--paper-raised);
+  white-space: nowrap;
+}
+.an-chip.teal {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.an-chip.gold {
+  border-color: var(--accent-2);
+  color: var(--accent-2);
+  /* S11-A1 (Q-23, VD-V50-P3-1): gold text on `--paper` is 4.47:1; on `--paper-raised` it is 4.71:1 (≥ 4.5). Scoped to AI Native, no theme edit. */
+  background: var(--paper-raised);
+}
+.an-chip.gold.dash {
+  border-style: dashed;
+}
+.an-chip.green {
+  border-color: var(--good);
+  color: var(--good);
+  background: var(--good-bg);
+}
+.an-chip.red {
+  border-color: var(--bad);
+  color: var(--bad);
+  background: var(--bad-bg);
+}
+.an-chip.grey {
+  border-style: dashed;
+  border-color: var(--line-strong);
+  color: var(--ink-soft);
+  background: var(--paper);
+}
+a.an-chip:hover {
+  text-decoration: none;
+}
+/* Composer chips are buttons with the chip's look (VD-V43-X-5). */
+.an-root button.an-chip-btn {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: normal;
+}
+
+/* --- buttons ------------------------------------------------------------ */
+.an-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper-raised);
+  padding: 5px 10px;
+  font-size: 11.5px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.an-btn.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+.an-btn.accent {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.an-btn.quiet {
+  border-color: transparent;
+  color: var(--ink-soft);
+  background: transparent;
+}
+.an-btn:disabled {
+  color: var(--ink-faint);
+  background: var(--paper-sunken);
+  border-color: var(--line);
+  cursor: not-allowed;
+}
+.an-btn.quiet:disabled {
+  background: transparent;
+  border-color: transparent;
+}
+a.an-btn:hover {
+  text-decoration: none;
+}
+.an-action {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+}
+.an-reason {
+  flex-basis: 100%;
+  font-size: 9.5px;
+  color: var(--ink-soft);
+}
+/* The server's reason_detail (DX-31): a disclosure under the reason line, never the headline. */
+.an-reason-detail {
+  flex-basis: 100%;
+  font-size: 9.5px;
+  color: var(--ink-faint);
+}
+.an-reason-detail > summary {
+  cursor: pointer;
+  color: var(--ink-soft);
+}
+
+.an-tab {
+  border: 0;
+  background: transparent;
+  padding: 6px 10px;
+  font-size: 11.5px;
+  color: var(--ink-soft);
+  border-bottom: 2px solid transparent;
+}
+.an-tablist {
+  display: flex;
+  align-items: center;
+}
+.an-tab-static,
+.an-tab[aria-selected="true"] {
+  color: var(--ink);
+  border-bottom-color: var(--accent);
+  font-weight: 500;
+}
+
+.an-kv {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  font-size: 11px;
+  padding: 3px 0;
+}
+.an-kv .k {
+  width: 120px;
+  flex: none;
+  color: var(--ink-soft);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+.an-kv .v {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--ink);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.an-kv .v.absent {
+  color: var(--ink-soft);
+  font-style: italic;
+}
+
+/* ===== 00 Loop Map ====================================================== */
+.an-map {
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 24px 24px 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.an-map-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 10px;
+}
+.an-map-title {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 300;
+  letter-spacing: -0.01em;
+}
+.an-map-lead {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 300;
+  color: var(--ink);
+}
+.an-entries {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.an-entry {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.an-entry-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.an-entry-text {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+.an-entry-foot {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.an-note {
+  font-size: 9.5px;
+  color: var(--ink-soft);
+}
+.an-card-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.an-card-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.an-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.an-table th {
+  font-size: 10px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--ink-soft);
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  padding: 8px 12px;
+}
+.an-table td {
+  padding: 7px 12px;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line-soft);
+}
+.an-loop {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 1px 0;
+}
+.an-loop .k {
+  width: 84px;
+  flex: none;
+  font-size: 10px;
+  color: var(--ink-soft);
+}
+.an-empty-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 14px;
+}
+.an-capability {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  padding: 12px;
+}
+/* S12-P4B (QF-00-07): Loop Map counts (tokens only). */
+.an-loop-counts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  padding: 12px;
+}
+.an-loop-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.an-loop-count {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+}
+.an-capability-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* ===== 01 shell ========================================================= */
+/* The 01 frame fills the content box under the topbar edge to edge. With the
+   QuantBT module header gone on AI Native routes (DX-34), the shell's content
+   gutter is the only thing between the topbar and the frame, so this route
+   owns it — the same rule researchScreen.css applies to own-frame screens. */
+.portal-content:has(.an-shell) {
+  padding: 0;
+  max-width: none;
+}
+/* DX-41: the 01 frame owns its type scale, so the RESEARCH_SCREEN match that
+   wraps AI Native routes (DX-34) never restyles 00/01 text. */
+.an-shell {
+  font-size: 13px;
+  line-height: 1.4;
+  height: calc(100vh - var(--topbar-h));
+  min-height: 560px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.an-header {
+  flex: none;
+  position: relative;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper-raised);
+}
+.an-header-row1 {
+  min-height: 44px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  padding: 2px 16px;
+}
+.an-header-title {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 300;
+  letter-spacing: -0.01em;
+}
+.an-steps {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 18px;
+}
+.an-step {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  color: var(--ink-soft);
+}
+.an-step[aria-current="page"] {
+  color: var(--accent);
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+.an-step.off {
+  color: var(--ink-faint);
+}
+.an-header-row2 {
+  height: 26px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  border-top: 1px solid var(--line-soft);
+}
+.an-identity-head {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.an-identity-rest {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.an-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+/* left rail: Layers / Tools */
+.an-left {
+  flex: none;
+  border-right: 1px solid var(--line);
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.an-tabs {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  padding: 0 6px;
+  white-space: nowrap;
+}
+.an-left-body {
+  flex: 1;
+  overflow: auto;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.an-layer-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  font-size: 11.5px;
+}
+.an-layer-row.none {
+  color: var(--ink-soft);
+  font-style: italic;
+}
+.an-layer-row .meta {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  color: var(--ink-soft);
+  margin-left: auto;
+}
+.an-inspector {
+  flex: none;
+  border-top: 1px solid var(--line);
+  padding: 8px 10px;
+}
+
+/* centre: toolbar, chart or data card, range bar, dock */
+.an-centre {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+}
+.an-toolbar {
+  flex: none;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--line-soft);
+  white-space: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.an-sep {
+  flex: none;
+  width: 1px;
+  height: 20px;
+  background: var(--line);
+  margin: 0 4px;
+}
+.an-chart {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  border-bottom: 1px solid var(--line-soft);
+  position: relative;
+  /* PV7 F-04: the pane never paints over the range bar under it. */
+  overflow: hidden;
+}
+.an-chart-status .an-note {
+  flex: 1 1 280px;
+  min-width: 0;
+  max-width: 80ch;
+}
+.an-range > .an-note {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* PV7 round 2: at 1280 a pinned range overflowed sideways (Clear range cut, UTC hidden). Controls and the last
+   note keep their width; the selected-range chip is the one that shrinks, its full text stays in its title. */
+.an-range > .an-btn,
+.an-range > .an-note:last-child {
+  flex: none;
+}
+.an-range > [data-selected-range] {
+  display: inline-block;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.an-chart-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 10px 12px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+.an-data-card-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+}
+/* NA-05: Choose run sits under Choose data in the same scroll column. */
+.an-run-card {
+  margin-top: 12px;
+}
+.an-run-reason {
+  display: block;
+  padding: 6px 12px 0;
+}
+.an-run-more {
+  display: block;
+  padding: 8px 12px;
+}
+/* NA-05: the session-level evidence source notice, at the top of the conversation. */
+.an-evidence-notice {
+  padding: 8px 12px 0;
+}
+.an-dataset {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.an-dataset.on {
+  background: var(--accent-soft);
+}
+.an-radio {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--paper-raised);
+  padding: 0;
+}
+.an-radio[aria-checked="true"] {
+  border: 5px solid var(--accent);
+}
+.an-symbol {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper-raised);
+  padding: 2px 6px;
+}
+.an-symbol[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.an-clock {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper-raised);
+  padding: 2px 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+.an-clock[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.an-range {
+  flex: none;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+  white-space: nowrap;
+  overflow: hidden;
+}
+/* N2: the chart status strip under the toolbar — own row, full width, range-bar typography. */
+.an-chart-status {
+  flex: none;
+  display: flex;
+  /* PV7 F-04: at 1280 the note takes its own line under the chips (normal flow, never over the chart). */
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  min-height: 22px;
+  padding: 2px 8px;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+  font-size: 10.5px;
+}
+.an-dock {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper-raised);
+  /* S11-A1 (F7-21): on a short viewport (1280 × 800) the 300 px dock left the 02 / 03 plot body 60–66 px; the dock
+     takes only the height left after 640 px for the chart and its rows (160 px at 800, 260 at 900, 300 from 940). */
+  max-height: clamp(160px, calc(100vh - 640px), 300px);
+}
+/* S11-A1 (F7-21): the 02 scope banner stays one line; the full sentence is in the note's title. */
+.an-chart-status[data-scope-banner] {
+  flex-wrap: nowrap;
+}
+.an-chart-status[data-scope-banner] > .an-note {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* S11-A1 (F5-22): the 05 market chart sits above the result cards; it keeps its own height so the plot body fits
+   its pane instead of scrolling (a scrolling plot has no focusable content, axe scrollable-region-focusable).
+   S12-P29 (F35): an open read holds the same height, so the cards do not jump when the chart arrives. */
+.an-chart[data-read-chart],
+.an-chart[data-read-chart-loading] {
+  flex: none;
+  height: clamp(240px, 36vh, 380px);
+}
+.an-dock-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.an-dock-status {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: var(--ink-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* agent column */
+.an-agent {
+  flex: none;
+  border-left: 1px solid var(--line);
+  background: var(--paper-raised);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.an-agent-body {
+  flex: 1;
+  overflow: auto;
+  min-height: 0;
+}
+.an-msg {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.an-msg .who {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: var(--ink-soft);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.an-msg .who .agent {
+  color: var(--accent);
+  font-weight: 600;
+}
+.an-msg .txt {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.an-acard {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+  overflow: hidden;
+}
+.an-acard .ah {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--paper-raised);
+}
+.an-acard .ah .t {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ink);
+  flex: 1;
+  min-width: 0;
+  /* PV7 F-04: a long id ends in an ellipsis before the status chip; the full id is in its title. */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* PV7 F-04 (hi-fi 02 Expand): card rows wrap in the expanded conversation; collapsed rows keep the ellipsis + title. */
+.an-expand-panel .an-acard .an-kv .v {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+}
+/* Evidence card header (NA-05): the run id takes its own line, chips wrap (PV5 BUG-2). */
+.an-evidence .ah {
+  flex-wrap: wrap;
+}
+.an-evidence .ah .t {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+}
+.an-acard .ab {
+  padding: 7px 9px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.an-acard .af {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 9px;
+  border-top: 1px solid var(--line-soft);
+  background: var(--paper-raised);
+}
+.an-line {
+  padding: 8px 12px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--ink-soft);
+}
+.an-line.rule {
+  border-top: 1px solid var(--line-soft);
+}
+.an-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--paper-sunken);
+  font-size: 11.5px;
+  color: var(--ink);
+}
+.an-activity {
+  padding: 4px 12px;
+}
+.an-activity-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.an-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+/* DX-43: one compact row (hi-fi padding 2px 8px, 10.5px), one reason line under it. */
+.an-controls .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.an-controls .row .an-btn {
+  padding: 2px 8px;
+  font-size: 10.5px;
+}
+.an-controls-reason {
+  font-size: 9.5px;
+  color: var(--ink-soft);
+}
+.an-composer {
+  flex: none;
+  position: relative;
+  border-top: 1px solid var(--line);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.an-composer textarea {
+  width: 100%;
+  resize: none;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--ink);
+  background: var(--paper);
+}
+/* DX-45 / B4: one row that never wraps; reasons live on the line below it (N1: two lines at most), details under that. */
+.an-composer-row {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.an-composer-row > .an-btn {
+  flex: none;
+}
+.an-composer-row > .an-btn[aria-label="Actions"] {
+  width: 26px;
+  padding: 3px 0;
+}
+.an-composer-note {
+  flex: 1;
+  min-width: 0;
+  font-size: 9.5px;
+  line-height: 1.25;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* N1: the reason line never shrinks inside the composer column; it wraps to two lines at most (full text in the title). */
+.an-composer-reason {
+  flex: none;
+  min-height: 13px;
+  max-height: 26px;
+  font-size: 9.5px;
+  line-height: 13px;
+  color: var(--ink-soft);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.an-composer > .an-reason-detail {
+  flex: none;
+}
+.an-seg {
+  flex: none;
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.an-seg .an-btn {
+  border-radius: 0;
+  border: 0;
+  padding: 3px 10px;
+}
+.an-seg .an-btn[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+/* B2: a continuation segment of the same attempt, under a thin separator. */
+.an-msg.an-cont {
+  padding-top: 0;
+  gap: 4px;
+}
+.an-cont-rule {
+  height: 0;
+  border-top: 1px dashed var(--line);
+  margin: 0 0 6px;
+}
+
+/* DX-46 / F2-08: the manifest and the usage drill-down are disclosures under the curated rows. */
+.an-manifest,
+.an-usage {
+  font-size: 11px;
+}
+.an-manifest {
+  margin-top: 8px;
+  border-top: 1px solid var(--line-soft);
+  padding-top: 6px;
+}
+.an-manifest > summary {
+  cursor: pointer;
+  font-size: 10.5px;
+  color: var(--ink-soft);
+}
+.an-usage > summary {
+  cursor: pointer;
+  list-style: none;
+}
+.an-usage > summary::-webkit-details-marker {
+  display: none;
+}
+.an-usage > summary .v {
+  text-decoration: underline dotted;
+}
+.an-usage-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px 0 6px 68px;
+}
+.an-usage-line {
+  font-size: 10px;
+  color: var(--ink);
+}
+.an-usage-attempt {
+  padding-left: 10px;
+  color: var(--ink-soft);
+}
+.an-kv .v[data-state="STALE"] {
+  color: var(--accent-2);
+  background: var(--paper-raised); /* S11-A1 (Q-23): 4.71:1, the same pair as the gold chip */
+  font-style: normal;
+}
+.an-kv .v[data-state="DENIED"] {
+  color: var(--ink-soft);
+  font-style: italic;
+}
+
+.an-question {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.an-option {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--ink);
+}
+
+/* footer */
+.an-footer {
+  flex: none;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  border-top: 1px solid var(--line);
+  background: var(--paper-sunken);
+  font-size: 10px;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* Expand (focus chat) */
+.an-expand {
+  position: fixed;
+  inset: var(--topbar-h) 0 0 0;
+  z-index: 40;
+}
+.an-expand-backdrop {
+  position: absolute;
+  inset: 0;
+  background: var(--ink);
+  opacity: 0.35;
+}
+.an-expand-panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(900px, 100%);
+  background: var(--paper-raised);
+  border-left: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+}
+/* V11: the expanded conversation keeps a reading measure (hi-fi 70ch, cards 640 px). */
+.an-expand-panel .an-msg {
+  padding: 12px 20px;
+  gap: 8px;
+}
+.an-expand-panel .an-msg .txt {
+  max-width: 70ch;
+}
+.an-expand-panel .an-msg .an-acard {
+  max-width: 640px;
+}
+.an-expand-panel .an-composer {
+  padding: 10px 20px;
+}
+.an-expand-head {
+  flex: none;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px 0 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+/* Below ~1440 px the header wraps and the side panes narrow (spec 01 §8.1, v5.0 P3). */
+@media (max-width: 1279px) {
+  .an-entries,
+  .an-capability,
+  .an-loop-counts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* --- 05 Read results (hi-fi `AI Native 05 Read Results.dc.html`) -------- */
+.an-header-cta {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+}
+.an-header-cta .an-action {
+  flex-wrap: nowrap;
+}
+.an-header-cta .an-reason {
+  flex-basis: auto;
+}
+.an-dock-tools {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 0 4px;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 10px;
+  white-space: nowrap;
+  overflow-x: auto;
+}
+.an-dock-tools .an-btn {
+  font-size: 10px;
+  padding: 2px 8px;
+}
+.an-results-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 10.5px;
+  color: var(--ink-soft);
+  flex-wrap: wrap;
+}
+.an-lane-select {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  border-radius: 999px;
+  padding: 1px 6px;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+/* Lane state is told by text and border, never by colour alone (spec 05 §8.5). */
+.an-lane-select.conflict {
+  border-color: var(--bad);
+  color: var(--bad);
+  background: var(--bad-bg);
+}
+.an-lane-select:disabled {
+  border-color: var(--line);
+  color: var(--ink-faint);
+  background: var(--paper-sunken);
+}
+/* BUG-1: two columns only when each can hold a key and `PRESENT · <value> <unit>` on one line. */
+.an-results-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  column-gap: 16px;
+}
+.an-results-grid .an-kv {
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line-soft);
+  flex-wrap: wrap;
+  row-gap: 1px;
+}
+/* The key takes what it needs, never more than 150 px; the value keeps the rest of the line. */
+.an-results-grid .an-kv .k {
+  width: auto;
+  flex: 0 0 auto;
+  max-width: 150px;
+  overflow-wrap: break-word;
+}
+.an-results-grid .an-kv .v {
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+/* The evidence ref: its own full-width mono line, cut with an ellipsis, whole in the title. */
+.an-result-ref {
+  flex-basis: 100%;
+  min-width: 0;
+  font-size: 9.5px;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.an-status-line {
+  font-size: 9.5px;
+  color: var(--ink-soft);
+  min-height: 12px;
+}
+.an-kv .v.an-bad {
+  color: var(--bad);
+  font-weight: 600;
+  font-style: normal;
+}
+.an-lesson {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--line-soft);
+}
+.an-lesson-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.an-lesson-field textarea,
+.an-lesson-field input,
+.an-lesson-field select {
+  font: inherit;
+  font-size: 11.5px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 4px 6px;
+  background: var(--paper-raised);
+  color: var(--ink);
+}
+.an-lesson-value {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px;
+}
+.an-actions-pop {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper-raised);
+  box-shadow: var(--shadow-e1);
+}
+.an-exposure-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.an-exposure-line {
+  font-size: 10px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.an-session-pick {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+}
+.an-session-pick li {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+/* Details drawer: the Expand pattern at 460 px (hi-fi 05). */
+.an-drawer-panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(460px, 100%);
+  background: var(--paper-raised);
+  border-left: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+}
+.an-drawer-title {
+  font-size: 11px;
+  font-weight: 600;
+}
+.an-drawer-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 16px 16px;
+}
+.an-drawer-section {
+  padding: 12px 0 4px;
+}
+.an-drawer-link {
+  flex: none;
+  font-size: 10px;
+  padding: 0 6px;
+}
+/* A3-H (C1): the record ids of a profile read receipt, behind a disclosure (the card stays compact). */
+.an-receipt-records {
+  font-size: 11px;
+  padding: 2px 0;
+}
+.an-receipt-records summary {
+  cursor: pointer;
+}
+.an-receipt-records ul {
+  margin: 2px 0 0;
+  padding-left: 14px;
+}
+.an-receipt-records .absent {
+  color: var(--ink-soft);
+  font-style: italic;
+}
+/* S12-P24 (QF-05-13, QF-06-11): the row, finding or capsule the reader left from or selected. */
+.an-kv[data-focused],
+.an-acard[data-focused],
+.an-drawer-link[data-focused],
+[data-capsule-row][data-focused] {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* ------------------------------------------------------------------------
+ * S3-A1 · 02 Write indicator, Path B (analysis). Tokens only.
+ * --------------------------------------------------------------------- */
+
+/* market-only candle pane: one candle per UTC slot, gaps hatched, never filled */
+.an-market-svg {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  min-height: 160px;
+  display: block;
+  background: var(--paper-raised);
+}
+.an-market-svg.selecting {
+  cursor: crosshair;
+}
+.an-candle .hit {
+  fill: transparent;
+}
+.an-candle .wick {
+  stroke: var(--ink-soft);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.an-candle.up .body {
+  fill: var(--exec-candle-up);
+}
+.an-candle.down .body {
+  fill: var(--exec-candle-down);
+}
+.an-candle:hover .hit {
+  fill: var(--accent-soft);
+}
+.an-candle.anchor .hit {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+  vector-effect: non-scaling-stroke;
+}
+.an-market-gap {
+  fill: var(--paper-sunken);
+  stroke: var(--line-strong);
+  stroke-dasharray: 2 2;
+  vector-effect: non-scaling-stroke;
+}
+.an-market-range {
+  fill: var(--accent-2-soft);
+  stroke: var(--accent-2);
+  stroke-dasharray: 3 2;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+/* data context resolver */
+.an-resolver {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  max-width: 720px;
+}
+.an-resolver-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 6px 10px;
+}
+
+/* cold entry (dock Source tab, no source pinned) */
+.an-cold {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 0 0;
+}
+.an-cold-head {
+  font-size: 10.5px;
+  color: var(--ink);
+}
+.an-cold-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.an-cold-reason {
+  font-size: 9.5px;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+.an-console-line {
+  font-size: 10.5px;
+  color: var(--ink);
+}
+
+/* analysis card */
+.an-acard.an-focus {
+  border-color: var(--accent);
+}
+.an-card-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 5px 9px 0;
+}
+.an-card-reason {
+  padding: 0 9px 6px;
+  font-size: 9.5px;
+  color: var(--ink-soft);
+  background: var(--paper-raised);
+  overflow-wrap: anywhere;
+}
+.an-card-refusal,
+.an-card-note {
+  display: block;
+  padding: 4px 9px 6px;
+}
+.an-expand-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 9px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 11px;
+  white-space: normal;
+}
+.an-code {
+  margin: 0;
+  padding: 6px 8px;
+  max-height: 260px;
+  overflow: auto;
+  font-size: 10.5px;
+  line-height: 1.45;
+  background: var(--paper-sunken);
+  border: 1px solid var(--line-soft);
+  border-radius: 4px;
+  color: var(--ink);
+  white-space: pre;
+}
+.an-artifact-table {
+  max-height: 280px;
+  overflow: auto;
+}
+.an-artifact-table .an-table {
+  font-size: 10.5px;
+}
+.an-artifact-table .an-table th,
+.an-artifact-table .an-table td {
+  padding: 3px 8px;
+}
+.an-plot {
+  width: 100%;
+  max-width: 560px;
+  height: 110px;
+  background: var(--paper-raised);
+}
+.an-plot-bar {
+  fill: var(--accent);
+}
+.an-plot-absent {
+  fill: var(--line);
+}
+/* S3-A1-F1: PLOT_SPEC line (tokens only), rendered code wrap, limit enforcement list. */
+.an-plot.an-plot-line {
+  height: auto;
+  aspect-ratio: 480 / 170;
+}
+.an-plot-ytitle {
+  overflow-wrap: anywhere;
+}
+.an-plot-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.an-plot-path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+.an-plot-point {
+  fill: var(--accent);
+}
+.an-plot-gap {
+  stroke: var(--ink-soft);
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+}
+.an-plot-rule {
+  stroke: var(--accent-2);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+}
+.an-plot-axis {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+.an-plot-text {
+  fill: var(--ink-soft);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+}
+.an-code.wrap {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.an-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.an-refusal {
+  color: var(--bad);
+}
+.an-enforcement {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.an-enforcement-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.an-kv .v .an-enforcement {
+  white-space: normal;
+}
+.an-enforcement-list li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+}
+
+/* Analyze this form */
+.an-analyze .ab {
+  color: var(--ink);
+}
+.an-analyze-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 6px 8px;
+}
+.an-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  color: var(--ink-soft);
+}
+
+/* S4-A1 · source editor (textarea + mono gutter) and LCS diff, shared with 03 */
+.an-src-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+}
+.an-src-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 8px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--paper-sunken);
+  font-size: 10.5px;
+  color: var(--ink-soft);
+}
+.an-src-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 10.5px;
+  color: var(--ink-soft);
+}
+.an-src-lines {
+  color: var(--ink-soft);
+}
+.an-src-conflict {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 3px 8px;
+  border: 1px solid var(--accent-2);
+  border-radius: var(--radius-sm);
+  font-size: 10.5px;
+  color: var(--ink);
+}
+.an-src-refusal {
+  margin: 0;
+  font-size: 10.5px;
+  color: var(--bad);
+}
+.an-src-status {
+  margin: 0;
+  font-size: 10.5px;
+  color: var(--ink-soft);
+}
+.an-src-body {
+  display: flex;
+  min-height: 0;
+  border: 1px solid var(--line-soft);
+  background: var(--paper);
+}
+.an-src-gutter {
+  flex: none;
+  width: 36px;
+  margin: 0;
+  padding: 6px 8px 6px 0;
+  overflow: hidden;
+  text-align: right;
+  font-size: 10.5px;
+  line-height: 17px;
+  color: var(--ink-faint);
+  border-right: 1px solid var(--line-soft);
+  user-select: none;
+}
+.an-src-text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 6px 10px;
+  border: 0;
+  resize: vertical;
+  font-size: 10.5px;
+  line-height: 17px;
+  color: var(--ink);
+  background: transparent;
+  white-space: pre;
+  overflow: auto;
+}
+.an-src-text[readonly] {
+  color: var(--ink-soft);
+}
+/* S12-P12 (p12b, A2 §11.4 long source): the gutter's content height (17 px per line) stretched the flex row, so a
+   2 452-line source made the editor 41 713 px tall, the textarea never scrolled and the dock pane did, taking Save
+   and Check out of view. Size containment lets the textarea set the height; the gutter follows its scroll. */
+.an-src-gutter {
+  contain: size;
+}
+/* On 02 the editor takes the dock height left under the toolbar and scrolls inside it (a few lines at least). */
+[data-path-a-dock] {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+[data-path-a-dock] > .an-path-a-source {
+  flex: 1 1 auto;
+}
+[data-path-a-dock] .an-src-editor {
+  flex: 1 1 auto;
+}
+[data-path-a-dock] .an-src-body {
+  flex: 1 1 auto;
+  min-height: 68px;
+}
+/* S12-P13: at 1280 × 800 the 160 px dock (F7-21) hid Save below its 67 px body. While the 02 source editor is open
+   the dock takes 220 px there (300 from 880 px tall; the chart keeps 580), and Save's reason sits beside the button
+   instead of under it: Save and Check stay in view, the editor itself scrolls into the dock below them. */
+.an-root .an-dock:has([data-path-a-dock]) {
+  max-height: clamp(220px, calc(100vh - 580px), 300px);
+}
+.an-src-bar .an-action > .an-reason {
+  flex-basis: auto;
+}
+.an-diff {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+}
+.an-diff-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 10.5px;
+  color: var(--ink-soft);
+}
+.an-diff-note {
+  font-size: 10px;
+  color: var(--ink-soft);
+}
+.an-diff-nav {
+  display: inline-flex;
+  gap: 2px;
+  margin-left: auto;
+}
+.an-diff-absent {
+  margin: 0;
+  font-size: 10.5px;
+  color: var(--ink-soft);
+}
+.an-diff-hunks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: var(--paper);
+}
+.an-root button.an-diff-hunk-head {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 1px 6px;
+  border: 0;
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--paper-sunken);
+  font-size: 10px;
+  color: var(--ink-soft);
+}
+.an-diff-hunk[data-active] .an-diff-hunk-head {
+  color: var(--ink);
+}
+.an-diff-lines {
+  font-size: 10.5px;
+}
+.an-diff-row {
+  display: flex;
+  height: 17px;
+  line-height: 17px;
+  white-space: pre;
+  padding: 0 6px;
+}
+.an-diff-row.add {
+  background: var(--good-bg);
+}
+.an-diff-row.del {
+  background: var(--bad-bg);
+}
+.an-diff-row[data-marked] {
+  box-shadow: inset 3px 0 0 var(--accent-2);
+}
+.an-diff-row .ln {
+  flex: none;
+  width: 28px;
+  margin-right: 6px;
+  text-align: right;
+  color: var(--ink-faint);
+  user-select: none;
+}
+.an-diff-row .sign {
+  flex: none;
+  width: 14px;
+  font-weight: 700;
+}
+.an-diff-row.add .sign {
+  color: var(--good);
+}
+.an-diff-row.del .sign {
+  color: var(--bad);
+}
+.an-diff-row .t {
+  color: var(--ink);
+}
+/* end S4-A1 editor/diff */
+
+/* S4-A2 · 03 Refine candidate: gate strip, gate line, Problems, cards, picker (tokens only) */
+.an-refine-gates {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line-soft);
+  min-width: 0;
+}
+.an-refine-gates .an-lbl {
+  margin-right: 2px;
+}
+.an-root button.an-gate-chip {
+  cursor: pointer;
+  letter-spacing: 1.5px;
+}
+.an-root button.an-gate-chip[aria-pressed="true"] {
+  box-shadow: 0 0 0 1px var(--ink);
+}
+.an-gate-line {
+  flex: 1;
+  min-width: 0;
+  font-size: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ink-soft);
+  margin-left: 6px;
+}
+.an-gate-line.ok {
+  color: var(--good);
+}
+.an-gate-line.fail {
+  color: var(--bad);
+}
+.an-refine-problems {
+  list-style: none;
+  margin: 0;
+  padding: 4px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.an-refine-problem {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 10.5px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.an-refine-card-foot {
+  padding: 6px 9px 8px;
+  border-top: 1px solid var(--line-soft);
+}
+.an-refine-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.an-refine-picker {
+  max-width: 640px;
+}
+.an-refine-picker-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px 12px;
+  font-size: 10.5px;
+}
+.an-refine-pick-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+  padding: 4px 8px;
+}
+/* S12-P7 (DX-335): a picker row's words over its ids (mono, secondary). */
+.an-pick-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.an-refine-pick-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+/* S4-A2 F-05b: the gate row wraps as a whole; at ≤ 1440 the chips keep one line and the gate line takes its own full-width line (never one token per line). */
+.an-refine-gates {
+  flex-wrap: wrap;
+}
+.an-refine-gates .an-gate-chip {
+  flex: none;
+}
+@media (max-width: 1440px) {
+  .an-gate-line {
+    flex: 1 0 100%;
+    margin-left: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+/* end S4-A2 F-05b */
+/* end S4-A2 */
+
+/* S4-A1 · screen 02 Path A: source picker, dock source, inputs head, proposal card */
+.an-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+  background: var(--paper-raised);
+}
+.an-picker-section {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.an-root button.an-picker-row {
+  justify-content: flex-start;
+  text-align: left;
+  font-size: 10.5px;
+  white-space: normal;
+}
+.an-path-a-source {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+}
+.an-dock-inputs-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.an-proposal .af,
+.an-preview-receipt .af {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+/* end S4-A1 Path A */
+
+/* S4-A1 F-05a · PV8 #5: an id in a table header renders verbatim (mono, no case transform). */
+.an-table th.an-th-id {
+  text-transform: none;
+  letter-spacing: normal;
+  font-family: var(--font-mono);
+}
+/* end S4-A1 F-05a */
+
+/* S5-A1 · 04 Verify with QuantBT: stage chips + detail line, QuantBT Results rows, Experiment / Budget cards (tokens only) */
+.an-verify-stages {
+  flex: none;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper-raised);
+}
+.an-verify-stage-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 12px 3px;
+}
+.an-root button.an-stage-chip {
+  cursor: pointer;
+}
+.an-root button.an-stage-chip[aria-pressed="true"] {
+  box-shadow: 0 0 0 1px var(--ink);
+}
+.an-verify-stage-detail {
+  padding: 0 12px 5px;
+  font-size: 10px;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+.an-verify-results {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 0;
+}
+.an-verify-result {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 10.5px;
+}
+.an-verify-result .k {
+  flex: none;
+  width: 150px;
+  color: var(--ink-soft);
+}
+.an-verify-result .v {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.an-verify-result .v.absent {
+  color: var(--ink-soft);
+  font-style: italic;
+}
+.an-verify-result .v.accent {
+  color: var(--accent);
+  font-weight: 600;
+}
+.an-verify-result .v.red {
+  color: var(--bad);
+  font-weight: 600;
+}
+.an-verify-result .n {
+  min-width: 0;
+  font-size: 9.5px;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+.an-verify-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 0;
+}
+.an-verify-refusal {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+/* S5-A1 F2 #4: Experiment and Budget summary values wrap at every width (the §8.4 counts line must read whole), like the 02 Expand rule. */
+.an-verify-card .an-kv .v,
+.an-verify-card .an-kv .v.absent {
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+}
+/* end S5-A1 */
+
+/* S6-A1 · 04 batch: node table, attention list, plan JSON, comparisons, confirm dialog (tokens only; long values wrap, never truncate) */
+.an-batch-table-wrap {
+  margin-top: 8px;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.an-batch-table {
+  font-size: 10.5px;
+}
+.an-batch-table caption {
+  caption-side: top;
+  text-align: left;
+  padding: 4px 0;
+  font-size: 10px;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+.an-batch-table th,
+.an-batch-table td {
+  padding: 4px 8px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.an-batch-table tr[data-selected] td {
+  background: var(--accent-soft);
+}
+.an-root button.an-batch-select[aria-pressed="true"] {
+  box-shadow: 0 0 0 1px var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+.an-batch-attention {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+}
+.an-batch-attention-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 10.5px;
+  overflow-wrap: anywhere;
+}
+.an-batch-json {
+  margin-top: 8px;
+}
+.an-batch-json summary {
+  cursor: pointer;
+  font-size: 10.5px;
+  color: var(--ink-soft);
+}
+.an-batch-json pre {
+  margin: 4px 0 0;
+  padding: 8px;
+  max-height: 240px;
+  overflow: auto;
+  font-size: 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--paper-sunken);
+  border: 1px solid var(--line-soft);
+}
+.an-batch-comparison {
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.an-confirm-panel {
+  position: absolute;
+  top: 18%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(520px, calc(100% - 32px));
+  background: var(--paper-raised);
+  border: 1px solid var(--line);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.an-confirm-title {
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.an-confirm-line {
+  font-size: 10.5px;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+/* end S6-A1 */
+
+/* S7-A2 · 05 readout, review, records (tokens only) */
+.an-chip.an-chip-hollow {
+  background: transparent;
+  border-style: dashed;
+}
+.an-prose {
+  font-size: 10px;
+  color: var(--ink-soft);
+  font-style: italic;
+}
+.an-tombstone {
+  font-size: 10.5px;
+  color: var(--ink-soft);
+  border-top: 1px dashed var(--line-strong);
+  padding: 4px 10px;
+  overflow-wrap: anywhere;
+}
+.an-record-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+}
+.an-lesson-as {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  font-size: 11px;
+}
+/* S12-P10 (A2 §9.8): the observations an assessment cites, one per line. */
+.an-lesson-cite {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  font-size: 11px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* S7-A-F1 B1: readout values wrap at every width (counts, pair, review lines read whole), like S5 F2 #4. */
+[data-memory-readout] .an-kv .v,
+[data-memory-readout] .an-kv .v.absent {
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  text-overflow: clip;
+}
+/* end S7-A2 */
+
+/* S7-A1 · 06 Next version: lineage dock, decision / registration cards, confirm dialogs (tokens only; long ids wrap, never truncate) */
+.an-next-dock-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.an-next-lineage {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px;
+}
+.an-next-nodes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.an-next-node {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--line-strong);
+  background: var(--paper-raised);
+}
+.an-next-node.child {
+  border-left-style: dashed;
+  border-left-color: var(--accent);
+}
+.an-next-node-id {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.an-next-node-line {
+  font-size: 10.5px;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+.an-next-registry {
+  border-top: 1px dashed var(--line-strong);
+  padding-top: 4px;
+}
+.an-next-registry-row {
+  font-size: 10.5px;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+.an-next-diff {
+  padding: 6px 0;
+  background: var(--paper);
+}
+.an-next-diff-head {
+  padding: 0 12px 6px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+/* S7-A-F1 B2: 06 card, Context and memory values wrap at every width, never cut. */
+.an-next-card .an-kv .v,
+.an-next-card .an-kv .v.absent,
+[data-screen="06 Next Version"] [data-context-panel] .an-kv .v,
+[data-screen="06 Next Version"] [data-context-panel] .an-kv .v.absent,
+[data-screen="06 Next Version"] [data-profile] .an-kv .v,
+[data-screen="06 Next Version"] [data-profile] .an-kv .v.absent,
+/* PV11 round 2 (lead): the profile records under the 05 readout wrap too. */
+[data-screen="05 Read Results"] [data-profile] .an-kv .v,
+[data-screen="05 Read Results"] [data-profile] .an-kv .v.absent {
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  text-overflow: clip;
+}
+.an-next-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px;
+}
+.an-next-confirm {
+  width: min(640px, calc(100% - 32px));
+  max-height: calc(100% - 64px);
+  overflow: auto;
+}
+.an-next-confirm-diff {
+  max-height: 220px;
+  overflow: auto;
+  border: 1px solid var(--line-soft);
+}
+.an-next-note {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 4px;
+}
+.an-next-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+/* end S7-A1 */
+
+/* S8-A1 · provider rows, Switch provider, Details Provider section, consent and provider failure cards (tokens only; long values wrap, never truncate) */
+.an-kv .v.an-kv-open {
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  color: var(--accent);
+  text-decoration: underline dotted;
+}
+.an-kv .v.an-kv-open.absent {
+  color: var(--ink-soft);
+}
+.an-root select:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+/* PV12 r2 (lead): long keys in the Provider drawer (integration ids, metric names) wrap inside their column instead of running into the value. */
+[data-provider-panel] .an-kv .k {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  min-width: 0;
+}
+/* Provider and policy rows, the Provider section and both cards read whole at every width (S7-A-F1 rule). */
+[data-provider-context] .an-kv .v,
+[data-provider-context] .an-kv .v.absent,
+[data-context-panel]:has([data-provider-context]) .an-kv .v,
+[data-context-panel]:has([data-provider-context]) .an-kv .v.absent,
+[data-provider-panel] .an-kv .v,
+[data-provider-panel] .an-kv .v.absent,
+[data-consent-card] .an-kv .v,
+[data-consent-card] .an-kv .v.absent {
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  text-overflow: clip;
+}
+[data-consent-card] .t,
+[data-consent-card] .an-note,
+[data-provider-failure] .mono,
+[data-switch-note] {
+  overflow-wrap: anywhere;
+}
+.an-provider-switch {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 0;
+}
+.an-provider-switch select {
+  min-width: 0;
+  max-width: 100%;
+  font-size: 10.5px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 2px 4px;
+  background: var(--paper-raised);
+  color: var(--ink);
+}
+.an-provider-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+.an-provider-profile,
+.an-provider-consent,
+.an-provider-attempt {
+  padding: 4px 0;
+  border-top: 1px solid var(--line-soft);
+}
+.an-provider-profile-head {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+/* end S8-A1 */
+
+/* S8-A-F1 B1: the consent question reads whole at every width (overrides the `.an-acard .ah .t` ellipsis); the full title is in its title attribute. */
+[data-consent-card] .ah {
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+[data-consent-card] .ah .t {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+/* end S8-A-F1 */
+
+/* S9-F12 (F12-A1-1…3, axe scrollable-region-focusable, no tab-order attribute). The rendered code is not a scroll region of its own: the panel around it scrolls and holds its Copy control. */
+.an-root .an-code {
+  max-height: none;
+  overflow: visible;
+}
+/* The dock and agent tabpanels end with a real button (back to the tabs), drawn only while it has focus; with it focused the arrow keys scroll the panel. */
+.an-root .an-panel-return {
+  display: block;
+  width: max-content;
+  align-self: flex-start;
+  flex: none;
+  margin: 0;
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 11px;
+  cursor: pointer;
+}
+.an-root .an-panel-return:not(:focus) {
+  width: 1px;
+  height: 1px;
+  margin: -1px 0 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* The artifact table's box keeps its 280 px cap; its open disclosure's summary stays in view at the top while the box scrolls. */
+.an-root .an-artifact-details > summary {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 2px 0;
+  background: var(--paper-raised);
+  cursor: pointer;
+}
+/* F5-34: at 1280 the dock head wraps instead of clipping its status at the dock's right edge, and the 05 window chip wraps inside the results head. The server's values stay verbatim (no FE date formatting). */
+.an-root .an-dock > .an-tabs {
+  flex-wrap: wrap;
+}
+.an-root .an-dock-status {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+}
+.an-root .an-results-head [data-window-chip] {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* end S9-F12 */
+/* S10-A1 (B2 core panel, DX-295): the core idea / invariants approval form; tokens only. */
+.an-core-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.an-core-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  min-width: 0;
+}
+.an-core-choices label {
+  overflow-wrap: anywhere;
+}
+/* end S10-A1 */
+
+/* S11-F1 (05 Compare with baseline): the five facts of a pair, one per line (no colour of its own; DIFFERENT rows take .an-reason). */
+.an-baseline-facts {
+  margin: 4px 0;
+  padding-left: 14px;
+}
+
+/* S11-F2 (A 3.4, C-M2): the answer of a picked Actions row (the popover closes on a pick), drawn above the composer. */
+.an-composer-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 12px 0;
+}
+
+/* S12-P4A (QF-SH-17): the composer's attach row — the session's pinned refs as toggles; wraps, never widens the agent column. */
+.an-attach {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+/* S12-P4A (QF-01-09, QF-SH-27): small inline forms and the chart view bar reuse the card spacing. */
+.an-inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+}
+.an-inline-form input {
+  min-width: 0;
+  flex: 1 1 140px;
+}
+/* S12-P30B (QF-BE-12): the budget row of 01 and 02, from the reader's preferences. */
+.an-analysis-budget {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.an-analysis-budget > span {
+  flex: 1 1 100%;
+}
+.an-analysis-budget label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.an-analysis-budget input {
+  flex: none;
+  width: 84px;
+}
+/* S12-P4A (QF-SH-23): the identity bar is one button that opens the source picker; it keeps the row's text layout. */
+.an-identity-btn {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.an-identity-btn:hover .an-identity-rest {
+  color: var(--ink);
+}
+
+/* S12-P4B (QF-04-14): the continuation runner's three axes and driver. */
+.an-runner-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  padding: 2px 0;
+}

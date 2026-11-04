@@ -1,0 +1,40 @@
+{
+  "schema_version": "ai_native.lane_receipt.v1",
+  "lane": "S11-final-other-lanes",
+  "machine": "server Linux x86_64 node-v20.20.2 python-3.10.12 (strict browser lane: macOS 26.5.1, system Chrome, Playwright 1.62.1)",
+  "tree": "S11 wave-5 merged tree",
+  "lanes": [
+    {
+      "lane": "control-api build / tsc -p tsconfig.build.json",
+      "result": "0 / 0"
+    },
+    {
+      "lane": "frontend vitest (features/ai-native + r2Ledger + disabledReason + tokens)",
+      "result": "44 files, 673 passed, run twice"
+    },
+    {
+      "lane": "frontend vite build",
+      "result": "0"
+    },
+    {
+      "lane": "contracts npm test",
+      "result": "77 files, 1 147 passed"
+    },
+    {
+      "lane": "contracts snapshot --check",
+      "result": "matches all 658 tracked files"
+    },
+    {
+      "lane": "worker unittest",
+      "result": "analysis_worker OK (skipped 1), preview_worker OK (skipped 4), runtime_worker OK"
+    },
+    {
+      "lane": "strict browser lane (Mac, Q-24)",
+      "result": "139 / 139 PASS · fixture, receipts evidence/browser/s11-w5-final/"
+    },
+    {
+      "lane": "whole frontend suite (server, TZ=UTC)",
+      "result": "509 files: 506 passed, 3 failed (5 tests), all baseline debt recorded in S11_CA23_RESULT.md: realtimeProducerConsumer ×5, FoldTimeline / LinkedWindowCalendar (axe-core absent on the server); searchQaS06 passed in this run (flake, DX-316); 28 210 tests passed"
+    }
+  ]
+}

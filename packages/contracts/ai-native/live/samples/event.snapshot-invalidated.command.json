@@ -1,0 +1,22 @@
+{
+  "schema_version": "ai_native.event.v1",
+  "event_id": "evt_demzixb4q3r7oehltnec",
+  "session_id": "ses_vua6xwwxwqczjrlocow3",
+  "sequence": 4,
+  "task_id": null,
+  "turn_id": null,
+  "attempt_id": null,
+  "created_at_utc_ms": 1790900001000,
+  "type": "snapshot.invalidated",
+  "payload": {
+    "snapshot_revision": 5,
+    "reason_code": "EXPERIMENT_CHANGED",
+    "subject": {
+      "kind": "COMMAND",
+      "id": "cmd_d6tviwgjy54uhkterlap",
+      "parent_id": "xpt_llwzuktemgj5hyabdrzk",
+      "revision": 3,
+      "state": "ADMITTED"
+    }
+  }
+}

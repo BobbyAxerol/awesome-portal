@@ -1,0 +1,322 @@
+{
+  "schema_version": "ai_native.memory-sample.v1",
+  "sample": "baseline-batch-pairs",
+  "runtime": "FIXTURE",
+  "label": "05 a batch a / b x w1..w3: w1 candidate not admitted, w2 COMPARABLE (both read, every fact SAME), w3 baseline evidence not published.",
+  "responses": {
+    "aiNativeBaselineComparabilityGetV1": {
+      "schema_version": "ai_native.baseline_comparability.v1",
+      "session_id": "ses_lhwjznks4r47jud5ggbo",
+      "scope": {
+        "experiment_id": "xpt_ugkmtgrpkoceixykjeg7",
+        "plan_revision_id": "pl_n2iude5ezq3akcdk6p4q",
+        "node_id": null,
+        "run_ids": [
+          "rrun_11111111111111111111111111111111",
+          "rrun_22222222222222222222222222222222",
+          "rrun_33333333333333333333333333333333",
+          "rrun_55555555555555555555555555555555",
+          "rrun_66666666666666666666666666666666"
+        ],
+        "lane": null
+      },
+      "status": "INSUFFICIENT_BINDING",
+      "absence": null,
+      "pairs": [
+        {
+          "status": "INSUFFICIENT_BINDING",
+          "window_key": "w1",
+          "candidate": {
+            "node_key": "b.w1",
+            "run_id": null,
+            "evidence": null
+          },
+          "baseline": {
+            "node_key": "a.w1",
+            "run_id": "rrun_11111111111111111111111111111111",
+            "evidence": null
+          },
+          "plan_comparability_status": "COMPARABLE_FOR_QUESTION",
+          "facts": [
+            {
+              "fact": "LANE",
+              "state": "UNKNOWN",
+              "source": "EVIDENCE_READ",
+              "axes": [
+                "evidence.lane"
+              ],
+              "candidate": null,
+              "baseline": null
+            },
+            {
+              "fact": "REVISION",
+              "state": "SAME",
+              "source": "PLAN_COMPARABILITY",
+              "axes": [
+                "client.engine_release_id",
+                "client.config_digest"
+              ],
+              "candidate": null,
+              "baseline": null
+            },
+            {
+              "fact": "WINDOW",
+              "state": "SAME",
+              "source": "PLAN_COMPARABILITY",
+              "axes": [
+                "windows.is",
+                "windows.oos",
+                "windows.holdout",
+                "walk_forward",
+                "protocol"
+              ],
+              "candidate": null,
+              "baseline": null
+            },
+            {
+              "fact": "DATA",
+              "state": "SAME",
+              "source": "PLAN_COMPARABILITY",
+              "axes": [
+                "data.dataset_id",
+                "data.symbol",
+                "data.timeframe"
+              ],
+              "candidate": null,
+              "baseline": null
+            },
+            {
+              "fact": "COST_MODEL",
+              "state": "SAME",
+              "source": "PLAN_COMPARABILITY",
+              "axes": [
+                "execution_route",
+                "route_params"
+              ],
+              "candidate": null,
+              "baseline": null
+            }
+          ],
+          "differing": [],
+          "missing": [
+            "fact.lane",
+            "candidate.run_id",
+            "baseline.evidence"
+          ],
+          "intended_differences": [
+            "parameter_space_overrides.rsi_length"
+          ],
+          "uncontrolled_differences": [],
+          "interpretation_limits": [
+            "one trial per node: no fold or seed variance is measured",
+            "attribution only to the declared variable; no causal claim beyond the data"
+          ]
+        },
+        {
+          "status": "COMPARABLE",
+          "window_key": "w2",
+          "candidate": {
+            "node_key": "b.w2",
+            "run_id": "rrun_55555555555555555555555555555555",
+            "evidence": {
+              "run_id": "rrun_55555555555555555555555555555555",
+              "revision": "p13r1_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "readiness": "COMPLETE",
+              "availability_state": "AVAILABLE",
+              "lane": "HISTORICAL",
+              "read_at_utc_ms": 1791000000100
+            }
+          },
+          "baseline": {
+            "node_key": "a.w2",
+            "run_id": "rrun_22222222222222222222222222222222",
+            "evidence": {
+              "run_id": "rrun_22222222222222222222222222222222",
+              "revision": "p13r1_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "readiness": "COMPLETE",
+              "availability_state": "AVAILABLE",
+              "lane": "HISTORICAL",
+              "read_at_utc_ms": 1791000000100
+            }
+          },
+          "plan_comparability_status": "COMPARABLE_FOR_QUESTION",
+          "facts": [
+            {
+              "fact": "LANE",
+              "state": "SAME",
+              "source": "EVIDENCE_READ",
+              "axes": [
+                "evidence.lane"
+              ],
+              "candidate": "HISTORICAL",
+              "baseline": "HISTORICAL"
+            },
+            {
+              "fact": "REVISION",
+              "state": "SAME",
+              "source": "PLAN_COMPARABILITY",
+              "axes": [
+                "client.engine_release_id",
+                "client.config_digest"
+              ],
+              "candidate": null,
+              "baseline": null
+            },
+            {
+              "fact": "WINDOW",
+              "state": "SAME",
+              "source": "PLAN_COMPARABILITY",
+              "axes": [
+                "windows.is",
+                "windows.oos",
+                "windows.holdout",
+                "walk_forward",
+                "protocol"
+              ],
+              "candidate": null,
+              "baseline": null
+            },
+            {
+              "fact": "DATA",
+              "state": "SAME",
+              "source": "PLAN_COMPARABILITY",
+              "axes": [
+                "data.dataset_id",
+                "data.symbol",
+                "data.timeframe"
+              ],
+              "candidate": null,
+              "baseline": null
+            },
+            {
+              "fact": "COST_MODEL",
+              "state": "SAME",
+              "source": "PLAN_COMPARABILITY",
+              "axes": [
+                "execution_route",
+                "route_params"
+              ],
+              "candidate": null,
+              "baseline": null
+            }
+          ],
+          "differing": [],
+          "missing": [],
+          "intended_differences": [
+            "parameter_space_overrides.rsi_length"
+          ],
+          "uncontrolled_differences": [],
+          "interpretation_limits": [
+            "one trial per node: no fold or seed variance is measured",
+            "attribution only to the declared variable; no causal claim beyond the data"
+          ]
+        },
+        {
+          "status": "INSUFFICIENT_BINDING",
+          "window_key": "w3",
+          "candidate": {
+            "node_key": "b.w3",
+            "run_id": "rrun_66666666666666666666666666666666",
+            "evidence": {
+              "run_id": "rrun_66666666666666666666666666666666",
+              "revision": "p13r1_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "readiness": "COMPLETE",
+              "availability_state": "AVAILABLE",
+              "lane": "HISTORICAL",
+              "read_at_utc_ms": 1791000000100
+            }
+          },
+          "baseline": {
+            "node_key": "a.w3",
+            "run_id": "rrun_33333333333333333333333333333333",
+            "evidence": {
+              "run_id": "rrun_33333333333333333333333333333333",
+              "revision": null,
+              "readiness": "NOT_READY",
+              "availability_state": "NOT_PUBLISHED",
+              "lane": "HISTORICAL",
+              "read_at_utc_ms": 1791000000100
+            }
+          },
+          "plan_comparability_status": "COMPARABLE_FOR_QUESTION",
+          "facts": [
+            {
+              "fact": "LANE",
+              "state": "SAME",
+              "source": "EVIDENCE_READ",
+              "axes": [
+                "evidence.lane"
+              ],
+              "candidate": "HISTORICAL",
+              "baseline": "HISTORICAL"
+            },
+            {
+              "fact": "REVISION",
+              "state": "SAME",
+              "source": "PLAN_COMPARABILITY",
+              "axes": [
+                "client.engine_release_id",
+                "client.config_digest"
+              ],
+              "candidate": null,
+              "baseline": null
+            },
+            {
+              "fact": "WINDOW",
+              "state": "SAME",
+              "source": "PLAN_COMPARABILITY",
+              "axes": [
+                "windows.is",
+                "windows.oos",
+                "windows.holdout",
+                "walk_forward",
+                "protocol"
+              ],
+              "candidate": null,
+              "baseline": null
+            },
+            {
+              "fact": "DATA",
+              "state": "SAME",
+              "source": "PLAN_COMPARABILITY",
+              "axes": [
+                "data.dataset_id",
+                "data.symbol",
+                "data.timeframe"
+              ],
+              "candidate": null,
+              "baseline": null
+            },
+            {
+              "fact": "COST_MODEL",
+              "state": "SAME",
+              "source": "PLAN_COMPARABILITY",
+              "axes": [
+                "execution_route",
+                "route_params"
+              ],
+              "candidate": null,
+              "baseline": null
+            }
+          ],
+          "differing": [],
+          "missing": [
+            "baseline.evidence_revision"
+          ],
+          "intended_differences": [
+            "parameter_space_overrides.rsi_length"
+          ],
+          "uncontrolled_differences": [],
+          "interpretation_limits": [
+            "one trial per node: no fold or seed variance is measured",
+            "attribution only to the declared variable; no causal claim beyond the data"
+          ]
+        }
+      ],
+      "values": "NOT_COMPUTED",
+      "complete": true,
+      "etag": "\"an-baseline-546efb974664a3fd9ae6be11ad80f620\"",
+      "as_of_utc_ms": 1791000000078
+    }
+  }
+}

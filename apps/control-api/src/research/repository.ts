@@ -7,6 +7,9 @@ import type { Pool, PoolClient } from "pg";
 
 import { newUlid } from "../id";
 import { CONTROL_API_POOL } from "../tokens";
+// W2A U-R4 (A3 §6.2, §11.2): the one compute occupancy authority (HEAVY jobs + AI Native analyses, places, fair order).
+import { COMPUTE_OCCUPANCY_COUNTS_SQL, countsOf, heavyRefusal, occupancyBody, RESEARCH_COMPUTE_OCCUPANCY_POLICY_V1,
+  type ComputeOccupancyRow, type ResearchComputeOccupancy } from "./compute-occupancy";
 import { DELTA_WFO_V2_PROFILE_ID, DELTA_WFO_V2_PROFILE_DIGEST } from "./delta-wfo-v2.profile";
 import { DELTA_CAUSAL_INNER_PROFILE_ID, DELTA_CAUSAL_INNER_PROFILE_DIGEST } from "./delta-causal-inner.profile";
 import { DELTA_PER_FOLD_DECAY_PROFILE_ID, DELTA_PER_FOLD_DECAY_PROFILE_DIGEST,
@@ -275,6 +278,22 @@ function requireOpaqueId(value: string, label: string): void {
     );
   }
 }
+
+/** A3 U-R1: the transaction lock of one client intent (P10 acceptance and `lookupRunIntent` take it). */
+function runIntentLockKey(workspaceId: string, clientIntentId: string): string {
+  return `research.run_intent:${workspaceId}:${clientIntentId}`;
+}
+
+/** A3 U-R1: tokens one intent lookup may name (a consumer's sent attempts of one command). */
+export const RESEARCH_RUN_INTENT_LOOKUP_TOKENS_MAX = 32;
+
+/** A3 U-R1: the answer of `lookupRunIntent` (see there). */
+export type ResearchRunIntentLookup =
+  | { state: "BOUND"; runId: string; dispatchState: "PENDING" | "DISPATCHED"; preflightToken: string; requestedSpecDigest: string;
+    alphaVersionId: string; createdAtUtcMs: number }
+  | { state: "FOREIGN" }
+  | { state: "INCOMPLETE" }
+  | { state: "NOT_BOUND"; closed: boolean; openUntilUtcMs: number | null };
 
 function requirePositiveSafeInteger(value: number, label: string, maximum = Number.MAX_SAFE_INTEGER): void {
   if (!Number.isSafeInteger(value) || value < 1 || value > maximum) {
@@ -1530,6 +1549,50 @@ export class ResearchMetadataRepository {
   }
 
   /**
+   * A3 U-R3 (BR-11): the immutable stored bytes of one registered AlphaVersion
+   * of this workspace, for a member (membership is the scoped transaction's
+   * check; the registry is workspace-wide). Read-only. The row answers the
+   * alpha/version association, the version's code digest, the stored digest
+   * and the bytes when a P07 source row is bound (FK `ON DELETE RESTRICT`, so
+   * bound bytes are retained with the version); a version with no
+   * `source_file_ref` (the installed built-in kernel) has no stored bytes
+   * here. The caller checks digest, size and encoding before any byte leaves.
+   */
+  async loadRegisteredAlphaSource(
+    scope: ResearchScope,
+    input: { alphaVersionId: string },
+  ): Promise<{
+    alphaId: string; alphaVersionId: string; codeDigest: string; entrypoint: string; lifecycleState: string; registeredAt: Date;
+    hasSourceRef: boolean; sourceBytes: Buffer | null; sourceDigest: string | null;
+  } | null> {
+    this.assertScope(scope);
+    requireOpaqueId(input.alphaVersionId, "alphaVersionId");
+    return this.withScopedRead(scope, async (client) => {
+      const result = await client.query<{
+        alpha_id: string; alpha_version_id: string; code_digest: string; entrypoint: string; lifecycle_state: string; registered_at: Date;
+        has_source_ref: boolean; source_bytes: Buffer | null; source_digest: string | null;
+      }>(
+        `SELECT version.alpha_id, version.alpha_version_id, version.code_digest, version.entrypoint,
+                version.lifecycle_state, version.registered_at,
+                (version.source_file_ref IS NOT NULL) AS has_source_ref,
+                source.source_bytes, source.source_digest
+           FROM research.alpha_versions version
+           LEFT JOIN research.import_sources source
+             ON source.workspace_id = version.workspace_id AND source.source_file_ref = version.source_file_ref
+          WHERE version.workspace_id = $1 AND version.alpha_version_id = $2`,
+        [scope.workspaceId, input.alphaVersionId],
+      );
+      const row = result.rows[0];
+      if (!row) return null;
+      return {
+        alphaId: row.alpha_id, alphaVersionId: row.alpha_version_id, codeDigest: row.code_digest, entrypoint: row.entrypoint,
+        lifecycleState: row.lifecycle_state, registeredAt: row.registered_at, hasSourceRef: row.has_source_ref,
+        sourceBytes: row.source_bytes === null ? null : Buffer.from(row.source_bytes), sourceDigest: row.source_digest,
+      };
+    });
+  }
+
+  /**
    * E17 current-lease source custody. The caller has already resolved the
    * exact producer lease through ResearchProgressRepository. This query then
    * proves the run/profile/adapter/version/source relation before any byte is
@@ -1709,6 +1772,9 @@ export class ResearchMetadataRepository {
       throw new ResearchMetadataError("RESEARCH_INVALID_INPUT", "Reproduction requires its explicit parent and intent.", 400);
     }
     return this.withScopedWrite(scope, async (client) => {
+      // A3 U-R1: the intent's own transaction lock, shared with `lookupRunIntent`; a lookup either waits for this
+      // transaction's commit or runs before it, and in that case the freshness re-check below refuses the insert.
+      await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [runIntentLockKey(scope.workspaceId, input.clientIntentId)]);
       /*
        * The parent edge. A what-if sibling (W5a) and a `?from=` clone (E13)
        * resolve the same way — the parent run's own PRIMARY attempt — and
@@ -1806,6 +1872,9 @@ export class ResearchMetadataRepository {
       );
 
       if (attempt.rowCount === 1 && attempt.rows[0]) {
+        // A3 U-R1: a new intent is accepted only while its preflight is fresh on the database clock, under the intent
+        // lock. Admission checked it a moment earlier; this closes the window in which an expired token still commits.
+        await this.assertRunIntentPreflightFresh(client, scope, input.preflightToken);
         await client.query(
           `INSERT INTO research.runs
              (workspace_id, run_id, attempt_id, run_kind, relationship_kind,
@@ -1934,6 +2003,130 @@ export class ResearchMetadataRepository {
         dispatch_state: producer.dispatchState,
       });
       return { producer, replayed: true };
+    });
+  }
+
+  /** A3 U-R1: under the intent lock, the new intent's own preflight must still be live (`clock_timestamp`, not the transaction start). */
+  private async assertRunIntentPreflightFresh(client: ScopedClient, scope: ResearchScope, preflightToken: string): Promise<void> {
+    const fresh = await client.query<{ fresh: boolean }>(
+      `SELECT expires_at > clock_timestamp() AS fresh
+         FROM research.preflight_manifests
+        WHERE workspace_id = $1 AND actor_user_id = $2 AND preflight_token = $3`,
+      [scope.workspaceId, scope.actorUserId, preflightToken],
+    );
+    if (fresh.rows[0]?.fresh !== true) {
+      throw new ResearchMetadataError("RESEARCH_PREFLIGHT_EXPIRED", "Research preflight expired; run preflight again.", 409);
+    }
+  }
+
+  /**
+   * A3 U-R1 (BR-14, BR-63): what the producer holds for one client intent of
+   * this actor, at any time after the preflight TTL. Read under the same
+   * intent lock the P10 acceptance takes, in READ COMMITTED (each statement
+   * sees what committed before it), so the answer is never a snapshot taken
+   * before a create that was still committing:
+   *
+   * - BOUND: the intent's producer row (run id, dispatch state, the request
+   *   digests it was accepted with), for this actor only;
+   * - FOREIGN: the intent belongs to another actor of the workspace (no id);
+   * - INCOMPLETE: an attempt row without a producer (not a P10 acceptance);
+   * - NOT_BOUND with `closed`: nothing holds the intent, and every preflight
+   *   token the caller sent under it is expired or gone. Since a new intent
+   *   commits only with a live preflight under this lock (above), no create
+   *   with those tokens can commit later: that is proof of non-admission for
+   *   those sends. `closed: false` names the latest live expiry instead.
+   *
+   * A non-member never reaches the read (403 `RESEARCH_WORKSPACE_FORBIDDEN`
+   * from the scoped transaction): "not readable" is never "not created".
+   * Nothing is written.
+   */
+  async lookupRunIntent(
+    scope: ResearchScope,
+    input: { clientIntentId: string; preflightTokens: readonly string[] },
+  ): Promise<ResearchRunIntentLookup> {
+    this.assertScope(scope);
+    requireText(input.clientIntentId, "clientIntentId", 192);
+    if (input.preflightTokens.length > RESEARCH_RUN_INTENT_LOOKUP_TOKENS_MAX) {
+      throw new ResearchMetadataError("RESEARCH_INVALID_INPUT", "Too many preflight tokens for one intent lookup.", 400);
+    }
+    for (const token of input.preflightTokens) requireOpaqueId(token, "preflightToken");
+    try {
+      return await this.withScopedWrite(scope, async (client) => {
+        await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [runIntentLockKey(scope.workspaceId, input.clientIntentId)]);
+        const producer = await client.query<{
+          run_id: string; actor_user_id: string; dispatch_state: "PENDING" | "DISPATCHED"; preflight_token: string;
+          requested_spec_digest: string; alpha_version_id: string; created_at: Date;
+        }>(
+          `SELECT run_id, actor_user_id, dispatch_state, preflight_token, requested_spec_digest, alpha_version_id, created_at
+             FROM research.run_producers
+            WHERE workspace_id = $1 AND client_intent_id = $2`,
+          [scope.workspaceId, input.clientIntentId],
+        );
+        const bound = producer.rows[0];
+        if (bound) {
+          if (bound.actor_user_id !== scope.actorUserId) return { state: "FOREIGN" as const };
+          return {
+            state: "BOUND" as const, runId: bound.run_id, dispatchState: bound.dispatch_state, preflightToken: bound.preflight_token,
+            requestedSpecDigest: bound.requested_spec_digest, alphaVersionId: bound.alpha_version_id, createdAtUtcMs: bound.created_at.getTime(),
+          };
+        }
+        const attempt = await client.query<{ created_by_user_id: string }>(
+          `SELECT created_by_user_id FROM research.attempts WHERE workspace_id = $1 AND client_intent_id = $2`,
+          [scope.workspaceId, input.clientIntentId],
+        );
+        if (attempt.rows[0]) return attempt.rows[0].created_by_user_id === scope.actorUserId ? { state: "INCOMPLETE" as const } : { state: "FOREIGN" as const };
+        const live = await client.query<{ expires_at: Date }>(
+          `SELECT expires_at
+             FROM research.preflight_manifests
+            WHERE workspace_id = $1 AND actor_user_id = $2 AND preflight_token = ANY($3::text[])
+              AND expires_at > clock_timestamp()
+            ORDER BY expires_at DESC
+            LIMIT 1`,
+          [scope.workspaceId, scope.actorUserId, [...input.preflightTokens]],
+        );
+        const open = live.rows[0];
+        return open
+          ? { state: "NOT_BOUND" as const, closed: false, openUntilUtcMs: open.expires_at.getTime() }
+          : { state: "NOT_BOUND" as const, closed: true, openUntilUtcMs: null };
+      });
+    } catch (error) {
+      // A create holding the intent lock past `lock_timeout` is still committing: retryable, never an answer.
+      if (typeof error === "object" && error !== null && (error as { code?: unknown }).code === "55P03") {
+        throw new ResearchMetadataError("RESEARCH_CONCURRENT_TRANSACTION", "A Research intent is still being accepted; retry the lookup.", 409);
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * A3 U-R1 (BR-63): the producer row of an intent this actor bound, with the attempt's request payload digest and
+   * intent kind, for a same-intent replay after the preflight TTL; null when the intent holds no producer row of this
+   * actor. Read-only; the caller compares the digest before it answers or dispatches anything.
+   */
+  async loadBoundRunIntent(
+    scope: ResearchScope,
+    clientIntentId: string,
+  ): Promise<{ producer: ResearchRunProducerRecord; requestPayloadDigest: string; intentKind: string } | null> {
+    this.assertScope(scope);
+    requireText(clientIntentId, "clientIntentId", 192);
+    return this.withScopedRead(scope, async (client) => {
+      const result = await client.query<RunProducerRow & { request_payload_digest: string; attempt_intent_kind: string }>(
+        `SELECT producer.run_id, producer.attempt_id, producer.job_id, producer.client_intent_id, producer.alpha_id,
+                producer.alpha_version_id, producer.execution_adapter_id, producer.adapter_contract_digest,
+                producer.requested_spec_digest, producer.effective_spec_digest,
+                producer.dataset_binding_digest, producer.manifest_digest, producer.snapshot_id,
+                producer.snapshot_content_hash, producer.work_digest, producer.legacy_request,
+                producer.dispatch_state, producer.worker_attempt_id, producer.lease_epoch, producer.portal_receipt,
+                producer.execution_profile_id, producer.execution_profile_digest,
+                attempt.request_payload_digest, attempt.intent_kind AS attempt_intent_kind
+           FROM research.run_producers producer
+           JOIN research.attempts attempt
+             ON attempt.workspace_id = producer.workspace_id AND attempt.attempt_id = producer.attempt_id
+          WHERE producer.workspace_id = $1 AND producer.client_intent_id = $2 AND producer.actor_user_id = $3`,
+        [scope.workspaceId, clientIntentId, scope.actorUserId],
+      );
+      const row = result.rows[0];
+      return row ? { producer: rowToRunProducer(row), requestPayloadDigest: row.request_payload_digest, intentKind: row.attempt_intent_kind } : null;
     });
   }
 
@@ -2903,6 +3096,15 @@ export class ResearchMetadataRepository {
           LIMIT 1`,
         [scope.workspaceId, input.jobId ?? null],
       );
+      // W2A U-R4: a HEAVY candidate also needs a unit of the workspace total (AI Native analyses count) and no live
+      // place ranked before it; a requested HEAVY job that capacity refuses keeps (or renews) its bounded place.
+      // (The lock above is `researchSchedulerLockKey`, the one the analysis governor takes too.)
+      const first = candidate.rows[0];
+      const refusal = first?.queue_class === "HEAVY" ? await this.heavyOccupancyRefusal(client, scope, first.job_id) : null;
+      if (refusal || !first) {
+        if (input.jobId != null) await this.holdCapacityPlace(client, scope, input.jobId, refusal);
+        if (refusal) return null;
+      }
       const job = candidate.rows[0];
       if (!job) return null;
       const state = await client.query<{ attempt_id: string; attempt_state: string; run_state: string }>(
@@ -2949,6 +3151,12 @@ export class ResearchMetadataRepository {
           WHERE workspace_id = $1 AND job_id = $2`,
         [scope.workspaceId, job.job_id, workerAttemptId, leaseEpoch],
       );
+      // W2A U-R4: a claimed job's place is over (it no longer waits).
+      await client.query(
+        `UPDATE ai_native.compute_places SET place_until = clock_timestamp()
+          WHERE workspace_id = $1 AND job_id = $2 AND place_until > clock_timestamp()`,
+        [scope.workspaceId, job.job_id],
+      );
       await client.query(
         `UPDATE research.attempts SET state = 'CLAIMED', updated_at = now()
           WHERE workspace_id = $1 AND attempt_id = $2`,
@@ -2993,6 +3201,65 @@ export class ResearchMetadataRepository {
         ordinal,
         cancellationVersion: asNumber(job.cancel_version),
       };
+    });
+  }
+
+  /**
+   * W2A U-R4 (A3 §6.2, §11.2): why the HEAVY job `jobId` may not take a unit now (`compute-occupancy.ts`), read inside
+   * the claim's transaction after the workspace scheduler lock and the expired-lease recovery, so the counts are the
+   * ones every other claim and every analysis acquisition of this workspace decide on.
+   */
+  private async heavyOccupancyRefusal(client: ScopedClient, scope: ResearchScope, jobId: string) {
+    const row = (await client.query<ComputeOccupancyRow>(COMPUTE_OCCUPANCY_COUNTS_SQL, [scope.workspaceId, Date.now(), jobId, null])).rows[0];
+    if (!row) throw new Error("Research occupancy returned no row.");
+    return heavyRefusal(countsOf(row));
+  }
+
+  /**
+   * W2A U-R4: the bounded place of a requested HEAVY job the claim refused (still QUEUED, or RETRY_WAIT and due), in
+   * `ai_native.compute_places` (migration 201): now + `placeSeconds`, renewed by each same-intent retry, recorded on the
+   * immutable job ledger. Nothing of the job itself moves. A job of another class, one not waiting, or one past its
+   * retry time gets none.
+   */
+  private async holdCapacityPlace(client: ScopedClient, scope: ResearchScope, jobId: string,
+    refusal: ReturnType<typeof heavyRefusal>): Promise<void> {
+    const waiting = await client.query(
+      `SELECT 1 FROM research.jobs
+        WHERE workspace_id = $1 AND job_id = $2 AND queue_class = 'HEAVY' AND work_digest IS NOT NULL
+          AND (state = 'QUEUED' OR (state = 'RETRY_WAIT' AND retry_not_before <= now()))`,
+      [scope.workspaceId, jobId],
+    );
+    if (waiting.rowCount !== 1) return;
+    const reason = refusal ?? "HEAVY_SLOT_HELD";
+    const placed = await client.query<{ place_until: Date }>(
+      `INSERT INTO ai_native.compute_places (workspace_id, job_id, place_until, refusal)
+       VALUES ($1, $2, clock_timestamp() + $3 * interval '1 second', $4)
+       ON CONFLICT (workspace_id, job_id)
+       DO UPDATE SET place_until = EXCLUDED.place_until, refusal = EXCLUDED.refusal,
+                     renewals = ai_native.compute_places.renewals + 1
+       RETURNING place_until`,
+      [scope.workspaceId, jobId, RESEARCH_COMPUTE_OCCUPANCY_POLICY_V1.placeSeconds, reason],
+    );
+    await this.recordJobEvent(client, scope, jobId, null, "JOB_CAPACITY_PLACE", {
+      refusal: reason,
+      place_until_utc_ms: placed.rows[0]!.place_until.getTime(),
+    });
+  }
+
+  /**
+   * W2A U-R4 (A3 §6.2, §11.2): the scope-only occupancy of the workspace's compute (no PortalUser; the scoped read
+   * re-checks the actor's membership, a non-member is 403): units used of the total, HEAVY jobs and AI Native analyses
+   * holding a live lease, stale rows (expired leases, never counted), live places, the places ranked before a new
+   * HEAVY job of this actor, the units this actor holds, and whether that new job could be claimed now. Counts only;
+   * nothing is written or recovered here (the next claim recovers expired leases).
+   */
+  async computeOccupancy(scope: ResearchScope): Promise<ResearchComputeOccupancy> {
+    this.assertScope(scope);
+    return this.withScopedRead(scope, async (client) => {
+      const observedAt = Date.now();
+      const row = (await client.query<ComputeOccupancyRow>(COMPUTE_OCCUPANCY_COUNTS_SQL, [scope.workspaceId, observedAt, null, scope.actorUserId])).rows[0];
+      if (!row) throw new Error("Research occupancy returned no row.");
+      return occupancyBody(scope.workspaceId, observedAt, row);
     });
   }
 

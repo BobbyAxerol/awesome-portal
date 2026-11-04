@@ -1,0 +1,133 @@
+{
+  "label": "PASS · fixture",
+  "lane": "AI Native e2e · fixture · system Chrome · page.route stubs",
+  "rows": [
+    {
+      "key": "turn-QUOTA_EXCEEDED",
+      "result": "PASS · fixture",
+      "source": "bridge/fixtures/transcript_quota.json",
+      "retryable": false,
+      "consumer_action": "WAIT_USER",
+      "label": "quota limited",
+      "retry_buttons": 1,
+      "enabled_retry": 0,
+      "card_ctas": 0,
+      "composer_send_enabled": true,
+      "zod_fail": 0
+    },
+    {
+      "key": "turn-TIMEOUT",
+      "result": "PASS · fixture",
+      "source": "bridge/fixtures/transcript_timeout.json",
+      "retryable": true,
+      "consumer_action": "RECONCILE_RECEIPTS_FIRST",
+      "label": "turn timed out",
+      "retry_buttons": 1,
+      "enabled_retry": 1,
+      "card_ctas": 1,
+      "composer_send_enabled": true,
+      "zod_fail": 0
+    },
+    {
+      "key": "turn-MALFORMED_TOOL_CALL",
+      "result": "PASS · fixture",
+      "source": "bridge/fixtures/transcript_malformed_tool.json",
+      "retryable": true,
+      "consumer_action": "NEW_ATTEMPT",
+      "label": "tool call rejected",
+      "retry_buttons": 1,
+      "enabled_retry": 1,
+      "card_ctas": 1,
+      "composer_send_enabled": true,
+      "zod_fail": 0
+    },
+    {
+      "key": "turn-AUTH_REVOKED",
+      "result": "PASS · fixture",
+      "source": "provider/fixtures/transcript_auth_revoked.json",
+      "retryable": false,
+      "consumer_action": "RECONNECT_CONNECTION",
+      "label": "provider access revoked",
+      "retry_buttons": 1,
+      "enabled_retry": 0,
+      "card_ctas": 0,
+      "composer_send_enabled": true,
+      "zod_fail": 0
+    },
+    {
+      "key": "turn-CAPABILITY_UNSUPPORTED",
+      "result": "PASS · fixture",
+      "source": "provider/fixtures/transcript_capability_unsupported.json",
+      "retryable": false,
+      "consumer_action": "NONE",
+      "label": "capability unsupported",
+      "retry_buttons": 1,
+      "enabled_retry": 0,
+      "card_ctas": 0,
+      "composer_send_enabled": true,
+      "zod_fail": 0
+    },
+    {
+      "key": "turn-CONTEXT_TOO_LARGE",
+      "result": "PASS · fixture",
+      "source": "provider/fixtures/transcript_context_too_large.json",
+      "retryable": true,
+      "consumer_action": "SHRINK_CONTEXT",
+      "label": "context too large",
+      "retry_buttons": 1,
+      "enabled_retry": 1,
+      "card_ctas": 1,
+      "composer_send_enabled": true,
+      "zod_fail": 0
+    },
+    {
+      "key": "turn-PROVIDER_UNAVAILABLE",
+      "result": "PASS · fixture",
+      "source": "provider/fixtures/transcript_provider_unavailable.json",
+      "retryable": true,
+      "consumer_action": "NEW_ATTEMPT",
+      "label": "provider unavailable",
+      "retry_buttons": 1,
+      "enabled_retry": 1,
+      "card_ctas": 1,
+      "composer_send_enabled": true,
+      "zod_fail": 0
+    },
+    {
+      "key": "turn-EGRESS_CONSENT_REQUIRED",
+      "result": "PASS · fixture",
+      "source": "provider/samples/turn-failed-egress-consent.json",
+      "retryable": false,
+      "consumer_action": "WAIT_USER",
+      "label": "egress consent needed",
+      "retry_buttons": 0,
+      "enabled_retry": 0,
+      "card_ctas": 2,
+      "composer_send_enabled": true,
+      "zod_fail": 0
+    },
+    {
+      "key": "error-batch-reuse-unavailable",
+      "result": "PASS · fixture",
+      "copy": "REUSE_UNAVAILABLE · PAUSE_FOR_REVIEW · a declared reuse is no longer exact · no fresh run replaces it · nothing was approved",
+      "approvals_posted": 1
+    },
+    {
+      "key": "error-batch-run-budget-exhausted",
+      "result": "PASS · fixture",
+      "copy": "RUN_BUDGET_EXHAUSTED · the session run budget cannot hold these runs · nothing was approved · no fallback",
+      "approvals_posted": 1
+    },
+    {
+      "key": "error-decision-accept-conflict",
+      "result": "PASS · fixture",
+      "cta": "Reload and review",
+      "accept_posts": 1
+    },
+    {
+      "key": "error-finding-value-mismatch",
+      "result": "PASS · fixture",
+      "observation_posts": 1
+    }
+  ]
+}

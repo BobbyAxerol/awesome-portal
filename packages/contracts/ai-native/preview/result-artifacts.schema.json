@@ -1,0 +1,397 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.primusspark.com/portal/ai-native/preview/result-artifacts.schema.json",
+  "title": "ai_native.preview_result_artifacts.v1",
+  "description": "Row shapes of the artifacts a preview attempt reports inside the S3 ai_native.analysis_result.v1 document (packages/contracts/ai-native/analysis/result.schema.json, DX-119). One document here = one artifact as {artifact_key, kind, rows}, rows = the artifact's inline_rows (or the lines of its staged JSON Lines file). Keys use underscores (DX-S4-C1-1): loader and contract are TEXT (canonical JSON split in parts of at most 4000 characters per role, concatenated in part order); target_candidate, target_baseline, target_second and target_perturbed are SERIES (value = repr(float) as a string, or null with state WARMUP, never 0); e2 is a TABLE with one receipt row (exact tolerance, not_covered joined by ' | '). No row carries a metric, a link or a QuantBT result: every preview is 'Preview — not a QuantBT result'. Hand-written; status PROPOSED.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "artifact_key",
+    "kind",
+    "rows"
+  ],
+  "properties": {
+    "artifact_key": {
+      "anyOf": [
+        {
+          "enum": [
+            "loader",
+            "contract",
+            "target_candidate",
+            "target_baseline",
+            "target_second",
+            "target_perturbed",
+            "e2"
+          ]
+        },
+        {
+          "type": "string",
+          "pattern": "^helper_[a-z][a-z0-9_]{0,24}$",
+          "description": "A3 U-R6: one helper layer (helper_<layer_id>), SERIES."
+        }
+      ]
+    },
+    "kind": {
+      "enum": [
+        "TEXT",
+        "SERIES",
+        "TABLE"
+      ]
+    },
+    "rows": {
+      "type": "array",
+      "maxItems": 6144
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "artifact_key": {
+            "enum": [
+              "loader",
+              "contract"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "kind": {
+            "const": "TEXT"
+          },
+          "rows": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 512,
+            "items": {
+              "$ref": "#/$defs/TextRow"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "artifact_key": {
+            "enum": [
+              "target_candidate",
+              "target_baseline",
+              "target_second",
+              "target_perturbed"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "kind": {
+            "const": "SERIES"
+          },
+          "rows": {
+            "type": "array",
+            "maxItems": 2048,
+            "items": {
+              "$ref": "#/$defs/SeriesRow"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "artifact_key": {
+            "const": "e2"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "kind": {
+            "const": "TABLE"
+          },
+          "rows": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
+            "items": {
+              "$ref": "#/$defs/E2Row"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "artifact_key": {
+            "type": "string",
+            "pattern": "^helper_"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "kind": {
+            "const": "SERIES"
+          },
+          "rows": {
+            "type": "array",
+            "maxItems": 2048,
+            "items": {
+              "$ref": "#/$defs/SeriesRow"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "UtcMs": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "RowIndex": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 6143
+    },
+    "FloatRepr": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][+-]?[0-9]+)?$",
+      "description": "Python repr(float) of a finite value, never rounded or reformatted."
+    },
+    "Count": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 6144
+    },
+    "SeriesRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "t_open_utc_ms",
+        "index",
+        "value",
+        "state",
+        "history_spans_gap"
+      ],
+      "properties": {
+        "t_open_utc_ms": {
+          "$ref": "#/$defs/UtcMs"
+        },
+        "index": {
+          "$ref": "#/$defs/RowIndex",
+          "description": "Row index into the job window's rows (lead-in rows first)."
+        },
+        "value": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FloatRepr"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "enum": [
+            "VALUE",
+            "WARMUP"
+          ]
+        },
+        "history_spans_gap": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "The bar's history window crosses a gap of the binding (DX-121; gaps are never filled); null for a WARMUP row (context_loop.py Point)."
+        }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "state": {
+              "const": "VALUE"
+            },
+            "value": {
+              "type": "string"
+            },
+            "history_spans_gap": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "properties": {
+            "state": {
+              "const": "WARMUP"
+            },
+            "value": {
+              "type": "null"
+            },
+            "history_spans_gap": {
+              "type": "null"
+            }
+          }
+        }
+      ]
+    },
+    "TextRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "role",
+        "part",
+        "json"
+      ],
+      "properties": {
+        "role": {
+          "enum": [
+            "CANDIDATE",
+            "BASELINE"
+          ]
+        },
+        "part": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 511
+        },
+        "json": {
+          "type": "string",
+          "maxLength": 4000
+        }
+      }
+    },
+    "E2Row": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "scope",
+        "compared_bars",
+        "differing_bars",
+        "warmup_excluded",
+        "first_difference_index",
+        "first_difference_t_open_utc_ms",
+        "first_difference_a",
+        "first_difference_b",
+        "tolerance",
+        "inputs_identical",
+        "changed_after_cutoff",
+        "property",
+        "not_covered"
+      ],
+      "properties": {
+        "mode": {
+          "enum": [
+            "OVERLAP",
+            "PREFIX_INVARIANCE",
+            "REFACTOR_PARITY"
+          ]
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "compared_bars": {
+          "$ref": "#/$defs/Count"
+        },
+        "differing_bars": {
+          "$ref": "#/$defs/Count"
+        },
+        "warmup_excluded": {
+          "$ref": "#/$defs/Count"
+        },
+        "first_difference_index": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RowIndex"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "first_difference_t_open_utc_ms": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UtcMs"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "first_difference_a": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 64
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "first_difference_b": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 64
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tolerance": {
+          "const": "exact"
+        },
+        "inputs_identical": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "changed_after_cutoff": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Count"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "property": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "not_covered": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        }
+      }
+    }
+  }
+}

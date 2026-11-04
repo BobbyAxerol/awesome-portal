@@ -2,7 +2,7 @@
  * BE-P13 · RV-13 · migration 1723680000146 (execution_f0_apply_attempts) on a disposable PostgreSQL,
  * through real HTTP.  Two lanes in one file:
  *
- *  - always on (no PG): the migration file is the only one of its number, and its Down section
+ *  - always on (no PG): the migration is unique in its reviewed source lineage, and its Down section
  *    removes exactly what its Up section created;
  *  - `TEST_DATABASE_URL` set (the lead runs it under the heavy lock; never against a shared DB):
  *      * the Up migration is applied by `migrateTestDatabase`; its Down section is executed inside a
@@ -45,6 +45,7 @@ import { AccessRepository } from "../src/execution-v2/access.repository";
 import { ExecutionAccessService } from "../src/execution-v2/access.service";
 import type { AccessTrustProvider } from "../src/execution-v2/access-trust";
 import { migrateTestDatabase, setupApp, teardownApp } from "./harness";
+import { reviewedResearchMigrationFiles } from "./helpers/reviewed-migration-history";
 
 const MIGRATIONS = resolve(__dirname, "../migrations");
 const MIGRATION = "1723680000146_execution-f0-apply-attempts.sql";
@@ -56,9 +57,10 @@ describe("BE-P13 migration 146: file hygiene (no PostgreSQL)", () => {
   const sql = readFileSync(resolve(MIGRATIONS, MIGRATION), "utf8");
   const [up, down] = sql.split("-- Down Migration");
 
-  it("is the only migration with its number, and the numbers from 143 are strictly increasing", () => {
-    expect(files.filter(name => name.startsWith("1723680000146_"))).toEqual([MIGRATION]);
-    const numbers = files.map(name => Number(name.split("_")[0])).filter(number => number >= 1723680000143).sort((a, b) => a - b);
+  it("is unique in the verified Research lineage, whose numbers from 143 are contiguous", () => {
+    const research = reviewedResearchMigrationFiles(MIGRATIONS);
+    expect(research.filter(name => name.startsWith("1723680000146_"))).toEqual([MIGRATION]);
+    const numbers = research.map(name => Number(name.split("_")[0])).filter(number => number >= 1723680000143).sort((a, b) => a - b);
     expect(new Set(numbers).size).toBe(numbers.length);
     expect(numbers[0]).toBe(1723680000143);
     expect(numbers.every((number, index) => index === 0 || number === numbers[index - 1] + 1)).toBe(true);

@@ -43,9 +43,14 @@ NETWORK="${CONTROL_API_TEST_NETWORK:-control-api-test-net-${TEST_RUN_SUFFIX}}"
 PG_CONTAINER="${CONTROL_API_TEST_POSTGRES_CONTAINER:-control-api-test-postgres-${TEST_RUN_SUFFIX}}"
 NODE_CONTAINER="${CONTROL_API_TEST_NODE_CONTAINER:-control-api-test-node-${TEST_RUN_SUFFIX}}"
 NODE_IMAGE="node@sha256:c610fcdfb1d5b4740dd70c284ed3cb16bb857e0f7166196e36a5501df7a3aa32"
+TEST_DOCKERFILE="${ROOT_DIR}/deploy/images/control-api-test.Dockerfile"
+TEST_NODE_IMAGE="portal-control-api-test:$(sha256sum "${TEST_DOCKERFILE}" | cut -d ' ' -f 1)"
 POSTGRES_IMAGE="postgres@sha256:44c4ee9810eff91f7eab4d822642e01115b1a9eccce4bcbdde7604752d68eac6"
 
-WORK_DIR="${DEPS_DIR}/work"
+# Preserve the repository layout: source and handoff tests resolve schemas,
+# bridge fixtures and compose.yaml relative to apps/control-api. A flat /work
+# copy made those reads resolve at the container's / and report false absence.
+WORK_DIR="${DEPS_DIR}/apps/control-api"
 RUN_UID="${HOST_UID:-$(id -u)}"
 RUN_GID="${HOST_GID:-$(id -g)}"
 # A rootless daemon maps container UID 0 to its unprivileged host owner.  The
@@ -79,6 +84,13 @@ fi
 if "${DOCKER[@]}" info --format '{{json .SecurityOptions}}' | grep -Fq 'name=rootless'; then
   CONTAINER_USER='0:0'
 fi
+
+# stdin supplies only this Dockerfile and an empty build context. Never send a
+# checkout (which may hold ignored provider credentials) to the image builder.
+# The production Control API image stays Node-only; Python belongs to this
+# disposable qualification runtime. Its explicit package version fails closed
+# if no longer available, rather than silently selecting another interpreter.
+"${DOCKER[@]}" build --tag "${TEST_NODE_IMAGE}" - < "${TEST_DOCKERFILE}"
 
 cleanup() {
   "${DOCKER[@]}" rm -f "${NODE_CONTAINER}" "${PG_CONTAINER}" >/dev/null 2>&1 || true
@@ -138,6 +150,7 @@ cp -a \
   "${APP_DIR}/tsconfig.cross-loop.json" \
   "${APP_DIR}/vitest.config.mts" \
   "${WORK_DIR}/"
+cp "${ROOT_DIR}/compose.yaml" "${DEPS_DIR}/compose.yaml"
 # A4-D15 · the deployment's own bootstrap input, so a test can assert against
 # the file that actually ships rather than a copy of it written by hand. That
 # hand-written copy is why an unclaimed owner anchor reached a release branch.
@@ -146,10 +159,10 @@ cp -a "${ROOT_DIR}/deploy/control-api/bootstrap-users.yaml" "${WORK_DIR}/deploy/
 
 # Paper-history qualification deliberately exercises the real pure browser
 # reader/model after the HTTP producer; do not replace that boundary with a
-# hand-written test DTO. Its relative imports resolve next to /cell/work.
+# hand-written test DTO. Its imports retain the repository-relative layout.
 # Copy only this explicit non-secret, framework-free dependency closure after
 # npm preparation, not the frontend workspace, env files or node_modules.
-PAPER_READER_SOURCE="${DEPS_DIR}/portal/frontend/src/execution"
+PAPER_READER_SOURCE="${DEPS_DIR}/apps/portal/frontend/src/execution"
 for paper_reader_file in \
   api/profileRead.ts api/schemaGuard.ts api/screenV2.ts \
   screenDataContract.ts unsafeText.ts formatExact.ts stageFacts.ts \
@@ -161,15 +174,43 @@ for paper_reader_file in \
     "${PAPER_READER_SOURCE}/${paper_reader_file}"
 done
 
-ln -s ../node_modules "${WORK_DIR}/node_modules"
+# AI Native's accepted backend suites read the actual UI evidence-card fixture,
+# RAG field manifest, upstream template and qualification runner text. Keep
+# these exact non-secret inputs in the isolated cell; no frontend runtime or
+# credentials are copied. The worker package below supplies Python bounds too.
+AI_NATIVE_TEST_FIXTURE="apps/portal/frontend/src/features/ai-native/__tests__/fixtures.ts"
+AI_NATIVE_RAG_MANIFEST="upgrade/ai_native_loop/implementation/quantbt_rag_field_manifest.json"
+for ai_native_test_input in "${AI_NATIVE_TEST_FIXTURE}" "${AI_NATIVE_RAG_MANIFEST}" \
+  upgrade/ai_native_loop/examples/sma_regime_example.py \
+  apps/portal/frontend/e2e/ai-native/real/qe-a3w2e-diagnostic-qualification.real-spec.ts; do
+  mkdir -p "$(dirname "${DEPS_DIR}/${ai_native_test_input}")"
+  cp -a "${ROOT_DIR}/${ai_native_test_input}" "${DEPS_DIR}/${ai_native_test_input}"
+done
+
+# W3b and the Python-capable suites execute the real stdlib analysis/preview
+# workers. Copy their explicit package plus the two unchanged upstream loader
+# inputs, preserving relative paths. research_child.py is inspected as AST;
+# this does not install the full Portal backend or QuantBT runtime.
+AI_NATIVE_PYTHON_SOURCE="apps/portal/backend/src/portal_api"
+mkdir -p "${DEPS_DIR}/${AI_NATIVE_PYTHON_SOURCE}"
+cp -a "${ROOT_DIR}/${AI_NATIVE_PYTHON_SOURCE}/ai_native" \
+  "${DEPS_DIR}/${AI_NATIVE_PYTHON_SOURCE}/"
+for ai_native_loader_input in workers/research_child.py services/research_alpha_definition.py; do
+  mkdir -p "$(dirname "${DEPS_DIR}/${AI_NATIVE_PYTHON_SOURCE}/${ai_native_loader_input}")"
+  cp -a "${ROOT_DIR}/${AI_NATIVE_PYTHON_SOURCE}/${ai_native_loader_input}" \
+    "${DEPS_DIR}/${AI_NATIVE_PYTHON_SOURCE}/${ai_native_loader_input}"
+done
+
+ln -s ../../node_modules "${WORK_DIR}/node_modules"
 # The restore verifier uses the SAME installed pg dependency and a dedicated
 # read-only transaction, without exposing identity/session/custody rows.
-mkdir -p "${DEPS_DIR}/scripts/execution-v2" "${DEPS_DIR}/apps/control-api"
+mkdir -p "${DEPS_DIR}/scripts/execution-v2" "${DEPS_DIR}/apps/control-api" \
+  "${DEPS_DIR}/packages/contracts" \
+  "${DEPS_DIR}/services/portal-execution-edge-rs/contracts/maximum-data-return-v1"
 cp "${ROOT_DIR}/scripts/execution-v2/migration-preservation.mjs" \
   "${ROOT_DIR}/scripts/execution-v2/migration-preservation-cli.mjs" \
   "${DEPS_DIR}/scripts/execution-v2/"
 cp "${APP_DIR}/package.json" "${DEPS_DIR}/apps/control-api/"
-ln -s ../../node_modules "${DEPS_DIR}/apps/control-api/node_modules"
 
 # The test cell can reach only its temporary PostgreSQL container. Source is
 # mounted read-only and all generated/runtime files live in tmpfs.
@@ -202,14 +243,16 @@ fi
   -u "${CONTAINER_USER}" \
   -v "${DEPS_DIR}:/cell" \
   -v "${ROOT_DIR}/packages/contracts:/contracts:ro" \
+  -v "${ROOT_DIR}/packages/contracts:/cell/packages/contracts:ro" \
   -e PORTAL_CONTRACTS_DIR=/contracts \
   -v "${ROOT_DIR}/deploy/research-preview/native-core-templates:/core009-templates:ro" \
   -e PORTAL_CORE009_TEMPLATES_DIR=/core009-templates \
   -v "${MAXIMUM_DATA_PACK}:/services/portal-execution-edge-rs/contracts/maximum-data-return-v1:ro" \
+  -v "${MAXIMUM_DATA_PACK}:/cell/services/portal-execution-edge-rs/contracts/maximum-data-return-v1:ro" \
   -v "${EDS08_SOURCE_CONTINUITY_PACK}:/services/portal-execution-edge-rs/contracts/eds08-source-continuity-v1:ro" \
   -v "${EDS11R_MANAGER_CENSUS_PACK}:/services/portal-execution-edge-rs/contracts/manager-surface-census-v1:ro" \
   --tmpfs /tmp:rw,exec,mode=1777,size=512m \
-  -w /cell/work \
+  -w /cell/apps/control-api \
   -e HOME=/tmp \
   -e npm_config_cache=/tmp/.npm \
   -e TEST_DATABASE_URL="postgres://portal:portal@${PG_CONTAINER}:5432/portal_control_test" \
@@ -218,7 +261,7 @@ fi
   -e EDS11R_SOURCE_PACK="/services/portal-execution-edge-rs/contracts/maximum-data-return-v1" \
   -e EDS11R_CENSUS_PACK="/services/portal-execution-edge-rs/contracts/manager-surface-census-v1" \
   -e CONTROL_API_CAPTURE_QUALIFIED="$([[ -n "${QUALIFIED_OUTPUT_DIR}" ]] && printf 1 || printf 0)" \
-  "${NODE_IMAGE}" sh -c '
+  "${TEST_NODE_IMAGE}" sh -c '
     set -e
     # Keep the existing 3 GiB container ceiling, while giving the compiler
     # enough V8 old-space for this workspace. Node otherwise derives a roughly
@@ -281,9 +324,13 @@ capture_preservation portal_control_test source-preservation.json
 restore_signature="$(${DOCKER[@]} exec "${PG_CONTAINER}" psql -U portal -d portal_control_restore -Atc "${CONTROL_SIGNATURE_SQL}")"
 restore_access_signature="$(${DOCKER[@]} exec "${PG_CONTAINER}" psql -U portal -d portal_control_restore -Atc "${ACCESS_SIGNATURE_SQL}")"
 capture_preservation portal_control_restore restored-preservation.json
-node "${ROOT_DIR}/scripts/execution-v2/migration-preservation-cli.mjs" compare \
-  --source "${DEPS_DIR}/source-preservation.json" --restored "${DEPS_DIR}/restored-preservation.json" \
-  --output "${DEPS_DIR}/preservation-comparison.json"
+"${DOCKER[@]}" run --rm --name "${NODE_CONTAINER}-preservation" \
+  --network none --read-only --cpus 1 --memory 512m --pids-limit 128 \
+  -u "${CONTAINER_USER}" -v "${DEPS_DIR}:/cell" \
+  --tmpfs /tmp:rw,noexec,mode=1777,size=16m \
+  "${NODE_IMAGE}" node /cell/scripts/execution-v2/migration-preservation-cli.mjs compare \
+  --source /cell/source-preservation.json --restored /cell/restored-preservation.json \
+  --output /cell/preservation-comparison.json
 [[ "${source_signature}" == "${restore_signature}" ]] || {
   printf 'Control API restore signature mismatch: source=%s restore=%s\n' \
     "${source_signature}" "${restore_signature}" >&2

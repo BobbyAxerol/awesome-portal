@@ -1,0 +1,39 @@
+{
+  "schema_version": "ai_native.experiment-sample.v1",
+  "sample": "route15-accepted",
+  "runtime": "REAL",
+  "label": "202 cancel receipt: the upstream `research.progress-cancel.v1` body stored verbatim (CANCEL_REQUESTED); the command state does not change, the run status is read in Run Progress.",
+  "responses": {
+    "aiNativeCommandRunCancelV1": {
+      "schema_version": "ai_native.run_cancel.v1",
+      "cancel_id": "rcx_4m4sg3wo4n2jvavmwp6m",
+      "command_id": "cmd_do6oomk5fax5rm4hct3y",
+      "run_id": "rrun_3045264a29d55082b46ad72e915db2e4",
+      "upstream": {
+        "schema_version": "research.progress-cancel.v1",
+        "run_id": "rrun_3045264a29d55082b46ad72e915db2e4",
+        "status": "CANCEL_REQUESTED",
+        "source_marker": "REQUESTED"
+      },
+      "command": {
+        "command_id": "cmd_do6oomk5fax5rm4hct3y",
+        "node_id": "nod_phmk2lm6fpmrvwel6izh",
+        "approval_id": "apv_vfu5idhexjgpp7kcvunq",
+        "client_intent_id": "ainl.cmd_do6oomk5fax5rm4hct3y",
+        "state": "ADMITTED",
+        "seq": 3,
+        "run_id": "rrun_3045264a29d55082b46ad72e915db2e4",
+        "link_verified": true,
+        "retry_class": null,
+        "reason_code": null,
+        "retry_after_seconds": null,
+        "next_action_ids": [
+          "navigation.resolve"
+        ],
+        "runtime": "REAL",
+        "updated_at_utc_ms": 1790900000000
+      },
+      "replayed": false
+    }
+  }
+}

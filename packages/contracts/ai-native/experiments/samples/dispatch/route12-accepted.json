@@ -1,0 +1,75 @@
+{
+  "schema_version": "ai_native.experiment-sample.v1",
+  "sample": "route12-accepted",
+  "runtime": "REAL",
+  "label": "202 · dispatch intent · not a run: `Run the rest` dispatched exactly the next EXECUTE node (b.w1) after a.w1 finished; the rest stay READY with the next action.",
+  "responses": {
+    "aiNativeExperimentDispatchRemainingV1": {
+      "schema_version": "ai_native.dispatch_remaining.v1",
+      "label": "202 · dispatch intent · not a run",
+      "approval": {
+        "approval_id": "apv_cmz2md7yecy3yu2owmla",
+        "experiment_id": "xpt_fokww4kh2ax7yxb2ffkh",
+        "plan_revision_id": "pl_jenrovj2y42o7ys6kfew",
+        "execution_manifest_digest": "sha256:c424a5958f2022ebb1f0cb9666ff8ec29dcc813839d400d5297f51c8df7d3db0",
+        "node_ids": [
+          "nod_cdxsiura7pdeobe4ev7t",
+          "nod_ceqm4s5xbj577gouykzh",
+          "nod_k6iynoaksn7n6mdsh7ke",
+          "nod_utp4ctlkngol5o74p3wd"
+        ],
+        "actor_user_id": "usr_dsp_a",
+        "session_id": "ses_dspsampleaaaaaaaaaaa",
+        "issued_at_utc_ms": 1790900000000,
+        "expires_at_utc_ms": 1790901800000,
+        "effective": "VALID",
+        "consent": {
+          "execute_exact_plan": true,
+          "automatic_new_experiment": false,
+          "new_provider_egress": false
+        },
+        "budget": {
+          "new_runs": 4,
+          "reused_runs": 2,
+          "max_trials": 1,
+          "profile_id": "p17.imported-signal-notional.v1"
+        },
+        "policy_version": "ai_native.approval-policy.v1"
+      },
+      "command": {
+        "command_id": "cmd_zdynb7njqihi5cs5tour",
+        "node_id": "nod_utp4ctlkngol5o74p3wd",
+        "approval_id": "apv_cmz2md7yecy3yu2owmla",
+        "client_intent_id": "ainl.cmd_zdynb7njqihi5cs5tour",
+        "state": "ADMITTED",
+        "seq": 3,
+        "run_id": "rrun_b3de2d3da57553a59a5453eff2c60bc7",
+        "link_verified": true,
+        "retry_class": null,
+        "reason_code": null,
+        "retry_after_seconds": null,
+        "next_action_ids": [
+          "navigation.resolve"
+        ],
+        "runtime": "REAL",
+        "updated_at_utc_ms": 1790900060000
+      },
+      "dispatch": {
+        "outcome": "SETTLED",
+        "reason_code": null
+      },
+      "pacing": {
+        "pacing_id": "pcr_hwgf4hdcmm4ij7qebcxh",
+        "experiment_id": "xpt_fokww4kh2ax7yxb2ffkh",
+        "plan_revision_id": "pl_jenrovj2y42o7ys6kfew",
+        "node_id": "nod_utp4ctlkngol5o74p3wd",
+        "decision": "DISPATCH",
+        "reason_code": null,
+        "limit": 1,
+        "active": [],
+        "at_utc_ms": 1790900060000
+      },
+      "replayed": false
+    }
+  }
+}

@@ -5,6 +5,12 @@
 > Baseline v0.4 và journal Execution bên dưới giữ nguyên lịch sử, không tự áp
 > engine pin/role/status cũ cho campaign Research mới.
 
+> **AI Native / provider integration — owner direction, 2026-11-04:** xem
+> [§15](#ai-native-provider-integration) cho bước nhận Research + bàn giao
+> thanhvuong vào worktree integration, kiểm nền kết hợp, rồi 7 phase nối
+> provider thật. Research và nhánh thanhvuong chỉ là nguồn đọc; mọi thay đổi
+> của đợt này ở nhánh integration. Đây là kế hoạch, chưa phải receipt thực thi.
+
 > **Trạng thái:** Draft để owner review và chốt thứ tự triển khai<br>
 > **Cập nhật:** 2026-08-15<br>
 > **Nguồn kiến trúc:** [QuantBT Portal Architecture & UI/UX Final v0.4](./quantbt_portal_architecture_uiux_final_v0.4_vi.md)<br>
@@ -18016,4 +18022,582 @@ needs Core same-flight field/source authority and HTTP custody before positive
 commissioning. [Current retake, pins and owners](execution_loop/evidence/ELP2-10/CORE_CONNECTED_GATE_REVIEW_2026-11-04.md).
 ELP2-10/11 remain open; no runtime install or remote push is implied.
 
+---
 
+<a id="ai-native-provider-integration"></a>
+# 15. AI Native — hợp nhất nguồn trên integration trước, nối provider sau
+
+## 15.1. Quyết định owner, authority và trạng thái thực
+
+**Bobby, 2026-11-04:** nhận checkpoint mới nhất đã xác minh của
+`docs/research-loop-plan` và bản bàn giao AI Native của thanhvuong vào nhánh
+integration riêng; giải conflict và kiểm nền trước khi bắt đầu 7 phase provider.
+Không sửa, commit, merge, rebase hoặc push vào hai nhánh nguồn trong đợt này.
+Việc tích hợp ngược về Research chỉ được thực hiện sau qualification và quyết
+định promotion riêng của Bobby. Không promote `dev`/`main` hoặc production.
+
+Lần lập plan đầu tiên chỉ ghi kế hoạch. Bobby sau đó xác nhận duyệt **trọn
+I0–I3** trong một assignment; không bao gồm provider P1–P7 hoặc promotion về
+Research. Tiến độ thực thi ở §15.8–15.9 và board §15.6. Không tự
+chuyển phase vì đã có plan hoặc vì một dependency vừa được giao.
+
+Nguồn cần đọc tại checkpoint thực tế, theo thứ tự:
+
+1. Chỉ đạo mới nhất của Bobby; root `AGENTS.md`, `CLAUDE.md` §9 và remote policy.
+2. [A4 — Bobby provider integration](./ai_native_loop/integration/02_BOBBY_PROVIDER_INTEGRATION_RESEARCH_LOOP_PLAN_NEXT_ACTION_V1_1_A4_VI.md),
+   đặc biệt §§2–3, 6–13. Quyết định ghép Research sớm ở đây điều chỉnh thứ tự
+   B5 của A4; vẫn giữ qualification cuối và bốn mốc nghiệm thu tách biệt.
+3. Handoff/closeout/CI và residual ledger **ở SHA thanhvuong bàn giao thực**;
+   không dùng S11 hoặc headline A3 thay cho receipt mới.
+4. [Provider integration kit](./ai_native_loop/implementation/PROVIDER_INTEGRATION_KIT.md),
+   bridge contracts/schemas/fixtures, orchestration và scope manifests ở SHA đó.
+5. Research/Execution journals và amendments ở `R_INITIAL`; phần nào liên quan
+   mới trở thành dependency của integration, không mở lại toàn bộ campaign.
+
+§15 là board và kế hoạch chung của Bobby integration. Giữ nguyên lịch sử
+§§1–14, hi-fi immutable và receipts của thanhvuong. Không dùng campaign cũ để
+tự nâng engine pin, sửa kernel, nới manifest/checker hoặc mở quyền hạ tầng.
+
+### 15.1.1. Snapshot đã đọc — chưa phải các pin được nhận
+
+| Trường | Quan sát local khi soạn 2026-11-04 | Ý nghĩa |
+|---|---|---|
+| Worktree B | `/home/bobby/portal-ai-native-integration` | Nơi duy nhất được ghi của assignment này |
+| Branch B | `chore/ai-native-integration-20261104` | Dùng lại; không tạo lại/reset theo tên ví dụ A4 |
+| B HEAD / AI cached ref | `adaa3b42fcc8f107c78241710679a827c22c183c` | Snapshot S11 đã đọc, chưa xác nhận là handoff cuối |
+| Common ancestor quan sát | `7818d5631e0da37563bca5715fd46d40b66ef1de` | Baseline lịch sử, không phải Research hiện hành |
+| Research local quan sát | `4b8622e50dc84e26886ecfdeb050968a1c245d3e` | Ref local đã tiến; I0 phải xác minh lại nguồn và head |
+| Research cached Primus | `7818d5631e0da37563bca5715fd46d40b66ef1de` | Ref cũ, không được dùng làm current target |
+| Head A3 được A4 dẫn | `404d5f0c76e520650be3e11c61f3342eac63b71a` | Chỉ là báo cáo; object chưa có local, chưa review code này |
+| `T_RECEIVED`, `T_FINAL`, `R_INITIAL`, `R_FINAL`, `C` | Chưa chốt | Không điền bằng suy đoán hoặc short SHA |
+| Runtime/native qualification | `NOT_RUN` | Đã đọc code không có nghĩa đã kiểm runtime |
+
+So sánh S11 với Research local trên cho thấy 6 đường dẫn cùng thay đổi,
+không đồng nghĩa 6 conflict; 14 tiền tố migration `1723680000145`…`0158`
+trùng giữa các migration khác tên. Phải làm lại inventory trên hai pin được
+nhận; đây là rủi ro kiểm tra, chưa kết luận checkpoint mới còn lỗi.
+
+## 15.2. Branch, ownership và phạm vi sửa
+
+| Nguồn/vùng | Quyền trong assignment này | Cách phối hợp |
+|---|---|---|
+| `docs/research-loop-plan`, worktree `/home/bobby/portal-research` | Chỉ đọc; không thay working tree/index/ref, không push | Pin exact commit rồi merge **vào B** |
+| `feat/ai-native/anx-00-01-thanhvuong` trên Primus và workspace contributor | Chỉ đọc/nhận handoff; không sửa, push hoặc gửi provider ngược vào đây | Nhận exact commit; lỗi domain gửi minimal repro |
+| Branch/worktree B | Docs, merge receipts, conflict resolution và provider patches theo phase được giao | Author `BobbyAxerol <vugioan11022002@gmail.com>`; commit nhỏ, normal hooks |
+| `apps/control-api/src/ai-native/bridge/provider/**` trên B | Vùng implementation provider chính | Transport, native serialization, auth/connection và adapter |
+| `ai-native.module.ts`, tokens, bridge schemas/port, dependency lockfiles | Chỉ hunk integration/provider cần thiết, ghi exact owner và contract impact | Registration additive; sửa schema/version phải có compatibility và tests |
+| Shared app registration/contracts/tooling/migrations trên B | Hunk resolve có lý do và evidence; giữ hành vi được nhận từ cả hai nguồn | Không dùng wholesale ours/theirs; không nới scope guard để qua gate |
+| AI Native UI/domain/RAG/instructions/context compiler | Giữ ownership của thanhvuong | Gửi repro/patch request; chỉ nhận sửa thay khi Bobby giao rõ item/hunk |
+| QuantBT engine/kernel, economic semantics, admission/evidence authority, Execution V1/V2, platform auth/security | Không tự mở rộng quyền sửa logic | Đọc/test tương thích; blocker cần producer fix hoặc assignment chính xác riêng |
+| Secrets, production, shared runtime/cells, CI runner controls | Không nằm trong quyền mặc định của plan | Chỉ dùng connection/cell/quota đã được cấp cho lượt test cụ thể |
+
+Nhận code được bàn giao vào B không đồng nghĩa được thiết kế lại protected
+domain đó. Scope contributor vẫn áp cho contributor; Bobby integration không
+đổi author thành Vuong hoặc nhận quyền vô hạn từ vai trò maintainer.
+
+`origin` là canonical working remote theo root rules; `primus-origin` là nguồn
+nhận contributor. Không dùng một biến remote mặc định cho cả T và R như script
+minh họa A4. I0 ghi nguồn Research thực đã xác minh: canonical remote/ref hoặc
+owner-designated committed local checkpoint. Nếu khác nhau, ghi divergence và
+chốt nguồn trước; không checkout/reset/fetch đè ref local đang được session khác
+sử dụng. Fetch objects/remote-tracking refs không được làm đổi hai branch nguồn.
+
+## 15.3. Luồng Git và pin integration
+
+```text
+T handoff ---- T_RECEIVED ----------------------- T_FINAL (nếu có delta)
+                    \                                  \
+B hiện tại -- docs -- M_T -- M_R = B_BASE -- P1...P7 ---- M_FINAL -- C
+                              /                           /
+Research ---------------- R_INITIAL ---------------- R_FINAL
+
+M_T       = nhận exact handoff T vào B, giữ lịch sử contributor
+M_R       = nhận exact Research vào B, chỉ resolve trên B
+B_BASE    = commit sạch sau I0–I3, kiểm được với provider OFF/test adapter
+M_FINAL   = nhận delta T/R được review; có thể không cần nếu đã là ancestor
+C         = candidate kết hợp sạch, có qualification của chính tổ hợp đó
+```
+
+Chỉ promotion riêng sau nghiệm thu mới đưa C vào Research. Không có thao tác
+ghi Research/nhánh T trong I0–I3 hoặc P1–P7. Tên `docs/` không làm Research trở
+thành nhánh chỉ có tài liệu. Không dùng pull vô điều kiện, reset hard, copy folder,
+rebase lịch sử contributor hoặc cherry-pick chọn riêng code mà bỏ dependencies.
+
+Khi giữ Research làm first parent của merge kết hợp, có thể chuẩn bị commit
+trong detached checkout tạm của chính assignment, với exact tree đã review và
+normal hooks. B chỉ nhận commit đó bằng fast-forward sau khi kiểm tree/parents
+và cả hai ancestry; T đã nhận vẫn là ancestor. Không rewrite B/T/R, không sửa
+evidence cũ hoặc nới checker để qua hook. Mọi thay đổi product vẫn thuộc B.
+
+Pin là **latest verified checkpoint tại thời điểm nhận**, không phải theo đuổi
+HEAD mỗi ngày. Mọi lần nhận delta phải ghi full SHA, diff, impact và checks cần
+chạy lại. Nếu nguồn đã là ancestor của B, ghi nhận thay vì tạo merge vô nghĩa.
+
+## 15.4. I0–I3 — ghép hai nguồn và kiểm nền trước provider
+
+| Bước | Việc phải làm trên B | Đầu ra / điều kiện qua bước |
+|---|---|---|
+| **I0 — Receive/pin** | Xác minh branch B/index sạch và user upload đã được phân loại; lấy full T handoff + approved base, Research hiện hành, kit, CI/artifact và cell manifests; kiểm provenance/ancestry và residual ownership | Receipt `T_RECEIVED`, `R_INITIAL`, common ancestor, nguồn ref và limitations. Handoff thiếu hoặc SHA chưa xác minh giữ `SOURCE_UNVERIFIED`; không gọi S11 là T_FINAL |
+| **I1 — Nhận T** | Fetch/đọc exact contributor checkpoint; review delta từ B; merge T vào B nếu cần. Resolve chỉ trong B, bảo toàn docs plan và lịch sử nguồn | Commit `M_T`, conflict ledger và scope review. Nếu T đã final thì `T_RECEIVED = T_FINAL`; không buộc thanhvuong đợi provider |
+| **I2 — Nhận Research** | Review exact R_INITIAL; merge R vào B. Kiểm app registration, contracts/generated artifacts, migrations, auth/session, flags, registry/navigation và CI/toolchain | Commit `M_R`, hai pin là ancestors, resolution rationale từng hunk. Research và T không đổi bởi session này |
+| **I3 — Kiểm nền kết hợp** | Chạy required hook/workspace checks, build/typecheck/contract checks và affected suites; reception smoke provider OFF/test adapter; migration fresh + target-upgrade trên disposable state được cấp | `B_BASE` sạch, baseline failures phân loại, không còn blocker của luồng provider. Evidence đúng SHA/image/config; chưa tuyên bố native provider PASS |
+
+**Thứ tự này là prerequisite của P1.** Có thể đọc/thiết kế provider trong lúc
+chuẩn bị, nhưng implementation và gọi thật chưa bắt đầu trước gate I3. Không
+biến I3 thành việc sửa toàn bộ debt Research; debt không ảnh hưởng phải có
+owner/limitation rõ. Critical failure của auth, isolation, migrations, gateway
+hoặc workflow cần dùng không được miễn để mở P1.
+
+### 15.4.1. Conflict resolution và compatibility checklist
+
+1. Trước mỗi merge: xác nhận đúng B, index/working tree sạch, không có merge
+   khác; ghi pre-merge SHA. Giữ user upload/WIP ngoài index, không stash/reset
+   đại trà. Chuẩn bị phương án abort an toàn trong chính B nếu chưa resolve.
+2. Chỉ nhận full SHA đã xác minh. Ghi `git diff`/log nguồn và review cả thay đổi
+   tự merge sạch; marker conflict không bao phủ behavioral compatibility.
+3. App registration: AI Native vẫn được đăng ký cùng compositions mới của
+   Research/Execution; giữ dependency injection, optional providers và quyền
+   auth/session đúng target. Flag OFF không làm mất surface có sẵn.
+4. Contracts: giữ source schemas của hai phía, regenerate bằng tooling chuẩn,
+   kiểm snapshots và API consumer; không chọn snapshot generated bằng ours/theirs.
+5. Migration inventory: so tên đầy đủ, prefix, dependencies, digest và ledger đã
+   áp ở từng cell. 14 prefix quan sát chỉ là danh sách khởi đầu. Không sửa body
+   migration immutable, tự renumber đã áp, ghi fake ledger hoặc xóa DB chung.
+   Chốt resolution theo repository rule và owner review; kiểm fresh + upgrade
+   từ disposable target snapshot. Code rollback không mặc định rollback DB.
+6. Dependency/runtime pins: giữ engine/package/schema được target chấp nhận;
+   không nâng release để qua test. Lockfile thay đổi phải do dependency có lý do.
+7. UI/registry: kiểm entry AI Native, return context/deep links, existing routes,
+   permissions và provider unavailable; không re-record visual baseline để nuốt
+   regression, không redesign shared theme hoặc hi-fi.
+8. Kết thúc: hết unmerged paths, review resolution diff, chạy checks bị ảnh hưởng,
+   commit trên B. Nếu Unified conflict khi nhận R, giữ live §§1–14 của R và mang
+   nguyên quyết định §15 có review sang; không ghi đè journal target bằng bản cũ.
+
+### 15.4.2. Cell và bằng chứng nền
+
+Ưu tiên compose project/ports/DB/queue/staging/artifact prefix riêng; nếu dùng
+cell nối tiếp phải có lease/handoff sau khi lượt người kia kết thúc. Reuse
+read-only dataset/images theo digest và evidence đúng artifact. Tổng quota host
+không tăng vì có thêm worktree. Không restart service hoặc migrate vào cell
+mutable của thanhvuong/Research, không mượn deployment runner hay production.
+
+Ghi automation, immutable build/data manifests và sanitized evidence riêng.
+Reuse PASS chỉ trong phạm vi code/config/data không bị ảnh hưởng; reception
+smoke và integration checks thuộc B. Evidence của T giữ nguyên metadata, không
+đổi nhãn thành B_BASE PASS. Thiếu môi trường ghi `NOT_RUN` cùng owner/action.
+
+## 15.5. Bảy phase provider sau B_BASE
+
+Định danh `ANPI-P1`…`ANPI-P7` là phase của Bobby integration, không đổi tên hoặc
+trạng thái `ANX-*`, Research `P01–P24`, Execution `ELP2-*` hay EX-BE đã có.
+Chúng đi theo P1–P7 native integration của A4 §7.3. Mỗi phase cần assignment
+trong scope, coherent commits, evidence và review trước khi chuyển phase.
+
+| Phase | Phạm vi chính | Dependency / gate bắt buộc |
+|---|---|---|
+| **ANPI-P1** | Contract, connection, text streaming, capability và usage tối thiểu | I3/B_BASE đạt; provider/mode, connection và budget được chốt |
+| **ANPI-P2** | Read tools và native continuation qua gateway | P1; tool catalog/actor/ref bindings đã kiểm |
+| **ANPI-P3** | Question/reply, timeout/cancel và resume cơ bản | P2; interaction semantics và durable sequence đúng |
+| **ANPI-P4** | Source proposal/diff, Apply/Reject và native check | P3; source/draft/check producers cần dùng đã được giao |
+| **ANPI-P5** | Plan/approval → QuantBT thật → evidence → review | P4; real admission/evidence path được cấp và kiểm |
+| **ANPI-P6** | Faults/security, restart/replica và vận hành | Critical negative tests chạy từ từng phase; P6 kiểm xuyên luồng |
+| **ANPI-P7** | Quality/cost + nhận delta cuối + qualification candidate C | P1–P6, T_FINAL và R_FINAL đã xác minh; owner review mới quyết promotion |
+
+### ANPI-P1 — Contract và lượt native đầu tiên
+
+- Đọc lại kit trên B_BASE; accept/amend/refuse version bridge đang proposed,
+  ghi compatibility. Chốt request/event/ack/status/resume, errors, capabilities,
+  usage và pull refusal mapping, không giả định `1.1.0-proposed` đã accepted.
+- Chọn **một provider, một phương thức kết nối được phép** và model profile;
+  record auth/billing owner, capability revision, quota/budget và limitations.
+  Plan không tự cấp phép API/subscription/OAuth hoặc bất kỳ account nào.
+- Triển khai 8 method của `AgentBridgePort` theo phạm vi hỗ trợ; unsupported
+  có typed refusal. Không quảng cáo capability chưa implement/kiểm.
+- Credentials nằm server-side qua custody được duyệt; handle opaque, resolve
+  đúng workspace/user. Không xem handle `default` là quyền dùng key toàn cục.
+- Adapter pull content qua port materializer đã có, giữ digest/data class và
+  egress/consent. Refusal chặn provider request; không tự dựng RAG hay raw DB pull.
+- Đăng ký additive `AI_NATIVE_PROVIDER_ADAPTERS`, qua `ValidatingBridge`;
+  nối resolver khi cần. Giữ gateway là domain orchestrator duy nhất,
+  `STEPWISE_CONTINUATION`; không thêm SDK loop tự thực thi nghiệp vụ.
+- Text stream, native errors/cancellation và usage có provenance; unknown là
+  null/UNKNOWN, không 0. Thêm smoke factory dùng cùng adapter core cho DI thực.
+
+**Evidence/exit:** required contracts + adapter tests đạt; lượt native ngắn
+hoàn tất; capabilities, usage L1–L4 phù hợp có receipt; missing/revoked connection,
+egress denied và safe errors đúng. Count bắt buộc từng row, không chỉ exit 0;
+`NOT_RUN`/`--allow-not-run` không thành acceptance. P1 chưa nghiệm thu workflow.
+
+### ANPI-P2 — Read tools và continuation
+
+- Serialize native tool names/arguments/call IDs theo catalog và contract;
+  streaming arguments chưa hoàn chỉnh không được dispatch.
+- Read lineage/run/evidence qua gateway, đúng workspace/actor/run/lane/revision;
+  không để bridge tự gọi QuantBT hoặc tự thực thi business tool.
+- Persist checkpoint/result trước `submitToolResults`, continuation nối đúng
+  turn/attempt. Retry dùng committed receipts, không chạy lại tool đã thực hiện.
+- Kiểm invalid args, wrong scope/ref, unavailable/partial evidence và lỗi giữa
+  lúc result commit với native submit. Giữ typed absence, không bịa evidence.
+
+**Evidence/exit:** native read-tool roundtrip + result continuation đạt; replay,
+duplicate và identity negatives đạt, có sanitized receipt của tool/result/model.
+
+### ANPI-P3 — Human interaction và vòng đời lượt
+
+- Map question/card/reply vào interaction/task đúng; persist trước khi hiển thị,
+  answer trước khi continue. Reply không cấp approval, expired/closed từ chối.
+- Native continuation sau reply, timeout và cancel; Stop chỉ dừng model turn,
+  không khẳng định canonical QuantBT run đã hủy.
+- Disconnect/reconnect/resume từ durable sequence, status reconciliation;
+  duplicate không nhân event/action, differing replay trả typed reconcile.
+- Membership/session/connection revoked chặn dependent work; không đợi P6 mới
+  kiểm các negative ảnh hưởng quyền và side effects của phase này.
+
+**Evidence/exit:** question→reply→native continuation, timeout, Stop, reconnect
+và wrong-owner/expired/revoked negatives đạt trên scenario thật phù hợp.
+
+### ANPI-P4 — Proposal, Apply/Reject và native check
+
+- Model đề xuất source/diff gắn revision/digest; AI Native domain giữ draft và
+  decision authority. Source, data và tool text không thành system instructions.
+- Apply/Reject do đúng actor/action, stale revision bị từ chối; bridge không ghi
+  draft hoặc tự Apply. Native check đọc đúng bytes và producer result thực.
+- Kiểm malformed output, injection, repeated Apply, reject rồi resume và check
+  fail/unknown; UI giữ unavailable/insufficient evidence đúng contract.
+- Producer gap ghi exact request, path/hunk, repro và owner. Không patch lén
+  protected source parser/kernel/check semantics để có một kết quả PASS.
+
+**Evidence/exit:** proposal→review→Apply/Reject→native check đúng revision;
+negative tests và browser flow đạt, không tự approve hoặc seed fake check.
+
+### ANPI-P5 — Experiment thật và review
+
+- Plan/DRAFT/READY, inputs/windows/budget và approval gắn exact plan identity;
+  actor phải chủ động duyệt compute. Profile/provider không suy ra quyền.
+- Qua native preflight/admission hiện hành để tạo canonical QuantBT run; theo
+  dõi queued/running/terminal, không coi HTTP 202/accepted là thành công cuối.
+- Evidence/review dùng run/lane/spec/dataset/engine revisions thật; kiểm manual
+  baseline và imported workflow thuộc profile được admit.
+- Timeout/outcome unknown phải reconcile bằng authority đã giao; không submit
+  compute mới chỉ vì thiếu response, không viết run/evidence trực tiếp vào DB.
+- Gap admission/lookup/permit/read chưa được producer giao là blocker có owner;
+  fixture refusal không đóng gate real workflow.
+
+**Evidence/exit:** human-approved plan→real run→evidence→review đạt, giữ canonical
+refs; retry/approval mismatch và evidence unavailable không làm phát sinh run giả
+hoặc compute trùng. Stop model khi run đã admit vẫn báo trạng thái run trung thực.
+
+### ANPI-P6 — Faults, security và ops xuyên luồng
+
+- Ma trận disconnect, duplicate/out-of-order, malformed stream, quota/rate limit,
+  partial output/usage, provider timeout và retry quanh side-effect boundary.
+- User/session/connection revocation, actor/workspace isolation, egress refusal,
+  prompt injection và secret redaction trên logs/traces/UI/artifacts.
+- Restart process, durable resume/status, invalidation across replicas theo
+  topology được cấp; ghi rõ phần mới chỉ kiểm single-instance.
+- Connection lifecycle/cancel/retry không có auto fallback lách policy; incomplete
+  usage giữ basis/limitation, không tự bù token/cost.
+- Rehearse feature OFF/connection disable, application compatibility và rollback
+  trong test scope; giữ sessions, canonical runs và immutable receipts.
+
+**Evidence/exit:** mỗi fault có expected action, actual side-effect state, retry
+policy và receipt; critical security/dedup/recovery checks đạt. Topology/replica
+bắt buộc mà chưa test thì ghi NOT_RUN và giữ gate mở, không hạ chuẩn ngầm.
+
+### ANPI-P7 — Quality/cost và candidate kết hợp cuối
+
+- Retrieval-grounded diagnosis/authoring/review, long context/compaction và budget
+  được kiểm bằng rubric/cases. Lỗi prompt/RAG/domain gửi thanhvuong; native
+  serialization/mapping do Bobby; engine semantics cần scope riêng.
+- Usage/cache/pricing mapping theo native fields và revisions; dedupe cumulative
+  snapshots, cost/latency có provider/model/config và pricing provenance.
+  Cache unsupported/unknown ghi đúng, không bắt cache hit hoặc invent counters.
+- Nhận exact T_FINAL nếu khác T_RECEIVED; review delta contract/wiring/migrations
+  và các residual đã đóng/transfer. Không sửa nhánh T hoặc reset B về T_FINAL.
+- Xác minh lại current Research thành R_FINAL; nếu có delta ngoài ancestry, nhận
+  **vào B**, resolve và chạy affected checks. Nếu đã included thì không merge thừa.
+- Freeze commit sạch C chứa T_FINAL + provider patches + R_FINAL; qualification
+  đúng tree/image/config/data, không dùng PASS của B_BASE hoặc T thay cho C.
+- Kiểm source/scope, non-provider regression, native workflow, QuantBT,
+  FE/visual/a11y/navigation/flag-off, ops/security, fresh+upgrade và rollback.
+  Reuse evidence không bị ảnh hưởng theo impact analysis; critical paths chạy thật.
+- Chuẩn bị PR B→Research và integration receipt; head/test-merge SHA phân biệt.
+  Nếu target tiếp tục đổi trước promotion, nhận delta vào B và kiểm lại ảnh hưởng.
+
+**Evidence/exit:** rubric/budget và required gates đạt; debt có owner/disposition
+được chấp nhận; C và receipts đầy đủ để Bobby quyết. Candidate đủ evidence chưa
+làm đổi Research, chưa enable production và chưa promote dev/main.
+
+## 15.6. Board, giao tiếp và bằng chứng bắt buộc
+
+| ID | Trạng thái khi ghi plan | Owner / next action |
+|---|---|---|
+| PLAN | `PLAN_RECORDED` | Giữ đủ 7 phase; nhận nguồn được Bobby giao sau lần lập plan |
+| I0 | `SOURCE_PINNED_WITH_HANDOFF_LIMITATIONS` | T `404d5f0c…`, R_INITIAL local `4b8622e50…`; provenance/ancestry đã kiểm, residual acceptance riêng |
+| I1 | `SOURCE_RECEIVED` | Fast-forward B tới full T_RECEIVED; 177 commit, không thay nhánh T |
+| I2 | `SOURCE_RESOLVED / NOT_COMMITTED / GATES_OPEN` | 22 conflict đã resolve; final focused retake 94/94, typecheck/build đạt; full normal gate chưa hoàn tất, source QA residual giữ nguyên, xem §15.9 |
+| I3 | `MIGRATION_QUALIFIED / NORMAL_MERGE_GATE_OPEN` | Forward 0205 và consumer retake 46/46 đạt; old SQL/ledger và quyền DB giữ nguyên, xem §15.10 và history-join packet; full normal hook/B_BASE chưa đóng |
+| ANPI-P1 | `ENTRY_PREPARED / NOT_STARTED` | Follow-through đã giao; chờ B_BASE, provider/model, mode/connection và budget; xem ANPI_P1_ENTRY_HANDOFF_2026-11-04.md |
+| ANPI-P2…P6 | `NOT_STARTED` | Theo dependencies và evidence từng phase |
+| ANPI-P7 | `NOT_STARTED` | Final deltas, native quality/cost và candidate qualification |
+| Research promotion | `NOT_AUTHORIZED_BY_THIS_PLAN` | Quyết định riêng của Bobby trên exact qualified candidate |
+
+Không đồng nhất bốn mốc A4: `B-RECEIVE` nhận nguồn, `T-CLOSE` chấp nhận phần
+non-provider, `B-QUALIFY` kiểm tổ hợp và `R-PROMOTE` tích hợp target. Nhận T_FINAL
+không tự đóng P7; merge sạch không tự đóng I3.
+
+**Kiểm tra lần ghi plan đầu tiên 2026-11-04:** `git diff --check` đạt; kiểm nội dung xác
+nhận giữ nguyên §§1–14, đủ 7 heading provider và local source links tồn tại.
+Manual normal pre-commit đã chạy: protected kernel và contracts snapshot 658
+tracked files đạt, sau đó FAIL ở `p01-baseline.mjs --live-routes` vì
+`upgrade/research_loop/evidence/P01/route-inventory.live.json` thiếu các route
+AI Native đã có trong source. Checker/inventory/controllers đều khớp HEAD trước
+lần sửa Markdown, nên đây là gate nền cần kiểm lại ở I0/I3 trên handoff mới.
+Trong docs-only slice không regenerate baseline, sửa checker hoặc bypass hook.
+Khi được giao integration, route ledger đã sinh lại từ source kết hợp, giữ nguyên
+checker; kết quả normal hook của candidate mới phải ghi riêng trong packet §15.8.
+
+Mỗi bước/phase cập nhật dòng board và link packet dưới
+`upgrade/ai_native_loop/integration/` trong **B**. Packet chỉ được tạo khi có
+assignment/thực thi tương ứng; chưa tạo receipt giả trong lần lập plan này.
+Tối thiểu gồm:
+
+- Receipt: assignment/authority, pre/post full SHA, T/R pins, image/config/data
+  manifests, contract/model/capability versions, changed files và real numstat.
+- Tests: exact commands, actual PASS/FAIL/NOT_RUN/skip và required denominator,
+  first failure + retake, sanitized native/event/tool refs; không raw secret.
+- Conflict/impact: path/hunk, hai ý nghĩa phải giữ, chosen resolution, checks,
+  migration ledger/baselines và evidence reuse/rerun reasoning.
+- Requests/debt: ID, owner, minimal repro, source SHA/version, expected/actual,
+  scope/hunk cần sửa, dependency/gate bị chặn và acceptance evidence.
+- Rollback/handoff: feature/connection controls, code/data compatibility,
+  boundaries, next-ready phase và chính xác điều kiện chuyển phase.
+
+Request gửi thanhvuong hoặc backend owner phải nằm trong packet và board này;
+không nhắn ra ngoài bằng email/chat tool khi chưa được giao. Nếu cần owner sửa
+producer, chỉ rõ item/hunk; trong assignment này không trực tiếp sửa nhánh nguồn.
+Không tự chuyển residual của T thành việc Bobby hoặc kết luận lỗi cũ vẫn tồn tại
+mà chưa kiểm current handoff. Producer delivery phải có consumer verification.
+
+Sau mỗi slice báo đủ 7 mục theo CLAUDE §7.4: đang ở phase/bước nào; từng file;
+real +/−; align owner/contract/request; evidence thực; next action; exit gate.
+Stage từng path, kiểm staged list trước commit, chạy normal hook theo root rules;
+không lấy WIP của session khác. Push chỉ branch B theo remote policy khi được
+giao; không tự push source refs, mirror hoặc rewrite lịch sử.
+
+## 15.7. Promotion và tiêu chí đóng assignment
+
+Chỉ đề nghị owner promotion sau khi có C sạch đã kiểm với T_FINAL/R_FINAL,
+native provider thật, full user journey và required compatibility/security gates.
+Trước merge xác minh target không làm stale qualification; sau owner-authorized
+landing mới có post-merge smoke/receipt. Kế hoạch này không chứa lệnh tự động
+merge hoặc push Research. Mọi sửa/rebuild khi cần vẫn chuẩn bị trên B.
+
+Integration receipt cuối ghi: source remotes/refs, T_RECEIVED/T_FINAL,
+R_INITIAL/R_FINAL, merge commits, B_BASE/C, provider/config/capability refs,
+CI/receipts, migration resolution, reuse impact analysis, accepted debt và owner
+decision. Connection chỉ opaque ref; secrets không vào Git/PR/artifacts.
+Metadata promotion ghi receipt riêng, tránh một manifest tự chứa SHA của chính nó.
+
+**Next action hiện tại:** hoàn tất final source checks và normal merge hook
+của I2; NAV-I2-05 đã có retake 33/33 mà không đổi expected digest. I3 đã tái
+hiện MIG-I3-01 trên disposable target: cần producer chốt upgrade path an toàn,
+không đổi SQL immutable/ledger để đi vòng lỗi. Xem packet và request ở §15.9.
+Chỉ khi I3 đạt mới mở implementation provider. Không bắt đầu P1 từ S11 cached
+snapshot. Plan không tự nhận quyền dùng credentials, tiêu tiền gọi model,
+can thiệp cell người khác hoặc tích hợp vào nhánh chung.
+
+Changelog 2026-11-04: thêm §15 và top-level pointer theo Bobby; chuyển kiểm nền
+Research lên trước 7 phase provider, giữ quyền ghi duy nhất trên integration.
+
+## 15.8. I0–I2 journal — exact source intake, 2026-11-04
+
+Đây là journal của lần nhận đầu; kết quả retake hiện hành ở §15.9, không xoá
+failed attempts hoặc đổi nhãn chúng thành PASS.
+
+[Source-intake và conflict-resolution packet](./ai_native_loop/integration/I0_I2_SOURCE_INTAKE_2026-11-04.md)
+là chi tiết cùng board này. T_RECEIVED đã fetch/xác minh từ Primus:
+`404d5f0c76e520650be3e11c61f3342eac63b71a`; R_INITIAL lấy từ committed local
+Research `4b8622e50dc84e26886ecfdeb050968a1c245d3e`, chứa origin Research
+`d3d99f26e531c0003415797b932cf2377215a478` và mới hơn 2.185 commit.
+Research có WIP của session khác; không đọc WIP làm nguồn merge, không sửa
+working tree/index/ref đó. Chỉ B nhận T bằng fast-forward và R bằng merge có review.
+
+22 conflict được xử lý từng hunk, giữ AI Native entry/OFF/error-boundary và
+Research V2 navigation/self-access/Compare. Registry kết hợp revision 10, mọi
+incoming screen row/delivery flag giữ nguyên. Canonical fixtures, N29 evidence
+39 inputs, contracts snapshot và live route ledger 437 routes được sinh lại;
+không đổi checker, bật runtime flag hoặc re-record visual baseline.
+
+Python impacted regression đạt 101 tests. Full frontend typecheck lần đầu hết
+heap Node trước khi có diagnostic; retake giới hạn container 4 GiB/heap 3 GiB
+đã PASS. Focused frontend regression có năm assertion FAIL: ba shell digest,
+navigation active-prefix và mục Research đã bị handoff mới ẩn. Không rewrite
+digest/visual baseline để nuốt khác biệt; NAV-I2-05 yêu cầu review có evidence.
+
+Whitespace precondition của normal hook FAIL: 570 finding trên 42 file, gồm
+34 bản ghi audit TXT và tám source/test TS/TSX, tất cả byte-identical với
+R_INITIAL. HOOK-I2-04 giữ nguyên captured evidence và checker; không mở rộng
+attributes/config hoặc bypass hook. Merge đang dừng có kiểm soát tại B:
+HEAD=T_RECEIVED, MERGE_HEAD=R_INITIAL; chưa có merge commit. Packet lưu actual
+normal-hook result và denominator regression cuối; không gọi I2 đã đóng.
+Actual normal `git commit` với identity BobbyAxerol đã bị repository hook từ
+chối, exit 1 tại whitespace guard; full workspace verifier chưa được chạy.
+Focused frontend: 603/608 assertions PASS qua 12 file, năm FAIL như trên.
+
+**I3/P1 chưa mở:** 14 migration-prefix overlaps còn nguyên, không sửa SQL
+immutable hoặc DB ledger; cần kiểm ordering/applied ledger cùng fresh/upgrade
+trên disposable state phù hợp. Trùng numeric prefix chưa tự chứng minh runtime
+failure: runner dùng `pgmigrations` và migration library. Đã xác nhận mọi
+migration từ hai nguồn (171 path T, 152 path R) và protected kernel giữ nguyên byte.
+Handoff T vẫn có 15 scope-guard rows và các owner/visual/topology residual
+cần review riêng. Không gọi source reception là T-CLOSE, combined-runtime PASS
+hoặc native-provider qualification. Cả hai nhánh nguồn và production chỉ đọc.
+
+## 15.9. I0–I3 — approved combined-baseline follow-through, 2026-11-04
+
+Bobby giao thực hiện cả I0–I3 trong cùng lượt; chưa giao P1–P7 hoặc promotion.
+[Combined-baseline packet](./ai_native_loop/integration/I0_I3_COMBINED_BASELINE_2026-11-04.md)
+giữ kết quả thực, source pins, compatibility fixes và giới hạn evidence.
+
+- I0/I1: giữ T `404d5f0c76e520650be3e11c61f3342eac63b71a`,
+  R_INITIAL `4b8622e50dc84e26886ecfdeb050968a1c245d3e`; Research tiến thêm
+  hai commit approval-custody trong lúc test nhưng không tự nhận delta mới.
+- I2: hai navigation suites đạt 33/33, sáu digest cũ giữ nguyên và dùng exact
+  historical R registry làm test input; thêm coverage registry kết hợp. Full
+  frontend typecheck và production build đạt. Harness Control API giữ đúng
+  layout repo để đọc bridge fixtures/compose, không đổi product semantics
+  hoặc nới assertion. N29/EDS-12/snapshot và 36 scope-checker tests đạt.
+- Full frontend: 89.352 PASS, 7 FAIL, 29 skipped và một suite lỗi vùng ghi build.
+  Đã sửa reconciliation ledger thêm bốn A3 route (380 tổng) và V2 nav theo AP-01;
+  retake sáu file đạt 94/94, gồm bundle với build staging riêng. Hai failure
+  golden Account tái hiện y hệt trên R, hai control thiếu disabled reason tái
+  hiện trên T; hai warning async Formula không tái hiện trong retake. Giữ
+  nguyên goldens/guards và producer UI, không gọi full suite đã xanh. Xem
+  [source QA requests](./ai_native_loop/integration/I2_SOURCE_QA_REQUESTS_2026-11-04.md).
+- Helper merge Research-first đã giữ đúng reviewed tree và qua whitespace guard.
+  Real normal-hook commit attempt được dừng trước commit khi full frontend trả
+  findings mới; contracts/generated types đã qua, full backend chưa hoàn tất.
+  Chưa có merge commit: B vẫn HEAD=T_RECEIVED, MERGE_HEAD=R_INITIAL. Recovery
+  tree/index/patch giữ nguyên; không nới hook để commit một baseline chưa đạt.
+- I3: production migration runner áp đủ 185 migration trên DB mới. Khi nâng
+  từ exact 152 migration Research, runner từ chối migration AI 0145 đứng trước
+  Execution 0145 đã áp. Ledger cũ và workspace thử nghiệm nguyên vẹn; SQL từ
+  cả hai nguồn giữ nguyên byte. Đây là blocker migration thật, không được
+  miễn bằng fresh-install/restore PASS.
+- [MIG-I3-01 producer request](./ai_native_loop/integration/MIG_I3_01_TARGET_UPGRADE_REQUEST_2026-11-04.md)
+  ghi exact repro và acceptance: fresh, hai lịch sử nâng cấp, idempotence,
+  preservation, failure/locking và rollback limitation. Backend/platform owner
+  xử lý theo assignment riêng; session integration không tự thiết kế lại
+  migration authority hoặc sửa nhánh nguồn.
+
+Merge source chỉ commit khi normal hooks đạt; các check chưa kết thúc không
+được ghi PASS. I3/B_BASE và provider entry vẫn mở cho tới khi MIG-I3-01 đóng và
+required baseline evidence đạt. Không dùng tên “received/merged” để thay cho
+“qualified/deployed”. Raw source receipts, source branches và shared cells giữ
+nguyên ownership.
+
+
+## 15.10. I3 migration compatibility follow-through — 2026-11-04
+
+Bobby yêu cầu “Tiếp theo nên là gì để vào P1 nhỉ? bạn k làm luôn đi”. Nhận
+assignment xử lý prerequisite trên B, không tiếp tục chờ một request do chính
+session tạo ra. Chuyển MIG-I3-01 sang integration owner cho bản vá có giới hạn:
+giữ 185 SQL nguồn và mọi ledger row cũ, không sửa nhánh T/R hoặc shared DB.
+
+Thiết kế đang kiểm: migration forward 0205 thực thi đúng Up SQL còn thiếu của
+một trong hai full history đã pin, rồi ghi receipt riêng cùng transaction và
+ledger row thật của 0205. Runner chọn catalog từ exact history/receipt dưới
+cùng advisory lock của library; order check vẫn bật. Không ghi giả các tên
+migration cũ, không sửa id/run_on, không rename SQL. Unknown/partial branch
+history hoặc hash lệch bị từ chối. Fresh/combined prefix vẫn đi normal chain.
+Receipt phải chỉ rõ nguồn, digest và danh sách SQL thực sự chạy trong 0205;
+Down tự động không được hỗ trợ. Future forward migration vẫn đi normal runner.
+
+Trước khi nhận: fresh, R→combined, T→combined, rerun, preservation, rollback
+khi DDL lỗi, unknown/partial receipt và concurrency phải có actual evidence.
+Phạm vi follow-through gồm sửa lỗi integration/QA có repro và kiểm lại normal
+hook; không tự đổi golden baseline, domain semantics, provider contract hoặc
+T-CLOSE policy. P1 chỉ vào sau I3 đạt và provider/mode/connection/budget rõ;
+chưa gọi model hoặc dùng credential nếu thiếu các input đó.
+
+**Actual retake:** [I3 history-join packet](./ai_native_loop/integration/I3_HISTORY_JOIN_V1_2026-11-04.md):
+17/17 + build/restore PASS; final-source bốn migration suite **19/19 PASS**, schema
+fresh/R/T bằng nhau (columns, constraints, indexes, functions, triggers, grants).
+Production-function probe fresh 186 và R 152→153 PASS, old rows nguyên vẹn;
+SQL gốc 185/185 giữ SHA. T-UX-I2-01 sửa trên B, guard + helper **10/10 PASS**.
+Normal full hook/merge chưa được ghi PASS. Source Account golden có candidate
+22 case được đối chiếu từng field, 871 case không đổi, đang chờ exact owner
+baseline decision; không sửa golden/guard. [P1 entry handoff](./ai_native_loop/integration/ANPI_P1_ENTRY_HANDOFF_2026-11-04.md)
+chuẩn bị contract/registration/evidence; không tự chọn provider, connection
+hoặc ngân sách. T-CLOSE và source-policy residual vẫn theo ownership cũ.
+
+**Consumer retake:** relative migration directory support is preserved. Native
+ROOT accepts a missing 0152 row only with exact committed join provenance,
+after all existing registered-schema/guard checks; restricted roles receive
+no new SELECT grant. Five suites pass **46/46** on PostgreSQL. The persistence
+ledger records migration-only writes and the additional read-only consumer.
+The earlier normal source-merge attempt was stopped after missing test-cell
+inputs and remains exit 1. Its log is retained; the harness stages five exact
+non-secret inputs for the pending retake. Neither this failure nor the Account
+baseline proposal is recast as a provider test. P1 remains unstarted until
+B_BASE and explicit provider/connection/budget inputs exist.
+
+## 15.11. Owner decisions and provider entry inputs — 2026-11-04
+
+Bobby approved **the exact 22-case Account candidate**. It is applied on B
+only, candidate SHA256 `fcf3df268f42dfbe998ebd685565784d3f9c1393dc35f9f2e7541af30fdc6709`;
+871 cases, gap semantics and visual snapshots are unchanged. The original
+failure and field review remain retained. Unchanged equivalence, real fixture
+HTTP/schema and bundled-server checks pass **200/200 across three files**, no
+skips (`i3-approved-golden-parity.*`); this is not a broad golden refresh.
+
+Historical migration hygiene now validates the entire immutable catalog before
+checking order within its original Research lineage. Unknown collisions,
+changed SQL and missing definitions remain refusals. The first new helper
+test exposed its own incorrect assumption about the existing 0012 N09 triple;
+the corrected scope preserves that reviewed legacy history. See the
+[I3 packet](./ai_native_loop/integration/I3_HISTORY_JOIN_V1_2026-11-04.md)
+for failed receipts and the required corrected retake.
+
+Bobby selected **OpenAI, Anthropic and DeepSeek**, with official API-key and
+account-bound subscription connection goals; keys will be filled privately.
+The [connection research](./ai_native_loop/integration/ANPI_PROVIDER_CONNECTION_RESEARCH_2026-11-04.md)
+records official sources and provider-specific limits. The empty template is
+`deploy/ai-native/provider-connections.env.example`; the private input copy is
+ignored and mode 0600. Neither is installed in a runtime. No subscription
+proxy is assumed to be supported from a provider/account name alone.
+
+After clean B_BASE, qualify one exact connection/model at a time. The three
+API-key transports and each supported account route need distinct capability,
+auth/usage/error mappings and evidence. No native turn runs before credentials,
+model, budget and exact egress/custody are supplied. P1 is not closed by input
+preparation; Research/T, dev/main and production remain unchanged.
+
+I3's full gate exposed two further disposable-cell prerequisites: the real
+Python preview runtime/package and a repository-relative public contract-pack
+mount. No production image, worker, contract or assertion changes. Offline
+retakes pass W3b 8/8 and pack consumers 16/16. The first expanded worker run
+passes 217 tests but exits 2 before restore after this session edited the
+running shell script; retain the failure and rerun from a frozen source export.
+The [I3 packet](./ai_native_loop/integration/I3_HISTORY_JOIN_V1_2026-11-04.md)
+owns the corrected retake and normal-hook result. B_BASE remains unqualified
+until those actual gates pass; input preparation is not P1 completion.
+
+R-QA-I3-03 is a bounded B-only contract reconciliation: T's shared filter
+already emits `SERVICE_UNAVAILABLE` for a generic503, so R's closed Access/
+Pending Recall vocabularies, generated declarations and strict consumer now
+publish that same code. Runtime behavior and permissions are unchanged;
+unknown-code refusal and safe client copy remain. Scoped retakes pass
+producer/readiness16/16, contract110/110 and frontend reader814/814; the normal
+snapshot checks892 files. This transfer does not claim full-suite/T-CLOSE
+qualification and does not write either protected source branch.
+
+The corrected **frozen-source retake passes233/233 across18 files**, no skips,
+application build and both actual PostgreSQL preservation/restore comparisons;
+exit0 in428.27 seconds, invoked script digest unchanged. The earlier217-test
+run still records its shell-edit exit2 and no restore credit. These receipts
+do not replace the final normal merge hook. Research was observed at
+`aca3632500ea0a04bd04c309b178db982396b20f` without receiving that delta;
+R_INITIAL/T_RECEIVED remain the explicit baseline pins.

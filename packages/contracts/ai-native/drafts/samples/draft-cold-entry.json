@@ -1,0 +1,38 @@
+{
+  "schema_version": "ai_native.draft_cold_entry.v1",
+  "workspace_id": "ws_s11b1_a",
+  "available_actions": [
+    {
+      "action_id": "navigation.resolve",
+      "target_ref": null,
+      "context_revision": 0,
+      "enabled": true,
+      "reason_code": "AI_NATIVE_REASON_NONE",
+      "required_inputs": [],
+      "approval_requirement": "NONE",
+      "effect_class": "READ_AUTHORIZED",
+      "cost_summary": null,
+      "navigation_target": {
+        "target_key": "alpha_import",
+        "ref": null
+      }
+    },
+    {
+      "action_id": "drafts.create",
+      "target_ref": null,
+      "context_revision": 0,
+      "enabled": true,
+      "reason_code": "AI_NATIVE_REASON_NONE",
+      "required_inputs": [
+        "origin",
+        "idempotency_key"
+      ],
+      "approval_requirement": "NONE",
+      "effect_class": "APPLY_WORKSPACE",
+      "cost_summary": null,
+      "navigation_target": null
+    }
+  ],
+  "as_of_utc_ms": 1790600000009,
+  "etag": "\"an-cold-8ec8ee9e96151bde12d504cfaa3a887f\""
+}

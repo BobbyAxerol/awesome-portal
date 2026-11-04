@@ -1,0 +1,50 @@
+{
+  "schema_version": "ai_native.provider-sample.v1",
+  "runtime": "FIXTURE",
+  "sample": "actor-usage",
+  "label": "S8-6: the actor's own sessions in one workspace within the window; cost UNKNOWN without a snapshot.",
+  "responses": {
+    "aiNativeActorUsageGetV1": {
+      "schema_version": "ai_native.actor_usage.v1",
+      "workspace_id": "ws_prov",
+      "from_utc_ms": 1789321600080,
+      "to_utc_ms": 1792000000080,
+      "sessions": 1,
+      "availability": "REPORTED",
+      "counters": {
+        "ordinary_input_tokens": 400,
+        "cache_read_input_tokens": 8200,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 198,
+        "input_total_tokens": 8600
+      },
+      "metrics": {
+        "token_cache_read_rate": {
+          "state": "MEASURED",
+          "numerator": 8200,
+          "denominator": 8600
+        },
+        "request_cache_hit_rate": {
+          "state": "MEASURED",
+          "numerator": 1,
+          "denominator": 1
+        },
+        "usage_observability": {
+          "state": "MEASURED",
+          "numerator": 1,
+          "denominator": 1
+        }
+      },
+      "cost": {
+        "state": "UNKNOWN",
+        "amount": null,
+        "currency": null,
+        "pricing_ref": null,
+        "pricing_version": null,
+        "reason": "PRICING_NOT_CONFIGURED"
+      },
+      "complete": true,
+      "as_of_utc_ms": 1792000000080
+    }
+  }
+}

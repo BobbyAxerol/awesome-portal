@@ -15,7 +15,7 @@ import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { NewRun } from "./NewRun";
-import { type RegistryEntry, alphaImportApi, toRefusal } from "./alphaImportClient";
+import { REGISTRY_MAX_PAGES, type RegistryEntry, alphaImportApi, toRefusal } from "./alphaImportClient";
 import type { AtlasDocument } from "./atlas";
 import { type AtlasResponse, foundationApi, toFoundationRefusal } from "./foundationClient";
 import { STEPS, type StepId, type DraftConstraints, type ParameterEntry, type RunDraft, RECEIPT_ALPHA, applyCoveragePrefillFor, coveragePrefillAllowed, applyOverrides, draftFromRequestedSpec, draftIsEmpty, firstIncompleteStep, parameterEntriesFrom, planCoverage, serializeRequestedSpec, usesSpecV2 } from "./runDraft";
@@ -34,6 +34,10 @@ import { isWhatIf } from "./WhatIfCard";
 import type { ForkSource } from "./NewRun";
 import { researchState, type ResearchState } from "./state";
 import { withWorkspace } from "./runLinks";
+import { AiNativeReturnLink } from "../features/ai-native/shell/ReturnLink";
+import { returnContextOf } from "../features/ai-native/state/returnContext";
+import { linkProtocolOf, linkedRecipe, protocolPatch, walkForwardSpanOf, type PrefillStage, type SpanResult } from "./newRunPrefill"; // A3 W2D
+import { applyRecipe, recipesFromSetup } from "./runRecipes"; // A3 W2D
 
 /** An empty declaration. Every field is the reader's to fill. */
 export function emptyDraft(): RunDraft {
@@ -187,6 +191,8 @@ export function NewRunRoute() {
 
 function NewRunRouteBody({ onStartOver, workspaceId, draftScope }: { onStartOver: () => void; workspaceId?: string; draftScope: RunDraftScope | null }) {
   const location = useLocation();
+  /* A3 §7.6: opened from an AI Native focus (`Send to full verification`), the way back rides in history state. */
+  const returnContext = useMemo(() => returnContextOf(location.state), [location.state]);
   const [atlas, setAtlas] = useState<AtlasResponse | null>(null);
   const [atlasState, setAtlasState] = useState<ResearchState>(() =>
     researchState({ kind: "in-flight", hasAcceptedResponse: false }),
@@ -222,15 +228,19 @@ function NewRunRouteBody({ onStartOver, workspaceId, draftScope }: { onStartOver
   const [registryState, setRegistryState] = useState<ResearchState>(() =>
     researchState({ kind: "in-flight", hasAcceptedResponse: false }),
   );
+  /* A3 C3: whether the registry read reached its last page; null until it answered. */
+  const [registryComplete, setRegistryComplete] = useState<boolean | null>(null);
 
   useEffect(() => {
     let live = true;
+    /* A3 C3 (DX-374): every page, not the first 200 rows; a bound reached is partial and says what was not read. */
     alphaImportApi
-      .registry(workspaceId)
+      .registryAll(workspaceId)
       .then((response) => {
         if (!live) return;
         setRegistry(response.entries);
-        setRegistryState(researchState({ kind: "ok", rowCount: response.entries.length }));
+        setRegistryState(researchState({ kind: "ok", rowCount: response.entries.length, declaredUnavailable: response.complete ? [] : [`registry pages past the first ${REGISTRY_MAX_PAGES}`] }));
+        setRegistryComplete(response.complete);
       })
       .catch((error: unknown) => {
         if (!live) return;
@@ -567,8 +577,11 @@ function NewRunRouteBody({ onStartOver, workspaceId, draftScope }: { onStartOver
     if (!createdId) return;
     /* The declaration became a run: it is no longer a draft to continue. */
     clearRunDraft(draftScope);
-    navigate(withWorkspace(`/research/quantbt/runs/${encodeURIComponent(createdId)}/progress`, workspaceId));
-  }, [createdId, navigate, workspaceId, draftScope]);
+    /* A3 §7.6: opened from an AI Native focus, the run's Progress keeps the way back (and hands this run back there). */
+    const progress = withWorkspace(`/research/quantbt/runs/${encodeURIComponent(createdId)}/progress`, workspaceId);
+    if (returnContext) navigate(progress, { state: { return_context: returnContext } });
+    else navigate(progress);
+  }, [createdId, navigate, workspaceId, draftScope, returnContext]);
 
   /* `?route=` from the Atlas "declare →" link preselects an offered route. */
   const routeFromQuery = new URLSearchParams(location.search).get("route");
@@ -581,23 +594,54 @@ function NewRunRouteBody({ onStartOver, workspaceId, draftScope }: { onStartOver
     }
   }, [routeFromQuery, document, limits, run]);
 
-  /* QA S12 UX-2 (additive): the Atlas "declare →" link carries `?mode=&schedule=`. Both are checked
-     against the same atlas the step offers; an unknown mode is ignored and an unlisted schedule falls
-     back to the mode's default, exactly as choosing the mode by hand does (NewRun.tsx optimization select). */
-  const modeFromQuery = new URLSearchParams(location.search).get("mode");
-  const scheduleFromQuery = new URLSearchParams(location.search).get("schedule");
-  const modeDeclaredFor = useRef<string | null>(null);
+  /* QA S12 UX-2 (additive): the Atlas "declare →" link carries `?mode=&schedule=`; A3 W2D: 05 `Send to full verification` adds
+     `?protocol=&profile=` over a `?from=` copy. One ordered walk (`newRunPrefill.ts`: copy → protocol → recipe → span), one stage
+     per render, each starting once the one before it landed, so the copy can no longer overwrite the protocol the link names. */
+  const linkProtocol = useMemo(() => linkProtocolOf(location.search), [location.search]);
+  const cloneSettled = fromRun === null || (clone !== null && clone.runId === fromRun && (clone.spec === null ? clone.state.state !== "loading" : clonedFor.current === clone.runId));
+  const recipes = useMemo(
+    () => recipesFromSetup(setup.options, {
+      atlasModes: document?.modes,
+      frequencyDefault: document?.current_release.walk_forward_options?.frequency_default,
+      windowModeDefault: document?.current_release.walk_forward_options?.window_mode_default,
+    }),
+    [setup.options, document],
+  );
+  const prefillStage = useRef<PrefillStage>("copy");
+  const [linkedSpan, setLinkedSpan] = useState<SpanResult | null>(null);
+  const [linkedPair, setLinkedPair] = useState<{ named: string; applied: boolean } | null>(null);
   useEffect(() => {
-    if (!modeFromQuery || !document) return;
-    const key = `${modeFromQuery}|${scheduleFromQuery ?? ""}`;
-    if (modeDeclaredFor.current === key) return;
-    modeDeclaredFor.current = key;
-    const entry = document.modes.find((candidate) => candidate.mode_id === modeFromQuery);
-    if (!entry) return;
-    const schedule =
-      scheduleFromQuery && entry.valid_schedules.includes(scheduleFromQuery as never) ? scheduleFromQuery : entry.default_schedule;
-    run.patch({ optimizationMode: entry.mode_id, optimizationSchedule: schedule });
-  }, [modeFromQuery, scheduleFromQuery, document, run]);
+    const stage = prefillStage.current;
+    if (stage === "done") return;
+    if (linkProtocol === null) {
+      prefillStage.current = "done";
+      return;
+    }
+    if (stage === "copy") {
+      if (!document || !cloneSettled) return;
+      const change = protocolPatch(linkProtocol, document);
+      prefillStage.current = "protocol";
+      setLinkedPair({ named: [linkProtocol.protocol, linkProtocol.mode, linkProtocol.schedule].filter(Boolean).join(" × "), applied: change.optimizationMode !== undefined || change.protocol !== undefined });
+      if (Object.keys(change).length > 0) run.patch(change);
+      return;
+    }
+    if (stage === "protocol") {
+      /* The setup answers for the copied binding; with no full context, or an answer that is absent or failed, there is no recipe to fill. */
+      if (setupContextFrom(run.draft, workspaceId) !== null && (setup.status === "idle" || setup.status === "pending")) return;
+      prefillStage.current = "recipe";
+      const recipe = setup.status === "served" ? linkedRecipe(recipes, linkProtocol, run.draft) : null;
+      if (recipe) run.patch(applyRecipe(recipe, run.draft));
+      return;
+    }
+    if (stage === "recipe") {
+      prefillStage.current = "done";
+      if (fromRun === null) return;
+      const recipe = setup.status === "served" ? linkedRecipe(recipes, linkProtocol, run.draft) : null;
+      const span = walkForwardSpanOf(run.draft, recipe?.profile?.maxSpanDays ?? null);
+      setLinkedSpan(span);
+      if (span.kind === "derived") run.patch({ walkForward: span.walkForward });
+    }
+  }, [linkProtocol, document, cloneSettled, run, setup.status, recipes, fromRun, workspaceId]);
 
   /* HiFi 02-18, extended: the wizard step is written to the address and every step is one history entry, so the
      browser Back and Forward buttons walk the steps (and only the first step's Back leaves the wizard). `context` is
@@ -612,7 +656,8 @@ function NewRunRouteBody({ onStartOver, workspaceId, draftScope }: { onStartOver
     if (step === "context") query.delete("step");
     else query.set("step", step);
     const text = query.toString();
-    navigate({ pathname: here.pathname, search: text ? `?${text}` : "", hash: here.hash }, { replace });
+    /* A3 §7.6: a step is a history entry of the same screen; it keeps the entry's state (the AI Native return context). */
+    navigate({ pathname: here.pathname, search: text ? `?${text}` : "", hash: here.hash }, { replace, state: here.state });
   }, [navigate]);
 
   /* Keeps this component's copy of the draft in step with the controller's. */
@@ -648,7 +693,54 @@ function NewRunRouteBody({ onStartOver, workspaceId, draftScope }: { onStartOver
     [preflightEstimate, declared.estimate, metadataEstimate],
   );
 
+  /* A3 C3: a `?alpha=&av=` link to a version the registry does not serve this workspace (never registered here, retired, or
+     access lost) binds nothing; it is said, with the bound the read stopped at when it did not reach the last page. */
+  const linkQuery = new URLSearchParams(location.search);
+  const linkedAlpha = linkQuery.get("alpha");
+  const linkedVersion = linkQuery.get("av");
+  const linkedMissing = linkedAlpha !== null && linkedVersion !== null && registryComplete !== null
+    && !registry.some((entry) => entry.alpha_id === linkedAlpha && entry.alpha_version_id === linkedVersion);
+  /* A3 C3: the draft's own version (a copied run, a restored draft) that the registry no longer serves here is said too. */
+  const draftVersionMissing = !linkedMissing && run.draft.bound && run.draft.alphaVersionId !== "" && registryComplete !== null
+    && !registry.some((entry) => entry.alpha_version_id === run.draft.alphaVersionId);
+
   return (
+    <>
+    <AiNativeReturnLink />
+    {registryComplete === false ? (
+      <div className="no-print mono mx-auto w-full max-w-[1440px] px-7 pt-3 text-[10.5px]" role="status" data-registry-partial style={{ color: "var(--ink-soft)" }}>
+        Alpha list partial · the server did not return registry pages past the first {REGISTRY_MAX_PAGES} · versions past them are not offered here
+      </div>
+    ) : null}
+    {linkedMissing ? (
+      <div className="no-print mono mx-auto w-full max-w-[1440px] px-7 pt-3 text-[10.5px]" role="status" data-linked-version-missing style={{ color: "var(--ink-soft)" }}>
+        linked version {linkedVersion} of {linkedAlpha} · not in the registry this workspace serves · nothing was bound
+        {registryComplete ? "" : ` · the registry read stopped after ${REGISTRY_MAX_PAGES} pages`}
+      </div>
+    ) : null}
+    {linkedPair !== null && linkedPair.applied && unopened !== null && linkProtocol !== null
+      && (linkProtocol.mode === null || run.draft.optimizationMode === linkProtocol.mode) && (linkProtocol.protocol === null || run.draft.protocol === linkProtocol.protocol) ? (
+      /* A3 W2D: the protocol the link named is placed, and refused here with the server's own reason; Run stays off. */
+      <div className="no-print mono mx-auto w-full max-w-[1440px] px-7 pt-3 text-[10.5px]" role="status" data-linked-protocol-refused style={{ color: "var(--role-holdout)" }}>
+        linked protocol {linkedPair.named} · not admitted for this binding · {unopened}
+      </div>
+    ) : null}
+    {linkedSpan?.kind === "derived" ? (
+      <div className="no-print mono mx-auto w-full max-w-[1440px] px-7 pt-3 text-[10.5px]" role="status" data-walk-forward-derived style={{ color: "var(--ink-soft)" }}>
+        {linkedSpan.note} · change it on Walk-forward
+      </div>
+    ) : null}
+    {linkedSpan?.kind === "needed" && run.draft.protocol === "advanced" && (run.draft.walkForward.start === "" || run.draft.walkForward.endExclusive === "" || run.draft.walkForward.splitMode === "") ? (
+      <div className="no-print mono mx-auto w-full max-w-[1440px] px-7 pt-3 text-[10.5px]" role="status" data-walk-forward-span-needed style={{ color: "var(--ink-soft)" }}>
+        walk-forward span not derived · {linkedSpan.reason} · enter Analysis start, Analysis end exclusive and First OOS instant on Walk-forward
+      </div>
+    ) : null}
+    {draftVersionMissing ? (
+      <div className="no-print mono mx-auto w-full max-w-[1440px] px-7 pt-3 text-[10.5px]" role="status" data-selected-version-missing style={{ color: "var(--ink-soft)" }}>
+        selected version {run.draft.alphaVersionId} · not in the registry this workspace serves · it cannot be bound here · pick a listed version
+        {registryComplete ? "" : ` · the registry read stopped after ${REGISTRY_MAX_PAGES} pages`}
+      </div>
+    ) : null}
     <NewRun
       workspaceId={workspaceId}
       initialStep={shownStep}
@@ -689,5 +781,6 @@ function NewRunRouteBody({ onStartOver, workspaceId, draftScope }: { onStartOver
       onSubmit={run.submit}
       onRecheck={run.recheck}
     />
+    </>
   );
 }

@@ -576,6 +576,7 @@ def _p13_evidence_source(
     source_windows: dict[str, Any] | None = None,
     engine_version: str | None = None,
     native_execution: dict[str, Any] | None = None,
+    execution_refusals: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Build the bounded evidence passport from the actual QuantBT result.
 
@@ -695,6 +696,9 @@ def _p13_evidence_source(
     }
     if native_execution is not None:
         receipt['source']['native_execution']=native_execution
+    if execution_refusals is not None:
+        # Placed before the display fit, so the bounded receipt measures it.
+        receipt["execution_refusals"] = execution_refusals
     from portal_api.services.research_retained_analytics import retained_analytics
     receipt["summary_analytics"] = retained_analytics(
         result=result, mode="FIXED", is_start_utc_ms=is_start_utc_ms,
@@ -1066,6 +1070,45 @@ def _load_imported_entrypoint(source_text: str, *, expected_entrypoint: str) -> 
     return entrypoint, contract
 
 
+_MAX_PUBLISHED_REJECT_CODES = 8
+
+
+def _execution_refusals(result) -> dict[str, Any]:
+    """S12-A3 W2B (F10b, A3 §7.4): the engine's own order refusals over the child tape.
+
+    Read verbatim from ``result.diagnostics`` (per bar: ``rejected_orders``,
+    ``reject_code``, ``turnover``) and only counted here. A refused target is
+    retried by the engine on every later bar, so ``rejected_orders`` counts
+    refused attempts, not distinct intents; ``filled_bars`` counts bars where
+    the engine executed a change. Code names are the engine's own constants.
+    Nothing is inferred from equity and the engine call is not changed.
+    """
+
+    from quantbt.core import vectorized as engine_codes
+
+    absent = {
+        "schema_version": "research.p13.execution-refusals.v1", "state": "NOT_PUBLISHED",
+        "reason_code": "ENGINE_DID_NOT_PUBLISH_ORDER_DIAGNOSTICS", "scope": "FULL_CHILD_TAPE",
+        "source_locator": "quantbt.result.diagnostics", "rejected_orders": None, "rejected_bars": None,
+        "filled_bars": None, "reject_codes": [],
+    }
+    diagnostics = getattr(result, "diagnostics", None)
+    if diagnostics is None or any(column not in diagnostics for column in ("rejected_orders", "reject_code", "turnover")):
+        return absent
+    rejected = diagnostics["rejected_orders"].to_numpy()
+    turnover = diagnostics["turnover"].to_numpy(dtype="float64")
+    codes = sorted({int(code) for code in diagnostics["reject_code"].to_numpy() if int(code) != 0})
+    names = {value: name for name, value in vars(engine_codes).items()
+             if name.startswith("REJECT_") and isinstance(value, int) and value != 0}
+    return {
+        **absent, "state": "PUBLISHED", "reason_code": None,
+        "rejected_orders": str(int(rejected.sum())),
+        "rejected_bars": str(int((rejected > 0).sum())),
+        "filled_bars": str(int((turnover > 0).sum())),
+        "reject_codes": [{"code": code, "name": names.get(code)} for code in codes[:_MAX_PUBLISHED_REJECT_CODES]],
+    }
+
+
 def _run_p17_imported_signal_notional(receipt: dict[str, Any], *, receipt_dir: Path | None = None) -> dict[str, Any]:
     """Execute one exact P07 source against past-only bounded bar contexts."""
 
@@ -1175,6 +1218,7 @@ def _run_p17_imported_signal_notional(receipt: dict[str, Any], *, receipt_dir: P
             is_start_utc_ms=receipt.get("is_start_utc_ms"),
             run_id=receipt.get("run_id"),
             source_windows=receipt.get("source_windows"),
+            execution_refusals=_execution_refusals(result),
         )
     _capture_fixed_replay_source(receipt=receipt, receipt_dir=receipt_dir, market=market, result=result, output=output)
     _capture_is_qualification_source(receipt=receipt, receipt_dir=receipt_dir, market=market, result=result, output=output)

@@ -1,0 +1,22 @@
+{
+  "schema_version": "ai_native.experiment-sample.v1",
+  "sample": "route15-refused",
+  "runtime": "REAL",
+  "label": "409 RUN_CANCEL_REFUSED: the run authority refused; `details.native_status` / `native_code` verbatim; a REFUSED receipt is kept, the command is unchanged.",
+  "responses": {},
+  "error": {
+    "operation": "aiNativeCommandRunCancelV1",
+    "status": 409,
+    "body": {
+      "error": {
+        "code": "RUN_CANCEL_REFUSED",
+        "message": "The run authority refused to cancel this run; the command is unchanged. Open Run Progress for the run status."
+      },
+      "request_id": "req_sample_cancel_refused",
+      "details": {
+        "native_code": "RESEARCH_PROGRESS_FORBIDDEN",
+        "native_status": 403
+      }
+    }
+  }
+}
