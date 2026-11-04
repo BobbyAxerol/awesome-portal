@@ -1,8 +1,132 @@
 # Hand-off to Bobby before the provider (addendum V1.1-A1 §12)
 
-status: IN_SCOPE_WORK_REMAINS · S12 (A2 real E2E) summary in §0, 2026-10-29, amended by the P9 end-to-end rechecks (DX-337, DX-338), P10 (DX-339…347), P11 (DX-349…358), P12 (DX-359…363), P13 (DX-364…370), P14 (DX-371…374), P15 (DX-375…381), P16 (DX-382…384), P17 (DX-385…387), P19 (DX-388…391), P20 (DX-392…395), P22 (DX-396…403), P23/P24 (DX-404…409), P25/P27 (DX-410…414), P28 (DX-415…418), P29 (DX-419…426), P30 (DX-427…438) and P31 (DX-439…442) · S11 record below: MODULES_READY_WITH_EXTERNAL_BLOCKERS · written 2026-10-25 by S11-D1 (CL-08, docs only), amended by the lead after wave 4 (F1, G1), CA-23 and the push, and by S11-D3 after wave 5 (audit fixes K1, K2, K3, F2; last leftovers K4) · single entry point (A: §12.1); every row points to a file in the branch unless it says otherwise. Paths are relative to `upgrade/ai_native_loop/implementation/` (this directory, mirror of the IMPL docs) unless they start with `apps/`, `packages/` or `upgrade/`. `AN/` = `apps/control-api/src/ai-native/`, `FE/` = `apps/portal/frontend/src/features/ai-native/`, `WK/` = `apps/portal/backend/src/portal_api/ai_native/`, `A:` = the addendum `AI_NATIVE_LOOP_THANHVUONG_COMPLETE_ALL_EXCEPT_PROVIDER_ADDENDUM_V1_1_VI.md` (not in the branch, sha256-16 `eb9e6f057997d925`, kept on thanhvuong's Mac).
+status: DOMAIN_READY_PROVIDER_PENDING (A3 §18.2) · A3 final closeout summary in §0, 2026-11-04 (DX-443…479); the A2 summary of 2026-10-29 is §0.A2, amended by the P9 end-to-end rechecks (DX-337, DX-338), P10 (DX-339…347), P11 (DX-349…358), P12 (DX-359…363), P13 (DX-364…370), P14 (DX-371…374), P15 (DX-375…381), P16 (DX-382…384), P17 (DX-385…387), P19 (DX-388…391), P20 (DX-392…395), P22 (DX-396…403), P23/P24 (DX-404…409), P25/P27 (DX-410…414), P28 (DX-415…418), P29 (DX-419…426), P30 (DX-427…438) and P31 (DX-439…442) · S11 record below: MODULES_READY_WITH_EXTERNAL_BLOCKERS · written 2026-10-25 by S11-D1 (CL-08, docs only), amended by the lead after wave 4 (F1, G1), CA-23 and the push, and by S11-D3 after wave 5 (audit fixes K1, K2, K3, F2; last leftovers K4) · single entry point (A: §12.1); every row points to a file in the branch unless it says otherwise. Paths are relative to `upgrade/ai_native_loop/implementation/` (this directory, mirror of the IMPL docs) unless they start with `apps/`, `packages/` or `upgrade/`. `AN/` = `apps/control-api/src/ai-native/`, `FE/` = `apps/portal/frontend/src/features/ai-native/`, `WK/` = `apps/portal/backend/src/portal_api/ai_native/`, `A:` = the addendum `AI_NATIVE_LOOP_THANHVUONG_COMPLETE_ALL_EXCEPT_PROVIDER_ADDENDUM_V1_1_VI.md` (not in the branch, sha256-16 `eb9e6f057997d925`, kept on thanhvuong's Mac).
 
-## 0. S12 · A2 real E2E qualification summary (A2 §18.2), 2026-10-29
+## 0. S12 · A3 final closeout summary (A3 §18.4), 2026-11-04
+
+This section supersedes §0-A2 and §1 for the current state; §0-A2 (now §0.A2 below) and §1–§11 stay as the A2 and S11 records. Status words follow A2 §16.4 and A3 §18.2–18.3. Bobby's A3 (2026-11-03) moved every non-provider backend and frontend item to thanhvuong; this is the result after three closings on fresh cell volumes.
+
+```text
+1) Branch, refs, images, data
+   remote / ref:   primus-origin/feat/ai-native/anx-00-01-thanhvuong (base 7818d5631e0da37563bca5715fd46d40b66ef1de, BR-00)
+   A3 round:       9d618e51 (A2 P31) → 74e9957297d046c0155941d04f4549472cc806e0, 33 commits (COMMIT_PLAN.md §S12-A3, full SHAs) + the closing-4 docs commit
+   product code:   3c1564c8 (last code commit: 03 parity offer, previews/:id read; contracts 2645d96f/5550550f, control-api 9e65265e/edee51f5/f7865b62/3c1564c8,
+                   portal-api c4b545b7/1bd60388/4a0853bc/1a25ad5b, portal 79abbaec/5186d375/f7b851a9/4fe15f87/35b882fc/3c1564c8)
+   test code:      f64c14a8 (real specs, the walk spec, the burst classifier; unit, DB)
+   docs head:      the commit that carries this section (COMMIT_PLAN.md §S12-A3 last row)
+   cell:           ai-native-cell on primus-research, rootless Docker, port 18490, PORTAL_ENV=local, AUTH_MODE=dev; closing 4 = `reset_p15.sh 74e99572`
+                   (teardown → export 74e99572 → build → up → activate → seed → index; fresh volumes), analysis / preview in the separate ai-native-worker,
+                   TEST_ADAPTER, FEATURE_AI_NATIVE_RUN_CANCEL on; three flag slots and the adapter-off slot run alone and restored (cell/README.md "Closing flag slots")
+   images:         control-api sha256:ae9ea821ca94…, portal-api / quant-worker-py sha256:d58ac4579b9e…, portal-web sha256:64547799036e…, portal-postgres sha256:cf78e76683b9…, portal-nats sha256:b83efabe3e7d… (full ids: REAL_BROWSER_E2E_REPORT.md §Images); last migration 1723680000204 (A3 adds 193, 195, 196, 198, 201, 204)
+   engine / data:  quantbt-engine 1.1.1 + native 0.4.2, primus-historical-market-data 0.1.0rc3; bit-exact snapshot hmd:2026-08-14T0847, manifest sha256-16 1f16db3544a9fb59
+   closing manifest: CLOSING_MANIFEST.json (tools/closing_manifest.py --check passes on these inputs)
+2) What ran for real in A3 (scripted model replaces inference only; gateway, DB, worker, QuantBT and browser are real)
+   bars:           bounded research dataset bars on 01/02/03/04 charts (U-R5, A3-A: snapshot, timeframe, gaps, pan / zoom, legend, inspector, brush)
+   analysis:       CANDLE analyses and counterexamples on a real snapshot in the separate worker (QE-T014/T015, W3C specs); helper preview through the
+                   restricted loader (U-R6); preview with the contract pins (QF-GW-26); 02 preview / stale / range
+   sources:        stored report read (U-R2), registered source text (U-R3), full history paged (C3 pages); RAG field manifest 0.6.0 (12 567 rows)
+   reconcile:      past-TTL lookup by command identity (U-R1), refusal receipts (F41), one Reconcile state on 04 (DX-471), no duplicate run
+   occupancy:      one compute occupancy shared by manual and AI (U-R4, QE-T082); permit resource eligibility and authority
+   full verif.:    beyond p17 (A3-F): protocol / schedule / cutoff on 04/05, the experiment record, Inner frequency, return path to 05
+   session:        authority binding, effective budget, logout ends the agent's readers (QE-A3E), causal cutoff, ACL negatives
+   entry:          Run Library / Hub / Compare / Lineage → AI Native (B1–B4, U-R7, P29-R6: registry revision 8, Operations highlight, reverse links)
+   worker:         F12: receipt retry and the terminal flush wait out a Control API restart (QE-A3W2B-restart-run); F10b refusal facts typed end to end
+   readiness:      C2 bounded readyz (2 s, dependency 503 kept)
+   latest state:   F76 event re-reads never cancel (readAfterRead), gap recovery per session (DX-474); burst spec ≥ 202 versions with a request classifier;
+                   stability_burst.sh 3 → 3 of 3 PASS at workload 202 (0 cancels, 0 invalid 304, 0 timeouts; the first set passed 2 of 3 and exposed the classifier's strong/weak ETag gap behind nginx gzip, DX-477) (on the closing-3 cell; the classifier fix is test code)
+   provider:       scripted test adapter only; second scripted profile (QF-SH-32), TEST_ADAPTER egress consent Allow / revoke (QF-SH-33/34),
+                   release candidates read (QF-GW-16); provider kit pipeable (`--json`, DX-464). Native provider NOT_RUN (Bobby, A3 §14.1)
+3) Closings (fresh volumes each; every real spec once; BR-110 and ops_check after the specs)
+   closing 1 bb8c18e2: 153 ok / 27 fail, all triaged (DX-463): two product defects (read_report cut at 8192, 03 Branch pins the child), 15 stale specs, 8 new-spec bugs
+   closing 2 26b2b994: 165 ok / 22 fail (DX-470…472): four product defects (RAG manifest 0.6.0, 03 HEAD_REGISTERED detail, 04 attention Reconcile,
+                       worker terminal flush) and one cell image gap (preview loader files), 10 spec bugs; BR-110 diff 0 over 76 tables / 30 138 rows; ops_check PASS ×3; leak scan none
+   closing 3 1f39275e: 189 ok / 9 fail of 198 (DX-477, DX-478): none a product defect on its own path, nine spec defects or stale expectations; the parity spec exposed two
+                       product defects on 03 (Test parity never offered while the chart showed the head's target; a `vt_` parity preview unreadable by id), fixed red then green;
+                       BR-110 diff 0 over 76 tables / 31 654 rows; ops_check PASS ×3; leak scan none; walk 00–06 and stability_burst 3 of 3 on this cell
+   closing 4 74e99572: 197 ok / 5 first attempts (3 lost to ERR_NETWORK_CHANGED and green on their one retry, the first attempt kept, F70; 2 spec defects fixed and rerun green on the same cell: `qe-p20b-nav-lane` green on its first rerun; `qe-p20b-unknown-lookup` green on its third — the first two reruns met the Q-08 race at the person's click and exposed F78 (the Run Library does not list a READY run); the failed attempts stay under the receipt's failed_attempt_refs) fail of 202 first attempts (205 runs with 3 retries) spec runs (the final closing on the fixed images; DX-479); no product defect; two spec defects (05 draws the session's first RUN pin, so the setup unpins the other runs in the same write; Q-08's automatic reconcile may answer the open lookup before the person's click, so the spec names the half not shown) fixed and rerun green on the same cell; three first attempts lost to ERR_NETWORK_CHANGED (F70) passed on their retry; BR-110 row / facts / content diff 0 over 76 tables, 32 258 rows; ops_check PASS ×3; leak scan none;
+                       walk in the default and adapter-off slots PASS in both slots (default slot: 21 screens at the three viewports, the OFF half skipped as designed while a profile is admitted; adapter-off slot: 7 screens, mode NATIVE, no profile, no control locked for the provider)
+   receipts:       ~/.config/ai-native-cell/receipts/74e9957297d0/ (mode 600, never in Git); 291 (one per test id, the failed attempts under each receipt's failed_attempt_refs) receipts, sha256-16 per row in REAL_BROWSER_E2E_REPORT.md §Receipts
+4) Core rows (A3 §16.3: regenerated from the matrix, not frozen)
+   matrix:         232 / 236 PASS, 0 PARTIAL, 0 BLOCKED, 3 decided (never counted as PASS), 1 (QF-06-10 provider capsule export, NATIVE_PROVIDER_EXCLUDED) NOT_RUN (FEATURE_ACTION_TEST_MATRIX.json, one status per row, disposition apart)
+   core open:      none — 209 of 209 core rows PASS on closing-4 receipts (target 0 outside the provider). QF-05-12 stays BLOCKED, not N/A: the native-execution Hub branch exists only for native
+                   imported profiles, which the cell keeps off (owner action: qualify and enable one; DX-465)
+   QE-T register:  106 PASS · 1 BLOCKED (QE-T101, the DX-298 review of the 14 guard rows, Bobby) · 1 NOT_RUN (QE-T105, the Draft PR, Vuong) of 108 (QE_T_REGISTER.md); QE-T101 stays BLOCKED on the DX-298 guard review (Bobby), QE-T105 is the PR row (opened by Vuong after this commit)
+   DX-400 rows:    the five decided rows were reopened and implemented or proved equivalent (A3-I, DX-455); DECISION_RECORDED is not PASS anywhere
+5) Activation / access
+   every screen 00–06 opened in a real browser with every core flag on, as cell-admin (ADMIN), cell-researcher (USER member) and cell-outsider (non-member),
+   each in its own session (QE-P13-effective-flags, QE-T003); provider OFF fails every turn typed and locks no manual action the actor already had
+   (QE-P13-provider-off, A3 §13); flag off → 404 without a restart, a run in flight continues (QE-J01 OFF); walk 00–06 at 1280 × 800, 1440 × 900, 1680 × 1050: PASS — 21 screens at the three viewports and 7 with the provider OFF: each renders its root inside main, never scrolls sideways, carries no NOT_BUILT control; with the provider OFF (mode NATIVE, no profile) no control is disabled for the provider reason (receipts QE-A3-walk-viewports, QE-A3-walk-provider-off; DX-477)
+6) Safety / recovery
+   ACL and session: other workspace cannot read (QE-T004), logout ends the readers (QE-A3E), revoke blocks SSE / late reply / tool / dispatch (QE-J09);
+   causal cutoff refused through data, notes, attachments, summary, the brief and attachments injection (QE-P16, W2E); idempotency: same key / different
+   payload refused, intent retained past the preflight TTL (W2A); approval: branch takes the pins as of its turn (BR-85); resources: job budgets with typed
+   reasons, hard wall kill, separate worker (no network, read-only root); restarts: worker stop / kill / restart, control-api kill during finalize and
+   review, runner restart, the F12 run that ends during a restart; latest state: F76 burst 3 of 3 PASS at workload 202 (0 cancels, 0 invalid 304, 0 timeouts; the first set passed 2 of 3 and exposed the classifier's strong/weak ETag gap behind nginx gzip, DX-477); BR-110 restore row / facts / content diff 0 over 76 tables, 32 258 rows
+7) Scope, approvals, PR, merge
+   scope guard over 7818d563...HEAD (--patch, --allow-hunks): 1 720 rows, 15 FAIL = the 14 of DX-446 (read_only / protected_shared rows, DX-298 review
+   pending with Bobby) + migration 198 (an append-only INSERT into research.journey_descriptor_registry, the v5 pattern; named exception). Every A3 path
+   outside AI Native has one additive_wiring manifest entry with its A3 code (approval BOBBY-2026-11-03-A3; Vuong approved each manifest batch in chat after
+   the classifier stopped the lead: 2026-11-03 ×3). AP-01…04 approved by Bobby (DX-444): registry revision 8 (n29 pins it), Operations highlight,
+   Research reverse links, execution.test.tsx pin. Protected semantics untouched: QuantBT engine / accounting / WFO maths, Delta kernel, Execution
+   trading, ai-native/bridge/**, scripts/** (n29 only run), hifi/**. Nothing merged to dev / main; the Draft PR into dev: opened by Vuong from the compare page right after this commit (no `gh` on the hosts); body prepared in tmp/ai-native-impl/pr/PR_BODY_A3.md (local); nothing merged
+8) Hand-off status: DOMAIN_READY_PROVIDER_PENDING (A3 §18.2)
+   §18.2 one by one: (1) every core non-provider row implemented with positive / negative / recovery evidence on the real cell (209 / 209 core rows, no required no-op, no backend TODO); (2) real bars, analyses, indicator / helper, sources, fixed probe, full verification beyond p17 and readout / RAG on real QuantBT runs; (3) session / ACL / causal / approval / idempotency / resource / isolation / latest-state proven, no blanket exception; (4) registry 8, navigation and shared regression checked, scope reconciled (manifest entries per path, approved hunks, 15 named guard FAIL); (5) one closing manifest, matrix and registers from the same receipts, runbook, BR-110 receipts on every closing; (6) kit, test adapter with two profiles, consent path and conformance smoke ready; (7) nothing merged, no live provider. Caveats, each with an owner: QE-T101 (DX-298 review) and QE-T105 (the PR) stay open on Bobby / Vuong; J07's Modes 4 / 5 and J10's second-replica fencing are cell resources, not code (§0.3); F77 (no HTML heading on 00–06) is a UX backlog item, not a core row.
+   Bobby keeps: the native third-party provider (API, subscription, credentials, transport, serialization, cache / usage) and the live-model qualification
+   (the kit, rubric and test adapter are ready: AGENT_ACTION_QUALIFICATION.md, PROVIDER_INTEGRATION_KIT.md §7); the DX-298 review of the 14 guard rows;
+   the UX rulings listed in §0.3; a native imported profile on the cell for QF-05-12.
+```
+
+### 0.1 Evidence entry points
+
+| What | Where |
+|---|---|
+| One closing manifest (pins, matrix / QE-T / receipt totals, core open ids, matrix digest) | `CLOSING_MANIFEST.json` (`tools/closing_manifest.py --refs … --receipts … --check`) |
+| Real-lane receipts of closing 3 (one row per receipt, sha256-16), images, A2 Pass line per journey, findings, fault matrix, walk-through | `REAL_BROWSER_E2E_REPORT.md` |
+| QE-T001…T108 status with evidence | `QE_T_REGISTER.md` |
+| HiFi action → status → receipt, one execution status per row, disposition apart | `FEATURE_ACTION_TEST_MATRIX.json` + `_NOTES.md` |
+| What A3 changed, per file / hunk, with authority, behaviour change, regression and rollback; what was not changed and why | `S12_FINAL_SCOPE_AND_IMPACT.md` |
+| Decisions DX-443…479 (owner split, AP-01…04, guard rows, packets, closings, rulings, defects) | `ANX-00_DECISIONS.md` |
+| Packet as-builts A3-A…I, W2A…W2E, W3A…W3C, W3E | `phase-reports/s12-asbuilt/S12_A3_*_ASBUILT.md` |
+| A3 phase report (waves, lanes, three closings, triage, burst, walk) | `phase-reports/S12_A3.md` |
+| Upstream requests with the superseded owner column (implementation moved to thanhvuong, A3 §3.2) | `UPSTREAM_REQUESTS_A2_5_2.md` (`SEND_TO_CODEX_BOBBY_S12.md` named by A3 §18.1 does not exist on the branch; the reassignment record is here and in DX-443) |
+| RAG coverage of the real runtime, field manifest 0.6.0, packs | `QUANTBT_RAG_DATA_COVERAGE.md` §9, `quantbt_rag_field_manifest.json`, `tools/rag_field_inventory.py` |
+| Provider kit, test adapter, scripted profiles, egress consent | `PROVIDER_INTEGRATION_KIT.md` §7, `AGENT_ACTION_QUALIFICATION.md` §2 |
+| Cell runbook, flag slots, burst runner | `cell/README.md`, `cell/stability_burst.sh`, `/tmp/cellrun_a3w3.sh` on the host (the closing runner; its slot lines are in `S12_A3_W3B_ASBUILT.md` §3) |
+| Real-lane specs | `apps/portal/frontend/e2e/ai-native/real/*.real-spec.ts` (config `playwright.real.config.ts`; `burst.ts` classifier; `cell.ts` receipts) |
+| BR-110 drill | `BACKUP_RESTORE_DRILL_BR110.md` + the closing-4 receipt (row / facts / content diff 0 over 76 tables, 32 258 rows); closing 3: diff 0 over 76 tables / 31 654 rows |
+| Lanes on the final tree (74e99572) | contracts 1 148 · control-api + test DB 3 763 passed / 20 skipped / 1 todo · portal FE 5 839 passed (2 files = base: axe-core absent) · FE tsc 8 = base · e2e strict tsc 3 = base (files unchanged since 9d618e51) · Portal py: the Mac fails the same 72 runtime-bound tests on the base and on this head |
+| Scope guard, manifest, approved hunks | `scope/SCOPE_MANIFEST.yaml`, `scope/approved_hunks.json`, `scope/scope_check.py` |
+
+### 0.2 Reproduce
+
+```bash
+ssh primus-research
+bash ~/awesome-primus-portal/upgrade/ai_native_loop/implementation/cell/cell.sh export 74e9957297d046c0155941d04f4549472cc806e0
+bash ~/awesome-primus-portal/upgrade/ai_native_loop/implementation/cell/cell.sh build
+bash ~/awesome-primus-portal/upgrade/ai_native_loop/implementation/cell/cell.sh up
+cd ~/s12cell/src/apps/portal/frontend && ln -s ~/awesome-primus-portal/apps/portal/frontend/node_modules node_modules
+npx playwright test -c e2e/ai-native/real/playwright.real.config.ts            # every real spec, default slot
+bash ~/awesome-primus-portal/upgrade/ai_native_loop/implementation/cell/stability_burst.sh 3   # F76 burst, three runs
+```
+
+The three flag-slot specs (`qe-w3b-egress-consent`, `qe-w3b-provider-select`, `qe-w3b-release-candidate`) need their cell setting (`cell/README.md` "Closing flag slots"). Receipts land in `~/.config/ai-native-cell/receipts/<commit12>/` (mode 600). `cell.sh export` replaces the source tree, so the `node_modules` link is made again after each export.
+
+### 0.3 Open items after A3
+
+| Item | Owner · category | Next step |
+|---|---|---|
+| Native provider: API, subscription, credentials, transport, serialization, cache / usage; live-model quality and cost (QE-P) | Bobby · provider | wire the native adapter behind `providerAdapterFor`; run the kit (`PROVIDER_INTEGRATION_KIT.md` §7) and the conformance smoke |
+| QF-05-12 modelled Hub branch `core.native_execution` | Bobby · cell / owner action | qualify and enable a native imported profile on the cell (FEATURE_RESEARCH_IMPORTED_EXECUTION, FULL05 / WFO profiles); the absence rows are accepted (DX-465) |
+| The 14 scope-guard FAIL rows (DX-446), QE-T101 | Bobby · DX-298 review | review each row as listed in DX-446; none is new in A3 |
+| Draft PR into dev (QE-T105) | Vuong · process | open from the compare page (no `gh` on the hosts); body in `tmp/ai-native-impl/pr/` (local) |
+| UX rulings kept as discrepancies: QF-03-16 `sizing` not alignable (route params are not a probe input); dock tools on 01 and 05 (F63); walk-through #11 / #17 | owner · ruling | confirm or send the change (A3 §13.2 closes them as thanhvuong's decisions once sent) |
+| Container CPU quotas (job budgets and the hard wall kill hold) | platform | a rootful or cgroup-delegated host |
+| The Access layer (`AUTH_MODE=dev` on the cell) | platform · gateway | a run behind Cloudflare Access when the gateway → BFF wiring allows it |
+| Modes 4 / 5 and the imported search (J07 partial): the cell keeps the WFO / FULL05 profiles PROFILE_NOT_OPENED | Bobby · cell flags | open the profiles on the cell and run A3F-full-verification-return again |
+| A second worker replica's fencing token (J10 partial) | platform · resource | a second ai-native-worker replica on the cell; the token is unit-tested |
+| F77 (no HTML heading element on 00–06, hi-fi §26.4); F69 (`workspaceRoutes.test.tsx` flake, did not recur in this round) | thanhvuong · UX / test backlog | headings per screen; keep watching the lane | | |
+
+## 0.A2 S12 · A2 real E2E qualification summary (A2 §18.2), 2026-10-29 — superseded by §0 (A3)
 
 This section supersedes §1 for the current state; §1–§11 stay as the S11 record. Status words follow A2 §16.4. Amended by the P9 end-to-end recheck (DX-337): three read-only audits (evidence, compliance, code) found overclaims in these documents and seven code defects; the code was fixed with failing-first tests, every real spec was rerun on a cell built from the fixed head, and the counts below are the corrected ones. Amended again by the second recheck (DX-338): three fresh audits found the lock still inferred from origin (fixed with an additive contract field), more PASS / MET verdicts resting on checks no receipt contains (re-graded), and owners or words that contradicted each other (made consistent); every real spec was rerun on 8d3a4586. Amended by P10 (DX-339…347): receipt evidence (A2 §16.2 fields, traces, failed attempts, shareable copies), the review retry hook, Cancel run on the cell, the F10 cause (template sizing, ours), the runtime off switch for F12, the 04 batch composer, the 05 assessment UI and chart pan / zoom / timeframe; every real spec and the BR-110 drill were rerun on 45b95065. Amended by P11 (DX-349…358): 14 new real spec files (authoring, security, verify controls, conversation and loop, layout / keyboard / walk-through), the defects they found fixed with failing-first tests, analysis / preview moved to an isolated worker container and probed, traces redacted and the cell scanned for leaks; every real spec, the BR-110 drill (now with a content diff) and the probes ran on d1113d4a. Amended by P12 (DX-359…363): six new real spec files (worker limits, concurrent manual job, retrieval of prior evidence, long source and pacing, runner restart, question expiry), a DB defect they found (no staged artifact could ever become READY, migration 181) and three FE defects fixed with failing-first tests; every real spec, the BR-110 drill and the probes ran on 5efe9df5. Amended by P13 (DX-364…370): eleven new real spec files (effective flags per actor, analysis cancel, worker stop / kill, ops metrics, the 02 dock, provider OFF, and the p13a / p13b / p13c rows: gateway refusals, packs, checkpoints, cross-user reads, EXPIRED validation, binding = approved manifest, Split / Search / Freeze, comparability, idempotency conflict, diagnose, run reads, evidence cache), the hard wall kill in the worker's transport loop, the BR-110 step 4.4 read check, retention / ACL / readiness checks, and three FE defects fixed with failing-first tests; every real spec, the drill and the probes ran on a4d0f0fc; the readiness answer of control-api on a stopped or stalled database is a codex item (Backend request C2). Amended by P14 (DX-371…374): three AI Native backend defects fixed with failing-first tests (a worker result is admitted only when it is the job's, artifact directories 0700, a checkpoint reads its carried records again), the `read_history` scripted scenario, six new real spec files (worker result, finalize crash, history paging, checkpoint records, manual OFF / ON smoke) and the review-recovery checks in J05; the first closing run on 9c4d2dcd over three days of cell volumes found New Run listing only the first registry page (built-in alpha missing past 200 versions; Research frontend, read-only here: request C3); the closing run is on fresh volumes of the cell built from 9e9b66fc (product code = 9c4d2dcd). Amended by P15 (DX-375…381): the load lane ran for the first time inside an envelope approved under Vuong's delegation (yours to withdraw, `cell/README.md`); it found and P15 fixed a race on PostgreSQL (two approvals of one actor both dispatched, F28); eight new real spec files (gateway lanes, report read-only, dispatch 5xx, field manifest, additive fields, load, quality / cost, dataset metadata); the closing run is on fresh volumes of the cell built from f73fdb09, every spec run PASS on its first run.
 
@@ -84,7 +208,7 @@ This section supersedes §1 for the current state; §1–§11 stay as the S11 re
    DX-298 review, consumer gap DX-339, F12, native provider (QE-P)
 ```
 
-### 0.1 Evidence entry points
+### 0.A2.1 Evidence entry points (A2 record)
 
 | What | Where |
 |---|---|
@@ -98,7 +222,7 @@ This section supersedes §1 for the current state; §1–§11 stay as the S11 re
 | BR-110 drill | `BACKUP_RESTORE_DRILL_BR110.md` + scripted receipt (73 tables, 29 022 rows on `6f305579` fresh volumes, row / facts / content diff 0; step 4.4: the control-api analysis repository reads the restored copy and 9 staged artifacts match their bytes on the volume) |
 | Lanes on the final tree (code = `6f305579`) | `phase-reports/S12_P31.md` §4: AI Native + test DB 1 645 passed / 17 skipped / 1 todo / 0 failed · DB load 8 of 8 · full no-DB 23 failed = the base list (diff 0 at file level, no AI Native file) · contracts 1 147 · snapshot 658 · FE ai-native 1 223 · FE full 3 base files (F69 passed this time) · FE tsc only the known axe-core / Research files · vite 0 · scope guard 1 480 rows at `9605f857`, 14 FAIL |
 
-### 0.2 Reproduce
+### 0.A2.2 Reproduce (A2 record)
 
 ```bash
 ssh primus-research
@@ -111,7 +235,7 @@ npx playwright test -c e2e/ai-native/real/playwright.real.config.ts
 
 Receipts land in `~/.config/ai-native-cell/receipts/<commit12>/` (mode 600). `cell.sh export` replaces the source tree, so the `node_modules` link is made again after each export. J01 OFF toggles `FEATURE_AI_NATIVE` in the owner-only cell env and recreates control-api; J12 uses the runtime off switch (`cell.sh ai-native off|on`, no restart); J10 restarts control-api (dev cell only). QF-04-15 needs `cell.sh flag FEATURE_AI_NATIVE_RUN_CANCEL true`. QE-P12-interaction-expiry needs a short question card TTL: `cell.sh ttl 90000`, `cell.sh up`, the spec with `QE_INTERACTION_TTL_MS=90000`, then `cell.sh ttl 86400000` and `cell.sh up`. QE-P12-runner-restart restarts control-api itself; run it after J10. Run J03 first on a fresh cell (research import cap F5). Drain in-flight runs before an env flag toggle (F12); the runtime switch needs no drain.
 
-### 0.3 Open items
+### 0.A2.3 Open items (A2 record)
 
 | Item | Owner · category | Next step |
 |---|---|---|

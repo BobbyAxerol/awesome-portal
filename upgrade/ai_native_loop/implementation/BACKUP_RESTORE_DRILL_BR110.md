@@ -109,3 +109,7 @@ Run inside the cell PostgreSQL 16.15 (container `portal-postgres`, superuser of 
 | Artifacts | 42 `artifact_manifests` rows on `6f305579` fresh volumes, 37 inline, 11 with a storage ref (the two counts overlap), 11 staged artifacts MATCH their bytes, 0 mismatch (15 on `9e9b66fc` fresh volumes, 68 on `a4d0f0fc`, 34 on `5efe9df5`, 17 on `d1113d4a`, 9 on `45b95065`, 7 on `8d3a4586`): on `9e9b66fc` 10 inline, 4 with a storage ref, the rest NOT_PERSISTED (`artifact_manifests_restored_storage="inline=10 storage_refs=4 total=15"`). Inline content and the storage-ref rows are inside the content diff; the staged files' bytes on the volume are compared in step 4.4 (`artifact_bytes_checked=4_staged_match_0_mismatch`, `api_read_after_restore=PASS`). QE-T102 is PASS |
 
 The header counts (69 / 25 / 116, static at migration 170) are older than the live schema; the live counts above are the ones measured.
+
+## Closing-3 run (S12-A3, 2026-11-04)
+
+On `1f39275e` fresh volumes (migration 1723680000204): row / facts / content diff 0 over 76 tables, 31 654 rows; ops_check PASS ×3; leak scan none. Receipt under `receipts/1f39275e0912/` (the closing runner `/tmp/cellrun_a3w3.sh` on the host, DX-477).

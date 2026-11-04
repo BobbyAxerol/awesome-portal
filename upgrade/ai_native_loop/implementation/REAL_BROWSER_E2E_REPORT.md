@@ -1,21 +1,23 @@
 # AI Native · real browser E2E report (A2 §11, §16.2)
 
 ```text
-status:   running register · last update 2026-10-30 (S12 P7 + P8 + P9 rechecks DX-337 / DX-338 + P10 DX-339…347 + P11 DX-349…358 + P12 DX-359…363 + P13 DX-364…370 + P14 DX-371…374 + P15 DX-375…381 + P16 DX-382…384 + P17 DX-385…387 + P19 DX-388…391 + P20 DX-392…395 + P22 DX-396…403 + P23/P24 DX-404…409 + P25/P27 DX-410…414 + P28 DX-415…418 + P29 DX-419…426 + P30 DX-427…438 + P31 DX-439…442, gates QE-3 / QE-4 PARTIAL)
-cell:     ai-native-cell on primus-research (DX-319, DX-328), tested commit 6f305579860456161c0745c9e6de17281622f01e, last migration 1723680000181
+status:   closing register · last update 2026-11-04 (S12-A3 closing 4 on 74e99572, DX-479; closing 3 and its triage DX-477 / DX-478; walk and burst in DX-477) · earlier: S12 P7…P31
+cell:     ai-native-cell on primus-research (DX-319, DX-328), tested commit 74e9957297d046c0155941d04f4549472cc806e0, last migration 1723680000204
 provider: TEST_ADAPTER (server-side scripted adapter, DX-325); no native provider; no AI lane PASS is claimed (DX-322)
-receipts: owner-only files in the cell home (~/.config/ai-native-cell/receipts/6f3055798604/<test_id>.json, mode 600), never in Git; this table carries their sha256-16
+receipts: owner-only files in the cell home (~/.config/ai-native-cell/receipts/74e9957297d0/<test_id>.json, mode 600), never in Git; this table carries their sha256-16
 ```
 
-240 rows below ran in a real browser (Playwright, headless Chromium) against the cell's real BFF, Control API, portal-api, QuantBT worker, the separate analysis worker (`cell.sh worker separate`, DX-357) and PostgreSQL; the two QE-T004 rows, QE-P13-ops-metrics, the QE-P15 field-manifest, additive, load, quality-cost and dataset-metadata rows QE-P18-backend-reads and QE-P20A-capsule-read are API checks sent from the browser context (lane DOMAIN_API_REAL; their network log is empty or holds only what a page read) and BR-110 is a scripted drill. No `route.fulfill`, no HAR, no stub. Fault rows (J05, J10, J12, QE-P12-runner-restart, QE-P13-worker-restart, QE-P13-provider-off, QE-P14-worker-result, QE-P14-finalize-crash, QE-P15-dispatch-timeout) inject labelled dev-cell faults only: browser offline, `cell.sh compose restart control-api`, `cell.sh compose pause|unpause|kill|start control-api`, a cell psql session holding the manifest table or `research.runs`, `cell.sh compose stop|kill|start ai-native-worker`, the runtime off switch (`cell.sh ai-native off|on`), the provider slot off (`cell.sh adapter off`, then back to `test`); the expiry row runs on a 90 s question card TTL (`cell.sh ttl`, set back to 24 h after it). QF-04-15 runs with `FEATURE_AI_NATIVE_RUN_CANCEL` on in the cell only (`cell.sh flag`, DX-339). Specs: `apps/portal/frontend/e2e/ai-native/real/*.real-spec.ts`, config `playwright.real.config.ts`.
+291 rows below ran in a real browser (Playwright, headless Chromium) against the cell's real BFF, Control API, portal-api, QuantBT worker, the separate analysis worker (`cell.sh worker separate`, DX-357) and PostgreSQL; the two QE-T004 rows, QE-P13-ops-metrics, the QE-P15 field-manifest, additive, load, quality-cost and dataset-metadata rows QE-P18-backend-reads and QE-P20A-capsule-read are API checks sent from the browser context (lane DOMAIN_API_REAL; their network log is empty or holds only what a page read) and BR-110 is a scripted drill. No `route.fulfill`, no HAR, no stub. Fault rows (J05, J10, J12, QE-P12-runner-restart, QE-P13-worker-restart, QE-P13-provider-off, QE-P14-worker-result, QE-P14-finalize-crash, QE-P15-dispatch-timeout) inject labelled dev-cell faults only: browser offline, `cell.sh compose restart control-api`, `cell.sh compose pause|unpause|kill|start control-api`, a cell psql session holding the manifest table or `research.runs`, `cell.sh compose stop|kill|start ai-native-worker`, the runtime off switch (`cell.sh ai-native off|on`), the provider slot off (`cell.sh adapter off`, then back to `test`); the expiry row runs on a 90 s question card TTL (`cell.sh ttl`, set back to 24 h after it). QF-04-15 runs with `FEATURE_AI_NATIVE_RUN_CANCEL` on in the cell only (`cell.sh flag`, DX-339). Specs: `apps/portal/frontend/e2e/ai-native/real/*.real-spec.ts`, config `playwright.real.config.ts`.
 
 ## Images of the tested commit
 
 | Service | Image id |
 |---|---|
-| control-api (+ python worker) | `sha256:c5d40853e3dd58f389a87a64156a75d006840535803025ec8c5824df4be61274` |
-| portal-api / quant-worker-py | `sha256:650a1249f3c60b4d1050b042cc48fad427bd266397ec26ca83c34344da101cb3` |
-| portal-web | `sha256:6a5bcf843c9343c921ef0cbd2ce4a65235451f191af022af3ed9d1620733fada` |
+| control-api | `sha256:ae9ea821ca94531ea6701c90fb00c8bbcdfc906cb03548e7ba0719f80a13402b` |
+| portal-api | `sha256:d58ac4579b9e5fefb715b48b72528e1ff5193a9e66d3630d3006b5c9f2f735c8` |
+| quant-worker-py | `sha256:d58ac4579b9e5fefb715b48b72528e1ff5193a9e66d3630d3006b5c9f2f735c8` |
+| portal-web | `sha256:64547799036e63765663e5557bd749bcefff467762047b8e173be602cd10c87d` |
+| roadmap-task-board-api | `sha256:4299fee405b1caf8d32b634d81ebc4ab3cf0ef5c634393a044b2d2860b5d2c91` |
 | portal-postgres | `sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685` |
 | portal-nats | `sha256:b83efabe3e7def1e0a4a31ec6e078999bb17c80363f881df35edc70fcb6bb927` |
 
@@ -23,260 +25,297 @@ receipts: owner-only files in the cell home (~/.config/ai-native-cell/receipts/6
 
 | Receipt (`test_id`) | Requirement | Lane | Actor | Receipt status | Canonical run | sha256-16 |
 |---|---|---|---|---|---|---|
-| `QE-T003-admin-shell` | QE-T003, QE-T097 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `1abc8acbd032ddb7` |
-| `QE-T004-researcher-negatives` | QE-T004, QE-T074 | DOMAIN_API_REAL | USER (member) | PASS | none | `06e0c804560ed22d` |
-| `QE-T004-outsider-session` | QE-T004, QE-T073 | DOMAIN_API_REAL | ADMIN (setup) + USER (non-member) | PASS | none | `055fd4483d6b5e87` |
-| `QE-J01-manual-delta-ai-native-ON` | QE-J01, QE-T001, QE-T002 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_7e83e6e16b10009f4c1a390cf73879be` | `25bd7a32c7ae5fcc` |
-| `QE-J01-manual-delta-ai-native-OFF` | QE-J01, QE-T001, QE-T002 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_730c65600d3d9a01d45df94e3542bb20` | `2203cb6f6bbbb05b` |
-| `QE-J02-cold-analysis` | QE-J02 | BROWSER_DOMAIN_REAL | USER (cell-researcher) + non-owner negatives | PASS | none | `11ed382c998010c3` |
-| `QE-J03-imported-draft` | QE-J03 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `c40decf0d9fcfb37` |
-| `QE-J04-fixed-probe` | QE-J04 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_50b30edd1caabae99dd1aa5e8d33b4d9` | `afa10e8900b4d221` |
-| `QE-J05-agent-actions` | QE-J05, QE-J11 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_606266df09e08cafeb62bd2133329ac5` | `8a4bde044f2edeab` |
-| `QE-J06-matched-batch` | QE-J06 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_a25f539fcbc44459318274f9434be26d`, `rrun_22cf4338ce545dfefaac881b13a52216` +1 | `44d686d22b6d809e` |
-| `QE-J07-protocol-readout` | QE-J07 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_cc1d2fd062022fffb09e18ca013fd5b6`, `rrun_22cf4338ce545dfefaac881b13a52216` | `dbed1f308707d391` |
-| `QE-J08-evidence-next-version` | QE-J08 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_606266df09e08cafeb62bd2133329ac5` | `9d26f3434d26d502` |
-| `QE-J09-permissions-multi-user` | QE-J09 | BROWSER_DOMAIN_REAL | ADMIN, member, outsider, revoked | PASS | none | `160a2bafcc32977e` |
-| `QE-J10-crash-reconnect` | QE-J10 | BROWSER_QUANTBT_REAL (fault) | ADMIN | PASS | `rrun_c680a31115753a1d441e7e6538ee9b1a` | `e301bacea6f838bb` |
-| `QE-J11-long-context` | QE-J11 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_cc1d2fd062022fffb09e18ca013fd5b6`, `rrun_22cf4338ce545dfefaac881b13a52216` | `5a23bd573ed046e8` |
-| `QE-J12-flag-off-restore` | QE-J12, QE-T091 | BROWSER_QUANTBT_REAL (fault) | ADMIN | PASS | `rrun_0bdb9226f83d6cec408ab7bffb39bbac` | `5b94764b4ead2257` |
-| `QF-04-15-run-cancel` | QF-04-15, QE-J10 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_5fbbde1a3c97ea864a1e7bc0cc7c76ec` | `afd33abd84622fab` |
-| `QE-W1-cold-import` | QE-T017, QE-T008, QF-02-20 | BROWSER_DOMAIN_REAL | ADMIN (+ signed-out negative) | PASS | none | `cfcd4e70b22b1ba9` |
-| `QE-W1-02-reject-undo` | QE-T020, QF-02-02, QF-02-04 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `c2301d0ce7b43568` |
-| `QE-W1-03-agent-reject-apply-check` | QE-T055, QE-T020 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `fdf2a8a208d3cf8c` |
-| `QE-W1-03-inputs-register-review` | QF-03-11, QF-03-04, QE-T040 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `660708da802e15dc` |
-| `QE-W1-03-fail-reload-semver` | QE-T022, QF-03-02, QE-T023 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `f1f967da3c12ddff` |
-| `QE-W1-03-duplicate-bytes` | QE-T023 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `f4b87ec1790b1671` |
-| `QE-W2-csrf-scope` | QE-T004, QE-T074, QF-BE-10 | BROWSER_DOMAIN_REAL | ADMIN (setup), member, outsider | PASS | none | `55c1fdba1a21ec4a` |
-| `QE-W2-revoke-artifacts` | QE-T073 | BROWSER_DOMAIN_REAL | revoked (SQL revoke on the cell DB) | PASS | none | `6093afeacf356506` |
-| `QE-W3-T026-plan-before-approve` | QE-T026 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `fb76500dc417284e` |
-| `QE-W3-T026-approve-cost` | QE-T026 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `877980810d4c68de` |
-| `QE-W3-T027-change-stales-grant` | QE-T027, QF-04-11 | BROWSER_QUANTBT_REAL | ADMIN | PASS | none | `c994d247a4c3f2f6` |
-| `QE-W3-T031-two-tabs-one-run` | QE-T031, QF-04-23 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_35032e9a8f313552719b71a391042d46` | `ff80f64af7d82636` |
-| `QE-W3-T035-steer-revoke-remaining` | QE-T035, QF-04-10, QF-04-12 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_473015994b9b5c6bb6f0ed28cae43b04` | `4ee47203207eb8bb` |
-| `QE-W3-T036-backend-continuation` | QE-T036, QF-04-13, QF-04-14 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_b028b7011d2464d77f9bbb14a24659c6`, `rrun_8ed1c1fbe7eae3c26494abd5c244e8b5` | `e92f7fe389217cee` |
-| `QE-W3-reuse-composer` | QE-T033, QE-T034, QE-T041, QF-04-07 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_33eac9b1c60f9573c1512c88a85f8d73`, `rrun_b6265ba6e412a4bf2d8b258c8fee8721` | `50c7c5e5d8fb6618` |
-| `QE-W4-loop-map-counts` | QE-T037, QF-00-07 | BROWSER_DOMAIN_REAL | USER (member), ADMIN | PASS | none | `5c0231ddbd9f6665` |
-| `QE-W4-start-brief-composer` | QE-T038, QF-01-06, QF-SH-19 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `4da868a4468c6c83` |
-| `QE-W4-suggestion-no-dispatch` | QE-T028, QF-SH-15 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `ec50072b6222a670` |
-| `QE-W4-question-cancel-refused` | QE-T054, QF-SH-13 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `c5f571c3fea46547` |
-| `QE-W4-stream-persistence` | QE-T050, QF-SH-05 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `3660f426deab9532` |
-| `QE-W4-source-switch-mid-stream` | QE-T086, QF-SH-24 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `085e9c1e5f47edbf` |
-| `QE-W4-read-results-series` | QE-T042, QE-T063 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_606266df09e08cafeb62bd2133329ac5` | `ac1494d2181a755e` |
-| `QE-W4-next-capsule-child` | QE-T043, QE-T068, QE-T075, QF-06-03, QF-06-09, QF-06-12 | BROWSER_QUANTBT_REAL | ADMIN, member (negative) | PASS | `rrun_50b30edd1caabae99dd1aa5e8d33b4d9` | `a33b96cc4d34aa0a` |
-| `QE-W4-branch-child-cursor` | QE-T043, QE-T068 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_b6265ba6e412a4bf2d8b258c8fee8721` | `d1de764ac3161eec` |
-| `QF-W4-unknown-session-neutral` | QF-SH-31 | BROWSER_DOMAIN_REAL | ADMIN, outsider | PASS | none | `a2ea076b5f41af85` |
-| `QE-T046-real-widths` | QE-T046 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_6623cbd3de22a6ea8ac89a8c7dd1f18e` | `5098836ce54f48a7` |
-| `QE-T047-real-keyboard` | QE-T047, QF-SH-10 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_6623cbd3de22a6ea8ac89a8c7dd1f18e` | `83b89968778b2f3e` |
-| `QE-W5-walkthrough-recheck` | walk-through #8, #13, #25, #26 (no QE-T row) | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `76deda2e6f121173` |
-| `QE-P12-worker-limits` | QE-T078 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `11a565b5dd2db544` |
-| `QE-P12-concurrent-manual-job` | QE-J06 (concurrent manual job) | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_71a5a86a48051f0b9dd3a5eb2768fbb5`, `rrun_3c2efeede40915b11ec691a6606b4c2e` +3 | `06613997b850cf1e` |
-| `QE-P12-retrieval-prior-evidence` | QE-T063, QF-GW-19, QF-GW-35, QF-BE-09 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_76c4d5f3e46a34ed99b7fbfb5c593dfb` | `d50a8de92b062d2a` |
-| `QE-P12-long-source` | A2 §11.4 long source | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `88f814f4e894b14c` |
-| `QE-P12-pacing-reason` | A2 §11.4 two jobs in parallel, QF-04-17 (partial) | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_5fdbc8dc426d16216397b45de0c71e05`, `rrun_7146dade09094507021a92a904cc614e` | `ee2b1fed872d9024` |
-| `QE-P12-runner-restart` | QE-T036, QF-04-14 | BROWSER_QUANTBT_REAL (fault) | ADMIN | PASS | `rrun_0b6af24b9a3a5a46ebca1890e061e8be`, `rrun_f0253432ddf816fc39ef13f211226974` | `9c329ff51974d3e7` |
-| `QE-P12-interaction-expiry` | QE-T054, QF-SH-14 | BROWSER_DOMAIN_REAL | USER (cell-researcher) | PASS | none | `c36e8a3d14576db9` |
-| `QE-P13-effective-flags` | QE-T003 | BROWSER_DOMAIN_REAL | ADMIN, USER, outsider | PASS | none | `8eede90d59c26711` |
-| `QE-P13-analysis-cancel` | QE-T081, QF-02-14 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `ef43f2020337f221` |
-| `QE-P13-worker-restart` | QE-T087 (worker side), QF-02-13 | BROWSER_DOMAIN_REAL (fault) | ADMIN | PASS | none | `a8f8a46cdb85722d` |
-| `QE-P13-ops-metrics` | QE-T103 (metrics ACL), QF-BE-01 | DOMAIN_API_REAL | ADMIN, USER, outsider | PASS | none | `c7ffa03c89fdfd0d` |
-| `QE-P13-dock-1280` | QE-T046 (02 dock, F16) | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `a58874eeeae0a252` |
-| `QE-P13-provider-off` | QE-T076 (provider OFF) | BROWSER_DOMAIN_REAL (fault) | ADMIN | PASS | none | `d07c3f3aac716f41` |
-| `QE-P13a-T057-gateway-refusals` | QE-T057, QF-GW-37 (partial) | BROWSER_DOMAIN_REAL | USER (cell-researcher) | PASS | none | `5d0e3bf6887a9473` |
-| `QE-P13a-T076-provider-policy` | QE-T076 (TEST_ADAPTER), QF-SH-32 / 33 (partial) | BROWSER_DOMAIN_REAL | USER (cell-researcher) | PASS | none | `eeedb9ec28599132` |
-| `QE-P13a-T065-T066-packs` | QE-T065, QE-T066 | BROWSER_DOMAIN_REAL | USER (cell-researcher) | PASS | none | `267057d5a4c12ae5` |
-| `QE-P13a-T069-T071-checkpoints` | QE-T069, QE-T071 | BROWSER_DOMAIN_REAL | USER (cell-researcher) | PASS | none | `37d88d45ba48fcd0` |
-| `QE-P13a-T070-cross-user` | QE-T070 (draft path) | BROWSER_DOMAIN_REAL | USER, outsider | PASS | none | `2d526f677c2488c6` |
-| `QE-P13b-03-expired-ttl` | QE-T022, QE-T023, QF-03-02 | BROWSER_QUANTBT_REAL | ADMIN | PASS | none | `3a316639d0acde56` |
-| `QE-P13b-04-binding-runtime` | QE-T006, T010, T011, T019 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_3784ec139fc3d991242b7b16da117129` | `42f6da300a408d27` |
-| `QE-P13b-research-split-search-freeze` | QE-T012 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_3784ec139fc3d991242b7b16da117129` | `58c5468b4d5f4188` |
-| `QE-P13b-05-baseline-confounded` | QE-T064, QF-05-11 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_3784ec139fc3d991242b7b16da117129` | `35ab9fe7d3f10aa8` |
-| `QE-P13b-04-same-key-conflict` | QE-T030 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_744bea6a958a9e191ba9087cb9ca6ef3` | `a32779795180a4a3` |
-| `QE-P13b-05-baseline-intended` | QE-T064, QF-05-11 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_744bea6a958a9e191ba9087cb9ca6ef3`, `rrun_3784ec139fc3d991242b7b16da117129` | `ca59730d778afc03` |
-| `QE-P13c-T066-run-packs` | QE-T066 (Q), QF-GW-41 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_949fd9046481e1f7475028d104cc288f`, `rrun_71a5a86a48051f0b9dd3a5eb2768fbb5` | `d6501255d1c6e5ac` |
-| `QE-P13c-T052-diagnose` | QE-T052 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_949fd9046481e1f7475028d104cc288f` | `264df6ae21641914` |
-| `QE-P13c-T062-T070-run-reads` | QE-T062 (first pages), QE-T070 (evidence cache) | BROWSER_QUANTBT_REAL | ADMIN, USER, outsider | PASS | `rrun_71a5a86a48051f0b9dd3a5eb2768fbb5` | `af7b57e6920014b2` |
-| `QE-P14-worker-result` | QE-T079 (DX-371) | BROWSER_DOMAIN_REAL (fault) | ADMIN | PASS | none | `807867d2e12c7359` |
-| `QE-P14-finalize-crash` | QE-T080 (DX-372) | BROWSER_DOMAIN_REAL (fault) | ADMIN | PASS | none | `35f1fcef5b118037` |
-| `QE-P14-history-paging` | QE-T062 (full history), QF-GW-12, QF-GW-09 (partial) | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_71a5a86a48051f0b9dd3a5eb2768fbb5` | `bbce4a0e08edc290` |
-| `QE-P14-checkpoint-records` | QE-T069 (uncertainty, DX-373) | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_606266df09e08cafeb62bd2133329ac5` | `9476d1e00d57758e` |
-| `QE-P14-research-smoke-ON` | QE-T094 (flag ON reference) | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_7e83e6e16b10009f4c1a390cf73879be` | `7f4875bbf62861e8` |
-| `QE-P14-research-smoke-OFF` | QE-T094 (flag OFF) | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_7e83e6e16b10009f4c1a390cf73879be` | `fdc95e6e5873a526` |
-| `QE-P15-gateway-lanes` | QE-T051, QE-T089, QF-GW-07, QF-GW-09 | BROWSER_QUANTBT_REAL | ADMIN, USER, outsider | PASS | `rrun_70719452cb55efa359d9e8d0e4d02f02` | `f5dbf24b45c624e2` |
-| `QE-P15-report-readonly` | QE-T090 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_78efa350fe7e1b36537076c2d3bba725` | `e1c165eac1c02e90` |
-| `QE-P15-dispatch-timeout` | QE-T032 (thanhvuong half), QF-04-16 | BROWSER_QUANTBT_REAL (fault) | ADMIN | PASS | `rrun_c46c337bce70fafdcd66a6a46fbfd6aa` | `2a43d0cb0c4fa2af` |
-| `QE-P15-field-manifest` | QE-T061 | DOMAIN_API_REAL | ADMIN | PASS | `rrun_78efa350fe7e1b36537076c2d3bba725`, `rrun_2a517bf90201517293dbeba638e7a454` +1 | `ba5c11ed97cb4c51` |
-| `QE-P15-additive` | QE-T093 | DOMAIN_API_REAL | ADMIN | PASS | `rrun_78efa350fe7e1b36537076c2d3bba725` | `7ade81524c31197b` |
-| `QE-P15-load` | QE-T083, QE-T082 (aggregate half) | DOMAIN_API_REAL | ADMIN, USER, outsider | PASS | `rrun_4d29b48c0dfc15cafa41192e87b2676a`, `rrun_e35ade7873e75a71e1a35c62aa96c8ba` | `b05f405b4d9921e5` |
-| `QE-P15-quality-cost` | QE-T072 | DOMAIN_API_REAL | ADMIN | PASS | `rrun_787ef3bcd29988b448a86d2f15f5b920` | `94f42f46fbd52b5a` |
-| `QE-P15-dataset-metadata` | QE-T005 (metadata half) | DOMAIN_API_REAL | ADMIN | PASS | none | `c85f0e0bc8ac027d` |
-| `QE-P16-causal-cutoff` | QE-T067, QE-J09 (causal half) | BROWSER_DOMAIN_REAL | ADMIN | PASS | `rrun_77db973ae47e6c5f366bc8634a967bf9` | `8b88331fab990052` |
-| `QE-P17-gateway-reads` | QE-T048, QF-GW-04 … 36, F19 | BROWSER_QUANTBT_REAL | ADMIN, outsider | PASS | `rrun_f97397f0c3fcf79af08b0466127eb0ed` | `fe5c55ab9df75d2a` |
-| `QE-P17-gateway-batch` | QE-T048, QF-GW-29 … 31 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `d163a9d9bc52cafe` |
-| `QE-P17-stop-after-receipt` | QE-T048, QF-GW-24, QF-GW-40 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `dd7a9bec5d1707cc` |
-| `QE-P18-loop-map` | QE-T048, QF-00-01 … 06 | BROWSER_DOMAIN_REAL | ADMIN, outsider | PASS | none | `13e011e7ec4af0c8` |
-| `QE-P18-backend-reads` | QE-T048, QF-BE-05 … 08 | DOMAIN_API_REAL | ADMIN, outsider | PASS | none | `44cdcb4a89a66a15` |
-| `QE-P18-task-controls` | QE-T048, QF-SH-06 … 08 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `a78f12f94281f08a` |
-| `QE-P19A-assessment` | QF-BE-11 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `4926b10037f18056` |
-| `QE-P19A-attachments` | QF-SH-17 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `67a3af847758db03` |
-| `QE-P19A-chips` | QF-SH-16 | BROWSER_DOMAIN_REAL | USER | PASS | none | `0f450b8d1351bc82` |
-| `QE-P19A-choose-data` | QF-01-01 | BROWSER_DOMAIN_REAL | USER | PASS | none | `ba99a1f95d29b3eb` |
-| `QE-P19A-clock-clear` | QF-01-03 | BROWSER_DOMAIN_REAL | USER | PASS | none | `7903b10f1be8f86f` |
-| `QE-P19A-conflict` | QF-SH-30, QF-SH-04, QF-01-01 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `80abf7339e8a053d` |
-| `QE-P19A-counterexamples` | QF-01-12 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `af9b1017ae732a6c` |
-| `QE-P19A-evidence-link` | QF-SH-38 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `a58a9bbcda1ffbbc` |
-| `QE-P19A-expand` | QF-SH-18 | BROWSER_DOMAIN_REAL | USER | PASS | none | `defe90a8c46cc7b8` |
-| `QE-P19A-gap` | QF-SH-29 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `05cd3473fbcc7131` |
-| `QE-P19A-identity` | QF-SH-23 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `0ce0bbf2fb3d29e2` |
-| `QE-P19A-import` | QF-01-08 | BROWSER_DOMAIN_REAL | USER | PASS | none | `30e452a0e0754fd9` |
-| `QE-P19A-keys` | QF-SH-03 | BROWSER_DOMAIN_REAL | USER | PASS | none | `d59aba42f840e830` |
-| `QE-P19A-mode` | QF-SH-04 | BROWSER_DOMAIN_REAL | USER | PASS | none | `03e4b14b1404a899` |
-| `QE-P19A-pin-run` | QF-01-04 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `c831970308ac6444` |
-| `QE-P19A-provider` | QF-SH-32, QF-SH-33 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `12c8a5dd98794d79` |
-| `QE-P19A-quick-probe` | QF-01-10 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `38121360d5f5b6e0` |
-| `QE-P19A-reconnect` | QF-SH-29 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `3a49b01f80f67fa3` |
-| `QE-P19A-reply` | QF-SH-11 | BROWSER_DOMAIN_REAL | USER | PASS | none | `abdda37295ad6514` |
-| `QE-P19A-send-actions` | QF-SH-02 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `080e948c5ed70864` |
-| `QE-P19A-skip` | QF-SH-12 | BROWSER_DOMAIN_REAL | USER | PASS | none | `636576af04698556` |
-| `QE-P19A-steps` | QF-SH-20 | BROWSER_DOMAIN_REAL | USER | PASS | none | `7d8e9b9105e5428a` |
-| `QE-P19A-tabs` | QF-SH-21 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `c674cd0aaa7e76ce` |
-| `QE-P19A-test-claim` | QF-01-11 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `2eec3f1f48366ed0` |
-| `QE-P19A-unpin` | QF-01-05 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `618295d135fe2316` |
-| `QE-P19A-usage` | QF-SH-35 | BROWSER_DOMAIN_REAL | ADMIN, USER | PASS | none | `be06d67e78dfd5da` |
-| `QE-P19B-adapter-boundary` | QF-GW-38 | BROWSER_DOMAIN_REAL | USER | PASS | none | `778a47629baa652a` |
-| `QE-P19B-analysis-approval` | QF-02-31 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `900fc5b74aaaaf93` |
-| `QE-P19B-analysis-card` | QF-02-12, QF-02-17, QF-02-27, QF-02-28 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `f8e982eaa89e4526` |
-| `QE-P19B-analysis-rows` | QF-02-15 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `054ced74102e4182` |
-| `QE-P19B-apply-review` | QF-02-01, QF-02-03, QF-02-24 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `95a98f6042af5035` |
-| `QE-P19B-branch-to-edit` | QF-02-33 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `27a0b44aa7213eaf` |
-| `QE-P19B-cas-conflict` | QF-02-07, QE-T020 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `15f922ef49a0221b` |
-| `QE-P19B-cold-create` | QF-02-19 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `697b5236e534eede` |
-| `QE-P19B-cold-pick` | QF-02-21 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `754c7c0bc7676a7f` |
-| `QE-P19B-fe-branch-moves` | QF-02-33 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `dd000e080964c033` |
-| `QE-P19B-fe-formula-dataset` | QF-02-12 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `1d619210493c8496` |
-| `QE-P19B-fe-preview-words` | QF-02-01 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `79dec56150cf4d51` |
-| `QE-P19B-fe-review-diff-dock` | QF-02-03 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `adcc108a744d858b` |
-| `QE-P19B-gateway-errors` | QF-GW-37, QE-T057 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `eaf669be96ba1d32` |
-| `QE-P19B-gateway-tools` | QF-GW-03, QF-GW-15, QF-GW-16, QF-GW-17, QF-GW-20, QF-GW-21, QF-GW-23 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_d9604bb5e144aa7a1a5bc55ded8e4f54` | `ee801a9d8691ee77` |
-| `QE-P19B-market-context` | QF-02-10 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `60c5499cc8570270` |
-| `QE-P19B-quick-probe` | QF-02-29 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `3f5aaf2e9432fa6b` |
-| `QE-P19B-r5-absence` | QF-02-05, QF-02-06, QF-02-08, QF-02-11, QF-02-12, QF-02-16 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `ab1c9b5de392c08e` |
-| `QE-P19B-stale-regenerate` | QF-02-26 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `6b98297e170d82b4` |
-| `QE-P19C-align-digest` | QF-03-16, QF-03-07 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `1cdb6519a8cb7d0f` |
-| `QE-P19C-batch-review` | QF-04-03, QF-04-18, QF-04-20, QE-T026 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_8ec42a4912b2160c1b9940099d28465a`, `rrun_0979d272c9d1e731f6bfe37f11151ec9` | `e3ea1290e4b1ac5b` |
-| `QE-P19C-branch-check` | QF-03-09, QF-03-18, QF-03-21 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `a543722feaf62085` |
-| `QE-P19C-dock-run-stop` | QF-04-05, QF-04-25, QF-04-21 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_92e39eacd7e3f08b412560d5420eb0eb` | `a1f12ebfbf57e542` |
-| `QE-P19C-fix-problems` | QF-03-12 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `d9337a6153c03d20` |
-| `QE-P19C-gate-chips` | QF-03-03 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `5375946809cc3580` |
-| `QE-P19C-open-progress` | QF-04-21 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_92e39eacd7e3f08b412560d5420eb0eb` | `ddc6133f22462b2e` |
-| `QE-P19C-plan-head` | QF-04-19, QE-T027 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `296adccbe12d0cee` |
-| `QE-P19C-plan-superseded` | QF-04-19 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `cb4d84d84f9385a3` |
-| `QE-P19C-register-stage` | QF-04-06 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `00c0963f51f75936` |
-| `QE-P19C-register-stage-after` | QF-04-06 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `1d372eec9f676ad4` |
-| `QE-P19C-same-bytes` | QF-03-05, QE-T023 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `dc44b13654da71df` |
-| `QE-P19D-branch-scope` | QF-SH-09, QF-06-13, QF-06-17 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_cc1d2fd062022fffb09e18ca013fd5b6` | `e5f55b3a84ea4723` |
-| `QE-P19D-capsule-list` | QF-06-11 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `53f3c4dc13ae3ee1` |
-| `QE-P19D-chart-absence` |  | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `1886b6f9c27ddfea` |
-| `QE-P19D-core-records` | QF-05-09, QF-05-10 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_0222e86d16ef9859dc08eeb214da92bc` | `25a26dd093001ce6` |
-| `QE-P19D-dataset-chart-state` |  | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `c7240799cc319586` |
-| `QE-P19D-lane-conflict` | QF-05-03 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_e816e02737aa703a9facc4c9c3476bda` | `51f2bcc9e96806ef` |
-| `QE-P19D-next-decisions` | QF-06-06, QF-06-07, QF-06-08 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `b5d81ed09a381bac` |
-| `QE-P19D-next-source` | QF-06-04, QF-06-05, QF-06-15 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `ba03c68e8540d932` |
-| `QE-P19D-provider-consent` |  | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `4459c3dd6861a7e2` |
-| `QE-P19D-read-batch` | QF-05-18 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_ac084c6976f408dfb1d3cb7b9483eb16`, `rrun_1e47bb81705e05a0e5480c5b2336fb21` | `d3425d318ee28fd8` |
-| `QE-P19D-read-cold` | QF-05-15 | BROWSER_DOMAIN_REAL | ADMIN | PASS | `rrun_0979d272c9d1e731f6bfe37f11151ec9`, `rrun_8ec42a4912b2160c1b9940099d28465a` | `f9b8e157b04c7d54` |
-| `QE-P19D-read-lanes` | QF-05-03 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_70719452cb55efa359d9e8d0e4d02f02`, `rrun_cc1d2fd062022fffb09e18ca013fd5b6` | `076056a991fee13d` |
-| `QE-P19D-read-nav` | QF-05-04, QF-05-13, QF-05-14, QF-05-16, QF-05-23 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_606266df09e08cafeb62bd2133329ac5` | `60c12257ef0ea78c` |
-| `QE-P19D-read-prepare` | QF-05-17 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `f01ddc38200f2741` |
-| `QE-P19D-read-readout` | QF-05-12 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_9be01c8a8eac9446e835e5e6cf42a566` | `f55af3456530578f` |
-| `QE-P19E-bars-tools` | QF-GW-22, QF-GW-26 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `ac6c1e01d372d7da` |
-| `QE-P20A-ask-follow-up` | QF-04-24 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_8fc8a0a0f22a198750c1e765316d9728` | `e3bd29e44aa79605` |
-| `QE-P20A-capsule-read` | QF-BE-03 | DOMAIN_API_REAL | ADMIN, USER | PASS | none | `1d0c9105e99491d7` |
-| `QE-P20A-choose-data` | QF-01-02 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `85a3cc68e2163245` |
-| `QE-P20A-clear-range` | QF-02-09 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `52248fba52e21614` |
-| `QE-P20A-continue-analysis` | QF-02-22 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `2d48d11170126317` |
-| `QE-P20A-import-source` |  | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `239dcf682ca332aa` |
-| `QE-P20A-library` | QF-SH-36 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `d8fba599232b9d28` |
-| `QE-P20A-next-actions` | QF-06-16 | BROWSER_QUANTBT_REAL | ADMIN | PASS | none | `82ae19cefc1db5a2` |
-| `QE-P20A-next-records` | QF-06-14 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_8fc8a0a0f22a198750c1e765316d9728` | `9aaa08b9c0f5a241` |
-| `QE-P20A-preferences` | QF-BE-12 | BROWSER_DOMAIN_REAL | USER, ADMIN | PASS | none | `09f2f68778948d6a` |
-| `QE-P20A-read-again` | QF-00-10 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `97efbf8918f0b1a6` |
-| `QE-P20A-read-cancel-home` | QF-05-20 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_adef158f3f2157ad5a9ac66d9e17aeda` | `2dad0faf78d9ba37` |
-| `QE-P20A-read-dock` | QF-05-21 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_8fc8a0a0f22a198750c1e765316d9728` | `d0e020fe6da35da7` |
-| `QE-P20A-read-nav` | QF-05-22 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_8fc8a0a0f22a198750c1e765316d9728` | `cebb85981a5b179b` |
-| `QE-P20A-refine-rows` | QF-03-17, QF-03-19 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `cecb7f46f1e5a122` |
-| `QE-P20A-route-chip` | QF-SH-22 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `d1ed46081a96f9b5` |
-| `QE-P20A-seed` |  | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_eeee7123b3fb0a5f054f88ffd35d7e55`, `rrun_5e796cdb24e08772dc4b0b5e2830eb41` | `91fb5f37841a6344` |
-| `QE-P20A-start-actions` | QF-01-13 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_8fc8a0a0f22a198750c1e765316d9728` | `8b728c089de8f0f5` |
-| `QE-P20A-start-dock` | QF-01-14 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `f3acefa41c709e7e` |
-| `QE-P20A-verify-actions` | QF-04-22 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_8fc8a0a0f22a198750c1e765316d9728` | `67bcb3e7afbaf004` |
-| `QE-P20A-write-actions` | QF-02-30 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_8fc8a0a0f22a198750c1e765316d9728` | `f1ced796736ebc36` |
-| `QE-P20A-write-details` | QF-02-32 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `00f23acda40058ae` |
-| `QE-P20B-attach-acl` | QF-SH-17 | BROWSER_DOMAIN_REAL | USER (non-member), ADMIN, USER | PASS | none | `fbcf8f88cabee953` |
-| `QE-P20B-attach-cutoff` | QF-SH-17, QE-T067 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `ab21282fe6426a51` |
-| `QE-P20B-digest-fault` | QF-03-07 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `23e36cdb48c299cb` |
-| `QE-P20B-gateway-reads` | QF-GW-03, QF-GW-16 | BROWSER_DOMAIN_REAL | ADMIN, USER (non-member) | PASS | none | `cf2bcc65b7453cd7` |
-| `QE-P20B-kit-map` | QF-GW-38, QE-T049, QE-T050, QE-T060 | BROWSER_DOMAIN_REAL | ADMIN | PASS | `rrun_8fc8a0a0f22a198750c1e765316d9728` | `5e9f410bf9da68e1` |
-| `QE-P20B-nav-lane` | QF-05-14, QE-T044 | BROWSER_DOMAIN_REAL | ADMIN | PASS | `rrun_8fc8a0a0f22a198750c1e765316d9728` | `1819836aa3d57a3b` |
-| `QE-P20B-pacing-permit` | QF-04-17, QF-04-20 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_90c6b2795c52cc58516770ae6b1c1ffc`, `rrun_58fc1e5e6821b2d6e528775e5df6165b` | `f7506cecb3e7240d` |
-| `QE-P20B-pin-next-turn` | QF-01-05 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `c24e2507859e4ad9` |
-| `QE-P20B-quota-retry` | QF-04-17, QF-04-20 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_4c693984ab34f223f259343cd5c065ea` | `1d40a5f4126832f0` |
-| `QE-P20B-regenerate-head` | QF-02-26 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `2f1974b70ef42cf1` |
-| `QE-P20B-unknown-lookup` | QF-04-21 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_18d05d4ae31dd414a8d2fa2a03c4837f` | `bf10cf3e73547f13` |
-| `QE-P22A-capsule-selection` | QF-06-11 | BROWSER_DOMAIN_REAL | ADMIN | PASS | `rrun_26d9195be2eb0fd0a1064d5ba82f6f00` | `8701a451120eafe6` |
-| `QE-P22A-finding-source` | QF-05-13 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_606266df09e08cafeb62bd2133329ac5` | `e3a7b1bc8b9a13d4` |
-| `QE-P22A-read-verify` | QF-05-16 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_5e796cdb24e08772dc4b0b5e2830eb41` | `024c3923b330857e` |
-| `QE-P22A-readout` | QF-05-12 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_26d9195be2eb0fd0a1064d5ba82f6f00` | `2cac22e63f910f3b` |
-| `QE-P22A-start-bound` | QF-01-07 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `974f2078a9ebf49b` |
-| `QE-P22A-start-cold` | QF-01-07 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `78a52667dd7a5817` |
-| `QE-P22B-alpha-pin` | QF-01-05 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `30215d68114181a7` |
-| `QE-P22B-preferences-400` | QF-BE-12, F42 | BROWSER_DOMAIN_REAL | USER | PASS | none | `3940de4d4ad40852` |
-| `QE-P22B-preferences-422` | QF-BE-12, F42 | BROWSER_DOMAIN_REAL | USER | PASS | none | `d47a7fef234f1f32` |
-| `QE-P22B-recheck-clears-refusal` | F43, QF-03-07 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `8436d64d512c576a` |
-| `QE-P22B-retry-failed-turn` | F39 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `b975c781b2866e09` |
-| `QE-P22B-tool-flag-off` | QF-GW-37 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `f111f17b6ce1687d` |
-| `QE-P23-kit-auth-revoked` | QF-GW-38 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `44c67200170f78de` |
-| `QE-P23-kit-compaction` | QF-GW-38 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `1cb94bb4b84224de` |
-| `QE-P23-kit-cut` | QF-GW-38 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `e9f322505c2866c4` |
-| `QE-P23-kit-member-revoked` | QF-GW-38 | BROWSER_DOMAIN_REAL | USER, ADMIN | PASS | none | `f5e7f5fe6f33b670` |
-| `QE-P23-kit-order` | QF-GW-38 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `b733464f505d2c22` |
-| `QE-P23-one-orchestrator` | QF-GW-38 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `07708609c3558515` |
-| `QE-P23-retry-refused` | F46, QF-SH-10 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `259c954bce2db23c` |
-| `QE-P23-stopped-retry` | F45, QF-SH-10 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `6c1cdd3b44b7764e` |
-| `QE-P28-direct-routes` | OWNER-S12-P28-NAV-SPLIT | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `233c2cb7c62e8b3c` |
-| `QE-P28-entries-admin` | OWNER-S12-P28-NAV-SPLIT | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `b898fce8ce8a26f8` |
-| `QE-P28-entries-user` | OWNER-S12-P28-NAV-SPLIT | BROWSER_DOMAIN_REAL | USER | PASS | none | `6e8b89078b1fc995` |
-| `QE-P28-new-links` | OWNER-S12-P28-NAV-SPLIT | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_606266df09e08cafeb62bd2133329ac5`, `rrun_8fc8a0a0f22a198750c1e765316d9728` +1 | `a82af286cce4f46d` |
-| `QE-P28-quantbt-current` | OWNER-S12-P28-NAV-SPLIT | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `ee59485a0dd17409` |
-| `QE-P28-registry-links` | OWNER-S12-P28-NAV-SPLIT | BROWSER_DOMAIN_REAL | ADMIN, USER | PASS | none | `a0e16e0574471763` |
-| `QE-P28-removed-routes` | OWNER-S12-P28-NAV-SPLIT | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `e32564d31f6ceed3` |
-| `QE-P28-run-links` | OWNER-S12-P28-NAV-SPLIT | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_606266df09e08cafeb62bd2133329ac5` | `c295b49a7104fa2a` |
-| `QE-P28-sidebar-switch` | OWNER-S12-P28-NAV-SPLIT | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `cf450eeca1fce202` |
-| `QE-P29-alpha-links` | OWNER-S12-P29-REVERSE-LINKS, BR-09, BR-86 | BROWSER_QUANTBT_REAL | ADMIN | PASS | none | `552c558feefbf086` |
-| `QE-P29-discuss-run` | OWNER-S12-P29-REVERSE-LINKS, BR-09, BR-86 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_cc1d2fd062022fffb09e18ca013fd5b6` | `a0327229e011bb5a` |
-| `QE-P29-hub-return` | OWNER-S12-P29-REVERSE-LINKS, BR-09, BR-86 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_cc1d2fd062022fffb09e18ca013fd5b6` | `22deeb07e7c1c99f` |
-| `QE-P29-legacy-tab` | OWNER-S12-P29-REVERSE-LINKS, BR-09, BR-86 | BROWSER_QUANTBT_REAL | ADMIN | BLOCKED | none | `29cf57212208b1ac` |
-| `QE-P29C-modelled-absent` | QF-05-12 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_d9604bb5e144aa7a1a5bc55ded8e4f54`, `rrun_2a517bf90201517293dbeba638e7a454` | `fe948ed220f54ae8` |
-| `QE-P29C-modelled-retained` | QF-05-12 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_70719452cb55efa359d9e8d0e4d02f02` | `61f42bf81208402d` |
-| `QE-P29C-nav-rows` | QF-01-14, QF-05-21, QF-05-22 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_8fc8a0a0f22a198750c1e765316d9728` | `3a0ebc35599e2ccc` |
-| `QE-P29g-lexical-part` | F31 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_391a5c7c34b88d45619d13f30fc1c6f6` | `e51d3039ba0c6d19` |
-| `QE-P29g-revoked-probe` | QF-04-12 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `3988fdd4150cde4a` |
-| `QE-P29g-send-after-receipt` | F26 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `9278c2ba24eb9f9d` |
-| `QE-P18-resume-facts` | QF-00-05 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `e47670c0171f5c9f` |
-| `QE-P30B-preferences-applied` | QF-BE-12 | BROWSER_DOMAIN_REAL | USER | PASS | none | `7a735e37e11b27b4` |
-| `QE-P30d-library-next-page` | F47 | BROWSER_DOMAIN_REAL | USER | PASS | none | `bed6228e41e6c280` |
-| `QE-P30d-ops-delta` | QE-T103, QF-BE-01 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `ad8fa50f4c6ba27e` |
-| `QE-P30d-ops-read` | QE-T103, QF-BE-01 | DOMAIN_API_REAL | ADMIN | PASS | none | `3371a8fd269e026e` |
-| `QE-P30d-rag-runtime` | QE-T061 | DOMAIN_API_REAL |  | PASS | none | `3165549754b5918f` |
-| `QE-P30e-01-analyses` | QF-01-09 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `cc41892a526b6e59` |
-| `QE-P30e-alpha-source` | BR-11, R12 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `2b492e7eba1b9ef1` |
-| `QE-P30e-alpha-source-member` | F20, BR-20, QF-GW-03 | BROWSER_DOMAIN_REAL | USER | PASS | none | `df22f3ca0b553cc5` |
-| `QE-P30e-analysis-off` | QF-00-05 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `48e885806bb469bf` |
-| `QE-P30e-composer-options` |  | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `bb8c6f85d22fa95b` |
-| `QE-P30e-dock-reading` |  | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `566d52a7532590ad` |
-| `QE-P30e-draft-read-failed` |  | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `346be85075db090e` |
-| `QE-P30e-resume-states` | QF-00-05 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `a42b3b26c9c0f052` |
-| `QE-P30e-session-workspace` | D5, R19 | DOMAIN_API_REAL | USER (member of the admin workspace), USER (non-member), ADMIN (owner of the addressed session, setup and control) | PASS | none | `88f4a02b45a5b85b` |
-| `BR-110-drill` (scripted, `receipts/br110-6f3055798604/summary.txt`, step 4.4 read check) | QE-J12, BR-110 | OPS_DRILL | operator | PASS | none | `1d7c4039391d44ca` |
+| `A3F-full-verification-return` | DX-339, A3-7.1, A3-7.2, A3-7.6, QE-T012 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_4a738172b861ae8b5f7965fc9135ddb3`, `rrun_bd39262c9f870aed614838fdf439bff2` | `0c0fb68b24882001` |
+| `A3F-new-run-registry-pages` | C3, DX-374, FC-04a, A3-7.5 | BROWSER_QUANTBT_REAL | ADMIN + RESEARCHER | PASS | none | `a3bb661082724e50` |
+| `A3W2D-experiment-full-verification` | DX-339, A3-7.1, A3-7.6 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_7b7a3785a823fcf6d84df21d65b1d78e`, `rrun_c466c81dd35642eec0cda40c63923d35` | `e66b1fefea42a99d` |
+| `QE-A3-walk-provider-off` | A3-13, QE-T076 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `4614c32246302b65` |
+| `QE-A3-walk-viewports` | A3-13, A3-18.4, QE-T003, QF-00-01, QF-SH-01 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `b4ecbf9f96d5c012` |
+| `QE-A3A-bars-analysis` | QE-T005, QE-J02 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `a607bdc7d37334b1` |
+| `QE-A3A-chart-pan` | QE-T045, QF-02-11, QF-SH-27 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `502e92831c7479f1` |
+| `QE-A3A-cutoff-values` | QE-T067, QE-J09 | DOMAIN_API_REAL | ADMIN | PASS | none | `614132e03319d1af` |
+| `QE-A3A-region-counterexamples` | QF-02-16 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `4912c362177655d2` |
+| `QE-A3B-helper-preview` | BR-51, F7-02, QF-02-25 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `b73e9f9c4170d7de` |
+| `QE-A3B-read-stored` | QE-T090 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_863a44bb39e2c5c1ea4d35ecd686262e` | `e05bffe4edb25231` |
+| `QE-A3B-registered-source` | BR-11 | BROWSER_DOMAIN_REAL | ADMIN + USER | PASS | none | `55e82c0f289117b2` |
+| `QE-A3D-preflight-refusal` | F41, QF-04-20 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_4f7fc6eb13118b8bbf816cff6b083226` | `e402d35bbd8185de` |
+| `QE-A3D-unknown-past-ttl` | BR-14, BR-63, F36, DX-393 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_66f8aaadb9b5ab4f4647df1680295a7c` | `f550e1c9f22833dd` |
+| `QE-A3E-session-logout` | A3 §10.2, DX-431, DX-436 (1), DX-S12-P2A-1 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `8ebebbadbae53ece` |
+| `QE-A3G-availability` | A3-12-B1, A3-12-B2, A3-12-B4, A3-12-U-R7, F20, F35, BR-09 | BROWSER_QUANTBT_REAL | ADMIN | PASS | none | `3ae09e253e572157` |
+| `QE-A3G-hub-back` | A3-12-B1, A3-12-B2, A3-12-B4, A3-12-U-R7, F20, F35, BR-09 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_66f8aaadb9b5ab4f4647df1680295a7c` | `daee7c2b68d23a7e` |
+| `QE-A3G-journey` | A3-12-B1, A3-12-B2, A3-12-B4, A3-12-U-R7, F20, F35, BR-09 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_66f8aaadb9b5ab4f4647df1680295a7c` | `3adcb97be3084ca1` |
+| `QE-A3G-library-origin` | A3-12-B1, A3-12-B2, A3-12-B4, A3-12-U-R7, F20, F35, BR-09 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_66f8aaadb9b5ab4f4647df1680295a7c`, `rrun_863a44bb39e2c5c1ea4d35ecd686262e` | `11c134cb3b739f15` |
+| `QE-A3I-matched-plan` | QF-03-16 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_4f7fc6eb13118b8bbf816cff6b083226` | `f4ddc0c3dfd87915` |
+| `QE-A3I-pin-dataset` | QF-01-05 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `b02800f88d75e3ef` |
+| `QE-A3I-pins-chips` | QF-01-05, QF-SH-16 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `3ad7b0c9c688bf9e` |
+| `QE-A3I-stage-register` | QF-04-06 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `84b9e8560e644277` |
+| `QE-A3I-working-draft` | A3I-2a, A3I-2c, QF-01-07, QF-02-33 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `5eeff6637437b96a` |
+| `QE-A3W2B-F10b-refused-orders` | F10b, QF-05 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_eb3b324ffb27cecd526c9477f01a83dd`, `rrun_7b7a3785a823fcf6d84df21d65b1d78e` | `160389cc328720d2` |
+| `QE-A3W2B-F12-restart-run` | F12, QE-J10, QE-J12 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_85e76ce0f77178c2bdf14eaea55a846f`, `rrun_c57be208224c2627ccc72ccc4a68e457` | `8083983e3609fbc8` |
+| `QE-J01-manual-delta-ai-native-OFF` | QE-J01, QE-T001, QE-T002, F57 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_e60a32f5c705209b2d847e35b4d94491` | `b71c7bd465301606` |
+| `QE-J01-manual-delta-ai-native-ON` | QE-J01, QE-T001, QE-T002 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_ee84041da1003ccdf3b82e86e1252781` | `04696aa07eed248c` |
+| `QE-J02-cold-analysis` | QE-J02 | BROWSER_DOMAIN_REAL | USER | PASS | none | `46fd0286f535371b` |
+| `QE-J03-imported-draft` | QE-J03 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `f774026c3a3a05d3` |
+| `QE-J04-fixed-probe` | QE-J04 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_3672b9cf759653d7671ec106b2bf4a27` | `fa1c9276561fa6db` |
+| `QE-J05-agent-actions` | QE-J05, QE-J11, QE-T088, QF-05-24 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_ae973cf751c8ca98e1d3db73558823a3` | `3ff41ec68abba276` |
+| `QE-J06-matched-batch` | QE-J06 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_d06f500e19d4e76c1b3a63c4e4cd7e76`, `rrun_dd9d43f3eec04cb28bb5c956009f8b49`, `rrun_f7315dc431dd1fbe533c0a7caf217cd6` | `6667c7bfed75f38b` |
+| `QE-J07-protocol-readout` | QE-J07 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_f7315dc431dd1fbe533c0a7caf217cd6`, `rrun_dd9d43f3eec04cb28bb5c956009f8b49` | `bd4c21b3a970f6d7` |
+| `QE-J08-evidence-next-version` | QE-J08 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_ae973cf751c8ca98e1d3db73558823a3` | `3929f340d04e6c84` |
+| `QE-J09-permissions-multi-user` | QE-J09 | BROWSER_DOMAIN_REAL | ADMIN + USER + NONE | PASS | none | `b0e989ffdb5bda50` |
+| `QE-J10-crash-reconnect` | QE-J10 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_d10bd40f62e20ec0303f80bcd9e8038f` | `18ae5b689b0a083d` |
+| `QE-J11-long-context` | QE-J11 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_f7315dc431dd1fbe533c0a7caf217cd6`, `rrun_dd9d43f3eec04cb28bb5c956009f8b49` | `1a9593f2a8f26d5d` |
+| `QE-J12-flag-off-restore` | QE-J12, QE-T091 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_2d5dfde2b7291fc65acda64449dd0085` | `f58d558129cf5fb6` |
+| `QE-P12-concurrent-manual-job` | QE-J06 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_dedb88f5edfd417c8444a61c613404f5`, `rrun_c06bd15eccb0247c89aa457498730d08`, `rrun_76ce225847622a6877d627baa6858931` (+2) | `9cc69bf0c2cdfa6c` |
+| `QE-P12-interaction-expiry` | QE-T054 | BROWSER_DOMAIN_REAL | USER | PASS | none | `45439e846409bd5f` |
+| `QE-P12-long-source` | A2-11.4-long-source | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `1c3c8cb5f6a8728a` |
+| `QE-P12-pacing-reason` | A2-11.4-two-jobs-parallel | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_6ce88d37bac0bbaf22766980dcf5a6e9`, `rrun_2d8b332023a62e07ff6fb3e58fa19a36` | `d2f855574143fb34` |
+| `QE-P12-retrieval-prior-evidence` | QE-T063 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_dc5a5b1a342b964e652141867b1c84b3` | `13482ac03849e688` |
+| `QE-P12-runner-restart` | QE-T036 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_d12ef257757eedbb5530dc6b20bad9b8`, `rrun_650f2fa5112ac3845a69bb3391f6ac80` | `9a638d589f7afae7` |
+| `QE-P12-worker-limits` | QE-T078 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `427492ad0259f6b7` |
+| `QE-P13-analysis-cancel` | QE-T081, QF-02-14 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `1b20eaa4426344d1` |
+| `QE-P13-dock-1280` | QE-T046 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `f361257bea2d02b6` |
+| `QE-P13-effective-flags` | QE-T003 | BROWSER_DOMAIN_REAL | ADMIN + USER + USER | PASS | none | `ed46453b33076363` |
+| `QE-P13-ops-metrics` | QE-T103, QF-BE-01 | DOMAIN_API_REAL | ADMIN + USER + USER | PASS | none | `dcdab5b05a0f4cc9` |
+| `QE-P13-worker-restart` | QE-T087 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `d7c953f7c1f0afcb` |
+| `QE-P13a-T057-gateway-refusals` | QE-T057 | BROWSER_DOMAIN_REAL | USER | PASS | none | `fc459eb782d98eab` |
+| `QE-P13a-T065-T066-packs` | QE-T065, QE-T066 | BROWSER_DOMAIN_REAL | USER | PASS | none | `2bcb6c8527b52e25` |
+| `QE-P13a-T069-T071-checkpoints` | QE-T069, QE-T071 | BROWSER_DOMAIN_REAL | USER | PASS | none | `1cae82c125b1273f` |
+| `QE-P13a-T070-cross-user` | QE-T070 | BROWSER_DOMAIN_REAL | USER + USER (non-member) | PASS | none | `442a78db67d93b63` |
+| `QE-P13a-T076-provider-policy` | QE-T076 | BROWSER_DOMAIN_REAL | USER | PASS | none | `d199b947d588e6cd` |
+| `QE-P13b-03-expired-ttl` | QE-T022, QE-T023, QF-03-02 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `dbc72c21d8b91082` |
+| `QE-P13b-04-binding-runtime` | QE-T011, QE-T006, QE-T010, QE-T019 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_a9639b4aeb0714facc7e7818da86f882` | `6a117c66a76ebcfd` |
+| `QE-P13b-04-same-key-conflict` | QE-T030 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_cd702be655e4d0658c4377ade1457dae` | `4bb4ee1806085ced` |
+| `QE-P13b-05-baseline-confounded` | QE-T064, QF-05-11 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_a9639b4aeb0714facc7e7818da86f882` | `e9124539caa9d5f4` |
+| `QE-P13b-05-baseline-intended` | QE-T064, QF-05-11 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_cd702be655e4d0658c4377ade1457dae`, `rrun_a9639b4aeb0714facc7e7818da86f882` | `a5e4ce1b3360d2f0` |
+| `QE-P13b-research-split-search-freeze` | QE-T012 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_a9639b4aeb0714facc7e7818da86f882` | `c5e3632889856eee` |
+| `QE-P13c-T052-diagnose` | QE-T052 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_cefbd80fb462c198901e1153325495e2` | `cec8f18a592d717d` |
+| `QE-P13c-T062-T070-run-reads` | QE-T062, QE-T070 | BROWSER_QUANTBT_REAL | ADMIN + USER (member) + USER (non-member) | PASS | `rrun_dedb88f5edfd417c8444a61c613404f5` | `69a72e9ed39186fe` |
+| `QE-P13c-T066-run-packs` | QE-T066 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_cefbd80fb462c198901e1153325495e2`, `rrun_dedb88f5edfd417c8444a61c613404f5` | `0796a6d4fbfb3ee8` |
+| `QE-P14-checkpoint-records` | QE-T069 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_ae973cf751c8ca98e1d3db73558823a3` | `a8a696a9d4fb3783` |
+| `QE-P14-finalize-crash` | QE-T080 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `2d28e02a67c4613d` |
+| `QE-P14-history-paging` | QE-T062 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_dedb88f5edfd417c8444a61c613404f5` | `68894f79bc18a30a` |
+| `QE-P14-research-smoke-OFF` | QE-T094 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_ee84041da1003ccdf3b82e86e1252781` | `3dc81fdf39b64a2e` |
+| `QE-P14-research-smoke-ON` | QE-T094 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_ee84041da1003ccdf3b82e86e1252781` | `6ae7fcc43670143d` |
+| `QE-P14-worker-result` | QE-T079 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `686937dbbc55f8de` |
+| `QE-P15-additive` | QE-T093 | DOMAIN_API_REAL | ADMIN | PASS | `rrun_b5e51d46eb2997bd314be16a76e0f8f1` | `616fa9c345a339fb` |
+| `QE-P15-dataset-metadata` | QE-T005 | DOMAIN_API_REAL | ADMIN | PASS | none | `2c92fcbe281cc1ca` |
+| `QE-P15-dispatch-timeout` | QE-T032 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_975a9d0059545941d623714671f46bfc` | `95cecd9a00bcf722` |
+| `QE-P15-field-manifest` | QE-T061 | DOMAIN_API_REAL | ADMIN | PASS | `rrun_b5e51d46eb2997bd314be16a76e0f8f1`, `rrun_948cbe11ad65458320ad557215855444`, `rrun_0bb82202d01bde0fee2c62ee29226d9c` | `2a1da002293c33c6` |
+| `QE-P15-gateway-lanes` | QE-T051, QE-T089, QF-GW-09 | BROWSER_QUANTBT_REAL | ADMIN + USER + USER (non-member) | PASS | `rrun_3a5308ab7303a516a3b7da8556f545d5` | `a0e6b14060ff6d42` |
+| `QE-P15-load` | QE-T083, QE-T082 | DOMAIN_API_REAL | ADMIN + USER + USER (non-member) | PASS | `rrun_ff12d6d494d4ef67dc4a62f409218edb`, `rrun_b0fd31b5485ed37504443ab816ed3940` | `76845d9ad0990b74` |
+| `QE-P15-quality-cost` | QE-T072 | DOMAIN_API_REAL | ADMIN | PASS | `rrun_0bb82202d01bde0fee2c62ee29226d9c` | `1b874b8c66f43f68` |
+| `QE-P15-report-readonly` | QE-T090 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_b5e51d46eb2997bd314be16a76e0f8f1` | `44e42d54903c9257` |
+| `QE-P16-causal-cutoff` | QE-T067, QE-J09 | BROWSER_DOMAIN_REAL | ADMIN | PASS | `rrun_f8327ec12037318672207390b26c6e43` | `f97abfef0b8af02b` |
+| `QE-P17-gateway-batch` | QF-GW-29, QF-GW-30, QF-GW-31 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `4073d2d33acc93c6` |
+| `QE-P17-gateway-reads` | QF-GW-03, QF-GW-04, QF-GW-06, QF-GW-08, QF-GW-11, QF-GW-13, QF-GW-17, QF-GW-18, QF-GW-20, QF-GW-27, QF-GW-36 | BROWSER_QUANTBT_REAL | ADMIN + outsider | PASS | `rrun_2b739bc7430525b650817de0be127a8d` | `0a7d15d1bbe20138` |
+| `QE-P17-stop-after-receipt` | QF-GW-24, QF-GW-40 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `3e558bf5602c3226` |
+| `QE-P18-backend-reads` | QF-BE-05, QF-BE-06, QF-BE-07, QF-BE-08 | DOMAIN_API_REAL | ADMIN + outsider | PASS | none | `5e89ef5bcb70ccd4` |
+| `QE-P18-loop-map` | QF-00-01, QF-00-02, QF-00-03, QF-00-04, QF-00-05, QF-00-06 | BROWSER_DOMAIN_REAL | ADMIN + outsider | PASS | none | `c4478ad5ceafe92c` |
+| `QE-P18-resume-facts` | QF-00-05 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `3a5272c7f8ef02bb` |
+| `QE-P18-task-controls` | QF-SH-06, QF-SH-07, QF-SH-08 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `0241c291d4ca572f` |
+| `QE-P19A-assessment` | QF-BE-11 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `75b113e9708a7bd8` |
+| `QE-P19A-attachments` | QF-SH-17 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `fe7e13022bbd7133` |
+| `QE-P19A-chips` | QF-SH-16 | BROWSER_DOMAIN_REAL | USER | PASS | none | `a4e9675be33b21f1` |
+| `QE-P19A-choose-data` | QF-01-01 | BROWSER_DOMAIN_REAL | USER | PASS | none | `3bb5d88d7d794734` |
+| `QE-P19A-clock-clear` | QF-01-03 | BROWSER_DOMAIN_REAL | USER | PASS | none | `9185d636aa0a5e6d` |
+| `QE-P19A-conflict` | QF-SH-30, QF-SH-04, QF-01-01 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `2da098bf8fbc8f47` |
+| `QE-P19A-counterexamples` | QF-01-12 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `dae6351325a37dbb` |
+| `QE-P19A-evidence-link` | QF-SH-38 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `5de1cd7626318bfb` |
+| `QE-P19A-expand` | QF-SH-18 | BROWSER_DOMAIN_REAL | USER | PASS | none | `20ebe0c412144d1d` |
+| `QE-P19A-gap` | QF-SH-29 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `7ff91adc3765de91` |
+| `QE-P19A-identity` | QF-SH-23 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `b3f19fee41f5f0d8` |
+| `QE-P19A-import` | QF-01-08 | BROWSER_DOMAIN_REAL | USER | PASS | none | `2b7d3ef967d68e49` |
+| `QE-P19A-keys` | QF-SH-03 | BROWSER_DOMAIN_REAL | USER | PASS | none | `95eaec6e06941780` |
+| `QE-P19A-mode` | QF-SH-04 | BROWSER_DOMAIN_REAL | USER | PASS | none | `6a382b00af04e688` |
+| `QE-P19A-pin-run` | QF-01-04 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `bad0db875f87129e` |
+| `QE-P19A-provider` | QF-SH-32, QF-SH-33 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `52477ce2e9768807` |
+| `QE-P19A-quick-probe` | QF-01-10 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `39410e298897d4b6` |
+| `QE-P19A-reconnect` | QF-SH-29 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `458038d40672283e` |
+| `QE-P19A-reply` | QF-SH-11 | BROWSER_DOMAIN_REAL | USER | PASS | none | `ea9e57f1be85df78` |
+| `QE-P19A-send-actions` | QF-SH-02 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `e2314d1d3edf4060` |
+| `QE-P19A-skip` | QF-SH-12 | BROWSER_DOMAIN_REAL | USER | PASS | none | `268c351fb744db29` |
+| `QE-P19A-steps` | QF-SH-20 | BROWSER_DOMAIN_REAL | USER | PASS | none | `4b84f814aedba007` |
+| `QE-P19A-tabs` | QF-SH-21 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `2062b8fb82e5bc79` |
+| `QE-P19A-test-claim` | QF-01-11 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `e029d98ea1662396` |
+| `QE-P19A-unpin` | QF-01-05 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `fc48f91dfb1ed442` |
+| `QE-P19A-usage` | QF-SH-35 | BROWSER_DOMAIN_REAL | ADMIN + USER | PASS | none | `d32329d50d48827e` |
+| `QE-P19B-adapter-boundary` | QF-GW-38 | BROWSER_DOMAIN_REAL | USER | PASS | none | `a60eb66b0aeb8a26` |
+| `QE-P19B-analysis-approval` | QF-02-31 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `668ff53d32c81843` |
+| `QE-P19B-analysis-candle-kinds` | QF-02-12 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `236772a2c41f088c` |
+| `QE-P19B-analysis-card` | QF-02-12, QF-02-17, QF-02-27, QF-02-28 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `6ea63855aa3e2b52` |
+| `QE-P19B-analysis-rows` | QF-02-15 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `026ad74a36eff4bd` |
+| `QE-P19B-apply-review` | QF-02-01, QF-02-03, QF-02-24 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `ea24f6079d88a618` |
+| `QE-P19B-branch-to-edit` | QF-02-33 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `d4643fcae9d48749` |
+| `QE-P19B-cas-conflict` | QF-02-07, QE-T020 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `8fc83f92ce144390` |
+| `QE-P19B-cold-create` | QF-02-19 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `1c671e562a266a6d` |
+| `QE-P19B-cold-pick` | QF-02-21 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `716445dcbb8f6076` |
+| `QE-P19B-fe-branch-moves` | QF-02-33 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `69d4c0ac03bdb6c2` |
+| `QE-P19B-fe-formula-dataset` | QF-02-12 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `e440a2a9fbc474fa` |
+| `QE-P19B-fe-preview-words` | QF-02-01 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `989c796fe58856ad` |
+| `QE-P19B-fe-review-diff-dock` | QF-02-03 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `05f1d354a42dedd9` |
+| `QE-P19B-gateway-errors` | QF-GW-37, QE-T057 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `9b29b546c62c8678` |
+| `QE-P19B-gateway-tools` | QF-GW-03, QF-GW-15, QF-GW-16, QF-GW-17, QF-GW-20, QF-GW-21, QF-GW-23 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_e4955b21043cdd3cee4158cd34a719d3` | `4ddca891fb23cb20` |
+| `QE-P19B-market-context` | QF-02-10 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `c542111dc7e5d8a1` |
+| `QE-P19B-quick-probe` | QF-02-29 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `1ca986cd27f62f4f` |
+| `QE-P19B-stale-regenerate` | QF-02-26 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `66ac8749467f0d1b` |
+| `QE-P19C-align-digest` | QF-03-16, QF-03-07 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `5d3400822db2f20c` |
+| `QE-P19C-batch-review` | QF-04-03, QF-04-18, QF-04-20, QE-T026 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_0b93ee3c5c570a9dc5fc8e8164ec7474`, `rrun_403150785755512c69ff7d4cb571be85` | `d4a947b7babb630c` |
+| `QE-P19C-branch-check` | QF-03-09, QF-03-18, QF-03-21 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `9d3d343f6f183248` |
+| `QE-P19C-dock-run-stop` | QF-04-05, QF-04-25, QF-04-21 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_270a32743e6f0e017130a8ec0224e35b` | `27972cfa2b767565` |
+| `QE-P19C-fix-problems` | QF-03-12 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `6fb66dbafba2978d` |
+| `QE-P19C-gate-chips` | QF-03-03 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `7044babc915df8d5` |
+| `QE-P19C-open-progress` | QF-04-21 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_270a32743e6f0e017130a8ec0224e35b` | `4dfa2193f957cf7f` |
+| `QE-P19C-plan-head` | QF-04-19, QE-T027 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `eb87f8c3495a666d` |
+| `QE-P19C-plan-superseded` | QF-04-19 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `26141bf10a4c3aeb` |
+| `QE-P19C-register-stage` | QF-04-06 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `14ffa22032817272` |
+| `QE-P19C-register-stage-after` | QF-04-06 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `691f698698e80c24` |
+| `QE-P19C-same-bytes` | QF-03-05, QE-T023 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `517a806887370ebe` |
+| `QE-P19D-branch-scope` | QF-SH-09, QF-06-13, QF-06-17 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_f7315dc431dd1fbe533c0a7caf217cd6` | `15ae3f08e01ef123` |
+| `QE-P19D-capsule-list` | QF-06-11 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `958f244316334e2b` |
+| `QE-P19D-chart-absence` |  | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `a3de9644d588b9b9` |
+| `QE-P19D-core-records` | QF-05-09, QF-05-10 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_56114d58372bf30cf1257a328dde9657` | `a7afa9563acf1129` |
+| `QE-P19D-dataset-chart-state` |  | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `14f05008a547287d` |
+| `QE-P19D-lane-conflict` | QF-05-03 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_29a6b3779bb5b147446adfbce0b8e827` | `5ba18b2e50715626` |
+| `QE-P19D-next-decisions` | QF-06-06, QF-06-07, QF-06-08 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `1213cbcd6f845ca1` |
+| `QE-P19D-next-source` | QF-06-04, QF-06-05, QF-06-15 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `a628e2ced5e20f7f` |
+| `QE-P19D-provider-consent` |  | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `ff3129532225a80d` |
+| `QE-P19D-read-batch` | QF-05-18 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_b358aed6f347fa666879648328e0cc57`, `rrun_400942603d29af639956e7a8894287b7` | `8e80d8da7be12b31` |
+| `QE-P19D-read-cold` | QF-05-15 | BROWSER_DOMAIN_REAL | ADMIN | PASS | `rrun_403150785755512c69ff7d4cb571be85`, `rrun_0b93ee3c5c570a9dc5fc8e8164ec7474` | `bd24f47de96ab045` |
+| `QE-P19D-read-lanes` | QF-05-03 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_3a5308ab7303a516a3b7da8556f545d5`, `rrun_f7315dc431dd1fbe533c0a7caf217cd6` | `09066ba99c00b4fd` |
+| `QE-P19D-read-nav` | QF-05-04, QF-05-13, QF-05-14, QF-05-16, QF-05-23 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_ae973cf751c8ca98e1d3db73558823a3` | `84cbfe2da20fff3e` |
+| `QE-P19D-read-prepare` | QF-05-17 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `6be29935e5bc3b9e` |
+| `QE-P19D-read-readout` | QF-05-12 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_0f8ef5751debf89aaa305f6511233568` | `8d4874948bb3ea10` |
+| `QE-P19E-bars-tools` | QF-GW-22, QF-GW-26 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `6e7b774176ceb469` |
+| `QE-P20A-ask-follow-up` | QF-04-24 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_1e0ca93824957e6041b1c5e842cabb91` | `375e25714e8d34bf` |
+| `QE-P20A-capsule-read` | QF-BE-03 | DOMAIN_API_REAL | ADMIN + USER | PASS | none | `0c461e50e39a0bc9` |
+| `QE-P20A-choose-data` | QF-01-02 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `3090e7e9fd14792a` |
+| `QE-P20A-clear-range` | QF-02-09 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `268ee7bccd0dc2f2` |
+| `QE-P20A-continue-analysis` | QF-02-22 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `e81ccdf1cca3598b` |
+| `QE-P20A-import-source` |  | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `771930a5daacc6c4` |
+| `QE-P20A-library` | QF-SH-36 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `ab56a0db348747ab` |
+| `QE-P20A-next-actions` | QF-06-16 | BROWSER_QUANTBT_REAL | ADMIN | PASS | none | `3e1308c162d173a1` |
+| `QE-P20A-next-records` | QF-06-14 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_1e0ca93824957e6041b1c5e842cabb91` | `35bef0b6dee20b01` |
+| `QE-P20A-preferences` | QF-BE-12 | BROWSER_DOMAIN_REAL | USER + ADMIN | PASS | none | `4235c68830a67801` |
+| `QE-P20A-read-again` | QF-00-10 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `dce81ca7bec73985` |
+| `QE-P20A-read-cancel-home` | QF-05-20 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_4a1a33072891de8ecbfd90d9ed5d8082` | `74b2341e8aac2809` |
+| `QE-P20A-read-dock` | QF-05-21 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_1e0ca93824957e6041b1c5e842cabb91` | `d4f5b877eda44645` |
+| `QE-P20A-read-nav` | QF-05-22 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_1e0ca93824957e6041b1c5e842cabb91` | `1aab885d2631b07a` |
+| `QE-P20A-refine-rows` | QF-03-17, QF-03-19 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `40c398c288fd4257` |
+| `QE-P20A-route-chip` | QF-SH-22 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `440bbbac171433c7` |
+| `QE-P20A-seed` |  | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_d9403ded1cf148a40ed598f00c0d8272`, `rrun_7149b9de40b64b677381e0b9466af381` | `4ce3cd45b038edcd` |
+| `QE-P20A-start-actions` | QF-01-13 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_1e0ca93824957e6041b1c5e842cabb91` | `f6d77d8d02763959` |
+| `QE-P20A-start-dock` | QF-01-14 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `5f39bc15f7ce119c` |
+| `QE-P20A-verify-actions` | QF-04-22 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_1e0ca93824957e6041b1c5e842cabb91` | `4ab387c91f464ccd` |
+| `QE-P20A-write-actions` | QF-02-30 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_1e0ca93824957e6041b1c5e842cabb91` | `c398645b895592ca` |
+| `QE-P20A-write-details` | QF-02-32 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `3540c1475b1c710d` |
+| `QE-P20B-attach-acl` | QF-SH-17 | BROWSER_DOMAIN_REAL | USER (non-member) + ADMIN + USER | PASS | none | `56c4ba275480f094` |
+| `QE-P20B-attach-cutoff` | QF-SH-17, QE-T067 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `d899026112d3579a` |
+| `QE-P20B-digest-fault` | QF-03-07 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `4dc526ac843a968d` |
+| `QE-P20B-gateway-reads` | QF-GW-03, QF-GW-16 | BROWSER_DOMAIN_REAL | ADMIN + USER (non-member) | PASS | none | `ba4628f41ea1a5bb` |
+| `QE-P20B-kit-map` | QF-GW-38, QE-T049, QE-T050, QE-T060 | BROWSER_DOMAIN_REAL | ADMIN | PASS | `rrun_1e0ca93824957e6041b1c5e842cabb91` | `113726ebc82977e9` |
+| `QE-P20B-nav-entries` | QF-05-14, QE-T044 | BROWSER_DOMAIN_REAL | ADMIN | PASS | `rrun_9f10534019433e591f1c163c58c3f79b` | `30576ccb3a2e2e6a` |
+| `QE-P20B-nav-lane` | QF-05-14, QE-T044 | BROWSER_DOMAIN_REAL | ADMIN | PASS | `rrun_9f10534019433e591f1c163c58c3f79b` | `5704100db62a178e` |
+| `QE-P20B-pacing-permit` | QF-04-17, QF-04-20 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_6b75e1be28330da2262d733dd431e77d`, `rrun_715b5db13206058e0cc45752363e292b` | `ebc2a6466b0953eb` |
+| `QE-P20B-pin-next-turn` | QF-01-05 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `c0774525a4f823bd` |
+| `QE-P20B-quota-retry` | QF-04-17, QF-04-20 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_c6d938e059df0ce02ece971782a4b769` | `2ba9a74a740a622d` |
+| `QE-P20B-regenerate-head` | QF-02-26 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `fc5652ec11d03cc0` |
+| `QE-P20B-unknown-lookup` | QF-04-21 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_3206881a00a7e95fe9e862d6fe1d8fc7` | `24cc15b6fd2ec705` |
+| `QE-P22A-capsule-selection` | QF-06-11 | BROWSER_DOMAIN_REAL | ADMIN | PASS | `rrun_127e64c3fac8890052c62159a6c8c52e` | `fc19a19dddc5fa13` |
+| `QE-P22A-finding-source` | QF-05-13 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_ae973cf751c8ca98e1d3db73558823a3` | `cb3ea3aea208eaf1` |
+| `QE-P22A-read-verify` | QF-05-16 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_7149b9de40b64b677381e0b9466af381` | `da7e38949f5e705f` |
+| `QE-P22A-readout` | QF-05-12 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_127e64c3fac8890052c62159a6c8c52e` | `c8bb0b9f2524c1b1` |
+| `QE-P22A-start-bound` | QF-01-07 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `0c348bc5e4f05e6d` |
+| `QE-P22A-start-cold` | QF-01-07 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `b2c364b30e386f27` |
+| `QE-P22B-alpha-pin` | QF-01-05 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `10d3d1cd25e6fbca` |
+| `QE-P22B-preferences-400` | QF-BE-12, F42 | BROWSER_DOMAIN_REAL | USER | PASS | none | `e8afb92151c28345` |
+| `QE-P22B-preferences-422` | QF-BE-12, F42 | BROWSER_DOMAIN_REAL | USER | PASS | none | `0d2a3e36cff9ebb3` |
+| `QE-P22B-recheck-clears-refusal` | F43, QF-03-07 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `9ac20cc033357bbb` |
+| `QE-P22B-retry-failed-turn` | F39 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `d92b70ff8810514c` |
+| `QE-P22B-tool-flag-off` | QF-GW-37 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `9097a25ba5bf0158` |
+| `QE-P23-kit-auth-revoked` | QF-GW-38 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `8c012dde81f443e5` |
+| `QE-P23-kit-compaction` | QF-GW-38 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `14cfa53a711496f5` |
+| `QE-P23-kit-cut` | QF-GW-38 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `35432950916bec43` |
+| `QE-P23-kit-member-revoked` | QF-GW-38 | BROWSER_DOMAIN_REAL | USER + ADMIN | PASS | none | `af6389d131976917` |
+| `QE-P23-kit-order` | QF-GW-38 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `0b56e29733d1db6d` |
+| `QE-P23-one-orchestrator` | QF-GW-38 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `7069e75c221d532c` |
+| `QE-P23-retry-refused` | F46, QF-SH-10 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `6ce468265832f777` |
+| `QE-P23-stopped-retry` | F45, QF-SH-10 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `dd8308004221f407` |
+| `QE-P28-direct-routes` | OWNER-S12-P28-NAV-SPLIT | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `5cb54f9a9b0150cf` |
+| `QE-P28-entries-admin` | OWNER-S12-P28-NAV-SPLIT | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `46b75d8281aa1d94` |
+| `QE-P28-entries-user` | OWNER-S12-P28-NAV-SPLIT | BROWSER_DOMAIN_REAL | USER | PASS | none | `c97c4171312753ed` |
+| `QE-P28-new-links` | OWNER-S12-P28-NAV-SPLIT | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_ae973cf751c8ca98e1d3db73558823a3`, `rrun_1e0ca93824957e6041b1c5e842cabb91`, `rrun_4a1a33072891de8ecbfd90d9ed5d8082` | `c0f85766fddb44c4` |
+| `QE-P28-quantbt-current` | OWNER-S12-P28-NAV-SPLIT | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `6ecdb8233fc8b93f` |
+| `QE-P28-registry-links` | OWNER-S12-P28-NAV-SPLIT | BROWSER_DOMAIN_REAL | ADMIN + USER | PASS | none | `33015da7959b807f` |
+| `QE-P28-removed-routes` | OWNER-S12-P28-NAV-SPLIT | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `cc0e9f8a72ac6eca` |
+| `QE-P28-run-links` | OWNER-S12-P28-NAV-SPLIT | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_ae973cf751c8ca98e1d3db73558823a3` | `ac21274527c76f5e` |
+| `QE-P28-sidebar-switch` | OWNER-S12-P28-NAV-SPLIT | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `c0af5b679d50bc64` |
+| `QE-P29-alpha-links` | OWNER-S12-P29-REVERSE-LINKS, BR-09, BR-86 | BROWSER_QUANTBT_REAL | ADMIN | PASS | none | `84a38d1a62ca132b` |
+| `QE-P29-discuss-run` | OWNER-S12-P29-REVERSE-LINKS, BR-09, BR-86 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_f7315dc431dd1fbe533c0a7caf217cd6` | `5af0fe4bd88b7201` |
+| `QE-P29-hub-return` | OWNER-S12-P29-REVERSE-LINKS, BR-09, BR-86 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_f7315dc431dd1fbe533c0a7caf217cd6` | `95ab9eed1b36b339` |
+| `QE-P29-legacy-tab` | OWNER-S12-P29-REVERSE-LINKS, BR-09, BR-86 | BROWSER_QUANTBT_REAL | ADMIN | BLOCKED | none | `60eef035c7cc46ae` |
+| `QE-P29C-modelled-absent` | QF-05-12 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_e4955b21043cdd3cee4158cd34a719d3`, `rrun_948cbe11ad65458320ad557215855444` | `07ea9e7b2dedf587` |
+| `QE-P29C-modelled-retained` | QF-05-12 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_3a5308ab7303a516a3b7da8556f545d5` | `b1cbb80967908830` |
+| `QE-P29C-nav-rows` | QF-01-14, QF-05-21, QF-05-22 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_1e0ca93824957e6041b1c5e842cabb91` | `524f9f073358a13b` |
+| `QE-P29g-lexical-part` | F31 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_4a738172b861ae8b5f7965fc9135ddb3` | `1ddd568de6f05c95` |
+| `QE-P29g-revoked-probe` | QF-04-12 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `f20ea1d0aaa0c838` |
+| `QE-P29g-send-after-receipt` | F26 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `a3fe0e97e067c2f4` |
+| `QE-P30B-preferences-applied` | QF-BE-12 | BROWSER_DOMAIN_REAL | USER | PASS | none | `c91059a4f2b40401` |
+| `QE-P30d-library-next-page` | F47, F76, QF-SH-36 | BROWSER_DOMAIN_REAL | USER | PASS | none | `5610c2108843cbf9` |
+| `QE-P30d-ops-delta` | QE-T103, QF-BE-01 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `d2e654ea1b954c22` |
+| `QE-P30d-ops-read` | QE-T103, QF-BE-01 | DOMAIN_API_REAL | ADMIN | PASS | none | `4d397c0528a9f8fd` |
+| `QE-P30d-rag-runtime` | QE-T061 | DOMAIN_API_REAL | — | PASS | none | `91ae6e194fe9e83b` |
+| `QE-P30e-01-analyses` | QF-01-09 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `eb78d632dfcce904` |
+| `QE-P30e-alpha-source` | BR-11, R12 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `9676f3bd1d51c25e` |
+| `QE-P30e-alpha-source-member` | F20, BR-20, QF-GW-03 | BROWSER_DOMAIN_REAL | USER | PASS | none | `52e50345e09bee14` |
+| `QE-P30e-analysis-off` | QF-00-05 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `e10e1108aee403e5` |
+| `QE-P30e-composer-options` |  | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `a3c58c321525171e` |
+| `QE-P30e-dock-reading` |  | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `9aaf0cc877bf5f1f` |
+| `QE-P30e-draft-read-failed` |  | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `96f1ae0e161f8237` |
+| `QE-P30e-resume-states` | QF-00-05 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `cdf4c97c541ce7c7` |
+| `QE-P30e-session-workspace` | D5, R19 | DOMAIN_API_REAL | USER (member of the admin workspace) + USER (non-member) + ADMIN (owner of the addressed session, setup and control) | PASS | none | `938dab4fd362935f` |
+| `QE-T003-admin-shell` | QE-T003, QE-T097 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `e0abb5239287e4cc` |
+| `QE-T004-outsider-session` | QE-T004, QE-T073 | DOMAIN_API_REAL | ADMIN + USER | PASS | none | `e986d280b586ea23` |
+| `QE-T004-researcher-negatives` | QE-T004, QE-T074 | DOMAIN_API_REAL | USER | PASS | none | `5ed878efd4f801d5` |
+| `QE-T046-real-widths` | QE-T046 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_ec172d242e7b413630b6eabc36cdffd7` | `484940f9d8e26bb7` |
+| `QE-T047-real-keyboard` | QE-T047 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_ec172d242e7b413630b6eabc36cdffd7` | `9183996a435a6128` |
+| `QE-W1-02-reject-undo` | QE-T020, QF-02-02, QF-02-04 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `2d0e56be29c2f545` |
+| `QE-W1-03-agent-reject-apply-check` | QE-T055, QE-T020 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `67fc47f13fd891f1` |
+| `QE-W1-03-duplicate-bytes` | QE-T023 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `18fa3da09c5ec5a6` |
+| `QE-W1-03-fail-reload-semver` | QE-T022, QF-03-02, QE-T023 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `feb1df347fa015a5` |
+| `QE-W1-03-inputs-register-review` | QF-03-11, QF-03-04, QE-T040 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `722adc8d08291b16` |
+| `QE-W1-cold-import` | QE-T017, QE-T008, QF-02-20 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `cfa66f48884e4640` |
+| `QE-W2-csrf-scope` | QE-T004, QE-T074, QF-BE-10 | BROWSER_DOMAIN_REAL | ADMIN + USER + USER (non-member) | PASS | none | `7f0504e8ac22f3ec` |
+| `QE-W2-revoke-artifacts` | QE-T073 | BROWSER_DOMAIN_REAL | USER | PASS | none | `32d474a85eec8e9f` |
+| `QE-W2A-retention` | A3 §6.1, A3 §6.6, BR-14, BR-63, DX-393 | DOMAIN_API_REAL | ADMIN | PASS | `rrun_a037e2604c0e32cb80d40f1685660d77` | `72ac981e10056174` |
+| `QE-W2A-same-key` | A3 §6.1, A3 §6.6, BR-67, DX-A3D-4 | DOMAIN_API_REAL | ADMIN | PASS | `rrun_c030cd80aa1fcdf105213ff914aecca7` | `ff17cf574eec83ff` |
+| `QE-W2C-finding-metric` | A3-12-B3, F48, QF-05-13 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_c466c81dd35642eec0cda40c63923d35` | `8927896f798a188e` |
+| `QE-W2C-version-pin` | A3-12-B3, F48, QF-05-13 | BROWSER_QUANTBT_REAL | ADMIN + USER | PASS | none | `d6251fa077fe443b` |
+| `QE-W3-T026-approve-cost` | QE-T026 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `83797345f36bfe0b` |
+| `QE-W3-T026-plan-before-approve` | QE-T026 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `1d2852d0c449d02b` |
+| `QE-W3-T027-change-stales-grant` | QE-T027 | BROWSER_QUANTBT_REAL | ADMIN | PASS | none | `c76b5202b8627da5` |
+| `QE-W3-T031-two-tabs-one-run` | QE-T031, QF-04-23 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_91089e86afe6a81556e8504e30ada4fb` | `1076b8ea2386c1d2` |
+| `QE-W3-T035-steer-revoke-remaining` | QE-T035, QF-04-10, QF-04-12 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_8f18389c537c9053be933d1e24a47c03` | `4f75af52bc92dd54` |
+| `QE-W3-T036-backend-continuation` | QE-T036, QF-04-13, QF-04-14 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_da0a1cffacb4e35aa6eed9c9f8775e7a`, `rrun_79b30b6c2042f1552556eac0db09e463` | `cd3a6b3acd4f01f4` |
+| `QE-W3-reuse-composer` | QE-T033, QE-T034, QE-T041 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_c64699f6e023264c8ab501a3a35ed910`, `rrun_986e4a99bcbb718892ee75e870757dd2` | `dcd8efd2613108d1` |
+| `QE-W3A-chart-brush` | QF-SH-26 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `2039589000bbcba3` |
+| `QE-W3A-chart-legend` | QF-SH-25 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `aa183959fd854e09` |
+| `QE-W3B-egress-consent` | QF-SH-33, QF-SH-34 | BROWSER_DOMAIN_REAL | USER | PASS | none | `0aacb1693301131d` |
+| `QE-W3B-provider-select` | QF-SH-32 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `1d01526447a3d671` |
+| `QE-W3B-release-candidate` | QF-GW-16 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_75990b0a23dc0a924cf61fe5d39447ba` | `7883ff1c05819bf8` |
+| `QE-W3C-counterexamples-03` | QF-03-15 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `993fc7886d1e59eb` |
+| `QE-W3C-parity-03` | QF-03-14 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `a18a905bd8dfa3e0` |
+| `QE-W3C-preview-02` | QF-02-05, QF-02-06, QF-02-08 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `affe19cc2429cbba` |
+| `QE-W4-branch-child-cursor` | QE-T043, QE-T068 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_986e4a99bcbb718892ee75e870757dd2` | `6601f888bba8ffa1` |
+| `QE-W4-loop-map-counts` | QE-T037, QF-00-07 | BROWSER_DOMAIN_REAL | USER + ADMIN | PASS | none | `5c02df0cc75f32ea` |
+| `QE-W4-next-capsule-child` | QE-T043, QE-T068, QE-T075, QF-06-03, QF-06-12 | BROWSER_QUANTBT_REAL | ADMIN + USER | PASS | `rrun_3672b9cf759653d7671ec106b2bf4a27` | `4fd802194bee001f` |
+| `QE-W4-question-cancel-refused` | QE-T054, QF-SH-13 | BROWSER_DOMAIN_REAL | USER | PASS | none | `824bad78d8e4a922` |
+| `QE-W4-read-results-series` | QE-T042 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_ae973cf751c8ca98e1d3db73558823a3` | `bb27a321cbf0972e` |
+| `QE-W4-source-switch-mid-stream` | QE-T086, QF-SH-24 | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `500c118fa9666d7b` |
+| `QE-W4-start-brief-composer` | QE-T038, QF-01-06, QF-SH-19 | BROWSER_DOMAIN_REAL | USER | PASS | none | `4a8bd75f8b0aa875` |
+| `QE-W4-stream-persistence` | QE-T050 | BROWSER_DOMAIN_REAL | USER | PASS | none | `45904bfe91dbaa42` |
+| `QE-W4-suggestion-no-dispatch` | QE-T028, QF-SH-15 | BROWSER_DOMAIN_REAL | USER | PASS | none | `22b41b24631ac8fc` |
+| `QE-W5-walkthrough-recheck` |  | BROWSER_DOMAIN_REAL | ADMIN | PASS | none | `d7dd5453ce9b4a68` |
+| `QF-04-15-run-cancel` | QF-04-15, QE-J10 | BROWSER_QUANTBT_REAL | ADMIN | PASS | `rrun_a5bdc39c7228ab54e452ff0b1cf406a1` | `381ad722695e62ab` |
+| `QF-W4-unknown-session-neutral` | QF-SH-31 | BROWSER_DOMAIN_REAL | ADMIN + USER + USER | PASS | none | `a8211d0e5ab3272d` |
 
 All receipts were written on the images above, built from the committed head `6f305579` by `cell.sh export` on fresh cell volumes (teardown, same env, data snapshot and flags; the fresh start of DX-374). 156 of the 159 spec runs passed on their first run. Two failed on `ERR_NETWORK_CHANGED` and passed on the automatic retry (`qe-p14-research-smoke`, `qe-p30e-walkthrough`; F70). `qe-p30d-library-page` failed on 304s counted as aborted (F75) and passed on its third attempt after three spec commits on the same images, on 58 versions where the closing run had 202 (DX-442). `qe-p13-provider-off` ran in the fault pass. Receipts that still carry a limitation sentence written before a rebuild ("fails on the 45b95065 images", QE-P12-pacing-reason's "on the d1113d4a images the 04 checks fail") PASS on `f73fdb09`; those sentences no longer apply.
 
@@ -288,16 +327,16 @@ Receipt fields (A2 §16.2): every receipt carries `tested_head_sha`, `app_build_
 
 | Journey | A2 Pass line | Verdict | Why |
 |---|---|---|---|
-| QE-J01 | canonical result, binding right, UI metrics = source, no model, no regression from AI Native | NOT MET (partial) | each run's Hub tiles and report values = its API; the OFF and ON runs are not compared and the other manual screens were not smoke-tested OFF / ON |
-| QE-J02 | real worker / DB / artifacts, no fake run or registry, origin / ACL / exposure kept, other workspace cannot read the artifact | NOT MET (partial) | formula half met; candle analysis, its plot and counterexamples not run (R5) |
+| QE-J01 | canonical result, binding right, UI metrics = source, no model, no regression from AI Native | MET | each run's Hub tiles and report values = its API (J01 ON and OFF); every manual Research screen smoke-tested ON then OFF with the same values (QE-P14-research-smoke ON / OFF, QE-T094); a direct metric-by-metric comparison of the OFF run against the ON run is not asserted (two runs, each equal to its own API) |
+| QE-J02 | real worker / DB / artifacts, no fake run or registry, origin / ACL / exposure kept, other workspace cannot read the artifact | MET | formula and candle halves: EPISODES and CANDLE_FEATURES / EVENT_STUDY analyses on the real snapshot in the separate worker (QE-A3A-bars-analysis, QE-P19B-analysis-candle-kinds), the plot (QE-A3B-helper-preview, QE-W3C-preview-02) and counterexamples with overlap, censoring and gaps (QE-A3A-region-counterexamples, QE-W3C-counterexamples-03); origin / ACL / exposure kept (QE-T004, QE-T070) |
 | QE-J03 | native receipts and a real registered version, defaults not invented, a failed gate does not register, DRAFT needs no performance evidence | MET | gates, DRAFT and no evidence asked (J03, W1 cold import); 03 Inputs read "default · not declared" against the contract, none invented (W1 inputs); a FAIL never offers Review (W1 fail-reload); duplicate bytes replay the same version and a semver conflict is refused on 03 (W1). The preview and target-check steps need bars (R5) |
 | QE-J04 | run created by the real authority, requested spec = approved manifest, no fake completion, run and evidence apart, child inherits no result | MET | J04 (run, evidence, child) and QE-P13b-04-binding-runtime: the approval's manifest digest and plan revision = the plan's, the node's requested-spec digest = the Research requested-spec, progress and evidence reads, the stored requested spec = the node's field by field |
 | QE-J05 | no result inserted by the adapter, answering a question runs nothing, a duplicate tool event has no second effect, scripted inference labelled | MET | setup (probe draft, Check, Register, pins) went through the API; review failure → retry review added (DX-340) |
 | QE-J06 | reuse not counted as compute, remaining plan never reruns admitted nodes, backend counts, background continuation meets the core contract or reports a real blocker | MET | reuse declared on 04 and approved (budget new 1 · reused 1, the approval covers the EXECUTE node only, a not-exact pick refused on the line: W3 reuse-composer); remaining plan, steer, pause and revoke on 04 (J06, W3); counts from the backend; continuation by the server runner with the tab closed (W3-T036) and across a control-api restart (QE-P12-runner-restart); a manual Research run next to the continued batch stays out of its counts, pacing receipts and commands, Run Library lists each run once (QE-P12-concurrent-manual-job). Short validity is API-only by design |
-| QE-J07 | actual protocol / schedule / cutoff shown, raw best ≠ selected, fixed windows never folds, Mode 5 never independent OOS, unadmitted modes refused | NOT MET | fixed windows and the refusal met; Split / Search / Freeze open and say "fixed profile no search" (QE-P13b-research-split-search-freeze); raw best ≠ selected and modes 4 / 5 need an executed search, a consumer gap (DX-339); two reads FAILED READ_UNAVAILABLE |
-| QE-J08 | no model-built URL, child / parent and evidence authority apart, no dead `release-v1.1` link; direct entry does not replace the protected entry hook | NOT MET | direct entry met; the Research entry hooks are protected (R7, BR-09 / BR-86) |
+| QE-J07 | actual protocol / schedule / cutoff shown, raw best ≠ selected, fixed windows never folds, Mode 5 never independent OOS, unadmitted modes refused | NOT MET (partial) | fixed windows, the refusal, the advanced per-fold causal copy made from 05 and read back (A3F-full-verification-return, a3w2d-experiment-full-verification) are met; raw best ≠ selected and Modes 4 / 5 need an executed search, which the cell's profiles keep PROFILE_NOT_OPENED (owner flag; A3F receipt limitation) |
+| QE-J08 | no model-built URL, child / parent and evidence authority apart, no dead `release-v1.1` link; direct entry does not replace the protected entry hook | MET | direct entry; the Research entry hooks are mounted (A3-G: Run Library row → 04 / 01, Journey Map ai_native_* cards cold and bound with Back to Journey Map, Hub Back with no #stage= carried; QE-A3G-library-origin, QE-A3G-journey, QE-A3G-hub-back); no model-built URL (QE-T083) |
 | QE-J09 | revoke blocks SSE / late reply / tool / dispatch; causal scope refuses the future; counts and errors leak nothing | MET | revoke and no-leak met; QE-P16-causal-cutoff refuses the future through data and notes on a bound cutoff, an analysis after the retrospective switch writes new exposure; the DATASET binding reads no bars (R5), so the refusal is what is proven, not a bar value |
-| QE-J10 | persisted state restored, stale worker fenced, no blind resubmit, no half-committed artifact, stopping the agent does not cancel a run | NOT MET (partial) | restore and one run met; the analysis worker crash mid-job fails the attempt typed with no artifact and a late report moves nothing (QE-P13-worker-restart, QE-P13-analysis-cancel); a second worker replica's fencing token is unit-only; a crash at artifact finalize and stop-agent not injected on the cell |
+| QE-J10 | persisted state restored, stale worker fenced, no blind resubmit, no half-committed artifact, stopping the agent does not cancel a run | NOT MET (partial) | restore, one run, the analysis worker crash mid-job (QE-P13-worker-restart), a crash at artifact finalize ingested once (QE-P14-finalize-crash), the run that ends during a Control API restart kept COMPLETED (QE-A3W2B-restart-run, F12) and stop-agent not cancelling a run are met; a second worker replica's fencing token stays unit-only (one worker on the cell) |
 | QE-J11 | scope / coverage checkable, refs right after summary, exposure kept, review retry does not rerun the backtest, usage counted once | MET | review failure → retry review in J05 (receipt maps QE-J11): READY on retry, runs 1 before and after |
 | QE-J12 | rollback deletes no canonical run, no execution side effect, nothing uncontrolled while off, the admitted run continues under its owner | MET | runtime off switch without a restart (DX-344): the admitted run COMPLETED under Research, AI Native rows unchanged while off and equal after; the env flag path still restarts control-api (F12) |
 

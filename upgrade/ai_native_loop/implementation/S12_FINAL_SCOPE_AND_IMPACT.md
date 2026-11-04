@@ -136,6 +136,8 @@ Wave 3E (DX-473…476) and the second closing triage (DX-471/472) touch AI Nativ
 wired line pair in `durable_worker.py` (additive inside its wave-2 entry, 0 deletions after 1a25ad5b); no new manifest
 entry. Guard on 1a25ad5b: 1 714 rows, 15 FAIL.
 
+Closing-3 triage (DX-478) changed two AI Native product files with failing-first tests — `screens/RefineCandidate.tsx` (Test parity offered while the chart shows the head's target) and `ai-native/authoring/authoring.controller.ts` (`GET previews/:previewId` accepts the `vt_` ids of parity / E2 previews) — plus real specs, the walk spec and the burst classifier; no manifest entry. Guard on 74e99572: 1 722 rows, 15 FAIL. Closing 4 on 74e99572 is the closing `CLOSING_MANIFEST.json` pins (DX-479).
+
 ## 3. Not changed, and why
 
 | Item | Reason |

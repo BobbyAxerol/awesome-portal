@@ -1,0 +1,150 @@
+{
+  "schema_version": "ai-native.closing-manifest.v1",
+  "branch": "feat/ai-native/anx-00-01-thanhvuong",
+  "approved_base_sha": "7818d5631e0da37563bca5715fd46d40b66ef1de",
+  "product_code_sha": "3c1564c86ed145fe775013cb8d90136b8c0aef8e",
+  "test_code_sha": "f64c14a8617486a5a77bc743c496447637d5683e",
+  "docs_sha": "74e9957297d046c0155941d04f4549472cc806e0",
+  "dirty_tree": false,
+  "runtime_binding_ref": "quantbt-engine==1.1.1; quantbt-native==0.4.2; primus-historical-market-data==0.1.0rc3 (constraints/portal.txt; cell-identity.json engine_release)",
+  "images": {
+    "control-api": "sha256:ae9ea821ca94531ea6701c90fb00c8bbcdfc906cb03548e7ba0719f80a13402b",
+    "portal-api": "sha256:d58ac4579b9e5fefb715b48b72528e1ff5193a9e66d3630d3006b5c9f2f735c8",
+    "quant-worker-py": "sha256:d58ac4579b9e5fefb715b48b72528e1ff5193a9e66d3630d3006b5c9f2f735c8",
+    "portal-web": "sha256:64547799036e63765663e5557bd749bcefff467762047b8e173be602cd10c87d",
+    "roadmap-task-board-api": "sha256:4299fee405b1caf8d32b634d81ebc4ab3cf0ef5c634393a044b2d2860b5d2c91",
+    "portal-postgres": "sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685",
+    "portal-nats": "sha256:b83efabe3e7def1e0a4a31ec6e078999bb17c80363f881df35edc70fcb6bb927"
+  },
+  "dataset_snapshot_refs": [
+    "hmd:2026-08-14T0847#manifest-sha256:1f16db3544a9fb59bee522800d7832a6bc893755cd19bc7d173aef9be2404494"
+  ],
+  "db_migration_head": "1723680000204_ai-native-full-verifications-v1.sql",
+  "cell_config_digest": "sha256-16:1168eb43d52ed929 (~/.config/ai-native-cell/cell.env after the closing, every slot restored)",
+  "flags_digest": "sha256-16:59e3e5ff42d283b5 (cell-identity.json features, sorted JSON)",
+  "actor_capability_manifest_ref": "~/.config/ai-native-cell/identities.json sha256-16:e6e0674999054b41 (cell-admin ADMIN, cell-researcher USER member, cell-outsider non-member, cell-revoked); workspaces.json sha256-16:647c91cc023fd084",
+  "run_set_id": "closing-4 74e9957297d0 cellrun_a3w4",
+  "canonical_run_refs": [
+    "rrun_0b93ee3c5c570a9dc5fc8e8164ec7474",
+    "rrun_0bb82202d01bde0fee2c62ee29226d9c",
+    "rrun_0f8ef5751debf89aaa305f6511233568",
+    "rrun_127e64c3fac8890052c62159a6c8c52e",
+    "rrun_1e0ca93824957e6041b1c5e842cabb91",
+    "rrun_270a32743e6f0e017130a8ec0224e35b",
+    "rrun_29a6b3779bb5b147446adfbce0b8e827",
+    "rrun_2b739bc7430525b650817de0be127a8d",
+    "rrun_2d5dfde2b7291fc65acda64449dd0085",
+    "rrun_2d8b332023a62e07ff6fb3e58fa19a36",
+    "rrun_3206881a00a7e95fe9e862d6fe1d8fc7",
+    "rrun_3672b9cf759653d7671ec106b2bf4a27",
+    "rrun_3a5308ab7303a516a3b7da8556f545d5",
+    "rrun_400942603d29af639956e7a8894287b7",
+    "rrun_403150785755512c69ff7d4cb571be85",
+    "rrun_4986525931d42e2a873f816a5c8b6e04",
+    "rrun_4a1a33072891de8ecbfd90d9ed5d8082",
+    "rrun_4a738172b861ae8b5f7965fc9135ddb3",
+    "rrun_4f7fc6eb13118b8bbf816cff6b083226",
+    "rrun_56114d58372bf30cf1257a328dde9657",
+    "rrun_650f2fa5112ac3845a69bb3391f6ac80",
+    "rrun_66f8aaadb9b5ab4f4647df1680295a7c",
+    "rrun_6b75e1be28330da2262d733dd431e77d",
+    "rrun_6ce88d37bac0bbaf22766980dcf5a6e9",
+    "rrun_7149b9de40b64b677381e0b9466af381",
+    "rrun_715b5db13206058e0cc45752363e292b",
+    "rrun_75990b0a23dc0a924cf61fe5d39447ba",
+    "rrun_76ce225847622a6877d627baa6858931",
+    "rrun_79b30b6c2042f1552556eac0db09e463",
+    "rrun_7b7a3785a823fcf6d84df21d65b1d78e",
+    "rrun_85e76ce0f77178c2bdf14eaea55a846f",
+    "rrun_863a44bb39e2c5c1ea4d35ecd686262e",
+    "rrun_8f18389c537c9053be933d1e24a47c03",
+    "rrun_91089e86afe6a81556e8504e30ada4fb",
+    "rrun_948cbe11ad65458320ad557215855444",
+    "rrun_975a9d0059545941d623714671f46bfc",
+    "rrun_986e4a99bcbb718892ee75e870757dd2",
+    "rrun_9f10534019433e591f1c163c58c3f79b",
+    "rrun_a037e2604c0e32cb80d40f1685660d77",
+    "rrun_a5bdc39c7228ab54e452ff0b1cf406a1",
+    "rrun_a7b92171c38e2fa0bba7c0792a6d86dd",
+    "rrun_a9639b4aeb0714facc7e7818da86f882",
+    "rrun_ae973cf751c8ca98e1d3db73558823a3",
+    "rrun_b0fd31b5485ed37504443ab816ed3940",
+    "rrun_b358aed6f347fa666879648328e0cc57",
+    "rrun_b5e51d46eb2997bd314be16a76e0f8f1",
+    "rrun_bd39262c9f870aed614838fdf439bff2",
+    "rrun_c030cd80aa1fcdf105213ff914aecca7",
+    "rrun_c06bd15eccb0247c89aa457498730d08",
+    "rrun_c466c81dd35642eec0cda40c63923d35",
+    "rrun_c57be208224c2627ccc72ccc4a68e457",
+    "rrun_c64699f6e023264c8ab501a3a35ed910",
+    "rrun_c6d938e059df0ce02ece971782a4b769",
+    "rrun_cd702be655e4d0658c4377ade1457dae",
+    "rrun_cefbd80fb462c198901e1153325495e2",
+    "rrun_d06f500e19d4e76c1b3a63c4e4cd7e76",
+    "rrun_d10bd40f62e20ec0303f80bcd9e8038f",
+    "rrun_d12ef257757eedbb5530dc6b20bad9b8",
+    "rrun_d9403ded1cf148a40ed598f00c0d8272",
+    "rrun_da0a1cffacb4e35aa6eed9c9f8775e7a",
+    "rrun_dc5a5b1a342b964e652141867b1c84b3",
+    "rrun_dd9d43f3eec04cb28bb5c956009f8b49",
+    "rrun_dedb88f5edfd417c8444a61c613404f5",
+    "rrun_e4955b21043cdd3cee4158cd34a719d3",
+    "rrun_e60a32f5c705209b2d847e35b4d94491",
+    "rrun_eb3b324ffb27cecd526c9477f01a83dd",
+    "rrun_ec172d242e7b413630b6eabc36cdffd7",
+    "rrun_ee84041da1003ccdf3b82e86e1252781",
+    "rrun_f7315dc431dd1fbe533c0a7caf217cd6",
+    "rrun_f8327ec12037318672207390b26c6e43",
+    "rrun_ff12d6d494d4ef67dc4a62f409218edb"
+  ],
+  "scope_approval_refs": [
+    "DX-444 (AP-01…04)",
+    "BOBBY-2026-11-03-A3 (SCOPE_MANIFEST.yaml, approved_hunks.json)",
+    "DX-446 (14 guard rows)"
+  ],
+  "actual_draft_pr_url": null,
+  "merged_to_dev_or_main": false,
+  "not_applicable": {
+    "actual_draft_pr_url": "the Draft PR into dev is opened by Vuong from the compare page after the docs commit that carries this manifest (no gh CLI on the hosts); QE-T105 stays NOT_RUN until then"
+  },
+  "native_provider": "NOT_RUN",
+  "matrix": {
+    "rows": 236,
+    "unique_ids": 236,
+    "status": {
+      "PASS": 232,
+      "NOT_RUN": 4
+    },
+    "core": {
+      "rows": 209,
+      "status": {
+        "PASS": 209
+      }
+    },
+    "disposition": {
+      "DECISION_RECORDED": 3,
+      "PROVIDER_PENDING": 1
+    },
+    "core_open_ids": [],
+    "matrix_digest": "4d29beabb71c8ef7"
+  },
+  "qe_t": {
+    "rows": 108,
+    "status": {
+      "PASS": 106,
+      "BLOCKED": 1,
+      "NOT_RUN": 1
+    }
+  },
+  "receipts": {
+    "receipts": 291,
+    "by_status": {
+      "BLOCKED": 1,
+      "PASS": 290
+    },
+    "attempts": 291,
+    "first_attempt_pass": 290,
+    "digest": "a1b6d88218caf0a6"
+  },
+  "status": "DOMAIN_READY_PROVIDER_PENDING"
+}

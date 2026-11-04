@@ -470,5 +470,9 @@ Base of this round: `9d618e51b89f481a2bc00f354e5a663d067912ed` (P31 + comments).
 | S12-A3-28 | `35b882fc65a6ec0cd5332cec6dc654b9444725c2` | `fix(portal): S12-A3 W3E — event re-reads never cancel the read in flight; gap recovery per session (F76)` |
 | S12-A3-29 | `ed98d9ca13725185b76e7e827d3effc41df9c269` | `test(ai-native): S12-A3 W3E — burst spec with a request classifier and a typed burst receipt` |
 | S12-A3-30 | `1f39275e091240e2e9bcaa8312d95aad418263d8` | `docs(ai-native-loop): S12-A3 W3E — stability_burst.sh runner, DX-473…476, as-built, impact note` |
+| S12-A3-31 | `3c1564c86ed145fe775013cb8d90136b8c0aef8e` | `fix(ai-native): S12-A3 closing 3 — 03 offers Test parity while the chart shows the head's target; parity previews readable by id` |
+| S12-A3-32 | `f64c14a8617486a5a77bc743c496447637d5683e` | `test(ai-native): S12-A3 closing 3 — nine real-spec fixes, the 00–06 walk spec, weak entity-tag comparison in the burst classifier` |
+| S12-A3-33 | `74e9957297d046c0155941d04f4549472cc806e0` | `docs(ai-native-loop): S12-A3 — DX-477 (third closing, walk, burst), DX-478 (triage), cell flag slots, test-adapter keys, COMMIT_PLAN §S12-A3` |
+| S12-A3-34 | this commit (closing-4 docs) | `docs(ai-native-loop): S12-A3 closing 4 — registers, report, closing manifest, hand-off §0, phase report (DX-479)` |
 
-The closing-3 triage commits (fix, tests, docs) and the closing-4 docs commit are appended to this table by the final docs commit of the round (full SHAs); until then `git log 9d618e51..HEAD` is the record.
+Code head of the closing-4 cell: `74e9957297d046c0155941d04f4549472cc806e0` (A3-33; product code A3-31, test code A3-32). The closing-4 docs commit (A3-34) carries the registers, the report, the closing manifest and HANDOFF §0; `CLOSING_MANIFEST.json` pins `docs_sha` to A3-33, the last docs commit before it.
