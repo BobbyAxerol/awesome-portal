@@ -55,7 +55,11 @@ test("QE-P20B-nav-lane: from 05 to the Run Library and Lineage and back, source,
   const sessionId = /\/(ses_[a-z2-7]{20})$/.exec(page.url())![1]!;
   const snapshot = () => getJson(context, `${API}/sessions/${sessionId}/snapshot`);
   await expect.poll(async () => (await snapshot()).axes.task, { timeout: 180_000, intervals: [1_000] }).toMatch(/^(IDLE|COMPLETED|FAILED|STOPPED|WAITING_INPUT)$/);
-  const pinned = await context.request.patch(`${API}/sessions/${sessionId}/context`, { headers: await headers(context), data: { expected_revision: (await snapshot()).context.revision, pin: [{ ref_kind: "RUN", ref: runId }, { ref_kind: "ALPHA", ref: alphaId }] } });
+  /* 05 draws the session's first RUN pin (`pinnedRunOf`); a session that already holds another run keeps drawing it (closing 4), so the other
+     RUN pins are unpinned in the same write, as the Choose run card does (`runPinPatch`). */
+  const pinSnapshot = await snapshot();
+  const otherRunPins = (pinSnapshot.context.pinned_refs as { ref_kind: string; ref: string }[]).filter((ref) => ref.ref_kind === "RUN" && ref.ref !== runId);
+  const pinned = await context.request.patch(`${API}/sessions/${sessionId}/context`, { headers: await headers(context), data: { expected_revision: pinSnapshot.context.revision, pin: [{ ref_kind: "RUN", ref: runId }, { ref_kind: "ALPHA", ref: alphaId }], ...(otherRunPins.length ? { unpin: otherRunPins } : {}) } });
   expect(pinned.status(), await pinned.text()).toBeLessThan(300);
   assertions.push(`setup (API, not under test): session ${sessionId}, RUN ${runId} and ALPHA ${alphaId} pinned`);
 
@@ -149,9 +153,13 @@ test("QE-P20B-nav-entries: the Run Library entry and the Attempt Lineage entry a
   expect(pick, "a COMPLETED run of the admin workspace admitted by an AI Native command of cell-admin's own session, listed on its alpha's Attempt Lineage").toBeTruthy();
   const { runId, alphaId, sessionId } = pick!;
   const snapshot = () => getJson(context, `${API}/sessions/${sessionId}/snapshot`);
-  const pinned = await context.request.patch(`${API}/sessions/${sessionId}/context`, { headers: await headers(context), data: { expected_revision: (await snapshot()).context.revision, pin: [{ ref_kind: "RUN", ref: runId }] } });
+  /* 05 draws the session's first RUN pin (`pinnedRunOf`); a session that already holds another run keeps drawing it (closing 4), so the other
+     RUN pins are unpinned in the same write, as the Choose run card does (`runPinPatch`). */
+  const pinSnapshot = await snapshot();
+  const otherRunPins = (pinSnapshot.context.pinned_refs as { ref_kind: string; ref: string }[]).filter((ref) => ref.ref_kind === "RUN" && ref.ref !== runId);
+  const pinned = await context.request.patch(`${API}/sessions/${sessionId}/context`, { headers: await headers(context), data: { expected_revision: pinSnapshot.context.revision, pin: [{ ref_kind: "RUN", ref: runId }], ...(otherRunPins.length ? { unpin: otherRunPins } : {}) } });
   expect(pinned.status(), await pinned.text()).toBeLessThan(300);
-  assertions.push(`setup (API, not under test): run ${runId} (GET run-origins: AI_NATIVE, OWNER, session ${sessionId}; on GET research lineage of ${alphaId}); RUN ${runId} pinned on that session`);
+  assertions.push(`setup (API, not under test): run ${runId} (GET run-origins: AI_NATIVE, OWNER, session ${sessionId}; on GET research lineage of ${alphaId}); RUN ${runId} pinned on that session (${otherRunPins.length} other RUN pin(s) unpinned in the same write)`);
 
   await page.goto(`${ROOT}/read-results/${sessionId}`);
   await expect(page.locator("[data-run-line]")).toHaveText(runId, { timeout: 60_000 });
