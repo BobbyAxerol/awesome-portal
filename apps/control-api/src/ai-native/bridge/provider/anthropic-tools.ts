@@ -43,7 +43,7 @@ export class AnthropicReadSession {
   private readonly interactions: RecordedInteraction[] = [];
   private pendingInteraction: RecordedInteraction | null = null;
   constructor(private readonly handle: TurnHandle, initial: AiNativeContextMaterialization | null,
-    options: { reads: boolean; interactions: boolean; proposals?: boolean } = { reads: true, interactions: false }, saved?: AnthropicSessionState) {
+    options: { reads: boolean; interactions: boolean; proposals?: boolean; experiments?: boolean; reviews?: boolean } = { reads: true, interactions: false }, saved?: AnthropicSessionState) {
     if (saved) {
       this.baseDigest = saved.baseDigest;
       for (const pair of saved.aliases) this.aliases.set(...pair);
@@ -65,6 +65,12 @@ export class AnthropicReadSession {
       // Proposal is a bounded gateway operation. Apply, Reject, Check candidate,
       // registration and dispatch remain user actions, never native aliases.
       if (options.proposals && tool.name === "draft.propose_change" && tool.effect_class === "PROPOSE_CHANGE") {
+        this.aliases.set(nativeToolName(tool.name), tool.name);
+      }
+      // DRAFT preparation is not approval. Review submissions remain proposals;
+      // the gateway validates task scope, evidence and every persisted finding.
+      if ((options.experiments && tool.name === "experiments.prepare" && tool.effect_class === "PREPARE_EXPERIMENT")
+        || (options.reviews && tool.name === "reviews.submit" && tool.effect_class === "PROPOSE_CHANGE")) {
         this.aliases.set(nativeToolName(tool.name), tool.name);
       }
     }
@@ -213,12 +219,18 @@ export class AnthropicReadDecoder {
     } else if (d.type === "content_block_stop") {
       if (this.open === null || this.open !== d.index) malformed();
       const b = this.blocks[this.open!];
-      if (b.type === "tool_use") {
-        try { b.input = this.json ? object(JSON.parse(this.json)) : {}; } catch { malformed(); }
-      } else if (b.type === "thinking" && !b.signature) malformed();
+      // max_tokens may close a tool block mid-JSON. Keep the byte bound, but
+      // defer tool JSON validation until the final stop reason is known.
+      if (b.type === "thinking" && !b.signature) malformed();
       this.open = null;
     } else if (d.type === "message_delta") {
-      if (!this.id || this.open !== null) malformed();
+      if (!this.id) malformed();
+      if (this.open !== null) {
+        // Fine-grained tool input may end at max_tokens without block_stop.
+        // This is truncation only: never turn that open input into a call.
+        if (d.delta?.stop_reason !== "max_tokens" || this.blocks[this.open!].type !== "tool_use") malformed();
+        this.open = null;
+      }
       const reason = d.delta?.stop_reason;
       if (reason) {
         if (this.stop) malformed();
@@ -236,9 +248,13 @@ export class AnthropicReadDecoder {
     } else if (d.type === "message_stop") {
       if (!this.id || !this.stop || this.open !== null) malformed();
       const calls = this.blocks.filter(v => v.type === "tool_use");
-      if ((this.stop === "AWAITING_TOOL_RESULTS") !== (calls.length === 1)) malformed();
+      if (this.stop === "AWAITING_TOOL_RESULTS") {
+        if (calls.length !== 1) malformed();
+        try { calls[0].input = this.json ? object(JSON.parse(this.json)) : {}; } catch { malformed(); }
+      } else if (this.stop !== "MAX_OUTPUT_TOKENS" && calls.length !== 0) malformed();
       this.terminal = true;
-      out.push({ kind: "read-terminal", reason: this.stop!, usage: this.usage, blocks: structuredClone(this.blocks) });
+      out.push({ kind: "read-terminal", reason: this.stop!, usage: this.usage,
+        blocks: this.stop === "MAX_OUTPUT_TOKENS" ? [] : structuredClone(this.blocks) });
     } else throw new WireError("CAPABILITY_UNSUPPORTED");
     return out;
   }

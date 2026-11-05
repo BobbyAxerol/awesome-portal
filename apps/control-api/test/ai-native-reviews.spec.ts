@@ -230,6 +230,14 @@ describe("S7-B1 · review request (S7-1, DX-202, DX-203)", () => {
     expect(task).toMatchObject({ kind: "REVIEW", state: "RUNNING" });
     const userTurn = Object.values(h.sessions.state.turns).find((turn) => turn.task_id === receipt.task_id && turn.role === "USER")!;
     expect(userTurn.client_message_id).toBe(`rvw.${receipt.review_id}`);
+    // The current USER action carries executable review intent, never retained task data.
+    expect(userTurn.text).toContain(`Request review · experiment ${xpt.experiment_id}`);
+    for (const runId of h.store.state.attempts[0].scope.run_ids) expect(userTurn.text).toContain(runId);
+    expect(userTurn.text).toContain("Read canonical evidence for this review scope, then use reviews.submit");
+    expect(userTurn.text).toContain("After its committed receipt arrives");
+    expect(userTurn.text).toContain("Do not approve, dispatch or rerun QuantBT");
+    expect(userTurn.text).toContain("do not accept findings or upgrade claims");
+    expect(userTurn.text).toContain("Missing evidence is an absence, never an invented value");
     // The compiled tool block of a REVIEW attempt is the REVIEW subset (reviews.submit included), so it differs from the mode subset.
     const attempt = Object.values(h.sessions.state.attempts).find((row) => row.turn_id === receipt.turn_id)!;
     const toolBlock = (attempt.context_plan as { plan: { blocks: Array<{ kind: string; digest: string }> } }).plan.blocks.find((block) => block.kind === "TRUSTED_RUNTIME_REFERENCE")!;
@@ -265,6 +273,10 @@ describe("S7-B1 · review request (S7-1, DX-202, DX-203)", () => {
     expect("counts" in readout.ran && readout.ran.counts).toMatchObject({ planned_nodes: 6, reused_nodes: 2 });
     const second = await h.reviews.request({ actorUserId: USER }, WS, { session_id: sessionId, scope, idempotency_key: key() });
     expect(second.ordinal).toBe(2);
+    const retryTurn = Object.values(h.sessions.state.turns).find((turn) => turn.task_id === second.task_id && turn.role === "USER")!;
+    expect(retryTurn.text).toContain(`Retry review (attempt 2) · experiment ${xpt.experiment_id}`);
+    expect(retryTurn.text).toContain("then use reviews.submit to store source-checked proposed findings");
+    expect(retryTurn.text).toContain("Do not approve, dispatch or rerun QuantBT");
     settleTurn(h, second.turn_id, "FAILED");
     const before = counts(h);
     const capped = await rejection(h.reviews.request({ actorUserId: USER }, WS, { session_id: sessionId, scope, idempotency_key: key() }));

@@ -29,7 +29,8 @@ export function nativeRequest(c: ProviderConnection, content: AiNativeContextMat
   if (c.provider === "openai") return { model: c.model, instructions: system, input,
     stream: true, store: false, max_output_tokens: c.dispatch_grant!.max_output_tokens };
   if (c.provider === "anthropic") return { model: c.model, system, messages: input, stream: true,
-    max_tokens: c.dispatch_grant!.max_output_tokens };
+    max_tokens: c.dispatch_grant!.max_output_tokens,
+    ...(c.anthropic_thinking === undefined ? {} : { thinking: { type: c.anthropic_thinking } }) };
   return { model: c.model, messages: [{ role: "system", content: system }, ...input], stream: true,
     thinking: { type: "disabled" }, stream_options: { include_usage: true }, max_tokens: c.dispatch_grant!.max_output_tokens };
 }
@@ -51,7 +52,8 @@ export function usageQuantities(provider: ProviderFamily, usage: Json) {
     if (total !== null && ordinary !== null && read !== null && ordinary + read !== total) throw new Error("Inconsistent prompt count.");
   }
   const reasoning = provider === "openai" ? count(usage.output_tokens_details?.reasoning_tokens)
-    : provider === "deepseek" ? count(usage.completion_tokens_details?.reasoning_tokens) : null;
+    : provider === "anthropic" ? count(usage.output_tokens_details?.thinking_tokens)
+    : count(usage.completion_tokens_details?.reasoning_tokens);
   if (reasoning !== null && output !== null && reasoning > output) throw new Error("Inconsistent output count.");
   return { ordinary_input_tokens: ordinary, cache_read_input_tokens: read, cache_write_input_tokens: write,
     cache_write_buckets: [], input_total_tokens: total, output_tokens: output, reasoning_tokens_in_output: reasoning };

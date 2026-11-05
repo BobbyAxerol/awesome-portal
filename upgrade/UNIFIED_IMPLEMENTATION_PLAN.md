@@ -18341,8 +18341,9 @@ làm đổi Research, chưa enable production và chưa promote dev/main.
 | ANPI-P1 | `SOURCE_COMMITTED / ANTHROPIC_NATIVE_L1_L4_PASS / C4_PASS` | Source `ff9dd72b…` passed the normal hook; one real `claude-haiku-5-5` POST, text stream + `END_TURN`, L1–L4 and real-PG receipts PASS; owned cell removed, no production activation. OpenAI/DeepSeek native NOT_RUN; see §15.13 |
 | ANPI-P2 | `SOURCE_COMMITTED / NATIVE_READ_CONTINUATION_PASS / C4_PASS` | `fb6faffacdee3e9645b041d739ad79c049bd0c22`; normal-hook log, exact landed tree and final C4 reconciled in `P2_PHASE_CLOSEOUT.json`. 14,381 backend tests passed; exactly two native read/continuation POSTs; no production activation. See §15.14–15.15 |
 | ANPI-P3 | `SOURCE_COMMITTED / NATIVE_INTERACTION_CONTINUATION_PASS / C4_PASS` | `c0e30341327efe87f67a7071d3b35a5d72557f07`; captured normal-hook exit 0, exact landed tree and final C4 verified by `P3_PHASE_CLOSEOUT.json`. 14,417 backend tests passed; P3 allowance consumed. See §15.15–15.16 |
-| ANPI-P4 | `NATIVE_PROPOSAL_CONTINUATION_PASS / BROWSER_DOMAIN_REAL_PASS / NORMAL_HOOK_ENFORCED_AT_LANDING` | Exactly two approved Haiku 5.5 requests; real-PG proposal/checkpoint and exact-revision parser/gates PASS. Browser five checks PASS on unchanged production bundle; C4 and exact landed tree recorded in external `P4_PHASE_CLOSEOUT.json` only after the normal hook passes. No production activation. See §15.16 |
-| ANPI-P5…P6 | `NOT_STARTED` | Dependencies and evidence remain phase-specific; separate assignment required |
+| ANPI-P4 | `SOURCE_COMMITTED / NATIVE_PROPOSAL_CONTINUATION_PASS / C4_PASS` | `fb11cee18d04b999d63416b7f1e80430b455b500`; normal-hook exit 0, exact tree/identity, clean worktree and final C4 verified by `/tmp/anpi-p4-x90_er9q/checks/P4_PHASE_CLOSEOUT.json`. 14,439 backend tests passed; both native slots consumed. See §15.16–15.17 |
+| ANPI-P5 | `IN_PROGRESS / NATIVE_REVIEW_PENDING / NORMAL_HOOK_ENFORCED_AT_LANDING` | Exact approved two-run compute passed. Twelve of 14 owner-approved native slots consumed under USD 14.15; actual SSE proves thinking/output truncation. Bridge/parser correction and S12 fixture reference fix are in progress; no P5 commit landed. Full source, native review and phase-wide C4 remain open. See §15.17 and the output-budget recovery packet |
+| ANPI-P6 | `NOT_STARTED` | Dependencies and evidence remain phase-specific; separate assignment required |
 | ANPI-P7 | `NOT_STARTED` | Final deltas, native quality/cost và candidate qualification |
 | Research promotion | `NOT_AUTHORIZED_BY_THIS_PLAN` | Quyết định riêng của Bobby trên exact qualified candidate |
 
@@ -18403,12 +18404,11 @@ CI/receipts, migration resolution, reuse impact analysis, accepted debt và owne
 decision. Connection chỉ opaque ref; secrets không vào Git/PR/artifacts.
 Metadata promotion ghi receipt riêng, tránh một manifest tự chứa SHA của chính nó.
 
-**Current next action:** finish ANPI-P4 source landing through the normal hook
-and reconcile its exact tree/identity with final C4 and `P4_PHASE_CLOSEOUT.json`.
-Native proposal/continuation, real-PG Apply/Reject/exact-revision parser/gates
-and the five-check production-bundle browser lane have passed. Both P4 slots
-are consumed; no allowance reset/retry. P5 real experiment/review is next-ready
-only after P4's actual closeout and Bobby's separate assignment and native
+**Current next action:** implement and qualify Bobby's assigned ANPI-P5 on
+`fb11cee18d04b999d63416b7f1e80430b455b500`. Follow §15.17 for the default-off
+provider boundary, source/domain checks, exact plan approval, isolated real
+QuantBT work and evidence/review. P4 closed with normal-hook and final C4 PASS;
+its two native slots remain consumed. P5 native dispatch needs its separate
 grant. Source branches, shared cells and promotion remain outside scope.
 I0–I3 residuals remain disclosed; other-provider native and account/subscription
 routes stay unqualified.
@@ -18819,4 +18819,98 @@ Source gate is `NORMAL_HOOK_ENFORCED_AT_LANDING`: final acceptance requires the
 captured normal-hook exit 0, exact landed tree/identity and final C4. Private
 receipts are `/tmp/anpi-p4-x90_er9q/checks/normal-commit.result.json` and
 `P4_PHASE_CLOSEOUT.json`; no invented self-SHA is embedded in the commit.
-P5 remains unassigned. [P4 scope, evidence and C4 retention](ai_native_loop/integration/ANPI_P4_PROPOSALS_AND_EXACT_REVISION_CHECK_2026-11-05.md).
+P5 was unassigned at that source landing and is now assigned under §15.17.
+[P4 scope, evidence and C4 retention](ai_native_loop/integration/ANPI_P4_PROPOSALS_AND_EXACT_REVISION_CHECK_2026-11-05.md).
+
+## 15.17. ANPI-P5 — assigned experiment/evidence/review slice (2026-11-05)
+
+Bobby assigned P5 after P4 closed at
+`fb11cee18d04b999d63416b7f1e80430b455b500`. P4's normal hook passed with
+1,942 contract tests and 14,439 backend tests (27 skips, one todo); exact tree,
+Bobby identity, clean worktree and final C4 are recorded in
+`/tmp/anpi-p4-x90_er9q/checks/P4_PHASE_CLOSEOUT.json`.
+
+P5 remains on `chore/ai-native-integration-20261104`. No source branch writes,
+push, production/shared-cell activation, engine modification or P6 assignment
+is implied. The public provider contract remains `1.1.0`.
+
+| Step | Work and authority | Exit evidence |
+|---|---|---|
+| P5.1 | Add independent, default-off Anthropic API-key opt-ins for the exact `experiments.prepare` / `PREPARE_EXPERIMENT` and `reviews.submit` / `PROPOSE_CHANGE` tools in the trusted materializer | Exact alias/effect, capability revision, key mode and refusal tests; no compile/approve/dispatch/retry/accept alias |
+| P5.2 | Reuse received experiment compiler, native admission, command lookup, evidence reader and review domain; provision a bounded private cell and immutable source/dependency manifests | Build/types and affected regressions; real-PG identity, plan/approval mismatch, duplicate/unknown and missing-evidence cases |
+| P5.3 | Native DRAFT plan through the gateway, committed receipt before continuation; Check plan on the user path; present the exact READY plan for compute approval | Separate P5 native allowance; plan ID/revision/digest, registered source, dataset/window and resource budget visible before approval |
+| P5.4 | Explicit user approval through the existing service, JIT preflight/admission, canonical QuantBT execution and terminal reconciliation | Actual worker/run/attempt/spec/dataset/engine refs and terminal evidence; HTTP 202 is never completion; no direct run/evidence DB writes |
+| P5.5 | Read real evidence and request REVIEW through the domain; submit proposed findings through the gateway and continue after commit | Exact run/lane/revision references, source-checked values, persisted review and browser/negative evidence; prose remains unverified and decisions unaccepted |
+| P5.6 | Review actual receipts, bounded teardown/C4 and normal-hook source landing | Exact reviewed tree, Bobby identity, normal-hook exit 0 and phase closeout; P6 still requires separate assignment |
+
+Bobby assigned P5 and approved the exact current-USER `reviewTurnText` hunk,
+then authorized correcting received implementation in integration. No further
+producer/source permission is pending. His latest replacement P5 allowance is
+**14 total native requests / USD 14.15**; twelve immutable slots are consumed,
+slots13–14 remain unused. Conservative reservation is USD12.09216; actual
+billed/cache cost is UNKNOWN. Prior allowances are superseded, not reset.
+
+[The exact two-run packet](ai_native_loop/integration/ANPI_P5_EXACT_COMPUTE_APPROVAL_REQUEST_2026-11-05.md)
+covered one same-spec manual baseline and one exact-plan dispatch, sequential
+without retry. Both reached COMPLETED with COMPLETE sealed evidence. Replay
+kept one canonical command/run; no more compute is authorized. One approval,
+one command and zero acceptances remain the canonical counts.
+
+Native DRAFT/receipt continuation passed. Native review remains honestly failed
+with no output. Retain every earlier attempt: reference-only instructions,
+2048-token truncation, the rigid harness's rejected legitimate reread, and the
+later malformed tool results. Slots11–12 have actual owner-only raw SSE;
+slot12 reports max_tokens, output4096 and thinking_tokens2850, with incomplete
+tool JSON and no content_block_stop. Haiku5.5 defaults to adaptive thinking;
+the integration missed its interaction with this output cap. This is not a
+provider-outage claim or a successful review.
+
+The integration candidate adds a qualified, explicit Haiku API-key thinking
+setting, correct truncation classification with no executable partial input,
+and reported thinking usage without double counting. Bridge anpi-p5.2 and
+usage mapping anpi-p5.usage.1 retain public contract1.1.0. No permission,
+policy, schema or engine changes. The current-USER instructions retain the
+original middle-dot separator so S12 fixtures do not absorb punctuation into
+a run reference. Exact actual-SSE replay and 373 affected tests passed (three existing skips).
+All three failed S12 assertions passed their focused retake, including actual
+PostgreSQL output persistence; 72 unrelated cases were excluded by selection.
+The delimiter-fix source rebuild and frozen manifests passed; the latest actual
+snapshot retry rehearsal passed 14 checks with four SCRIPTED responses, zero
+new native/compute calls and exact owned cleanup. Native is still NOT_RUN on
+this new thinking-disabled candidate.
+
+The full normal source hook returned exit1: 1,942 contract tests passed;
+backend 14,461 passed, three S12 review/retry failures, 27 skips and one todo.
+No commit landed. The three failures exposed the fixture reference separator
+issue; READY/evidence checks remain unchanged. Preserve the failed receipt in
+`recovery-v1/checks/normal-commit.result.json`; re-run the normal hook on the
+combined final tree. A started hook or an earlier source-only C4 is not phase
+closure.
+
+Two remaining slots cannot cover a fresh read → submit → committed-receipt
+continuation. A concrete **17 total requests / USD17.15** replacement is only
+proposed, not authorized; the runner refuses before dispatch without that
+exact owner decision. At most five new requests, same Haiku/key/workspace,
+cap4096 and explicit thinking disabled; full conservative reserve USD17.14336.
+No automatic network retry, extra compute, acceptance, deployment or P6.
+
+[Current output-budget/SSE recovery packet](ai_native_loop/integration/ANPI_P5_OUTPUT_BUDGET_AND_SSE_RECOVERY_2026-11-06.md)
+records actual failures, source paths, receipts and the pending allowance.
+[Earlier recovery history](ai_native_loop/integration/ANPI_P5_NATIVE_REVIEW_RECOVERY_REQUEST_2026-11-05.md)
+remains retained. The latest snapshot preserves review ordinal3 and the same
+task/turn; a future actual user retry creates model attempt4, never a fourth
+review or a new session to evade the limit.
+
+P5.5 native review and P5.6 source/C4 remain open. Phase closure requires actual
+native proposed findings, committed receipt before END_TURN, browser readout,
+normal-hook exact-tree landing and phase-wide C4 across all three private
+roots. Research/Thanhvuong source branches are unchanged. The model's text,
+provider profile and successful tool result never grant compute or finding
+acceptance. No scripted response is relabelled as a native pass. P6 is unassigned.
+
+Private P5 root: `/tmp/anpi-p5-ng2kjz_1`, owner Bobby, retained through P7
+reconciliation. Initial capacity: 44.10% root free. Only disposable P5
+resources may be created/removed; historical data mounts remain read-only,
+PGDATA uses bounded tmpfs, and shared images/caches retain lineage.
+
+[P5 working packet](ai_native_loop/integration/ANPI_P5_EXPERIMENT_EVIDENCE_REVIEW_2026-11-05.md).

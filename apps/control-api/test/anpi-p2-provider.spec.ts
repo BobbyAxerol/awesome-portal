@@ -75,7 +75,7 @@ function harness(edit?: (c: ProviderConnection) => void) {
   const content = { materialize: vi.fn(async () => m) };
   const actors = { resolve: async () => ({ schema_version: "ai_native.actor_context.v1" as const, actor_context_ref: "acx_1",
     kind: "ATTEMPT" as const, workspace_id: "ws_1", actor_user_id: "actor_1", attempt_id: ATTEMPT, model_profile_ref: "profile_1", live }) };
-  const fetcher = vi.fn<typeof fetch>(async () => response(transcript(fetcher.mock.calls.length === 1)));
+  const fetcher = vi.fn<typeof fetch>(async (): Promise<Response> => response(transcript(fetcher.mock.calls.length === 1)));
   const core = new NativeProviderBridge({ connections: new ProviderConnections([c], actors, { apiKey: async () => "private-unit-key" }),
     content, fetch: fetcher, now: () => NOW, timeoutMs: 2000 });
   const port = new ValidatingBridge(core, { origin: "ADAPTER", timeoutMs: 3000 });
@@ -222,7 +222,10 @@ describe("ANPI-P2 Anthropic read-tool boundary", () => {
     })));
     const first = await step(h);
     expect(first.events.some(e => e.type === "tool.call.completed")).toBe(false);
-    expect(first.last.type).toBe("turn.failed"); expect(h.fetcher).toHaveBeenCalledTimes(1);
+    if (kind === "max-tokens") expect(first.last).toMatchObject({ type: "turn.completed",
+      payload: { terminal_reason: "MAX_OUTPUT_TOKENS", pending_tool_call_ids: [] } });
+    else expect(first.last.type).toBe("turn.failed");
+    expect(h.fetcher).toHaveBeenCalledTimes(1);
   });
   it("refuses parallel tool calls even if the provider ignores disable_parallel_tool_use", async () => {
     const h = harness(); h.fetcher.mockImplementation(async () => response(transcript(true, events => {

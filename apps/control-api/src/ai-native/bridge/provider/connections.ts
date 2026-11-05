@@ -29,9 +29,16 @@ export const ConnectionSchema = z.object({
   read_tools_enabled: z.boolean().optional(),
   interactions_enabled: z.boolean().optional(),
   proposals_enabled: z.boolean().optional(),
+  experiments_enabled: z.boolean().optional(),
+  reviews_enabled: z.boolean().optional(),
+  // Explicit server-side Haiku 5.5 budget control; omission preserves provider defaults.
+  anthropic_thinking: z.enum(["adaptive", "disabled"]).optional(),
   dispatch_grant: DispatchGrantSchema.optional(),
-}).strict().refine(c => (!c.read_tools_enabled && !c.interactions_enabled && !c.proposals_enabled) || (c.provider === "anthropic" && c.auth_mode === "SERVER_HELD_API_KEY"),
-  { message: "Native tools and interactions require the Anthropic API-key transport." });
+}).strict().refine(c => (!c.read_tools_enabled && !c.interactions_enabled && !c.proposals_enabled && !c.experiments_enabled && !c.reviews_enabled) || (c.provider === "anthropic" && c.auth_mode === "SERVER_HELD_API_KEY"),
+  { message: "Native tools and interactions require the Anthropic API-key transport." })
+  .refine(c => c.anthropic_thinking === undefined || (c.provider === "anthropic" && c.model === "claude-haiku-5-5"
+    && c.auth_mode === "SERVER_HELD_API_KEY"),
+  { message: "Explicit thinking configuration is qualified only for the Haiku 5.5 API-key transport." });
 export type ProviderFamily = z.infer<typeof ProviderFamily>;
 export type ProviderConnection = z.infer<typeof ConnectionSchema>;
 export interface CredentialCustody {

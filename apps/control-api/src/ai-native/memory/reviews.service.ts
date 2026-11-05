@@ -65,7 +65,7 @@ export function reviewTurnText(scope: AiNativeReviewScope, ordinal: number): str
   if (scope.plan_revision_id) parts.push(`plan ${scope.plan_revision_id}`);
   if (scope.node_id) parts.push(`node ${scope.node_id}`);
   parts.push(`runs ${scope.run_ids.join(", ")}`);
-  return parts.join(" · ");
+  return `${parts.join(" · ")} · Read canonical evidence for this review scope, then use reviews.submit to store source-checked proposed findings. After its committed receipt arrives, acknowledge the proposal and end the turn. Do not approve, dispatch or rerun QuantBT, and do not accept findings or upgrade claims. Missing evidence is an absence, never an invented value.`;
 }
 
 @Injectable()
