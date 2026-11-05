@@ -204,6 +204,7 @@ import { AiNativeCapsulesService } from "./capsules/capsules.service";
 import { AiNativeCapsulesController, AiNativeCapsulesEnabledGuard } from "./capsules/capsules.controller";
 // S8-B1 (ANX-08): validating boundary, adapter seam, capability read, binding + actor context, egress + consent, provider axis, S8-1…S8-5.
 import { AiNativeActorContextService } from "./provider/actor-context";
+import { AI_NATIVE_PROVIDER_ADAPTERS } from "./bridge/provider/adapter.module";
 import { AiNativeCapabilityService } from "./provider/capability.service";
 import { AiNativeProviderGateway } from "./provider/gateway-hooks";
 import { AiNativeProviderAxisService } from "./provider/provider.axis";
@@ -314,6 +315,7 @@ export const AI_NATIVE_CONTROLLERS: Type<unknown>[] = [AiNativeSessionController
   AiNativeAvailabilityController, AiNativeRunOriginsController];
 
 export const AI_NATIVE_PROVIDERS: Provider[] = [
+  ...AI_NATIVE_PROVIDER_ADAPTERS,
   AiNativeEnabledGuard,
   /* S12-P10 (F12, DX-344): the no-restart off switch the gate, the background passes and the event streams read. */
   AiNativeRuntimeSwitch,

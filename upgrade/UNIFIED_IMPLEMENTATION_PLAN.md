@@ -18336,9 +18336,9 @@ làm đổi Research, chưa enable production và chưa promote dev/main.
 | PLAN | `PLAN_RECORDED` | Giữ đủ 7 phase; nhận nguồn được Bobby giao sau lần lập plan |
 | I0 | `SOURCE_PINNED_WITH_HANDOFF_LIMITATIONS` | T `404d5f0c…`, R_INITIAL local `4b8622e50…`; provenance/ancestry đã kiểm, residual acceptance riêng |
 | I1 | `SOURCE_RECEIVED` | Fast-forward B tới full T_RECEIVED; 177 commit, không thay nhánh T |
-| I2 | `SOURCE_RESOLVED / NOT_COMMITTED / GATES_OPEN` | 22 conflict đã resolve; final focused retake 94/94, typecheck/build đạt; full normal gate chưa hoàn tất, source QA residual giữ nguyên, xem §15.9 |
-| I3 | `MIGRATION_QUALIFIED / NORMAL_MERGE_GATE_OPEN` | Forward 0205 và consumer retake 46/46 đạt; old SQL/ledger và quyền DB giữ nguyên, xem §15.10 và history-join packet; full normal hook/B_BASE chưa đóng |
-| ANPI-P1 | `ENTRY_PREPARED / NOT_STARTED` | Follow-through đã giao; chờ B_BASE, provider/model, mode/connection và budget; xem ANPI_P1_ENTRY_HANDOFF_2026-11-04.md |
+| I2 | `SOURCE_MERGE_COMMITTED` | `d238a370e17b66f36bdbb99f15fb684067f74834`; exact T/R parents preserved; normal hook passed, no source-branch writes; see §15.12 |
+| I3 | `B_BASE_QUALIFIED_WITH_DISCLOSED_RESIDUALS` | Real-PG fresh/upgrade/restore and normal hook passed; frontend final build passed, full-suite Formula residual remains disclosed; see §15.12 |
+| ANPI-P1 | `OWNER_APPROVED / OFFLINE_TESTS_PASS / NATIVE_NOT_RUN` | Three API-key text transports; 191 passed / 2 inherited skips including 59 P1 cases, flag-OFF DB 5/5 plus build/restore after resolver fix; normal-hook source landing still required; Haiku / one request / USD 2 approved, key pending; see §15.12 |
 | ANPI-P2…P6 | `NOT_STARTED` | Theo dependencies và evidence từng phase |
 | ANPI-P7 | `NOT_STARTED` | Final deltas, native quality/cost và candidate qualification |
 | Research promotion | `NOT_AUTHORIZED_BY_THIS_PLAN` | Quyết định riêng của Bobby trên exact qualified candidate |
@@ -18400,13 +18400,13 @@ CI/receipts, migration resolution, reuse impact analysis, accepted debt và owne
 decision. Connection chỉ opaque ref; secrets không vào Git/PR/artifacts.
 Metadata promotion ghi receipt riêng, tránh một manifest tự chứa SHA của chính nó.
 
-**Next action hiện tại:** hoàn tất final source checks và normal merge hook
-của I2; NAV-I2-05 đã có retake 33/33 mà không đổi expected digest. I3 đã tái
-hiện MIG-I3-01 trên disposable target: cần producer chốt upgrade path an toàn,
-không đổi SQL immutable/ledger để đi vòng lỗi. Xem packet và request ở §15.9.
-Chỉ khi I3 đạt mới mở implementation provider. Không bắt đầu P1 từ S11 cached
-snapshot. Plan không tự nhận quyền dùng credentials, tiêu tiền gọi model,
-can thiệp cell người khác hoặc tích hợp vào nhánh chung.
+**Current next action:** finish the owner-approved ANPI-P1 offline and normal
+hook gates, then qualify one exact native connection/model within the assigned
+budget and pricing ceiling. I0–I3 landed as `d238a370e17b66f36bdbb99f15fb684067f74834`;
+their disclosed residuals remain visible. See §15.11. No real request is
+authorized by an empty environment template or guessed model. P2–P7 require
+separate owner assignments; source branches, shared cells and promotion remain
+outside this phase.
 
 Changelog 2026-11-04: thêm §15 và top-level pointer theo Bobby; chuyển kiểm nền
 Research lên trước 7 phase provider, giữ quyền ghi duy nhất trên integration.
@@ -18601,3 +18601,60 @@ run still records its shell-edit exit2 and no restore credit. These receipts
 do not replace the final normal merge hook. Research was observed at
 `aca3632500ea0a04bd04c309b178db982396b20f` without receiving that delta;
 R_INITIAL/T_RECEIVED remain the explicit baseline pins.
+
+## 15.12. Qualified B_BASE and owner-approved ANPI-P1 — 2026-11-05
+
+I0–I3 landed as `d238a370e17b66f36bdbb99f15fb684067f74834`, tree
+`a0f0323bbd54ec2501d00bfa5d1e4dc852e4b3ea`, exact parents R_INITIAL
+`4b8622e50dc84e26886ecfdeb050968a1c245d3e` and T_RECEIVED
+`404d5f0c76e520650be3e11c61f3342eac63b71a`. The unchanged normal hook passed
+contracts 1,942/1,942 and backend 14,290 tests (27 skipped, 1 todo, zero failed),
+including real-PG preservation/restore. Final frontend typecheck/build and the
+approved 22-case Account reconciliation passed; full frontend Formula lifecycle
+debt stays disclosed. This closes the old merge-gate dependency, not T-CLOSE
+or promotion. Newer Research commits were observed but not received.
+
+Bobby separately approved ANPI-P1 after requiring phase-by-phase permission.
+The [P1 provider packet](./ai_native_loop/integration/ANPI_P1_PROVIDER_IMPLEMENTATION_2026-11-05.md)
+records the adapter-local contract 1.1.0 decision, exact scope, eight-method
+behavior, three official API-key transports, grant/pricing gates, independent
+review and current evidence. The existing `.v1` schemas and consumer constant
+are preserved. Registration uses only the two pre-agreed additive module hunks;
+all implementation remains in the provider-owned boundary.
+
+The first focused offline retake passed57/57; final strict-wire tests pass
+191 cases /2 inherited skips across5 files, including59/59 P1. The source-plus-P1
+predecessor typecheck passed; the unchanged normal hook must compile and verify
+the exact final tree before source landing. Independent review's five real
+findings have fixes and regression coverage: lazy materializer DI, fresh
+consent/digest fence after credential IO, bigint USD reservations, partial usage
+retention and native block ordering; its targeted16-check retake found no
+remaining blockers within P1. The first normal hook then exposed a real flag-OFF
+regression: the new connection resolver returned a synchronous value to a
+consumer that chains `.catch()`. The unchanged DB suite reproduced missing
+usage receipts; the I3 module comparison passed 5/5 plus restore. The
+provider-owned factory now implements the typed asynchronous resolver contract.
+Updated ON/OFF/wrong-scope regressions pass in the 191-test offline retake;
+the unchanged DB suite passes 5/5, final source build and actual PG restore
+(exit 0, 285.83 seconds). A fresh full normal hook still requires its actual
+receipt before landing. The P1 packet retains failed evidence and retake locations.
+The public environment template remains OFF; the private environment was not
+read or mounted, and no native request/deployment/push/source-branch write
+occurred. Native qualification remains **NOT_RUN**.
+
+Bobby selected Anthropic Claude Haiku, resolved from the official current
+documentation to `claude-haiku-5-5`, and approved **one request / USD 2 maximum**.
+He will populate `ANTHROPIC_API_KEY` in the ignored private environment later;
+that file remains unread. Qualification is confined to the assigned isolated
+P1 workspace/actor and requires real materializer/consent, explicit connection,
+owner/rate provenance and an expiring grant before dispatch. Revalidate model
+access and pricing at qualification time. No missing-key substitute is allowed.
+Account/subscription auth remains separately unavailable; no account-token
+proxy or API-key fallback.
+
+ANPI-CONSUMER-01 records a future profile↔connection selection contract review:
+the existing consumer chooses a connection by auth/billing match, so P1 exposes
+only one unambiguous provider/profile per actor and qualifies transports
+sequentially. This packet neither changes Thanhvuong's consumer nor assigns
+P2–P7. P1 closes only with actual native/evidence/C4 and source-commit gates;
+subsequent phases require Bobby's separate approval.
