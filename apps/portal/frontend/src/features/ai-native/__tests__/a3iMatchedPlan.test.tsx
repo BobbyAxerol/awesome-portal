@@ -29,9 +29,25 @@ const NEXT_PL = "pl_matchedaaaaaaaaaaaaaa";
 const WAIT = { timeout: 3000 };
 const posts = (fragment: string) => calls.filter((call) => call.method === "POST" && call.url.endsWith(fragment));
 
+/** A4-C (QF-03-16 sizing): the head pins a weight 1.5 against the baseline's 1, on a run whose route params and seed differ too. */
+let sizingCase = false;
+
 /** The head plan: the ready probe, compared with BASELINE and CONFOUNDED on the data binding, the windows and the route. */
 function confoundedPlan(): AiNativePlanRevision {
   const plan = s5ReadyPlan();
+  if (sizingCase) {
+    const spec = plan.spec as AiNativeProbeSpec;
+    return {
+      ...plan,
+      spec: { ...spec, baseline_run_id: BASELINE, pins: { ...spec.pins, weight: { decimal: "1.5" } } },
+      comparability_absence_reason: null,
+      comparability: {
+        status: "CONFOUNDED", baseline_run_id: BASELINE, same_axes: ["data.dataset_id"],
+        intended_differences: ["alpha_binding", "parameter_space_overrides.weight"], uncontrolled_differences: ["random_seed", "route_params"],
+        missing_axes: [], interpretation_limits: ["one trial"],
+      },
+    };
+  }
   return {
     ...plan,
     spec: { ...(plan.spec as AiNativeProbeSpec), baseline_run_id: BASELINE },
@@ -106,7 +122,12 @@ function serve(patch: Partial<Server> & { axis?: Parameters<typeof r3Snapshot>[0
       if (url.includes("/activity")) return json(200, { schema_version: "ai_native.activity_page.v1", session_id: SID, items: [], next_after_seq: null, has_more: false, event_cursor: 0, as_of_utc_ms: 1 });
       if (url === `${API}/experiments/${S5_XPT}/plans` && method === "POST") return server.compile();
       if (url === `${API}/plans/${S5_PL}`) return json(200, confoundedPlan());
-      if (url.startsWith(`/api/v1/research/runs/${BASELINE}/requested-spec`)) return json(200, BASELINE_SPEC);
+      if (url.startsWith(`/api/v1/research/runs/${BASELINE}/requested-spec`)) {
+        return json(200, sizingCase
+          ? { ...BASELINE_SPEC, requested_spec: { ...BASELINE_SPEC.requested_spec, random_seed: 8, route_params: { scale: "1.0" },
+            parameter_space_overrides: [{ name: "entry_z", kind: "pin", value: 1.5 }, { name: "rsi_length", kind: "pin", value: 14 }, { name: "weight", kind: "pin", value: 1 }] } }
+          : BASELINE_SPEC);
+      }
       if (url === `${API}/authoring/validations` && method === "POST") {
         const record = r3Validation("PASS");
         server.validations[record.validation_id] = record;
@@ -158,6 +179,7 @@ const card = () => document.querySelector("[data-card='confounded']") as HTMLEle
 const go = () => document.querySelector("[data-matched-go]") as HTMLButtonElement;
 
 beforeEach(() => {
+  sizingCase = false;
   window.sessionStorage.clear();
   window.localStorage.clear();
 });
@@ -246,6 +268,33 @@ describe("A3-I · QF-03-16 Align and re-check prepares the matched plan", () => 
     });
     await waitFor(() => expect(document.querySelector("[data-matched-refusal]")?.textContent).toContain("PLAN_HEAD_CONFLICT"), WAIT);
     expect(where()).toBe(refinePath(SID));
+    expect(posts("/approvals")).toHaveLength(0);
+  });
+
+  it("A4-C: a sizing pin is a probe input: offered unchecked as the tested variable, aligned on the baseline's row when chosen; the route stays", async () => {
+    sizingCase = true;
+    serve();
+    await waitFor(() => expect(card()).not.toBeNull(), WAIT);
+    const shown = card() as HTMLElement;
+    const pins = await waitFor(() => {
+      const box = shown.querySelector("[data-align-group='pins']") as HTMLInputElement | null;
+      if (!box) throw new Error("no pins group");
+      return box;
+    }, WAIT);
+    expect(pins.checked).toBe(false);
+    expect(shown.querySelector("[data-align-group='random_seed']")).not.toBeNull();
+    await waitFor(() => expect(shown.querySelector("[data-align-groups]")?.textContent).toContain("pins · weight 1 (here 1.5)"), WAIT);
+    expect(shown.querySelector("[data-stays-reason='ROUTE']")?.textContent).toBe(`route_params · ${MATCHED_STAYS}`);
+    expect(shown.querySelector("[data-stays-reason='FIXED']")).toBeNull(); // no contract read of these bytes: the compiler decides
+    fireEvent.click(pins);
+    await waitFor(() => expect(go().disabled).toBe(false), WAIT);
+    await act(async () => {
+      fireEvent.click(go());
+    });
+    await waitFor(() => expect(posts(`/experiments/${S5_XPT}/plans`)).toHaveLength(1), WAIT);
+    const sent = posts(`/experiments/${S5_XPT}/plans`)[0].body as { spec: AiNativeProbeSpec };
+    expect(sent.spec.pins).toEqual({ ...(s5ReadyPlan().spec as AiNativeProbeSpec).pins, weight: 1 });
+    expect(sent.spec.random_seed).toBe(8);
     expect(posts("/approvals")).toHaveLength(0);
   });
 });

@@ -1629,7 +1629,7 @@ export function RefineCandidate() {
           </Card>
         </div>
       ) : null}
-      {confounded ? <MatchedPlanCard confounded={confounded} onRecheck={view === "recover" && draft && checkBlocked === null ? alignAndCheck : null} recheckBusy={aligning || checking} /> : null /* A3-I (QF-03-16) */}
+      {confounded ? <MatchedPlanCard confounded={confounded} contract={contract} onRecheck={view === "recover" && draft && checkBlocked === null ? alignAndCheck : null} recheckBusy={aligning || checking} /> : null /* A3-I (QF-03-16) */}
       {view === "expired" ? (
         <div className="mono an-reason" role="status" data-expired-note>
           {EXPIRED_NOTE}

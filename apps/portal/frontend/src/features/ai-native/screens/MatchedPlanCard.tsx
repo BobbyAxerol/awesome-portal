@@ -17,7 +17,7 @@ import { findAffordance } from "../api/actionDispatcher";
 import { toAiNativeRefusal } from "../api/aiNativeRefusal";
 import { experimentsApi, experimentsDetails } from "../api/experimentsClient";
 import { aiNativeKeys } from "../api/queryKeys";
-import type { AiNativePlanRevision } from "../api/types";
+import type { AiNativeDraftRevisionContract, AiNativePlanRevision } from "../api/types";
 import { progressApi } from "../../../research/progressClient";
 import type { VerifyEntryState } from "../routes";
 import { reasonText } from "../state/axes";
@@ -27,6 +27,7 @@ import {
   baselineInputsOf,
   baselineWords,
   confoundedProbe,
+  fixedPinsOf,
   GROUP_WORD,
   MATCHED_BASELINE_READING,
   MATCHED_COMPILING,
@@ -34,8 +35,8 @@ import {
   MATCHED_LABEL,
   MATCHED_NONE_CHOSEN,
   MATCHED_NOT_OFFERED,
-  MATCHED_STAYS,
   matchedSpec,
+  staysLines,
   type AlignGroup,
 } from "../state/matchedPlan";
 import { useResolveNavigation } from "../state/navigation";
@@ -59,8 +60,10 @@ function refusalLine(error: unknown): string {
   return `experiments.prepare · not done · ${native}${refusal.code ? `${refusal.code} · ` : ""}${refusal.message}`;
 }
 
-export function MatchedPlanCard({ confounded, onRecheck, recheckBusy }: {
+export function MatchedPlanCard({ confounded, onRecheck, recheckBusy, contract = null }: {
   confounded: NonNullable<ReturnType<typeof confoundedProbe>>;
+  /** A4-C: the contract read of the draft head; when it describes the plan's bytes, its FIXED pins are listed as staying different. */
+  contract?: AiNativeDraftRevisionContract | null;
   /** The head re-read + Check, when the draft head moved since its last check; null otherwise. */
   onRecheck: (() => Promise<void>) | null;
   recheckBusy: boolean;
@@ -71,8 +74,8 @@ export function MatchedPlanCard({ confounded, onRecheck, recheckBusy }: {
   const keys = useIntentKeys();
   const go = useResolveNavigation();
   const { plan, spec, comparability } = confounded;
-  const { groups, stays } = alignmentOf(comparability);
-  const [chosen, setChosen] = useState<AlignGroup[]>(groups);
+  const { groups, initial, pins, stays } = alignmentOf(comparability, fixedPinsOf(spec, contract));
+  const [chosen, setChosen] = useState<AlignGroup[]>(initial);
   const [compiling, setCompiling] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [answer, setAnswer] = useState<AiNativePlanRevision | null>(null);
@@ -87,7 +90,7 @@ export function MatchedPlanCard({ confounded, onRecheck, recheckBusy }: {
   const inputs = baselineInputsOf(baselineQuery.data ?? null);
   const affordance = findAffordance(snapshot?.available_actions ?? [], "experiments.prepare");
   const live = chosen.filter((group) => groups.includes(group));
-  const built = matchedSpec(spec, inputs, live);
+  const built = matchedSpec(spec, inputs, live, pins);
   const blockedReason: string | null = affordance === null
     ? MATCHED_NOT_OFFERED
     : !affordance.enabled
@@ -148,14 +151,16 @@ export function MatchedPlanCard({ confounded, onRecheck, recheckBusy }: {
                 onChange={(event) => setChosen((prev) => (event.target.checked ? [...prev, group] : prev.filter((item) => item !== group)))}
                 data-align-group={group}
               />{" "}
-              {GROUP_WORD[group]} · {baselineQuery.data ? baselineWords(group, inputs) ?? "not published by the baseline run" : MATCHED_BASELINE_READING}
+              {GROUP_WORD[group]} · {baselineQuery.data ? baselineWords(group, inputs, { names: pins, spec }) ?? "not published by the baseline run" : MATCHED_BASELINE_READING}
             </label>
           ))}
           {groups.length === 0 ? <span className="mono an-absent">no probe input differs · nothing a probe plan can align</span> : null}
         </fieldset>
         {stays.length > 0 ? (
           <div className="mono an-note" data-confounded-stays>
-            {stays.join(" · ")} · {MATCHED_STAYS}
+            {staysLines(stays).map((line) => (
+              <div key={line.reason} data-stays-reason={line.reason}>{line.text}</div>
+            ))}
           </div>
         ) : null}
         <div className="mono an-note">next · matched plan · {live.length > 0 ? live.map((group) => GROUP_WORD[group]).join(", ") : "nothing chosen"} from {comparability.baseline_run_id} · existing runs never re-pinned · compute approved on 04</div>
