@@ -28,9 +28,16 @@
  *
  * Not proven here: Mode 4 / Mode 5 and imported-alpha search on the cell (their recipes exist but the cell's flags leave
  * them PROFILE_NOT_OPENED; A3-F inventory), and any claim about edge: the run may well show none (A3 §7.6).
+ *
+ * A4-D (QA-07, D2) · the second test is the admitted branch, ready for the owner's grant (AR-1): while setup-options
+ * serves no ENABLED Mode 4 / Mode 5 profile for the binding it records BLOCKED with the served pair refusals and its
+ * owner (never PASS) and skips; once admitted it runs each admitted mode from 05 and asserts, from the run's own
+ * current-source evidence, that Mode 4 per-fold causal was executed fold by fold and that Mode 5 selected a candidate
+ * other than the raw IS best, then that 05 reads the run's protocol, fold navigation and the agent's search read.
  */
 import { expect, test } from "@playwright/test";
 
+import { AR1_BLOCKER, MODE_4, MODE_5, admitted, closedPairs, protocolOn05, repin, runFromOffer, searchExecuted, type SetupOptions } from "./a4d-admitted";
 import { ORIGIN, ROOT, csrf, observe, signedIn, workspaceOf, writeReceipt } from "./cell";
 
 const API = "/api/v1/quantbt/ai-native";
@@ -203,5 +210,63 @@ test("A3-F: 05 → Send to full verification → native per-fold causal run → 
     expected_source_refs: ["GET research/runs/setup-options", "POST research/runs request lineage", "GET quantbt/runs/{id}/current-source/split|search|freeze",
       "POST ai-native/experiments/{id}/full-verifications (W2D)", "GET ai-native/experiments/{id} full_verifications (W2D)"],
     limitation: "Mode 4 / Mode 5 and imported search are PROFILE_NOT_OPENED on the cell (flags); this run is Mode 1 per-fold causal" });
+  await context.close();
+});
+
+test("A4-D · admitted branch (AR-1): Mode 4 per-fold causal executed fold by fold and Mode 5 selected ≠ raw best, from the run's evidence and on 05", async ({ browser }) => {
+  const context = await signedIn(browser, "cell-admin");
+  const page = await context.newPage();
+  const network = observe(page);
+  const assertions: string[] = [];
+  const headers = async () => ({ Origin: ORIGIN, "x-portal-csrf": await csrf(context) });
+  const library = await (await context.request.get(`/api/v1/quantbt/runs?workspace_id=${workspaceOf("cell-admin")}&status=COMPLETED&limit=50`)).json();
+  const probe = (library.items as { run_id: string; binding?: { alpha_version_id?: string } | null; mode?: { protocol?: string } }[])
+    .find((item) => item.binding?.alpha_version_id === DELTA.version && item.mode?.protocol === "three_window_decay");
+  expect(probe, "a completed Delta fixed run (QE-J01)").toBeTruthy();
+  const probeRun = probe!.run_id;
+  await page.goto(`${ROOT}/start`);
+  await page.getByRole("textbox", { name: "Message" }).fill(`A4-D ${NONCE}: Mode 4 / Mode 5 full verification`);
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await page.waitForURL(/\/s\/ses_[a-z2-7]{20}$/, { timeout: 60_000 });
+  const sessionId = /\/(ses_[a-z2-7]{20})$/.exec(page.url())![1]!;
+  const snapshot = await (await context.request.get(`${API}/sessions/${sessionId}/snapshot`)).json();
+  const pinned = await context.request.patch(`${API}/sessions/${sessionId}/context`, { headers: await headers(),
+    data: { expected_revision: snapshot.context.revision, pin: [{ ref_kind: "RUN", ref: probeRun }, { ref_kind: "ALPHA", ref: DELTA.alpha }] } });
+  expect(pinned.status()).toBe(200);
+  const setupRead = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/v1/research/runs/setup-options", { timeout: 60_000 });
+  await page.goto(`${ROOT}/read-results/${sessionId}`);
+  await page.getByRole("button", { name: "Actions" }).click();
+  const setup = (await (await setupRead).json()) as SetupOptions;
+  const chosen = [admitted(setup, MODE_4).find((row) => row.optimization_schedule === "per_fold_causal") ?? admitted(setup, MODE_4)[0], admitted(setup, MODE_5)[0]]
+    .filter((row): row is NonNullable<typeof row> => row !== undefined);
+  const base = { test_id: "A4D-mode4-mode5-admitted", mapped_requirement_ids: ["QA-07", "QE-J07", "A3-7.2", "A3-7.6"], lane: "BROWSER_QUANTBT_REAL" as const,
+    actor_roles: ["ADMIN"], actors: ["cell-admin" as const], provider_mode: "TEST_ADAPTER" as const,
+    expected_source_refs: ["GET research/runs/setup-options", "GET quantbt/runs/{id}/current-source/split|search|freeze", "GET quantbt/runs/{id}/evidence"] };
+  if (chosen.length === 0) {
+    /* The refusal branch: the evidence while the grant is pending, labelled with its owner. */
+    assertions.push(`BLOCKED-with-owner: setup-options for ${DELTA.version} serves no ENABLED Mode 4 / Mode 5 profile; pairs ${closedPairs(setup).join(", ") || "none listed"}`);
+    writeReceipt({ ...base, status: "BLOCKED", assertions, network: network.entries, canonical_run_refs: [probeRun], persistence_assertion_refs: [],
+      blocked_by: AR1_BLOCKER, limitation: "nothing about Mode 4 / Mode 5 execution is claimed while they are PROFILE_NOT_OPENED" });
+    await context.close();
+    test.skip(true, "Mode 4 / Mode 5 PROFILE_NOT_OPENED on this cell (AR-1)");
+    return;
+  }
+  const runs: string[] = [];
+  let pinnedRun = probeRun;
+  for (const profile of chosen) {
+    const runId = await runFromOffer(page, context, sessionId, probeRun, profile);
+    runs.push(runId);
+    assertions.push(`${profile.profile_id} (${profile.optimization_mode} · ${profile.optimization_schedule}) from 05 → ${runId} COMPLETED, CLONE_OF ${probeRun}`);
+    assertions.push(...await searchExecuted(context, runId, profile));
+    await repin(context, headers, sessionId, pinnedRun, runId);
+    pinnedRun = runId;
+    assertions.push(...await protocolOn05(page, context, sessionId, runId));
+  }
+  const missing = [MODE_4, MODE_5].filter((mode) => !chosen.some((row) => row.optimization_mode === mode));
+  if (missing.length > 0) assertions.push(`BLOCKED-with-owner: ${missing.join(", ")} not admitted for ${DELTA.version} (${closedPairs(setup).join(", ")})`);
+  writeReceipt({ ...base, status: test.info().errors.length > 0 ? "FAIL" : missing.length > 0 ? "BLOCKED" : "PASS", assertions, network: network.entries,
+    canonical_run_refs: [probeRun, ...runs], persistence_assertion_refs: ["GET research/runs/{id}/progress COMPLETED", "05 after re-pin reads the run (dock, readout, activity)"],
+    blocked_by: missing.length > 0 ? AR1_BLOCKER : null,
+    limitation: "a small A3-F span (two outer weekly folds); the claim is execution and selection, not edge (A3 §7.6)" });
   await context.close();
 });

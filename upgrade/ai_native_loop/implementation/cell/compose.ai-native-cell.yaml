@@ -69,6 +69,8 @@ services:
       AI_NATIVE_BATCH_MAX_NODES: ${AI_NATIVE_BATCH_MAX_NODES:-9}
       AI_NATIVE_EGRESS_POLICY: ""
       AI_NATIVE_ARTIFACT_ROOT: /var/lib/ai-native
+      # A4-D (QA-07): the claim fence of two or more ai-native-worker replicas (migration 205); `cell.sh worker takeover on|off`.
+      AI_NATIVE_WORKER_TAKEOVER: ${AI_NATIVE_WORKER_TAKEOVER:-false}
       # S12-P10 (F12, DX-344): `cell.sh ai-native off|on` creates / removes this file; AI Native answers as
       # with the flag off and its background passes stop, without recreating control-api.
       AI_NATIVE_RUNTIME_OFF_FILE: /var/lib/ai-native/.runtime-off
@@ -79,6 +81,9 @@ services:
   # volume with control-api: no network at all (egress NONE is the container's, not a promise), a read-only
   # root filesystem, no capabilities, no privilege gain, its own memory and pids limits (this rootless daemon
   # cannot cap CPU; the job's RLIMIT_CPU does). Jobs still run under the worker's own sandbox profile (rlimits).
+  # A4-D: scalable (no container_name, no port, no fixed WORKER_INSTANCE_ID): each replica names itself wk-<hostname>-<boot>
+  # (compose gives each its own hostname); `cell.sh worker replicas 1|2` then `cell.sh up`. Each replica keeps mem_limit 1g and
+  # pids_limit 64; CPU stays NOT_ENFORCED in this rootless cell (no cpu controller, see portal-postgres below).
   ai-native-worker:
     logging: *cell-logging
     profiles: ["separate-worker"]

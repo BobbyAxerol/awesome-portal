@@ -8,6 +8,10 @@
  *  - a p17 imported run on a close-only tape: the same absence; Open replay says equity samples only, with the server's reasons.
  *
  * Setup through the API (not under test): the pins. The lane switch and Open replay are the person's clicks.
+ *
+ * A4-D (D3, AR-2) · the third test is the admitted value branch: once a native imported profile is admitted and a run of an
+ * imported alpha carries `core.native_execution`, 05's modelled row and the dock's execution rows must be the Hub's values
+ * with their unit and their source; while no such run exists it records BLOCKED with its owner (never PASS) and skips.
  */
 import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
 
@@ -225,5 +229,57 @@ test("QE-P29C-modelled-absent: a fixed run has no event ledger, so the row is th
     persistence_assertion_refs: ["page.reload() of 05 on the imported run: the lane's typed answer read back"],
     expected_source_refs: ["GET /quantbt/runs/{id}/execute/replay", "GET /quantbt/runs/{id}/replay/observations", "GET /quantbt/runs/{id}/current-source/replay/transitions"],
     limitation: "both runs are earlier specs', pinned through the API. A p04 row shows the absence although Replay holds per-bar positions: those are observations, not events, and no marker layer exists for them" });
+  await context.close();
+});
+
+test("QE-P29C-modelled-native: an imported run whose Hub publishes core.native_execution shows its modelled events and execution facts as the server's values, with unit and source (AR-2)", async ({ browser }) => {
+  const context = await signedIn(browser, "cell-admin");
+  const page = await context.newPage();
+  const network = observe(page);
+  const assertions: string[] = [];
+  const workspace = workspaceOf("cell-admin");
+  const runs = await census(context, workspace);
+  let chosen: { run: RunItem; native: { fills_count: number | string; orders_count: number | string | null; replay_authority: string; position_unit: string; target_notional: string; clock: string; execution_route: string }; revision: string; adapter: string } | null = null;
+  for (const [adapter, items] of Object.entries(runs.byAdapter)) {
+    for (const item of items) {
+      if (!item.binding?.alpha_id || item.binding.alpha_id === "delta-rsi-polynomial-alpha") continue; // an imported alpha, not the built-in Delta
+      const hub = await getJson(context, `${RUNS}/${item.run_id}/evidence?workspace_id=${workspace}`);
+      if (hub.core.native_execution) { chosen = { run: item, native: hub.core.native_execution, revision: hub.revision, adapter }; break; }
+    }
+    if (chosen) break;
+  }
+  const base = { test_id: "QE-P29C-modelled-native", mapped_requirement_ids: ["QF-05-12", "QA-07"], lane: "BROWSER_QUANTBT_REAL" as const,
+    actors: ["cell-admin" as const], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER" as const,
+    expected_source_refs: ["GET /quantbt/runs/{id}/evidence core.native_execution"] };
+  if (chosen === null) {
+    assertions.push(`BLOCKED-with-owner: census of ${runs.total} COMPLETED runs, ${runs.native} with core.native_execution, none of an imported alpha (adapters ${Object.keys(runs.byAdapter).join(", ")})`);
+    writeReceipt({ ...base, status: "BLOCKED", assertions, network: network.entries, canonical_run_refs: [], persistence_assertion_refs: [],
+      blocked_by: "Bobby · owner grant (AR-2: native imported profile, FEATURE_RESEARCH_FULL06_PROFILE)", limitation: "the Hub's native value branch stays a unit test until a native imported run exists" });
+    await context.close();
+    test.skip(true, "no imported run with core.native_execution on this cell (AR-2)");
+    return;
+  }
+  const { run, native, revision, adapter } = chosen;
+  const sessionId = await newSession(page, context, `QE-P29C ${NONCE}: read a native imported run.`);
+  await pinRun(context, sessionId, run);
+  await open05(page, sessionId);
+  const expected = `fills ${native.fills_count} · orders ${native.orders_count ?? "not published"} · modelled · ${native.replay_authority}`;
+  await expect(modelled(page)).toHaveText(expected, { timeout: 60_000 });
+  await expect(modelled(page)).not.toHaveClass(/absent/);
+  expect(await modelled(page).getAttribute("title")).toContain("core.native_execution of the Evidence Hub");
+  await page.getByRole("tab", { name: "QuantBT Results" }).click();
+  const cell = (key: string) => page.locator(`[data-results-grid] [data-result-row='${key}'] .v`);
+  await expect(cell("notional_unit")).toHaveText(`${native.position_unit} · target notional ${native.target_notional}`, { timeout: 60_000 });
+  await expect(cell("notional_unit")).not.toHaveClass(/absent/);
+  expect(await cell("notional_unit").getAttribute("title")).toContain("core.native_execution.position_unit and target_notional");
+  await expect(cell("fill_timing")).toHaveText(`${native.clock} · ${native.execution_route}`);
+  expect(await cell("fill_timing").getAttribute("title")).toContain("core.native_execution.clock and execution_route");
+  assertions.push(`native imported run ${run.run_id} (${adapter}, Hub ${revision}): modelled row "${expected}" titled with its core.native_execution source; dock notional unit ${native.position_unit} · target ${native.target_notional}, fill timing ${native.clock} · ${native.execution_route}, as the Hub published them`);
+  await page.reload();
+  await expect(modelled(page)).toHaveText(expected, { timeout: 60_000 });
+  assertions.push("page.reload(): the modelled row reads the same server value");
+  writeReceipt({ ...base, status: test.info().errors.length === 0 ? "PASS" : "FAIL", assertions, network: network.entries, canonical_run_refs: [run.run_id],
+    persistence_assertion_refs: ["page.reload() of 05: the modelled row read back"],
+    limitation: "the run is an earlier spec's, pinned through the API; modelled fills are the engine's, not broker state" });
   await context.close();
 });

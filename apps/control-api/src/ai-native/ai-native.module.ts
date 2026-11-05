@@ -102,11 +102,12 @@ import {
 } from "./analysis/analysis.ports";
 import { AiNativeAnalysisRepository } from "./analysis/analysis.repository";
 import { AiNativeAnalysisService } from "./analysis/analysis.service";
-import { AI_NATIVE_ANALYSIS_STORE } from "./analysis/analysis.store";
+import { AI_NATIVE_ANALYSIS_STORE, type AiNativeAnalysisStore } from "./analysis/analysis.store";
 import { AI_NATIVE_ANALYSIS_TOOL_SERVICES, type AiNativeAnalysisToolServices } from "./analysis/analysis.tools";
 import { AiNativeAnalysisGovernor } from "./analysis/governor.service";
 import { LocalSubprocessRunner } from "./analysis/local-runner";
 import { FileStagingAnalysisTransport } from "./analysis/file-transport"; // S11-B3 (BR-36)
+import { AiNativeWorkerFence } from "./analysis/worker-fence"; // A4-D
 // S11-B3 (F14-05): the run status projection store and its projector (taken optionally by the command read and the pacing service).
 import { AI_NATIVE_RUN_STATUS_STORE, AiNativeRunStatusProjector, AiNativeRunStatusRepository } from "./experiments/dispatch/run-status.projection";
 import { AiNativeMarketContextService } from "./analysis/market-context.service";
@@ -248,6 +249,7 @@ import { AI_NATIVE_OPS_METRICS, AiNativeOpsMetrics } from "./metrics/ops-metrics
 import { evidenceReaderFor } from "./context/evidence-cache-reader";
 import { AiNativeOpsMetricsController } from "./metrics/ops-metrics.controller";
 import { AiNativeOpsMetricsReadService } from "./metrics/ops-metrics.read";
+import { AiNativeWorkerFleetReadService } from "./metrics/worker-fleet.read"; // A4-D
 import { WorkspacesRepository } from "../repos/workspaces";
 // S11-F1 (01 Edit brief, 05 Compare with baseline, Context level): the brief routes, the baseline comparability read, the effort plan reader.
 import { AiNativeBriefController } from "./briefs/briefs.controller";
@@ -416,7 +418,7 @@ export const AI_NATIVE_PROVIDERS: Provider[] = [
      LocalSubprocessRunner (dev / test cells, flag default false) is the only runner in this wave, otherwise create answers 503. */
   {
     provide: AI_NATIVE_ANALYSIS_TRANSPORT,
-    useFactory: (config: ControlApiConfig, ingest: AiNativeAnalysisIngestService): AiNativeAnalysisTransport =>
+    useFactory: (config: ControlApiConfig, ingest: AiNativeAnalysisIngestService, store: AiNativeAnalysisStore): AiNativeAnalysisTransport =>
       // S4-B2 (DX-119): previews ride the same runner, so it is bound when analysis OR preview is on.
       config.FEATURE_AI_NATIVE === "true" && (config.FEATURE_AI_NATIVE_ANALYSIS === "true" || config.FEATURE_AI_NATIVE_PREVIEW === "true")
         && config.FEATURE_AI_NATIVE_ANALYSIS_LOCAL_RUNNER === "true"
@@ -424,9 +426,10 @@ export const AI_NATIVE_PROVIDERS: Provider[] = [
         // S11-B3 (BR-36, DX-S11-B3-1): the file staging transport when an artifact root is shared; available only with a fresh worker heartbeat.
         : config.FEATURE_AI_NATIVE === "true" && (config.FEATURE_AI_NATIVE_ANALYSIS === "true" || config.FEATURE_AI_NATIVE_PREVIEW === "true")
           && config.AI_NATIVE_ARTIFACT_ROOT !== ""
-          ? new FileStagingAnalysisTransport(config, ingest)
+          // A4-D (QA-07): with AI_NATIVE_WORKER_TAKEOVER the claim fence of migration 205 (two or more worker replicas).
+          ? new FileStagingAnalysisTransport(config, ingest, Date.now, config.AI_NATIVE_WORKER_TAKEOVER === "true" ? new AiNativeWorkerFence(store) : null)
           : new UnavailableAnalysisTransport(),
-    inject: [CONTROL_API_CONFIG, AiNativeAnalysisIngestService],
+    inject: [CONTROL_API_CONFIG, AiNativeAnalysisIngestService, AI_NATIVE_ANALYSIS_STORE],
   },
   AiNativeAnalysisService,
   { provide: AI_NATIVE_APPROVAL_HANDLER, useExisting: AiNativeAnalysisService },
@@ -622,6 +625,7 @@ export const AI_NATIVE_PROVIDERS: Provider[] = [
   // S11-C3 (BR-108): the process registry as an injectable value (a later read route or platform exporter reads `snapshot()`).
   { provide: AiNativeOpsMetrics, useValue: AI_NATIVE_OPS_METRICS },
   AiNativeOpsMetricsReadService, // S11-E1 (C3 leftover)
+  AiNativeWorkerFleetReadService, // A4-D (QA-07): GET ops/workers
   // S11-F1: the session brief service, the baseline comparability read and the effort plan reader the snapshot takes optionally.
   AiNativeBriefsService,
   // S12-P2B: user preferences (the PostgreSQL store over migration 180).

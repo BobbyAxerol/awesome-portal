@@ -154,6 +154,57 @@ class TransportTests(unittest.TestCase):
         self.assertEqual(first.claim_next(), attempt_id)
         self.assertIsNone(second.claim_next())
 
+    def test_a_taken_over_claim_runs_under_its_epoch_with_its_own_result_and_markers(self):
+        """A4-D (QA-07): an envelope offered again as claim epoch 2 writes ``result.e2.json`` and markers ``<attempt>.e2.json`` with its epoch."""
+        job = sample_job("formula", ident("an", 8), ident("ana", 8))
+        attempt_id = publish(self.root, job, out_file=f"staging/{job['analysis_id']}/{ident('ana', 8)}/result.e2.json")
+        layout = transport.Layout(self.root)
+        envelope = json.loads(layout.path("jobs", attempt_id).read_text(encoding="utf-8"))
+        layout.write_json(layout.path("jobs", attempt_id), {**envelope, "claim_epoch": 2})
+        transport.TransportWorker(transport.Options(root=self.root, worker_id="wk-b")).loop(once=True)
+        self.assertFalse(layout.path("running", attempt_id).exists())
+        self.assertFalse(layout.path("results", attempt_id).exists())
+        running = json.loads(layout.path("running", attempt_id, 2).read_text(encoding="utf-8"))
+        result = json.loads(layout.path("results", attempt_id, 2).read_text(encoding="utf-8"))
+        self.assertEqual((running["worker_id"], running["claim_epoch"]), ("wk-b", 2))
+        self.assertEqual((result["worker_id"], result["claim_epoch"], result["exit_code"]), ("wk-b", 2, 0))
+        staged = self.root / "staging" / job["analysis_id"] / attempt_id
+        self.assertTrue((staged / "result.e2.json").is_file())
+        self.assertFalse((staged / "result.json").exists())
+
+    def test_epoch_one_markers_keep_their_name_and_carry_the_epoch_and_a_bad_epoch_is_refused(self):
+        job = sample_job("formula", ident("an", 9), ident("ana", 9))
+        attempt_id = publish(self.root, job)
+        transport.TransportWorker(transport.Options(root=self.root, worker_id="wk-a")).loop(once=True)
+        self.assertEqual(self.marker("results", attempt_id)["claim_epoch"], 1)
+        self.assertEqual(self.marker("running", attempt_id)["claim_epoch"], 1)
+        other = sample_job("formula", ident("an", 10), ident("ana", 10))
+        bad = publish(self.root, other)
+        layout = transport.Layout(self.root)
+        envelope = json.loads(layout.path("jobs", bad).read_text(encoding="utf-8"))
+        layout.write_json(layout.path("jobs", bad), {**envelope, "claim_epoch": 0})
+        transport.TransportWorker(transport.Options(root=self.root)).loop(once=True)
+        self.assertIn("claim epoch", self.marker("results", bad)["stderr_tail"])
+        self.assertFalse(layout.path("running", bad).exists())
+
+    def test_instance_identity_is_the_configured_id_else_hostname_and_boot(self):
+        """A4-D: two replicas (or one container before and after a restart) never share a worker id."""
+        previous = os.environ.pop("WORKER_INSTANCE_ID", None)
+        try:
+            first, second = transport.default_worker_id(), transport.default_worker_id()
+            self.assertNotEqual(first, second)
+            for value in (first, second):
+                self.assertRegex(value, r"^wk-[A-Za-z0-9_.-]+-[0-9a-f]{6}$")
+                self.assertLessEqual(len(value), 64)
+            os.environ["WORKER_INSTANCE_ID"] = "wk-replica-2"
+            self.assertEqual(transport.Options(root=self.root).worker_id, "wk-replica-2")
+            os.environ["WORKER_INSTANCE_ID"] = "../bad"
+            self.assertRegex(transport.Options(root=self.root).worker_id, r"^wk-")
+        finally:
+            os.environ.pop("WORKER_INSTANCE_ID", None)
+            if previous is not None:
+                os.environ["WORKER_INSTANCE_ID"] = previous
+
     def test_cli_refuses_a_missing_root(self):
         self.assertEqual(transport.main(["--root", str(self.root / "absent"), "--once"]), 2)
         self.assertEqual(transport.main(["--root", str(self.root), "--once", "--worker-id", "../bad"]), 2)

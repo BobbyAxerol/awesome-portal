@@ -326,7 +326,7 @@ describe("AI Native S9-Q2 · flag matrix on the mounted app (DX-271)", () => {
       expect(fastify.hasRoute({ method: route.method, url: route.pattern }), `${route.method} ${route.pattern}`).toBe(true);
     }
     expect(new Set(routes.map((route) => `${route.method} ${route.pattern}`)).size).toBe(routes.length);
-    expect(routes.length).toBe(107); // A3 W2D: + full verification record; A3-G: + availability, + run origins; A3 U-R3: + registered source read; S12-P2B: + preferences read / save; S12-P2A: + runner status read, + Loop Map summary, + interaction cancel; S11-F1: + brief read / save, + baseline comparability read; S11-E1: + ops metrics read; S10-B1: + analysis attempt cancel, + view-context selection; S10-B2: + records accept, core entries, core approve (READOUT); S11-B1: + drafts cold entry, revision contract, latest validation; S11-B5: + continuation; S11-B4: + branches 2, evaluation scope 2, capsule list / selection 2, imports 2, usage totals 1
+    expect(routes.length).toBe(108); // A4-D: + ops workers read; A3 W2D: + full verification record; A3-G: + availability, + run origins; A3 U-R3: + registered source read; S12-P2B: + preferences read / save; S12-P2A: + runner status read, + Loop Map summary, + interaction cancel; S11-F1: + brief read / save, + baseline comparability read; S11-E1: + ops metrics read; S10-B1: + analysis attempt cancel, + view-context selection; S10-B2: + records accept, core entries, core approve (READOUT); S11-B1: + drafts cold entry, revision contract, latest validation; S11-B5: + continuation; S11-B4: + branches 2, evaluation scope 2, capsule list / selection 2, imports 2, usage totals 1
   });
 
   it("refuses the two adapter boots of config.ts:634-638 and boots the adapter with the provider on and the fixture bridge off", async () => {
@@ -403,7 +403,7 @@ describe("AI Native S9-Q2 · flag matrix on the mounted app (DX-271)", () => {
     const counts = Object.fromEntries(Object.entries(gatedBy).map(([label, list]) => [label, list.length]));
     expect(counts).toEqual({
       "ALL_ON": 0,
-      "FEATURE_AI_NATIVE=false": 98 + 3 + 2 + 1 + 1 + 1, // A3 W2D: full verification record; A3-G: run origins (the availability read is not gated); A3 U-R3: registered source read; S12-P2A: runner status, Loop Map summary, interaction cancel; S12-P2B: preferences read / save; S10-B1 + S10-B2; S11-B1 + S11-B5 + S11-B4; S11-E1 ops metrics; S11-F1 brief 2 + baseline 1
+      "FEATURE_AI_NATIVE=false": 98 + 3 + 2 + 1 + 1 + 1 + 1, // A4-D: ops workers read; A3 W2D: full verification record; A3-G: run origins (the availability read is not gated); A3 U-R3: registered source read; S12-P2A: runner status, Loop Map summary, interaction cancel; S12-P2B: preferences read / save; S10-B1 + S10-B2; S11-B1 + S11-B5 + S11-B4; S11-E1 ops metrics; S11-F1 brief 2 + baseline 1
       "FEATURE_AI_NATIVE_FIXTURE_BRIDGE=false": 0,
       "FEATURE_AI_NATIVE_FIXTURE_EVIDENCE=false": 0,
       "FEATURE_AI_NATIVE_ANALYSIS=false": 11, // S10-B1: + cancel

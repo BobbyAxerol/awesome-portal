@@ -17,9 +17,16 @@
  *  `ai-native-a3w2d-full-verification.spec.ts`: the scripted provider has no scenario that only reads an experiment.)
  *  6. Fault: recording a run that is not a copy of the probe (another completed run of the workspace) answers 409
  *     FULL_VERIFICATION_NOT_A_CLONE (or 409 FULL_VERIFICATION_VERSION_MISMATCH for another version) and writes nothing.
+ *
+ * A4-D (QA-07, D2) · the second test is the imported-search admitted branch, ready for the owner's grant (AR-1): while
+ * setup-options serves no ENABLED advanced profile for the imported probe's version it records BLOCKED with its owner
+ * (never PASS) and skips; once one is admitted it runs it from 05, asserts the search the run executed from its own
+ * current-source evidence (per fold for Mode 4, selected ≠ raw best for Mode 5), that 05 reads it, and records it on the
+ * probe's experiment.
  */
 import { expect, test } from "@playwright/test";
 
+import { AR1_BLOCKER, admitted, closedPairs, protocolOn05, repin, runFromOffer, searchExecuted, type SetupOptions } from "./a4d-admitted";
 import { ORIGIN, ROOT, csrf, observe, signedIn, workspaceOf, writeReceipt } from "./cell";
 
 const API = "/api/v1/quantbt/ai-native";
@@ -133,5 +140,73 @@ test("A3 W2D: the copy made from 05 is recorded on the probe's experiment and re
     persistence_assertion_refs: ["GET ai-native/experiments/{id} full_verifications", "GET sessions/{id}/snapshot axes.experiment.full_verification"],
     expected_source_refs: ["POST ai-native/experiments/{id}/full-verifications", "POST research/runs request lineage"],
     limitation: "imported probes admit only p17 on the cell, so the recorded copy is a fixed re-run; a search copy is proven by a3f-full-verification-return when its probe is an experiment's" });
+  await context.close();
+});
+
+test("A4-D · admitted branch (AR-1): imported search beyond p17 executed, read from the run's evidence, on 05 and on the experiment", async ({ browser }) => {
+  const context = await signedIn(browser, "cell-admin");
+  const page = await context.newPage();
+  const network = observe(page);
+  const assertions: string[] = [];
+  const headers = async () => ({ Origin: ORIGIN, "x-portal-csrf": await csrf(context) });
+  const items: { experiment_id: string; session_id: string | null }[] = [];
+  for (let cursor: string | null = null, pages = 0; pages < 20; pages += 1) {
+    const listPage = await (await context.request.get(`${API}/experiments${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`)).json();
+    items.push(...(listPage.items as typeof items));
+    cursor = listPage.continuation as string | null;
+    if (cursor === null) break;
+  }
+  let found: { experimentId: string; sessionId: string; probeRun: string } | null = null;
+  for (const item of items) {
+    if (item.session_id === null) continue;
+    const detail = await (await context.request.get(`${API}/experiments/${item.experiment_id}`)).json();
+    const linked = (detail.commands as { state: string; run_id: string | null }[]).find((command) => command.state === "ADMITTED" && command.run_id);
+    if (!linked) continue;
+    const progress = await (await context.request.get(`/api/v1/research/runs/${linked.run_id}/progress`)).json();
+    if (progress.current?.effective_status !== "COMPLETED") continue;
+    found = { experimentId: item.experiment_id, sessionId: item.session_id, probeRun: linked.run_id! };
+    break;
+  }
+  expect(found, "an AI Native experiment with a COMPLETED imported probe run (QE-J03/J04)").not.toBeNull();
+  const { experimentId, sessionId, probeRun } = found!;
+  const snapshot = await (await context.request.get(`${API}/sessions/${sessionId}/snapshot?experiment_id=${experimentId}`)).json();
+  if (!(snapshot.context.pinned_refs as { ref_kind: string; ref: string }[]).some((ref) => ref.ref_kind === "RUN" && ref.ref === probeRun)) {
+    const pin = await context.request.patch(`${API}/sessions/${sessionId}/context`, { headers: await headers(),
+      data: { expected_revision: snapshot.context.revision, pin: [{ ref_kind: "RUN", ref: probeRun }] } });
+    expect(pin.status()).toBe(200);
+  }
+  const setupRead = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/v1/research/runs/setup-options", { timeout: 60_000 });
+  await page.goto(`${ROOT}/read-results/${sessionId}`);
+  await page.getByRole("button", { name: "Actions" }).click();
+  const setup = (await (await setupRead).json()) as SetupOptions;
+  const profile = admitted(setup, null)[0];
+  const base = { test_id: "A4D-imported-search-admitted", mapped_requirement_ids: ["QA-07", "QE-J07", "A3-7.1", "A3-7.6"], lane: "BROWSER_QUANTBT_REAL" as const,
+    actor_roles: ["ADMIN"], actors: ["cell-admin" as const], provider_mode: "TEST_ADAPTER" as const,
+    expected_source_refs: ["GET research/runs/setup-options", "GET quantbt/runs/{id}/current-source/split|search|freeze", "POST ai-native/experiments/{id}/full-verifications"] };
+  if (!profile) {
+    /* The refusal branch: the imported probe admits p17 only; the evidence while the grant is pending, labelled with its owner. */
+    assertions.push(`BLOCKED-with-owner: setup-options for the imported probe ${probeRun} serves no ENABLED advanced profile (${setup.profiles.map((row) => `${row.profile_id} ${row.state}${row.reason_code ? ` ${row.reason_code}` : ""}`).join(", ")}); pairs ${closedPairs(setup).join(", ") || "none listed"}`);
+    writeReceipt({ ...base, status: "BLOCKED", assertions, network: network.entries, canonical_run_refs: [probeRun], persistence_assertion_refs: [],
+      blocked_by: AR1_BLOCKER, limitation: "nothing about imported search is claimed while it is PROFILE_NOT_OPENED" });
+    await context.close();
+    test.skip(true, "imported search PROFILE_NOT_OPENED on this cell (AR-1)");
+    return;
+  }
+  const runId = await runFromOffer(page, context, sessionId, probeRun, profile);
+  assertions.push(`${profile.profile_id} (${profile.optimization_mode} · ${profile.optimization_schedule}) from 05 → ${runId} COMPLETED, CLONE_OF ${probeRun}`);
+  assertions.push(...await searchExecuted(context, runId, profile));
+  const recorded = await context.request.post(`${API}/experiments/${experimentId}/full-verifications`, { headers: await headers(),
+    data: { run_id: runId, parent_run_id: probeRun, lane: "CURRENT_SOURCE", idempotency_key: `a4d-imported-${Date.now().toString(36)}` } });
+  expect(recorded.status(), await recorded.text()).toBe(201);
+  const verification = (await recorded.json()).verification;
+  expect(verification.protocol).toMatchObject({ protocol: "advanced", optimization_mode: profile.optimization_mode, optimization_schedule: profile.optimization_schedule });
+  const detail = await (await context.request.get(`${API}/experiments/${experimentId}`)).json();
+  expect((detail.full_verifications as { run_id: string }[]).map((row) => row.run_id)).toContain(runId);
+  assertions.push(`recorded on ${experimentId}: ${verification.verification_id} protocol ${JSON.stringify(verification.protocol)}; the experiment read lists it`);
+  await repin(context, headers, sessionId, probeRun, runId);
+  assertions.push(...await protocolOn05(page, context, sessionId, runId));
+  writeReceipt({ ...base, status: test.info().errors.length === 0 ? "PASS" : "FAIL", assertions, network: network.entries, canonical_run_refs: [probeRun, runId],
+    persistence_assertion_refs: ["GET research/runs/{id}/progress COMPLETED", "GET ai-native/experiments/{id} full_verifications", "05 after re-pin reads the run"],
+    limitation: "a small A3-F span; the claim is execution and selection, not edge (A3 §7.6)" });
   await context.close();
 });
