@@ -18339,8 +18339,9 @@ làm đổi Research, chưa enable production và chưa promote dev/main.
 | I2 | `SOURCE_MERGE_COMMITTED` | `d238a370e17b66f36bdbb99f15fb684067f74834`; exact T/R parents preserved; normal hook passed, no source-branch writes; see §15.12 |
 | I3 | `B_BASE_QUALIFIED_WITH_DISCLOSED_RESIDUALS` | Real-PG fresh/upgrade/restore and normal hook passed; frontend final build passed, full-suite Formula residual remains disclosed; see §15.12 |
 | ANPI-P1 | `SOURCE_COMMITTED / ANTHROPIC_NATIVE_L1_L4_PASS / C4_PASS` | Source `ff9dd72b…` passed the normal hook; one real `claude-haiku-5-5` POST, text stream + `END_TURN`, L1–L4 and real-PG receipts PASS; owned cell removed, no production activation. OpenAI/DeepSeek native NOT_RUN; see §15.13 |
-| ANPI-P2 | `NATIVE_READ_CONTINUATION_PASS / C4_PASS / NORMAL_HOOK_ENFORCED_AT_LANDING` | Exactly two Haiku 5.5 POSTs: real scoped Run Library read + committed-result continuation; L1–L4 PASS. Source acceptance requires the unchanged candidate to land through the normal hook, attested separately in §15.14 receipts; no production activation |
-| ANPI-P3…P6 | `NOT_STARTED` | Theo dependencies và evidence từng phase |
+| ANPI-P2 | `SOURCE_COMMITTED / NATIVE_READ_CONTINUATION_PASS / C4_PASS` | `fb6faffacdee3e9645b041d739ad79c049bd0c22`; normal-hook log, exact landed tree and final C4 reconciled in `P2_PHASE_CLOSEOUT.json`. 14,381 backend tests passed; exactly two native read/continuation POSTs; no production activation. See §15.14–15.15 |
+| ANPI-P3 | `NATIVE_INTERACTION_CONTINUATION_PASS / C4_PASS / NORMAL_HOOK_ENFORCED_AT_LANDING` | Exactly two Haiku 5.5 POSTs; real-PG card/answer checkpoints, native consumer replay and L1–L4 PASS. Source/final acceptance requires the post-landing `P3_PHASE_CLOSEOUT.json`; see §15.15 |
+| ANPI-P4…P6 | `NOT_STARTED` | Theo dependencies và evidence từng phase; separate assignment required |
 | ANPI-P7 | `NOT_STARTED` | Final deltas, native quality/cost và candidate qualification |
 | Research promotion | `NOT_AUTHORIZED_BY_THIS_PLAN` | Quyết định riêng của Bobby trên exact qualified candidate |
 
@@ -18401,14 +18402,13 @@ CI/receipts, migration resolution, reuse impact analysis, accepted debt và owne
 decision. Connection chỉ opaque ref; secrets không vào Git/PR/artifacts.
 Metadata promotion ghi receipt riêng, tránh một manifest tự chứa SHA của chính nó.
 
-**Current next action:** land the qualified ANPI-P2 candidate through the
-normal commit hook and verify its final receipt/C4; native read/continuation
-has passed on exactly two `claude-haiku-5-5` POSTs. Both P2 slots and the P1
-allowance remain consumed; no native retry is authorized. After source landing,
-P3 human interaction/lifecycle is dependency-ready but needs Bobby's separate
-assignment. I0–I3 residuals remain disclosed; source branches, shared cells and
-promotion remain outside this phase. Other-provider native and
-account/subscription routes are not qualified by this trial.
+**Current next action:** land the qualified ANPI-P3 candidate through the normal
+hook and produce its final C4/phase receipt. Its separate USD3 grant consumed
+exactly two `claude-haiku-5-5` requests; no automatic retry or budget reset.
+P1/P2 allowances remain consumed. Use the existing gateway and materializer,
+with no domain rewrite. Source branches, shared cells and promotion stay
+outside scope. P4–P7 need separate assignments. I0–I3 residuals remain
+disclosed; other-provider native and account/subscription routes stay unqualified.
 
 Changelog 2026-11-04: thêm §15 và top-level pointer theo Bobby; chuyển kiểm nền
 Research lên trước 7 phase provider, giữ quyền ghi duy nhất trên integration.
@@ -18726,3 +18726,54 @@ The per-connection read opt-in stays off by default. The gateway retains
 execution/permission/checkpoint ownership; received domain source is unchanged.
 P3–P7 need separate assignments. Durable provider resume, production activation,
 other-provider native acceptance and Research promotion are not claimed.
+
+## 15.15. ANPI-P3 — assigned interaction/lifecycle slice (2026-11-05)
+
+Bobby explicitly assigned P3 after P2 closed at
+`fb6faffacdee3e9645b041d739ad79c049bd0c22`. P2's normal hook completed with
+1,942 contract tests and 14,381 backend tests passing, PostgreSQL restore and
+final C4 passing. The orchestration driver exited 143 before writing its
+result receipt: reconciliation verified the complete successful hook log,
+exact reviewed/landed tree, pinned parent, correct identity and clean tree;
+the receipt does not fabricate a captured git exit 0. See
+`/tmp/anpi-p2-5s9z45ps/checks/P2_PHASE_CLOSEOUT.json`.
+
+P3 used its own approved USD3 / maximum-two-request `claude-haiku-5-5` grant
+with the same workspace-scoped official key. Exactly two native HTTP 200 SSE
+POSTs passed question → real-PG answer commit → continuation END_TURN. One
+consumer cut recovered from the durable sequence without a third POST or
+duplicate card. Canonical L1–L4, six persisted usage revisions/facts and native
+C4 passed. Both P3 slots are consumed; P1/P2 markers remain untouched. Actual
+cost/cache outcome stay UNKNOWN; USD2.01024000 is a reservation, not billing.
+No P4 assignment follows.
+
+Implementation stays in `bridge/provider/**`, its focused tests, deployment
+input template and this §15. Gateway/card persistence, reply CAS/expiry,
+authorization, materializer, catalog and domain operations retain Thanhvuong
+ownership. An optional Anthropic question control tool becomes a
+`CONTEXT_ONLY` interaction, never approval or domain execution. Fresh content
+pull and actor/connection checks remain required before continuation.
+
+Basic durability uses a provider-private, owner-only encrypted local journal:
+events persist before delivery and request reservations before native dispatch.
+Only one process on one host owns it. Resume replays immutable events from
+the durable cursor or continues an undispatched accepted-result safe point;
+an uncertain native request is reconciled, never automatically resent.
+An unclean owner lock fails closed and needs bounded operator reconciliation;
+distributed/failover lease recovery remains P6, not a P3 claim. API keys and
+plaintext native history never enter journal files or receipts.
+
+[P3 scope, evidence matrix and exit](ai_native_loop/integration/ANPI_P3_INTERACTIONS_AND_DURABLE_REPLAY_2026-11-05.md).
+
+Focused source/build passed (10 files, 388 tests, 2 existing skips); the final
+full-source/focused-test typecheck and 36/36 P3 retake passed. Five real-PG
+scripted-transport cells passed positive, expiry, Stop, logout and membership
+loss, including wrong-owner, revision, duplicate and closed-answer checks.
+All were removed. Provider code digest:
+`a3bdf2b067c47dbe5864e9a65a5b8182afb82a1ceb9799a7acb3206b7efc202f`.
+
+Source gate is `NORMAL_HOOK_ENFORCED_AT_LANDING`: a native PASS does not close
+P3. The actual normal-hook commit/log and final C4/phase acceptance are recorded
+separately in `/tmp/anpi-p3-t5t5p7vz/checks/normal-commit.result.json` and
+`P3_PHASE_CLOSEOUT.json`. Acceptance remains open until those receipts pass.
+This avoids embedding an invented/self-attested commit SHA in its own tree.
