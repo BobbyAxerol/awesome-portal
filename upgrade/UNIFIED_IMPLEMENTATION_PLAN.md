@@ -18340,8 +18340,9 @@ làm đổi Research, chưa enable production và chưa promote dev/main.
 | I3 | `B_BASE_QUALIFIED_WITH_DISCLOSED_RESIDUALS` | Real-PG fresh/upgrade/restore and normal hook passed; frontend final build passed, full-suite Formula residual remains disclosed; see §15.12 |
 | ANPI-P1 | `SOURCE_COMMITTED / ANTHROPIC_NATIVE_L1_L4_PASS / C4_PASS` | Source `ff9dd72b…` passed the normal hook; one real `claude-haiku-5-5` POST, text stream + `END_TURN`, L1–L4 and real-PG receipts PASS; owned cell removed, no production activation. OpenAI/DeepSeek native NOT_RUN; see §15.13 |
 | ANPI-P2 | `SOURCE_COMMITTED / NATIVE_READ_CONTINUATION_PASS / C4_PASS` | `fb6faffacdee3e9645b041d739ad79c049bd0c22`; normal-hook log, exact landed tree and final C4 reconciled in `P2_PHASE_CLOSEOUT.json`. 14,381 backend tests passed; exactly two native read/continuation POSTs; no production activation. See §15.14–15.15 |
-| ANPI-P3 | `NATIVE_INTERACTION_CONTINUATION_PASS / C4_PASS / NORMAL_HOOK_ENFORCED_AT_LANDING` | Exactly two Haiku 5.5 POSTs; real-PG card/answer checkpoints, native consumer replay and L1–L4 PASS. Source/final acceptance requires the post-landing `P3_PHASE_CLOSEOUT.json`; see §15.15 |
-| ANPI-P4…P6 | `NOT_STARTED` | Theo dependencies và evidence từng phase; separate assignment required |
+| ANPI-P3 | `SOURCE_COMMITTED / NATIVE_INTERACTION_CONTINUATION_PASS / C4_PASS` | `c0e30341327efe87f67a7071d3b35a5d72557f07`; captured normal-hook exit 0, exact landed tree and final C4 verified by `P3_PHASE_CLOSEOUT.json`. 14,417 backend tests passed; P3 allowance consumed. See §15.15–15.16 |
+| ANPI-P4 | `NATIVE_PROPOSAL_CONTINUATION_PASS / BROWSER_DOMAIN_REAL_PASS / NORMAL_HOOK_ENFORCED_AT_LANDING` | Exactly two approved Haiku 5.5 requests; real-PG proposal/checkpoint and exact-revision parser/gates PASS. Browser five checks PASS on unchanged production bundle; C4 and exact landed tree recorded in external `P4_PHASE_CLOSEOUT.json` only after the normal hook passes. No production activation. See §15.16 |
+| ANPI-P5…P6 | `NOT_STARTED` | Dependencies and evidence remain phase-specific; separate assignment required |
 | ANPI-P7 | `NOT_STARTED` | Final deltas, native quality/cost và candidate qualification |
 | Research promotion | `NOT_AUTHORIZED_BY_THIS_PLAN` | Quyết định riêng của Bobby trên exact qualified candidate |
 
@@ -18402,13 +18403,15 @@ CI/receipts, migration resolution, reuse impact analysis, accepted debt và owne
 decision. Connection chỉ opaque ref; secrets không vào Git/PR/artifacts.
 Metadata promotion ghi receipt riêng, tránh một manifest tự chứa SHA của chính nó.
 
-**Current next action:** land the qualified ANPI-P3 candidate through the normal
-hook and produce its final C4/phase receipt. Its separate USD3 grant consumed
-exactly two `claude-haiku-5-5` requests; no automatic retry or budget reset.
-P1/P2 allowances remain consumed. Use the existing gateway and materializer,
-with no domain rewrite. Source branches, shared cells and promotion stay
-outside scope. P4–P7 need separate assignments. I0–I3 residuals remain
-disclosed; other-provider native and account/subscription routes stay unqualified.
+**Current next action:** finish ANPI-P4 source landing through the normal hook
+and reconcile its exact tree/identity with final C4 and `P4_PHASE_CLOSEOUT.json`.
+Native proposal/continuation, real-PG Apply/Reject/exact-revision parser/gates
+and the five-check production-bundle browser lane have passed. Both P4 slots
+are consumed; no allowance reset/retry. P5 real experiment/review is next-ready
+only after P4's actual closeout and Bobby's separate assignment and native
+grant. Source branches, shared cells and promotion remain outside scope.
+I0–I3 residuals remain disclosed; other-provider native and account/subscription
+routes stay unqualified.
 
 Changelog 2026-11-04: thêm §15 và top-level pointer theo Bobby; chuyển kiểm nền
 Research lên trước 7 phase provider, giữ quyền ghi duy nhất trên integration.
@@ -18777,3 +18780,43 @@ P3. The actual normal-hook commit/log and final C4/phase acceptance are recorded
 separately in `/tmp/anpi-p3-t5t5p7vz/checks/normal-commit.result.json` and
 `P3_PHASE_CLOSEOUT.json`. Acceptance remains open until those receipts pass.
 This avoids embedding an invented/self-attested commit SHA in its own tree.
+
+## 15.16. ANPI-P4 — assigned proposal/review/check slice (2026-11-05)
+
+P3 closed at `c0e30341327efe87f67a7071d3b35a5d72557f07`. Its normal-hook
+process captured exit 0 and landed the exact reviewed tree with Bobby's
+identity; 1,942 contract tests, 14,417 backend tests, PostgreSQL restore and
+final C4 passed. P3's two native slots remain consumed. Final receipt:
+`/tmp/anpi-p3-t5t5p7vz/checks/P3_PHASE_CLOSEOUT.json`.
+
+Bobby separately assigned P4 and approved USD3 / maximum two Haiku 5.5
+requests on the existing workspace-scoped official connection. Implementation
+adds a default-off proposal opt-in inside the provider boundary, consuming
+only the existing `draft.propose_change` tool. The gateway/domain retain
+proposal persistence and digest authority; Apply/Reject/Check candidate remain
+explicit user actions. Native check must use the received parser/gate producer
+on the exact revision, with no source/parser/kernel changes or fake receipts.
+
+Frozen provider code `daf38927…` passed 473 focused tests (three existing
+skips), builds and full source/focused-test typechecks; 22 new P4 tests pass.
+Four actual-PG scripted cases cover positive Apply/check, Reject/resume, stale
+head and invalid arguments. Exactly two real Haiku requests passed canonical
+L1–L4 and persisted proposal/checkpoint/digest bindings before continuation.
+The unchanged Python parser/gates attested the user's exact applied revision.
+Usage is reported; actual cost/cache outcome stay UNKNOWN. The conservative
+USD2.01024000 reservation is below USD3 and is not an invoice.
+
+The unchanged frontend production build/typecheck and five browser checks pass:
+exact diff, Reject without mutation, Apply exact bytes, real native Check and
+receipt after reload. Browser proposal setup is explicitly fixture-labelled;
+API/PG decisions and parser/check are real, with zero provider POSTs and page
+errors. Failed harness/dev-server/build attempts remain in the evidence packet.
+Ten anonymous P4 PG volumes were identified using read-only catalog/ownership
+proof and removed exactly; later browser PGDATA is tmpfs. No broad pruning or
+shared-resource mutation occurred.
+
+Source gate is `NORMAL_HOOK_ENFORCED_AT_LANDING`: final acceptance requires the
+captured normal-hook exit 0, exact landed tree/identity and final C4. Private
+receipts are `/tmp/anpi-p4-x90_er9q/checks/normal-commit.result.json` and
+`P4_PHASE_CLOSEOUT.json`; no invented self-SHA is embedded in the commit.
+P5 remains unassigned. [P4 scope, evidence and C4 retention](ai_native_loop/integration/ANPI_P4_PROPOSALS_AND_EXACT_REVISION_CHECK_2026-11-05.md).

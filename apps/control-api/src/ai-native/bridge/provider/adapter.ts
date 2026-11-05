@@ -19,7 +19,7 @@ import { ENDPOINTS, nativeRequest, usageQuantities, WireDecoder, WireError, type
 import { AnthropicReadSession, type AnthropicSessionState } from "./anthropic-tools";
 import type { ProviderJournal } from "./journal";
 
-export const PROVIDER_BRIDGE_VERSION = "anpi-p3.1";
+export const PROVIDER_BRIDGE_VERSION = "anpi-p4.1";
 export const PROVIDER_CONTRACT_VERSION = "1.1.0";
 const MAPPING_VERSION = "anpi-p1.usage.1";
 const opaque = (prefix: string, value: string) => `${prefix}:${createHash("sha256").update(value).digest("hex")}`;
@@ -58,7 +58,7 @@ export interface ProviderAdapterOptions {
   journal?: ProviderJournal;
 }
 
-const capabilityRevision = (c: ProviderConnection, durable = false) => opaque("capability", `${PROVIDER_BRIDGE_VERSION}:${c.policy_revision}:${!!c.read_tools_enabled}:${!!c.interactions_enabled}:${durable}`);
+const capabilityRevision = (c: ProviderConnection, durable = false) => opaque("capability", `${PROVIDER_BRIDGE_VERSION}:${c.policy_revision}:${!!c.read_tools_enabled}:${!!c.interactions_enabled}:${!!c.proposals_enabled}:${durable}`);
 
 /** Bounded stepwise exchanges. Journal replay never reissues an uncertain native request. */
 export class NativeProviderBridge implements AgentBridgePort {
@@ -143,9 +143,9 @@ export class NativeProviderBridge implements AgentBridgePort {
         transport: c.provider === "openai" ? "responses-sse" : c.provider === "anthropic" ? "messages-sse" : "chat-completions-sse",
         auth_mode: c.auth_mode, billing_mode: "METERED_API", connection_owner: c.connection_owner,
         capability_revision: capabilityRevision(c, !!this.options.journal), runtime_label: "REAL_PROVIDER",
-        features: { streaming: true, tool_calling: !!c.read_tools_enabled || !!c.interactions_enabled, parallel_tool_calls: false, images: false, files: false,
+        features: { streaming: true, tool_calling: !!c.read_tools_enabled || !!c.interactions_enabled || !!c.proposals_enabled, parallel_tool_calls: false, images: false, files: false,
           resume: this.options.journal && c.provider === "anthropic" ? "REPLAY_FROM_SEQUENCE" : "UNSUPPORTED", cancel: "BEST_EFFORT", max_suspend_seconds: c.interactions_enabled ? 3600 : null },
-        limits: { max_context_tokens: null, max_output_tokens: c.dispatch_grant?.max_output_tokens ?? null, max_tool_calls_per_step: c.read_tools_enabled || c.interactions_enabled ? 1 : 0 },
+        limits: { max_context_tokens: null, max_output_tokens: c.dispatch_grant?.max_output_tokens ?? null, max_tool_calls_per_step: c.read_tools_enabled || c.interactions_enabled || c.proposals_enabled ? 1 : 0 },
         cache: { support: "UNKNOWN", resolved_for: { model: c.model,
           transport: c.provider === "openai" ? "responses-sse" : c.provider === "anthropic" ? "messages-sse" : "chat-completions-sse",
           auth_mode: c.auth_mode, billing_mode: "METERED_API", bridge_version: PROVIDER_BRIDGE_VERSION },
@@ -298,8 +298,8 @@ export class NativeProviderBridge implements AgentBridgePort {
           || b.kind !== materialized.blocks[i].kind || (b.digest && b.digest !== materialized.blocks[i].digest)))) throw new Denied(failure("CAPABILITY_UNSUPPORTED"));
       if (plan?.on_cache_unavailable === "FAIL_TURN") throw new Denied(failure("CAPABILITY_UNSUPPORTED"));
       t.contextDigest ??= digest;
-      if ((c.read_tools_enabled || c.interactions_enabled) && !t.readSession) t.readSession = new AnthropicReadSession(handle, materialized,
-        { reads: !!c.read_tools_enabled, interactions: !!c.interactions_enabled });
+      if ((c.read_tools_enabled || c.interactions_enabled || c.proposals_enabled) && !t.readSession) t.readSession = new AnthropicReadSession(handle, materialized,
+        { reads: !!c.read_tools_enabled, interactions: !!c.interactions_enabled, proposals: !!c.proposals_enabled });
       const body = JSON.stringify(t.readSession ? t.readSession.request(c, materialized) : nativeRequest(c, materialized));
       if (Buffer.byteLength(body) > c.dispatch_grant!.max_input_bytes) throw new Denied(failure("CONTEXT_TOO_LARGE"));
       const key = await bounded(this.options.connections.custody.apiKey(c));

@@ -9,7 +9,7 @@ import { count, nativeRequest, object, WireError, type Json, type WireEvent } fr
 import { ASK_USER_TOOL, askUserTool, interactionCard, interactionResultContent, interactionResultDigest, verifyInteractionResult } from "./interactions";
 
 const opaque = (prefix: string, value: string) => `${prefix}:${createHash("sha256").update(value).digest("hex")}`;
-/** Dotted catalog names are not portable native names. Only this attempt's read subset can resolve an alias. */
+/** Dotted catalog names are not portable native names. Only this attempt's admitted subset resolves an alias. */
 export const nativeToolName = (name: string) => `read_${createHash("sha256").update(name).digest("hex").slice(0, 48)}`;
 const malformed = (): never => { throw new WireError("MALFORMED_TOOL_CALL"); };
 const baseOf = (m: AiNativeContextMaterialization) => {
@@ -43,7 +43,7 @@ export class AnthropicReadSession {
   private readonly interactions: RecordedInteraction[] = [];
   private pendingInteraction: RecordedInteraction | null = null;
   constructor(private readonly handle: TurnHandle, initial: AiNativeContextMaterialization | null,
-    options = { reads: true, interactions: false }, saved?: AnthropicSessionState) {
+    options: { reads: boolean; interactions: boolean; proposals?: boolean } = { reads: true, interactions: false }, saved?: AnthropicSessionState) {
     if (saved) {
       this.baseDigest = saved.baseDigest;
       for (const pair of saved.aliases) this.aliases.set(...pair);
@@ -62,6 +62,11 @@ export class AnthropicReadSession {
       if (names.has(tool.name)) malformed();
       names.add(tool.name);
       if (options.reads && tool.effect_class === "READ_AUTHORIZED") this.aliases.set(nativeToolName(tool.name), tool.name);
+      // Proposal is a bounded gateway operation. Apply, Reject, Check candidate,
+      // registration and dispatch remain user actions, never native aliases.
+      if (options.proposals && tool.name === "draft.propose_change" && tool.effect_class === "PROPOSE_CHANGE") {
+        this.aliases.set(nativeToolName(tool.name), tool.name);
+      }
     }
     if (options.interactions) this.aliases.set(ASK_USER_TOOL, ASK_USER_TOOL);
   }

@@ -28,8 +28,9 @@ export const ConnectionSchema = z.object({
   // Explicit connection opt-in. Never infer a tool permission from a profile/model name.
   read_tools_enabled: z.boolean().optional(),
   interactions_enabled: z.boolean().optional(),
+  proposals_enabled: z.boolean().optional(),
   dispatch_grant: DispatchGrantSchema.optional(),
-}).strict().refine(c => (!c.read_tools_enabled && !c.interactions_enabled) || (c.provider === "anthropic" && c.auth_mode === "SERVER_HELD_API_KEY"),
+}).strict().refine(c => (!c.read_tools_enabled && !c.interactions_enabled && !c.proposals_enabled) || (c.provider === "anthropic" && c.auth_mode === "SERVER_HELD_API_KEY"),
   { message: "Native tools and interactions require the Anthropic API-key transport." });
 export type ProviderFamily = z.infer<typeof ProviderFamily>;
 export type ProviderConnection = z.infer<typeof ConnectionSchema>;
