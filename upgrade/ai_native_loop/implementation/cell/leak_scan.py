@@ -17,6 +17,9 @@ hits per kind (`value:<env key name>` or `pattern:<name>`), never a value. It
 is written to `receipts/leak-scan/<commit12>.txt` (mode 600) and printed.
 
 Usage: python3 -I leak_scan.py <commit12>
+       python3 -I leak_scan.py --dir <path>   (A4-E: one directory tree, e.g. an exported review pack; every file and
+                                              zip member, the same values and patterns; prints counts only, writes
+                                              nothing, exit 1 on any hit)
 """
 import io
 import json
@@ -112,7 +115,39 @@ def sources(commit12: str):
             yield f"walk:{os.path.relpath(path, walk)}", open(path, "rb").read()
 
 
+def dir_sources(root: str):
+    for base, _dirs, files in os.walk(root):
+        for file in sorted(files):
+            path = os.path.join(base, file)
+            rel = os.path.relpath(path, root)
+            raw = open(path, "rb").read()
+            if file.endswith(".zip"):
+                try:
+                    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+                        yield f"zip:{rel}", b"\n".join(archive.read(member) for member in archive.namelist())
+                        continue
+                except zipfile.BadZipFile:
+                    pass
+            yield f"file:{rel}", raw
+
+
+def main_dir(root: str) -> int:
+    values = secret_values()
+    scanned, hits_total = 0, {}
+    for name, blob in dir_sources(root):
+        scanned += 1
+        hits = scan(blob, values)
+        if hits:
+            hits_total[name] = hits
+    print(f"dir_scan secret_values_checked={len(values)} sources_scanned={scanned} sources_with_hits={len(hits_total)}")
+    for name, hits in sorted(hits_total.items()):
+        print(f"hit {name} " + " ".join(f"{k}={v}" for k, v in sorted(hits.items())))
+    return 1 if hits_total else 0
+
+
 def main() -> int:
+    if len(sys.argv) == 3 and sys.argv[1] == "--dir":
+        return main_dir(sys.argv[2])
     commit12 = sys.argv[1]
     values = secret_values()
     totals: dict[str, dict[str, int]] = {}
