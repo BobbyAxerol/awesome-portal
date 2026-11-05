@@ -1102,6 +1102,15 @@
       "approved_by": "BOBBY",
       "approved_at": "2026-11-03",
       "delegation": "A3 closeout (Bobby, relayed by Vuong 2026-11-03): QF-05-14 fetch stub answers the AI Native availability read, packet W3A. Wave-3 manifest edit approved by Vuong in chat 2026-11-03. Bobby reviews at merge."
+    },
+    {
+      "path": "apps/portal/frontend/src/research/runLibrary.test.tsx",
+      "approval_ref": "BOBBY-2026-11-04-A4",
+      "hunk_kind": "A4_QA01",
+      "max_deleted_lines": 0,
+      "approved_by": "BOBBY",
+      "approved_at": "2026-11-04",
+      "delegation": "A4 Track T (Bobby 2026-11-04, §2.1 keeps the A3 Research-integration right; §4 QA-01 F78): three regression guards appended, tests only, packet A4-A. Manifest edit approved by Vuong in chat 2026-11-06 (AP-A4-1, 'duyệt tất cả'). Bobby reviews at merge (SCOPE_RESOLUTION_A4.md §4)."
     }
   ]
 }

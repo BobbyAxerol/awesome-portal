@@ -991,6 +991,15 @@ additive_wiring:
       expected_change: ADDITIVE
       category: OWNER_REVIEW_AT_MERGE
       locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/portal/frontend/src/research/runLibrary.test.tsx"
+      hunk_kind: A4_QA01
+      why: "A4 §4 QA-01 (F78), packet A4-A: three regression guards appended (RunStatus has QUEUED and no READY; a labelled QUEUED row is drawn and counted; the chip list). Tests only, 0 deletions. Bobby 2026-11-04 (A4 §2.1); Vuong approved the manifest edit in chat 2026-11-06 (AP-A4-1)."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      max_deleted_lines: 0
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "SCOPE_RESOLUTION_A4.md §4; A4-A as-built"
     - path: "apps/portal/frontend/src/research/RunProgress.tsx"
       hunk_kind: A3_U_R7
       why: "U-R7, §7.6, packet A3-G. Bobby 2026-11-03 (A3 §3.2, DX-443); Vuong approved the manifest edit in chat 2026-11-03."

@@ -40,6 +40,7 @@ import {
 } from "./useRunLibrary";
 import { PortalApiError } from "../lib/api";
 import { researchState } from "./state";
+import { forgetRunLabels, rememberRunLabels } from "./runLabels";
 
 afterEach(cleanup);
 
@@ -664,5 +665,39 @@ describe("P12-T07 — the surface requests only the two named operations", () =>
     for (const name of ["runLibraryClient.ts", "useRunLibrary.ts", "RunLibrary.tsx", "RunLibraryRoute.tsx"]) {
       expect(codeOf(name), name).not.toMatch(/interface\s+RunLibrary(Item|Response)\b/);
     }
+  });
+});
+
+describe("A4-A (F78, QA-01) — a run waiting for a worker is a QUEUED row, listed and counted", () => {
+  afterEach(() => {
+    cleanup(); // unmount first: forgetting the labels re-renders a mounted card
+    forgetRunLabels();
+  });
+
+  it("publishes no READY status: an admitted, unclaimed run reads QUEUED (run_lifecycle_status_v1)", () => {
+    const generated = readFileSync(join(process.cwd(), "..", "..", "..", "packages", "contracts", "generated", "research-run-library.d.ts"), "utf8");
+    const declared = /RunStatus: ([^;]+);/.exec(generated)?.[1] ?? "";
+    expect(declared).toContain('"QUEUED"');
+    expect(declared).not.toContain('"READY"');
+  });
+
+  it("lists the queued row with no filter, counts it, and offers its chip", () => {
+    const queued = item({ run_id: "rrun_a4a0queued00000000000000000001", display_label: "R-P04-015", status: "QUEUED", created_at_utc_ms: 1789836600000 });
+    const done = item({ run_id: "rrun_a4a0done0000000000000000000002" });
+    rememberRunLabels([queued]);
+    view({ response: page([queued, done], { status_counts: { COMPLETED: 1, RUNNING: 0, FAILED: 0, QUEUED: 1, DRAFT: 0, CANCELLED: 0, RECOVERY_REQUIRED: 0 } }) });
+    // closing 4 rerun: the newest row was on the page; the card printed its label, so a search for its short id missed it.
+    const card = document.querySelector(`[data-run-id="${queued.run_id}"]`);
+    expect(card?.textContent).toBe("R-P04-015");
+    expect(document.querySelector(`[data-run-id="${done.run_id}"]`)).not.toBeNull();
+    expect(document.querySelector("[data-counter]")?.textContent).toBe("2 of 2 runs");
+    expect(document.querySelector("[data-status-counts]")?.textContent).toBe("2 runs · 1 completed · 1 queued");
+    expect(document.querySelector('[data-filter-status="QUEUED"]')?.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("offers a chip for every status a producer row can hold", () => {
+    view();
+    const chips = Array.from(document.querySelectorAll("[data-filter-status]")).map((chip) => chip.getAttribute("data-filter-status"));
+    expect(chips).toEqual(["COMPLETED", "RUNNING", "QUEUED", "FAILED", "CANCELLED"]);
   });
 });
