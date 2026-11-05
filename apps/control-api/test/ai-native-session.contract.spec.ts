@@ -642,6 +642,8 @@ describe("AI Native session contract · OpenAPI agreement", () => {
       "aiNativeUsageTotalsGetV1",
       // S11-E1 (C3 leftover): the scope-only ops metrics read.
       "aiNativeOpsMetricsGetV1",
+      // A4-D (QA-07, QE-J10): the ADMIN read of the worker instances and the claim fence ledger.
+      "aiNativeOpsWorkersGetV1",
       // S11-F1: the session brief read / save and the baseline comparability read.
       "aiNativeSessionBriefGetV1",
       "aiNativeSessionBriefSaveV1",
