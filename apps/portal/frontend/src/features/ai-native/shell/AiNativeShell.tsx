@@ -18,7 +18,7 @@
  */
 
 import { LibraryButton, ResolveLink } from "./LibraryDialog"; // S12-P4A (QF-SH-23, navigation.resolve)
-import { createContext, useCallback, useContext, useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom"; // S11-A1: useLocation (return context)
 
 import type { ChipTone } from "../state/axes";
@@ -201,6 +201,20 @@ function PanelReturn({ label, tabId }: { label: string; tabId: string }) {
 }
 // end S9-F12
 
+// A4-B (F77, DX-477)
+/**
+ * A pane's h3, visually hidden: the hi-fi draws no pane title (the tabs say what each pane holds), so the heading exists for the
+ * outline and names its landmark (`aria-labelledby`), with the words the landmark's label had.
+ */
+function PaneHeading({ id, children }: { id: string; children: string }) {
+  return (
+    <h3 className="an-sr" id={id} data-pane-heading>
+      {children}
+    </h3>
+  );
+}
+// end A4-B
+
 export const FOCUSABLE = 'button:not([disabled]), a[href], textarea:not([disabled]), input:not([disabled]), select:not([disabled])';
 
 /** Keeps Tab inside a modal panel (first ↔ last focusable), the one trap every dialog of the module uses. */
@@ -278,6 +292,7 @@ export function AiNativeShell(props: AiNativeShellProps) {
   const { sessionId, snapshot } = useWorkspace();
   const back = returnLinkOf(returnContextOf(useLocation().state));
   // end S11-A1
+  const idBase = useId(); // A4-B (F77): the heading ids the panes are named by
   const expandOpener = useRef<HTMLButtonElement | null>(null);
   const opener = useRef<HTMLElement | null>(null);
   const wasOpen = useRef(false);
@@ -320,21 +335,24 @@ export function AiNativeShell(props: AiNativeShellProps) {
     <div className="an-root an-shell" data-screen={props.screenId ?? "01 Start Research"}>
       <header className="an-header">
         <div className="an-header-row1">
-          <span style={{ flex: "none", display: "flex", alignItems: "center", gap: 8 }}>
+          <div style={{ flex: "none", display: "flex", alignItems: "center", gap: 8 }}>
             <ResolveLink target="ai_native_loop" targetRef={null} style={{ fontSize: 11 }} /* S12-P4A: through navigation.resolve */>
               Loop Map
             </ResolveLink>
             <span className="an-faint" aria-hidden="true">
               /
             </span>
-            <span className="an-header-title">{props.screenTitle}</span>
+            {/* A4-B (F77): the focus's one h2, under the module's h1; the panes below are its h3s. */}
+            <h2 className="an-header-title" id={`${idBase}-title`} data-screen-heading>
+              {props.screenTitle}
+            </h2>
             {/* S11-A1 (BR-09 / BR-86 AI side): `Back to …` only for an allowlisted origin the entry resolver accepted. */}
             {back ? (
               <Link to={back.path} className="an-btn quiet" style={{ fontSize: 11 }} title={back.title} data-return-link>
                 {back.label}
               </Link>
             ) : null}
-          </span>
+          </div>
           <nav className="an-steps" aria-label="AI Native focus">
             {STEPS.map((step) =>
               step.n === props.currentStep ? (
@@ -395,7 +413,8 @@ export function AiNativeShell(props: AiNativeShellProps) {
       </header>
 
       <div className="an-body">
-        <aside className="an-left" style={{ width: view.layersWidth }} aria-label="Layers and tools">
+        <aside className="an-left" style={{ width: view.layersWidth }} aria-labelledby={`${idBase}-left`}>
+          <PaneHeading id={`${idBase}-left`}>Layers and tools</PaneHeading>
           <div className="an-tabs">
             <Tabs label="Left panel" tabs={LEFT_TABS} value={view.leftTab} onPick={(id) => update({ leftTab: id })} idPrefix="an-left" />
           </div>
@@ -405,7 +424,8 @@ export function AiNativeShell(props: AiNativeShellProps) {
           <div className="an-inspector">{props.inspector}</div>
         </aside>
 
-        <section className="an-centre" aria-label="Chart and dock">
+        <section className="an-centre" aria-labelledby={`${idBase}-centre`}>
+          <PaneHeading id={`${idBase}-centre`}>Chart and dock</PaneHeading>
           <div className="an-toolbar" data-chart-toolbar>
             {props.toolbar}
           </div>
@@ -423,7 +443,8 @@ export function AiNativeShell(props: AiNativeShellProps) {
           </div>
         </section>
 
-        <aside className="an-agent" style={{ width: view.agentWidth }} aria-label="Agent">
+        <aside className="an-agent" style={{ width: view.agentWidth }} aria-labelledby={`${idBase}-agent`}>
+          <PaneHeading id={`${idBase}-agent`}>Agent</PaneHeading>
           <div className="an-tabs">
             <Tabs label="Agent" tabs={AGENT_TABS} value={view.agentTab} onPick={(id) => update({ agentTab: id })} idPrefix="an-agent" />
             <span style={{ flex: 1 }} />

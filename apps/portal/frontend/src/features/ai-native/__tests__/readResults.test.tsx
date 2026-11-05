@@ -477,8 +477,10 @@ describe("05 actions", () => {
   it("draws every action of this wave that cannot run, disabled with its reason in text", async () => {
     await openView("historical");
     // S12-P4A (QF-05-05): with a run and an alpha pinned, Open in Compare opens the second-run picker (was disabled `${COMPARE_REASON}`).
+    // A4-B (QA-04): only once the run's evidence is published; here it is pending, so Compare says so (s12P4a05 drives the enabled pick).
     expect(COMPARE_REASON.length).toBeGreaterThan(0);
-    expect(screen.getByRole("button", { name: "Open in Compare" }).hasAttribute("disabled")).toBe(false);
+    expect(screen.getByRole("button", { name: "Open in Compare" }).hasAttribute("disabled")).toBe(true);
+    expect(document.body.textContent).toContain(`Open in Compare · ${EVIDENCE_PENDING_REASON}`);
     // S11-A1 (sweep): Run with QuantBT opens 04 Verify on this session.
     expect(screen.getByRole("button", { name: "Run with QuantBT" }).getAttribute("data-open-focus")).toBe("ai_native_verify");
     fireEvent.click(screen.getByRole("button", { name: "Actions" }));

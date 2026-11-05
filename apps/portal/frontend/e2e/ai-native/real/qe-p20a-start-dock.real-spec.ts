@@ -3,14 +3,16 @@
  *
  *  QF-01-02 · the toolbar's `choose data` moves focus into the Choose data card, nothing is written by the click; the person picks from there with the keyboard and the
  *             label then names the pick, also after a reload.
- *  QF-01-14 · the dock toolbar `Check` / `Update chart` / `Review changes` / `Run with QuantBT`: without a session each opens the cold entry of its screen; with one each
- *             opens its screen on the session and changes nothing.
+ *  QF-01-14 · the dock toolbar `Check` / `Update chart` / `Review changes` / `Run with QuantBT`: A4-B (QA-04, F63): without a session each is disabled and opens from
+ *             a session; with one each is enabled exactly when its session action row is (else disabled with its reason), and an enabled one opens its screen on the
+ *             session and changes nothing. `qe-a4b-dock-01-05` drives the draft that turns Check on.
  *
  * No setup through the API.
  */
 import { expect, test, type BrowserContext, type Page, type Response } from "@playwright/test";
 
 import { ROOT, observe, signedIn, writeReceipt } from "./cell";
+import { expectToolsMatchRows, toolState } from "./dockTools"; // A4-B (F63)
 
 const API = "/api/v1/quantbt/ai-native";
 const NONCE = `${Date.now().toString(36)}`;
@@ -110,7 +112,7 @@ test("QE-P20A-choose-data: the toolbar's choose data moves focus into the data c
   await context.close();
 });
 
-test("QE-P20A-start-dock: the 01 dock tools open the cold entry of their screen before a session; with one each opens its screen on that session and writes nothing", async ({ browser }) => {
+test("QE-P20A-start-dock: the 01 dock tools open from a session; with one each follows its action row, and an enabled one opens its screen on that session and writes nothing", async ({ browser }) => {
   const context = await signedIn(browser, "cell-admin");
   const page = await context.newPage();
   const network = observe(page);
@@ -123,44 +125,45 @@ test("QE-P20A-start-dock: the 01 dock tools open the cold entry of their screen 
     { label: "Run with QuantBT", path: "verify", screen: "04 Verify with QuantBT" },
   ] as const;
 
+  /* A4-B (QA-04, F63): before a session no action row exists, so no tool is offered; the dock says where they open from. */
+  await page.goto(`${ROOT}/start`);
+  await expect(tools).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator("[data-screen='01 Start Research']")).toContainText("no session yet · the tools open from a session");
   for (const row of ROWS) {
-    await page.goto(`${ROOT}/start`);
-    await expect(tools).toBeVisible({ timeout: 60_000 });
-    // A3-I (F63, DX-455): never "nothing to check" beside an enabled Check; before a session the dock says where the tools open from.
-    await expect(page.locator("[data-screen='01 Start Research']")).toContainText("no session yet · the tools open from a session");
-    await tools.getByRole("button", { name: row.label, exact: true }).click();
-    await page.waitForURL(new RegExp(`/${row.path}$`), { timeout: 30_000 });
-    await expect(page.locator(`[data-screen='${row.screen}']`)).toBeVisible({ timeout: 30_000 });
-    assertions.push(`/start, no session: the dock says "no session yet · the tools open from a session"; ${row.label} → the cold entry of ${row.screen} (/${row.path}, no session in the address)`);
+    const state = await toolState(page, tools, row.label);
+    expect(state.enabled, `/start ${row.label}`).toBe(false);
+    expect(state.reason).toBe(`${row.label} · opens from a session`);
+    assertions.push(`/start, no session: ${row.label} disabled "${state.reason}" kind ${state.kind}`);
   }
 
   const sessionId = await newSession(page, context, `QE-P20A ${NONCE}: dock tools.`);
   const before = await getJson(context, `${API}/sessions/${sessionId}/snapshot`);
   const writesBefore = network.entries.filter((entry) => entry.method !== "GET").length;
+  await page.goto(`${ROOT}/s/${sessionId}`);
+  const read = await expectToolsMatchRows(page, tools, before.available_actions ?? [], `session ${sessionId}`);
+  assertions.push(...read.lines);
   for (const row of ROWS) {
+    if (!read.states[row.label]!.enabled) continue;
     await page.goto(`${ROOT}/s/${sessionId}`);
     const button = tools.getByRole("button", { name: row.label, exact: true });
     await expect(button).toBeEnabled({ timeout: 60_000 });
-    await expect(tools.locator("[data-reason]")).toHaveCount(0);
     await button.click();
     await page.waitForURL(new RegExp(`/${row.path}/${sessionId}$`), { timeout: 30_000 });
     await expect(page.locator(`[data-screen='${row.screen}']`)).toBeVisible({ timeout: 30_000 });
     assertions.push(`session ${sessionId}: ${row.label} → ${row.screen} on the session`);
   }
   await page.reload();
-  await expect(page.locator("[data-screen='04 Verify with QuantBT']")).toBeVisible({ timeout: 60_000 });
-  await expect(page).toHaveURL(new RegExp(`/verify/${sessionId}$`));
   const after = await getJson(context, `${API}/sessions/${sessionId}/snapshot`);
   expect(after.context.revision).toBe(before.context.revision);
   expect(after.context.pinned_refs).toEqual(before.context.pinned_refs);
   expect(after.axes.plan).toEqual(before.axes.plan);
   expect(network.entries.filter((entry) => entry.method !== "GET").length, "the tools only navigate").toBe(writesBefore);
-  assertions.push(`after the four clicks: no write sent, GET snapshot context revision ${after.context.revision} and pins unchanged, no plan; a reload stays on the session's 04`);
+  assertions.push(`after the walk: no write sent, GET snapshot context revision ${after.context.revision} and pins unchanged, no plan`);
 
   writeReceipt({ test_id: "QE-P20A-start-dock", mapped_requirement_ids: ["QF-01-14"], lane: "BROWSER_DOMAIN_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
     actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries, canonical_run_refs: [],
-    persistence_assertion_refs: ["page.reload() on the last landing; GET snapshot context revision, pins and plan axis before and after the four clicks (a navigation stores nothing)"],
-    expected_source_refs: ["GET sessions/{id}/snapshot"],
-    limitation: "BY_DESIGN per DX-P4A-11: the tools open the screen where each works, none runs on 01; the work on the landing screens is other rows' evidence; navigation.resolve is the browser's dispatcher (no request of its own)" });
+    persistence_assertion_refs: ["page.reload() after the walk; GET snapshot context revision, pins and plan axis before and after (a navigation stores nothing)"],
+    expected_source_refs: ["GET sessions/{id}/snapshot available_actions (the rows each tool follows)"],
+    limitation: "A4-B (F63) supersedes DX-P4A-11's always-open routing: a fresh session has no draft, so its tools are disabled here and only the enabled ones are clicked; qe-a4b-dock-01-05 makes the draft that enables Check; navigation.resolve is the browser's dispatcher (no request of its own)" });
   await context.close();
 });

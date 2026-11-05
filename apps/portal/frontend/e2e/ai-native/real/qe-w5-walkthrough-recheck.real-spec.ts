@@ -149,11 +149,17 @@ test("QE-W5 walk-through re-check: #8 toolbar Check / Run, #9 no-source dock, #1
   let on05 = "the 05 Results toolbar is not drawn without a run";
   if ((await results.count()) > 0) {
     const check05 = results.getByRole("button", { name: "Check", exact: true });
-    const check05Writes = await writesDuring(page, async () => {
-      await check05.click();
-      await page.waitForURL(new RegExp(`/refine/${sessionId}$`), { timeout: 30_000 });
-    });
-    on05 = `05 Results toolbar shows Check → opened 03 (writes ${check05Writes.length})`;
+    /* A4-B (QA-04, F63): Check follows the session's authoring.validate row; disabled, it is recorded with its reason, not clicked. */
+    if (await check05.isEnabled()) {
+      const check05Writes = await writesDuring(page, async () => {
+        await check05.click();
+        await page.waitForURL(new RegExp(`/refine/${sessionId}$`), { timeout: 30_000 });
+      });
+      on05 = `05 Results toolbar shows Check → opened 03 (writes ${check05Writes.length})`;
+    } else {
+      const reasonId = await check05.getAttribute("aria-describedby");
+      on05 = `05 Results toolbar Check disabled "${reasonId ? ((await page.locator(`[id="${reasonId}"]`).textContent()) ?? "").trim() : "no reason line"}"`;
+    }
   }
   const onlyNavigate = check02Writes.length === 0 && run02Writes.length === 0;
   verdict["#8"] = onlyNavigate ? "REPRODUCES" : "DOES_NOT_REPRODUCE";

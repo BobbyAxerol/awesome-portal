@@ -108,6 +108,9 @@ function SessionEnded() {
   );
 }
 
+/** A4-B (F77): the module's page heading, the registry title of feature `AI_NATIVE_LOOP`. */
+export const MODULE_HEADING = "AI Native Loop";
+
 /**
  * Registry-mounted, so this module brings the one thing the QuantBT module put
  * around it: `.research-screen` (DX-34, the 13 px type scale and the shell's
@@ -118,6 +121,11 @@ function SessionEnded() {
 export function AiNativeModule() {
   return (
     <div className="research-screen">
+      {/* A4-B (F77, DX-477): the page's one h1. The Portal shell draws none for a registry module (ModuleHeader is each module's own),
+          and AI Native draws no ModuleHeader, so the module names the page once, visually hidden; each focus 00–06 draws its h2. */}
+      <h1 className="an-sr" data-module-heading>
+        {MODULE_HEADING}
+      </h1>
       <AiNativeRoot />
     </div>
   );

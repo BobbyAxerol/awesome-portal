@@ -312,6 +312,7 @@ a.an-btn:hover {
   gap: 6px;
 }
 .an-entry-title {
+  font-family: inherit; /* A4-B (F77): an h3 on 00 keeps the body face, not the base h3 display face */
   font-size: 13px;
   font-weight: 600;
   color: var(--ink);
@@ -340,6 +341,7 @@ a.an-btn:hover {
   border-bottom: 1px solid var(--line);
 }
 .an-card-title {
+  font-family: inherit; /* A4-B (F77): an h3 on 00 keeps the body face, not the base h3 display face */
   font-size: 13px;
   font-weight: 600;
   color: var(--ink);

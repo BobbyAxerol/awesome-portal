@@ -137,6 +137,11 @@ export function LoopMap({ actor, workspaceKey }: { actor: string; workspaceKey: 
 
   return (
     <div className="an-root an-map" data-screen="00 Loop Map">
+      {/* A4-B (F77): 00's h2 is the focus name the shell's other headers use (`Loop Map`); the hi-fi draws the module title
+          (`AI Native Loop`, the page's h1) above the cards, so the h2 is visually hidden and the cards below are its h3s. */}
+      <h2 className="an-sr" data-screen-heading>
+        {LOOP_MAP_HEADING}
+      </h2>
       <div className="an-map-head">
         <span className="an-map-title">AI Native Loop</span>
         <span style={{ flex: 1 }} />
@@ -159,7 +164,7 @@ export function LoopMap({ actor, workspaceKey }: { actor: string; workspaceKey: 
 
       <div className="an-entries">
         <div className="an-card an-entry">
-          <span className="an-entry-title">Start a conversation</span>
+          <h3 className="an-entry-title">Start a conversation</h3>
           <span className="an-entry-text">
             Ask from a question, data, a paper, a source or a run. No alpha, data or run is needed; the session starts when you send.
           </span>
@@ -171,7 +176,7 @@ export function LoopMap({ actor, workspaceKey }: { actor: string; workspaceKey: 
           </span>
         </div>
         <div className="an-card an-entry">
-          <span className="an-entry-title">Discuss a run</span>
+          <h3 className="an-entry-title">Discuss a run</h3>
           <span className="an-entry-text">
             Open 05 Read: pick a session, then a run in its Choose run card; the chat reads that run. The latest run is never picked for you.
           </span>
@@ -188,7 +193,7 @@ export function LoopMap({ actor, workspaceKey }: { actor: string; workspaceKey: 
           </span>
         </div>
         <div className="an-card an-entry">
-          <span className="an-entry-title">Explore capabilities</span>
+          <h3 className="an-entry-title">Explore capabilities</h3>
           <span className="an-entry-text">
             What the engine supports, what an alpha may declare, what the Portal admits, and which data can be read for analysis.
           </span>
@@ -237,7 +242,7 @@ export function LoopMap({ actor, workspaceKey }: { actor: string; workspaceKey: 
 
       <div className="an-card" style={{ overflow: "hidden" }} data-resume>
         <div className="an-card-head">
-          <span className="an-card-title">Resume</span>
+          <h3 className="an-card-title">Resume</h3>
           {page ? (
             <span className="mono an-note" title="readable sessions only · other workspaces never show names">
               {sessions.length > 0 ? `${sessions.length} readable sessions` : "no readable sessions"} · coverage {coverage} · as_of {hhmm(page.as_of_utc_ms)}
@@ -296,6 +301,9 @@ export function LoopMap({ actor, workspaceKey }: { actor: string; workspaceKey: 
   );
 }
 
+/** A4-B (F77): 00's h2, the name its step link and the shell headers give it. */
+export const LOOP_MAP_HEADING = "Loop Map";
+
 // S12-P4B (QF-00-07)
 export const LOOP_SCOPE_NOTE = "your own sessions, jobs and cards only · never a workspace total";
 /** S12-P30A (walk-through #24): `attention.needs_action` as the server defines it, so its 0 is not read as "nothing to do". */
@@ -319,7 +327,7 @@ function LoopSummaryCard({ actor, workspaceKey }: { actor: string; workspaceKey:
   return (
     <div className="an-card" style={{ overflow: "hidden" }} data-loop-summary data-loop-state={refusal ? refusal.state : summary === null ? "loading" : loopSummaryEmpty(summary) ? "empty" : "available"}>
       <div className="an-card-head">
-        <span className="an-card-title">Your work</span>
+        <h3 className="an-card-title">Your work</h3>
         {summary ? (
           <span className="mono an-note" title={LOOP_SCOPE_NOTE}>
             scope {summary.scope} · {LOOP_SCOPE_NOTE} · as_of {hhmm(summary.as_of_utc_ms)}
@@ -487,7 +495,7 @@ function CapabilityCard({ actor, workspaceKey }: { actor: string; workspaceKey: 
   return (
     <div className="an-card" id="an-capability" data-capability style={{ overflow: "hidden" }}>
       <div className="an-card-head">
-        <span className="an-card-title">Engine has · Alpha declares · Portal admits · Data read</span>
+        <h3 className="an-card-title">Engine has · Alpha declares · Portal admits · Data read</h3>
       </div>
       <div className="an-capability">
         <div className="an-capability-cell">
