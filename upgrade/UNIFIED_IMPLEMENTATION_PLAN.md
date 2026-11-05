@@ -18339,7 +18339,8 @@ làm đổi Research, chưa enable production và chưa promote dev/main.
 | I2 | `SOURCE_MERGE_COMMITTED` | `d238a370e17b66f36bdbb99f15fb684067f74834`; exact T/R parents preserved; normal hook passed, no source-branch writes; see §15.12 |
 | I3 | `B_BASE_QUALIFIED_WITH_DISCLOSED_RESIDUALS` | Real-PG fresh/upgrade/restore and normal hook passed; frontend final build passed, full-suite Formula residual remains disclosed; see §15.12 |
 | ANPI-P1 | `SOURCE_COMMITTED / ANTHROPIC_NATIVE_L1_L4_PASS / C4_PASS` | Source `ff9dd72b…` passed the normal hook; one real `claude-haiku-5-5` POST, text stream + `END_TURN`, L1–L4 and real-PG receipts PASS; owned cell removed, no production activation. OpenAI/DeepSeek native NOT_RUN; see §15.13 |
-| ANPI-P2…P6 | `NOT_STARTED` | Theo dependencies và evidence từng phase |
+| ANPI-P2 | `NATIVE_READ_CONTINUATION_PASS / C4_PASS / NORMAL_HOOK_ENFORCED_AT_LANDING` | Exactly two Haiku 5.5 POSTs: real scoped Run Library read + committed-result continuation; L1–L4 PASS. Source acceptance requires the unchanged candidate to land through the normal hook, attested separately in §15.14 receipts; no production activation |
+| ANPI-P3…P6 | `NOT_STARTED` | Theo dependencies và evidence từng phase |
 | ANPI-P7 | `NOT_STARTED` | Final deltas, native quality/cost và candidate qualification |
 | Research promotion | `NOT_AUTHORIZED_BY_THIS_PLAN` | Quyết định riêng của Bobby trên exact qualified candidate |
 
@@ -18400,14 +18401,14 @@ CI/receipts, migration resolution, reuse impact analysis, accepted debt và owne
 decision. Connection chỉ opaque ref; secrets không vào Git/PR/artifacts.
 Metadata promotion ghi receipt riêng, tránh một manifest tự chứa SHA của chính nó.
 
-**Current next action:** ANPI-P1 has qualified the assigned Anthropic text-only
-combination; review its exact receipts in §15.13. ANPI-P2 read tools and native
-continuation is dependency-ready but still requires Bobby's separate phase
-assignment and the applicable connection/budget grant. The P1 single-request
-allowance has been consumed and cannot be retried or reused. I0–I3's disclosed
-residuals remain visible; source branches, shared cells and promotion remain
-outside this phase. OpenAI/DeepSeek native and account/subscription routes are
-not qualified by the Anthropic trial.
+**Current next action:** land the qualified ANPI-P2 candidate through the
+normal commit hook and verify its final receipt/C4; native read/continuation
+has passed on exactly two `claude-haiku-5-5` POSTs. Both P2 slots and the P1
+allowance remain consumed; no native retry is authorized. After source landing,
+P3 human interaction/lifecycle is dependency-ready but needs Bobby's separate
+assignment. I0–I3 residuals remain disclosed; source branches, shared cells and
+promotion remain outside this phase. Other-provider native and
+account/subscription routes are not qualified by this trial.
 
 Changelog 2026-11-04: thêm §15 và top-level pointer theo Bobby; chuyển kiểm nền
 Research lên trước 7 phase provider, giữ quyền ghi duy nhất trên integration.
@@ -18697,3 +18698,31 @@ OpenAI/DeepSeek native, subscription routes, production activation and Research
 promotion are not accepted by this result. ANPI-P2–P7 still require their own
 owner assignments; ANPI-CONSUMER-01 remains a future multi-provider selection
 contract review.
+
+
+## 15.14. ANPI-P2 — read-tool continuation (2026-11-05)
+
+Bobby approved P2 and a separate USD3 / maximum-two-request Haiku 5.5 grant.
+Observed: `NATIVE_READ_CONTINUATION_PASS / C4_PASS`. Exactly two POSTs returned
+HTTP 200 SSE; `research.list_runs` read the real fresh workspace's empty page,
+then the gateway committed its result before native continuation ended
+`END_TURN`. Canonical L1–L4 PASS; 6 usage revisions/facts and 2 distinct final
+request receipts persisted. Actual cost and cache outcome remain UNKNOWN;
+USD2.01024000 is the conservative reservation, not an invoice. Both slots are
+consumed and cannot be retried. P1's allowance is unchanged.
+
+Source gate: `NORMAL_HOOK_ENFORCED_AT_LANDING`; native PASS alone does not close
+the phase. The normal-hook commit and final C4 are attested after the
+transaction in `/tmp/anpi-p2-5s9z45ps/checks/normal-commit.result.json` and
+`P2_PHASE_CLOSEOUT.json`, avoiding a self-attested commit SHA. Before a passing
+landing receipt exists, source acceptance remains open.
+
+[Implementation, exact evidence, limitations and exit](ai_native_loop/integration/ANPI_P2_READ_TOOLS_AND_CONTINUATION_2026-11-05.md).
+Focused tests/build: 9 files / 297 PASS / 2 existing skips. Three real-PG
+scripted-transport cells passed positive read, invalid arguments and unavailable
+reader; all were removed. Frozen provider code digest:
+`88bd5eb43321bef8f17461358a9a0727039a2ba5fc3daa3dc64a7601618e4c40`.
+The per-connection read opt-in stays off by default. The gateway retains
+execution/permission/checkpoint ownership; received domain source is unchanged.
+P3–P7 need separate assignments. Durable provider resume, production activation,
+other-provider native acceptance and Research promotion are not claimed.

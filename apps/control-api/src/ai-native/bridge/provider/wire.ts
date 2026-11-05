@@ -61,7 +61,7 @@ export type WireEvent = { kind: "started"; id: string } | { kind: "text"; text: 
   | { kind: "usage"; usage: Json }
   | { kind: "terminal"; reason: "END_TURN" | "MAX_OUTPUT_TOKENS"; usage: Json };
 export class WireError extends Error {
-  constructor(readonly code: "AUTH_REVOKED" | "QUOTA_EXCEEDED" | "CAPABILITY_UNSUPPORTED" | "PROVIDER_UNAVAILABLE") {
+  constructor(readonly code: "AUTH_REVOKED" | "QUOTA_EXCEEDED" | "CAPABILITY_UNSUPPORTED" | "PROVIDER_UNAVAILABLE" | "MALFORMED_TOOL_CALL" | "CONTEXT_TOO_LARGE") {
     super("The provider could not complete this turn.");
   }
 }

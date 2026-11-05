@@ -25,8 +25,11 @@ export const ConnectionSchema = z.object({
   credential_owner_ref: ref, billing_owner_ref: ref,
   state: z.enum(["CONNECTED", "DISCONNECTED", "REVOKED"]),
   auth_mode: z.enum(["SERVER_HELD_API_KEY", "OFFICIAL_ACCOUNT_CONNECTION"]),
+  // Explicit connection opt-in. Never infer a tool permission from a profile/model name.
+  read_tools_enabled: z.boolean().optional(),
   dispatch_grant: DispatchGrantSchema.optional(),
-}).strict();
+}).strict().refine(c => !c.read_tools_enabled || (c.provider === "anthropic" && c.auth_mode === "SERVER_HELD_API_KEY"),
+  { message: "Read-tool continuation requires the Anthropic API-key transport." });
 export type ProviderFamily = z.infer<typeof ProviderFamily>;
 export type ProviderConnection = z.infer<typeof ConnectionSchema>;
 export interface CredentialCustody {

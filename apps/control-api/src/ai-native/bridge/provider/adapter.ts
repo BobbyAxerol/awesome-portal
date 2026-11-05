@@ -10,14 +10,15 @@ import {
 import { BridgeUnavailableError } from "../port";
 import { sha256Digest } from "../../context/canonical";
 import { pullContent, type AiNativeContentPullPort } from "../../provider/content-port";
-import { BridgeRequestSchema } from "../../provider/bridge.schemas";
+import { BridgeRequestSchema, BridgeToolResultSchema } from "../../provider/bridge.schemas";
 import { AiNativeContextMaterializationSchema } from "../../provider/materializer.contract";
 import { ProviderConnections, type ProviderConnection } from "./connections";
 import { maximumRequestSpend, usdUnits } from "./budget";
 import { readSse } from "./sse";
 import { ENDPOINTS, nativeRequest, usageQuantities, WireDecoder, WireError, type Json } from "./wire";
+import { AnthropicReadSession } from "./anthropic-tools";
 
-export const PROVIDER_BRIDGE_VERSION = "anpi-p1.1";
+export const PROVIDER_BRIDGE_VERSION = "anpi-p2.1";
 export const PROVIDER_CONTRACT_VERSION = "1.1.0";
 const MAPPING_VERSION = "anpi-p1.usage.1";
 const opaque = (prefix: string, value: string) => `${prefix}:${createHash("sha256").update(value).digest("hex")}`;
@@ -39,6 +40,8 @@ interface Turn {
   sequence: number; state: TurnStatus["state"]; cancel: CancelReason | null;
   final: boolean; providerRef: string | null; connection: ProviderConnection | null;
   lastUsage: UsageReceiptV1 | null;
+  step: number; streaming: boolean; submitting: boolean; usageRevision: number;
+  readSession: AnthropicReadSession | null; toolResultsCommitted: boolean;
 }
 export interface ProviderAdapterOptions {
   connections: ProviderConnections;
@@ -48,7 +51,9 @@ export interface ProviderAdapterOptions {
   timeoutMs?: number;
 }
 
-/** P1: one bounded native text exchange, no tools, retries, fallback or durable replay. */
+const capabilityRevision = (c: ProviderConnection) => opaque("capability", `${PROVIDER_BRIDGE_VERSION}:${c.policy_revision}:${!!c.read_tools_enabled}`);
+
+/** Bounded native exchanges; Anthropic read continuation is explicit opt-in. No automatic retry or durable resume. */
 export class NativeProviderBridge implements AgentBridgePort {
   private readonly turns = new Map<string, Turn>();
   private readonly reservations = new Map<string, { requests: number; usd: bigint }>();
@@ -70,16 +75,16 @@ export class NativeProviderBridge implements AgentBridgePort {
       schema_version: "ai_native.agent_bridge.capabilities.v1", bridge_version: PROVIDER_BRIDGE_VERSION,
       contract: { contract_version: PROVIDER_CONTRACT_VERSION, supported_schema_versions: Object.values(BRIDGE_SCHEMA_VERSIONS),
         accepts_context_delivery_plan: true, exchange_loop_mode: "STEPWISE_CONTINUATION" },
-      policy_revision: c.policy_revision, capability_revision: c.policy_revision,
+      policy_revision: c.policy_revision, capability_revision: capabilityRevision(c),
       connections: [{ connection_ref: c.connection_ref, state: c.state, auth_mode: c.auth_mode,
         billing_mode: "METERED_API", connection_owner: c.connection_owner }],
       model_profiles: [{ model_profile_ref: c.model_profile_ref, provider: c.provider, model: c.model,
         transport: c.provider === "openai" ? "responses-sse" : c.provider === "anthropic" ? "messages-sse" : "chat-completions-sse",
         auth_mode: c.auth_mode, billing_mode: "METERED_API", connection_owner: c.connection_owner,
-        capability_revision: c.policy_revision, runtime_label: "REAL_PROVIDER",
-        features: { streaming: true, tool_calling: false, parallel_tool_calls: false, images: false, files: false,
+        capability_revision: capabilityRevision(c), runtime_label: "REAL_PROVIDER",
+        features: { streaming: true, tool_calling: !!c.read_tools_enabled, parallel_tool_calls: false, images: false, files: false,
           resume: "UNSUPPORTED", cancel: "BEST_EFFORT", max_suspend_seconds: null },
-        limits: { max_context_tokens: null, max_output_tokens: c.dispatch_grant?.max_output_tokens ?? null, max_tool_calls_per_step: 0 },
+        limits: { max_context_tokens: null, max_output_tokens: c.dispatch_grant?.max_output_tokens ?? null, max_tool_calls_per_step: c.read_tools_enabled ? 1 : 0 },
         cache: { support: "UNKNOWN", resolved_for: { model: c.model,
           transport: c.provider === "openai" ? "responses-sse" : c.provider === "anthropic" ? "messages-sse" : "chat-completions-sse",
           auth_mode: c.auth_mode, billing_mode: "METERED_API", bridge_version: PROVIDER_BRIDGE_VERSION },
@@ -108,7 +113,8 @@ export class NativeProviderBridge implements AgentBridgePort {
     const handle = { turnId: request.turn_id, attemptId: request.attempt_id, requestKey: request.request_key };
     this.turns.set(request.request_key, { request, fingerprint, handle, controller: new AbortController(),
       consumed: false, dispatched: false, sequence: 0, state: "STREAMING", cancel: null,
-      final: false, providerRef: null, connection: null, lastUsage: null });
+      final: false, providerRef: null, connection: null, lastUsage: null, step: 0,
+      streaming: false, submitting: false, usageRevision: 0, readSession: null, toolResultsCommitted: false });
     return { ...handle };
   }
 
@@ -119,7 +125,10 @@ export class NativeProviderBridge implements AgentBridgePort {
   private event<K extends BridgeEventType>(t: Turn, type: K, payload: BridgeEventPayloadMapV1[K]): BridgeEvent {
     const sequence = ++t.sequence;
     return { schema_version: "ai_native.agent_bridge.event.v1", event_id: opaque("event", `${t.handle.requestKey}:${sequence}`),
-      turn_id: t.handle.turnId, attempt_id: t.handle.attemptId, sequence, step_index: 0, type, payload } as BridgeEvent;
+      turn_id: t.handle.turnId, attempt_id: t.handle.attemptId, sequence, step_index: t.step, type, payload } as BridgeEvent;
+  }
+  private safeFailure(t: Turn, error: BridgeErrorV1): BridgeErrorV1 {
+    return t.toolResultsCommitted ? { ...error, side_effect_state: "TOOL_RESULTS_COMMITTED", consumer_action: "RECONCILE_RECEIPTS_FIRST" } : error;
   }
   private async admitted(t: Turn): Promise<ProviderConnection> {
     const r = t.request;
@@ -139,7 +148,7 @@ export class NativeProviderBridge implements AgentBridgePort {
     const q = usageQuantities(c.provider, usage);
     const known = Object.entries(q).filter(([k]) => k !== "cache_write_buckets").map(([, v]) => v);
     const basis = (n: number | null) => n === null ? "UNKNOWN" as const : "REPORTED" as const;
-    const revision = (t.lastUsage?.usage_revision ?? 0) + 1;
+    const revision = ++t.usageRevision;
     const receipt: UsageReceiptV1 = {
       schema_version: "ai_native.agent_bridge.usage_receipt.v1", receipt_id: opaque("usage", `${t.handle.requestKey}:${revision}`),
       turn_id: t.handle.turnId, attempt_id: t.handle.attemptId, provider_request_ref: t.providerRef!,
@@ -157,8 +166,9 @@ export class NativeProviderBridge implements AgentBridgePort {
 
   async *streamTurn(handle: TurnHandle, options: StreamTurnOptions = {}): AsyncIterable<BridgeEvent> {
     const t = this.turn(handle);
-    if (!t || t.consumed || (options.afterSequence ?? 0) !== 0) throw new BridgeUnavailableError();
-    t.consumed = true;
+    if (!t || t.final || t.consumed || t.streaming || t.submitting || (options.afterSequence ?? 0) !== t.sequence) throw new BridgeUnavailableError();
+    t.consumed = true; t.streaming = true;
+    let stepDone = false;
     const abort = () => { if (!t.final) { t.cancel ??= "USER"; t.controller.abort(); } };
     options.signal?.addEventListener("abort", abort, { once: true });
     if (options.signal?.aborted) abort();
@@ -190,7 +200,8 @@ export class NativeProviderBridge implements AgentBridgePort {
         || plan.blocks.length !== materialized.blocks.length || plan.blocks.some((b, i) => b.ref !== materialized.blocks[i].ref
           || b.kind !== materialized.blocks[i].kind || (b.digest && b.digest !== materialized.blocks[i].digest)))) throw new Denied(failure("CAPABILITY_UNSUPPORTED"));
       if (plan?.on_cache_unavailable === "FAIL_TURN") throw new Denied(failure("CAPABILITY_UNSUPPORTED"));
-      const body = JSON.stringify(nativeRequest(c, materialized));
+      if (c.read_tools_enabled && !t.readSession) t.readSession = new AnthropicReadSession(handle, materialized);
+      const body = JSON.stringify(t.readSession ? t.readSession.request(c, materialized) : nativeRequest(c, materialized));
       if (Buffer.byteLength(body) > c.dispatch_grant!.max_input_bytes) throw new Denied(failure("CONTEXT_TOO_LARGE"));
       const key = await bounded(this.options.connections.custody.apiKey(c));
       if (!key || key.length > 4096 || /[\r\n]/.test(key)) throw new Denied(failure("AUTH_REVOKED"));
@@ -221,7 +232,7 @@ export class NativeProviderBridge implements AgentBridgePort {
         throw new Denied(failure(response.status === 401 || response.status === 403 ? "AUTH_REVOKED"
           : response.status === 429 ? "QUOTA_EXCEEDED" : "PROVIDER_UNAVAILABLE", true));
       }
-      const decoder = new WireDecoder(c.provider, c.model);
+      const decoder = t.readSession ? t.readSession.decoder(c.model) : new WireDecoder(c.provider, c.model);
       const frames = readSse(response.body, t.controller.signal)[Symbol.asyncIterator]();
       try {
         for (;;) {
@@ -231,9 +242,9 @@ export class NativeProviderBridge implements AgentBridgePort {
           for (const part of decoder.decode(next.value.event, next.value.data)) {
             await bounded(this.admitted(t));
             if (part.kind === "started") {
-              t.providerRef = opaque(`provider-${c.provider}`, part.id);
-              yield this.event(t, "turn.started", { model_profile_ref: c.model_profile_ref, capability_revision: c.policy_revision,
-                bridge_version: PROVIDER_BRIDGE_VERSION, provider_request_ref: t.providerRef, continuation_of: "NONE" });
+              t.providerRef = opaque(`provider-${c.provider}`, `${handle.requestKey}:${t.step}:${part.id}`);
+              yield this.event(t, "turn.started", { model_profile_ref: c.model_profile_ref, capability_revision: capabilityRevision(c),
+                bridge_version: PROVIDER_BRIDGE_VERSION, provider_request_ref: t.providerRef, continuation_of: t.step === 0 ? "NONE" : "TOOL_RESULTS" });
             } else if (part.kind === "text") yield this.event(t, "text.delta", { block_index: part.index, text: part.text });
             else if (part.kind === "usage") yield this.event(t, "usage.updated", { receipt: this.receipt(t, c, part.usage, "CUMULATIVE_SNAPSHOT") });
             else {
@@ -241,8 +252,16 @@ export class NativeProviderBridge implements AgentBridgePort {
               yield this.event(t, "usage.updated", { receipt });
               // Recheck after the consumer persists usage: Stop/revocation can arrive between yields.
               await bounded(this.admitted(t));
-              t.final = true; t.state = "COMPLETED";
-              yield this.event(t, "turn.completed", { terminal_reason: part.reason, pending_tool_call_ids: [],
+              let pending: string[] = [];
+              if (part.kind === "read-terminal" && part.reason === "AWAITING_TOOL_RESULTS") {
+                const call = t.readSession!.complete(part.blocks, t.step);
+                yield this.event(t, "tool.call.completed", { tool_call_id: call.id, name: call.name,
+                  arguments: call.arguments, arguments_complete: true });
+                await bounded(this.admitted(t));
+                t.state = "AWAITING_TOOL_RESULTS"; pending = [call.id];
+              } else { t.final = true; t.state = "COMPLETED"; }
+              stepDone = true;
+              yield this.event(t, "turn.completed", { terminal_reason: part.reason, pending_tool_call_ids: pending,
                 pending_interaction_id: null, final_usage_receipt_id: receipt.receipt_id,
                 notices: receipt.availability === "NOT_REPORTED" ? ["USAGE_NOT_REPORTED"] : [] });
               return;
@@ -266,22 +285,57 @@ export class NativeProviderBridge implements AgentBridgePort {
           t.state = "FAILED";
           const safe = error instanceof Denied ? error.error
             : failure(timedOut ? "TIMEOUT" : error instanceof WireError ? error.code : "PROVIDER_UNAVAILABLE", t.dispatched);
-          yield this.event(t, "turn.failed", { error: safe });
+          yield this.event(t, "turn.failed", { error: this.safeFailure(t, safe) });
         }
       }
     } finally {
       clearTimeout(timer); options.signal?.removeEventListener("abort", abort); t.controller.abort();
       // Early consumer return must not permit a second dispatch under the same request key.
-      if (!t.final) { t.final = true; t.state = "UNKNOWN"; }
+      t.streaming = false;
+      if (!stepDone && !t.final) { t.final = true; t.state = "UNKNOWN"; }
     }
   }
 
-  async submitToolResults(_h: TurnHandle, _r: readonly ToolResult[]): Promise<SubmitAck> { return failure("CAPABILITY_UNSUPPORTED"); }
+  async submitToolResults(handle: TurnHandle, input: readonly ToolResult[]): Promise<SubmitAck> {
+    const t = this.turn(handle);
+    if (!t?.readSession) return failure("CAPABILITY_UNSUPPORTED");
+    if (t.submitting || t.streaming || t.cancel || t.final) return this.safeFailure(t, failure("CAPABILITY_UNSUPPORTED", t.dispatched));
+    t.submitting = true;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([ (async (): Promise<SubmitAck> => {
+        if (!Array.isArray(input) || input.length !== 1 || Buffer.byteLength(JSON.stringify(input)) > 65536) throw new WireError("MALFORMED_TOOL_CALL");
+        const results = input.map(v => BridgeToolResultSchema.parse(v)) as ToolResult[];
+        await this.admitted(t);
+        if (t.readSession!.duplicate(results)) return { accepted: true, duplicate: true };
+        if (t.state !== "AWAITING_TOOL_RESULTS") throw new WireError("MALFORMED_TOOL_CALL");
+        const pulled = await pullContent(this.options.content, { actor_context_ref: t.request.actor_context_ref,
+          turn_id: handle.turnId, attempt_id: handle.attemptId, request_key: handle.requestKey }, controller.signal);
+        if (!pulled.ok) throw new Denied(pulled.error);
+        const m = AiNativeContextMaterializationSchema.parse(pulled.content);
+        const { digest, ...body } = m;
+        if (sha256Digest(body) !== digest || m.request_key !== handle.requestKey) throw new WireError("MALFORMED_TOOL_CALL");
+        t.readSession!.verify(m, results);
+        t.toolResultsCommitted = true;
+        await this.admitted(t);
+        if (controller.signal.aborted || t.cancel || t.final || t.state !== "AWAITING_TOOL_RESULTS") throw new WireError("AUTH_REVOKED");
+        t.readSession!.accept(results); t.step++; t.controller = new AbortController();
+        t.lastUsage = null; t.providerRef = null; t.consumed = false; t.state = "STREAMING";
+        return { accepted: true, duplicate: false };
+      })(), new Promise<SubmitAck>((_, reject) => {
+        timer = setTimeout(() => { controller.abort(); reject(new Denied(failure("TIMEOUT", t.dispatched))); }, this.timeoutMs);
+      }) ]);
+    } catch (error) {
+      return this.safeFailure(t, error instanceof Denied ? error.error
+        : failure(error instanceof WireError ? error.code : "MALFORMED_TOOL_CALL", t.dispatched));
+    } finally { clearTimeout(timer); controller.abort(); t.submitting = false; }
+  }
   async submitInteractionResult(_h: TurnHandle, _r: InteractionResult): Promise<SubmitAck> { return failure("CAPABILITY_UNSUPPORTED"); }
   async cancelModelTurn(handle: TurnHandle, reason: CancelReason) {
     const t = this.turn(handle);
     if (!t) return failure("PROVIDER_UNAVAILABLE");
-    if (!t.final) { t.cancel ??= reason; t.controller.abort(); }
+    if (!t.final) { t.cancel ??= reason; t.controller.abort(); if (t.state === "AWAITING_TOOL_RESULTS" || !t.streaming) { t.state = "CANCELLED"; t.final = true; } }
     return { requested_by: reason, provider_stop: "BEST_EFFORT" as const,
       quantbt_effect: "NONE_MODEL_TURN_ONLY" as const, partial_usage_receipt_id: t.lastUsage?.receipt_id ?? null };
   }
