@@ -18338,7 +18338,7 @@ làm đổi Research, chưa enable production và chưa promote dev/main.
 | I1 | `SOURCE_RECEIVED` | Fast-forward B tới full T_RECEIVED; 177 commit, không thay nhánh T |
 | I2 | `SOURCE_MERGE_COMMITTED` | `d238a370e17b66f36bdbb99f15fb684067f74834`; exact T/R parents preserved; normal hook passed, no source-branch writes; see §15.12 |
 | I3 | `B_BASE_QUALIFIED_WITH_DISCLOSED_RESIDUALS` | Real-PG fresh/upgrade/restore and normal hook passed; frontend final build passed, full-suite Formula residual remains disclosed; see §15.12 |
-| ANPI-P1 | `OWNER_APPROVED / OFFLINE_TESTS_PASS / NATIVE_NOT_RUN` | Three API-key text transports; 191 passed / 2 inherited skips including 59 P1 cases, flag-OFF DB 5/5 plus build/restore after resolver fix; normal-hook source landing still required; Haiku / one request / USD 2 approved, key pending; see §15.12 |
+| ANPI-P1 | `SOURCE_COMMITTED / ANTHROPIC_NATIVE_L1_L4_PASS / C4_PASS` | Source `ff9dd72b…` passed the normal hook; one real `claude-haiku-5-5` POST, text stream + `END_TURN`, L1–L4 and real-PG receipts PASS; owned cell removed, no production activation. OpenAI/DeepSeek native NOT_RUN; see §15.13 |
 | ANPI-P2…P6 | `NOT_STARTED` | Theo dependencies và evidence từng phase |
 | ANPI-P7 | `NOT_STARTED` | Final deltas, native quality/cost và candidate qualification |
 | Research promotion | `NOT_AUTHORIZED_BY_THIS_PLAN` | Quyết định riêng của Bobby trên exact qualified candidate |
@@ -18400,13 +18400,14 @@ CI/receipts, migration resolution, reuse impact analysis, accepted debt và owne
 decision. Connection chỉ opaque ref; secrets không vào Git/PR/artifacts.
 Metadata promotion ghi receipt riêng, tránh một manifest tự chứa SHA của chính nó.
 
-**Current next action:** finish the owner-approved ANPI-P1 offline and normal
-hook gates, then qualify one exact native connection/model within the assigned
-budget and pricing ceiling. I0–I3 landed as `d238a370e17b66f36bdbb99f15fb684067f74834`;
-their disclosed residuals remain visible. See §15.11. No real request is
-authorized by an empty environment template or guessed model. P2–P7 require
-separate owner assignments; source branches, shared cells and promotion remain
-outside this phase.
+**Current next action:** ANPI-P1 has qualified the assigned Anthropic text-only
+combination; review its exact receipts in §15.13. ANPI-P2 read tools and native
+continuation is dependency-ready but still requires Bobby's separate phase
+assignment and the applicable connection/budget grant. The P1 single-request
+allowance has been consumed and cannot be retried or reused. I0–I3's disclosed
+residuals remain visible; source branches, shared cells and promotion remain
+outside this phase. OpenAI/DeepSeek native and account/subscription routes are
+not qualified by the Anthropic trial.
 
 Changelog 2026-11-04: thêm §15 và top-level pointer theo Bobby; chuyển kiểm nền
 Research lên trước 7 phase provider, giữ quyền ghi duy nhất trên integration.
@@ -18658,3 +18659,41 @@ only one unambiguous provider/profile per actor and qualifies transports
 sequentially. This packet neither changes Thanhvuong's consumer nor assigns
 P2–P7. P1 closes only with actual native/evidence/C4 and source-commit gates;
 subsequent phases require Bobby's separate approval.
+
+## 15.13. ANPI-P1 Anthropic native qualification — 2026-11-05
+
+The [P1 packet's native closeout](./ai_native_loop/integration/ANPI_P1_PROVIDER_IMPLEMENTATION_2026-11-05.md#native-closeout--2026-11-05-1259-asiasaigon)
+supersedes §15.12's implementation-time pending state. Qualified implementation
+landed as `ff9dd72b5e3607b778693e20bfa1fe1c3d88d303`, tree
+`9c355f6f04b1267a2ec39756ef0c94b74d06739d`. Normal-hook contracts passed
+1,942 tests; backend passed 14,349 tests (27 skipped, 1 todo, zero failed),
+build and actual PostgreSQL preservation/restore. Source C4 passed.
+
+After Bobby supplied a workspace-scoped Anthropic key, exact-model admission
+returned HTTP 200. One approved `claude-haiku-5-5` inference ran in a dedicated
+P1 actor/workspace/PostgreSQL cell at 05:59 UTC / 12:59 Asia/Saigon. Canonical
+**L1–L4**, actual text streaming and **END_TURN** passed. Missing consent and
+an explicitly revoked local connection refused before dispatch. The final
+usage revision reported **3,117 input / 131 output tokens**; three cumulative
+revisions were persisted with matching facts, without summing them. Cache
+support/outcome and invoice cost remain unknown; L3 is receipt correctness,
+not a cache-hit claim. The full-context authorization reserve was USD
+1.00128000 under the USD 2 ceiling, not an invoice amount.
+
+**C4 PASS:** exact owned containers/network removed, no owned resources
+remaining, root 45.03% free and private receipt secret scan PASS. No shared
+runtime flag, source branch, production service or consumer contract changed.
+The single-use dispatch marker is retained: no repeat inference is authorized
+by the consumed P1 allowance. Prior 401/400 metadata-only refusals remain
+retained and did not consume an inference POST.
+
+Private source receipt: `/tmp/anpi-p1-freeze-pw226i09/checks/P1_SOURCE_CLOSEOUT.json`.
+Native and C4 receipts: `/tmp/anpi-p1-native-12fphkym/checks/NATIVE_CLOSEOUT.json`
+and `P1_NATIVE_C4_CLOSEOUT.json`; canonical checks and real PostgreSQL usage
+receipts remain under its `native/` directory. Evidence is not committed.
+The docs-only reconciliation uses a normal-hook commit and records that
+landing separately. Historical I3 frontend residuals remain disclosed.
+OpenAI/DeepSeek native, subscription routes, production activation and Research
+promotion are not accepted by this result. ANPI-P2–P7 still require their own
+owner assignments; ANPI-CONSUMER-01 remains a future multi-provider selection
+contract review.

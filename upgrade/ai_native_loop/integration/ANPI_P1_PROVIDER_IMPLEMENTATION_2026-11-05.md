@@ -5,11 +5,12 @@ separate approval for each provider phase. Reporting date: 2026-11-05,
 Asia/Saigon. Worktree: `/home/bobby/portal-ai-native-integration`; branch:
 `chore/ai-native-integration-20261104`. P2–P7 remain unassigned.
 
-Status: **SOURCE_IMPLEMENTED / OFFLINE_TESTS_PASS / NATIVE_NOT_RUN**.
-The required normal commit hook is pending at this record's freeze time; its
-actual source-landing result belongs in the private commit receipt below.
-No service was deployed, private provider environment read, provider flag
-enabled, model request sent, or source branch changed by this phase.
+Status: **SOURCE_COMMITTED / ANTHROPIC_NATIVE_L1_L4_PASS / C4_PASS**.
+Source landed through the normal hook as
+`ff9dd72b5e3607b778693e20bfa1fe1c3d88d303`. The native closeout below supersedes
+the implementation-time pending statements retained in the historical test
+record. Exactly one approved Anthropic inference ran in a disposable P1 cell;
+shared runtime flags, source branches and production were unchanged.
 
 ## Baseline received
 
@@ -247,11 +248,12 @@ code is changed here and this is not a request to start P2 automatically.
 
 Bobby selected **Anthropic Claude Haiku**, resolved from official current
 documentation to `claude-haiku-5-5`, and approved **one request, USD 2 maximum**.
-He will populate `ANTHROPIC_API_KEY` privately in
-`/home/bobby/portal-ai-native-integration/.env.ai-native-provider.local` later;
-this phase has neither read nor mounted that file. Keep native **NOT_RUN**
-until then. The existing approval covers this exact P1 trial, not P2 or a
-production activation; do not repeat the same budget approval request.
+He populated `ANTHROPIC_API_KEY` privately in
+`/home/bobby/portal-ai-native-integration/.env.ai-native-provider.local`.
+After he supplied a workspace-scoped key, the approved trial passed as recorded
+below. The selected credential was transferred only over stdin into the
+disposable cell; the environment file was not mounted. The existing approval
+covers this exact P1 trial, not P2 or a production activation.
 
 Qualification stays in the assigned isolated P1 workspace/actor, using real
 materializer/consent and explicit connection, billing/egress ownership, a
@@ -259,11 +261,72 @@ model/rate ceiling and an expiring grant. Model access and rates must be
 revalidated at dispatch time. Keys stay private. Offline transcript results
 never count as real-provider L1–L4 receipts.
 
-P1 closes only after offline/normal-hook gates, actual short native turn,
+P1 requires offline/normal-hook gates, an actual short native turn,
 capability/usage and revoked/denied evidence on the exact combination, C4
-bounded resource closeout and a coherent normal-hook commit. Until then native
-is **NOT_RUN**, P1 acceptance stays open, P2–P7 remain unassigned, and no
-endpoint, provider mode or Research candidate is labelled production-ready.
+bounded resource closeout and a coherent normal-hook commit. These gates now
+pass for the assigned Anthropic text-only combination. P2–P7 remain unassigned;
+no endpoint, provider mode or Research candidate is labelled production-ready.
+
+## Native closeout — 2026-11-05, 12:59 Asia/Saigon
+
+Qualified source: `ff9dd72b5e3607b778693e20bfa1fe1c3d88d303`, tree
+`9c355f6f04b1267a2ec39756ef0c94b74d06739d`. Its unchanged normal hook passed
+contracts **113 files / 1,942 tests**, backend **743 passed files / 6 skipped**,
+**14,349 passed tests / 27 skipped / 1 todo / zero failed**, build and real
+PostgreSQL preservation/restore. Source C4 recorded `NO_ACTION_NEEDED`.
+The disclosed inherited frontend Formula residual is not closed by this gate.
+
+The Models API returned HTTP 200 for the exact `claude-haiku-5-5` identity.
+Current official model/rate documentation was rechecked before dispatch.
+The conservative full-context reservation was **USD 1.00128000**, within the
+approved **USD 2** cap. This reservation is not reported or invoiced cost.
+
+The native cell ran from **05:59:28 to 05:59:43 UTC** (12:59 Asia/Saigon).
+It used real Nest registration, a fresh PostgreSQL schema, authenticated
+synthetic actor, explicit connection/profile and real consent/materializer.
+Only that cell enabled provider flags. It exposed no public port and did not
+enable tools, research compute, Execution dispatch or fixture transport.
+
+| Check | Actual evidence |
+|---|---|
+| L1 capability | PASS: typed adapter contract, explicit profile, schema-valid public projection, no auto-approved tools |
+| L2 usage | PASS: actual completed turn, valid receipts, monotonic revisions and latest-revision accounting |
+| L3 cache receipt | PASS: truthful schema/basis/outcome mapping; cache support/outcome remain `UNKNOWN`, not a cache-hit or performance qualification |
+| L4 revoked connection | PASS: explicitly configured `REVOKED` connection refused before `startTurn`; no extra provider POST; the owner's actual API key was not revoked |
+| Missing consent | `FAILED / EGRESS_CONSENT_REQUIRED`, zero POSTs at that point |
+| Native text/terminal | HTTP 200 SSE, eight nonempty text-delta events, `turn.completed / END_TURN`; HTTP status alone was not acceptance |
+| Dispatch bound | Exactly one inference POST; durable single-use marker retained; no retry or fallback |
+| Persistence | Three usage revisions and three matching typed-fact rows in real PostgreSQL; final revision input **3,117**, output **131**, cache read/write **0** as reported |
+| C4 | PASS: exact cell containers/network removed, no owned resources remaining; root **45.03%** free; receipt secret scan PASS |
+
+Counts above use the final cumulative revision, not the sum of three
+revisions. Reasoning-token detail and actual cost remain unknown; no invoice
+amount is inferred. Canonical L2 and L3 share the same real positive turn.
+L4 verifies local connection revocation, not provider-side key revocation.
+OpenAI, DeepSeek and subscription/account routes have **no native qualification**
+from this trial. Durable/multi-replica recovery remains outside P1.
+
+Earlier metadata-only authentication refusals (401, then 400 requiring a
+workspace) remain retained; they consumed no inference POST. Only the final
+workspace-scoped key passed admission. No default external workspace was
+guessed and no Portal workspace ID was substituted for an Anthropic ID.
+
+Private receipts (not committed):
+
+- Source: `/tmp/anpi-p1-freeze-pw226i09/checks/P1_SOURCE_CLOSEOUT.json`.
+- Native: `/tmp/anpi-p1-native-12fphkym/checks/NATIVE_CLOSEOUT.json`.
+- Canonical checks: `/tmp/anpi-p1-native-12fphkym/checks/native/live-checks.json`.
+- Usage/events: `usage-receipts.json`, `bridge-usage.json` and
+  `bridge-event-sequences.json` in that same private `native/` directory.
+- C4: `/tmp/anpi-p1-native-12fphkym/checks/P1_NATIVE_C4_CLOSEOUT.json`.
+
+Private evidence and the single-use marker are retained for owner review;
+there is no residual running qualification cell. This tracking-only follow-up
+changes no implementation bytes, schema, dependency, runtime flag or source
+branch. Its commit uses the required normal hook; landing is recorded in the
+external tracking-commit receipt rather than self-certified in this tree.
+**Next:** Bobby may assign ANPI-P2 read-tool/continuation work. Dependency-ready
+does not grant that assignment, new spend or promotion.
 
 ## Official references read
 
