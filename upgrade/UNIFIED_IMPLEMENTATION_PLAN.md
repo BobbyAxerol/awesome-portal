@@ -18343,7 +18343,7 @@ làm đổi Research, chưa enable production và chưa promote dev/main.
 | ANPI-P3 | `SOURCE_COMMITTED / NATIVE_INTERACTION_CONTINUATION_PASS / C4_PASS` | `c0e30341327efe87f67a7071d3b35a5d72557f07`; captured normal-hook exit 0, exact landed tree and final C4 verified by `P3_PHASE_CLOSEOUT.json`. 14,417 backend tests passed; P3 allowance consumed. See §15.15–15.16 |
 | ANPI-P4 | `SOURCE_COMMITTED / NATIVE_PROPOSAL_CONTINUATION_PASS / C4_PASS` | `fb11cee18d04b999d63416b7f1e80430b455b500`; normal-hook exit 0, exact tree/identity, clean worktree and final C4 verified by `/tmp/anpi-p4-x90_er9q/checks/P4_PHASE_CLOSEOUT.json`. 14,439 backend tests passed; both native slots consumed. See §15.16–15.17 |
 | ANPI-P5 | `SOURCE_COMMITTED / NATIVE_REVIEW_PASS / FINAL_CLOSEOUT_ENFORCED_AT_LANDING` | Source `b53704565…` passed the normal hook (1,942 contract / 14,490 backend tests). Actual approved two-run compute, native review (13 checks) and browser functional readout (7 checks) passed. 15/17 native slots consumed, USD15.12288 reserved; 16–17 unused. Exact final docs landing and phase-wide C4 are enforced by `P5_PHASE_CLOSEOUT.json`; see §15.17 and the final closeout packet |
-| ANPI-P6 | `NOT_STARTED` | Dependencies and evidence remain phase-specific; separate assignment required |
+| ANPI-P6 | `QUALIFICATION_PASS / FINAL_RECEIPT_GATED` | Source313 PASS/1 existing skip; PG/process19 PASS; five HTTP gateway cases; eight OFF/rollback checks preserving76 AI Native tables. Closure is authoritative only when `/tmp/anpi-p6-25gzevur/checks/P6_PHASE_CLOSEOUT.json` is PASS/closed after exact normal landing and C4. [P6 packet](./ai_native_loop/integration/ANPI_P6_FAULTS_SECURITY_AND_RECOVERY_2026-11-06.md); §15.18. P7 remains unassigned |
 | ANPI-P7 | `NOT_STARTED` | Final source deltas, native quality/cost and candidate qualification; includes `ANPI-P7-UI-01` mobile pane/composer clipping, owner Bobby integration/frontend, responsive gate NOT_ACCEPTED until corrected and browser-verified |
 | Research promotion | `NOT_AUTHORIZED_BY_THIS_PLAN` | Quyết định riêng của Bobby trên exact qualified candidate |
 
@@ -18404,14 +18404,10 @@ CI/receipts, migration resolution, reuse impact analysis, accepted debt và owne
 decision. Connection chỉ opaque ref; secrets không vào Git/PR/artifacts.
 Metadata promotion ghi receipt riêng, tránh một manifest tự chứa SHA của chính nó.
 
-**Current next action:** reconcile P5's final documentation normal-hook landing
-and phase-wide C4 against the exact receipts in §15.17. Native review passed;
-stop at 15/17 consumed requests and do not spend slots16–17 or run more compute.
-Only a successful `P5_PHASE_CLOSEOUT.json` closes P5; an in-progress commit does
-not. P6 is next-ready after that receipt and still needs Bobby's separate phase
-assignment. Source branches, shared cells and promotion remain outside scope.
-I0–I3 residuals remain disclosed; other-provider native and account/subscription
-routes stay unqualified. P7 owns the explicitly open mobile UI qualification.
+**Current next action:** finish P6 normal landing and exact-tree phase-wide C4;
+read the final receipt in §15.18 before treating P6 as closed. P7 final-source,
+mobile390px and native quality/cost work needs Bobby's separate phase assignment.
+No paid native or compute request is authorized by P6.
 
 Changelog 2026-11-04: thêm §15 và top-level pointer theo Bobby; chuyển kiểm nền
 Research lên trước 7 phase provider, giữ quyền ghi duy nhất trên integration.
@@ -18918,4 +18914,42 @@ and [earlier recovery packet](ai_native_loop/integration/ANPI_P5_NATIVE_REVIEW_R
 retain failure history. Default/shared/production activation remains off;
 OpenAI/DeepSeek remain text-only and native NOT_RUN. No source branch writes,
 push, deploy, engine edit, economic verdict or release claim is authorized.
-P6 remains unassigned; unused P5 slots are not a P6 allowance.
+P6 was assigned on 2026-11-06 (see §15.18); unused P5 slots are not a P6 allowance.
+
+
+## 15.18. ANPI-P6 — fault/security, real restart/replica and OFF/rollback
+
+Bobby assigned P6 on 2026-11-06. Final source build/313 tests PASS (one existing
+conformance-registration skip); TypeScript PASS. Real PostgreSQL/process gate:
+19 PASS/no skip, including SIGKILL, exact dead-owner recovery, accepted-answer
+restart and two independent capability processes observing shared invalidation
+before TTL despite clock skew. Five actual HTTP gateway hosts pass22/8/8/10/10
+checks for positive/replay, expiry, Stop, session revocation and membership loss.
+Provider wire is SCRIPTED; external native0, compute0, allowance0.
+
+One reproduced defect was fixed: failed invalidation reads used wall-clock text
+as a cache key, permitting reuse within one clock tick after revocation. Each
+failure now has a unique Symbol; the fixed-clock regression is red on the old
+source and green on the final source. New explicit same-host operator recovery
+requires exact owner/journal hashes, verified dead local PID and unknown-outcome
+acknowledgement; it preserves journal bytes and reservations and never runs as
+automatic startup cleanup. Public/schema/financial semantics are unchanged.
+
+Eight real OFF/rollback checks pass on the exact P5 restored snapshot: same
+session remains usable, READY review output is unchanged, and all76 AI Native
+tables retain exact row counts/digests, including41 usage receipts/facts. Two
+private-script rehearsal failures remain preserved; application guards were not
+weakened. This qualifies one-host provider ownership and two independent
+PostgreSQL capability caches; no multi-host provider failover is claimed.
+
+[Full matrix, receipts, failures, operator runbook and boundaries](ai_native_loop/integration/ANPI_P6_FAULTS_SECURITY_AND_RECOVERY_2026-11-06.md).
+Precommit C4 PASS: exact cells removed, root41.91% free, NO_ACTION_NEEDED.
+Private evidence root `/tmp/anpi-p6-25gzevur`, retained owner-only through P7.
+Final closure is conditional on `checks/normal-commit.result.json` exit0/exact
+reviewed tree/identity and `checks/P6_PHASE_CLOSEOUT.json` PASS/phase_closed=true
+after normal hook and phase-wide C4; absent/failed receipts keep P6 open.
+
+Next-ready is P7, still NOT_STARTED/unassigned: final T/R delta reconciliation,
+mobile390px debt ANPI-P7-UI-01 and exact-candidate native quality/cost/qualification.
+No source branch write, shared runtime change, release/deploy or new native
+allowance is inferred. Reports remain Vietnamese; new evidence prose is English.

@@ -142,7 +142,7 @@ export function sendBlockedByEgress(read: CapabilityRead, selection: ProfileSele
 export class AiNativeCapabilityService {
   readonly policy: EgressPolicy;
   private readonly config: ProviderCapabilityConfig;
-  private readonly cache = new Map<string, { read: CapabilityRead; expiresAt: number; /* S11-C2 */ invalidationKey: string | null }>();
+  private readonly cache = new Map<string, { read: CapabilityRead; expiresAt: number; /* S11-C2 */ invalidationKey: string | null | symbol }>();
   private readonly memo = new Map<string, CapabilityRead>();
   /** Bridge calls made (tests read it; a snapshot GET never adds one). */
   bridgeReads = 0;
@@ -209,7 +209,7 @@ export class AiNativeCapabilityService {
   }
 
   /** S11-C2 (F11-07): the newest invalidation row id of (workspace, actor); null without a store or before any row. */
-  private async invalidationKey(workspaceId: string, actorUserId: string): Promise<string | null> {
+  private async invalidationKey(workspaceId: string, actorUserId: string): Promise<string | null | symbol> {
     const store = this.store;
     if (!store) return null;
     try {
@@ -219,8 +219,8 @@ export class AiNativeCapabilityService {
       const row = await store.withSystem((unit) => unit.provider.latestCacheInvalidation ? unit.provider.latestCacheInvalidation(workspaceId, actorUserId) : Promise.resolve(null));
       return row?.invalidation_id ?? null;
     } catch {
-      // An unreadable key never serves a stale entry: a unique key forces a fresh read.
-      return `unreadable:${this.clock.now()}`;
+      // No cache reuse on failure, even within one millisecond or after clock rollback.
+      return Symbol("unreadable-provider-invalidation");
     }
   }
 
