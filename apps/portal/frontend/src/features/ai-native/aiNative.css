@@ -1164,10 +1164,7 @@ a.an-btn:hover {
   border-bottom: 1px solid var(--line-soft);
   font-size: 10px;
   white-space: nowrap;
-  /* A4 QA-03 (DX-482, F84): the row wraps instead of scrolling sideways — a scroll region whose tools are all disabled
-     has nothing focusable (axe scrollable-region-focusable, serious) and the guide allows no tab-stop attribute (§26.4). */
-  flex-wrap: wrap;
-  row-gap: 2px;
+  overflow-x: auto;
 }
 .an-dock-tools .an-btn {
   font-size: 10px;

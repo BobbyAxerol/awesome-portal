@@ -76,9 +76,11 @@ through `page.route`, `AI_NATIVE_E2E_STRICT=1`), after `npm ci` of the four pack
   1680 px only (`authoring/sources`). F83: the committed fixture lane lagged the product; closed by the six neutral
   answers in `stubs.ts` (+ the preferences zod module in `zodcheck.ts`).
 - Run 2 (with the stubs): axe `scrollable-region-focusable` (serious) on `.an-cs-plot` (02 chart, every settled state)
-  and `.an-dock-tools` (05 with every tool disabled). F84, real: a region that scrolls had no focusable content. Closed
-  by `tabIndex={0}` on the plot and on the three single-row toolbars (02, 03, 05).
-- Run 3 (rebuilt, toolbar wrap): **123 passed / 16 failed** of 139 in 20.7 min. The 16: 11 are F85 (5 axe `.an-cs-plot`, 3 plot height 60 < 110, 3 `data-chart-fit=scroll`, in a11y `vs-a`, `vs-b-fixture`, `s11-write`, `s11-path-b`, `s11-read`, `s11f2-import`, `s11f2-inputs` and vs-s11 `s11-write` / `s11-read` at 1280 and 1440); 1 was the S11-F1 journey's FIXED pin (fixed before the run ended, passes on rerun); 1 was a sixth missing read, `authoring/sources`, which only a 1680 px 05 makes (added to the core, passes on rerun); 3 (`VS-D walk` / `VS-D reject` at 1680, readout stayed GENERATING for 20 s; `s11-next` at 1680, the BRANCH_CHANGED re-read past 10 s) pass on an immediate rerun (11.8 s / 11.3 s / 1.8 s) — timing under the 20-minute single-worker run, not product.
+  and `.an-dock-tools` (05 with every tool disabled). F84, real: a region that scrolls had no focusable content. A
+  `tabIndex={0}` on the plot and the three toolbars passed axe but five unit guards forbid it (guide §26.4), reverted; a
+  wrapping toolbar (CSS) passed axe but closing 5 failed `qe-p13-dock-1280` (Save pushed below the 1280 × 800 frame),
+  reverted. F84 stays open for an owner ruling with F85.
+- Run 3 (rebuilt, toolbar wrap — since reverted, so the 05 toolbar row of F84 returns to the strict count): **123 passed / 16 failed** of 139 in 20.7 min. The 16: 11 are F85 (5 axe `.an-cs-plot`, 3 plot height 60 < 110, 3 `data-chart-fit=scroll`, in a11y `vs-a`, `vs-b-fixture`, `s11-write`, `s11-path-b`, `s11-read`, `s11f2-import`, `s11f2-inputs` and vs-s11 `s11-write` / `s11-read` at 1280 and 1440); 1 was the S11-F1 journey's FIXED pin (fixed before the run ended, passes on rerun); 1 was a sixth missing read, `authoring/sources`, which only a 1680 px 05 makes (added to the core, passes on rerun); 3 (`VS-D walk` / `VS-D reject` at 1680, readout stayed GENERATING for 20 s; `s11-next` at 1680, the BRANCH_CHANGED re-read past 10 s) pass on an immediate rerun (11.8 s / 11.3 s / 1.8 s) — timing under the 20-minute single-worker run, not product.
 - Rerun of the 13 affected specs with the fixes: 11 passed, 2 failed (`s11f2-import`, `s11f2-inputs` — F85). **Net: 139 − 11 (F85) = 128 pass; the 11 are one open finding with an owner ruling.** Non-strict, the a11y findings go to `findings.txt` and the lane passes; the strict figure is the one reported here.
 
 ## 6. Findings opened here
@@ -88,7 +90,7 @@ through `page.route`, `AI_NATIVE_E2E_STRICT=1`), after `npm ci` of the four pack
 | F81 | `research-loop.visual.spec.ts` had no answer for the AI Native entry reads of S12-A3; every cell failed on the catch-all | closed: `aiNativeEntries` (lead, DX-482) |
 | F82 | S07/S08 `Discuss this run` row flush to the viewport edge, clipped at 390 px (`ExecuteRoute.tsx`, S12-A3 U-R7) | closed: the row takes the screen frame's width and gutter (1 line replaced, cap 1, DX-482) |
 | F83 | the committed AI Native fixture lane answered none of five shell reads added since S12-P30 / P2A / A3 | closed: five neutral answers in `stubs.ts`, `PreferencesZ` in `zodcheck.ts` |
-| F84 | axe `scrollable-region-focusable` on the 02 chart plot and the 05 toolbar with every tool disabled | closed: focusable regions (`tabIndex={0}`) |
+| F84 | axe `scrollable-region-focusable` on the 02 chart plot and the 05 toolbar with every tool disabled | open, owner ruling: tab-stop attribute (guards) and wrapping toolbar (`qe-p13-dock-1280` at 1280 × 800) both tried and reverted |
 
 ## 7. Scope
 
