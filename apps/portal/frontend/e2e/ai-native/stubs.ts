@@ -29,6 +29,7 @@ import type { BrowserContext, Request, Route } from "@playwright/test";
 import { CONTRACTS, REPO } from "./paths";
 import { clone, digestOf, newId, now, World, type StubSession, type WorldOptions } from "./world";
 import { AI_NATIVE_EMPTY_PREFERENCE_VALUES, AI_NATIVE_PREFERENCE_BUDGET_CEILINGS } from "../../../../control-api/src/ai-native/preferences/preferences.contract"; // A4 QA-02 (DX-482)
+import { r3Sources } from "../../src/features/ai-native/__tests__/fixtures"; // A4 QA-03 (DX-482)
 import { operationOf, ZodLedger } from "./zodcheck";
 
 export const AN = "/api/v1/quantbt/ai-native";
@@ -257,6 +258,10 @@ export class Stub {
     }
     if ((sub === "/analyses" || sub.startsWith("/analyses?")) && method === "GET") {
       return ok({ schema_version: "ai_native.analysis_list.v1", session_id: url.searchParams.get("session_id") ?? "", items: [], as_of_utc_ms: now(), complete: true, continuation: null, etag: '"an-none"' }, "BUILT empty analysis list (AiNativeAnalysisListV1ResponseSchema)");
+    }
+    /* A4 QA-03 (DX-482): the source picker a wide 05 opens (`GET authoring/sources`, 1680 px) — no draft, no registered version. */
+    if ((sub === "/authoring/sources" || sub.startsWith("/authoring/sources?")) && method === "GET") {
+      return ok(r3Sources([], []), "BUILT empty sources (AiNativeAuthoringSourcesListV1ResponseSchema)");
     }
     if (/^\/experiments\/[^/]+\/continuation\/runner$/.test(sub) && method === "GET") {
       return refuse(404, "AI_NATIVE_NEUTRAL_NOT_FOUND", NEUTRAL);

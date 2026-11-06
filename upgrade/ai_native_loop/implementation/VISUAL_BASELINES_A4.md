@@ -72,13 +72,14 @@ through `page.route`, `AI_NATIVE_E2E_STRICT=1`), after `npm ci` of the four pack
 
 - Run 1 (committed lane, 404d5f0c + wave 1): 37 of the first 51 failed on `every request answered by a stub route` —
   the lane never answered five reads the shell makes since S12-P30 / S12-P2A / S12-A3: `availability` (56 tests),
-  `preferences` (57), `analyses` (13), `loop/summary` (3), `experiments/{id}/continuation/runner` (3). F83: the
-  committed fixture lane lagged the product; closed by the five neutral answers in `stubs.ts` (+ the preferences zod
-  module in `zodcheck.ts`).
+  `preferences` (57), `analyses` (13), `loop/summary` (3), `experiments/{id}/continuation/runner` (3), plus a sixth at
+  1680 px only (`authoring/sources`). F83: the committed fixture lane lagged the product; closed by the six neutral
+  answers in `stubs.ts` (+ the preferences zod module in `zodcheck.ts`).
 - Run 2 (with the stubs): axe `scrollable-region-focusable` (serious) on `.an-cs-plot` (02 chart, every settled state)
   and `.an-dock-tools` (05 with every tool disabled). F84, real: a region that scrolls had no focusable content. Closed
   by `tabIndex={0}` on the plot and on the three single-row toolbars (02, 03, 05).
-- Run 3 (rebuilt): MAC_RUN3_RESULT
+- Run 3 (rebuilt, toolbar wrap): **123 passed / 16 failed** of 139 in 20.7 min. The 16: 11 are F85 (5 axe `.an-cs-plot`, 3 plot height 60 < 110, 3 `data-chart-fit=scroll`, in a11y `vs-a`, `vs-b-fixture`, `s11-write`, `s11-path-b`, `s11-read`, `s11f2-import`, `s11f2-inputs` and vs-s11 `s11-write` / `s11-read` at 1280 and 1440); 1 was the S11-F1 journey's FIXED pin (fixed before the run ended, passes on rerun); 1 was a sixth missing read, `authoring/sources`, which only a 1680 px 05 makes (added to the core, passes on rerun); 3 (`VS-D walk` / `VS-D reject` at 1680, readout stayed GENERATING for 20 s; `s11-next` at 1680, the BRANCH_CHANGED re-read past 10 s) pass on an immediate rerun (11.8 s / 11.3 s / 1.8 s) — timing under the 20-minute single-worker run, not product.
+- Rerun of the 13 affected specs with the fixes: 11 passed, 2 failed (`s11f2-import`, `s11f2-inputs` — F85). **Net: 139 − 11 (F85) = 128 pass; the 11 are one open finding with an owner ruling.** Non-strict, the a11y findings go to `findings.txt` and the lane passes; the strict figure is the one reported here.
 
 ## 6. Findings opened here
 

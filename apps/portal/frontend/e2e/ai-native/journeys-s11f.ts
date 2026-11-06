@@ -57,7 +57,8 @@ export const S11F_VERIFY_INPUTS: Journey = {
       await go(j, `${ROOT}/verify/${SID}`, SCREEN.verify);
       await expect(form).toBeVisible({ timeout: 15_000 });
       await until(async () => j.stub.net.api((r) => r.path.endsWith("/contract")).length > 0, 10_000, "the revision contract read");
-      await expect(form.locator("[data-plan-pin='notional']")).toHaveValue("1000", { timeout: 10_000 });
+      /* S12-A3I (A3 §13.2): a FIXED parameter is drawn read-only (`data-plan-pin-fixed`), its value still in the spec; the lane read it as an input until A4 QA-02 (DX-482). */
+      await expect(form.locator("[data-plan-pin-fixed='notional']")).toContainText("1000", { timeout: 10_000 });
       await expect(form.locator("[data-plan-pin='fast']")).toHaveValue("");
       await expect(form).toContainText("IMPORTED_PARAMETER_PIN_REQUIRED");
       await expect(check).toBeDisabled();
