@@ -281,9 +281,12 @@ while IFS=$'\t' read -r -u 3 kind f1 f2 f3 f4 f5; do
         ttl) bash "$C" ttl "$f4" >/dev/null && up ;;
         flag) bash "$C" flag "$f3" "$f4" >/dev/null && up ;;
         env) env_set "$f3" "$f4" "$f5" && up ;;
+        # A4-D (QA-07, AR-4): the two-replica fencing slot — a second separate worker, the takeover on, and the
+        # spec's fault hook (cell.sh worker fault pause|unpause <worker_id>) in this process's environment.
+        worker) bash "$C" worker replicas "$f4" >/dev/null && bash "$C" worker takeover on >/dev/null && up && export WORKER_KILL_HOOK="bash $C worker fault" ;;
       esac
       rc=$?; set -e
-      key="${f3#CONTROL_API_}"; [[ "$f2" == ttl ]] && key=AI_NATIVE_INTERACTION_TTL_MS
+      key="${f3#CONTROL_API_}"; [[ "$f2" == ttl ]] && key=AI_NATIVE_INTERACTION_TTL_MS; [[ "$f2" == worker ]] && key=AI_NATIVE_WORKER_TAKEOVER
       step_log "slot+:$f1" "$rc" "value=$(ce "$key" 60)" ;;
     slot_end)
       set +e
@@ -291,9 +294,10 @@ while IFS=$'\t' read -r -u 3 kind f1 f2 f3 f4 f5; do
         ttl) bash "$C" ttl "$f4" >/dev/null && up ;;
         flag) bash "$C" flag "$f3" "$f4" >/dev/null && up ;;
         env) env_unset "$f3" && up ;;
+        worker) unset WORKER_KILL_HOOK; bash "$C" worker replicas "$f4" >/dev/null && bash "$C" worker takeover off >/dev/null && up ;;
       esac
       rc=$?; set -e
-      key="${f3#CONTROL_API_}"; [[ "$f2" == ttl ]] && key=AI_NATIVE_INTERACTION_TTL_MS
+      key="${f3#CONTROL_API_}"; [[ "$f2" == ttl ]] && key=AI_NATIVE_INTERACTION_TTL_MS; [[ "$f2" == worker ]] && key=AI_NATIVE_WORKER_TAKEOVER
       step_log "slot-:$f1" "$rc" "value=[$(ce "$key" 60)]" ;;
     skip) printf '%s\t%s\t%s\n' "skip:$f1" - "$f2" >> "$out/steps.tsv"; echo "skip $f1: $f2" ;;
     worker_evidence)

@@ -261,6 +261,15 @@
       "value": "SDK_LOOP_WITH_GATEWAY_CALLBACK",
       "needs_provider_mode": "TEST_ADAPTER",
       "spec": "qe-p23-one-orchestrator"
+    },
+    {
+      "id": "two-replica-fence",
+      "kind": "worker",
+      "key": "AI_NATIVE_WORKER_TAKEOVER",
+      "value": "2",
+      "restore": "1",
+      "spec": "qe-a4d-two-worker-fence",
+      "why": "A4-D (QA-07, QE-J10, access request AR-4): two separate worker replicas and the takeover flag on; the runner exports WORKER_KILL_HOOK (cell.sh worker fault) for the spec, then one replica and the flag off again. After restart_tail, so qe-p13-worker-restart runs with the takeover off (its proven outcome)."
     }
   ],
   "flag_off": {
@@ -273,13 +282,16 @@
     }
   },
   "walk": {
-    "spec": "qe-a3-walk-viewports"
+    "spec": "qe-a3-walk-viewports",
+    "adapter_off_specs": [
+      "qe-p13-provider-off"
+    ],
+    "adapter_off_why": "A4 closing 5 (lead decision on E_ASBUILT's open item): the S12-P13 provider-OFF spec joins the adapter-off slot after the walk instead of staying excluded (A3 §13: every turn fails typed PROVIDER_UNAVAILABLE, nothing dispatched, manual QuantBT answers)."
   },
   "last": [
     "qe-p30d-cell-counts"
   ],
   "excluded": {
-    "qe-a3w2e-diagnostic-qualification": "native provider only (A3 §8.6, six diagnostic questions graded on a real model): Bobby's provider_live lane, never a non-provider closing",
-    "qe-p13-provider-off": "not run in closing 4 (/tmp/cellrun_a3w4.sh): the provider-OFF check of A3 §13 ran as QE-A3-walk-provider-off in the adapter-off slot; whether this S12-P13 spec joins that slot is the lead's call (E_ASBUILT open item)"
+    "qe-a3w2e-diagnostic-qualification": "native provider only (A3 §8.6, six diagnostic questions graded on a real model): Bobby's provider_live lane, never a non-provider closing"
   }
 }

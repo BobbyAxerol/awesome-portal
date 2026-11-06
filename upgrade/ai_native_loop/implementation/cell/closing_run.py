@@ -64,6 +64,8 @@ def plan(checkout, order_path, lane, mode, spec_filter=None):
             problems.append(f"filter of {name} matches {hits}")
     named = list(order["head"]) + list(order["flag_on"]["specs"]) + list(order["main"]) + list(order["restart_tail"])
     named += [s["spec"] for s in order["slots"]] + list(order["flag_off"]["specs"]) + [order["walk"]["spec"]]
+    # A4 closing 5: specs that run only in the adapter-off slot, after the walk (qe-p13-provider-off, A3 §13).
+    named += list(order["walk"].get("adapter_off_specs", []))
     named += list(order["last"]) + list(order["excluded"])
     for name in sorted(set(named)):
         if name not in files:
@@ -123,6 +125,8 @@ def plan(checkout, order_path, lane, mode, spec_filter=None):
             return
         steps.append(("adapter", "off"))
         spec("walk:adapter-off", name)
+        for extra in order["walk"].get("adapter_off_specs", []):
+            spec("walk:adapter-off", extra)
         steps.append(("adapter", adapter))
 
     def last():
