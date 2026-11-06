@@ -157,8 +157,13 @@ test("QE-W5 walk-through re-check: #8 toolbar Check / Run, #9 no-source dock, #1
       });
       on05 = `05 Results toolbar shows Check → opened 03 (writes ${check05Writes.length})`;
     } else {
-      const reasonId = await check05.getAttribute("aria-describedby");
-      on05 = `05 Results toolbar Check disabled "${reasonId ? ((await page.locator(`[id="${reasonId}"]`).textContent()) ?? "").trim() : "no reason line"}"`;
+      /* The reason line is read in the same evaluation as the id that names it: the tool re-renders when the snapshot's rows land, and an id
+         read a moment earlier may no longer be in the document (closing 6, A4 DX-485: `[id=":re:"]` waited 20 s). */
+      const reason = await expect
+        .poll(() => check05.evaluate((el) => { const id = el.getAttribute("aria-describedby"); return id ? (document.getElementById(id)?.textContent ?? "").trim() : "no reason line"; }), { timeout: 30_000 })
+        .not.toBe("")
+        .then(() => check05.evaluate((el) => { const id = el.getAttribute("aria-describedby"); return id ? (document.getElementById(id)?.textContent ?? "").trim() : "no reason line"; }));
+      on05 = `05 Results toolbar Check disabled "${reason}"`;
     }
   }
   const onlyNavigate = check02Writes.length === 0 && run02Writes.length === 0;
