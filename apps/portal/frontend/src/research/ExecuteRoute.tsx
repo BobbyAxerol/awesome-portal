@@ -27,7 +27,8 @@ import { useAiNativeAvailability } from "../features/ai-native/state/entryAvaila
 function ExecuteAiNativeEntry({ runId }: { runId: string }) {
   const availability = useAiNativeAvailability();
   return (
-    <div className="no-print" style={{ display: "flex", justifyContent: "flex-end" }} data-ai-native-entry-row>
+    /* A4 QA-02 (DX-482): the same width and gutter as the screen frame below; before, the row sat flush to the viewport edge and was clipped at 390 px. */
+    <div className="no-print mx-auto w-full max-w-[1440px] px-6 pt-3" style={{ display: "flex", justifyContent: "flex-end" }} data-ai-native-entry-row>
       <RunEntryLink runId={runId} availability={availability} from="execute_replay" fromRef={runId} />
     </div>
   );
