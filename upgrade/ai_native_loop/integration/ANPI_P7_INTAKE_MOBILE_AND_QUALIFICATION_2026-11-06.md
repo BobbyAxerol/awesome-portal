@@ -379,3 +379,23 @@ committed R files. The unchanged post-R check still requires all4609.
 The rejected preflight compared a pre-R tree to a combined map;
 retain that stop as a harness failure, not a product failure.
 Native/compute0;14/USD14.15 remains proposed, not granted.
+
+
+## Exact R intake and remaining acceptance
+
+The preceding T checkpoint/206/UI merge landed through the normal root
+hook at `8b3eaea0b53e80611b3e3c21364c522cf167e58a`. Its exact-tree/parents/identity and source C4
+receipts PASS. Receive only committed R checkpoint
+`2faa8968fddbde59b2e59525e334ba3d83886144` (28 paths), leaving source refs and WIP unchanged.
+The Unified conflict preserves the exact18-line Research append and
+complete B section15; all27 other incoming files match source bytes.
+The combined product matches the private tested product digest map.
+This R merge is source-landed only if its normal-hook/parent/tree/C4
+receipts PASS. P7 stays open for clean final-C and native
+qualification. Bobby approved the source sequence and preparing
+a C-bound packet. Proposed14 Haiku requests/USD14.15 is not
+granted; no native dispatch. Actual native/compute0.
+Bobby accepted the exact15 source exceptions/checkpoints and one
+Command Center PNG; raw guard output is unchanged. The full131
+visual retake PASS is bound to exact B render/test/image bytes.
+See ANPI_P7_OWNER_SOURCE_AND_VISUAL_DISPOSITIONS_2026-11-06.md.

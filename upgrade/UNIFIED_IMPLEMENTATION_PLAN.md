@@ -18022,6 +18022,24 @@ needs Core same-flight field/source authority and HTTP custody before positive
 commissioning. [Current retake, pins and owners](execution_loop/evidence/ELP2-10/CORE_CONNECTED_GATE_REVIEW_2026-11-04.md).
 ELP2-10/11 remain open; no runtime install or remote push is implied.
 
+**4 Nov Approval Evidence native custody:** a private, unmounted Core
+composition now has independently supplied section grants, exact server-owned
+field-path policy/proofs, original native custody and a synchronous final fence.
+CURRENT cannot open historical evidence or previous-revision diff. Default
+source and policy remain dark; synthetic HTTP tests do not commission them.
+[Scope, tests, source pins and handoff](execution_loop/evidence/ELP2-10/APPROVAL_EVIDENCE_NATIVE_CUSTODY_2026-11-04.md).
+
+**4 Nov native finite follow-through — local code, not connected acceptance:** Core
+requires each published sibling field's selected source to be consumed inside
+native custody. Focused tests and the synthetic-source PostgreSQL/mTLS physical
+HTTP retake, HISTORY design, exact limits and pending gates are recorded in
+[the retake](execution_loop/evidence/ELP2-10/CORE_NATIVE_FINITE_RETAKE_2026-11-04.md)
+and [qualification matrix](execution_loop/evidence/ELP2-10/CORE_AUTHORITY_QUALIFICATION_MATRIX_2026-11-04.md).
+This is not a commissioned source, real Edge ACK, successful G2 or ELP2-10/11
+closeout. Test-inclusive typecheck, the normal hook on `d1462632c` and an
+isolated historical-clone/custody restore passed with the limitations in the
+receipt; an approved operational rollback and connected qualification remain.
+
 ---
 
 <a id="ai-native-provider-integration"></a>
@@ -19082,3 +19100,12 @@ Only the integration-owned history test and private numeric-host
 harness changed; full unchanged normal T/R hooks must still pass.
 Owner approved source sequencing and a C-bound budget packet only.
 Proposed14/USD14.15 is not a native allowance; native/compute0.
+
+P7 owner accepted the exact T98257712/R2faa8968 checkpoints and15 scope
+exceptions; raw1769PASS/15FAIL stays unchanged. Accepted one Command
+Center PNG (1eed3a5e); full131-case compare-only visual retake PASS
+on exact mapped render/test/image inputs, verified against B.
+Source-picker population is Bobby UI debt ANPI-P7-UI-02. Details:
+`ai_native_loop/integration/ANPI_P7_OWNER_SOURCE_AND_VISUAL_DISPOSITIONS_2026-11-06.md`.
+Normal source hooks, clean C, native qualification and phase C4 remain
+actual gates; native allowance0, proposed14/USD14.15 not granted.

@@ -7,12 +7,12 @@
  */
 import { createHash, generateKeyPairSync, randomUUID, X509Certificate } from "node:crypto";
 import { fork, type ChildProcess } from "node:child_process";
-import { lstat, readFile, realpath } from "node:fs/promises";
+import { lstat, readFile, realpath, writeFile } from "node:fs/promises";
 import { createServer, request, type Server } from "node:https";
 import { join } from "node:path";
 import type { Duplex } from "node:stream";
 import { decodeJwt, exportPKCS8, exportSPKI, generateKeyPair, jwtVerify, SignJWT } from "jose";
-import { Client } from "pg";
+import { Client, Pool } from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { AdminService } from "../src/admin/admin.service";
 import { AuthService } from "../src/auth/auth.service";
@@ -224,7 +224,7 @@ describe.skipIf(!database).sequential("command STATUS concrete authority with re
       method: "POST", path: COMMAND_STATUS_PM_PATH, body_utf8: pmBody, request_digest: requestDigest,
       delivery_sequence: 0, previous_lease_id: null };
     const binding: CurrentHumanBinding = { workspace_id: workspace, environment: "paper", workload_id: workload, request_digest: requestDigest };
-    return { workspace, input, body, issue, binding, reader, author, stored, session, access, policy };
+    return { workspace, input, body, issue, binding, reader, author, stored, session, access, policy, trust };
   }
   type Fixture = Awaited<ReturnType<typeof fixture>>;
   const authority = (f: Fixture, selectedCandidate = candidate) => {
@@ -645,11 +645,110 @@ describe.skipIf(!database).sequential("command STATUS concrete authority with re
     // shared test cell's capacity in later cases.
     const attempt=randomUUID();
     await candidate.enter(result.assertion,await proof(f,result,attempt,"ENTER"));
-    await candidate.resolve(await proof(f,result,attempt,"ROLLED_BACK"));
+    const restoredTerminal = process.env.PORTAL_TEST_ACK_RESTORE === "TEST_ONLY_DISPOSABLE_RESTORE" &&
+      process.env.PORTAL_TEST_ACK_PHASE === "COMMITTED" ? "COMMITTED" : "ROLLED_BACK";
+    await candidate.resolve(await proof(f,result,attempt,restoredTerminal));
+    const sourceTerminal=(await leases(f.workspace))[0];
+    expect(sourceTerminal.terminal_receipt_digest).toMatch(/^sha256:[a-f0-9]{64}$/);
     const acknowledged=await post(origin,prepared.original_context,completion(f,result),edge,"/internal/elp210/command-source/complete");
     expect(acknowledged.status).toBe(200);
     const stopped=new Promise<void>(resolve=>child.once("exit",()=>resolve()));
     child.send({type:"STOP"});await stopped;
+    if (process.env.PORTAL_TEST_ACK_RESTORE === "TEST_ONLY_DISPOSABLE_RESTORE") {
+      // An external, internal-network-only runner takes a real pg_dump after
+      // the writer's terminal+ACK and restores it into a NEW database while
+      // this test is paused. No tokens, keys or fixture bodies enter /sync.
+      const source=new URL(database!), match=/^control-api-test-postgres-([a-f0-9]{8})$/u.exec(source.hostname);
+      if (!match || source.pathname!=="/portal_control_test" || source.username!=="portal" || source.search ||
+          process.env.PORTAL_TEST_ACK_SYNC!=="/sync") throw Error("TEST_ONLY_ACK_RESTORE_CELL_REQUIRED");
+      await writeFile("/sync/ready", "TEST_ONLY\n", {flag:"wx",mode:0o600});
+      const deadline=Date.now()+15000;
+      for (;;) {
+        try { if ((await readFile("/sync/restored", "utf8"))==="TEST_ONLY\n") break; }
+        catch (error) { if ((error as NodeJS.ErrnoException).code!=="ENOENT") throw error; }
+        if (Date.now()>=deadline) throw Error("TEST_ONLY_ACK_RESTORE_TIMEOUT");
+        await new Promise(resolve=>setTimeout(resolve,50));
+      }
+      source.pathname=`/portal_ack_restore_${match[1]}`;
+      const restoredPool=new Pool({connectionString:source.toString(),max:3,connectionTimeoutMillis:2000,query_timeout:6000});
+      let restoredIssuer:CommandSourceAssertionAuthority|undefined;
+      try {
+        const clone=(await restoredPool.query("SELECT current_database() AS name,current_user AS actor")).rows[0];
+        expect(clone).toEqual({name:`portal_ack_restore_${match[1]}`,actor:"portal"});
+        // The dump is now complete. Revoke the SAME disposable session through
+        // the real coordinator on the original, then prove the restored copy
+        // has stale authority even though its STATUS ACK still matches. This is
+        // a restore diagnostic, not an operational cutover barrier: it neither
+        // reconciles the revoke into the clone nor consults an external source.
+        const sessionState=async(pool:Pool)=>(await pool.query(
+          "SELECT state,revoke_reason FROM auth_sessions WHERE session_id=$1",[f.input.actor.session_id])).rows[0];
+        const revision=async(pool:Pool)=>BigInt((await pool.query(
+          "SELECT revision::text AS revision FROM elp210_candidate.authority WHERE singleton")).rows[0].revision);
+        const ackRows=async(pool:Pool)=>(await pool.query(`SELECT lease_id,request_digest,response_digest,terminal_receipt_digest
+          FROM execution_command_status_delivery_acks WHERE lease_id=$1`,[result.lease_id])).rows;
+        expect((await sessionState(ctx.pool)).state).toBe("ACTIVE");
+        expect(await sessionState(restoredPool)).toEqual(await sessionState(ctx.pool));
+        const priorRevision=await revision(ctx.pool), priorAck=await ackRows(ctx.pool);
+        expect(await revision(restoredPool)).toBe(priorRevision);
+        expect(priorAck).toHaveLength(1);
+        await coordinatedAuth.logout(f.session.token);
+        expect(await sessionState(ctx.pool)).toEqual({state:"REVOKED",revoke_reason:"logout"});
+        expect((await sessionState(restoredPool)).state).toBe("ACTIVE");
+        expect(await revision(ctx.pool)).toBeGreaterThan(priorRevision);
+        expect(await revision(restoredPool)).toBe(priorRevision);
+        expect(await ackRows(ctx.pool)).toEqual(priorAck);
+        expect(await ackRows(restoredPool)).toEqual(priorAck);
+        const restoredAuth=new AuthService(restoredPool,ctx.config,auth.argon2);
+        const restoredAccess=new ExecutionAccessService(restoredPool,restoredAuth,f.trust,true);
+        const restoredCandidate=await CurrentHumanCandidate.create(restoredPool,config);
+        restoredIssuer=new CommandSourceAssertionAuthority(restoredPool,restoredAccess,restoredCandidate,{
+          issuer:"TEST_ONLY:Core-STATUS",audience:gateway,key_id:"TEST_ONLY:status-key",key:humanKey.privateKey,
+          workload_id:workload,ttl_ms:30000,maximum_contexts:4,maximum_requests_per_context:4});
+        restoredIssuer.bindRecoverySource(original,f.input.contract);
+        const restoredOrigin=await listen(restoredIssuer), body=completion(f,result), path="/internal/elp210/command-source/complete";
+        const rows=async()=> (await restoredPool.query(`SELECT lease_id,request_digest,response_digest,terminal_receipt_digest
+          FROM execution_command_status_delivery_acks WHERE lease_id=$1`,[result.lease_id])).rows;
+        const before=await rows();expect(before).toHaveLength(1);
+        await expect(post(restoredOrigin,prepared.original_context,body,foreign,path)).rejects.toThrow();
+        for (let retry=0;retry<2;retry++) {
+          const repeated=await post(restoredOrigin,prepared.original_context,body,edge,path);
+          expect(repeated.status).toBe(200);expect(repeated.json).toEqual(acknowledged.json);
+        }
+        const mismatch=await post(restoredOrigin,prepared.original_context,
+          {...body,response_digest:accessDigest("TEST_ONLY changed ACK")},edge,path);
+        expect(mismatch.status).not.toBe(200);expect(await rows()).toEqual(before);
+        const cloneLeases=await restoredPool.query("SELECT lease_id,attempt_id,phase,terminal_receipt_digest FROM elp210_candidate.leases WHERE workspace_id=$1",[f.workspace]);
+        expect(cloneLeases.rows).toHaveLength(1);expect(cloneLeases.rows[0]).toMatchObject({lease_id:result.lease_id,attempt_id:attempt,
+          phase:restoredTerminal,terminal_receipt_digest:sourceTerminal.terminal_receipt_digest});
+        // This is a separate OS process reading the restored database, not a
+        // second authority instance in the parent process. It receives the
+        // same synthetic original and source pins over private test IPC.
+        const restoredChild=fork(join(__dirname,"fixtures/command-status-recovery-child.cjs"),[],{
+          stdio:["ignore","ignore","ignore","ipc"],env:{...process.env,JITI_FS_CACHE:"false"}});
+        children.push(restoredChild);
+        const restoredReady=new Promise<number>((resolve,reject)=>{
+          const timer=setTimeout(()=>reject(new Error("TEST_ONLY_RESTORED_CHILD_TIMEOUT")),15000);
+          restoredChild.once("error",error=>{clearTimeout(timer);reject(error);});
+          restoredChild.once("exit",code=>{clearTimeout(timer);reject(new Error(`TEST_ONLY_RESTORED_CHILD_EXIT_${code}`));});
+          restoredChild.on("message",(message:{type:string;port?:number;message?:string})=>{
+            if(message.type==="READY"&&message.port){clearTimeout(timer);resolve(message.port);}
+            else if(message.type==="ERROR"){clearTimeout(timer);reject(new Error(message.message));}
+          });
+        });
+        restoredChild.send({...startMessage,database:source.toString(),restoreTestOnly:"TEST_ONLY_DISPOSABLE_RESTORE"});
+        const restoredChildOrigin=`https://127.0.0.1:${await restoredReady}`;
+        const replay=await post(restoredChildOrigin,prepared.original_context,body,edge,path);
+        expect(replay.status).toBe(200);expect(replay.json).toEqual(acknowledged.json);
+        expect(await rows()).toEqual(before);
+        const restoredStopped=new Promise<void>(resolve=>restoredChild.once("exit",()=>resolve()));
+        restoredChild.send({type:"STOP"});await restoredStopped;
+      } finally { restoredIssuer?.shutdown();await restoredPool.end(); }
+      // The restore lane has already restarted against the cloned DB. The
+      // separate original-DB restart below is covered by the normal test and
+      // must not rely on a 30-second context surviving an additional dump,
+      // restore and OS-process boot under load.
+      return;
+    }
     // Restart again after durable Edge ACK but before retained STATUS is
     // consumed. This exercises the recovery gap in an entirely new process.
     const afterAck=fork(join(__dirname,"fixtures/command-status-recovery-child.cjs"),[],{
@@ -674,7 +773,9 @@ describe.skipIf(!database).sequential("command STATUS concrete authority with re
       });
     });
     afterAck.send({type:"PREPARE",input:retryInput,body:f.body});
-    expect(await preparedAfterAck).toEqual(prepared);
+    // Compare exact values without dumping the short-lived assertion/context
+    // into the test log when a timeout or other failure occurs.
+    expect(accessDigest(await preparedAfterAck)).toBe(accessDigest(prepared));
     expect((await post(afterAckOrigin,prepared.original_context,f.issue,edge)).status).not.toBe(200);
     expect(await leases(f.workspace)).toHaveLength(1);
     expect((await ctx.pool.query("SELECT count(*)::int AS n FROM execution_command_status_delivery_acks WHERE lease_id=$1",[result.lease_id])).rows[0].n).toBe(1);
