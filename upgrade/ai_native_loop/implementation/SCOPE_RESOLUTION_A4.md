@@ -45,7 +45,17 @@ None of the ten was edited after `15c1d128` (`git log --follow` shows one commit
 
 - DX-298 (`packages/contracts/tooling/snapshot.py`): additive TRACKED entries only; the A3 diff is 171 added lines (`openapi/ai-native-*`, `generated/ai-native-*`, `ai-native/**`) plus 2 comment lines, `verify-generated.sh` +1 `generate_and_compare` line; nothing removed (DX-446). QE-T101 stays BLOCKED until Bobby reads this list.
 - Manifest entries approved in chat by Vuong on 2026-11-03 (recorded in the entries' `why`): `scripts/research-loop-v11/p09-foundation.spec.ts`, `scripts/research-p23/w1-w2-read-receipt.mjs` (Journey pin 5 → 6), `services/portal-execution-edge-rs/contracts/n29-product-acceptance-v1/*` (registry revision 7 → 8 + two digests). A3 §1 granted AP-01…04 only; DX-443 said n29 is run, not edited. **Decision:** Bobby confirms these three edits or asks for a revert (HANDOFF §0.3).
-- A4 entries (this round) will be appended here with the same columns before `T_FINAL`.
+- A4 entries (this round), each on Bobby's A4 assignment (2026-11-04, §2.1 / §4) and Vuong's chat approval of the manifest edit on 2026-11-06 (AP-A4-1, "duyệt tất cả"); approval_ref `BOBBY-2026-11-04-A4`; Bobby reviews at merge:
+
+| Path | Class · hunk | What | Deletions | Where |
+|---|---|---|---|---|
+| `apps/portal/frontend/src/research/runLibrary.test.tsx` | additive_wiring · A4_QA01 | three regression guards appended (QUEUED row, no READY, the chip list), tests only | 0 | DX-481, A4-A as-built |
+| `apps/portal/frontend/e2e/research-loop.visual.spec.ts` | additive_wiring · A4_QA02 | `aiNativeEntries`: the lane answers the AI Native availability / run-origins reads of S12-A3 (F81) | 0 | DX-482, `VISUAL_BASELINES_A4.md` §4 |
+| `apps/portal/frontend/e2e/visual.spec.ts-snapshots/portal-map-*.png` (9) | editable pattern | re-recorded for registry revision 8 after a before / after review, accepted by a normal comparison (131 / 131) | binary | `VISUAL_BASELINES_A4.md` §3 |
+| `apps/portal/frontend/e2e/research-loop.visual.spec.ts-snapshots/rl-*.png` (11 of 30) | editable pattern | re-recorded for the AI Native entries after a before / after review | binary | `VISUAL_BASELINES_A4.md` §4 |
+| `apps/portal/frontend/src/research/ExecuteRoute.tsx` | additive_wiring · A3_U_R7 (cap 0 → 1) | the entry row's one className line replaced so it takes the screen frame's width and gutter (F82) | 1 | DX-482, `approved_hunks.json` `a4_note` |
+
+The guard on `7818d563..ef21fd61`: 1 779 rows, 15 FAIL — the same 15 as above (none of the A4 paths fails).
 
 ## 5. What this pack does not do
 
