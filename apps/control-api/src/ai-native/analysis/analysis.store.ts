@@ -19,6 +19,7 @@ import type { ComputeOccupancyCounts } from "../../research/compute-occupancy"; 
 import type { AnalysisBudgetBasis } from "./effective-budget"; // A3-E
 import { AiNativeError } from "../ai-native.error";
 import { isPreviewAnalysis } from "./analysis.ports"; // S11-B3 (F7-09)
+import { type WorkerFenceRow, workerFenceRefusal } from "./worker-fence"; // A4-D
 import type {
   AiNativeAnalysisEstimate,
   AiNativeAnalysisKind,
@@ -245,6 +246,12 @@ export interface AiNativeAnalysisTx {
    * (`ai_native.previews.analysis_id`) and the rest. Optional (absent = the Loop Map part is not readable here).
    */
   loopJobCounts?(workspaceId: string, actorUserId: string): Promise<{ analyses: number; previews: number }>;
+  /** A4-D (migration 205): the claim fence rows of one attempt, oldest first. Optional (absent = no fence; the transport keeps the S11 path). */
+  workerFences?(attemptId: string): Promise<WorkerFenceRow[]>;
+  /** A4-D: append one fence row; false when the guard (compare-and-set) or a unique key refuses it, nothing written. */
+  insertWorkerFence?(row: WorkerFenceRow): Promise<boolean>;
+  /** A4-D: the newest fence rows of every attempt, newest first, bounded (the ADMIN workers read). */
+  recentWorkerFences?(limit: number): Promise<WorkerFenceRow[]>;
 }
 
 /** One stored receipt of a keyed write (the same table as the session writes). */
@@ -283,6 +290,7 @@ interface MemoryState {
   audit: AuditRow[];
   receipts: CommandReceiptRow[];
   cancelRequests: CancelRequestRow[]; // S11-B3 (F14-04)
+  fences: WorkerFenceRow[]; // A4-D (migration 205)
 }
 
 const clone = <T>(value: T): T => (value === undefined ? value : (JSON.parse(JSON.stringify(value)) as T));
@@ -297,6 +305,7 @@ export class AiNativeAnalysisMemoryStore implements AiNativeAnalysisStore {
   state: MemoryState = {
     members: new Set(), sessions: new Map(), bindings: [], analyses: [], states: [], artifacts: [], reservations: [], outbox: [], audit: [], receipts: [],
     cancelRequests: [], // S11-B3
+    fences: [], // A4-D
   };
   private queue: Promise<unknown> = Promise.resolve();
   /** S12-P2A (QF-00-07) test hook: analysis ids that back a preview (the repository joins `ai_native.previews`). */
@@ -341,6 +350,7 @@ export class AiNativeAnalysisMemoryStore implements AiNativeAnalysisStore {
         audit: clone(this.state.audit),
         receipts: clone(this.state.receipts),
         cancelRequests: clone(this.state.cancelRequests ?? []), // S11-B3
+        fences: clone(this.state.fences ?? []), // A4-D
       };
       const result = await work(this.tx(draft));
       this.state = draft;
@@ -502,6 +512,14 @@ export class AiNativeAnalysisMemoryStore implements AiNativeAnalysisStore {
         return true;
       },
       cancelRequestsOf: async (attemptIds) => clone(s.cancelRequests.filter((item) => attemptIds.includes(item.attempt_id))),
+      // A4-D: the migration 205 guard (`workerFenceRefusal`), append-only.
+      workerFences: async (attemptId) => clone(s.fences.filter((item) => item.attempt_id === attemptId)),
+      insertWorkerFence: async (row) => {
+        if (workerFenceRefusal(s.fences, row, s.states) !== null) return false;
+        s.fences.push(clone(row));
+        return true;
+      },
+      recentWorkerFences: async (limit) => clone([...s.fences].reverse().slice(0, limit)),
       // S12-P2A (QF-00-07): the latest attempt (highest ordinal) of each own analysis, its latest state (highest seq).
       loopJobCounts: async (workspaceId, actorUserId) => {
         const counts = { analyses: 0, previews: 0 };

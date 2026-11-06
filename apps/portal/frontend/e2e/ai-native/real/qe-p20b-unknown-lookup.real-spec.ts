@@ -68,7 +68,6 @@ async function send(page: Page, text: string) {
 }
 
 const runsOfAlpha = async () => Number(await psql(`SELECT count(*) FROM research.run_library_rows_v1 WHERE alpha_id = '${ALPHA_ID}'`));
-const shortRun = (id: string) => id.slice(0, 13);
 const dockReconcile = (page: Page) => page.locator("[data-reconcile-actions]").getByRole("button", { name: "Reconcile", exact: true });
 const tab = (page: Page, name: string) => page.getByRole("complementary", { name: "Agent" }).getByRole("tab", { name, exact: true });
 
@@ -212,17 +211,17 @@ test("QE-P20B-unknown-lookup: under the labelled fault a node ends OUTCOME_UNKNO
       await expect(openLibrary).toBeVisible({ timeout: 30_000 });
       persistence.push(`after page.reload() of 04 under the fault: the open-lookup line and Open Run Library are drawn again from the command's stored reconcile receipt; GET /commands/${commandId} agrees`);
       const library = await getJson(context, `/api/v1/quantbt/runs?workspace_id=${workspaceOf("cell-admin")}&limit=5`);
-      /* The Run Library's status chips are COMPLETED / RUNNING / QUEUED / FAILED / CANCELLED (RunLibrary.tsx STATUS_CHIPS): a run the authority has
-         admitted but no worker has claimed yet (READY) is not among its rows (closing 4 rerun: "77 of 77 runs match" with 78 runs; finding F78 for the
-         Research owner). The row this spec looks for is the newest run the Library can show. */
-      const shown = new Set(["COMPLETED", "RUNNING", "QUEUED", "FAILED", "CANCELLED"]);
-      const newest = ((library.items ?? []) as { run_id: string; status?: string }[]).filter((item) => !item.status || shown.has(item.status)).map((item) => item.run_id);
+      /* F78 closed as a spec defect (A4-A): the closing-4 rerun's trace holds the page's own GET /quantbt/runs — 77 of 77 rows, the newest
+         (rrun_e60a32f5…, COMPLETED, display_label R-P04-014) first. The card prints the server's label, not the short id, so a text search for
+         the short id missed a row that was on the page. The Library publishes no READY status: a run waiting for a worker reads QUEUED
+         (run_lifecycle_status_v1) and is listed with no filter. The row is found by the id the card carries. */
+      const newest = ((library.items ?? []) as { run_id: string }[]).map((item) => item.run_id);
       expect(newest.length).toBeGreaterThan(0);
       await openLibrary.click();
       await page.waitForURL(/\/research\/quantbt\/runs(\?|$)/, { timeout: 60_000 });
-      await expect(page.locator("main")).toContainText(shortRun(newest[0]!), { timeout: 60_000 });
+      await expect(page.locator(`main [data-run-id="${newest[0]}"]`)).toBeVisible({ timeout: 60_000 });
       expect((await page.locator("main").textContent()) ?? "").not.toContain(ALPHA_ID);
-      assertions.push(`Open Run Library (the person) → ${new URL(page.url()).pathname}; the page lists ${newest[0]}, the newest row of GET /quantbt/runs with a status the Library shows (F78: a READY run is not listed); no row of ${ALPHA_ID}, as runs of the alpha 0 says; never linked by time`);
+      assertions.push(`Open Run Library (the person) → ${new URL(page.url()).pathname}; the page lists ${newest[0]} (by the card's data-run-id), the newest row of GET /quantbt/runs; no row of ${ALPHA_ID}, as runs of the alpha 0 says; never linked by time`);
       await page.goBack();
       await expect(page.locator("[data-lookup-unavailable]")).toHaveText(openLine, { timeout: 60_000 });
       assertions.push("browser Back → 04 with the same line");

@@ -20,6 +20,11 @@ A real cell for the A2 real lanes: the branch's own images (control-api, portal-
 | `worker_sandbox_probe.py` | piped into `ai-native-worker`: container isolation, `analysis_v1` limits, and (S12-P13) the transport loop's hard wall kill on a private `/tmp` root |
 | `restore_read_check.cjs` | piped into control-api by the BR-110 drill (step 4.4, S12-P13): the analysis repository reads the restored drill DB; staged artifact bytes on the volume vs the restored manifest |
 | `retention_probe.py`, `ops_check.sh` | S12-P13 (QE-T103): staging cleanup dry runs on the live root (`--apply` only on a `/tmp` copy), lexical prune dry run and ACL, readiness, log ACL; `ops_check.sh --db-pause` / `--db-stop` add the readiness fault (the cell PostgreSQL paused or stopped) |
+| `bootstrap_clean_checkout.sh`, `pins_check.py`, `pins.json` | A4-E: a detached checkout of one full sha from the configured remote, its declared pins (Node engines, the Python image pin, Playwright 1.62.1 and its image digest, the lockfiles) checked against the host, `npm ci` or a verified `--link-from`, Chromium as the lock pins it; record in `.git/ai-native-bootstrap.json` |
+| `closing_run.sh`, `closing_run.py`, `closing_order.json` | A4-E: the closing runner (the versioned `cellrun_a3w4.sh` + `reset_p15.sh`): plan, refusals, fresh cell, every real spec once with a classified retry, flag slots, walk, BR-110, ops, scans, `summary.txt`, `run_identity.json` |
+| `br110_drill.sh` | A4-E: the BR-110 drill the A3 closings ran from the host (`/tmp/br110_drill.sh`), versioned unchanged but for its paths |
+| `lanes.sh`, `lanes_compare.py`, `lanes_baseline.json` | A4-E: the fast / db_worker lanes and their comparison with the baseline commit's failure SETS |
+| `export_review_pack.sh`, `review_pack.py` | A4-E: the two-layer evidence export (A4 §10): a redacted review pack with its own digests, and the access record of the raw layer that stays on the host |
 
 ## Bring-up (on the cell host, as the contributor; no sudo)
 
@@ -61,7 +66,7 @@ bash $CELL/cell.sh worker separate      # analysis / preview in the isolated ai-
 bash $CELL/cell.sh worker local         # back to the subprocess runner inside control-api, then `up`
 ```
 
-Closing flag slots (S12-A3 W3B, DX-467): three real specs need a cell setting the default run does not carry. Each slot sets one key in the cell env (`~/.config/ai-native-cell/cell.env`, mode 600), runs `cell.sh up`, runs its spec alone, then removes the key and runs `up` again before the next slot; `/tmp/cellrun_a3w3.sh` on the host carries the exact lines (phase-reports/s12-asbuilt/S12_A3_W3B_ASBUILT.md §3).
+Closing flag slots (S12-A3 W3B, DX-467): three real specs need a cell setting the default run does not carry. Each slot sets one key in the cell env (`~/.config/ai-native-cell/cell.env`, mode 600), runs `cell.sh up`, runs its spec alone, then removes the key and runs `up` again before the next slot; since A4-E the slots are data in `closing_order.json` (`slots`) and `closing_run.sh` applies them (A3: `/tmp/cellrun_a3w3.sh` on the host, phase-reports/s12-asbuilt/S12_A3_W3B_ASBUILT.md §3).
 
 | Slot | Key (empty by default; the two `AI_NATIVE_TEST_ADAPTER_*` keys are refused at boot outside `AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER`) | Spec | Proves |
 |---|---|---|---|
@@ -69,11 +74,83 @@ Closing flag slots (S12-A3 W3B, DX-467): three real specs need a cell setting th
 | second profile | `AI_NATIVE_TEST_ADAPTER_SECOND_PROFILE=profile_test_adapter_b` | `qe-w3b-provider-select` | QF-SH-32 Switch provider between two admitted scripted profiles |
 | release candidates | `CONTROL_API_FEATURE_RESEARCH_RELEASE_CANDIDATES=true` (REPORTS and LINEAGE are on in the cell env already) | `qe-w3b-release-candidate` | QF-GW-16 `read_release_candidate` answers on a COMPLETED Delta run; `qe-p19b-gateway-tools` keeps its 503 branch in the default slot |
 
+Two-replica fencing slot (A4-D, QA-07 / QE-J10; the lead runs it under access request AR-4): two `ai-native-worker` replicas with their own instance ids (`wk-<container hostname>-<boot>`, set by `transport.py`; never a shared `WORKER_INSTANCE_ID`), the claim fence of migration 205 on (`AI_NATIVE_WORKER_TAKEOVER=true`, control-api recreated), one real spec, then back to one replica and the fence off. The images and the migration must be of a commit that carries A4-D (`cell.sh export` + `build`; control-api applies 205 at start).
+
+```bash
+bash $CELL/cell.sh worker separate && bash $CELL/cell.sh worker replicas 2 && bash $CELL/cell.sh worker takeover on && bash $CELL/cell.sh up
+bash $CELL/cell.sh worker ps            # two replicas, each "<name> <hostname> running"
+WORKER_KILL_HOOK="bash $CELL/cell.sh worker fault" npx playwright test -c e2e/ai-native/real/playwright.real.config.ts qe-a4d-two-worker-fence
+bash $CELL/cell.sh worker replicas 1 && bash $CELL/cell.sh worker takeover off && bash $CELL/cell.sh up
+```
+
+| Item | Value |
+|---|---|
+| Identity | each replica's heartbeat `transport/workers/<id>.json`; `GET /api/v1/quantbt/ai-native/ops/workers` (ADMIN) lists them with `fresh` |
+| Token | the claim epoch of the attempt (1, +1 per takeover, at most 3), in the envelope and in every marker (`claim_epoch`) |
+| Takeover | control-api poll: the RUNNING holder's heartbeat older than 30 s while another replica's is fresh → ledger `TAKEN_OVER` (guard trigger, compare-and-set) → the attempt offered again as the next epoch (`result.e<n>.json`) |
+| Refusal point | a result is ingested only after the ledger accepts `SETTLED` for its own epoch and instance; a superseded replica's late result → `REFUSED WORKER_LEASE_FENCED`, marker set aside as `acked/<attempt>.e<n>.<worker>.refused.json`, no state row |
+| Hook | `WORKER_KILL_HOOK` = a command the spec runs as `<hook> pause|unpause <worker_id>`; `cell.sh worker fault` touches only this project's `ai-native-worker` containers (pause = a stale writer that wakes later; `kill` / `start` also accepted) |
+| Envelope | the second replica: mem_limit 1g, pids_limit 64 (enforced); CPU ≤ 1 core is NOT_ENFORCED in this rootless cell (no cpu controller; the job's `RLIMIT_CPU` holds); at most `AI_NATIVE_ANALYSIS_MAX_ACTIVE` (1) attempt runs at a time, so the two replicas never run two jobs at once |
+| Limits | a takeover keeps the attempt's reservation lease (wall + 30 s from dispatch): a takeover that cannot finish inside it still ends `WORKER_LEASE_EXPIRED`; a claim whose holder died before its RUNNING report is not taken over (the lease sweep ends it) |
+
 Evidence hygiene (S12-P11): `receipt-reporter.ts` passes every kept trace through `cell/redact_trace.py` (session / CSRF cookies, the CSRF header and the sign-in credential become `<redacted>`; a trace that cannot be redacted is deleted). `python3 -I $CELL/leak_scan.py <commit12>` scans the container logs, receipts, shareable copies, traces and the walk-through folder for the cell's secret values and secret-shaped strings and writes counts only to `receipts/leak-scan/<commit12>.txt`. Run Playwright with `--output` under a directory of mode 700: the raw output keeps the unredacted trace until the reporter copies it.
 
 Burst stability (S12-A3 W3E, A3 §9.2): `bash $CELL/stability_burst.sh <n>` runs `QE-P30d-library-next-page` n times in a row on the running cell at the same workload (max(202, `P30D_BURST`, the largest workload an earlier receipt of the test records)), a fresh tag per run, and keeps each run's receipt, shareable copy, Playwright log and report under `receipts/<commit12>/stability/<stamp>/run-<i>/`, failures included; it prints one line per run and a summary, and exits 0 only when every run passed. It never calls `cell.sh`, Docker or compose: no volume reset, no restart. Each run adds the workload's versions to cell-outsider's personal workspace, so the Library dialog has more pages every run.
 
 Browser (Mac): `ssh -N -L 18490:127.0.0.1:18490 primus-research`, then `http://localhost:18490` (the `__Host-` Secure cookies work on localhost). In `AUTH_MODE=dev` every request of an identity carries `x-dev-access-email: <username>@azdag.com` (the only form `verifyAccessIdentity` accepts); the Playwright real lanes set it per browser context.
+
+## Closing from a clean checkout (A4 §9.2–§9.3, §10; A4-E)
+
+A closing needs no shell history and no host-only script: four versioned commands, in this order, on the cell host as the contributor. `CELL` below is this directory in the checkout that carries the scripts (the suite); the checkout under test is the clean one step 1 makes.
+
+```bash
+SHA=<full 40-hex candidate sha>
+bash $CELL/bootstrap_clean_checkout.sh $SHA "$WORK/clean"           # 1 clone at SHA, pins, npm ci (or --link-from), Chromium
+bash $CELL/lanes.sh "$WORK/clean" --out "$WORK/lanes"                # 2a fast + db_worker lanes vs lanes_baseline.json (sets)
+AI_NATIVE_CELL_CHECKOUT="$WORK/clean" \
+  bash $CELL/closing_run.sh --candidate-sha $SHA --dry-run           # 2b the plan and every refusal, nothing touched
+AI_NATIVE_CELL_CHECKOUT="$WORK/clean" \
+  bash $CELL/closing_run.sh --candidate-sha $SHA --lane all          # 2c the closing (the lanes of 2a run again inside it)
+bash $CELL/export_review_pack.sh "${AI_NATIVE_CELL_HOME:-$HOME/.config/ai-native-cell}/receipts/${SHA:0:12}" "$WORK/pack" \
+  --run-dir <the closing_run out dir>                                # 3 review pack + raw access record, scanned
+python3 -I $CELL/../tools/closing_manifest.py --refs <refs.json> --receipts <receipt dir> \
+  --run-identity <out dir>/run_identity.json --schema v2 --write     # 4 the v2 closing manifest
+```
+
+`WORK` is any directory the contributor owns; when the suite lives in the clean checkout itself (the normal case after the scripts are merged), `CELL="$WORK/clean/upgrade/ai_native_loop/implementation/cell"` and `AI_NATIVE_CELL_CHECKOUT` can be left out.
+
+Inputs (A4 §9.2 logical names → the real flags):
+
+| A4 §9.2 input | Flag / variable | Rule |
+|---|---|---|
+| `candidate_sha` | `bootstrap_clean_checkout.sh <sha>`, `closing_run.sh --candidate-sha` | full 40-hex; `latest`, a branch, a tag or a short sha is refused; the checkout must be clean and at it |
+| `suite_ref` | the checkout holding `closing_run.sh` (recorded as `suite.path` / `suite.sha` in `run_identity.json`) | default the candidate checkout itself; another suite is recorded, never silent |
+| `lane` | `closing_run.sh --lane fast\|db_worker\|real_e2e\|visual_shared\|ops_fault\|all`; `lanes.sh --lane fast\|db_worker\|all` | `provider_live` is not a lane here (Bobby's) |
+| `provider_mode` | `--provider-mode OFF\|TEST_ADAPTER` | LIVE is refused; slots that need the test adapter are skipped and named under OFF |
+| `cell_profile` / `cell_id` | `--cell-id ai-native-cell`, `AI_NATIVE_CELL_HOME` (env, ports, identities) | `cell.sh` drives the `ai-native-cell` project only |
+| `dataset_manifest_ref` | `cell.sh snapshot` (once per host); recorded as `dataset_snapshot_ref` | the manifest digest is read from the snapshot, never typed |
+| `artifact_destination` | `closing_run.sh --out`, `export_review_pack.sh <out-dir>` | a new directory per run, mode 700 |
+| `integration_target_sha` | `closing_run.sh --integration-target-sha <sha>\|null` | null for a T-only closing |
+
+Outputs and where they land:
+
+| Output | Where |
+|---|---|
+| bootstrap record (pins, install mode, toolchain) | `<clean>/.git/ai-native-bootstrap.json`, `ai-native-pins.json` (600) |
+| lane results and comparison | `lanes.sh --out DIR`: `<lane>.log`, `<lane>.json`, `lanes_result.json`, `compare.txt` |
+| plan, steps, per-spec first attempt / retry / classification | `closing_run.sh` out dir (default `$AI_NATIVE_CELL_HOME/closing/<commit12>-<stamp>`): `plan.tsv`, `steps.tsv`, `summary.tsv`, `summary.txt` |
+| run identity (checkout sha, image digests, migration head, dataset snapshot, flags digest, sanitized config digest, Node / Python / Playwright / Docker versions, compose project, start / end, host) | `<out>/run_identity.json` |
+| receipts, shareable copies, attempts, traces | `$AI_NATIVE_CELL_HOME/receipts/<commit12>/` (the reporter writes them; raw layer) |
+| BR-110, ops checks, sandbox probe, leak scan, runbook check | `$AI_NATIVE_CELL_HOME/receipts/{br110-,ops-check/,sandbox-probe/,leak-scan/,runbook-check/}<commit12>…` |
+| review pack (shareable) | `export_review_pack.sh <out-dir>`: `receipts/*.shareable.json`, `run_ids.json`, `failed_attempts.json`, redacted traces, screenshots, `run/…`, `digests.json`, `pack_manifest.json`, `raw_evidence_access.json`, `leak_scan.txt` |
+
+Exit codes: `bootstrap_clean_checkout.sh` 0 ready · 1 pin FAIL (or DRIFT without `--allow-drift`), install or browser failure · 2 usage · 3 fetch / checkout. `lanes.sh` 0 same as (or fewer than) the baseline · 1 a new failure or a lane without a result · 2 usage. `closing_run.sh` 0 every step passed · 1 a spec or step failed · 2 refused / usage · 3 the cell reset failed. `export_review_pack.sh` 0 pack written, both scans clean · 1 a scan hit (pack emptied) · 2 usage / refused.
+
+Rules the scripts hold: one attempt per spec, the first attempt kept; a retry only on a classified outside cause (`RESEARCH_ADMISSION_SATURATED`, `ERR_NETWORK_CHANGED`, read from the log and every trace member), both attempts in the summary; no `--update-snapshots` in any acceptance lane (the visual lane compares only, in the pinned image); fresh disposable cell volumes for `real_e2e` and `all`, never a delete of receipts or evidence already handed over; the spec set is the checkout's `e2e/ai-native/real/*.real-spec.ts` (`closing_order.json` only places specs; a new spec runs before the restart group, an excluded one needs a written reason).
+
+Bobby's integration run differs in one place: the candidate is the integration commit (the PR merged onto the target) and `--integration-target-sha` names the target it was built on. Bootstrap with `--full-history` so `closing_run.sh` can prove the target is an ancestor of the candidate; both shas, the suite sha and the images go into `run_identity.json`, and a PASS on the T-only sha is never carried over to the integration sha (A4 §9.4).
+
+The proposed reusable CI job that runs these four steps on the `portal-ci` runner is with the lead (`ci_ai_native_real.proposed.yml`); nothing under `.github/` is changed by this cell.
 
 ## Limits of this cell (kept, not hidden)
 

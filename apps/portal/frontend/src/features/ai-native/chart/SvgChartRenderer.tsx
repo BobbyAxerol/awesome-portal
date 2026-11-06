@@ -443,7 +443,7 @@ export function SvgChartRenderer({ scene, handlers }: { scene: ChartScene; handl
       }
       /* S4-A1 F-06: the pane heads as laid out (they wrap at 1280), so the minimums are checked against the real room. */
       const heads = [...element.querySelectorAll<HTMLElement>(".an-cs-pane-head")].reduce((sum, head) => sum + head.offsetHeight, 0);
-      setChromePx(heads > 0 ? heads + Math.max(0, element.children.length - 1) * 4 + 4 * element.children.length /* plot gap 4 · head→svg gap 2 + svg border 2 per pane */ : null);
+      setChromePx(heads > 0 ? heads + Math.max(0, scene.panes.length - 1) * 4 + 4 * scene.panes.length /* plot gap 4 · head→svg gap 2 + svg border 2 per pane */ : null);
     });
     observer.observe(element);
     /* S11-F2: a head that grows when a preview arrives (more chips, one more wrapped row) re-fits the panes; a stale
@@ -675,8 +675,8 @@ export function SvgChartRenderer({ scene, handlers }: { scene: ChartScene; handl
       </div>
       <div
         className="an-cs-plot"
-        role="img"
-        aria-label={sceneText(scene)}
+        role="group"
+        aria-label="Chart panes"
         data-chart-plot
         data-chart-fit={fit === null ? "nominal" : fit.scroll ? "scroll" : "fit"}
         data-chart-pan={panning ? "panning" : "idle"}
@@ -692,6 +692,14 @@ export function SvgChartRenderer({ scene, handlers }: { scene: ChartScene; handl
           if (panRef.current !== null) endPan();
         }}
       >
+        <button
+          type="button"
+          className="an-panel-return mono"
+          onClick={() => plotRef.current?.parentElement?.querySelector<HTMLButtonElement>(".an-cs-viewbar button:not([disabled])")?.focus()}
+        >
+          Back to chart controls
+        </button>
+        <div className="an-cs-panes" role="img" aria-label={sceneText(scene)}>
         {scene.panes.map((pane) => (
           <Pane
             key={pane.pane_id}
@@ -735,6 +743,7 @@ export function SvgChartRenderer({ scene, handlers }: { scene: ChartScene; handl
             }}
           />
         ))}
+        </div>
       </div>
       <div className="an-cs-inspector mono" data-chart-inspector>
         <span className="an-cs-inspector-title">Bar inspector</span>
@@ -779,14 +788,23 @@ export function SvgChartRenderer({ scene, handlers }: { scene: ChartScene; handl
             no bar under the cursor · hover a bar or use previous bar / next bar
           </span>
         ) : (
-          <dl className="an-cs-inspector-rows">
+          <div className="an-cs-inspector-values" role="group" aria-label="Bar values" data-inspector-values>
+            <button
+              type="button"
+              className="an-panel-return mono"
+              onClick={() => plotRef.current?.parentElement?.querySelector<HTMLButtonElement>(".an-cs-inspector-keys button:not([disabled])")?.focus()}
+            >
+              Back to bar controls
+            </button>
+            <dl className="an-cs-inspector-rows">
             {rows.map((row) => (
               <div key={`${row.layer_id ?? "axis"}-${row.key}`} className="an-cs-inspector-row" data-inspector-row={row.layer_id ?? "bar"}>
                 <dt>{row.key}</dt>
                 <dd className={row.absent ? "an-absent" : undefined}>{row.text}</dd>
               </div>
             ))}
-          </dl>
+            </dl>
+          </div>
         )}
       </div>
       {fixture ? (

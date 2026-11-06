@@ -455,27 +455,32 @@ describe("S12-P4A · 01 Start research", () => {
     cleanup();
     await openSession(withContext({ available_actions: [affordance(), ...DOCK_ROWS] }));
     const tools = screen.getByRole("group", { name: "Dock tools" });
-    expect(within(tools).getAllByRole("button").map((button) => button.textContent)).toEqual(["Check", "Update chart", "Review changes", "Run with QuantBT"]);
+    const returnControl = within(tools).getByRole("button", { name: "back to the Dock tabs" });
+    expect(within(tools).getAllByRole("button").filter((button) => button !== returnControl).map((button) => button.textContent)).toEqual(["Check", "Update chart", "Review changes", "Run with QuantBT"]);
+    returnControl.focus();
+    fireEvent.click(returnControl);
+    expect(document.querySelector('[aria-label="Dock"] [aria-selected="true"]')).toBe(document.activeElement);
     fireEvent.click(within(tools).getByRole("button", { name: "Run with QuantBT" }));
     await waitFor(() => expect(where()).toBe(`/research/quantbt/ai-native/verify/${SID}`));
     expect(calls.filter((call) => call.method !== "GET")).toHaveLength(0);
   });
 
-  // S12-A3I (F63, A3 §13.2): a tool is open when its route and the action its target performs are; a precondition the target resolves keeps it open.
-  it("F63 a tool whose target action is switched off or not permitted is disabled with that reason; a no-draft precondition keeps the route; the status line says what the dock holds", async () => {
+  // S12-A3I (F63, A3 §13.2): a tool is open when its route and the action its target performs are.
+  // A4-B (QA-04): a precondition row (no draft) disables it too, with the server's reason; a4bDock.test.tsx covers every tool.
+  it("F63 a tool whose target action is switched off, not permitted or has no draft yet is disabled with that reason; the status line says what the dock holds", async () => {
     const noDraft = affordance({ action_id: "authoring.validate", enabled: false, reason_code: "AI_NATIVE_REASON_NO_DRAFT", effect_class: "PREVIEW_CANDIDATE" });
     const denied = affordance({ action_id: "experiments.approve", enabled: false, reason_code: "AI_NATIVE_REASON_PERMISSION", effect_class: "APPROVE_DISPATCH" });
     await openSession(withContext({ available_actions: [affordance(), noDraft, denied, affordance({ action_id: "proposal.apply", effect_class: "APPLY_WORKSPACE" })] }));
     const tools = screen.getByRole("group", { name: "Dock tools" });
     const button = (name: string) => within(tools).getByRole("button", { name }) as HTMLButtonElement;
-    expect(button("Check").disabled).toBe(false);
+    expect(button("Check").disabled).toBe(true);
+    expect(tools.textContent).toContain(`Check · ${reasonText("AI_NATIVE_REASON_NO_DRAFT")}`);
     expect(button("Review changes").disabled).toBe(false);
     expect(button("Update chart").disabled).toBe(true);
     expect(tools.textContent).toContain("Update chart · preview.request is not offered in this session");
     expect(button("Run with QuantBT").disabled).toBe(true);
     expect(tools.textContent).toContain(`Run with QuantBT · ${reasonText("AI_NATIVE_REASON_PERMISSION")}`);
     expect(document.body.textContent).toContain(startDockStatus(SID, null));
-    expect(document.body.textContent).not.toContain("nothing to check");
     fireEvent.click(button("Run with QuantBT"));
     expect(where()).not.toBe(`/research/quantbt/ai-native/verify/${SID}`);
   });

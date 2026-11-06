@@ -354,6 +354,10 @@ export function compileProbePlan(input: {
       for (const name of Object.keys(spec.pins).sort()) {
         if (!Object.prototype.hasOwnProperty.call(space, name)) {
           refusals.push({ reason_code: "ALPHA_PARAMETER_NOT_DECLARED", field_path: path("parameter_space_overrides", name) });
+        } else if (space[name]!.kind === "fixed" && pinValue(spec.pins[name]!) !== (space[name] as { value: unknown }).value) {
+          // A4-C (QF-03-16): a FIXED parameter is the source's own value (the template's sizing `weight`); run admission refuses any
+          // other pin with this code (`run-admission.service.ts` importedUnsupportedReason), so the plan says it before approval.
+          refusals.push({ reason_code: "ALPHA_PARAMETER_OUTSIDE_DECLARATION", field_path: path("parameter_space_overrides", name) });
         }
       }
       if (profile.seed_policy === "REQUIRED" && spec.random_seed === null) {

@@ -23,6 +23,7 @@
  * build a route from a string it was sent.
  */
 
+import { PanelReturn } from "../shell/AiNativeShell";
 import { LOCAL_DISABLED_REASON, reasonKindOf, type DisabledKind } from "../state/disabledReason"; // S12-P4A
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
@@ -894,6 +895,7 @@ export function usePathA(ctx: PathAContext): PathA {
   const noSource = draftId === null && sourceWait === null;
   const dockTools = (
     <div className="an-dock-tools mono" role="group" aria-label="Editor toolbar">
+        <PanelReturn label="Dock" />
       {/* S11-A1 (sweep): Check and Run open the focus where they run (03 Refine, 04 Verify) on this session. */}
       {/* S12-P4A (QF-02-23): through navigation.resolve, carrying the exact head revision (RefineEntryState) when one is read. */}
       {/* S12-P30A (walk-through #9): no source, nothing to check: the same state and words as 03 (hi-fi 02 draws no enabled Check without a source). */}

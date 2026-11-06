@@ -6033,6 +6033,78 @@
         }
       }
     },
+    "/api/v1/quantbt/ai-native/ops/workers": {
+      "get": {
+        "operationId": "aiNativeOpsWorkersGetV1",
+        "summary": "Read the separate analysis worker instances and the claim fence ledger (ADMIN, scope-only)",
+        "description": "A4-D (QA-07, QE-J10): the heartbeat instances the file staging transport sees at this replica's clock and the claim fence ledger of migration 1723680000205 (the newest 64 rows, or one attempt's rows oldest first), with the open holder of each attempt. PERMITTED for the existing Portal ADMIN role; NOT_PERMITTED (PORTAL_ADMIN_REQUIRED) otherwise, with every other field null. Typed absence: another transport → workers null (TRANSPORT_NOT_FILE_STAGING); the takeover flag off → fences null (WORKER_TAKEOVER_NOT_ENABLED). Never an empty list for an absent value; never writes, polls or starts a worker. 404 when FEATURE_AI_NATIVE is off; 503 when the read is not wired.",
+        "parameters": [
+          {
+            "name": "attempt_id",
+            "in": "query",
+            "required": false,
+            "description": "One attempt's ledger rows (ana_ + 20 base32 characters); absent = the newest rows.",
+            "schema": {
+              "type": "string",
+              "pattern": "^ana_[a-z2-7]{20}$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read the separate analysis worker instances and the claim fence ledger (ADMIN, scope-only)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiNativeWorkerFleetRead"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match matched the current ETag; no body.",
+            "headers": {
+              "ETag": {
+                "description": "Strong validator of the body; send it back as If-None-Match.",
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "401": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "403": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "404": {
+            "$ref": "#/components/responses/AiNativeError"
+          },
+          "503": {
+            "$ref": "#/components/responses/AiNativeError"
+          }
+        }
+      }
+    },
     "/api/v1/quantbt/ai-native/sessions/{sessionId}/brief": {
       "get": {
         "operationId": "aiNativeSessionBriefGetV1",
@@ -31956,6 +32028,206 @@
             ],
             "minLength": 1,
             "maxLength": 64
+          }
+        }
+      },
+      "AiNativeWorkerFleetRead": {
+        "description": "A4-D (QA-07, QE-J10): the ADMIN read of the separate analysis worker instances and the claim fence ledger (aiNativeOpsWorkersGetV1).",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "access",
+          "transport",
+          "workers",
+          "workers_reason",
+          "fence",
+          "fences",
+          "holders",
+          "fences_reason"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "ai_native.worker_fleet_read.v1"
+          },
+          "access": {
+            "$ref": "#/components/schemas/AiNativeOpsMetricsAccess"
+          },
+          "transport": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The analysis transport's name, null when NOT_PERMITTED."
+          },
+          "workers": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/AiNativeWorkerBeat"
+            }
+          },
+          "workers_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "TRANSPORT_NOT_FILE_STAGING",
+              null
+            ]
+          },
+          "fence": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "state",
+                  "reason_code"
+                ],
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "ENABLED",
+                      "NOT_ENABLED"
+                    ]
+                  },
+                  "reason_code": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "WORKER_TAKEOVER_NOT_ENABLED",
+                      null
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fences": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "description": "Ledger rows, oldest first for one attempt, newest first otherwise.",
+            "items": {
+              "$ref": "#/components/schemas/AiNativeWorkerFenceRow"
+            }
+          },
+          "holders": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "description": "The open claim of each attempt in fences: the newest HELD epoch not taken over or settled.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "attempt_id",
+                "claim_epoch",
+                "worker_id"
+              ],
+              "properties": {
+                "attempt_id": {
+                  "type": "string"
+                },
+                "claim_epoch": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3
+                },
+                "worker_id": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "fences_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "WORKER_TAKEOVER_NOT_ENABLED",
+              "TRANSPORT_NOT_FILE_STAGING",
+              null
+            ]
+          }
+        }
+      },
+      "AiNativeWorkerBeat": {
+        "description": "A4-D: one heartbeat file of a separate analysis worker instance; fresh is judged at this replica's clock.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "worker_id",
+          "at_utc_ms",
+          "fresh"
+        ],
+        "properties": {
+          "worker_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$"
+          },
+          "at_utc_ms": {
+            "type": "integer"
+          },
+          "fresh": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AiNativeWorkerFenceRow": {
+        "description": "A4-D: one row of ai_native.analysis_worker_fences (append-only; HELD / TAKEN_OVER / SETTLED once per claim epoch, REFUSED once per epoch and instance).",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "attempt_id",
+          "claim_epoch",
+          "event",
+          "worker_id",
+          "reason_code",
+          "at_utc_ms"
+        ],
+        "properties": {
+          "attempt_id": {
+            "type": "string"
+          },
+          "claim_epoch": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3
+          },
+          "event": {
+            "type": "string",
+            "enum": [
+              "HELD",
+              "TAKEN_OVER",
+              "SETTLED",
+              "REFUSED"
+            ]
+          },
+          "worker_id": {
+            "type": "string"
+          },
+          "reason_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "at_utc_ms": {
+            "type": "integer"
           }
         }
       },

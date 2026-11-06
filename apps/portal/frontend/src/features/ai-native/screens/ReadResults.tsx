@@ -75,7 +75,7 @@ import type { AiNativeAlphaProfile, AiNativeExposure, AiNativeExposurePage, AiNa
 import type { ActivityRow } from "../state/axes";
 import { readResultsPath, type NewRunBinding, type VerifyEntryState } from "../routes"; // S12-P24: NewRunBinding
 import type { NextEntryState } from "../routes"; // S7-A1
-import { AiNativeShell } from "../shell/AiNativeShell";
+import { AiNativeShell, PanelReturn } from "../shell/AiNativeShell";
 import { AbsentAction, ActionButton, ActionRow, actionState, blocked, type RowControl } from "../shell/ActionButton";
 import { Drawer, DrawerSection } from "../shell/Drawer";
 import { NeutralUnavailable, ReloadNotice, StateNotice } from "../shell/StateNotice";
@@ -802,7 +802,11 @@ export function ReadResults() {
   // S12-P4A (QF-05-20): cancel lives on Run Progress; the button opens it for the pinned run (the server's run_progress row gates it).
   const progressGate = navigationState(snapshot?.available_actions, "run_progress");
   // S12-P4A (QF-05-05): Compare needs a pinned alpha and run.
-  const compareReason = alphaId === null ? COMPARE_NO_ALPHA : runId === null ? COMPARE_NO_RUN : null;
+  /* A4-B (QA-04, F63): the readout tools (Open in Compare, Expand) read the run's published evidence: with no run, or a run whose
+     evidence is not read or not published yet, they are disabled with the header CTA's reason and kind. */
+  const readoutReason = ctaReason;
+  const readoutKind = ctaKind;
+  const compareReason = alphaId === null ? COMPARE_NO_ALPHA : runId === null ? COMPARE_NO_RUN : readoutReason;
   const openCompare = (other: string) => {
     if (alphaId === null || runId === null) return;
     setComparePickOpen(false);
@@ -1018,22 +1022,27 @@ export function ReadResults() {
     results: (
       <div data-results-panel>
         <div className="an-dock-tools mono" role="group" aria-label="Results toolbar">
+        <PanelReturn label="Dock" />
           {DOCK_ROUTES.map((tool) => (
             <OpenFocusButton key={tool.label} label={tool.label} target={tool.target} sessionRef={sessionId} does={tool.does} requires={tool.requires} /* S12-P4A (QF-05-21) · S12-A3I (F63) */ />
           ))}
           <OpenFocusButton label="Run with QuantBT" target="ai_native_verify" sessionRef={sessionId} does={RUN_ON_VERIFY} requires="experiments.approve" /* S11-A1 · S12-A3I (F63) */ />
           <span style={{ flex: 1 }} />
           {compareReason ? (
-            <ToolbarAbsent kind={alphaId === null ? "SOURCE_INVALID" : "PRECONDITION"} label="Open in Compare" reason={compareReason} />
+            <ToolbarAbsent kind={alphaId === null ? "SOURCE_INVALID" : runId === null ? "PRECONDITION" : readoutKind} label="Open in Compare" reason={compareReason} />
           ) : (
             <button type="button" className="an-btn quiet" title={COMPARE_PICK_DOES} aria-expanded={comparePickOpen} onClick={() => setComparePickOpen((open) => !open)} data-open-compare>
               Open in Compare
             </button>
           )}
           {/* S11-A1 (F5-22): the results table in a dialog, same rows, nothing recomputed. */}
-          <button type="button" className="an-btn quiet" aria-haspopup="dialog" title="the results table, expanded · same rows and refs" onClick={() => setTableOpen(true)} data-expand-table>
-            Expand
-          </button>
+          {readoutReason ? (
+            <ToolbarAbsent kind={readoutKind} label="Expand" reason={readoutReason} /* A4-B (QA-04) */ />
+          ) : (
+            <button type="button" className="an-btn quiet" aria-haspopup="dialog" title="the results table, expanded · same rows and refs" onClick={() => setTableOpen(true)} data-expand-table>
+              Expand
+            </button>
+          )}
         </div>
         {comparePickOpen && runId !== null ? (
           <ComparePicker actor={actor} workspaceId={snapshot?.workspace_id ?? null} alphaId={alphaId} currentRunId={runId} onPick={openCompare} onClose={() => setComparePickOpen(false)} />

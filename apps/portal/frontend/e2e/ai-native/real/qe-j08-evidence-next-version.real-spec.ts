@@ -157,13 +157,16 @@ test("QE-J08: Discuss a run / evidence entry → sourced finding → decision �
   /* Child of the registered source on 06: the session picks the workspace draft that registered the run's version (the source the person
      would pick on 02), then create, edit the version on 02, Check, Register. */
   /* A template draft takes its alpha id at registration, so the workspace list is walked by page (continuation), not filtered by alpha. */
-  type Listed = { draft_id: string; origin: { kind: string }; registration: { alpha_version_id: string | null } };
+  type Listed = { draft_id: string; origin: { kind: string }; registration: { alpha_version_id: string | null; locked?: boolean } };
   let source: Listed | undefined;
   let cursor: string | null = null;
   for (let page = 0; page < 20 && source === undefined; page += 1) {
     const listed = await (await context.request.get(`${API}/drafts${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`)).json();
-    /* A child whose bytes still equal its parent's also reads as registered under the parent's version; the source is not a child. */
-    source = (listed.items as Listed[]).find((item) => item.registration.alpha_version_id === parentVersion && item.origin.kind !== "REGISTERED_VERSION");
+    /* A child whose bytes still equal its parent's also reads as registered under the parent's version; the source is not a child. Another
+       template draft with the same bytes also lists the version (the registration is found by digest, DX-337) but did not register it: only the
+       draft holding the DX-118 lock did (`registration.locked`, DX-338), and only that one reads `registered` on 06. Closing 6 (A4, DX-485)
+       met two unlocked template drafts under the j03 version before the locked one and pinned the wrong draft. */
+    source = (listed.items as Listed[]).find((item) => item.registration.alpha_version_id === parentVersion && item.registration.locked === true && item.origin.kind !== "REGISTERED_VERSION");
     cursor = listed.continuation ?? null;
     if (cursor === null) break;
   }

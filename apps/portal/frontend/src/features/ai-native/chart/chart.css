@@ -230,14 +230,16 @@
 }
 .an-chart .an-cs-plot {
   flex: 1 1 0;
-  min-height: 60px;
+  min-height: 110px;
   overflow-y: auto;
 }
 .an-chart .an-cs-inspector,
 .an-chart .an-cs-footer {
   flex: none;
 }
-.an-chart .an-cs-inspector-rows {
+.an-chart .an-cs-inspector-values {
+  flex-basis: 100%;
+  min-width: 0;
   max-height: 32px;
   overflow-y: auto;
 }
@@ -287,4 +289,51 @@
 }
 .an-cs-plot[data-chart-pan="panning"] {
   cursor: grabbing;
+}
+
+/* P7 F84: the image keeps its text alternative; a real return control in the
+   surrounding scroll region makes its panes reachable by keyboard. */
+.an-cs-panes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: none;
+  min-width: 0;
+}
+.an-chart .an-cs-panes > .an-cs-pane {
+  flex: none;
+}
+.an-cs-plot > .an-panel-return:not(:focus),
+.an-cs-inspector-values > .an-panel-return:not(:focus) {
+  position: absolute;
+}
+
+/* P7 F85: view and cursor controls use the hi-fi's horizontal toolbar pattern.
+   Keep the plot's height available on short/narrow desktop frames; every
+   control and reason remains in its own keyboard-reachable scrolling row. */
+.an-chart .an-cs-viewbar {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  min-height: 34px;
+}
+.an-chart .an-cs-viewbar > * {
+  flex-shrink: 0;
+}
+.an-chart .an-cs-viewbar .an-action {
+  flex-wrap: nowrap;
+}
+.an-chart .an-cs-viewbar .an-reason {
+  flex-basis: auto;
+  white-space: nowrap;
+}
+.an-chart .an-cs-inspector-keys {
+  flex-wrap: nowrap;
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 2px;
+}
+.an-chart .an-cs-inspector-keys > .an-btn {
+  flex: none;
+  white-space: nowrap;
 }

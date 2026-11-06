@@ -80,3 +80,46 @@ export const AiNativeOpsMetricsGetV1RequestSchema = z.object({}).strict();
 export const AiNativeOpsMetricsGetV1ResponseSchema = AiNativeOpsMetricsReadSchema;
 
 export type AiNativeOpsMetricsRead = z.infer<typeof AiNativeOpsMetricsReadSchema>;
+
+/**
+ * A4-D (QA-07, QE-J10) · `GET ops/workers[?attempt_id]` (`aiNativeOpsWorkersGetV1`): the separate analysis
+ * worker instances the file staging transport sees and the claim fence ledger of migration 1723680000205.
+ * The read model is `metrics/worker-fleet.read.ts`; this is its wire contract (the OpenAPI document mirrors it).
+ */
+export const AiNativeWorkerBeatSchema = z.object({
+  worker_id: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/),
+  at_utc_ms: z.number().int(),
+  fresh: z.boolean(),
+}).strict();
+
+export const AiNativeWorkerFenceRowSchema = z.object({
+  attempt_id: z.string(),
+  claim_epoch: z.number().int().min(1).max(3),
+  event: z.enum(["HELD", "TAKEN_OVER", "SETTLED", "REFUSED"]),
+  worker_id: z.string(),
+  reason_code: z.string().nullable(),
+  at_utc_ms: z.number().int(),
+}).strict();
+
+export const AiNativeWorkerFleetReadSchema = z.object({
+  schema_version: z.literal("ai_native.worker_fleet_read.v1"),
+  access: AiNativeOpsMetricsAccessSchema,
+  transport: z.string().nullable(),
+  workers: z.array(AiNativeWorkerBeatSchema).nullable(),
+  workers_reason: z.literal("TRANSPORT_NOT_FILE_STAGING").nullable(),
+  fence: z.object({
+    state: z.enum(["ENABLED", "NOT_ENABLED"]),
+    reason_code: z.literal("WORKER_TAKEOVER_NOT_ENABLED").nullable(),
+  }).strict().nullable(),
+  fences: z.array(AiNativeWorkerFenceRowSchema).nullable(),
+  holders: z.array(z.object({ attempt_id: z.string(), claim_epoch: z.number().int().min(1).max(3), worker_id: z.string() }).strict()).nullable(),
+  fences_reason: z.enum(["WORKER_TAKEOVER_NOT_ENABLED", "TRANSPORT_NOT_FILE_STAGING"]).nullable(),
+}).strict();
+
+/** `GET ops/workers`: one optional query parameter, one attempt's ledger rows. */
+export const AiNativeOpsWorkersGetV1RequestSchema = z.object({
+  attempt_id: z.string().regex(/^ana_[a-z2-7]{20}$/).optional(),
+}).strict();
+export const AiNativeOpsWorkersGetV1ResponseSchema = AiNativeWorkerFleetReadSchema;
+
+export type AiNativeWorkerFleetReadWire = z.infer<typeof AiNativeWorkerFleetReadSchema>;

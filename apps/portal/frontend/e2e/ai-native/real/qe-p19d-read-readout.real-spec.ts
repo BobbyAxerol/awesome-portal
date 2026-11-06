@@ -5,6 +5,10 @@
  *             execution facts) against the Evidence Hub and requested spec; a reload.
  *
  * Setup through the API (not under test): the registered version, the probe experiment and the pins. The approval is the person's click on 04.
+ *
+ * A4-D (D3, AR-2): when the Hub publishes `core.native_execution` (a native imported profile admitted) the dock's two
+ * execution rows must be the server values with their unit and their source in the title; until then the absence branch
+ * runs unchanged and the receipt names the value branch BLOCKED with its owner.
  */
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -181,9 +185,17 @@ test("QE-P19D-read-readout: the readout card and the results dock equal the serv
   if (native) {
     expect(shown.notional_unit!.value).toBe(`${native.position_unit} · target notional ${native.target_notional}`);
     expect(shown.fill_timing!.value).toBe(`${native.clock} · ${native.execution_route}`);
+    /* A4-D (D3, AR-2): the admitted value branch — the server value with its unit and its provenance, never an absence. */
+    const valueCell = (key: string) => page.locator(`[data-results-grid] [data-result-row='${key}'] .v`);
+    expect([shown.notional_unit!.absent, shown.fill_timing!.absent]).toEqual([false, false]);
+    expect(await valueCell("notional_unit").getAttribute("title")).toContain("as the Hub published it · core.native_execution.position_unit and target_notional");
+    expect(await valueCell("fill_timing").getAttribute("title")).toContain("as the Hub published it · core.native_execution.clock and execution_route");
+    assertions.push(`QF-05-12 native value branch (admitted): notional unit "${shown.notional_unit!.value}" (unit ${native.position_unit}), fill timing "${shown.fill_timing!.value}", both titled with their core.native_execution source at Hub ${hub.revision}`);
   } else {
     expect(shown.notional_unit!.value).toBe("not measured · inferred");
   }
+  // A4-D (D3): while no native imported profile is admitted (AR-2) the value branch above is BLOCKED-with-owner, never claimed.
+  if (!native) assertions.push("QF-05-12 native value branch: BLOCKED-with-owner (Bobby · AR-2 native imported profile not admitted; this Hub publishes no core.native_execution, the absence branch ran)");
   const chip = (await page.locator("[data-window-chip]").textContent()) ?? "";
   expect(chip).toContain(`IS ${W1.is.start} → ${W1.is.end_exclusive}`);
   expect(chip).toContain(`OOS ${W1.oos.start} → ${W1.oos.end_exclusive}`);

@@ -1,7 +1,7 @@
 {
  "schema": "capability-inventory.v1",
- "generated_at": "2026-11-04",
- "route_count": 380,
+ "generated_at": "2026-11-06",
+ "route_count": 381,
  "class_enum": [
   "AUTO_READ",
   "INTERACTION_READ",
@@ -3598,6 +3598,16 @@
    "test_owner": "claude"
   },
   {
+   "route": "GET /api/v1/quantbt/ai-native/ops/workers",
+   "controller": "ai-native/metrics/ops-metrics.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "NONE_YET",
+   "unused_capability": true,
+   "evidence": "A4-D worker fleet read (aiNativeOpsWorkersGetV1), received in ANPI-P7: FEATURE_AI_NATIVE off by default; Portal session and existing ADMIN role required for values, NOT_PERMITTED otherwise. No frontend consumer or worker lifecycle action. Missing fleet returns 503; non-file transport and disabled takeover retain typed absence. Inventory receipt is not runtime activation.",
+   "owner": "claude",
+   "test_owner": "claude"
+  },
+  {
    "route": "GET /api/v1/quantbt/ai-native/ops/metrics",
    "controller": "ai-native/metrics/ops-metrics.controller.ts",
    "interaction_class": "INTERACTION_READ",
@@ -3819,5 +3829,5 @@
   }
  ],
  "phase_2_round_2": "The mirror recorded gaps and conflicts that no route and no screen read. This publishes the aggregate only: entity_key, row_id and the payload digests stay in the database.",
- "code_inventory_updated_at": "2026-10-03"
+ "code_inventory_updated_at": "2026-11-06"
 }

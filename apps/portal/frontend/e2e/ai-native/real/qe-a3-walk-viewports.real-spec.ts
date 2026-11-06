@@ -2,8 +2,8 @@
  * S12-A3 closing walk (A3 §13, §18.4 "activation / access"): every screen 00–06 of one real session, opened as cell-admin at the three approved
  * viewports (1280 × 800, 1440 × 900, 1680 × 1050), then the same screens with the provider OFF.
  *
- *   QE-A3-walk-viewports   each screen renders its root inside the shell's main region at each viewport, the document never scrolls
- *                          sideways, no control carries the NOT_BUILT kind (S12-P4A), the shell draws the registry's AI Native entry; one screenshot
+ *   QE-A3-walk-viewports   each screen renders its root and its h2 (A4-B, F77) inside the shell's main region under exactly one h1 at
+ *                          each viewport, the document never scrolls sideways, no control carries the NOT_BUILT kind (S12-P4A), the shell draws the registry's AI Native entry; one screenshot
  *                          per screen and viewport goes to the cell home (`~/.config/ai-native-cell/walk/<commit12>/`), never into Git.
  *   QE-A3-walk-provider-off (its own slot: `cell.sh adapter off`, then `cell.sh adapter test` after) the same session's screens with no provider:
  *                          the only controls disabled for "no AI provider is connected" are the agent's (Send, Retry, Ask, Switch provider…);
@@ -67,8 +67,11 @@ async function sessionFor(page: Page, context: BrowserContext, assertions: strin
 
 async function landmarks(page: Page, label: string, assertions: string[]): Promise<void> {
   await expect(page.getByRole("main"), `${label}: main region`).toBeVisible({ timeout: 60_000 });
-  /* The AI Native screens carry no HTML heading element (hi-fi §26.4 item, recorded as finding F77); the screen's own root is the landmark. */
   await expect(page.locator("main .an-root").first(), `${label}: the module root`).toBeVisible({ timeout: 60_000 });
+  /* A4-B (F77, DX-477): each focus draws its h2 inside main under the document's one h1 (the module's; the Portal shell draws none). */
+  await expect(page.locator("main h2").first(), `${label}: the focus h2`).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator("h1"), `${label}: exactly one h1 in the document`).toHaveCount(1);
+  const h2 = ((await page.locator("main h2").first().textContent()) ?? "").trim();
   await expect.poll(() => page.evaluate(() => document.readyState)).toBe("complete");
   const overflow = await page.evaluate(() => {
     const root = document.scrollingElement ?? document.documentElement;
@@ -78,7 +81,7 @@ async function landmarks(page: Page, label: string, assertions: string[]): Promi
   const notBuilt = await page.locator('[data-reason-kind="NOT_BUILT"]').count();
   expect(notBuilt, `${label}: controls with NOT_BUILT`).toBe(0);
   const entry = await page.getByRole("link", { name: /AI Native/ }).count();
-  assertions.push(`${label}: main + screen root visible, scrollWidth ${overflow.scrollWidth} ≤ ${overflow.clientWidth}, NOT_BUILT 0, shell AI Native links ${entry}`);
+  assertions.push(`${label}: main + screen root visible, h2 "${h2}" under one h1, scrollWidth ${overflow.scrollWidth} ≤ ${overflow.clientWidth}, NOT_BUILT 0, shell AI Native links ${entry}`);
 }
 
 test("QE-A3-walk-viewports: every screen 00–06 of one real session at 1280 × 800, 1440 × 900 and 1680 × 1050", async ({ browser }) => {

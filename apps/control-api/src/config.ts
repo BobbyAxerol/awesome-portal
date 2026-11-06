@@ -232,6 +232,9 @@ const EnvSchema = z.object({
   // Root of finalized analysis artifacts (staging under `<root>/staging`).
   // Empty: staged artifacts are recorded NOT_PERSISTED; inline rows still land.
   AI_NATIVE_ARTIFACT_ROOT: z.string().max(1_024).default(""),
+  // A4-D (QA-07): the claim fence of two or more separate worker replicas on the file staging transport (migration 205):
+  // a stale holder's claim is taken over by another fresh replica and its late result is refused. Off: the S11 single claim.
+  AI_NATIVE_WORKER_TAKEOVER: z.enum(["true", "false"]).default("false"),
   // DX-97 per-session allowance; beyond it an `approval` interaction is opened.
   AI_NATIVE_ANALYSIS_ALLOWANCE_ANALYSES: z.coerce.number().int().min(0).max(100).default(5),
   AI_NATIVE_ANALYSIS_ALLOWANCE_CPU_MS: z.coerce.number().int().min(0).max(3_600_000).default(300_000),

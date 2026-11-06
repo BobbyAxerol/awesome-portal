@@ -1740,6 +1740,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/quantbt/ai-native/ops/workers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the separate analysis worker instances and the claim fence ledger (ADMIN, scope-only)
+         * @description A4-D (QA-07, QE-J10): the heartbeat instances the file staging transport sees at this replica's clock and the claim fence ledger of migration 1723680000205 (the newest 64 rows, or one attempt's rows oldest first), with the open holder of each attempt. PERMITTED for the existing Portal ADMIN role; NOT_PERMITTED (PORTAL_ADMIN_REQUIRED) otherwise, with every other field null. Typed absence: another transport → workers null (TRANSPORT_NOT_FILE_STAGING); the takeover flag off → fences null (WORKER_TAKEOVER_NOT_ENABLED). Never an empty list for an absent value; never writes, polls or starts a worker. 404 when FEATURE_AI_NATIVE is off; 503 when the read is not wired.
+         */
+        get: operations["aiNativeOpsWorkersGetV1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/quantbt/ai-native/sessions/{sessionId}/brief": {
         parameters: {
             query?: never;
@@ -7021,6 +7041,49 @@ export interface components {
             code: string | null;
             lane_state: string | null;
         };
+        /** @description A4-D (QA-07, QE-J10): the ADMIN read of the separate analysis worker instances and the claim fence ledger (aiNativeOpsWorkersGetV1). */
+        AiNativeWorkerFleetRead: {
+            /** @constant */
+            schema_version: "ai_native.worker_fleet_read.v1";
+            access: components["schemas"]["AiNativeOpsMetricsAccess"];
+            /** @description The analysis transport's name, null when NOT_PERMITTED. */
+            transport: string | null;
+            workers: components["schemas"]["AiNativeWorkerBeat"][] | null;
+            /** @enum {string|null} */
+            workers_reason: "TRANSPORT_NOT_FILE_STAGING" | null;
+            fence: {
+                /** @enum {string} */
+                state: "ENABLED" | "NOT_ENABLED";
+                /** @enum {string|null} */
+                reason_code: "WORKER_TAKEOVER_NOT_ENABLED" | null;
+            } | null;
+            /** @description Ledger rows, oldest first for one attempt, newest first otherwise. */
+            fences: components["schemas"]["AiNativeWorkerFenceRow"][] | null;
+            /** @description The open claim of each attempt in fences: the newest HELD epoch not taken over or settled. */
+            holders: {
+                attempt_id: string;
+                claim_epoch: number;
+                worker_id: string;
+            }[] | null;
+            /** @enum {string|null} */
+            fences_reason: "WORKER_TAKEOVER_NOT_ENABLED" | "TRANSPORT_NOT_FILE_STAGING" | null;
+        };
+        /** @description A4-D: one heartbeat file of a separate analysis worker instance; fresh is judged at this replica's clock. */
+        AiNativeWorkerBeat: {
+            worker_id: string;
+            at_utc_ms: number;
+            fresh: boolean;
+        };
+        /** @description A4-D: one row of ai_native.analysis_worker_fences (append-only; HELD / TAKEN_OVER / SETTLED once per claim epoch, REFUSED once per epoch and instance). */
+        AiNativeWorkerFenceRow: {
+            attempt_id: string;
+            claim_epoch: number;
+            /** @enum {string} */
+            event: "HELD" | "TAKEN_OVER" | "SETTLED" | "REFUSED";
+            worker_id: string;
+            reason_code: string | null;
+            at_utc_ms: number;
+        };
         /** @description S11-E1 (C3 leftover, BR-108): the scope-only read of the in-process operations registry (aiNativeOpsMetricsGetV1). */
         AiNativeOpsMetricsRead: {
             /** @constant */
@@ -11505,6 +11568,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AiNativeOpsMetricsRead"];
+                };
+            };
+            /** @description If-None-Match matched the current ETag; no body. */
+            304: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["AiNativeError"];
+            401: components["responses"]["AiNativeError"];
+            403: components["responses"]["AiNativeError"];
+            404: components["responses"]["AiNativeError"];
+            503: components["responses"]["AiNativeError"];
+        };
+    };
+    aiNativeOpsWorkersGetV1: {
+        parameters: {
+            query?: {
+                /** @description One attempt's ledger rows (ana_ + 20 base32 characters); absent = the newest rows. */
+                attempt_id?: string;
+            };
+            header?: {
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read the separate analysis worker instances and the claim fence ledger (ADMIN, scope-only) */
+            200: {
+                headers: {
+                    /** @description Strong validator of the body; send it back as If-None-Match. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiNativeWorkerFleetRead"];
                 };
             };
             /** @description If-None-Match matched the current ETag; no body. */

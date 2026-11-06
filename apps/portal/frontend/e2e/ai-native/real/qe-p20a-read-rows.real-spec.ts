@@ -1,8 +1,10 @@
 /**
  * The controls of 05 Read Results that open another screen (S12-P20). Lane BROWSER_QUANTBT_REAL: a real run's evidence is read; the third test makes one run and cancels it where cancel lives.
  *
- *  QF-05-21 · Results toolbar `Check` → 03, `Update chart` and `Review changes` → 02; `Snapshot` is gone. The chart half of the row (brush, legend) needs bars (R5): the chart is absent.
- *  QF-05-22 · `Analyze this`, `Find counterexamples` (Actions) → 02, `Keep this, try another direction` (Actions) → 06, `Run with QuantBT` (toolbar) → 04.
+ *  QF-05-21 · Results toolbar `Check` → 03, `Update chart` and `Review changes` → 02, each enabled exactly when its session action row is (A4-B, F63); `Snapshot` is
+ *             gone. The chart half of the row (brush, legend) needs bars (R5): the chart is absent.
+ *  QF-05-22 · `Analyze this`, `Find counterexamples` (Actions) → 02, `Keep this, try another direction` (Actions) → 06, `Run with QuantBT` (toolbar) → 04 when its
+ *             `experiments.approve` row is enabled, else disabled with that row's reason (A4-B, F63).
  *  QF-05-20 · cancel run lives on Run Progress: with no run pinned `Open Run Progress` says so; with an active run pinned it opens that run's Run Progress, 05 cancels nothing, and the
  *             person's cancel there ends the run.
  *
@@ -11,6 +13,7 @@
 import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
 
 import { ORIGIN, ROOT, csrf, observe, signedIn, workspaceOf, writeReceipt } from "./cell";
+import { actionRows, expectToolsMatchRows } from "./dockTools"; // A4-B (F63)
 
 const API = "/api/v1/quantbt/ai-native";
 const NONCE = `${Date.now().toString(36)}`;
@@ -88,11 +91,16 @@ test("QE-P20A-read-dock: Check, Update chart and Review changes open their scree
   await expect(page.locator("[data-read-chart]")).toHaveCount(0);
   assertions.push(`no market context: the chart status reads "chart UNBOUND · no bars read", no chart is drawn, so no brush and no legend exist to drive (R5)`);
 
+  /* A4-B (QA-04, F63): each tool follows its session action row; only an enabled one is clicked. */
+  await open05(page, sessionId);
+  const read = await expectToolsMatchRows(page, tools, await actionRows(context, API, sessionId), "05 toolbar", ["Check", "Update chart", "Review changes"]);
+  assertions.push(...read.lines);
   for (const [label, url, screen] of [
     ["Check", new RegExp(`/refine/${sessionId}$`), "03 Refine Candidate"],
     ["Update chart", new RegExp(`/write/${sessionId}$`), "02 Write Indicator"],
     ["Review changes", new RegExp(`/write/${sessionId}$`), "02 Write Indicator"],
   ] as const) {
+    if (!read.states[label]!.enabled) continue;
     await open05(page, sessionId);
     const button = tools.getByRole("button", { name: label, exact: true });
     await expect(button).toBeEnabled({ timeout: 60_000 });
@@ -103,7 +111,7 @@ test("QE-P20A-read-dock: Check, Update chart and Review changes open their scree
   }
   expect(network.entries.filter((entry) => entry.method !== "GET").length, "the toolbar only navigates").toBe(writesBefore);
   await page.reload();
-  await expect(page.locator("[data-screen='02 Write Indicator']")).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator("[data-screen]").first()).toBeVisible({ timeout: 60_000 });
   const pins = (await getJson(context, `${API}/sessions/${sessionId}/snapshot`)).context.pinned_refs as Ref[];
   expect(pins).toEqual(expect.arrayContaining([{ ref_kind: "RUN", ref: runId }, { ref_kind: "ALPHA", ref: alphaId }]));
   assertions.push("no write sent by the three controls; a reload stays on the session; GET snapshot still pins the run and the alpha");
@@ -144,20 +152,24 @@ test("QE-P20A-read-nav: Analyze this, Find counterexamples, Keep this and Run wi
     assertions.push(`Actions › ${label} → ${screen} on the session`);
   }
   await open05(page, sessionId);
-  const run = page.getByRole("group", { name: "Results toolbar" }).getByRole("button", { name: "Run with QuantBT", exact: true });
-  await expect(run).toBeEnabled({ timeout: 60_000 });
-  await run.click();
-  await page.waitForURL(new RegExp(`/verify/${sessionId}$`), { timeout: 30_000 });
-  await expect(page.locator("[data-screen='04 Verify with QuantBT']")).toBeVisible({ timeout: 30_000 });
-  assertions.push("Results toolbar › Run with QuantBT → 04 Verify with QuantBT on the session");
+  const toolbar = page.getByRole("group", { name: "Results toolbar" });
+  /* A4-B (QA-04, F63): Run with QuantBT follows the session's experiments.approve row; with no plan it is disabled with that reason. */
+  const runRead = await expectToolsMatchRows(page, toolbar, await actionRows(context, API, sessionId), "05 toolbar", ["Run with QuantBT"]);
+  assertions.push(...runRead.lines);
+  if (runRead.states["Run with QuantBT"]!.enabled) {
+    await toolbar.getByRole("button", { name: "Run with QuantBT", exact: true }).click();
+    await page.waitForURL(new RegExp(`/verify/${sessionId}$`), { timeout: 30_000 });
+    await expect(page.locator("[data-screen='04 Verify with QuantBT']")).toBeVisible({ timeout: 30_000 });
+    assertions.push("Results toolbar › Run with QuantBT → 04 Verify with QuantBT on the session");
+  }
 
   await page.reload();
-  await expect(page.locator("[data-screen='04 Verify with QuantBT']")).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator("[data-screen]").first()).toBeVisible({ timeout: 60_000 });
   const after = await getJson(context, `${API}/sessions/${sessionId}/snapshot`);
   expect(network.entries.filter((entry) => entry.method !== "GET").length, "the four only navigate").toBe(writesBefore);
   expect(after.context.revision).toBe(before.context.revision);
   expect(after.axes.plan).toEqual(before.axes.plan);
-  assertions.push(`no write sent; a reload stays on the session's 04; GET snapshot context revision ${after.context.revision} and plan axis unchanged`);
+  assertions.push(`no write sent; a reload stays on the session's last landing; GET snapshot context revision ${after.context.revision} and plan axis unchanged`);
 
   writeReceipt({ test_id: "QE-P20A-read-nav", mapped_requirement_ids: ["QF-05-22"], lane: "BROWSER_QUANTBT_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
     actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries, canonical_run_refs: [runId],

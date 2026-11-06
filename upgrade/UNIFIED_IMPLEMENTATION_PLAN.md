@@ -18343,8 +18343,8 @@ làm đổi Research, chưa enable production và chưa promote dev/main.
 | ANPI-P3 | `SOURCE_COMMITTED / NATIVE_INTERACTION_CONTINUATION_PASS / C4_PASS` | `c0e30341327efe87f67a7071d3b35a5d72557f07`; captured normal-hook exit 0, exact landed tree and final C4 verified by `P3_PHASE_CLOSEOUT.json`. 14,417 backend tests passed; P3 allowance consumed. See §15.15–15.16 |
 | ANPI-P4 | `SOURCE_COMMITTED / NATIVE_PROPOSAL_CONTINUATION_PASS / C4_PASS` | `fb11cee18d04b999d63416b7f1e80430b455b500`; normal-hook exit 0, exact tree/identity, clean worktree and final C4 verified by `/tmp/anpi-p4-x90_er9q/checks/P4_PHASE_CLOSEOUT.json`. 14,439 backend tests passed; both native slots consumed. See §15.16–15.17 |
 | ANPI-P5 | `SOURCE_COMMITTED / NATIVE_REVIEW_PASS / FINAL_CLOSEOUT_ENFORCED_AT_LANDING` | Source `b53704565…` passed the normal hook (1,942 contract / 14,490 backend tests). Actual approved two-run compute, native review (13 checks) and browser functional readout (7 checks) passed. 15/17 native slots consumed, USD15.12288 reserved; 16–17 unused. Exact final docs landing and phase-wide C4 are enforced by `P5_PHASE_CLOSEOUT.json`; see §15.17 and the final closeout packet |
-| ANPI-P6 | `QUALIFICATION_PASS / FINAL_RECEIPT_GATED` | Source313 PASS/1 existing skip; PG/process19 PASS; five HTTP gateway cases; eight OFF/rollback checks preserving76 AI Native tables. Closure is authoritative only when `/tmp/anpi-p6-25gzevur/checks/P6_PHASE_CLOSEOUT.json` is PASS/closed after exact normal landing and C4. [P6 packet](./ai_native_loop/integration/ANPI_P6_FAULTS_SECURITY_AND_RECOVERY_2026-11-06.md); §15.18. P7 remains unassigned |
-| ANPI-P7 | `NOT_STARTED` | Final source deltas, native quality/cost and candidate qualification; includes `ANPI-P7-UI-01` mobile pane/composer clipping, owner Bobby integration/frontend, responsive gate NOT_ACCEPTED until corrected and browser-verified |
+| ANPI-P6 | `SOURCE_COMMITTED / FAULT_SECURITY_OPS_PASS / C4_PASS` | `d52181bd24aeb9344450ebb01d35d0acfd769dc7`; normal hook exit0 (1,942 contracts / 14,520 backend PASS; 27 skipped / 1 todo), exact tree/identity and phase-wide C4 closed in `/tmp/anpi-p6-25gzevur/checks/P6_PHASE_CLOSEOUT.json`. No native or compute calls. See §15.18 |
+| ANPI-P7 | `ASSIGNED / SOURCE_INTAKE_IN_PROGRESS` | Bobby approved P7 on 2026-11-06. Receive committed T checkpoint `98257712…` (supersedes prepared08c339c24) and R checkpoint `2faa8968…` into B only; neither is automatically T_FINAL/R_FINAL. Mobile390px ANPI-P7-UI-01, exact-candidate quality/cost and qualification remain open. New native/compute allowance0. See §15.19 |
 | Research promotion | `NOT_AUTHORIZED_BY_THIS_PLAN` | Quyết định riêng của Bobby trên exact qualified candidate |
 
 Không đồng nhất bốn mốc A4: `B-RECEIVE` nhận nguồn, `T-CLOSE` chấp nhận phần
@@ -18404,10 +18404,9 @@ CI/receipts, migration resolution, reuse impact analysis, accepted debt và owne
 decision. Connection chỉ opaque ref; secrets không vào Git/PR/artifacts.
 Metadata promotion ghi receipt riêng, tránh một manifest tự chứa SHA của chính nó.
 
-**Current next action:** finish P6 normal landing and exact-tree phase-wide C4;
-read the final receipt in §15.18 before treating P6 as closed. P7 final-source,
-mobile390px and native quality/cost work needs Bobby's separate phase assignment.
-No paid native or compute request is authorized by P6.
+**Current next action:** P6 is closed by §15.18. Bobby assigned P7 on2026-11-06;
+finish final-source compatibility, mobile390px and exact-candidate qualification
+under §15.19. P7 native/compute allowance remains0 until separately granted.
 
 Changelog 2026-11-04: thêm §15 và top-level pointer theo Bobby; chuyển kiểm nền
 Research lên trước 7 phase provider, giữ quyền ghi duy nhất trên integration.
@@ -18949,7 +18948,137 @@ Final closure is conditional on `checks/normal-commit.result.json` exit0/exact
 reviewed tree/identity and `checks/P6_PHASE_CLOSEOUT.json` PASS/phase_closed=true
 after normal hook and phase-wide C4; absent/failed receipts keep P6 open.
 
-Next-ready is P7, still NOT_STARTED/unassigned: final T/R delta reconciliation,
+P6 closed at `d52181bd24aeb9344450ebb01d35d0acfd769dc7`: normal-hook exit0,
+exact tree/identity and phase-wide C4 PASS/closed in the named final receipt.
+Bobby separately assigned P7 on 2026-11-06: final T/R delta reconciliation,
 mobile390px debt ANPI-P7-UI-01 and exact-candidate native quality/cost/qualification.
 No source branch write, shared runtime change, release/deploy or new native
 allowance is inferred. Reports remain Vietnamese; new evidence prose is English.
+
+
+## 15.19. ANPI-P7 — final source intake, responsive repair and candidate qualification
+
+Bobby approved P7 on 2026-11-06. Work remains on
+`chore/ai-native-integration-20261104`; source Research and Thanhvuong branches,
+their working trees and uncommitted work are read-only. This assignment is not
+production activation, a push, target merge or release approval. P6 is closed by
+its actual landing/C4 receipt; the old conditional wording in §15.18 is historical.
+
+The first prepared intake pinned committed T checkpoint
+`08c339c24c5c1af8ec0073344cd0a022a00e1a99` (15 commits after T_RECEIVED) and
+committed local Research checkpoint
+`2faa8968fddbde59b2e59525e334ba3d83886144` (24 commits after R_INITIAL).
+The two incoming path sets do not intersect. T has one merge conflict in the
+generated contract snapshot: regenerate from combined schemas/types, preserving
+Research contracts, rather than choosing an entire side. The expected R conflict
+is Unified: retain all Research §§1–14 and Bobby's §15. Exact source/merge/tree
+receipts and affected checks are mandatory before calling either intake landed.
+
+T checkpoint still records F84/F85 and lacks a current A4 closing manifest;
+it is not certified T_FINAL. The Research worktree has active uncommitted WIP:
+receive the pinned committed tree only, then verify R_FINAL before freezing C.
+Source scope and visual baseline dispositions remain explicit; source receipt
+is not consumer acceptance. Do not silently turn policy FAIL/NOT_RUN into PASS.
+
+Approved UI repair is ANPI-P7-UI-01: at390px, make Layers, current workspace,
+review cards and composer reachable without three-column clipping. Preserve
+pane state and desktop semantics; compare390/660/1280/1440/1680 with fixture and
+real-API evidence distinguished. Frozen hi-fi inputs remain unchanged. Record
+F84/F85 impact and browser/a11y outcomes instead of hiding them in snapshots.
+
+Native/compute allowance for P7 is currently0. Unused P5 slots are not reusable.
+Prepare rubric/cases, exact-candidate provenance, cost/cache/usage limitations
+and a bounded new allowance request before external calls or new compute.
+[Assignment, intake ledger and remaining gates](ai_native_loop/integration/ANPI_P7_INTAKE_MOBILE_AND_QUALIFICATION_2026-11-06.md).
+Private evidence: `/tmp/anpi-p7-kzguozp2`; P7 is IN_PROGRESS, not closed.
+
+P7 intake correction: received T worker-fence migration205 collides with B's
+immutable history join205. Assign the incoming, not-yet-applied integration
+fence **206**, preserving SQL bytes and existing history/checkers. The normal
+hook on the earlier tree was explicitly stopped after the fresh migration
+refusal; its partial run is not PASS. Fresh/retained-B upgrade and the full
+normal hook must pass on the corrected tree. See the §15.19 packet for digest,
+source-cell limitation, preserved failures and responsive evidence.
+
+Provisional combined UI repair now passes8 browser scenarios at5 widths
+(40 combinations), TypeScript/92 affected tests/build and26 token checks. A
+separate actual-API cell on retained P5 review data passes all5 widths, fresh
+installation/B-snapshot upgrade and77-table read-only integrity; owned C4 PASS.
+These receipts qualify the repaired private product tree only: both normal
+source-intake hooks, clean final C and new native quality/cost remain open.
+
+The first unfiltered frontend regression is retained as FAIL:89,395 PASS,
+5 expected failures,13 skipped and4 failures across89,417 cases. Review fixed
+the obsolete Dock button-count assertion, the missing ADMIN worker-read
+inventory entry and two lazy-KaTeX test timing warnings. The affected3-file
+retake passes61/61 with production modules, console guard and baseline bytes
+unchanged. A second full, unfiltered run must PASS before normal T then R
+hooks resume; no unaffected-case reuse replaces that run. Exact receipts and
+failure dispositions live in the §15.19 packet. The visual comparison remains
+130 PASS/1 inherited Command Center mismatch, reproduced byte-for-byte on
+pre-P7; no re-recording or final visual acceptance is implied. P7 stays open.
+
+Before source landing, a remote recheck found5 more T commits/17 paths at
+`98257712b9813008201386ea132409340d576229`. Preserve the old tested tree and
+owned patches; standard-abort only the uncommitted old merge, then standard
+merge the newer checkpoint into B. Research/source worktrees stay unchanged.
+The new conversation bypass must reveal the compact Agent pane before focus;
+new affected feature/browser/actual-API receipts and an exact impact ledger
+are required. The old full regression remains bound to its old pin. Current
+T checkpoint is98257712; source-final certification and P7 remain open.
+
+The second full frontend run fixed all4 assertion failures but still exited1:
+the fixture-bundle suite needs a writable build-output directory. Keep that
+failed receipt; a focused unchanged3-test retake passes with only64MiB output
+tmpfs. A third full, unfiltered run now tests the98257712 combined candidate
+(89,420 expected cases, including3 added tests), plus new build and strict
+browser/actual-API gates. Normal source commits remain held until these pass.
+No test, console guard or visual baseline was weakened to address the harness.
+
+The newer-source strict browser gate passes40/40. Its first API retake exposed
+a duplicate205 worker SQL left by patch reconstruction; retain the FAIL and
+remove only that redundant copy, preserving206 body/history/checkers. The
+corrected full file census matches4,609 names/hashes with no extras. Frontend
+inputs are unchanged; rerun fresh/upgrade and actual-API checks on the corrected
+tree before normal landing. This is a source assembly repair, not a migration
+policy exception or final P7 acceptance.
+
+Corrected newer-source API/browser retake PASS: fresh/retained-B upgrade,
+five widths,77-table read-only integrity and owned C4,50.53 seconds. Fixture
+browser40/40 and TypeScript/build PASS; full frontend awaits its actual terminal
+receipt. Exact-T scope recheck:1,769 PASS/15 policy FAIL (1,784 rows), keeping
+the source's named owner dispositions open. No native/compute allowance used.
+
+Newer-source unfiltered frontend now PASS:892 files PASS/3 skip;89,405 tests
+PASS,5 expected failures,10 skip/0 failure (89,420 total), exit0/C4 PASS.
+The skip count decreased only because3 formerly beforeAll-blocked bundle cases
+actually ran and passed; all10 declared skips remain unchanged, no case removed
+and all3 new cases PASS. Preserve the strict reconciler's initial stop and the
+earlier failed runs. Normal source hooks may now start after exact receipts,
+127-path stage checks and protected-source preflight; P7 remains open.
+
+P7 unfiltered frontend retake completed with exit0 and the same89,417
+original cases plus3 new cases/10 skips;3 blocked bundle cases now PASS;
+all4 reviewed failures now PASS (5 expected failures
+retained). Actual receipts, not case reuse, now permit normal T then R
+source hooks. Neither source is landed until its normal-hook receipt
+passes. Visual disposition, source-final certification and final-C
+native quality/cost keep P7 open; no paid calls or compute.
+
+P7 normal T hook subsequently exited1 after4902.53seconds: contracts1942PASS,
+backend14441PASS/6FAIL/112SKIP/1TODO; two additional suites were blocked by
+strict disposable-host admission. No source commit landed; R and C stopped.
+The §15.19 packet records the bounded test/harness correction and required
+real-PG/normal-hook retake, preserving SQL/catalog/runtime guards and all failures.
+Bobby approved T PASS → R normal hook → clean C → candidate-bound budget
+packet. The explicit “chưa cấp allowance” means proposed14requests/USD14.15
+is not granted. Correct the earlier private interpretation; retain its rejected
+receipt. Native/compute allowance and actual counters remain0, no key loaded
+or grant installed. Source-policy/visual dispositions, actual native rubric and
+final C4 remain open.
+
+P7 affected real-PG retake and restore drill PASS: Test Files  6 passed (6); Tests  112 passed (112).
+Only the integration-owned history test and private numeric-host
+harness changed; full unchanged normal T/R hooks must still pass.
+Owner approved source sequencing and a C-bound budget packet only.
+Proposed14/USD14.15 is not a native allowance; native/compute0.

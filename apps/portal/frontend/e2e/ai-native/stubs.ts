@@ -28,6 +28,8 @@ import type { BrowserContext, Request, Route } from "@playwright/test";
 
 import { CONTRACTS, REPO } from "./paths";
 import { clone, digestOf, newId, now, World, type StubSession, type WorldOptions } from "./world";
+import { AI_NATIVE_EMPTY_PREFERENCE_VALUES, AI_NATIVE_PREFERENCE_BUDGET_CEILINGS } from "../../../../control-api/src/ai-native/preferences/preferences.contract"; // A4 QA-02 (DX-482)
+import { r3Sources } from "../../src/features/ai-native/__tests__/fixtures"; // A4 QA-03 (DX-482)
 import { operationOf, ZodLedger } from "./zodcheck";
 
 export const AN = "/api/v1/quantbt/ai-native";
@@ -227,6 +229,43 @@ export class Stub {
   private core(ctx: RouteCtx): Reply {
     const { world, method, sub, url } = ctx;
     const body = ctx.body as Record<string, unknown> | undefined;
+    /* A4 QA-02 (DX-482): the shell's two reads the lane never answered — the module gate as data (S12-A3, every Research
+       screen and the 00–06 header read it) and the actor's preferences (S12-P30, read on every screen). Answered as a server
+       with the module on and an actor who never saved: AVAILABLE, and seq 0 with every value null under today's ceilings. */
+    if (sub === "/availability" && method === "GET") {
+      return ok({ schema_version: "ai_native.availability.v1", feature_id: "AI_NATIVE_LOOP", state: "AVAILABLE", reason_code: null }, "BUILT AiNativeAvailability (module on)");
+    }
+    if (sub === "/preferences" && method === "GET") {
+      const limits = { ...AI_NATIVE_PREFERENCE_BUDGET_CEILINGS };
+      const preferences = {
+        schema_version: "ai_native.user_preferences.v1", user_id: world.opts.principal, seq: 0, values: AI_NATIVE_EMPTY_PREFERENCE_VALUES,
+        model_profile: { ref: null, state: "NOT_SET", reason: null }, budget_limits: limits,
+        budget_effective: { analysis_cpu_ms: null, analysis_wall_ms: null, analysis_max_bars: null, batch_max_nodes: null }, budget_clamped: [],
+        grants: "NONE", updated_at_utc_ms: null, etag: '"prefs-never-saved"', as_of_utc_ms: now(),
+      };
+      return revalidate(ctx, '"prefs-never-saved"', preferences, "BUILT AiNativeUserPreferences (never saved)");
+    }
+    /* A4 QA-02 (DX-482): three more reads the shell makes since S12-P2A / S11-B5 that no scenario answers on its own —
+       the Loop Map summary (00), the analysis list a session's 05 reads, and the batch runner of a continuation. Each is
+       the neutral answer of a workspace with nothing running; a scenario that owns the state answers before this core. */
+    if (sub === "/loop/summary" && method === "GET") {
+      const sessions = [...world.sessions.values()];
+      return ok({
+        schema_version: "ai_native.loop_summary.v1", workspace_id: world.opts.workspace, scope: "ACTOR",
+        sessions: { total: sessions.length, active: sessions.length }, jobs: { analyses: 0, previews: 0, experiment_nodes: 0, experiment_nodes_unobserved: 0 },
+        approvals: { analysis_approvals: 0, plans_ready: 0 }, attention: { failed: 0, expired: 0, needs_action: 0 }, absent: [], as_of_utc_ms: now(),
+      }, "BUILT AiNativeLoopSummary (nothing running)");
+    }
+    if ((sub === "/analyses" || sub.startsWith("/analyses?")) && method === "GET") {
+      return ok({ schema_version: "ai_native.analysis_list.v1", session_id: url.searchParams.get("session_id") ?? "", items: [], as_of_utc_ms: now(), complete: true, continuation: null, etag: '"an-none"' }, "BUILT empty analysis list (AiNativeAnalysisListV1ResponseSchema)");
+    }
+    /* A4 QA-03 (DX-482): the source picker a wide 05 opens (`GET authoring/sources`, 1680 px) — no draft, no registered version. */
+    if ((sub === "/authoring/sources" || sub.startsWith("/authoring/sources?")) && method === "GET") {
+      return ok(r3Sources([], []), "BUILT empty sources (AiNativeAuthoringSourcesListV1ResponseSchema)");
+    }
+    if (/^\/experiments\/[^/]+\/continuation\/runner$/.test(sub) && method === "GET") {
+      return refuse(404, "AI_NATIVE_NEUTRAL_NOT_FOUND", NEUTRAL);
+    }
     if (sub === "/sessions" && method === "GET") {
       const items = [...world.sessions.values()].sort((a, b) => b.last - a.last || (b.session_id > a.session_id ? 1 : -1)).slice(0, 50).map((s) => world.pubSession(s));
       const etag = `"list-${digestOf(items.map((i) => [i.session_id, i.snapshot_revision])).slice(7, 23)}"`;

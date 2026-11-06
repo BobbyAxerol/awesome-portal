@@ -13,6 +13,9 @@ const history = require("../migrations/support/history-join-v1.cjs") as {
   JOIN_NAME: string; LOCK_ID: string; combined: string[];
   manifest: { lineages: Record<string, string[]> };
 };
+// P7 receives T's worker fence as a genuine forward migration after the
+// immutable 0205 join. It must have its own ledger row, not join provenance.
+const forwardNames = ["1723680000206_ai-native-worker-fences-v1"];
 const base = process.env.TEST_DATABASE_URL;
 const directories: string[] = [];
 const databases: string[] = [];
@@ -93,7 +96,7 @@ describe.skipIf(!base)("forward history join with the production migration runne
       await runControlApiMigrations(url, source, quiet);
       freshSchema = await schema(db);
       const before = await ledger(db);
-      expect(JSON.parse(before).map((r: { name: string }) => r.name)).toEqual([...history.combined, history.JOIN_NAME]);
+      expect(JSON.parse(before).map((r: { name: string }) => r.name)).toEqual([...history.combined, history.JOIN_NAME, ...forwardNames]);
       expect((await db.query("SELECT receipt->'executed_names' AS names FROM portal_migration_history_joins_v1")).rows[0].names).toEqual([]);
       // Preserve the CLI helper's pre-existing support for a relative dir.
       await runControlApiMigrations(url, relative(process.cwd(), source), quiet);
@@ -114,14 +117,17 @@ describe.skipIf(!base)("forward history join with the production migration runne
         await runControlApiMigrations(url, source, quiet);
         const after = JSON.parse(await ledger(db));
         expect(after.slice(0, before.length)).toEqual(before);
-        // Missing originals are represented by 0205, never fabricated ledger rows.
-        expect(after).toHaveLength(before.length + 1);
-        expect(after.at(-1).name).toBe(history.JOIN_NAME);
+        // Missing originals are represented by 0205, never fabricated ledger
+        // rows. New forward SQL is recorded separately in its actual order.
+        expect(after).toHaveLength(before.length + 1 + forwardNames.length);
+        expect(after.slice(before.length).map((row: { name: string }) => row.name)).toEqual([history.JOIN_NAME, ...forwardNames]);
         const receipt = (await db.query("SELECT receipt FROM portal_migration_history_joins_v1")).rows[0].receipt;
         expect(receipt.lineage).toBe(lineage);
         expect(receipt.executed_names).toHaveLength(lineage === "research" ? 33 : 14);
         expect(await migrationAppliedViaReviewedJoin(db, "1723680000152_execution-native-root-custody")).toBe(lineage === "contributor");
         expect(await migrationAppliedViaReviewedJoin(db, "not-a-reviewed-migration")).toBe(false);
+        expect(await migrationAppliedViaReviewedJoin(db, forwardNames[0]!)).toBe(false);
+        expect((await db.query("SELECT COUNT(*)::int AS n FROM ai_native.analysis_worker_fences")).rows[0].n).toBe(0);
         expect(await schema(db)).toEqual(freshSchema);
         for (let i = 0; i < tables.length; i++) expect(await rows(db, tables[i]!)).toEqual(saved[i]);
         expect((await db.query("SELECT to_regclass('ai_native.experiment_full_verifications') AS ai, to_regclass('execution_command_status_preparations') AS execution")).rows[0]).toEqual({ ai: "ai_native.experiment_full_verifications", execution: "execution_command_status_preparations" });
@@ -149,7 +155,10 @@ describe.skipIf(!base)("forward history join with the production migration runne
       // production runner must be able to resume with no partial join state.
       await db.query("DROP TABLE ai_native.session_context; DROP SCHEMA ai_native");
       await runControlApiMigrations(url, source, quiet);
-      expect(JSON.parse(await ledger(db))).toHaveLength(153);
+      const recovered = JSON.parse(await ledger(db));
+      const original = JSON.parse(before);
+      expect(recovered.slice(0, original.length)).toEqual(original);
+      expect(recovered.map((row: { name: string }) => row.name).slice(original.length)).toEqual([history.JOIN_NAME, ...forwardNames]);
     } finally { await db.end(); }
   }, 120_000);
 
@@ -224,13 +233,13 @@ describe.skipIf(!base)("forward history join with the production migration runne
     const { url, db } = await createDatabase();
     const dir = mkdtempSync(join(tmpdir(), "portal-join-forward-")); directories.push(dir);
     cpSync(source, dir, { recursive: true });
-    const future = "1723680000206_join_qualification_only";
+    const future = "1723680000207_join_qualification_only";
     writeFileSync(join(dir, `${future}.sql`), "-- Up Migration\nCREATE TABLE public.join_qualification_only(id integer PRIMARY KEY);\n-- Down Migration\nDROP TABLE public.join_qualification_only;\n");
     try {
       await applySource(url, "contributor");
       await runControlApiMigrations(url, dir, quiet);
       const before = await ledger(db);
-      expect(JSON.parse(before).map((row: { name: string }) => row.name).slice(-2)).toEqual([history.JOIN_NAME, future]);
+      expect(JSON.parse(before).map((row: { name: string }) => row.name).slice(-(2 + forwardNames.length))).toEqual([history.JOIN_NAME, ...forwardNames, future]);
       await runControlApiMigrations(url, dir, quiet);
       expect(await ledger(db)).toBe(before);
     } finally { await db.end(); }

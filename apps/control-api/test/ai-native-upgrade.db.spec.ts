@@ -90,7 +90,7 @@ const MIGRATION_NAMES = MIGRATION_FILES.map((name) => name.replace(/\.(sql|js)$/
 // S11-K3: 170 (tighter guards) is the first 17x file; the regex takes 17x too. S12-P2B: 180 (user preferences) is the first 18x file; S12-P12: 181 (storage_ref CHECK).
 // A3 closeout: 19x files, in number order: A3-D 193 (preflight refusal receipts, F41), A3-E 195 (authority binding) and 196 (analysis
 // budget ref), A3-G 198 (the Journey v6 pin of the AI Native Loop cards); the regex takes 19x too.
-// A3 wave 2: 20x files; W2A 201 (`compute_places`, the bounded place of a HEAVY Research job, U-R4), W2D 204 (the experiment full verifications); the regex takes 20x too.
+// A3 wave 2: 20x files; W2A 201 (`compute_places`, the bounded place of a HEAVY Research job, U-R4), W2D 204 (the experiment full verifications); A4-D 206 (source T205; the worker claim fence); the regex takes 20x too.
 const AI_NATIVE_NAMES = MIGRATION_NAMES.filter((name) => /^1723680000(14[5-9]|15[0-9]|16[0-9]|17[0-9]|18[0-9]|19[0-9]|20[0-9])_ai-native-/.test(name));
 const UPTO_154 = MIGRATION_NAMES.indexOf("1723680000154_ai-native-context-v1") + 1;
 /**
@@ -133,12 +133,15 @@ const W2A_TABLES = ["compute_places"] as const;
 /** A3 W2D: 204 (the full verification an experiment records for the run its probe linked). */
 const A3W2D_TABLES = ["experiment_full_verifications"] as const;
 const A3W2D_FUNCTIONS = ["experiment_full_verifications_target_guard"] as const;
+/** A4-D: 206 (source T205; the claim fence of the separate analysis worker replicas, QA-07). */
+const A4D_TABLES = ["analysis_worker_fences"] as const;
+const A4D_FUNCTIONS = ["analysis_worker_fence_guard"] as const;
 const NEW_TABLES: readonly string[] = [...S8_TABLES, ...S10_TABLES, ...S11_B3_TABLES, ...S11_B4_TABLES, ...S11_B5_TABLES, ...S11_C2_TABLES,
-  ...S11_F1_TABLES, ...S12_P2A_TABLES, ...S12_P2B_TABLES, ...A3D_TABLES, ...W2A_TABLES, ...A3W2D_TABLES]; // S11-B3, S11-B4, S11-B5, S11-C2, S11-F1, S12-P2A, S12-P2B, A3-D, W2A, A3 W2D
+  ...S11_F1_TABLES, ...S12_P2A_TABLES, ...S12_P2B_TABLES, ...A3D_TABLES, ...W2A_TABLES, ...A3W2D_TABLES, ...A4D_TABLES]; // S11-B3, S11-B4, S11-B5, S11-C2, S11-F1, S12-P2A, S12-P2B, A3-D, W2A, A3 W2D, A4-D
 /** S11-K3: 170 (C-L11, tighter target guards on branches / evaluation_scopes / provider_cache_invalidations; new triggers on 161 / 164 tables only). */
 const S11_K3_FUNCTIONS = ["branch_scope_tight_guard", "provider_invalidation_target_guard"] as const;
 const NEW_FUNCTIONS: readonly string[] = [...S8_FUNCTIONS, ...S10_FUNCTIONS, ...S11_B3_FUNCTIONS, ...S11_B4_FUNCTIONS, ...S11_B5_FUNCTIONS,
-  ...S11_C1_FUNCTIONS, ...S11_F1_FUNCTIONS, ...S11_K3_FUNCTIONS, ...S12_P2A_FUNCTIONS, ...S12_P2B_FUNCTIONS, ...A3D_FUNCTIONS, ...A3W2D_FUNCTIONS]; // S11-B3, S11-B4, S11-B5, S11-C1, S11-F1, S11-K3, S12-P2A, S12-P2B, A3 W2D
+  ...S11_C1_FUNCTIONS, ...S11_F1_FUNCTIONS, ...S11_K3_FUNCTIONS, ...S12_P2A_FUNCTIONS, ...S12_P2B_FUNCTIONS, ...A3D_FUNCTIONS, ...A3W2D_FUNCTIONS, ...A4D_FUNCTIONS]; // S11-B3, S11-B4, S11-B5, S11-C1, S11-F1, S11-K3, S12-P2A, S12-P2B, A3 W2D, A4-D
 /** 158 on an existing table: the nullable `exposure_events.facts`, its named CHECK and the PROMPT-once unique index. */
 const NEW_COLUMNS: Readonly<Record<string, readonly string[]>> = { exposure_events: ["facts"], /* S11-B1 (159) */ draft_revisions: ["contract_summary"],
   /* S11-B3 (160, F14-01) */ artifact_manifests: ["rows_dropped"], /* S11-K2 (169), S12-P2A (171) */ interactions: ["expired_at", "expiry_reason", "cancelled_at", "cancelled_by"],
@@ -189,7 +192,8 @@ const NEW_NAMED_CONSTRAINTS = ["egress_consents_classes_shape_check", "exposure_
   /* A3-E (195, 196) */ "turn_attempts_authority_binding_shape_check", "batch_continuations_authority_binding_shape_check",
   "batch_continuations_authority_binding_start_check", "analyses_budget_ref_shape_check", "analyses_budget_basis_shape_check",
   "analyses_budget_pinned_together_check",
-  /* A3 W2D (204) */ "experiment_full_verifications_run_unique", "experiment_full_verifications_not_self_check", "experiment_full_verifications_protocol_shape_check"] as const;
+  /* A3 W2D (204) */ "experiment_full_verifications_run_unique", "experiment_full_verifications_not_self_check", "experiment_full_verifications_protocol_shape_check",
+  /* A4-D (206, source T205) */ "analysis_worker_fences_writer_unique", "analysis_worker_fences_reason_shape_check"] as const;
 const RUN = `rrun_${"9".repeat(32)}`;
 const REV = `p13r1_${"b".repeat(64)}`;
 const ALPHA = "a-upgrade-db";

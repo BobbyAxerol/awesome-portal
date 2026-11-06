@@ -25,7 +25,7 @@ import { useEffect, useId, useMemo, useState, type CSSProperties, type MouseEven
 
 import { aiNativeRefusalState, toAiNativeRefusal } from "../api/aiNativeRefusal";
 import type { ContextRef } from "../api/types";
-import { HELPER_NOT_COMPUTED, useAuthoringSources, useRegisteredPages } from "../state/drafts";
+import { DOCK_SESSION_WAIT, HELPER_NOT_COMPUTED, useAuthoringSources, useRegisteredPages } from "../state/drafts";
 import { resolveNavigationTarget, type NavigationTargetKey, type NewRunBinding } from "../routes";
 import { reasonKindOf } from "../state/disabledReason"; // S12-P4A
 import { reasonText } from "../state/axes"; // S12-A3I
@@ -44,13 +44,15 @@ export const LIBRARY_NOT_PUBLISHED = "portal library · NOT_PUBLISHED · no libr
  * A button that opens one AI Native focus (or an allowlisted Research route) by target key; never a free path.
  * S12-P4A: the click goes through `navigation.resolve` (the server's row for that target gates it); a refusal is said beside it.
  */
-/** S12-A3I (F63): the block a target's own action puts on a route to it, or null when the route stays open. */
-function requiredGate(actions: readonly { action_id: string; enabled: boolean; reason_code: string; reason_detail?: string | null }[], actionId: string): ReturnType<typeof navigationState> | null {
+/**
+ * S12-A3I (F63): the block a target's own action puts on a route to it, or null when the route stays open.
+ * A4-B (QA-04, F63): every disabled row blocks, a precondition too (no draft, no proposal, no plan): the server's row already
+ * reads the affordance, the runtime, the actor's permission and the session's context, so a tool is open exactly when it is.
+ */
+export function requiredGate(actions: readonly { action_id: string; enabled: boolean; reason_code: string; reason_detail?: string | null }[], actionId: string): ReturnType<typeof navigationState> | null {
   const row = actions.find((item) => item.action_id === actionId) ?? null;
   if (row === null) return { enabled: false, reason: `${actionId} is not offered in this session`, reasonCode: null, detail: null };
   if (row.enabled) return null;
-  const kind = reasonKindOf(row.reason_code);
-  if (kind === "PRECONDITION" || kind === "SOURCE_INVALID") return null;
   return { enabled: false, reason: reasonText(row.reason_code), reasonCode: row.reason_code, detail: row.reason_detail ?? null };
 }
 
@@ -72,8 +74,8 @@ export function OpenFocusButton({
   state?: unknown;
   /**
    * S12-A3I (F63, A3 §13.2): the session action the target screen performs for this tool. Without it in the snapshot (switched
-   * off here) or with a row the target cannot help (not permitted, not enabled, upstream) the tool is disabled with that reason;
-   * a precondition the target screen resolves (no draft yet, no proposal yet) leaves the route open.
+   * off here) or with a disabled row the tool is disabled with that row's reason. A4-B (QA-04): a precondition too (no draft yet,
+   * no proposal yet): the tool is never open beside a reason that says there is nothing for it to do.
    */
   requires?: string;
 }) {
@@ -83,15 +85,24 @@ export function OpenFocusButton({
   const [refused, setRefused] = useState<string | null>(null);
   const path = resolveNavigationTarget(target, sessionRef);
   const routeGate = navigationState(snapshot?.available_actions, target);
-  const gate = routeGate.enabled && requires !== undefined && snapshot !== null ? requiredGate(snapshot.available_actions, requires) ?? routeGate : routeGate;
-  const reason = path === null ? "opens from a session" : gate.reason ?? refused;
+  /* A4-B (QA-04): a tool that performs a session action needs the session (its action rows live in its snapshot): with none it
+     opens from a session; with one whose snapshot is not read yet it cannot say its action's state, so it waits. Both are local. */
+  const noSession = requires !== undefined && sessionRef === null;
+  const waiting = routeGate.enabled && requires !== undefined && snapshot === null && sessionRef !== null;
+  const gate = waiting ? { enabled: false, reason: DOCK_SESSION_WAIT, reasonCode: null, detail: null }
+    : !routeGate.enabled || requires === undefined || snapshot === null ? routeGate
+      : requiredGate(snapshot.available_actions, requires) ?? routeGate;
+  const blocked = path === null || noSession;
+  const reason = blocked ? "opens from a session" : gate.reason ?? refused;
+  /* A local precondition; a server row keeps its typed kind; a missing row is NOT_ENABLED. */
+  const kind = blocked || waiting ? "PRECONDITION" : gate.reasonCode ? reasonKindOf(gate.reasonCode) : "NOT_ENABLED";
   return (
     <>
       <button
         type="button"
         className={`an-btn ${variant === "default" ? "" : variant}`.trim()}
         title={does}
-        disabled={path === null || !gate.enabled}
+        disabled={blocked || !gate.enabled}
         aria-describedby={reason ? reasonId : undefined}
         data-open-focus={target}
         onClick={() => {
@@ -104,9 +115,16 @@ export function OpenFocusButton({
         {label}
       </button>
       {reason ? (
-        <span id={reasonId} className="an-reason mono" role={refused && reason === refused ? "alert" : undefined} data-reason data-reason-kind={path === null ? "PRECONDITION" : gate.reasonCode ? reasonKindOf(gate.reasonCode) : "NOT_ENABLED"}>
+        <span id={reasonId} className="an-reason mono" role={refused && reason === refused ? "alert" : undefined} data-reason data-reason-kind={kind} data-reason-for={label}>
           {label} · {reason}
         </span>
+      ) : null}
+      {/* A4-B: the server's own detail of the row, in the disclosure every action uses (`ActionButton`). */}
+      {!blocked && !gate.enabled && gate.detail ? (
+        <details className="an-reason-detail mono" data-reason-detail>
+          <summary>details</summary>
+          {gate.detail}
+        </details>
       ) : null}
     </>
   );

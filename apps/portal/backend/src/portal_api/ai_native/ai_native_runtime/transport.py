@@ -15,6 +15,16 @@ both read the same layout under ``<root>/transport/`` and the same bounds
 * ``cancel/<attempt>.json`` — read before the spawn and every 100 ms while
   the process runs: SIGTERM to its process group, SIGKILL 2 s later.
 
+A4-D (QA-07): every marker carries the worker id and the envelope's
+``claim_epoch`` (absent = 1). When the control-api took a claim over from a
+replica whose heartbeat went stale it offers the attempt again with the next
+epoch, a result path ``result.e<n>.json`` and markers named
+``<attempt>.e<n>.json``; the control-api admits a result only for the epoch
+its claim ledger says this worker holds (a superseded replica's late result is
+refused there, not here). The worker id is ``--worker-id``, else the
+``WORKER_INSTANCE_ID`` environment value, else ``wk-<hostname>-<boot>``, so
+two replicas, and one container before and after a restart, never share one.
+
 The process is ``<python> -I -B sandbox_exec.py --profile <subject's
 profile> --job-dir <attempt dir> -- worker.py|preview.py --job … --out …
 --artifact-dir …`` with an empty environment except PATH / locale / hash
@@ -35,6 +45,7 @@ import json
 import os
 import re
 import signal
+import socket
 import subprocess
 import sys
 import time
@@ -65,6 +76,22 @@ ATTEMPT_FILE = re.compile(r"^(ana_[a-z2-7]{20})\.json$")
 REASON = re.compile(r"^[A-Z][A-Z0-9_]{2,159}$")
 WORKER_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 WORKER_DIR = Path(__file__).resolve().parent.parent
+#: A4-D: claim epochs 1 … 9 (the control-api offers at most 3).
+MAX_CLAIM_EPOCH = 9
+
+
+def default_worker_id() -> str:
+    """``WORKER_INSTANCE_ID`` when it is a valid id, else ``wk-<hostname>-<6 hex of this boot>`` (a restart is a new instance)."""
+    configured = os.environ.get("WORKER_INSTANCE_ID", "")
+    if WORKER_ID.match(configured):
+        return configured
+    host = re.sub(r"[^A-Za-z0-9_.-]", "-", socket.gethostname())[:40].strip("-.") or "host"
+    return f"wk-{host}-{uuid.uuid4().hex[:6]}"
+
+
+def marker_name(attempt_id: str, epoch: int) -> str:
+    """The marker file of an attempt's claim epoch (epoch 1 keeps the S11 name)."""
+    return f"{attempt_id}.json" if epoch == 1 else f"{attempt_id}.e{epoch}.json"
 
 
 def now_ms() -> int:
@@ -79,9 +106,9 @@ class Layout:
     def dir(self) -> Path:
         return self.root / "transport"
 
-    def path(self, name: str, attempt_id: str | None = None) -> Path:
+    def path(self, name: str, attempt_id: str | None = None, epoch: int = 1) -> Path:
         base = self.dir / name
-        return base if attempt_id is None else base / f"{attempt_id}.json"
+        return base if attempt_id is None else base / marker_name(attempt_id, epoch)
 
     def ensure(self) -> None:
         for name in DIRS:
@@ -127,6 +154,7 @@ class Envelope:
     out_file: Path
     artifact_dir: Path
     attempt_dir: Path
+    claim_epoch: int = 1
 
 
 def parse_envelope(layout: Layout, body: dict[str, Any] | None, attempt_id: str, profiles: dict[str, sandbox.Profile]) -> Envelope:
@@ -142,6 +170,9 @@ def parse_envelope(layout: Layout, body: dict[str, Any] | None, attempt_id: str,
     fencing, wall = body.get("fencing_token"), body.get("wall_ms")
     if not isinstance(fencing, int) or fencing < 1 or not isinstance(wall, int) or not 1 <= wall <= 600_000:
         raise ValueError("envelope: fencing token or wall budget")
+    epoch = body.get("claim_epoch", 1)
+    if not isinstance(epoch, int) or isinstance(epoch, bool) or not 1 <= epoch <= MAX_CLAIM_EPOCH:
+        raise ValueError("envelope: claim epoch")
     attempt_dir = layout.inside(f"staging/{analysis_id}/{attempt_id}")
     paths = {key: layout.inside(str(body.get(key, ""))) for key in ("job_file", "out_file", "artifact_dir")}
     for path in paths.values():
@@ -150,7 +181,8 @@ def parse_envelope(layout: Layout, body: dict[str, Any] | None, attempt_id: str,
     if not paths["job_file"].is_file() or paths["job_file"].stat().st_size > LIMITS["maxJobBytes"]:
         raise ValueError("envelope: job file missing or too large")
     return Envelope(subject=str(subject), analysis_id=analysis_id, attempt_id=attempt_id, fencing_token=fencing, wall_ms=wall,
-                    job_file=paths["job_file"], out_file=paths["out_file"], artifact_dir=paths["artifact_dir"], attempt_dir=attempt_dir)
+                    job_file=paths["job_file"], out_file=paths["out_file"], artifact_dir=paths["artifact_dir"], attempt_dir=attempt_dir,
+                    claim_epoch=epoch)
 
 
 @dataclass
@@ -158,7 +190,7 @@ class Options:
     root: Path
     python: str = "python3"
     preview_python: str = ""
-    worker_id: str = field(default_factory=lambda: f"wk-{uuid.uuid4().hex[:12]}")
+    worker_id: str = field(default_factory=default_worker_id)
     poll_s: float = 0.1
     idle_s: float = 0.5
     kill_grace_ms: int | None = None  # tests; None → the profile's
@@ -197,10 +229,11 @@ class TransportWorker:
             return reason if isinstance(reason, str) and REASON.match(reason) else "USER_CANCELLED"
         return None
 
-    def _result(self, attempt_id: str, exit_code: int | None, killed: bool, cancel_reason: str | None, stderr_tail: str) -> None:
-        self.layout.write_json(self.layout.path("results", attempt_id), {
+    def _result(self, attempt_id: str, exit_code: int | None, killed: bool, cancel_reason: str | None, stderr_tail: str, epoch: int = 1) -> None:
+        self.layout.write_json(self.layout.path("results", attempt_id, epoch), {
             "schema_version": RESULT_SCHEMA, "attempt_id": attempt_id, "exit_code": exit_code, "killed": killed,
             "cancel_reason": cancel_reason, "stderr_tail": stderr_tail[-TAIL_BYTES:], "worker_id": self.options.worker_id, "at_utc_ms": self.clock(),
+            "claim_epoch": epoch,
         })
 
     def command(self, envelope: Envelope) -> tuple[list[str], sandbox.Profile]:
@@ -212,14 +245,18 @@ class TransportWorker:
 
     def run_claimed(self, attempt_id: str) -> None:
         """Run one claimed attempt to its result marker (never raises for a bad job: it gets a result marker)."""
+        body = self.layout.read_json(self.layout.path("claims", attempt_id))
+        raw_epoch = body.get("claim_epoch", 1) if body else 1
+        offered = raw_epoch if isinstance(raw_epoch, int) and not isinstance(raw_epoch, bool) and 1 <= raw_epoch <= MAX_CLAIM_EPOCH else 1
         try:
-            envelope = parse_envelope(self.layout, self.layout.read_json(self.layout.path("claims", attempt_id)), attempt_id, self.profiles)
+            envelope = parse_envelope(self.layout, body, attempt_id, self.profiles)
         except ValueError as exc:
-            self._result(attempt_id, None, False, None, f"transport: job refused ({exc})")
+            self._result(attempt_id, None, False, None, f"transport: job refused ({exc})", offered)
             return
+        epoch = envelope.claim_epoch
         reason = self.cancel_reason(attempt_id)
         if reason is not None:
-            self._result(attempt_id, None, False, reason, "transport: cancelled before it started")
+            self._result(attempt_id, None, False, reason, "transport: cancelled before it started", epoch)
             return
         argv, profile = self.command(envelope)
         envelope.artifact_dir.mkdir(parents=True, exist_ok=True)
@@ -230,10 +267,11 @@ class TransportWorker:
                 process = subprocess.Popen(argv, cwd=str(WORKER_DIR), env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=stderr,
                                            start_new_session=True)
             except OSError as exc:
-                self._result(attempt_id, None, False, None, f"transport: spawn failed ({type(exc).__name__})")
+                self._result(attempt_id, None, False, None, f"transport: spawn failed ({type(exc).__name__})", epoch)
                 return
-            self.layout.write_json(self.layout.path("running", attempt_id), {"schema_version": RUNNING_SCHEMA, "attempt_id": attempt_id,
-                                                                              "worker_id": self.options.worker_id, "at_utc_ms": self.clock()})
+            self.layout.write_json(self.layout.path("running", attempt_id, epoch), {"schema_version": RUNNING_SCHEMA, "attempt_id": attempt_id,
+                                                                                     "worker_id": self.options.worker_id, "at_utc_ms": self.clock(),
+                                                                                     "claim_epoch": epoch})
             grace = profile.kill_grace_ms if self.options.kill_grace_ms is None else self.options.kill_grace_ms
             after = profile.sigkill_after_ms if self.options.sigkill_after_ms is None else self.options.sigkill_after_ms
             deadline = time.monotonic() + (envelope.wall_ms + grace) / 1000.0
@@ -253,7 +291,7 @@ class TransportWorker:
                     self._signal(process, signal.SIGKILL)
             code = process.returncode
         tail = stderr_path.read_bytes()[-TAIL_BYTES:].decode("utf-8", "ignore") if stderr_path.is_file() else ""
-        self._result(attempt_id, code if code is not None and code >= 0 else None, killed, cancel, tail)
+        self._result(attempt_id, code if code is not None and code >= 0 else None, killed, cancel, tail, epoch)
 
     @staticmethod
     def _signal(process: subprocess.Popen[bytes], signum: int) -> None:
@@ -307,4 +345,4 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
-__all__ = ["DIRS", "LIMITS", "Envelope", "Layout", "Options", "TransportWorker", "main", "parse_envelope"]
+__all__ = ["DIRS", "LIMITS", "Envelope", "Layout", "Options", "TransportWorker", "default_worker_id", "main", "marker_name", "parse_envelope"]

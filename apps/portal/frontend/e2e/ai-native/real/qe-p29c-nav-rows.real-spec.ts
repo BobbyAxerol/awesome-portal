@@ -10,6 +10,7 @@
 import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
 
 import { ORIGIN, ROOT, csrf, observe, signedIn, workspaceOf, writeReceipt } from "./cell";
+import { actionRows, expectToolsMatchRows } from "./dockTools"; // A4-B (F63)
 
 const API = "/api/v1/quantbt/ai-native";
 const NONCE = `${Date.now().toString(36)}`;
@@ -96,8 +97,15 @@ test("QE-P29C-nav-rows: no server row exists for the tools' targets, the dispatc
     await expect(page.locator(`[data-screen='${screen}']`)).toBeVisible({ timeout: 30_000 });
     assertions.push(`${label} → ${screen} on the session`);
   };
+  /* A4-B (QA-04, F63): a dock tool is enabled exactly when its session action row is; an enabled one still only navigates. */
+  const DOCK_TOOLS = [["Check", "refine", "03 Refine Candidate"], ["Update chart", "write", "02 Write Indicator"], ["Review changes", "write", "02 Write Indicator"], ["Run with QuantBT", "verify", "04 Verify with QuantBT"]] as const;
+  const rows = await actionRows(context, API, sessionId);
   const dock01 = page.getByRole("group", { name: "Dock tools" });
-  for (const [label, path, screen] of [["Check", "refine", "03 Refine Candidate"], ["Update chart", "write", "02 Write Indicator"], ["Review changes", "write", "02 Write Indicator"], ["Run with QuantBT", "verify", "04 Verify with QuantBT"]] as const) {
+  await page.goto(`${ROOT}/s/${sessionId}`);
+  const read01 = await expectToolsMatchRows(page, dock01, rows, "01 dock");
+  assertions.push(...read01.lines);
+  for (const [label, path, screen] of DOCK_TOOLS) {
+    if (!read01.states[label]!.enabled) continue;
     await page.goto(`${ROOT}/s/${sessionId}`);
     await landing(dock01.getByRole("button", { name: label, exact: true }), new RegExp(`/${path}/${sessionId}$`), screen, `01 dock ${label}`);
   }
@@ -107,7 +115,11 @@ test("QE-P29C-nav-rows: no server row exists for the tools' targets, the dispatc
     await expect(page.locator("[data-screen='05 Read Results']")).toBeVisible({ timeout: 60_000 });
     await expect(page.getByRole("button", { name: "Send", exact: true })).toBeEnabled({ timeout: 60_000 });
   };
-  for (const [label, path, screen] of [["Check", "refine", "03 Refine Candidate"], ["Update chart", "write", "02 Write Indicator"], ["Review changes", "write", "02 Write Indicator"], ["Run with QuantBT", "verify", "04 Verify with QuantBT"]] as const) {
+  await open05();
+  const read05 = await expectToolsMatchRows(page, toolbar, rows, "05 toolbar");
+  assertions.push(...read05.lines);
+  for (const [label, path, screen] of DOCK_TOOLS) {
+    if (!read05.states[label]!.enabled) continue;
     await open05();
     await landing(toolbar.getByRole("button", { name: label, exact: true }), new RegExp(`/${path}/${sessionId}$`), screen, `05 toolbar ${label}`);
   }

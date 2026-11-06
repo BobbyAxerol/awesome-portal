@@ -23,6 +23,7 @@ import * as ContextZ from "../../../../control-api/src/ai-native/context/context
 import * as DraftsZ from "../../../../control-api/src/ai-native/drafts/drafts.contract";
 import * as ExperimentsZ from "../../../../control-api/src/ai-native/experiments/experiments.contract";
 import * as MemoryZ from "../../../../control-api/src/ai-native/memory/memory.contract";
+import * as PreferencesZ from "../../../../control-api/src/ai-native/preferences/preferences.contract"; // A4 QA-02 (DX-482)
 import * as ProviderZ from "../../../../control-api/src/ai-native/provider/provider.contract";
 import * as SessionZ from "../../../../control-api/src/ai-native/session.contract";
 import * as UsageZ from "../../../../control-api/src/ai-native/usage/usage-v2.contract";
@@ -33,7 +34,7 @@ interface SafeParser {
   safeParse(value: unknown): { success: boolean; error?: { issues: Array<{ path: Array<string | number>; message: string }> } };
 }
 
-const MODULES: Array<Record<string, unknown>> = [SessionZ, DraftsZ, AuthoringZ, ExperimentsZ, MemoryZ, CapsulesZ, ContextZ, ProviderZ, UsageZ, AnalysisZ, BranchesZ, BriefsZ, BaselineZ]; // S11-A1: + BranchesZ · S11-F1: + BriefsZ, BaselineZ
+const MODULES: Array<Record<string, unknown>> = [SessionZ, DraftsZ, AuthoringZ, ExperimentsZ, MemoryZ, CapsulesZ, ContextZ, ProviderZ, UsageZ, AnalysisZ, BranchesZ, BriefsZ, BaselineZ, PreferencesZ]; // S11-A1: + BranchesZ · S11-F1: + BriefsZ, BaselineZ
 
 export function schema(name: string): SafeParser | null {
   for (const module of MODULES) {

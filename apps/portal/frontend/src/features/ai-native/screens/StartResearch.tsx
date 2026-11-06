@@ -54,7 +54,7 @@ import { aiNativeApi, NOT_MODIFIED, type Revalidated } from "../api/aiNativeClie
 import { aiNativeRefusalState, toAiNativeRefusal } from "../api/aiNativeRefusal";
 import { aiNativeKeys } from "../api/queryKeys";
 import type { AiNativeDraftOriginRequest, ContextRef, UsageSummary, UsageSummaryLine } from "../api/types"; // S12-P24: AiNativeDraftOriginRequest
-import { AiNativeShell, useExpandClose } from "../shell/AiNativeShell";
+import { AiNativeShell, PanelReturn, useExpandClose } from "../shell/AiNativeShell";
 import { AbsentAction, ActionButton, ActionRow, actionState, blocked, reasonWords, type RowControl } from "../shell/ActionButton";
 import { reasonKindOf, type DisabledKind } from "../state/disabledReason"; // S12-P4A
 import { navigationState, useResolveNavigation } from "../state/navigation"; // S12-P4A
@@ -194,10 +194,13 @@ export const START_DOCK_OPENS = {
   run: "opens 04 Verify on this session · Run with QuantBT approves a plan there",
 } as const;
 
-/** S12-A3I (F63): what the 01 dock holds, read from the snapshot: the session's draft, or where one is made. */
+/**
+ * S12-A3I (F63): what the 01 dock holds, read from the snapshot: the session's draft, or where one is made.
+ * A4-B (QA-04): with no draft the tools are disabled with the server's reason, so the line says so instead of offering them.
+ */
 export function startDockStatus(sessionId: string | null, draft: { draft_id: string; head_seq: number } | null): string {
   if (sessionId === null) return "no session yet · the tools open from a session";
-  if (draft === null) return "no draft on this session yet · Check and Update chart open where one is picked or created";
+  if (draft === null) return "no draft on this session yet · nothing to check · start a draft below or pick a source";
   return `draft ${draft.draft_id} · rev ${draft.head_seq} · each tool opens the screen where it works`;
 }
 
@@ -831,7 +834,8 @@ export function StartResearch() {
       <>
       {/* S12-P4A (QF-01-14): the dock toolbar opens the focus where each control works (no draft lives on 01). */}
       <div className="an-dock-tools" role="group" aria-label="Dock tools" data-start-dock-tools style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
-        {/* S12-A3I (F63): each tool also reads the action its target performs; switched off or not permitted, it says so. */}
+        <PanelReturn label="Dock" />
+        {/* S12-A3I (F63): each tool also reads the action its target performs. A4-B (QA-04): enabled exactly when that row is; else its reason. */}
         <OpenFocusButton label="Check" target="ai_native_refine" sessionRef={sessionId} does={START_DOCK_OPENS.check} requires="authoring.validate" />
         <OpenFocusButton label="Update chart" target="ai_native_write" sessionRef={sessionId} does={START_DOCK_OPENS.update} requires="preview.request" />
         <OpenFocusButton label="Review changes" target="ai_native_write" sessionRef={sessionId} does={START_DOCK_OPENS.review} requires="proposal.apply" />

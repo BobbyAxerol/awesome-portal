@@ -14,6 +14,8 @@
 #   cell.sh flag <FEATURE_AI_NATIVE_*> true|false  one flag in the cell env (then `up`)
 #   cell.sh ai-native off|on     the no-restart off switch of AI Native (control-api keeps running)
 #   cell.sh worker local|separate  analysis / preview in control-api, or in the isolated ai-native-worker (then `up`)
+#   cell.sh worker replicas 1|2 | takeover on|off   A4-D two-replica fencing slot (then `up`)
+#   cell.sh worker ps | fault pause|unpause|kill|start <worker_id>   the replicas and a labelled fault on one of them
 #   cell.sh ttl <ms>             the question card TTL in the cell env (default 86400000 = 24 h; then `up`)
 #   cell.sh identity             re-record the cell identity (after an env change such as a flag toggle)
 #   cell.sh status | down | teardown | compose <args>
@@ -206,7 +208,11 @@ PY
 
 cmd_up() {
   local commit; commit="$(cat "$ROOT/.cell-commit")"
-  PORTAL_BUILD_COMMIT="$commit" compose up -d --no-build
+  # A4-D: with the separate worker on, `AI_NATIVE_WORKER_REPLICAS` (1 by default, `cell.sh worker replicas`) sets its replica count.
+  local replicas scale=()
+  replicas="$(sed -n 's/^AI_NATIVE_WORKER_REPLICAS=//p' "$ENV_FILE")"
+  if grep -q '^COMPOSE_PROFILES=.*separate-worker' "$ENV_FILE"; then scale=(--scale "ai-native-worker=${replicas:-1}"); fi
+  PORTAL_BUILD_COMMIT="$commit" compose up -d --no-build ${scale[@]+"${scale[@]}"}
   local port; port="$(port_of)"
   curl --fail --silent --show-error --retry 30 --retry-delay 2 --retry-all-errors --max-time 5 -o /dev/null \
     "http://127.0.0.1:$port/api/control/readyz"
@@ -283,8 +289,9 @@ cmd_worker() {
   # Where analysis / preview jobs run (S12-P11, A7): `local` = the subprocess runner inside control-api (DX-95), `separate` = the
   # file staging transport (S11-B3) with the `ai-native-worker` service of the overlay (no network, read-only root, own limits).
   # Apply with `cell.sh up` (control-api is recreated: drain runs first, F12).
-  local mode="${1:?usage: cell.sh worker local|separate}" runner profiles
+  local mode="${1:?usage: cell.sh worker local|separate|replicas|takeover|ps|fault}" runner profiles
   case "$mode" in
+    replicas|takeover|ps|fault) shift; worker_slot "$mode" "$@"; return ;;
     local) runner=true; profiles="" ;;
     separate) runner=false; profiles=separate-worker ;;
     *) die "worker mode must be local or separate" ;;
@@ -296,6 +303,52 @@ cmd_worker() {
   chmod 600 "$tmp" && mv "$tmp" "$ENV_FILE"
   if [[ "$mode" == local ]]; then compose --profile separate-worker rm -sf ai-native-worker >/dev/null 2>&1 || true; fi
   echo "cell: analysis worker $mode; run cell.sh up to apply"
+}
+
+# A4-D (QA-07, QE-J10) · the two-replica fencing slot: the replica count and the claim fence flag in the cell env (then `up`), the
+# replicas with their hostnames (a worker id is `wk-<hostname>-<boot>`), and a labelled dev-cell fault on the one replica that
+# carries a worker id (pause = a stale writer that wakes up later; kill = a crash). Only containers of this project's
+# `ai-native-worker` service are ever touched.
+worker_slot() {
+  local action="$1"; shift
+  local tmp="$ENV_FILE.new"
+  [[ "$action" == ps || "$action" == fault || -f "$ENV_FILE" ]] || die "run cell.sh init first"
+  case "$action" in
+    replicas)
+      local n="${1:?usage: cell.sh worker replicas 1|2}"
+      [[ "$n" == 1 || "$n" == 2 ]] || die "replicas must be 1 or 2"
+      grep -v -E '^AI_NATIVE_WORKER_REPLICAS=' "$ENV_FILE" > "$tmp" || true
+      printf 'AI_NATIVE_WORKER_REPLICAS=%s\n' "$n" >> "$tmp"
+      chmod 600 "$tmp" && mv "$tmp" "$ENV_FILE"
+      echo "cell: ai-native-worker replicas $n; run cell.sh up to apply" ;;
+    takeover)
+      local value
+      case "${1:?usage: cell.sh worker takeover on|off}" in on) value=true ;; off) value=false ;; *) die "takeover must be on or off" ;; esac
+      grep -v -E '^AI_NATIVE_WORKER_TAKEOVER=' "$ENV_FILE" > "$tmp" || true
+      printf 'AI_NATIVE_WORKER_TAKEOVER=%s\n' "$value" >> "$tmp"
+      chmod 600 "$tmp" && mv "$tmp" "$ENV_FILE"
+      echo "cell: claim fence AI_NATIVE_WORKER_TAKEOVER=$value; run cell.sh up to apply (control-api is recreated: drain runs first, F12)" ;;
+    ps)
+      local name
+      for name in $(worker_containers); do
+        docker inspect -f "$name {{.Config.Hostname}} {{.State.Status}}" "$name"
+      done ;;
+    fault)
+      local verb="${1:?usage: cell.sh worker fault pause|unpause|kill|start <worker_id>}" id="${2:?usage: cell.sh worker fault <verb> <worker_id>}" name host found=""
+      [[ "$verb" =~ ^(pause|unpause|kill|start)$ ]] || die "fault must be pause, unpause, kill or start"
+      [[ "$id" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$ ]] || die "not a worker id"
+      for name in $(worker_containers); do
+        host="$(docker inspect -f '{{.Config.Hostname}}' "$name")"
+        if [[ "$id" == "wk-$host-"* ]]; then found="$name"; break; fi
+      done
+      [[ -n "$found" ]] || die "no ai-native-worker replica carries $id"
+      docker "$verb" "$found" >/dev/null
+      echo "cell: labelled dev-cell fault: $verb $found (worker $id)" ;;
+  esac
+}
+
+worker_containers() {
+  docker ps -a --filter "label=com.docker.compose.project=$PROJECT" --filter "label=com.docker.compose.service=ai-native-worker" --format '{{.Names}}' | sort
 }
 
 cmd_ttl() {

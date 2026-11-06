@@ -192,19 +192,31 @@ test("QE-J05: agent events reach the real business actions; every approval, Appl
   await expect(form).toBeVisible({ timeout: 60_000 });
   const pinsTyped: string[] = [];
   const PIN_VALUES: Record<string, string> = { fast: "10", slow: "40", gate: "0.006" };
-  for (let round = 0; round < 3; round += 1) {
+  /* The pin fields come from two reads — the plan's `missing` and the draft revision's contract (S11-C4) — so a field can appear a moment after
+     the fieldset. Check plan stays disabled (`pins.<name> · IMPORTED_PARAMETER_PIN_REQUIRED`) while a drawn pin is empty. Each round types the
+     fields drawn so far, then waits for the button to be enabled or for another field to be drawn, and clicks only an enabled button
+     (closing 6, A4 DX-485: `fast` was drawn after the first fill pass and the click waited 20 s on the disabled button). */
+  const checkPlan = form.getByRole("button", { name: "Check plan", exact: true });
+  const untypedDrawn = async () => {
+    for (const name of Object.keys(PIN_VALUES)) if (!pinsTyped.includes(name) && (await form.locator(`[data-plan-pin='${name}']`).count()) > 0) return true;
+    return false;
+  };
+  for (let round = 0; round < 4; round += 1) {
     for (const name of Object.keys(PIN_VALUES)) {
       const field = form.locator(`[data-plan-pin='${name}']`);
       if ((await field.count()) === 0 || pinsTyped.includes(name)) continue;
       await field.fill(PIN_VALUES[name]!);
       pinsTyped.push(name);
     }
+    const next = await expect.poll(async () => ((await checkPlan.isEnabled()) ? "enabled" : (await untypedDrawn()) ? "pins" : "waiting"), { timeout: 30_000 }).not.toBe("waiting").then(() => true, () => false);
+    if (!next) break;
+    if (!(await checkPlan.isEnabled())) continue; // another pin field was drawn: type it first
     const planned = page.waitForResponse((r) => r.request().method() === "POST" && /\/ai-native\/experiments\/[^/]+\/plans$/.test(new URL(r.url()).pathname));
-    await form.getByRole("button", { name: "Check plan", exact: true }).click();
+    await checkPlan.click();
     expect((await planned).status()).toBeLessThan(300);
     const settled = await expect.poll(async () => {
       if ((await page.locator("main").textContent())?.includes("READY_TO_APPROVE")) return "ready";
-      for (const name of Object.keys(PIN_VALUES)) if (!pinsTyped.includes(name) && (await form.locator(`[data-plan-pin='${name}']`).count()) > 0) return "pins";
+      if (await untypedDrawn()) return "pins";
       return "waiting";
     }, { timeout: 30_000 }).not.toBe("waiting").then(() => true, () => false);
     if (!settled || (await page.locator("main").textContent())?.includes("READY_TO_APPROVE")) break;

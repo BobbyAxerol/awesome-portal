@@ -43,7 +43,7 @@ import type { ChartLegendAction, ChartPresentationPatch, ChartSelection } from "
 import { applyPresentation, buildScene, inspectAt, withCursor, withSelection, type PreviewLayerInput } from "../chart/scene";
 import { selectedRangeChip, SelectedRangeLine, shownRange } from "../chart/selectedRange"; // W3A (QF-SH-26)
 import { ALPHA_IMPORT_PATH, type RefineEntryState } from "../routes";
-import { AiNativeShell } from "../shell/AiNativeShell";
+import { AiNativeShell, PanelReturn } from "../shell/AiNativeShell";
 import { AbsentAction, ActionButton, ActionRow, actionState, blocked, type ActionState, type RowControl } from "../shell/ActionButton";
 import { OpenFocusButton } from "../shell/LibraryDialog"; // S12-P4A: navigations through navigation.resolve
 import { reasonKindOf } from "../state/disabledReason"; // S12-P4A
@@ -1090,6 +1090,7 @@ export function RefineCandidate() {
           : cta.reason ?? cta.title;
   const dockTools = (
     <div className="an-dock-tools mono" role="group" aria-label="Editor toolbar">
+        <PanelReturn label="Dock" />
       {cta.action === "CHECK" && cta.enabled ? (
         <button type="button" className="an-btn" title={cta.title} data-action-id="authoring.validate" onClick={() => void check()}>
           Check
@@ -1629,7 +1630,7 @@ export function RefineCandidate() {
           </Card>
         </div>
       ) : null}
-      {confounded ? <MatchedPlanCard confounded={confounded} onRecheck={view === "recover" && draft && checkBlocked === null ? alignAndCheck : null} recheckBusy={aligning || checking} /> : null /* A3-I (QF-03-16) */}
+      {confounded ? <MatchedPlanCard confounded={confounded} contract={contract} onRecheck={view === "recover" && draft && checkBlocked === null ? alignAndCheck : null} recheckBusy={aligning || checking} /> : null /* A3-I (QF-03-16) */}
       {view === "expired" ? (
         <div className="mono an-reason" role="status" data-expired-note>
           {EXPIRED_NOTE}

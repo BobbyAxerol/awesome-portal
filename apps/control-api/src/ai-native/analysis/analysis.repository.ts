@@ -40,6 +40,7 @@ import {
   type MarketBindingRow,
   type ReservationRow,
 } from "./analysis.store";
+import type { WorkerFenceRow } from "./worker-fence"; // A4-D
 // S11-E1 (C3 leftover): the db_write_rate counter.
 import { countWriteStatements, recordCommittedWrites } from "../metrics/db-writes";
 
@@ -67,12 +68,21 @@ const T = {
   context: "ai_native.session_context",
   audit: "ai_native.audit_log",
   cancelRequests: "ai_native.analysis_cancel_requests", // S11-B3 (F14-04)
+  fences: "ai_native.analysis_worker_fences", // A4-D (migration 205)
 } as const;
 
 const TERMINAL_SQL = "('SUCCEEDED', 'PARTIAL', 'FAILED', 'TIMED_OUT', 'CANCELLED')";
 
 function pgCode(error: unknown): string {
   return typeof error === "object" && error !== null && "code" in error ? String((error as { code?: unknown }).code) : "";
+}
+
+/** A4-D: one `analysis_worker_fences` row (migration 205). */
+function fenceFromDb(row: Record<string, unknown>): WorkerFenceRow {
+  return {
+    attempt_id: String(row.attempt_id), claim_epoch: num(row.claim_epoch), event: String(row.event) as WorkerFenceRow["event"],
+    worker_id: String(row.worker_id), reason_code: strOrNull(row.reason_code), at_utc_ms: num(row.at_utc_ms),
+  };
 }
 
 function json<T>(value: unknown): T {
@@ -485,6 +495,25 @@ export class AiNativeAnalysisRepository implements AiNativeAnalysisStore {
             actor_user_id: String(row.actor_user_id), reason_code: String(row.reason_code), requested_at_utc_ms: num(row.requested_at_utc_ms),
           }));
       },
+      // A4-D (migration 205): the claim fence ledger; the compare-and-set is the guard trigger, so a refused row is a savepoint rollback, not a failed unit.
+      workerFences: async (attemptId) => (await many(
+        `SELECT * FROM ${T.fences} WHERE attempt_id = $1 ORDER BY at_utc_ms, claim_epoch, event, worker_id`, [attemptId])).map(fenceFromDb),
+      insertWorkerFence: async (row) => {
+        await client.query("SAVEPOINT ai_native_worker_fence");
+        try {
+          await client.query(
+            `INSERT INTO ${T.fences} (attempt_id, claim_epoch, event, worker_id, reason_code, at_utc_ms) VALUES ($1, $2, $3, $4, $5, $6)`,
+            [row.attempt_id, row.claim_epoch, row.event, row.worker_id, row.reason_code, row.at_utc_ms]);
+          await client.query("RELEASE SAVEPOINT ai_native_worker_fence");
+          return true;
+        } catch (error) {
+          await client.query("ROLLBACK TO SAVEPOINT ai_native_worker_fence");
+          if (pgCode(error) === "23505" || pgCode(error) === "23514") return false;
+          throw error;
+        }
+      },
+      recentWorkerFences: async (limit) => (await many(
+        `SELECT * FROM ${T.fences} ORDER BY at_utc_ms DESC, attempt_id, claim_epoch DESC, event LIMIT $1`, [limit])).map(fenceFromDb),
       // S12-P2A (QF-00-07): own analysis jobs whose latest attempt's latest state is QUEUED / RUNNING, split by backing a preview.
       loopJobCounts: async (workspaceId, actorUserId) => {
         const row = (await many(
