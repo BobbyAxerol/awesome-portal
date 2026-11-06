@@ -1,17 +1,19 @@
 # ANPI-P5 native review recovery — concrete owner decision
 
-Status: `IN_PROGRESS / NATIVE_REVIEW_PENDING / NORMAL_HOOK_ENFORCED_AT_LANDING`.
+Status: `SOURCE_COMMITTED / NATIVE_REVIEW_PASS / FINAL_CLOSEOUT_ENFORCED_AT_LANDING`.
 Worktree: `portal-ai-native-integration`, branch
 `chore/ai-native-integration-20261104`, parent
 `fb11cee18d04b999d63416b7f1e80430b455b500`.
 
 
-> Current update (2026-11-06 Asia/Saigon): Bobby approved14 requests/USD14.15
-> total; twelve slots are consumed and13–14 remain unused. The later entries
-> below are historical snapshots, not current dispatch authority. See the
-> [actual SSE/output-budget recovery packet](ANPI_P5_OUTPUT_BUDGET_AND_SSE_RECOVERY_2026-11-06.md)
-> for slot12's proven thinking/output truncation, the failed full source hook,
-> the integration correction and the unapproved17/USD17.15 proposal. P5 stays open.
+> Current result (2026-11-06 Asia/Saigon): source `b53704565…` passed the
+> full normal hook. Bobby approved 17 requests/USD17.15 total; native review
+> passed on slots 13–15, so15 are consumed and16–17 remain unused. Reservation
+> USD15.12288; actual bill UNKNOWN. The dated entries below remain historical,
+> not dispatch authority. See the [final closeout packet](ANPI_P5_NATIVE_REVIEW_AND_PHASE_CLOSEOUT_2026-11-06.md)
+> for 13 native checks, 41 receipts/facts, 7 functional browser checks and the
+> final docs-hook/C4 acceptance predicate. Mobile debt ANPI-P7-UI-01 remains
+> open for P7; P6 is unassigned. No more native or compute calls are needed.
 
 
 ## Observed result, not an inferred transport failure
@@ -110,7 +112,7 @@ commit, because it did not include this approved correction. It is not a
 passed gate. A full normal hook must run on the combined reviewed candidate;
 its authoritative result is `recovery-v1/checks/normal-commit.result.json`.
 
-## Pending replacement allowance, not a dispatch authorization
+## Historical nine-request proposal (superseded by later approvals)
 
 One remaining slot cannot complete canonical read → reviews.submit → native
 continuation after a committed receipt. A concrete new request is pending:
@@ -126,3 +128,24 @@ future attempt must retain the failed ordinal-2 snapshot and exact evidence,
 keep all existing checks and leave findings AGENT/PROPOSED with UNVERIFIED
 prose. No new compute, force-tool, finding acceptance, source-branch write or
 P6 is included.
+
+
+## Final native qualification and closeout — 2026-11-06
+
+The replacement 17-request/USD17.15 approval was recorded before dispatch.
+Source `b53704565f305db73e4d40a74ba671332a31cf0c` passed 1,942 contract and 14,490
+backend tests under the full normal hook; earlier cancelled/failed hooks remain
+historical evidence. Slots 13–15 read actual canonical evidence, submit a
+source-checked proposed observation and reach END_TURN after committed receipt.
+Review `rvw_gsjgqlu7h7mnflsg5qsi` is READY; 13 native checks PASS,41 usage
+receipts/facts persisted. No new compute or finding acceptance occurred.
+
+The actual native snapshot passed 7 browser functional checks. This does not
+accept the 390px layout: unchanged pane widths crop review/composer, recorded
+as ANPI-P7-UI-01 for P7 frontend qualification. All native/browser owned cells
+were removed; operational C4 PASS at43.41% root free. Stop at 15/17 native calls,
+USD15.12288 reserved, bill UNKNOWN. Slots16–17 remain unused.
+
+The [final packet](ANPI_P5_NATIVE_REVIEW_AND_PHASE_CLOSEOUT_2026-11-06.md) records exact run/revision, source tree,
+normal docs-hook/final C4 receipts, mobile debt and next-phase boundary. A
+started docs hook is not phase closure; only the final PASS receipt closes P5.

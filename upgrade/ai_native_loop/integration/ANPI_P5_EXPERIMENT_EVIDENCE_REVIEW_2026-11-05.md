@@ -1,17 +1,19 @@
 # ANPI-P5 — provider experiment, real evidence and review
 
-Status: `IN_PROGRESS / NATIVE_REVIEW_PENDING / NORMAL_HOOK_ENFORCED_AT_LANDING`.
+Status: `SOURCE_COMMITTED / NATIVE_REVIEW_PASS / FINAL_CLOSEOUT_ENFORCED_AT_LANDING`.
 Owner: Bobby. Branch: `chore/ai-native-integration-20261104`.
 Parent: `fb11cee18d04b999d63416b7f1e80430b455b500` (P4).
 Authority: Unified §15.5 ANPI-P5 and §15.17; A4 provider integration guide.
 
 
-> Current update (2026-11-06 Asia/Saigon): Bobby approved14 requests/USD14.15
-> total; twelve slots are consumed and13–14 remain unused. The later entries
-> below are historical snapshots, not current dispatch authority. See the
-> [actual SSE/output-budget recovery packet](ANPI_P5_OUTPUT_BUDGET_AND_SSE_RECOVERY_2026-11-06.md)
-> for slot12's proven thinking/output truncation, the failed full source hook,
-> the integration correction and the unapproved17/USD17.15 proposal. P5 stays open.
+> Current result (2026-11-06 Asia/Saigon): source `b53704565…` passed the
+> full normal hook. Bobby approved 17 requests/USD17.15 total; native review
+> passed on slots 13–15, so15 are consumed and16–17 remain unused. Reservation
+> USD15.12288; actual bill UNKNOWN. The dated entries below remain historical,
+> not dispatch authority. See the [final closeout packet](ANPI_P5_NATIVE_REVIEW_AND_PHASE_CLOSEOUT_2026-11-06.md)
+> for 13 native checks, 41 receipts/facts, 7 functional browser checks and the
+> final docs-hook/C4 acceptance predicate. Mobile debt ANPI-P7-UI-01 remains
+> open for P7; P6 is unassigned. No more native or compute calls are needed.
 
 
 ## Scope delivered
@@ -106,7 +108,7 @@ The Hub supplies the decimal strings; no sampled chart recomputation is used.
 Artifacts and post-compute DB are private, checksum-bound and reusable for read
 qualification without rerunning either job.
 
-## Owner-approved correction and actual native recovery
+## Historical owner-approved correction and first native recovery
 
 Bobby approved the exact current-USER `reviewTurnText` correction and replaced
 the P5 ceiling with **seven total requests / USD 7.10**. His subsequent owner
@@ -153,8 +155,29 @@ read-only and digest checked; HMD is read-only; artifacts/PG belong to disposabl
 private cells, PGDATA is bounded tmpfs, and no public ports are published.
 No shared service, image/cache prune, source-branch write, push or deploy.
 
-P5.1–P5.4 and the owner-approved intent correction are validated within the
-declared scope. P5.5 native review and P5.6 source/C4 closeout remain open. The phase closes only after actual
-native submission/receipt/continuation, required negative/browser checks,
-normal-hook exact-tree landing and final C4 all pass. P6 requires Bobby's
-separate phase assignment.
+P5.1–P5.5 now have actual source/native/compute evidence; earlier failed
+attempts remain in the history above. P5.6 closes only after the final docs
+normal-hook landing and exact-tree phase-wide C4 both PASS; the final packet
+names those receipts and their acceptance predicate. P6 requires Bobby's
+separate assignment. P7 retains the open mobile responsive gate.
+
+
+## Final native qualification and closeout — 2026-11-06
+
+The replacement 17-request/USD17.15 approval was recorded before dispatch.
+Source `b53704565f305db73e4d40a74ba671332a31cf0c` passed 1,942 contract and 14,490
+backend tests under the full normal hook; earlier cancelled/failed hooks remain
+historical evidence. Slots 13–15 read actual canonical evidence, submit a
+source-checked proposed observation and reach END_TURN after committed receipt.
+Review `rvw_gsjgqlu7h7mnflsg5qsi` is READY; 13 native checks PASS,41 usage
+receipts/facts persisted. No new compute or finding acceptance occurred.
+
+The actual native snapshot passed 7 browser functional checks. This does not
+accept the 390px layout: unchanged pane widths crop review/composer, recorded
+as ANPI-P7-UI-01 for P7 frontend qualification. All native/browser owned cells
+were removed; operational C4 PASS at43.41% root free. Stop at 15/17 native calls,
+USD15.12288 reserved, bill UNKNOWN. Slots16–17 remain unused.
+
+The [final packet](ANPI_P5_NATIVE_REVIEW_AND_PHASE_CLOSEOUT_2026-11-06.md) records exact run/revision, source tree,
+normal docs-hook/final C4 receipts, mobile debt and next-phase boundary. A
+started docs hook is not phase closure; only the final PASS receipt closes P5.
