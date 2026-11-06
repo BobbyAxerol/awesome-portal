@@ -18,7 +18,7 @@
  */
 
 import { LibraryButton, ResolveLink } from "./LibraryDialog"; // S12-P4A (QF-SH-23, navigation.resolve)
-import { createContext, useCallback, useContext, useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom"; // S11-A1: useLocation (return context)
 
 import type { ChipTone } from "../state/axes";
@@ -300,6 +300,19 @@ export function AiNativeShell(props: AiNativeShellProps) {
     opener.current = element;
   }, []);
 
+  /* A4-B follow-up (QA-03, UXB-T015; F86): a bypass block for the keyboard. The inline picker on 03 lists every workspace draft
+     and registered version (two buttons a row) before the agent column, so Tab alone can take hundreds of stops to reach the
+     composer on a busy workspace. This link is the first stop inside the shell, drawn only while focused (the Portal shell's own
+     `.portal-skip-link`), and moves focus to the composer, which every focus 01–06 keeps under the agent column whatever tab is
+     open; a screen without one leaves the anchor to the Agent panel. */
+  const skipToConversation = useCallback((event: MouseEvent<HTMLAnchorElement>) => {
+    const composer = document.querySelector<HTMLTextAreaElement>('[data-composer] textarea[aria-label="Message"]');
+    if (composer) {
+      event.preventDefault();
+      composer.focus();
+    }
+  }, []);
+
   useEffect(() => {
     if (wasOpen.current && !view.focusChat) {
       const target = opener.current && opener.current.isConnected ? opener.current : expandOpener.current;
@@ -333,6 +346,9 @@ export function AiNativeShell(props: AiNativeShellProps) {
     <ProviderAnnounce announce={props.announce} /* S8-A-F1 */>
     <ExpandOpenerContext.Provider value={rememberOpener}>
     <div className="an-root an-shell" data-screen={props.screenId ?? "01 Start Research"}>
+      <a href="#an-agent-panel" className="portal-skip-link" data-skip-to-conversation onClick={skipToConversation}>
+        Skip to conversation
+      </a>
       <header className="an-header">
         <div className="an-header-row1">
           <div style={{ flex: "none", display: "flex", alignItems: "center", gap: 8 }}>

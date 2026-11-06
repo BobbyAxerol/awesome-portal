@@ -7,7 +7,7 @@
  * level skipped. Nothing here is a real-lane receipt; `qe-a4b-a11y-headings` reads the same outline on the cell.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -109,4 +109,32 @@ describe("A4-B · F77 heading outline", () => {
       expect(skips()).toEqual([]);
     });
   }
+});
+
+/* A4-B follow-up (UXB-T015; F86): the bypass link is the first stop inside the shell and lands on the composer. */
+describe("A4-B · Skip to conversation", () => {
+  it("01: the link is the shell's first focusable, points at the Agent panel and focuses the composer; no tab index anywhere", async () => {
+    serve();
+    renderAt(`${ROOT}/s/${SID}`);
+    await waitFor(() => expect(document.querySelector('[data-screen="01 Start Research"]')).not.toBeNull());
+    const root = document.querySelector('[data-screen="01 Start Research"]') as HTMLElement;
+    const link = screen.getByRole("link", { name: "Skip to conversation" });
+    expect(link.getAttribute("href")).toBe("#an-agent-panel");
+    expect(link.className).toContain("portal-skip-link");
+    expect(root.querySelector("a, button, input, select, textarea")).toBe(link);
+    expect(document.getElementById("an-agent-panel")).not.toBeNull();
+    const composer = await screen.findByRole("textbox", { name: "Message" });
+    fireEvent.click(link);
+    await waitFor(() => expect(document.activeElement).toBe(composer));
+  });
+
+  it("01: with the Activity tab open the composer stays under the agent column and the link still focuses it", async () => {
+    serve();
+    renderAt(`${ROOT}/s/${SID}`);
+    const composer = await screen.findByRole("textbox", { name: "Message" });
+    fireEvent.click(screen.getByRole("tab", { name: "Activity" }));
+    await waitFor(() => expect(screen.getByRole("tab", { name: "Activity" }).getAttribute("aria-selected")).toBe("true"));
+    fireEvent.click(screen.getByRole("link", { name: "Skip to conversation" }));
+    await waitFor(() => expect(document.activeElement).toBe(composer));
+  });
 });

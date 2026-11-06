@@ -4,9 +4,11 @@
  *   QE-A4B-a11y-headings   on each screen 00–06: exactly one h1 in the document (the module's), one visible h2 inside main (the focus
  *                          name), no level skipped (read from the DOM, so it holds without axe); the shell's panes are landmarks named
  *                          by their h3s; axe-core on main with the configuration the repo's unit a11y tests use (color-contrast and
- *                          region off), its heading rules must pass and every other finding is listed; Tab from the skip link reaches
- *                          the composer and Send on 01–06, and the header CTA where it is enabled; on 05 the Details drawer opened from
- *                          the keyboard takes focus, Escape closes it and focus returns to its opener.
+ *                          region off), its heading rules must pass and every other finding is listed; on 01–06 the shell's first
+ *                          stop is `Skip to conversation` and it lands on the composer (UXB-T015), Send follows within eight stops,
+ *                          and the header CTA is reached by Tab alone where it is enabled; the count Tab alone needs for the composer
+ *                          is recorded, not failed (F86: the inline picker on 03 holds two stops per draft and registered version);
+ *                          on 05 the Details drawer opened from the keyboard takes focus, Escape closes it and focus returns to its opener.
  *
  * axe-core is not installed on every cell host (`@axe-core/playwright` absent): the import is guarded, the axe half is then recorded as
  * not run with that reason, and the receipt says so; the outline and keyboard halves run either way. Nothing is stubbed.
@@ -157,18 +159,41 @@ test("QE-A4B-a11y-headings: one h1, one h2 per screen 00–06, no skipped level,
       assertions.push(`${screen}: axe ${result.testEngine.version}, ${result.passes.length} rules pass, ${violations.length} violated (${violations.map((v) => v.id).join(", ") || "none"})`);
     }
 
-    /* Keyboard on 01–06: composer, Send and an enabled header CTA are reached by Tab alone. */
+    /* Keyboard on 01–06 (UXB-T015): the bypass link is the first stop inside the shell and lands on the composer; Send follows the
+       composer within eight stops; an enabled header CTA is reached by Tab alone (the header precedes the picker). The count Tab
+       alone needs for the composer is recorded (F86: the inline picker on 03 can hold hundreds of stops), not failed. */
     if (screen !== "00") {
       await page.goto(path);
       const composer = page.getByRole("textbox", { name: "Message" });
       await expect(composer).toBeVisible({ timeout: 60_000 });
-      const targets = [await idOf(composer), await idOf(page.getByRole("button", { name: "Send", exact: true }))];
+      const send = page.getByRole("button", { name: "Send", exact: true });
+      const composerId = await idOf(composer);
+      const sendId = await idOf(send);
+      await page.keyboard.press("Tab");
+      if ((await focusedId(page)).includes("Skip to main content")) await page.keyboard.press("Enter");
+      await page.keyboard.press("Tab");
+      const first = await focusedId(page);
+      if (first !== "A||Skip to conversation") failures.push(`${screen}: the first stop inside the shell is ${first}, not the Skip to conversation link`);
+      await page.keyboard.press("Enter");
+      const landed = (await focusedId(page)) === composerId;
+      if (!landed) failures.push(`${screen}: Skip to conversation does not land on the composer (focus on ${await focusedId(page)})`);
+      let sendAt = -1;
+      for (let i = 1; i <= 8 && sendAt < 0; i += 1) {
+        await page.keyboard.press("Tab");
+        if ((await focusedId(page)) === sendId) sendAt = i;
+      }
+      if (sendAt < 0) failures.push(`${screen}: Send is not within eight stops after the composer`);
       const cta = page.locator("[data-header-cta] button").first();
       const ctaEnabled = (await cta.count()) > 0 && (await cta.isEnabled());
-      if (ctaEnabled) targets.push(await idOf(cta));
-      const reached = await tabReaches(page, targets);
-      for (const [target, stop] of Object.entries(reached)) if (stop < 0) failures.push(`${screen}: Tab never reaches ${target}`);
-      assertions.push(`${screen}: Tab from the skip link reaches ${Object.entries(reached).map(([t, s]) => `${t.split("|")[2]} @${s}`).join(", ")}${ctaEnabled ? "" : " (no enabled header CTA)"}`);
+      const ctaId = ctaEnabled ? await idOf(cta) : null;
+      await page.goto(path);
+      await expect(composer).toBeVisible({ timeout: 60_000 });
+      const reached = await tabReaches(page, ctaId ? [composerId, ctaId] : [composerId], 160);
+      if (ctaId && reached[ctaId]! < 0) failures.push(`${screen}: Tab never reaches the header CTA ${ctaId}`);
+      const composerStops = reached[composerId]!;
+      assertions.push(
+        `${screen}: Skip to conversation is the first stop inside the shell and lands on the composer; Send @${sendAt} after it; Tab alone reaches the composer ${composerStops < 0 ? "beyond 160 stops (F86)" : `@${composerStops}`}${ctaId ? `, header CTA @${reached[ctaId]}` : " (no enabled header CTA)"}`,
+      );
     }
   }
 
@@ -190,7 +215,7 @@ test("QE-A4B-a11y-headings: one h1, one h2 per screen 00–06, no skipped level,
   expect(failures, failures.join("\n")).toEqual([]);
   writeReceipt({
     test_id: "QE-A4B-a11y-headings",
-    mapped_requirement_ids: ["A4-QA-03", "F77", "DX-477", "QE-T047"],
+    mapped_requirement_ids: ["A4-QA-03", "F77", "DX-477", "QE-T047", "UXB-T015", "F86"],
     lane: "BROWSER_DOMAIN_REAL",
     status: test.info().errors.length === 0 ? "PASS" : "FAIL",
     actor_roles: ["ADMIN"],
