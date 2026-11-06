@@ -149,7 +149,11 @@ started="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 [[ -n "$out" ]] || out="$CELL_HOME/closing/$c12-$(date -u +%Y%m%dT%H%M%SZ)"
 mkdir -p "$out" && chmod 700 "$out"
 out="$(cd "$out" && pwd)"
-umask 077
+# The run keeps the default file modes: `cell.sh export` writes the git archive the containers bind-mount, and under
+# umask 077 (closing 5, first real run: postgres could not read preview.conf, the worker could not open its module) the
+# non-root container users of rootless Docker saw every file as 0600. The out dir is 0700 (above), the env file is
+# chmod 600 where it is written, and the out dir and receipts are `chmod -R go-rwx` at the end.
+umask 022
 printf '%s\n' "$plan_text" > "$out/plan.tsv"
 : > "$out/steps.tsv"; : > "$out/summary.tsv"
 FE="$SRC/apps/portal/frontend"
