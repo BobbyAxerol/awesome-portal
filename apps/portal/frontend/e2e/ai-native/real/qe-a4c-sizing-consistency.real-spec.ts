@@ -130,9 +130,13 @@ test("QE-A4C-sizing-consistency: the template's weight round-trips plan → run 
     spec: { source: base.source, data: DATA, windows: WINDOWS, random_seed: 7, baseline_run_id: null, pins: { ...PINS, weight: 1 } }, idempotency_key: `a4c-probe-${NONCE}` } })).json();
   const plan = await getJson(context, `${API}/plans/${probe.plan_revision.plan_revision_id}`);
   expect(plan.compilation_status).toBe("READY_TO_APPROVE");
-  expect(weightRow(plan.requested_spec.parameter_space_overrides)).toEqual({ name: "weight", kind: "pin", value: 1 });
-  expect(plan.requested_spec.route_params).toEqual({});
-  assertions.push(`plan ${plan.plan_revision_id} (template 1.1.0, weight FIXED 1): requested_spec parameter_space_overrides.weight = ${JSON.stringify(weightRow(plan.requested_spec.parameter_space_overrides))}, route_params {} , ${plan.compilation_status}`);
+  /* The requested spec (research.requested-spec.v1) and its digest are carried by the plan's one node, not by the plan (AiNativePlanNodeSchema; closing 5 read them at the plan level: TypeError). */
+  expect(plan.nodes, "a probe plan has one node").toHaveLength(1);
+  const requested = plan.nodes[0].requested_spec;
+  const requestedDigest: string = plan.nodes[0].requested_spec_digest;
+  expect(weightRow(requested.parameter_space_overrides)).toEqual({ name: "weight", kind: "pin", value: 1 });
+  expect(requested.route_params).toEqual({});
+  assertions.push(`plan ${plan.plan_revision_id} (template 1.1.0, weight FIXED 1): requested_spec parameter_space_overrides.weight = ${JSON.stringify(weightRow(requested.parameter_space_overrides))}, route_params {} , ${plan.compilation_status}`);
 
   await patchContext(context, sessionId, { pin: [{ ref_kind: "EXPERIMENT", ref: probe.experiment.experiment_id }] });
   await page.goto(`${ROOT}/verify/${sessionId}`);
@@ -144,9 +148,9 @@ test("QE-A4C-sizing-consistency: the template's weight round-trips plan → run 
   const runId = (await runCell.textContent())!.trim();
   runs.push(runId);
   const asked = await getJson(context, `/api/v1/research/runs/${runId}/requested-spec`);
-  expect(asked.requested_spec_digest).toBe(plan.requested_spec_digest);
+  expect(asked.requested_spec_digest).toBe(requestedDigest);
   expect(weightRow(asked.requested_spec.parameter_space_overrides)).toEqual({ name: "weight", kind: "pin", value: 1 });
-  assertions.push(`04 Approve & run → ${runId}; GET research/runs/${runId}/requested-spec digest = plan's ${plan.requested_spec_digest.slice(0, 16)}…, weight row 1`);
+  assertions.push(`04 Approve & run → ${runId}; GET research/runs/${runId}/requested-spec digest = plan node's ${requestedDigest.slice(0, 16)}…, weight row 1`);
 
   /* 2 · the run's own records read the sizing back. */
   expect(await completed(context, runId)).toBe("COMPLETED");

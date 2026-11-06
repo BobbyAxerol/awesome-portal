@@ -32,7 +32,8 @@ const API = "/api/v1/quantbt/ai-native";
 const NONCE = `${Date.now().toString(36)}`;
 const TEST_ID = "QE-A4D-two-worker-fence";
 const REQUIREMENTS = ["QE-J10", "QA-07"];
-const BUDGET = { cpu_ms: 60_000, wall_ms: 60_000, memory_bytes: 536_870_912, output_bytes: 16_777_216 };
+/* Inside AI_NATIVE_ANALYSIS_LIMITS (cpuMs 30 000; closing 5 asked 60 000 and was refused 400 AI_NATIVE_ANALYSIS_INVALID); HEAVY still runs for seconds, long enough to pause the holder. */
+const BUDGET = { cpu_ms: 30_000, wall_ms: 60_000, memory_bytes: 536_870_912, output_bytes: 16_777_216 };
 const HEAVY = "rolling_std(a, 4000) + rolling_std(a, 3999) + rolling_std(a, 3998) + rolling_std(a, 3997)";
 const WORKER_ID = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
 const HOOK = (process.env.WORKER_KILL_HOOK ?? "").trim();
