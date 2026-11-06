@@ -70,6 +70,18 @@ editable:
     exists_in_snap: false
     note: "apps/portal/frontend/e2e is not in SNAP; it exists in the local clone. [SUY RA]"
     locator: "V11 §4.1 [ĐỀ XUẤT]"
+  - pattern: "apps/portal/frontend/e2e/visual.spec.ts-snapshots/portal-map-*.png"
+    owner: T
+    category: T_IN_SCOPE
+    exists_in_snap: true
+    note: "A4 §4 QA-02: the nine Portal Map baselines, re-recorded for registry revision 8 (AI Native Loop in the Research group and on card 03, Data Catalog) after a before/after review; each re-recording is listed with its reason in VISUAL_BASELINES_A4.md and accepted only by a normal comparison run. Bobby 2026-11-04; Vuong approved the manifest edit in chat 2026-11-06 (AP-A4-1). Binary: the guard checks the path, not a hunk."
+    locator: "A4 §4 QA-02; SCOPE_RESOLUTION_A4.md §4; DX-482"
+  - pattern: "apps/portal/frontend/e2e/research-loop.visual.spec.ts-snapshots/rl-*.png"
+    owner: T
+    category: T_IN_SCOPE
+    exists_in_snap: true
+    note: "A4 §4 QA-02: the Research Loop baselines (recorded 2026-10-06, before the AI Native entries of S12-A3), re-recorded only where those entries changed the frame, after a before/after review; listed in VISUAL_BASELINES_A4.md. Same approval as above."
+    locator: "A4 §4 QA-02; SCOPE_RESOLUTION_A4.md §4; DX-482"
   - pattern: "packages/contracts/openapi/ai-native-*.openapi.json"
     owner: T
     category: T_IN_SCOPE
@@ -991,6 +1003,15 @@ additive_wiring:
       expected_change: ADDITIVE
       category: OWNER_REVIEW_AT_MERGE
       locator: "S12_FINAL_SCOPE_AND_IMPACT.md §2; DX-443"
+    - path: "apps/portal/frontend/e2e/research-loop.visual.spec.ts"
+      hunk_kind: A4_QA02
+      why: "A4 §4 QA-02, lead packet: the Research Loop visual lane answers the two AI Native entry reads that S12-A3 (f7b851a9) added to the Research screens (availability, run-origins); without them the 501 catch-all failed all 30 cells. One helper and one call, 0 deletions. Bobby 2026-11-04 (A4 §2.1); Vuong approved the manifest edit in chat 2026-11-06 (AP-A4-1)."
+      approver: BOBBY
+      contributor_may_edit: true
+      expected_change: ADDITIVE
+      max_deleted_lines: 0
+      category: OWNER_REVIEW_AT_MERGE
+      locator: "SCOPE_RESOLUTION_A4.md §4; DX-482"
     - path: "apps/portal/frontend/src/research/runLibrary.test.tsx"
       hunk_kind: A4_QA01
       why: "A4 §4 QA-01 (F78), packet A4-A: three regression guards appended (RunStatus has QUEUED and no READY; a labelled QUEUED row is drawn and counted; the chip list). Tests only, 0 deletions. Bobby 2026-11-04 (A4 §2.1); Vuong approved the manifest edit in chat 2026-11-06 (AP-A4-1)."
