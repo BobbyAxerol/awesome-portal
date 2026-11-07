@@ -415,12 +415,14 @@ test("QE-P28-new-links: every cross link one real session and run can reach open
   const runId = run!.run_id;
   const alphaId = run!.binding!.alpha_id!;
   const versionId = run!.binding!.alpha_version_id!;
-  type Listed = { draft_id: string; origin: { kind: string }; registration: { alpha_version_id: string | null } };
+  type Listed = { draft_id: string; origin: { kind: string }; registration: { alpha_version_id: string | null; locked?: boolean } };
   let source: Listed | undefined;
   let cursor: string | null = null;
   for (let round = 0; round < 20 && source === undefined; round += 1) {
     const listed: { items: Listed[]; continuation?: string | null } = await getJson(context, `${API}/drafts${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`);
-    source = listed.items.find((item) => item.registration.alpha_version_id === versionId && item.origin.kind !== "REGISTERED_VERSION");
+    /* Only the draft holding the DX-118 lock registered the version (`registration.locked`, DX-338); another template draft with the same bytes lists it by
+       digest (DX-337) but reads unregistered on 06 (closing 6, A4 DX-485, as QE-J08). */
+    source = listed.items.find((item) => item.registration.alpha_version_id === versionId && item.registration.locked === true && item.origin.kind !== "REGISTERED_VERSION");
     cursor = listed.continuation ?? null;
     if (cursor === null) break;
   }
