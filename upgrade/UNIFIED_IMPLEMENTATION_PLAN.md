@@ -18362,7 +18362,7 @@ làm đổi Research, chưa enable production và chưa promote dev/main.
 | ANPI-P4 | `SOURCE_COMMITTED / NATIVE_PROPOSAL_CONTINUATION_PASS / C4_PASS` | `fb11cee18d04b999d63416b7f1e80430b455b500`; normal-hook exit 0, exact tree/identity, clean worktree and final C4 verified by `/tmp/anpi-p4-x90_er9q/checks/P4_PHASE_CLOSEOUT.json`. 14,439 backend tests passed; both native slots consumed. See §15.16–15.17 |
 | ANPI-P5 | `SOURCE_COMMITTED / NATIVE_REVIEW_PASS / FINAL_CLOSEOUT_ENFORCED_AT_LANDING` | Source `b53704565…` passed the normal hook (1,942 contract / 14,490 backend tests). Actual approved two-run compute, native review (13 checks) and browser functional readout (7 checks) passed. 15/17 native slots consumed, USD15.12288 reserved; 16–17 unused. Exact final docs landing and phase-wide C4 are enforced by `P5_PHASE_CLOSEOUT.json`; see §15.17 and the final closeout packet |
 | ANPI-P6 | `SOURCE_COMMITTED / FAULT_SECURITY_OPS_PASS / C4_PASS` | `d52181bd24aeb9344450ebb01d35d0acfd769dc7`; normal hook exit0 (1,942 contracts / 14,520 backend PASS; 27 skipped / 1 todo), exact tree/identity and phase-wide C4 closed in `/tmp/anpi-p6-25gzevur/checks/P6_PHASE_CLOSEOUT.json`. No native or compute calls. See §15.18 |
-| ANPI-P7 | `ASSIGNED / SOURCE_INTAKE_IN_PROGRESS` | Bobby approved P7 on 2026-11-06. Receive committed T checkpoint `98257712…` (supersedes prepared08c339c24) and R checkpoint `2faa8968…` into B only; neither is automatically T_FINAL/R_FINAL. Mobile390px ANPI-P7-UI-01, exact-candidate quality/cost and qualification remain open. New native/compute allowance0. See §15.19 |
+| ANPI-P7 | `PARTIAL_QUALIFICATION / VALIDATION_FEEDBACK_SOURCE_PENDING_QUALIFICATION` | T/R source normal hooks PASS; native Q3 still NOT_QUALIFIED. Superseded docs hook STOPPED before staging changed. Owner assigned safe validation feedback only, native0/compute0 this slice. Isolated build and focused/gateway tests PASS; actual-domain offline review with failed arguments then corrected submit reaches READY/checks PASS/END_TURN. Feedback-only source patch requires its own normal hook and clean candidate; original C native evidence is not qualification of changed code. Total18/19, reserveUSD18.18432, no new allowance. See §15.20–15.21 |
 | Research promotion | `NOT_AUTHORIZED_BY_THIS_PLAN` | Quyết định riêng của Bobby trên exact qualified candidate |
 
 Không đồng nhất bốn mốc A4: `B-RECEIVE` nhận nguồn, `T-CLOSE` chấp nhận phần
@@ -19109,3 +19109,103 @@ Source-picker population is Bobby UI debt ANPI-P7-UI-02. Details:
 `ai_native_loop/integration/ANPI_P7_OWNER_SOURCE_AND_VISUAL_DISPOSITIONS_2026-11-06.md`.
 Normal source hooks, clean C, native qualification and phase C4 remain
 actual gates; native allowance0, proposed14/USD14.15 not granted.
+
+
+## 15.20. ANPI-P7 — native qualification and remaining review gate (2026-11-07)
+
+Exact qualification C `88a0960ab4a5fc5ff6d48a29ded58bda2806b987` includes owner-accepted
+T98257712/R2faa8968. Both normal hooks and source C4 passed; source refs stay
+read-only. Prior source-intake notes are historical, not current allowance.
+Bobby initially granted14 Haiku5.5 requests/USD14.15, then approved the Q3-only
+packet replacing the total cap with19/USD19.20 and max6 new requests after13
+consumed. Both approvals prohibit new compute; unused P5 slots are not reused.
+
+Actual18 POSTs: Q1 recovered after a CHILD_TAPE/OOS scope error, Q2 one-line
+proposal PASS, Q3 NOT_QUALIFIED, Q4 native compaction/process-restart PASS.
+54 cumulative usage rows reconcile to18 raw native responses; reserveUSD18.18432,
+official-rate token estimateUSD0.0368595, invoice/cache outcome UNKNOWN.
+No compute, Apply, acceptance, approval or dispatch. Native slice cleanup and
+provider secret scan PASS. No product source changed during qualification.
+
+Q3 first omitted reviews.submit; domain stayed REVIEW_OUTPUT_MISSING. Recovery
+encountered a correct PRIVATE_NOTES denial. My harness wrongly required an
+operation request for that pre-effect DENIED result and blocked continuation.
+That guard was corrected and rehearsed before the approved fresh native case.
+
+Fresh Q3 used5 more requests: three source reads, a typed PRIVATE_NOTES denial,
+then an invalid reviews.submit. Exact canonical parsing reproduces two errors:
+optional motivated_by_observation_id received null instead of being omitted,
+and decision.refs[].ref contained an extra window. Both violate the schema
+actually advertised to the model; there is no demonstrated schema/parser mismatch.
+Domain correctly returned FAILED/TOOL_ARGUMENTS_INVALID before a submit effect.
+My harness still assumed every pre-effect refusal was DENIED and blocked
+continuation of this FAILED validation receipt before POST19. No finding was
+stored; review FAILED_PROVIDER is not READY. This is not evidence of a vendor outage.
+
+A separate analysis-only harness now admits those exact canonical typed
+validation failures without converting them to success. An actual-domain
+offline regression replays the captured invalid arguments, delivers the failure,
+submits scripted valid arguments and reaches READY/source checks PASS/END_TURN.
+This is not native qualification or a guarantee of native model self-correction.
+One approved slot remains; it cannot restart and finish a fresh review chain.
+Stop native work for source/domain analysis, retain all18 slots, and do not
+escalate budget automatically. The packet's historical PROPOSED status is
+superseded by owner-q3-recovery-allowance-approval.json, not edited retroactively.
+At that checkpoint safe validation feedback or concise review instructions
+were source follow-ups requiring candidate change and requalification. The
+subsequent owner-assigned feedback implementation is recorded in §15.21.
+
+The obsolete13-request documentation hook was explicitly STOPPED, not PASS,
+after exact owned teardown and proof that staging remained unchanged while it
+ran. Updated18-request tracking requires a complete normal hook. P7 remains
+open regardless of that commit while positive native Q3 is absent.
+
+Detailed current receipt and limitations:
+`ai_native_loop/integration/ANPI_P7_NATIVE_QUALIFICATION_2026-11-07.md`.
+Private root `/tmp/anpi-p7-kzguozp2/qualification/` contains immutable attempts,
+approval, usage reconciliation, cleanup and concrete source/harness analysis.
+P7 closes only after actual Q3 READY/source checks PASS/post-receipt END_TURN,
+normal tracking commit, final handoff and phase-wide C4. No new phase, push,
+source-branch mutation, runtime enablement or promotion is implied.
+
+## 15.21. ANPI-P7 — owner-assigned safe validation feedback (2026-11-07)
+
+Bobby separately approved handling validation feedback before another native
+qualification, keeping slot19 unused and total allowance19/USD19.20 unchanged.
+This remains P7 on B only. No source-branch mutation, schema or migration
+change, shared runtime activation or protected strategy edit. The preceding18-request documentation hook
+was stopped and its owned resources removed before this patch touched the index.
+Code and current tracking now require one complete normal hook; no stopped
+run is reused as a PASS.
+
+Tool validation now reports bounded public schema paths and error categories
+through the existing FAILED/TOOL_ARGUMENTS_INVALID message_safe. Optional but
+non-null fields are identified as omittable; undeclared fields are refused at
+their public parent path. Submitted values, dynamic record keys, unknown names,
+raw Zod errors and custom messages are never echoed. At most4 diagnostics and
+500 ASCII characters, preserving the no-dispatch statement. Public schemas,
+arguments, permission/flags/subset/egress checks and retryability are unchanged.
+The helper has a generic safe fallback if schema publication is unsupported.
+
+Focused tests:7 files/200PASS/2existingSKIP. They exercise both observed Q3
+errors, omission versus null, input immutability, permission precedence, malicious keys/values, records, custom
+errors, union errors, message bounds and fallback. A real gateway test proves
+FAILED is durably checkpointed before its safe result reaches the bridge and
+invalid arguments never call the executor. Fresh isolated compilation PASS.
+An actual Nest/PostgreSQL offline cell replays the failed native arguments,
+delivers their typed feedback and then a scripted corrected submission; review
+READY, all deterministic source checks PASS, AGENT/PROPOSED findings, prose
+UNVERIFIED and END_TURN after committed receipt. Offline proof is not native
+quality, provider self-correction or qualification of a new clean candidate.
+
+Evidence/actual counts and hashes: private
+`/tmp/anpi-p7-kzguozp2/qualification/validation-feedback-v1/`, especially
+`focused-final-result.json`, `OFFLINE_ACCEPTANCE.json`, `source-delta.json` and
+`feedback-normal.result.json`. Its final commit/identity/tree/resource receipt
+must actually pass before this source slice is accepted. New native0/compute0;
+all18 immutable slots, original failed cases and usage reconciliation preserved.
+No budget escalation or automatic POST19. This source patch invalidates the old
+exact-C native binding for the changed path: pin a clean successor and prepare
+an impact-scoped qualification packet before any new native allowance is used.
+P7 remains open until positive native Q3, required source checks/hook/handoff
+and phase-wide C4 are satisfied. No new phase or promotion is authorized.

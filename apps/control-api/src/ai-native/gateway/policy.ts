@@ -13,6 +13,8 @@
 
 import { z } from "zod";
 
+import { toolValidationFeedback } from "./tool-validation-feedback";
+
 import type {
   AiNativeActionAffordance,
   AiNativeActionReasonCode,
@@ -496,7 +498,7 @@ export function checkToolCall(
   }
   const parsed = tool.arguments.safeParse(call.arguments);
   if (!parsed.success) {
-    return { ok: false, outcome: "FAILED", failure_code: "TOOL_ARGUMENTS_INVALID", message_safe: "Tool arguments failed validation; nothing was dispatched.",
+    return { ok: false, outcome: "FAILED", failure_code: "TOOL_ARGUMENTS_INVALID", message_safe: toolValidationFeedback(tool.arguments, parsed.error),
       tool_name: tool.name };
   }
   return { ok: true, tool, arguments: parsed.data as Record<string, unknown> };

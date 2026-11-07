@@ -356,6 +356,32 @@ describe("AI Native gateway · fixture transcripts end to end", () => {
     expect(completed?.payload).not.toHaveProperty("card");
   });
 
+  it("persists safe validation feedback before forwarding a FAILED result, without dispatching invalid arguments", async () => {
+    const transcript = loadTranscript("read_tool").map(item => item.type === "tool.call.completed"
+      ? { ...item, payload: { ...(item.payload as object), name: "research.read_session_context", arguments: { components: "PRIVATE_INPUT_VALUE" } } }
+      : item);
+    const h = harness({ transcripts: { read_tool: transcript } });
+    const execute = vi.spyOn(h.tools, "execute");
+    const submitted = vi.spyOn(h.bridge, "submitToolResults");
+    const session = await h.createSession();
+    await h.send(session.session_id, "fixture:read_tool");
+    await h.worker.drain();
+    const checkpoints = h.store.state.checkpoints.filter(c => c.tool_call_id === "tc_read_01");
+    expect(checkpoints.map(c => c.kind)).toEqual(["TOOL_RESULT"]);
+    const result = checkpoints[0].payload.result as ToolResult;
+    expect(result).toMatchObject({ outcome: "FAILED", operation_receipt_ref: null, failure: { code: "TOOL_ARGUMENTS_INVALID", retryable: false } });
+    if (result.outcome === "SUCCEEDED") throw new Error("Expected typed validation failure");
+    expect(result.failure.message_safe).toContain("arguments.components: expected array");
+    expect(result.failure.message_safe).not.toContain("PRIVATE_INPUT_VALUE");
+    expect(submitted.mock.calls[0][1]).toEqual([result]);
+    expect(execute).not.toHaveBeenCalled();
+    const events = await h.activity(session.session_id);
+    expectContractEvents(events);
+    expect(types(events)).not.toContain("tool.call.requested");
+    expect(types(events)).not.toContain("turn.failed");
+    expect(types(events).filter(t => t === "turn.completed")).toHaveLength(2);
+  });
+
   it("checkpoints before running an allowed READ tool, runs it once and announces only complete calls", async () => {
     const readTool = loadTranscript("read_tool").map((item) => {
       if (item.type === "tool.call.completed") {
