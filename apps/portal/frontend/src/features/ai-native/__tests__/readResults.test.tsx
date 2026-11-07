@@ -27,10 +27,12 @@ import {
 } from "../screens/ReadResults";
 import { LIBRARY_DIALOG } from "../shell/LibraryDialog"; // S11-A1
 import { readPlotRows } from "../state/readSurfaces"; // S11-A1
+import type { EvidenceHub } from "../../../research/evidenceClient"; // A4 T_FIX (F88)
 import { applyActivityItem, EMPTY_PROJECTION } from "../state/conversation";
 import {
   buildLesson,
   evidenceView,
+  hubLaneRead,
   lanePatch,
   LESSON_NO_ALPHA,
   LESSON_NO_RECEIPT,
@@ -48,6 +50,7 @@ import {
   DCN_ID,
   EXP_CURRENT_ID,
   EXP_ID,
+  evidenceHub,
   FIXED_WINDOWS,
   OBS_ID,
   OBS_SAVED_ID,
@@ -204,6 +207,16 @@ describe("05 selectors", () => {
     expect(evidenceView(cut, RUN_A, "HISTORICAL").readiness).toBe("PARTIAL");
     const notPublished = fold([toolCompletedWithReceipt(2, readReceipt({ absence: { code: "NOT_PUBLISHED", detail: "x" } }))]);
     expect(evidenceView(notPublished, RUN_A, "HISTORICAL")).toMatchObject({ readiness: "ABSENT", code: "NOT_PUBLISHED" });
+  });
+
+  it("A4 T_FIX (F88): the Hub's NOT_PUBLISHED answer for a run still in progress is evidence pending; for a run no longer in progress it is absent", () => {
+    const notPublished = { state: "NOT_PUBLISHED" as const, reason_code: "P13_SOURCE_EVIDENCE_NOT_PUBLISHED" };
+    const running = { ...evidenceHub({ values: null }), availability: notPublished, lifecycle: { vocabulary: "research.run-status-vocabulary.v1" as const, durable_status: "RUNNING" as const, display_status: "RUNNING" as const, phase: "IN_PROGRESS" as const, terminal_outcome: null, availability: { state: "AVAILABLE" as const, reason_code: null } } } as unknown as EvidenceHub;
+    expect(hubLaneRead({ state: "ready", value: running }, RUN_A)).toMatchObject({ state: "rows", readiness: "PENDING", code: "P13_SOURCE_EVIDENCE_NOT_PUBLISHED" });
+    const failed = { ...running, lifecycle: { ...running.lifecycle!, durable_status: "FAILED" as const, display_status: "FAILED" as const, phase: "TERMINAL" as const, terminal_outcome: "FAILED" as const } } as EvidenceHub;
+    expect(hubLaneRead({ state: "ready", value: failed }, RUN_A)).toMatchObject({ state: "rows", readiness: "ABSENT", code: "P13_SOURCE_EVIDENCE_NOT_PUBLISHED" });
+    /* The pending readiness reaches the view through mergeReadiness: a lane nothing has read yet takes the Hub's word. */
+    expect(mergeReadiness({ readiness: "NOT_READ", code: null, laneState: null, revision: null, receipt: null, card: null }, hubLaneRead({ state: "ready", value: running }, RUN_A)).readiness).toBe("PENDING");
   });
 
   it("records the lane as one UI_SELECTION pin, historical by default", () => {
