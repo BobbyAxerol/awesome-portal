@@ -213,7 +213,7 @@ function StartSourcePicker({ start }: { start: StartDraft }) {
   const { actor, workspaceKey } = useWorkspace();
   const query = useAuthoringSources(actor, workspaceKey, true);
   const sources = query.data?.body ?? null;
-  const createState = actionState(start.affordance, NOT_OFFERED.create, start.busy !== null ? LOCAL_DISABLED_REASON.pending : null);
+  const createState = actionState(start.affordance, NOT_OFFERED.create, start.loadingReason ?? (start.busy !== null ? LOCAL_DISABLED_REASON.pending : null)); // F91: the picker's child-draft rows wait for the session's row too
   return (
     <div className="an-picker" role="group" aria-label="Source picker" data-source-picker>
       <div className="an-lbl">{OPEN_EXISTING}</div>
@@ -321,7 +321,7 @@ export function StartResearch() {
       does={does}
       variant={variant}
       pending={startDraft.busy === label}
-      localReason={startDraft.busy !== null && startDraft.busy !== label ? LOCAL_DISABLED_REASON.pending : null}
+      localReason={startDraft.loadingReason ?? (startDraft.busy !== null && startDraft.busy !== label ? LOCAL_DISABLED_REASON.pending : null)}
       onClick={() => void startDraft.create(origin, label)}
     />
   );

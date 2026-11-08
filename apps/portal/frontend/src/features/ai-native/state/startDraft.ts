@@ -38,10 +38,14 @@ export const USE_TEMPLATE = "Use template";
 export const BLANK_FILE = "Blank file";
 export const START_BLANK = "Start blank";
 export const OPEN_EXISTING = "Open existing alpha";
+/** A4 T_FIX (F91): with a session, the entries wait for that session's own `drafts.create` row; the cold-entry row is for no session. */
+export const START_LOADING_REASON = "the session snapshot has not offered drafts.create yet";
 
 export interface StartDraft {
   /** The server's `drafts.create` row, or null when it offers none. */
   affordance: ActionAffordance | null;
+  /** F91: the typed reason while a session's snapshot is on its way (the entries are disabled, nothing is created unpinned). */
+  loadingReason: string | null;
   /** The entry whose request is in flight. */
   busy: string | null;
   refusal: string | null;
@@ -55,8 +59,13 @@ export function useStartDraft(): StartDraft {
   const client = useQueryClient();
   const keys = useIntentKeys();
   const go = useResolveNavigation();
-  const coldEntry = coldEntryOf(useColdEntry(actor, workspaceKey, snapshot === null).data?.body ?? null);
-  const actions = snapshot ? snapshot.available_actions : coldEntry?.available_actions ?? null;
+  /* A4 T_FIX (F91, closing 9 on c969b788): with a session the cold-entry row is not the gate. The composer is drawn before the
+     session snapshot answers; a click on an entry gated by the cold-entry row in that window created the draft and could not pin
+     it ("not pinned · the session is still loading"), so 02 never opened. The entries now read the session's row only, and say why
+     they wait. */
+  const awaitingSnapshot = sessionId !== null && snapshot === null;
+  const coldEntry = coldEntryOf(useColdEntry(actor, workspaceKey, sessionId === null).data?.body ?? null);
+  const actions = snapshot ? snapshot.available_actions : sessionId === null ? coldEntry?.available_actions ?? null : null;
   const [busy, setBusy] = useState<string | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
 
@@ -119,5 +128,5 @@ export function useStartDraft(): StartDraft {
     [busy, open, pinOver],
   );
 
-  return { affordance: actions ? findAffordance(actions, "drafts.create") : null, busy, refusal, create, openDraft };
+  return { affordance: actions ? findAffordance(actions, "drafts.create") : null, loadingReason: awaitingSnapshot ? START_LOADING_REASON : null, busy, refusal, create, openDraft };
 }
