@@ -2,17 +2,17 @@
   "schema_version": "ai-native.closing-manifest.v2",
   "branch": "feat/ai-native/anx-00-01-thanhvuong",
   "approved_base_sha": "7818d5631e0da37563bca5715fd46d40b66ef1de",
-  "product_code_sha": "8954fd2aa3c2a75fd7d9af8f3494d7c3434191fc",
-  "test_code_sha": "5981ffa13d2f922ac42785751daf60b576aa12cf",
-  "docs_sha": "83bcac1fd086919446d0fc759808890ff702f03a",
+  "product_code_sha": "84d0ac6ad27469a22dd3b2d5b1cd522f50f077b4",
+  "test_code_sha": "ca431a50b34bc8e6b0b10468b97059bc8e0c26ed",
+  "docs_sha": "26e148cf38b2861fee8bd379afaea486e7de4fe5",
   "dirty_tree": false,
-  "runtime_binding_ref": "quantbt-engine==1.1.1; quantbt-native==0.4.2; primus-historical-market-data==0.1.0rc3 (run_identity.engine_release of closing 6)",
+  "runtime_binding_ref": "quantbt-engine==1.1.1; quantbt-native==0.4.2; primus-historical-market-data==0.1.0rc3 (run_identity.engine_release of closing 10)",
   "images": {
-    "control-api": "sha256:3dde55731f43aa62fd897f7e8f94166cd8b586ac6f138980f8b0ee8db28afbc0",
-    "portal-api": "sha256:19cca9115fa6e886a4ec7cda48ed647205aadcc69c40e2be4ab963e7db854ac8",
-    "quant-worker-py": "sha256:19cca9115fa6e886a4ec7cda48ed647205aadcc69c40e2be4ab963e7db854ac8",
-    "portal-web": "sha256:223d8ca31f62c5ccb29e4023234905085b4efe0893a91fbb1b6a46cd83571235",
-    "roadmap-task-board-api": "sha256:57c7e3fc7b29d629962fef3e38374869961d61aee3397449e92bcf27ca1148b0",
+    "control-api": "sha256:c202a5554309cd00810f90a24eb3eed9e8495ea6559036acefb8305c2accd7ce",
+    "portal-api": "sha256:b428a83067bdac156a50d4d7b7ca4b1c2893a3356a64aee7dad071577c1e7443",
+    "quant-worker-py": "sha256:b428a83067bdac156a50d4d7b7ca4b1c2893a3356a64aee7dad071577c1e7443",
+    "portal-web": "sha256:b174c4636b496c10c4316a93c824f6eaf2763ef794e4e96a486c3114379f36d5",
+    "roadmap-task-board-api": "sha256:298807d1d89e7fc8cf48946e80dbbaf6ead929d1666460e31aa20ca842ac2e7d",
     "portal-postgres": "sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685",
     "portal-nats": "sha256:b83efabe3e7def1e0a4a31ec6e078999bb17c80363f881df35edc70fcb6bb927"
   },
@@ -23,83 +23,82 @@
   "cell_config_digest": "sha256-16:c3b92a08f6c99658",
   "flags_digest": "sha256-16:4a53a0000bc141f6",
   "actor_capability_manifest_ref": "cell/identities.py + cell/bootstrap-users.cell.yaml (cell-admin ADMIN, cell-researcher USER member, cell-outsider non-member; passwords in the owner-only cell home)",
-  "run_set_id": "closing-6 ba2ec36261b1 cell/closing_run.sh",
-  "receipt_manifest_ref": "~/.config/ai-native-cell/receipts/ba2ec36261b1/ on the host (one <test_id>.json per receipt, mode 600, never in Git); per-file sha256-16 in REAL_BROWSER_E2E_REPORT.md §Receipts; the review pack (redacted) and raw_evidence_access.json name the raw layer",
+  "run_set_id": "closing-10 ca431a50b34b cell/closing_run.sh",
+  "receipt_manifest_ref": "~/.config/ai-native-cell/receipts/ca431a50b34b/ on the host (one <test_id>.json per receipt, mode 600, never in Git); per-file sha256-16 in REAL_BROWSER_E2E_REPORT.md §Receipts; the review pack (redacted) and raw_evidence_access.json name the raw layer",
   "canonical_run_refs": [
-    "rrun_02fa6763b802b4e7ed63be4a6a562d96",
-    "rrun_05576df77b2a6bdb645eab85892e8663",
-    "rrun_0ce80be03d0f77cf98083484372e1553",
-    "rrun_134e17dc6fc4af4166d214e63ba38533",
-    "rrun_142ff75bcb0f4c388851d48e634f1156",
-    "rrun_1706abc7497cbac7f75c47e7e3240b71",
-    "rrun_1ac2adb9aae1cde15eecd898ea894d3a",
-    "rrun_1bb4f74907f6ec8fdf3190a6b267b525",
-    "rrun_1be3d14a0a680c59c4764eaf480fe992",
-    "rrun_29186d882f2eb3b053c081fd4167a5e3",
-    "rrun_29d71441096c09c4b07c0c8c4205d282",
-    "rrun_29df2cf7bb206e02039b0e6fea74f173",
-    "rrun_2a904c97539fa98b46e94db48c4c18e1",
-    "rrun_2b0d62172941fd30cceed3ac724dc721",
-    "rrun_2bd80fa52591c2518214816e2fd74b51",
-    "rrun_2d72937f218d2c1dec37048a863c698b",
-    "rrun_32ca2e9cf86b613caeff9575466470b5",
-    "rrun_34cb0064f0302abd50831df8b1606dd5",
-    "rrun_35267ac29e79452d0da31e5066b596ee",
-    "rrun_3e018c49e1574fcdad1de52a783fa530",
-    "rrun_42ae89fa3af363db83a3ce347785c0f5",
-    "rrun_4a080b7bc5b6dacc6235db365fdd7e2e",
-    "rrun_52d1e3349306fb82e57905c68686af84",
-    "rrun_55d33cbd22549e2fb1e27b0be044f740",
-    "rrun_57a959d2bc6f5156696d6e01697fc2c6",
-    "rrun_598b87fe858f1e14edec863c309217d3",
-    "rrun_5a9b2506e3b7640ba3eaef178d2811bf",
-    "rrun_5b8ed9dee5104bde05d86838e0999dc1",
-    "rrun_5d39fffff78a24202f0d444fcf8fdc85",
-    "rrun_5eb34b15821e31bf39d8ce9a7efab941",
-    "rrun_68ea60090ae4dfa07908871a979418be",
-    "rrun_691fba22f032f57a8b55bdc997c09780",
-    "rrun_6f10eefd4db6a53768fde39cfff031ad",
-    "rrun_76c5fb49cd61e2b8ae96167b4942a5d2",
-    "rrun_76db0a5f43740a974199f3639738c6ef",
-    "rrun_8097329c3b2278b9f6be604856fbf86a",
-    "rrun_91bf1a989d05787d5f7bcc1570456b92",
-    "rrun_9241d606f1e0b55bdb30d8e230a53037",
-    "rrun_934544358bfc9aeed6f210250b723942",
-    "rrun_9c7689404908a5371a23798039c5aa75",
-    "rrun_a6ea445e060959cb49a2d99b3441e8d7",
-    "rrun_a80052d96ea26c7c76cdde6987410bae",
-    "rrun_aa58dca5f3af7da12808c022349ff9aa",
-    "rrun_b1633ec56029310921384d093ed014c0",
-    "rrun_b601e49460b5e8c0a28ddc2ff5ba6967",
-    "rrun_b70a36c88882b3e233557eedb7ceefb7",
-    "rrun_b78cdb559c363954f2d8e0c836150f9f",
-    "rrun_b99d5eea0c41d62fd8bd377cc1012f11",
-    "rrun_bac49dbb8d1698654aaf3c0ead4918e1",
-    "rrun_bfcdf1f9ea01dc7a274f3fd66443177c",
-    "rrun_c0f87a5f97beacd46dd8944b59e5ce10",
-    "rrun_c1ef42f7cd3a52fc2bc01eae6cd38985",
-    "rrun_c2db330a834cdfb5e48250c8a6e4c7d2",
-    "rrun_c75412f429a036850a4c97511fc0ab8f",
-    "rrun_c80c6ba46e79203fe79efdd2d8e7c66a",
-    "rrun_cd26bc57723551e6e962af84ff72509b",
-    "rrun_cd644d05cce8086e32bee6571968bf28",
-    "rrun_cf5289790209ec27080507d9e20324bf",
-    "rrun_d2c8d672e8b85201f152b86290a10d4e",
-    "rrun_d55b6564216dcf8ed0d7827b07b87710",
-    "rrun_db7f619e3c1d542dd1e767c336d834c8",
-    "rrun_de52b0043a388172347b56ca5f3fe267",
-    "rrun_e0af1e362e3ec0e387c8f44f7cc1c715",
-    "rrun_e8b4b2e87d5deb15ffb2c0fbcaa48656",
-    "rrun_ecca39ae26613ea1777c2fdbd294c74c",
-    "rrun_ecdba9be50b5d397e7a1341b4c6add4f",
-    "rrun_ed320516cb7219eb6e4d6c3a2641a218",
-    "rrun_f062b715bce581160672b33546752ed5",
-    "rrun_f1b6e40fb244f6dd4c9c29e6979b0654",
-    "rrun_f32d81c124d67377992328f5e24f3080",
-    "rrun_f731ea5df30a056a936727eb79af31d5",
-    "rrun_f8785f00b93179e3a71620eddcda84a0",
-    "rrun_fa928394cd76387130ef3c51504e0bef",
-    "rrun_ffd90745fcc633688afe532f3f0e449e"
+    "rrun_0033ac60c4dc469f0b71db87b31a62e8",
+    "rrun_081e5d57b5c3427af10bdbd9b1db7b8e",
+    "rrun_1158e529506cd9415a8402d154be3c85",
+    "rrun_1307a0ca4b6ab22be8c2d50920bd30a9",
+    "rrun_14f94acd6fb4d256f813b3982f6ef28d",
+    "rrun_1bb7baf43d790849b68ef226196fe6d7",
+    "rrun_1c3616a7c5e5dbdddaeead9aefb221c4",
+    "rrun_1fb5bd14d11a7d836e36dd4ea3ac3fde",
+    "rrun_20ceb2647d05deecab4e09cc7630c33e",
+    "rrun_216c66857d2c3ae8f48e9c68d0635382",
+    "rrun_22d54e9cbc5775b468a7714d5bfc1623",
+    "rrun_246841a9f2d99d5ddd39d0188ca122f3",
+    "rrun_24be4fc7c0a707c73d2ff423042633da",
+    "rrun_25061c30ef04c9ba6e28c55c24cd4872",
+    "rrun_2661559839628e6b0a0435c5b95b6aa4",
+    "rrun_2c5e4403e87b747181149ce2b7b727de",
+    "rrun_315c311ae6c7c3d436bab06f6f645994",
+    "rrun_334f1044d907a41e9f8ac5a5940aab1a",
+    "rrun_37246a6b964227e3927d9efe6e828f79",
+    "rrun_3bd9ef5928f8f314bc005598b0ecc73b",
+    "rrun_410dbb0e743b6fa6aee26154cc5fb335",
+    "rrun_4207321439053fff848c1511ab759fd6",
+    "rrun_46d41c052cf162d1b3a9bdea00c924aa",
+    "rrun_49f2de42a743b389225de7d90cda12ef",
+    "rrun_4ff0123f91bd9fc12882f91cd9500d31",
+    "rrun_4ff6b40a5933f04e63f94d9d168b03e8",
+    "rrun_5a932e8c5034f54d01dcc669387f9fa6",
+    "rrun_63cb13ba4da8070b1869db8bc97279c7",
+    "rrun_649c7ce30af9cf20404ee47382abd5fc",
+    "rrun_67222705ff5fd44d8b60972117d5d5e4",
+    "rrun_6ce938f20d47995a95404402973cc0e7",
+    "rrun_723dde039dc746255f5cf00b9f005664",
+    "rrun_7341b7db385c165c3557440fb3a05660",
+    "rrun_7479cf8c760635a0af55dcf7e3b036bb",
+    "rrun_749dc1d0c0101832750453048fc56989",
+    "rrun_757951e176fd419ac8af8eb3d742a309",
+    "rrun_79a7266a1f369a6248e1a9b7dd4fdc65",
+    "rrun_7cab4bdc5d665c4c00974de4112cd1dd",
+    "rrun_856acf420c3704ab6baea7cb57a9b52d",
+    "rrun_8851523ea370e9c48f33c146d4e7f76a",
+    "rrun_8c1a6dae0644a26a2140648b9c1e986b",
+    "rrun_9058f569de1a40fd8d626065f51b052b",
+    "rrun_957061a251be296603c8ad9aa9e3b529",
+    "rrun_9c7c46e28e6816b6cc708f68c9fb0641",
+    "rrun_9fdb44dbb7aa40da145cb9fe94b8659b",
+    "rrun_a1a690bc863dd6bf57c57555bb7873a3",
+    "rrun_a40ddf4a99fc4e85d5f8cfd3a25737b7",
+    "rrun_a66c07dc37ff9df7c54e45fbe121c72b",
+    "rrun_a730d4fabfdd909ee976b31c9f397b5e",
+    "rrun_aec344182f397341e68e4620dff58dda",
+    "rrun_b0ea6b2464c0a1da09b4f775f45cf841",
+    "rrun_b419cf8c9b234ac5664dea8a387b4fad",
+    "rrun_b500b2051d70d990fd8349eda94b8af3",
+    "rrun_b562046b515640702d7d85ef716ae17d",
+    "rrun_b900a5727cab9e89d389284e374452b1",
+    "rrun_b95222e84b50c86a31606535af9be583",
+    "rrun_b9b77c9571f0aabf516200c6d1f08c27",
+    "rrun_bd8b70b6e1b9ac5f67c44b1c3b7c3956",
+    "rrun_c381a8cd94a2f1fdc4576d335d28122c",
+    "rrun_c9e8105b89e1a40c7abbb54a7f5f5719",
+    "rrun_ca8235036db74e4faec71d717b3173ea",
+    "rrun_caf61536e83d0b380cea9bba3d1cee97",
+    "rrun_cf90f3732b5f1eb1b8167a0b69b2e0e9",
+    "rrun_d189d33355b0c4b6fbe62026baa3198b",
+    "rrun_d38558862385640d426f73661261dd72",
+    "rrun_d40ce9ff58344a7408f41e5dc74569b0",
+    "rrun_d9e3794794f84289ae2aa9d6363817be",
+    "rrun_dccd9945a29601d7a2466f09b83b1999",
+    "rrun_df491c8dd3de7415f25a9f56ef201436",
+    "rrun_e3f782435f9443bad05ef4640d77c62a",
+    "rrun_e9311aa245b3379cd56b1ae515955c61",
+    "rrun_eba245ce0e1e544dea69eb51abff1a0e",
+    "rrun_ede58cdf1594732c4d5912edad040e32"
   ],
   "scope_approval_refs": [
     "DX-444 (AP-01…04)",
@@ -132,7 +131,7 @@
       "PROVIDER_PENDING": 1
     },
     "core_open_ids": [],
-    "matrix_digest": "ca97284a4b083c77"
+    "matrix_digest": "35dae0100aab01b6"
   },
   "qe_t": {
     "rows": 108,
@@ -143,17 +142,17 @@
     }
   },
   "receipts": {
-    "receipts": 299,
+    "receipts": 300,
     "by_status": {
       "BLOCKED": 5,
-      "PASS": 294
+      "PASS": 295
     },
-    "attempts": 336,
-    "first_attempt_pass": 257,
-    "failed_attempts": 37,
-    "receipts_with_failed_attempts": 37,
-    "skipped_attempt_dirs": 14,
-    "digest": "d40841687631da5f"
+    "attempts": 300,
+    "first_attempt_pass": 295,
+    "failed_attempts": 0,
+    "receipts_with_failed_attempts": 0,
+    "skipped_attempt_dirs": 15,
+    "digest": "df8ed3f7d540afe5"
   },
   "status": "MODULES_READY_WITH_EXTERNAL_BLOCKERS",
   "source": {
@@ -161,11 +160,11 @@
     "branch": "feat/ai-native/anx-00-01-thanhvuong",
     "approved_base_sha": "7818d5631e0da37563bca5715fd46d40b66ef1de",
     "checkpoint_t0_sha": "404d5f0c76e520650be3e11c61f3342eac63b71a",
-    "final_handoff_sha": "83bcac1fd086919446d0fc759808890ff702f03a",
-    "tested_checkout_sha": "ba2ec36261b1b41b530ca1289fb9f0bcbccc17c5",
-    "test_suite_sha": "5981ffa13d2f922ac42785751daf60b576aa12cf",
+    "final_handoff_sha": "26e148cf38b2861fee8bd379afaea486e7de4fe5",
+    "tested_checkout_sha": "ca431a50b34bc8e6b0b10468b97059bc8e0c26ed",
+    "test_suite_sha": "ca431a50b34bc8e6b0b10468b97059bc8e0c26ed",
     "workflow_sha": "383d1e22318f93399643775e7f62486548b21f71",
-    "product_tree_sha": "ba2ec36261b1b41b530ca1289fb9f0bcbccc17c5"
+    "product_tree_sha": "ca431a50b34bc8e6b0b10468b97059bc8e0c26ed"
   },
   "review": {
     "draft_pr_url": null,
@@ -184,9 +183,11 @@
   "qualification": {
     "non_provider_status": "PASS",
     "ci_run_refs": [
-      "closing 6 on the cell: ~/.config/ai-native-cell/closing/ba2ec36261b1-20261106T083717Z/ (plan.tsv 224 steps, steps.tsv, summary.tsv with first / retry / class, run_identity.json status FAIL on six first attempts, lanes-fast (FAIL: F79 only), lanes-db_worker PASS, per-spec logs and traces); DX-485",
-      "reruns 2026-11-07 02:54–02:58 UTC on the same cell from its export tree with the spec fixes f75ac644 / 98257712 / 5981ffa1: 17 / 17 tests PASS, each receipt keeps its first attempt under failed_attempt_refs (~/a4lanes/rerun6.log)",
-      "closing 5 on 383d1e22: ~/.config/ai-native-cell/closing/383d1e22318f-20261106T035921Z/ kept as failure history (DX-484)",
+      "closing 10 on the cell (the T_FIX acceptance closing, tested ca431a50): ~/.config/ai-native-cell/closing/ca431a50b34b-20261108T084617Z/ (plan.tsv 33 steps rc=0: lanes fast PASS (F79 did not recur) and db_worker PASS; reset, sandbox probe (isolation / limits / wall-kill) PASS; 8 slots PASS incl. two-replica fence; worker evidence; flag-off / flag-on pair PASS; adapter off / test PASS; BR-110 diff 0 (77 tables, 32 376 rows, 34 ai_native migrations, append-only probe held); ops_check ×3 PASS; leak scan none (1 947 sources); runbook PASS steps, steps.tsv, summary.tsv with first / retry / class, run_identity.json status PASS, lanes-fast PASS, lanes-db_worker PASS, per-spec logs and traces); DX-486",
+      "closing 10 pre on c8d89c28 (qe-p22a-start-entries only, not acceptance; ~/.config/ai-native-cell/closing/c8d89c28ffba-20261108T083105Z/): the session-bound test PASS (F91 fix), the cold test FAIL at its registered-version precondition on a fresh cell (F92, spec setup fixed ca431a50); closing 10 pre on ca431a50 (qe-p22a-start-entries only): PASS first attempt, 27 s, out ~/.config/ai-native-cell/closing/ca431a50b34b-20261108T084042Z (~/a4lanes/closing10pre_ca431a50.log)",
+      "closing 9 on c969b788: ~/.config/ai-native-cell/closing/c969b78854d4-20261108T044133Z/ kept as failure history and F91 evidence (191 / 192 first-attempt PASS, qe-p22a-start-entries FAIL on its session-bound test = product defect F91; qe-a4b-a11y-headings PASS = F90 closed, dock-05-pending PASS); receipts/c969b78854d4/ 301 originals; closing 9 pre on c969b788 (a11y-headings only, PASS 42 s): ~/a4lanes/closing8pre_c969b788.log",
+      "closing 8 on b6fd5d38: ~/.config/ai-native-cell/closing/b6fd5d380064-20261107T150533Z/ kept as failure history and F90 evidence (191 / 192 first-attempt PASS, qe-a4b-a11y-headings FAIL on 05 = spec precondition F90; dock-05-pending PASS = F88 / F89 closed); receipts/b6fd5d380064/ 301 originals",
+      "closing 7 on 98f7c628: ~/.config/ai-native-cell/closing/98f7c628877d-20261107T053436Z/ kept as F89 evidence only (dock-05-pending FAIL_NO_OUTSIDE_CAUSE, 191 / 192); closing 6 on ba2ec362 (receipts invalidated by T_FIX) and closing 5 on 383d1e22 kept as failure history (DX-484, DX-485)",
       "no GitHub run: the ai-native-real job is a proposal for Bobby (ci_ai_native_real.proposed.yml, sent with the hand-off); .github is control plane"
     ],
     "scope_resolution_ref": "SCOPE_RESOLUTION_A4.md",
@@ -408,6 +409,7 @@
           "DX-477",
           "F77",
           "F86",
+          "F90",
           "QE-T047",
           "UXB-T015"
         ]
@@ -418,6 +420,15 @@
           "A4-QA-04",
           "F63",
           "QF-01-14",
+          "QF-05-21"
+        ]
+      },
+      {
+        "test_id": "QE-A4B-dock-05-pending",
+        "mapped_requirement_ids": [
+          "A4-QA-04",
+          "DX-485",
+          "F63",
           "QF-05-21"
         ]
       },
@@ -1179,12 +1190,6 @@
         ]
       },
       {
-        "test_id": "QE-P19C-plan-superseded",
-        "mapped_requirement_ids": [
-          "QF-04-19"
-        ]
-      },
-      {
         "test_id": "QE-P19C-register-stage",
         "mapped_requirement_ids": [
           "QF-04-06"
@@ -1542,6 +1547,7 @@
       {
         "test_id": "QE-P22A-start-cold",
         "mapped_requirement_ids": [
+          "F92",
           "QF-01-07"
         ]
       },
@@ -2163,6 +2169,13 @@
         "why": "every assertion reads as a refusal, some also as a positive observation"
       },
       {
+        "test_id": "QE-P19C-plan-superseded",
+        "mapped_requirement_ids": [
+          "QF-04-19"
+        ],
+        "why": "every assertion reads as a refusal, some also as a positive observation"
+      },
+      {
         "test_id": "QE-P19C-register-stage-after",
         "mapped_requirement_ids": [
           "QF-04-06"
@@ -2349,6 +2362,11 @@
         "ref": "QE-A4B-dock-01-05",
         "kind": "receipt.limitation",
         "clause": "the readout tools' pending-evidence state (a pinned run whose evidence is not published yet) is unit-only (a4bDock.test.tsx): no active run is created here; the reason sentence of a server code is compared by its `<tool> · ` prefix and the row's own detail, not word for word"
+      },
+      {
+        "ref": "QE-A4B-dock-05-pending",
+        "kind": "receipt.limitation",
+        "clause": "one run on one cell; the pending window is the worker's run time (recorded in ms); the reason sentence is the product's constant, read from the page"
       },
       {
         "ref": "QE-A4C-sizing-consistency",
@@ -2878,7 +2896,7 @@
       {
         "ref": "QE-P19B-fe-review-diff-dock",
         "kind": "receipt.limitation",
-        "clause": "the tab and the open diff are view state and are not kept across a reload (session ses_6hsrdjztutblfh4qii6s)"
+        "clause": "the tab and the open diff are view state and are not kept across a reload (session ses_vnn3msbs4eaute4nzxqs)"
       },
       {
         "ref": "QE-P19B-gateway-errors",
@@ -3003,7 +3021,7 @@
       {
         "ref": "QE-P19D-next-decisions",
         "kind": "receipt.limitation",
-        "clause": "one decision (dcn_2qjyikpbxto6kad24qjc) proposed through the API as the other tab's move; ALPHA pin through the API; two sessions of one person stand for the two readers of the profile"
+        "clause": "one decision (dcn_koanlihr75zcsojdb64z) proposed through the API as the other tab's move; ALPHA pin through the API; two sessions of one person stand for the two readers of the profile"
       },
       {
         "ref": "QE-P19D-next-source",
@@ -3706,6 +3724,11 @@
         "clause": "chart-only focus mode: not built on any screen; removed on 01 by decision (DX-P4A-12), 01 draws no chart; Expand conversation (QF-SH-18) focuses the chat, not the chart"
       },
       {
+        "ref": "QF-03-16",
+        "kind": "matrix.missing_clause",
+        "clause": "A4 (QA-05, DX-485): the sizing read-back from the run's OOS observations is BLOCKED (QE-A4C-sizing-consistency: HISTORICAL_WINDOW_EXECUTION_CUSTODY_NOT_RECORDED); the chain template → pack → plan → run is proven by the requested-spec digest, the Hub refusals row and the known-input probe; owner of the custody record: Research (Bobby / codex)"
+      },
+      {
         "ref": "QF-03-20",
         "kind": "matrix.missing_clause",
         "clause": "indicators toolbar on 03: removed by decision (DX-P4A-13); 03 has no Library entry; the Library opens from 01, 05 and 06 (QF-SH-36) and helper plots are bound on 02 (QF-02-25)"
@@ -3731,156 +3754,7 @@
         "clause": "the flag-off half of QF-SH-31 (404 AI_NATIVE_NOT_ENABLED on every route) is QE-J12; the researcher's session id is read through the researcher's own list (setup)"
       }
     ],
-    "failed_attempt_refs": [
-      {
-        "test_id": "QE-A3G-availability",
-        "ref": "attempts/QE-A3G-attempt-2026-11-06T113852246Z (failed: Error: page.goBack: Protocol error (Page.getNavigationHistory): Not attached to an active page)"
-      },
-      {
-        "test_id": "QE-A3G-hub-back",
-        "ref": "attempts/QE-A3G-attempt-2026-11-06T113852246Z (failed: Error: page.goBack: Protocol error (Page.getNavigationHistory): Not attached to an active page)"
-      },
-      {
-        "test_id": "QE-A3G-journey",
-        "ref": "attempts/QE-A3G-attempt-2026-11-06T113852246Z (failed: Error: page.goBack: Protocol error (Page.getNavigationHistory): Not attached to an active page)"
-      },
-      {
-        "test_id": "QE-A3G-library-origin",
-        "ref": "attempts/QE-A3G-attempt-2026-11-06T113852246Z (failed: Error: page.goBack: Protocol error (Page.getNavigationHistory): Not attached to an active page)"
-      },
-      {
-        "test_id": "QE-J05-agent-actions",
-        "ref": "attempts/QE-J05-attempt-2026-11-06T091828468Z (failed: TimeoutError: page.waitForResponse: Timeout 20000ms exceeded while waiting for event \"response\")"
-      },
-      {
-        "test_id": "QE-J08-evidence-next-version",
-        "ref": "attempts/QE-J08-attempt-2026-11-06T091915340Z (failed: TimeoutError: locator.getAttribute: Timeout 20000ms exceeded.)"
-      },
-      {
-        "test_id": "QE-P14-checkpoint-records",
-        "ref": "attempts/QE-P14-checkpoint-records-attempt-2026-11-06T095749500Z (failed: Error: a COMPLETED qe-j05-* run with evidence)"
-      },
-      {
-        "test_id": "QE-P19D-branch-scope",
-        "ref": "attempts/QE-P19D-attempt-2026-11-06T103013601Z (failed: Error: expect(locator).toBeEnabled() failed)"
-      },
-      {
-        "test_id": "QE-P19D-chart-absence",
-        "ref": "attempts/QE-P19D-attempt-2026-11-06T103013601Z (failed: Error: expect(locator).toBeEnabled() failed)"
-      },
-      {
-        "test_id": "QE-P19D-dataset-chart-state",
-        "ref": "attempts/QE-P19D-attempt-2026-11-06T103013601Z (failed: Error: expect(locator).toBeEnabled() failed)"
-      },
-      {
-        "test_id": "QE-P19D-lane-conflict",
-        "ref": "attempts/QE-P19D-attempt-2026-11-06T103013601Z (failed: Error: expect(locator).toBeEnabled() failed)"
-      },
-      {
-        "test_id": "QE-P19D-provider-consent",
-        "ref": "attempts/QE-P19D-attempt-2026-11-06T103013601Z (failed: Error: expect(locator).toBeEnabled() failed)"
-      },
-      {
-        "test_id": "QE-P19D-read-lanes",
-        "ref": "attempts/QE-P19D-attempt-2026-11-06T103013601Z (failed: Error: expect(locator).toBeEnabled() failed)"
-      },
-      {
-        "test_id": "QE-P20A-ask-follow-up",
-        "ref": "attempts/QE-P20A-attempt-2026-11-06T104121170Z (failed: Error: expect(locator).toHaveText(expected) failed)"
-      },
-      {
-        "test_id": "QE-P20A-capsule-read",
-        "ref": "attempts/QE-P20A-attempt-2026-11-06T104121170Z (failed: Error: expect(locator).toHaveText(expected) failed)"
-      },
-      {
-        "test_id": "QE-P20A-choose-data",
-        "ref": "attempts/QE-P20A-attempt-2026-11-06T104121170Z (failed: Error: expect(locator).toHaveText(expected) failed)"
-      },
-      {
-        "test_id": "QE-P20A-clear-range",
-        "ref": "attempts/QE-P20A-attempt-2026-11-06T104121170Z (failed: Error: expect(locator).toHaveText(expected) failed)"
-      },
-      {
-        "test_id": "QE-P20A-continue-analysis",
-        "ref": "attempts/QE-P20A-attempt-2026-11-06T104121170Z (failed: Error: expect(locator).toHaveText(expected) failed)"
-      },
-      {
-        "test_id": "QE-P20A-import-source",
-        "ref": "attempts/QE-P20A-attempt-2026-11-06T104121170Z (failed: Error: expect(locator).toHaveText(expected) failed)"
-      },
-      {
-        "test_id": "QE-P20A-library",
-        "ref": "attempts/QE-P20A-attempt-2026-11-06T104121170Z (failed: Error: expect(locator).toHaveText(expected) failed)"
-      },
-      {
-        "test_id": "QE-P20A-next-actions",
-        "ref": "attempts/QE-P20A-attempt-2026-11-06T104121170Z (failed: Error: expect(locator).toHaveText(expected) failed)"
-      },
-      {
-        "test_id": "QE-P20A-next-records",
-        "ref": "attempts/QE-P20A-attempt-2026-11-06T104121170Z (failed: Error: expect(locator).toHaveText(expected) failed)"
-      },
-      {
-        "test_id": "QE-P20A-preferences",
-        "ref": "attempts/QE-P20A-attempt-2026-11-06T104121170Z (failed: Error: expect(locator).toHaveText(expected) failed)"
-      },
-      {
-        "test_id": "QE-P20A-read-again",
-        "ref": "attempts/QE-P20A-attempt-2026-11-06T104121170Z (failed: Error: expect(locator).toHaveText(expected) failed)"
-      },
-      {
-        "test_id": "QE-P20A-read-cancel-home",
-        "ref": "attempts/QE-P20A-attempt-2026-11-06T104121170Z (failed: Error: expect(locator).toHaveText(expected) failed)"
-      },
-      {
-        "test_id": "QE-P20A-read-dock",
-        "ref": "attempts/QE-P20A-attempt-2026-11-06T104121170Z (failed: Error: expect(locator).toHaveText(expected) failed)"
-      },
-      {
-        "test_id": "QE-P20A-read-nav",
-        "ref": "attempts/QE-P20A-attempt-2026-11-06T104121170Z (failed: Error: expect(locator).toHaveText(expected) failed)"
-      },
-      {
-        "test_id": "QE-P20A-refine-rows",
-        "ref": "attempts/QE-P20A-attempt-2026-11-06T104121170Z (failed: Error: expect(locator).toHaveText(expected) failed)"
-      },
-      {
-        "test_id": "QE-P20A-route-chip",
-        "ref": "attempts/QE-P20A-attempt-2026-11-06T104121170Z (failed: Error: expect(locator).toHaveText(expected) failed)"
-      },
-      {
-        "test_id": "QE-P20A-seed",
-        "ref": "attempts/QE-P20A-attempt-2026-11-06T104121170Z (failed: Error: expect(locator).toHaveText(expected) failed)"
-      },
-      {
-        "test_id": "QE-P20A-start-actions",
-        "ref": "attempts/QE-P20A-attempt-2026-11-06T104121170Z (failed: Error: expect(locator).toHaveText(expected) failed)"
-      },
-      {
-        "test_id": "QE-P20A-start-dock",
-        "ref": "attempts/QE-P20A-attempt-2026-11-06T104121170Z (failed: Error: expect(locator).toHaveText(expected) failed)"
-      },
-      {
-        "test_id": "QE-P20A-verify-actions",
-        "ref": "attempts/QE-P20A-attempt-2026-11-06T104121170Z (failed: Error: expect(locator).toHaveText(expected) failed)"
-      },
-      {
-        "test_id": "QE-P20A-write-actions",
-        "ref": "attempts/QE-P20A-attempt-2026-11-06T104121170Z (failed: Error: expect(locator).toHaveText(expected) failed)"
-      },
-      {
-        "test_id": "QE-P20A-write-details",
-        "ref": "attempts/QE-P20A-attempt-2026-11-06T104121170Z (failed: Error: expect(locator).toHaveText(expected) failed)"
-      },
-      {
-        "test_id": "QE-P28-new-links",
-        "ref": "attempts/QE-P28-new-links-attempt-2026-11-06T105801478Z (failed: Error: data-registered-open 06)"
-      },
-      {
-        "test_id": "QE-W5-walkthrough-recheck",
-        "ref": "attempts/QE-W5-attempt-2026-11-06T093552983Z (failed: TimeoutError: locator.textContent: Timeout 20000ms exceeded.)"
-      }
-    ],
+    "failed_attempt_refs": [],
     "case_rule": "tools/closing_manifest.py REFUSAL / POSITIVE / SETUP: refusal = every non-setup assertion refusal-shaped and none positive-shaped; ambiguous = counted in neither list"
   },
   "handoff": {
@@ -4126,15 +4000,15 @@
     ],
     "debt_scan": {
       "sources": {
-        "FEATURE_ACTION_TEST_MATRIX.json": "35f2a210088076a3",
-        "QE_T_REGISTER.md": "c8f406a158b963b4",
-        "REAL_BROWSER_E2E_REPORT.md": "20e818fe4125b32e"
+        "FEATURE_ACTION_TEST_MATRIX.json": "8f1f11a5fc18c7b1",
+        "QE_T_REGISTER.md": "d5944ef374423501",
+        "REAL_BROWSER_E2E_REPORT.md": "2f1d5aa0c4a68ceb"
       },
       "rows_scanned": {
         "matrix": 236,
         "qe_t": 108,
-        "findings": 87,
-        "receipts": 299
+        "findings": 92,
+        "receipts": 300
       },
       "excluded_from_debt": {
         "matrix:DECISION_RECORDED": 3,
