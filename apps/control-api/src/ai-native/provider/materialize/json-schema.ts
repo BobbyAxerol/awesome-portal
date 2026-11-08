@@ -180,6 +180,13 @@ function recordSchema(def: AnyDef, walk: Walk): JsonSchema {
 }
 
 function convert(schema: z.ZodTypeAny, walk: Walk): JsonSchema {
+  const converted = convertNode(schema, walk);
+  return typeof schema.description === "string"
+    ? { ...converted, description: schema.description }
+    : converted;
+}
+
+function convertNode(schema: z.ZodTypeAny, walk: Walk): JsonSchema {
   const def = defOf(schema);
   switch (def.typeName) {
     case z.ZodFirstPartyTypeKind.ZodString:

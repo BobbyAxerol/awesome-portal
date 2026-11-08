@@ -18362,7 +18362,7 @@ làm đổi Research, chưa enable production và chưa promote dev/main.
 | ANPI-P4 | `SOURCE_COMMITTED / NATIVE_PROPOSAL_CONTINUATION_PASS / C4_PASS` | `fb11cee18d04b999d63416b7f1e80430b455b500`; normal-hook exit 0, exact tree/identity, clean worktree and final C4 verified by `/tmp/anpi-p4-x90_er9q/checks/P4_PHASE_CLOSEOUT.json`. 14,439 backend tests passed; both native slots consumed. See §15.16–15.17 |
 | ANPI-P5 | `SOURCE_COMMITTED / NATIVE_REVIEW_PASS / FINAL_CLOSEOUT_ENFORCED_AT_LANDING` | Source `b53704565…` passed the normal hook (1,942 contract / 14,490 backend tests). Actual approved two-run compute, native review (13 checks) and browser functional readout (7 checks) passed. 15/17 native slots consumed, USD15.12288 reserved; 16–17 unused. Exact final docs landing and phase-wide C4 are enforced by `P5_PHASE_CLOSEOUT.json`; see §15.17 and the final closeout packet |
 | ANPI-P6 | `SOURCE_COMMITTED / FAULT_SECURITY_OPS_PASS / C4_PASS` | `d52181bd24aeb9344450ebb01d35d0acfd769dc7`; normal hook exit0 (1,942 contracts / 14,520 backend PASS; 27 skipped / 1 todo), exact tree/identity and phase-wide C4 closed in `/tmp/anpi-p6-25gzevur/checks/P6_PHASE_CLOSEOUT.json`. No native or compute calls. See §15.18 |
-| ANPI-P7 | `PARTIAL_QUALIFICATION / CITATION_SOURCE_RECOVERY_PENDING` | C2 `375a45e8` source normal hook PASS. Bobby approved total25/USD25.30, max7 new Q3 requests; all7 consumed, no compute. Native omitted five null optional fields after feedback, then failed two operation-ID refs; canonical read citation exists on the checkpoint card but not model tool-result content. No finding, READY or post-receipt END_TURN; no slot26/retry/new allowance. ANPI-CITATION-01 needs exact source/contract review before any new native case. Original evidence retained; see §15.20–15.22 |
+| ANPI-P7 | `PARTIAL_QUALIFICATION / GUIDANCE_SOURCE_ACCEPTANCE_ENFORCED_AT_LANDING` | C3 `f3c585ab` source normal hook/identity/tree/source C4 PASS; native Q3 then consumed slots26–32 without READY or END_TURN. Total32/USD32.40 allowance exhausted. Bobby approved descriptions/test plus one converter metadata hunk; strict/cross-loop/build, captured refusals,13 suites278 PASS/2 SKIP and9-check actual-PG offline replay PASS. Successor requires its own normal hook/clean pin/C4; native qualification remains OPEN. New native0/compute0/allowance0; see §15.24–15.25 |
 | Research promotion | `NOT_AUTHORIZED_BY_THIS_PLAN` | Quyết định riêng của Bobby trên exact qualified candidate |
 
 Không đồng nhất bốn mốc A4: `B-RECEIVE` nhận nguồn, `T-CLOSE` chấp nhận phần
@@ -19366,3 +19366,65 @@ No staging/source edits while hook runs. Native25/25 unchanged; new native0,
 compute0, allowance0, no budget request, source T/R write, push or activation.
 P7 remains OPEN/native-unqualified pending actual READY -> checks PASS ->
 durable receipt -> END_TURN, final handoff and whole-phase C4.
+
+## 15.25. ANPI-P7 — approved review-argument guidance and metadata conversion
+
+C3 source `f3c585ab1c08eb4d46b0a0d4d1c451c8777c7f77`, tree
+`2522b26a578f88bb9e82fedd5a42309c9cd22454`, actually passed its normal hook
+in5198.17s:1942 contract and14601 backend tests PASS,27 SKIP/1 TODO, restore
+preservation, exact BobbyAxerol identities, clean tree and source C4 PASS.
+This establishes C3 source acceptance, not native Q3 qualification.
+
+Bobby separately approved7 native requests and exact scoped Anthropic egress.
+Slots26–32 all returned complete HTTP200/tool_use, never END_TURN. Four
+authorized reads succeeded; PRIVATE_NOTES was correctly denied before effect.
+Both reviews.submit calls failed strict arguments, first required/nullable/scope
+shape, then observation_id:"new:0" instead of same-submission {new_index:0}.
+There was no finding, successful submit receipt, READY or source-check execution.
+The eighth request was blocked before POST/slot33. Preserve the actual failed
+case, immutable32 receipts and31-check independent audit; do not call this one
+missing continuation. Native32/32 is exhausted, cumulative ceiling USD32.40;
+new native0/compute0/allowance0, no new budget request or credential access.
+
+Owner-approved ANPI-REVIEW-ARGS-01 changes exactly three implementation/test
+paths: memory/memory.tools.args.ts descriptions, the new review-guidance
+regressions, and the separately approved json-schema.ts metadata wrapper.
+The real C3 converter dropped .describe(), so the extra7-line wrapper preserves
+trusted root/nested/transparent-wrapper descriptions; its conversion switch is
+unchanged. No validator/bound/union/permission/egress/source-check relaxation,
+model-argument repair, new dependency, prompt-pack or public API change.
+Schema/context bytes and digests change; future native grants must bind the
+clean successor instead of reusing the C3 grant.
+
+Offline evidence:27 new tests; focused6 suites129 PASS; full strict and
+cross-loop typechecks, build and real captured slot31/32 parser replay PASS.
+All37 tool structures/notes/order/effects/egress match accepted C3 after stripping
+only schema description metadata (catalog digest898f332b…); invalid native
+arguments still fail unchanged. Initial mount failure and wrong duplicate-value
+test fixture are retained; the fixture was corrected, not the domain rule.
+
+The first expanded run was277 PASS/1 FAIL/2 SKIP because the base Node image
+lacked Python (actual ENOENT). Environment-only retake uses the repository's
+existing canonical Node22.23.2/Python3.14.10 test image: identical13 suites,
+278 PASS/2 existing SKIP, including real PG and the actual preview worker.
+Passed compilers/build are explicitly reused on unchanged source/dependency
+bytes; no compiler setting or assertion changed for this environment repair.
+Rebuilt actual Nest/PG scripted replay passed9 checks: READY/prose UNVERIFIED,
+six source checks, durable submit receipt then END_TURN. It is OFFLINE ONLY,
+not proof that the model now generates correct arguments. Exact-owned cleanup
+PASS; root28.23% free attaches the below30% observation, above20% floor.
+
+Source delivery remains conditional on its own normal five-path commit hook,
+BobbyAxerol author AND committer, reviewed parent/tree, clean worktree,
+unchanged T/R/kernel/32 receipts and source C4. Do not edit source/index while
+the hook runs; a failure stops without automatic retry. Only terminal receipts
+pin C_GUIDANCE; no successor SHA is claimed by this tracking text.
+P7 stays OPEN pending native READY -> six checks PASS -> durable receipt ->
+native END_TURN, handoff and whole-phase C4. No native, source-branch write,
+push, production activation or promotion is authorized by this source slice.
+
+[Scope, actual evidence, reuse, rollback and remaining gate](ai_native_loop/integration/ANPI_P7_REVIEW_ARGUMENT_GUIDANCE_2026-11-08.md).
+Private root: `/tmp/anpi-p7-guidance-1L0NA1PG/`; final offline authority is
+`envfix-v1/VALIDATION_RESULT.json`, not the preserved initial FAIL. Normal-hook
+source acceptance requires `source-normal.result.json`, `source-C4.json` and
+`SOURCE_CLOSEOUT.json`; the draft pin is `CANDIDATE_GUIDANCE_DRAFT.json`.

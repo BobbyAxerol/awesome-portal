@@ -33,7 +33,8 @@ export const MEMORY_TOOL_MAX_CHARS = 8_192;
  * alpha, a run id with a persisted receipt in this session, or `new:<index>`
  * naming an observation of the same submission (replaced by its id on write).
  */
-export const MemoryLineRefSchema = z.string().min(1).max(200).regex(/^(new:[0-7]|(obs|asm|dcn)_[a-z2-7]{20}|[A-Za-z0-9][A-Za-z0-9._:-]{0,199})$/);
+export const MemoryLineRefSchema = z.string().min(1).max(200).regex(/^(new:[0-7]|(obs|asm|dcn)_[a-z2-7]{20}|[A-Za-z0-9][A-Za-z0-9._:-]{0,199})$/)
+  .describe('Line reference: "new:0" names observations[0] of this submission. This string grammar belongs to keep/limits/next_test refs, NOT assessment.observation_refs or observation_id. Existing refs must resolve in the authorized scope.');
 
 const LineSchema = z.object({ text: z.string().min(1).max(400), refs: z.array(MemoryLineRefSchema).max(8) }).strict();
 
@@ -41,25 +42,29 @@ export const MemoryObservationArgumentSchema = z.object({
   assertion: z.string().min(1).max(2_000),
   value: AiNativeEvidenceValueSchema.nullable(),
   method: z.string().min(1).max(500).nullable(),
-  scope: AiNativeRecordScopeSchema,
+  scope: AiNativeRecordScopeSchema.describe("Only lane, window and fold are allowed; all three keys are required and nullable. Do not add run_id, revision or other evidence-ref keys here. Fixed-window protocols require fold:null."),
   run_id: AiNativeRefSchema.nullable(),
   refs: z.array(AiNativeProfileRefSchema).min(1).max(16),
   role: AiNativeObservationRoleSchema.optional(),
-  motivated_by_observation_id: AiNativeObservationIdSchema.optional(),
+  motivated_by_observation_id: AiNativeObservationIdSchema.optional()
+    .describe("Optional existing server-issued obs_ id. Omit this key if unused; null and new:i are invalid. Never invent an id."),
 }).strict();
 
 const AssessmentObservationRefSchema = z.union([
-  z.object({ new_index: z.number().int().min(0).max(AI_NATIVE_MEMORY_LIMITS.observationsPerSubmit - 1) }).strict(),
-  z.object({ observation_id: AiNativeObservationIdSchema }).strict(),
+  z.object({ new_index: z.number().int().min(0).max(AI_NATIVE_MEMORY_LIMITS.observationsPerSubmit - 1)
+    .describe("Zero-based index into observations in this SAME submission, e.g. {new_index:0}. The observation must exist at that index.") }).strict(),
+  z.object({ observation_id: AiNativeObservationIdSchema
+    .describe('Existing authorized server-issued obs_ id only; NOT "new:0". For a new observation use the other union arm {new_index:0}.') }).strict(),
 ]);
 
 export const MemoryAssessmentArgumentSchema = z.object({
   hypothesis: z.string().min(1).max(2_000),
   rivals: z.array(z.string().min(1).max(2_000)).max(AI_NATIVE_MEMORY_LIMITS.rivals),
-  observation_refs: z.array(AssessmentObservationRefSchema).min(1).max(16),
+  observation_refs: z.array(AssessmentObservationRefSchema).min(1).max(16)
+    .describe('Each item is exactly {new_index:0} for this submission or {observation_id:"obs_<server-issued-id>"} for an existing observation. Never {observation_id:"new:0"}; do not mix the two keys.'),
   evidence_status: AiNativeAssessmentEvidenceStatusSchema,
   reasoning_summary: z.string().min(1).max(4_000),
-  scope: AiNativeRecordScopeSchema,
+  scope: AiNativeRecordScopeSchema.describe("Only lane, window and fold are allowed; all three keys are required and nullable. Fixed-window protocols require fold:null."),
 }).strict();
 
 export const MemoryDecisionArgumentSchema = z.object({
@@ -72,12 +77,13 @@ export const MemoryDecisionArgumentSchema = z.object({
 export const ReviewsSubmitArgumentsSchema = z.object({
   alpha_id: AiNativeAlphaIdSchema,
   observations: z.array(MemoryObservationArgumentSchema).max(AI_NATIVE_MEMORY_LIMITS.observationsPerSubmit),
-  assessment: MemoryAssessmentArgumentSchema.nullable(),
-  keep: z.array(LineSchema).max(AI_NATIVE_MEMORY_LIMITS.keep),
-  limits: z.array(LineSchema).max(AI_NATIVE_MEMORY_LIMITS.limits),
-  next_test: z.object({ question: z.string().min(1).max(400), reason: z.string().min(1).max(800), refs: z.array(MemoryLineRefSchema).max(8) }).strict().nullable(),
-  decision: MemoryDecisionArgumentSchema.nullable(),
-}).strict();
+  assessment: MemoryAssessmentArgumentSchema.nullable().describe("Required key: use null when no assessment is proposed, otherwise the complete declared object."),
+  keep: z.array(LineSchema).max(AI_NATIVE_MEMORY_LIMITS.keep).describe("Required array; use [] if there are no kept points."),
+  limits: z.array(LineSchema).max(AI_NATIVE_MEMORY_LIMITS.limits).describe("Required array; use [] if there are no limit lines."),
+  next_test: z.object({ question: z.string().min(1).max(400), reason: z.string().min(1).max(800), refs: z.array(MemoryLineRefSchema).max(8) }).strict().nullable()
+    .describe("Required key: use null when absent, otherwise question, reason and refs are all required."),
+  decision: MemoryDecisionArgumentSchema.nullable().describe("Required key: use null when no decision is proposed; a proposal never accepts findings or authorizes execution."),
+}).strict().describe("Always supply all seven keys: alpha_id, observations, assessment, keep, limits, next_test, decision. Use null for unused nullable fields and [] for unused arrays. Same-submission assessment refs use {new_index:0}, NOT {observation_id:\"new:0\"}. All findings remain proposals subject to source checks.");
 
 /** DX-206 `observations.propose`: one PROPOSED observation (any task kind). */
 export const ObservationsProposeArgumentsSchema = z.object({
