@@ -125,6 +125,7 @@ afterEach(async () => { for (const s of services.splice(0)) await s.onApplicatio
 describe("BE-P16 snapshot: the baseline barrier of the named fleet read", () => {
   it("names the publication it pairs with, the fingerprint and the bounds, and carries no figure", async () => {
     const h = harness();
+    const encode = vi.spyOn(h.codec, "encode");
     const s = await h.snapshot();
     expect(alphaFleetRealtimeSnapshot.safeParse(s).success).toBe(true);
     expect(s).toMatchObject({ dataset: "alpha_fleet_overview", semantics: "NOTIFICATION_ONLY", workspace_id: WS, environment: "paper",
@@ -140,7 +141,12 @@ describe("BE-P16 snapshot: the baseline barrier of the named fleet read", () => 
     expect(s.scope_fingerprint).toMatch(/^sha256:[a-f0-9]{64}$/);
     const cursor = s.stream.state === "AVAILABLE" ? s.stream.resume_cursor : "";
     expect(cursor).toMatch(/^sr1\./); expect(cursor.length).toBeLessThanOrEqual(4096);
-    expect(cursor).not.toContain("mf1");
+    expect(encode).toHaveBeenCalledTimes(1);
+    const [binding, source] = encode.mock.calls[0]!;
+    expect(source).toMatch(/^mf1\./);
+    expect(cursor).not.toBe(source);
+    expect(h.codec.decode(cursor, binding)).toBe(source);
+    expect(() => decodeFleetCoordinate(cursor)).toThrow(ScopedReplayError);
   });
   it("reads only head metadata and the qualification scalar, never a payload document", async () => {
     const h = harness();

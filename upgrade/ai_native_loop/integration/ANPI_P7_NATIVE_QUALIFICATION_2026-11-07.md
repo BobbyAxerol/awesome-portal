@@ -1,8 +1,19 @@
 # ANPI-P7 native qualification — 2026-11-07
 
-Current status: **PARTIAL_QUALIFICATION / Q3_NATIVE_REVIEW_OPEN**.
+Current status: **PARTIAL_QUALIFICATION / C2_NATIVE_Q3_CAP_EXHAUSTED**.
 P7 is not closed. No next phase, runtime activation or promotion is implied.
 Times in owner-facing reports use Asia/Saigon; machine receipts retain UTC.
+
+Latest: clean C2 `375a45e8dbf3e0ba7a0a4e60823d9d13917af760` passed its normal
+source hook and received Bobby's exact25-request/USD25.30 allowance. Seven
+new native Q3 requests consumed slots19–25; Q3 is still NOT_QUALIFIED. The
+model corrected five null optional fields after feedback, then supplied two
+invalid readout operation IDs. Canonical citation metadata existed on the
+checkpoint card but was absent from native tool-result content. No slot26,
+compute, automatic retry or budget escalation. Current evidence and request
+ANPI-CITATION-01 are in
+[the C2 result](ANPI_P7_C2_NATIVE_REVIEW_AND_CITATION_GAP_2026-11-07.md).
+The18-request notes below are retained historical evidence, not current usage.
 
 ## Source and authority
 

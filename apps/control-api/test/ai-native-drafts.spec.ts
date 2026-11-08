@@ -392,8 +392,13 @@ describe("S12-P9 · the read model says which draft is locked by its registratio
     registrations.rows.push({ registration_id: newAiNativeId("reg"), alpha_id: "alpha-demo", alpha_version_id: "av_alpha-demo_6", source_digest: head.source_digest, draft_id: draft.draft_id, revision_id: head.revision_id });
     const child = (await h.drafts.create(actor, { origin: { kind: "PARENT_REVISION", parent_revision_id: head.revision_id }, idempotency_key: key() })).draft;
     const pin = (id: string) => [{ ref_kind: "DRAFT" as const, ref: id }] as never;
-    expect((await h.drafts.read(USER, WS, SID_FOR_AXIS, pin(draft.draft_id), 1))?.axes.draft?.registration).toEqual({ state: "DRAFT", alpha_version_id: "av_alpha-demo_6", locked: true });
-    expect((await h.drafts.read(USER, WS, SID_FOR_AXIS, pin(child.draft_id), 1))?.axes.draft?.registration).toEqual({ state: "DRAFT", alpha_version_id: "av_alpha-demo_6", locked: false });
+    const parentAxis = await h.drafts.read(USER, WS, SID_FOR_AXIS, pin(draft.draft_id), 1);
+    const childAxis = await h.drafts.read(USER, WS, SID_FOR_AXIS, pin(child.draft_id), 1);
+    if (!parentAxis || !("draft" in parentAxis.axes) || !childAxis || !("draft" in childAxis.axes)) {
+      throw new Error("Both pinned drafts must publish their registration axis");
+    }
+    expect(parentAxis.axes.draft.registration).toEqual({ state: "DRAFT", alpha_version_id: "av_alpha-demo_6", locked: true });
+    expect(childAxis.axes.draft.registration).toEqual({ state: "DRAFT", alpha_version_id: "av_alpha-demo_6", locked: false });
   });
 });
 // end S12-P9

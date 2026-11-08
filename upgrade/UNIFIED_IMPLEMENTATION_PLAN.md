@@ -18362,7 +18362,7 @@ làm đổi Research, chưa enable production và chưa promote dev/main.
 | ANPI-P4 | `SOURCE_COMMITTED / NATIVE_PROPOSAL_CONTINUATION_PASS / C4_PASS` | `fb11cee18d04b999d63416b7f1e80430b455b500`; normal-hook exit 0, exact tree/identity, clean worktree and final C4 verified by `/tmp/anpi-p4-x90_er9q/checks/P4_PHASE_CLOSEOUT.json`. 14,439 backend tests passed; both native slots consumed. See §15.16–15.17 |
 | ANPI-P5 | `SOURCE_COMMITTED / NATIVE_REVIEW_PASS / FINAL_CLOSEOUT_ENFORCED_AT_LANDING` | Source `b53704565…` passed the normal hook (1,942 contract / 14,490 backend tests). Actual approved two-run compute, native review (13 checks) and browser functional readout (7 checks) passed. 15/17 native slots consumed, USD15.12288 reserved; 16–17 unused. Exact final docs landing and phase-wide C4 are enforced by `P5_PHASE_CLOSEOUT.json`; see §15.17 and the final closeout packet |
 | ANPI-P6 | `SOURCE_COMMITTED / FAULT_SECURITY_OPS_PASS / C4_PASS` | `d52181bd24aeb9344450ebb01d35d0acfd769dc7`; normal hook exit0 (1,942 contracts / 14,520 backend PASS; 27 skipped / 1 todo), exact tree/identity and phase-wide C4 closed in `/tmp/anpi-p6-25gzevur/checks/P6_PHASE_CLOSEOUT.json`. No native or compute calls. See §15.18 |
-| ANPI-P7 | `PARTIAL_QUALIFICATION / VALIDATION_FEEDBACK_SOURCE_PENDING_QUALIFICATION` | T/R source normal hooks PASS; native Q3 still NOT_QUALIFIED. Superseded docs hook STOPPED before staging changed. Owner assigned safe validation feedback only, native0/compute0 this slice. Isolated build and focused/gateway tests PASS; actual-domain offline review with failed arguments then corrected submit reaches READY/checks PASS/END_TURN. Feedback-only source patch requires its own normal hook and clean candidate; original C native evidence is not qualification of changed code. Total18/19, reserveUSD18.18432, no new allowance. See §15.20–15.21 |
+| ANPI-P7 | `PARTIAL_QUALIFICATION / CITATION_SOURCE_RECOVERY_PENDING` | C2 `375a45e8` source normal hook PASS. Bobby approved total25/USD25.30, max7 new Q3 requests; all7 consumed, no compute. Native omitted five null optional fields after feedback, then failed two operation-ID refs; canonical read citation exists on the checkpoint card but not model tool-result content. No finding, READY or post-receipt END_TURN; no slot26/retry/new allowance. ANPI-CITATION-01 needs exact source/contract review before any new native case. Original evidence retained; see §15.20–15.22 |
 | Research promotion | `NOT_AUTHORIZED_BY_THIS_PLAN` | Quyết định riêng của Bobby trên exact qualified candidate |
 
 Không đồng nhất bốn mốc A4: `B-RECEIVE` nhận nguồn, `T-CLOSE` chấp nhận phần
@@ -19209,3 +19209,160 @@ exact-C native binding for the changed path: pin a clean successor and prepare
 an impact-scoped qualification packet before any new native allowance is used.
 P7 remains open until positive native Q3, required source checks/hook/handoff
 and phase-wide C4 are satisfied. No new phase or promotion is authorized.
+
+## 15.22. ANPI-P7 — exact-C2 native result and citation-delivery gap
+
+C2 `375a45e8dbf3e0ba7a0a4e60823d9d13917af760`, tree
+`a84a5cc6d7fbf1d86e753490740017ddf1bb54c9`, passed its full normal source hook
+and exact identity/runtime/cleanup checks. Bobby then approved the bound C2
+packet: max7 new Q3-only requests, replacement total25/USD25.30, no compute.
+The C2-specific offline case passed seven harness/six source checks; it was
+never substituted for native success.
+
+Actual native slots19–25 all returned HTTP200. The model read existing evidence,
+requested spec, claims and readout; PRIVATE_NOTES remained canonically denied.
+Its first submit failed five null optional observation links. The next native
+submit omitted all five after safe feedback, but retained two `readoutsGetV1`
+refs that violate the actually advertised operation-ID pattern. Canonical
+parser and schema agree. Both submits remained FAILED/nonretryable/no-effect;
+no finding or successful submit receipt. The eighth local send was blocked
+before HTTP by the owner cap, not a provider outage. Total25/25, no slot26,
+automatic retry, new compute or new allowance.
+
+Independent diagnosis found the canonical `aiNativeReadoutGetV1` on the actual
+readout checkpoint card but absent from native tool-result content. Request
+**ANPI-CITATION-01** asks for a bounded citation derived from that validated
+receipt at the gateway/provider boundary, preserving egress, trust, bounds and
+all source checks. No source fix or argument repair is hidden in this receipt.
+Schema-only correction parses; corrected source checks/native continuation are
+NOT_RUN. Review exact source/contract hunk before another candidate or paid case.
+
+All25 original responses reconcile to75 cumulative durable usage rows and25
+deduplicated requests. ReserveUSD25.25600, official-token estimateUSD0.0540219;
+invoice/cache outcome UNKNOWN. New compute/Apply/acceptance/approval/dispatch0.
+Native-slice C4 and key-value scan PASS, exact owned resources absent, journal
+key/cookies removed and root38.2% free, NO_ACTION_NEEDED. Tracking still requires
+the normal hook; phase-wide C4 and P7 remain open while native Q3 is unqualified.
+
+[Actual result, minimal repro, requested hunk/tests and remaining gates](ai_native_loop/integration/ANPI_P7_C2_NATIVE_REVIEW_AND_CITATION_GAP_2026-11-07.md).
+Private immutable evidence is under `/tmp/anpi-p7-kzguozp2/qualification/` in
+`q3-c2-v1/` and `native-q3-c2-owner25-v1/`. Source T/R remain read-only, handoff
+draft only; no promotion, push, activation or next-phase authority is implied.
+
+## 15.23. ANPI-P7 — approved receipt-derived citation delivery
+
+Bobby approved **ANPI-CITATION-01** on 2026-11-07: supply citation from the
+validated receipt, preserving authority/egress/bounds; implement and test offline
+first, with no additional native budget request. Scope remains integration B.
+
+Successful READ_AUTHORIZED output with a validated READ_RECEIPT now contains a
+typed `CITED_READ_RESULT` envelope in the existing opaque bridge-v1 content
+string. Verbatim tool content is accompanied by receipt operation_id/ref/time,
+complete/truncated/continuation only. No inferred mapping, whole-card leak,
+trusted instructions, native argument repair or wire/public-schema widening.
+The full JSON envelope respects the existing 32,768-character bound; invalid or
+oversized cited delivery fails typed instead of claiming complete or no read.
+
+Existing pre-execution policy and result-time consent/egress recheck are
+unchanged. Citation/result commit precedes submission; same/cross-attempt replay
+and native journal restoration preserve the exact receipt without another read.
+Tests and actual captured-C2 PostgreSQL rehearsal are offline-only. Their final
+hash-bound acceptance plus the complete normal source hook, clean identity/tree
+and C4 are required for source acceptance; no running hook is counted as PASS.
+
+Global native25/25 remains exhausted and immutable, with new native0/compute0.
+No slot26, new budget, runtime activation, source-branch write, push or promotion.
+P7 still needs native READY -> source checks PASS -> durable receipt -> END_TURN,
+then normal tracking/handoff and phase C4; offline READY cannot replace that.
+
+[Approved hunk, compatibility, required evidence and rollback](ai_native_loop/integration/ANPI_P7_VALIDATED_READ_CITATIONS_2026-11-07.md).
+Private evidence: `/tmp/anpi-citation-01-B1uxXK/`; preserve earlier failed runs.
+
+## 15.24. ANPI-P7 — owner-approved test-only source-gate recovery
+
+Bobby approved the exact12-file test-only packet on2026-11-07. The original
+tracking hook remains FAIL (14,560 PASS/1 FAIL/27 SKIP/1 TODO); the original
+full test compiler remains FAIL with15 diagnostics. A byte-verified unchanged-C2
+comparison reproduced all15 diagnostics byte-for-byte. These failures are
+retained, never waived or relabeled PASS. Recovery-v1 itself caught one wrong
+test-only type import (TS2459); it stopped before any repository/index writes.
+That raw failure remains at /tmp/anpi-source-gate-recovery-TIK8J4/. The exact
+canonical export in research/contracts.ts is used by the corrected final test.
+
+Recovery-v2 full compiler and21 suites passed, but its cross-loop cell omitted
+frontend dependencies and failed module/JSX resolution before build or delivery.
+That raw FAIL remains at /tmp/anpi-source-gate-recovery-v2-RfMQ9O/. Bobby approved
+the environment-only follow-through on2026-11-08: package/lock metadata are
+byte-matched to the existing frontend/Planning caches, mounted read-only, with
+installed-lock/version/module preflight. No source, lockfile or compiler
+settings changed to bypass those errors; final compiler gates actually rerun.
+
+Eleven test files now bind to existing canonical types/constructor/fixture
+contracts. The twelfth replaces an invalid short-substring assertion on random
+encrypted cursor text with real authenticated encode/decode round-trip and
+plain-coordinate refusal. Both draft-lock assertions and all existing scope,
+tampering, expiry, SQL-count and DB isolation assertions remain in force.
+No runtime change belongs to this12-test repair: +34/-21. No any/ts-ignore,
+strictness/schema/manifest/hook weakening or production cursor change.
+
+Exact private inputs passed full tsc --noEmit, cross-loop tsc and build;21
+suites467 PASS/8 existing SKIP, including all3 affected PostgreSQL specs using
+a real internal disposable DB. The final rebuilt citation replay passed7
+harness/six unchanged domain checks, READY/prose UNVERIFIED and durable-receipt
+END_TURN entirely offline. Scripted response correction is never production
+argument repair or native qualification. Both owned offline cleanups PASS.
+
+The coherent recovery/citation candidate carries the three already-staged
+tracking documents and the previously approved citation hunk: exactly19paths,
+on integration B only. Its own normal hook, BobbyAxerol author/committer, exact
+tree, clean working state, protected refs/kernel and C4 must actually PASS
+before source acceptance. No source/index edits while that hook owns the tree.
+The original T/R branches remain read-only; no push, activation or promotion.
+
+Evidence: /tmp/anpi-source-gate-envfix-cpXTc5/OFFLINE_ACCEPTANCE.json,
+VALIDATION_RESULT.json and recovery-offline-v1/cell-result.json. Final normal
+hook/identity/tree/C4 acceptance requires source-normal.result.json,
+source-C4.json and SOURCE_CLOSEOUT.json in the same private directory.
+
+Native25/25 remains exhausted and immutable; new native0/compute0, no slot26,
+new grant or budget request. P7 is STILL OPEN: actual native READY -> required
+source checks PASS -> durable receipt -> native END_TURN, tracking/handoff and
+whole-phase C4 remain the exit gate. Handoff is draft/native-unqualified.
+
+### Owner-approved citation consumer compatibility —2026-11-08
+
+The preceding19-path normal hook stopped with exit1 after5066.86s: diagnosis
+assertion and scripted draft-page consumers still expected the uncited body.
+Three suites failed, including the real-PG preview. Focused unchanged-source
+retake reproduced25 PASS/2 FAIL/1 SKIP. That interrupted hook remains FAIL;
+no prior commit/C3 or complete backend aggregate is inferred. Owned C4 PASS.
+
+Bobby approved exactly3 additional paths: sourceFromDraftReads and its comment
+in provider-test-adapter/scenarios.ts; the diagnosis assertion in
+test/ai-native-s11-k1.spec.ts; regression coverage in test/ai-native-a3-w3b.spec.ts.
+This is one TEST_ADAPTER implementation hunk plus tests, not an assertion-only
+repair. Existing source pin validation and DB preview test remain unchanged.
+The consumer accepts legacy pages or one bounded cited layer, never recursive;
+source bytes alone yield pins. Citation metadata is not permission or source.
+The diagnosis test asserts the actual receipt citation before inspecting the
+verbatim body; all existing diagnostic checks are retained.24 new cases cover
+source-derived non-template pins, pagination/order, inclusive32768 boundary,
+malformed/failed/oversized/nested output and immutable inputs.
+
+Focused67 PASS/1 existing SKIP. Exact source passed full strict/cross-loop
+typechecks, build, fresh migration and27 real-PG/scenario/replay/citation suites.
+Final rebuilt actual Nest/PG replay passed offline READY/prose UNVERIFIED,
+six source checks and receipt-bound END_TURN, with owned cleanup PASS. This
+does not qualify native Q3. First private admission missed two pending tracking
+copies; it stopped before Docker and was corrected from unchanged index bytes,
+without weakening the hash gate. Raw admission/previous failures are retained.
+
+Receipt root: /tmp/anpi-p7-consumer-repair-nvWnrY; OFFLINE_ACCEPTANCE.json and VALIDATION_RESULT.json.
+The22-path coherent slice preserves the previous19 paths; only these3 new
+consumer paths plus additive notes in the two existing docs are delivered.
+Source acceptance/C3 still requires its own normal hook, BobbyAxerol author AND
+committer, exact tree, clean worktree and source-C4/SOURCE_CLOSEOUT receipts.
+No staging/source edits while hook runs. Native25/25 unchanged; new native0,
+compute0, allowance0, no budget request, source T/R write, push or activation.
+P7 remains OPEN/native-unqualified pending actual READY -> checks PASS ->
+durable receipt -> END_TURN, final handoff and whole-phase C4.

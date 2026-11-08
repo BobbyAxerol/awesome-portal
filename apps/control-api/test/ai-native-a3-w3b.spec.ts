@@ -26,8 +26,9 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { loadConfig } from "../src/config";
 import { AI_NATIVE_TOOL_CATALOG } from "../src/ai-native/gateway/policy";
+import { AiNativeDraftTemplates } from "../src/ai-native/drafts/templates";
 import type { AiNativeEvent } from "../src/ai-native/session.contract";
-import { createScriptedTestAdapter, TEST_ADAPTER_SECOND_PROFILE_REF } from "../src/ai-native/provider-test-adapter";
+import { createScriptedTestAdapter, TEST_ADAPTER_SCENARIOS, TEST_ADAPTER_SECOND_PROFILE_REF, type ScenarioStepInput } from "../src/ai-native/provider-test-adapter";
 import { CONSENT_POLICY } from "./ai-native-a3-w3b.fixtures";
 import { bootP3Cell, eventsOf, p3Actor, type P3Actor, type P3Cell, type P3CellOptions } from "./ai-native-s12-p3.harness";
 
@@ -91,6 +92,11 @@ describe("QF-GW-26 · preview.request from the scripted adapter carries the decl
     expect(AI_NATIVE_TOOL_CATALOG.find((entry) => entry.name === "preview.request")?.effect_class).toBe("PREVIEW_CANDIDATE");
     expect(preview.card).toMatchObject({ kind: "PREVIEW_RECEIPT", draft_id: draft.draft_id, mode: "TARGET", status: "SUCCEEDED", current: true });
     // The pins came from the bytes draft.read handed the model: every declared name, ranges at their low end, the fixed value as declared.
+    const draftResult = cell.testAdapter!.submittedTools.flat()[0]!;
+    if (draftResult.outcome !== "SUCCEEDED") throw new Error("Missing successful draft read");
+    const cited = JSON.parse(draftResult.output.content!);
+    expect(cited).toMatchObject({ kind: "CITED_READ_RESULT", content: expect.any(String) });
+    expect(JSON.parse(cited.content).lines).toBeInstanceOf(Array);
     const submitted = cell.testAdapter!.submittedTools.flat().map((result) => result.request_key);
     expect(submitted.length).toBe(2);
     const listed = await cell.call(A, "GET", `/drafts/${draft.draft_id}/previews`);
@@ -120,6 +126,78 @@ describe("QF-GW-26 · preview.request from the scripted adapter carries the decl
 });
 
 // ====================================================================== QF-SH-32
+
+describe("ANPI-CITATION-01 · scripted draft pages remain bounded untrusted data", () => {
+  const source = new AiNativeDraftTemplates().load("sma-regime-example@1.0.0").source_text
+    .replace('"low": 5', '"low": 9').replace('"value": 1000', '"value": 3210');
+  const numbered = source.trimEnd().split("\n").map((line, index) => `${index + 1}\t${line}`);
+  const expectedPins = { fast: 9, slow: 24, gate: { decimal: "0.002" }, notional: 3210 };
+  const page = (lines = numbered, next: number | null = null) => JSON.stringify({ lines, next_line_from: next });
+  const cited = (content: string) => JSON.stringify({ kind: "CITED_READ_RESULT", content,
+    citation: { operation_id: "untrusted-metadata", ref: {}, lines: ["not source"], pins: { fast: 999 } } });
+  const result = (content: string | null, index = 0): ScenarioStepInput["toolResults"][number] => ({
+    tool_call_id: `tc_bars_tools_${index}_0`, outcome: "SUCCEEDED", content, failure_code: null,
+  });
+  function nextCall(toolResults: ScenarioStepInput["toolResults"], step = 1) {
+    const input: ScenarioStepInput = {
+      scenario: "bars_tools", args: { only: "preview", rev: "dr_aaaaaaaaaaaaaaaaaaaa" }, step, attempt: 0, resumes: 0,
+      turnId: "trn_aaaaaaaaaaaaaaaaaaaa", attemptId: "att_aaaaaaaaaaaaaaaaaaaa", taskId: "tsk_aaaaaaaaaaaaaaaaaaaa", userText: "",
+      pinned: [{ ref_kind: "DRAFT", ref: "dft_aaaaaaaaaaaaaaaaaaaa" }, { ref_kind: "MARKET", ref: "market-test" }],
+      offeredTools: ["draft.read", "preview.request"], toolResults, interaction: null, bridgeCalls: () => [],
+      content: { schema_version: "ai_native.context_materialization.v1", request_key: "req:page", prompt_layout_version: "layout-test",
+        blocks: [{ ref: "test-policy", kind: "TRUSTED_POLICY", stability: "VERSIONED", digest: `sha256:${"a".repeat(64)}`,
+          data_class: "PLATFORM_INSTRUCTIONS", content: "", token_estimate: 0, estimate: true }],
+        messages: [], tools: [], truncated: false, digest: `sha256:${"a".repeat(64)}` },
+    };
+    const item = TEST_ADAPTER_SCENARIOS.get("bars_tools")!.step(input).find((item) => "event" in item && item.event === "tool.call.completed");
+    return item && "event" in item ? item.payload : null;
+  }
+  function pinsOf(toolResults: ScenarioStepInput["toolResults"]) {
+    const call = nextCall(toolResults);
+    expect(call?.name).toBe("preview.request");
+    return (call!.arguments as { pins: unknown }).pins;
+  }
+
+  it.each(["legacy", "cited"])("reads %s source, not template defaults or citation pins, without changing the recorded bytes", shape => {
+    const content = shape === "legacy" ? page() : cited(page());
+    const inputs = [result(content)];
+    const before = structuredClone(inputs);
+    expect(pinsOf(inputs)).toEqual(expectedPins);
+    expect(inputs).toEqual(before);
+  });
+
+  it("keeps page order and numbered-line removal across legacy/cited pages", () => {
+    const first = result(page(numbered.slice(0, 12), 13));
+    expect(nextCall([first])).toMatchObject({ name: "draft.read", arguments: { line_from: 13 } });
+    const second = result(cited(page(numbered.slice(12))), 1);
+    expect(pinsOf([first, second])).toEqual(expectedPins);
+  });
+
+  it.each(["legacy", "cited"])("accepts exactly32768 characters but not32769 (%s)", shape => {
+    const body = shape === "legacy" ? page() : cited(page());
+    expect(pinsOf([result(body.padEnd(32_768, " "))])).toEqual(expectedPins);
+    expect(pinsOf([result(body.padEnd(32_769, " "))])).toEqual({});
+  });
+
+  it.each([
+    null, "not JSON", "null", "1", "[]", "{}", '{"lines":null}', '{"lines":"source"}',
+    JSON.stringify({ kind: "CITED_READ_RESULT", citation: {}, content: null }),
+    JSON.stringify({ kind: "CITED_READ_RESULT", citation: {}, content: {} }),
+    JSON.stringify({ kind: "CITED_READ_RESULT", citation: null, content: page() }),
+    JSON.stringify({ kind: "CITED_READ_RESULT", citation: [], content: page() }),
+    JSON.stringify({ kind: "CITED_READ_RESULT", content: page() }),
+    cited("not JSON"), cited("null"), cited("[]"), cited(cited(page())),
+    cited(JSON.stringify({ kind: "CITED_READ_RESULT", citation: {}, content: page(), lines: numbered })),
+  ])("does not invent pins from malformed or nested output (%#)", content => {
+    expect(pinsOf([result(content)])).toEqual({});
+  });
+
+  it("ignores failed reads, even when they carry parseable source", () => {
+    const failed = { ...result(cited(page())), outcome: "FAILED", failure_code: "TOOL_RESULT_INVALID_RECEIPT" };
+    expect(nextCall([failed])).toBeNull();
+    expect(pinsOf([failed, result(page(["1\t# no declaration"]), 1)])).toEqual({});
+  });
+});
 
 describe("QF-SH-32 · a second scripted TEST_ADAPTER profile (configuration only, default off)", () => {
   it("off by default: one admitted profile, provider.select disabled with AI_NATIVE_REASON_SINGLE_PROVIDER", async () => {

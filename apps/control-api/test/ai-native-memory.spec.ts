@@ -569,7 +569,7 @@ describe("S7-B1 · readout logic (DX-200, DX-201)", () => {
     expect(limits(readoutInput())).toEqual(["FIXED_WINDOWS_NO_FOLD_OR_OOS_CLAIM", "ONE_TRIAL_PER_NODE", "REUSED_RUN_NOT_INDEPENDENT", "CONFOUNDED_PAIR",
       "REUSE_SNAPSHOT_NOT_RE_RESOLVED", "EVIDENCE_PENDING"]);
     const facts = [RUN_A_W1, RUN_A_W2, RUN_A_W3, RUN_B_W2, RUN_B_W3].map((runId) => ({ run_id: runId, revision: REV_1, readiness: "COMPLETE" as const,
-      availability_state: "AVAILABLE" as const, read_at_utc_ms: 5, source_kind: "FIXTURE" as const }));
+      availability_state: "AVAILABLE" as const, read_at_utc_ms: 5, source_kind: "FIXTURE" as const, lane: "HISTORICAL" as const }));
     expect(limits(readoutInput({ facts }))).not.toContain("EVIDENCE_PENDING");
   });
 

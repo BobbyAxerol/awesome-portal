@@ -173,7 +173,8 @@ describe("S10-C1 · send action → task kind (BR-94)", () => {
   });
 
   it("a kind whose flag or context v1 is off is refused 409 before anything is written", async () => {
-    for (const over of [{ FEATURE_AI_NATIVE_ANALYSIS: "false" }, { FEATURE_AI_NATIVE_CONTEXT_V1: "false" }]) {
+    const overrides: Flags[] = [{ FEATURE_AI_NATIVE_ANALYSIS: "false" }, { FEATURE_AI_NATIVE_CONTEXT_V1: "false" }];
+    for (const over of overrides) {
       const h = harness(over);
       const sessionId = await h.session();
       const before = JSON.stringify({ tasks: h.store.state.tasks, attempts: h.store.state.attempts });

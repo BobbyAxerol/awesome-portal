@@ -1068,7 +1068,7 @@ describe("A3 U-R6 (BR-51) · helper layers: binding, job, read model, staleness"
     // A helper SERIES artifact as the worker writes it (the C1 candidate rows re-keyed; values are the worker's, never the control plane's).
     const result = succeededFor(job) as unknown as { artifacts: Array<Record<string, unknown>> };
     const candidateArtifact = result.artifacts.find((artifact) => artifact.artifact_key === "target_candidate")!;
-    const helperArtifact = { ...candidateArtifact, artifact_key: "helper_sma_fast", title: "Helper · Indicators.sma" };
+    const helperArtifact: Record<string, unknown> = { ...candidateArtifact, artifact_key: "helper_sma_fast", title: "Helper · Indicators.sma" };
     const artifactSchema = ajv.compile(JSON.parse(readFileSync(join(PREVIEW_DIR, "result-artifacts.schema.json"), "utf8")));
     const rows = { artifact_key: "helper_sma_fast", kind: "SERIES", rows: helperArtifact.inline_rows };
     expect(artifactSchema(rows), JSON.stringify(artifactSchema.errors)).toBe(true);

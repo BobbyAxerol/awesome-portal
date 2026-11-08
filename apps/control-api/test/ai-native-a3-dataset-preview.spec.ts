@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { readPreviewWindow } from "../src/ai-native/authoring/authoring.logic";
-import type { AiNativeMarketBinding } from "../src/ai-native/analysis/market-context.service";
+import type { AiNativeMarketBinding } from "../src/ai-native/session.contract";
 
 const HOUR = 3_600_000;
 const START = Date.UTC(2026, 4, 1);

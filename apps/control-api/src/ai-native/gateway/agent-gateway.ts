@@ -89,6 +89,7 @@ import { checkToolCall, modelMayInvoke } from "./policy";
 import { checkAttemptSubset, recordedToolSubset } from "./policy";
 import { recordExposures } from "../profile/exposure.service";
 import { AiNativeToolExecutor, ToolOutcomeError, ToolReadFailure } from "./tools";
+import { citedReadContent } from "./read-citation";
 // S8-B1 (DX-236…DX-239): provider selection, attempt binding and egress hooks; absent or flag off → the S7 path.
 import type { ToolCheck } from "./policy";
 import type { AiNativeProviderGateway, PreparePhase, PreparedProvider, ProviderFailure } from "../provider/gateway-hooks";
@@ -749,6 +750,10 @@ export class AgentGateway {
         evaluationScope: evaluationScopeOfPlan(ctx.attempt.context_plan), // S11-E1 (C1 leftover): the scope the plan recorded, for the evidence cache
       });
       summary = output.summary;
+      // ANPI-CITATION-01: checkpoint the same bounded citation the provider sees.
+      // No receipt mapping/argument repair; failed/denied/non-read tools stay unchanged.
+      const content = check.tool.effect_class === "READ_AUTHORIZED"
+        ? citedReadContent(output.content, output.truncated, output.card) : output.content;
       card = output.card ?? null;
       result = {
         schema_version: "ai_native.agent_bridge.tool_result.v1",
@@ -758,7 +763,7 @@ export class AgentGateway {
         request_key: requestKey,
         operation_receipt_ref: requestCheckpointId,
         outcome: "SUCCEEDED",
-        output: { kind: "INLINE_BOUNDED", content: output.content, artifact_ref: null, truncated: output.truncated, content_trust: "UNTRUSTED_TOOL_OUTPUT" },
+        output: { kind: "INLINE_BOUNDED", content, artifact_ref: null, truncated: output.truncated, content_trust: "UNTRUSTED_TOOL_OUTPUT" },
       };
     } catch (error) {
       // NA-05: a typed refusal is DENIED, a typed failure keeps its code; anything else is TOOL_EXECUTION_FAILED.

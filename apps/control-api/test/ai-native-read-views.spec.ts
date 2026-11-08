@@ -23,6 +23,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { describe, expect, it, vi } from "vitest";
+import { WindowExecutionPageSchema } from "../src/research/window-execution.contract";
 
 import { buildManifest } from "../src/ai-native/context/manifest";
 import { AI_NATIVE_REPLAY_READER, FixtureReplayReader, REPLAY_OPERATIONS, ResearchReplayReader } from "../src/ai-native/context/readers/replay";
@@ -71,7 +72,7 @@ describe("S10-C1 · read_replay new views (BR-27, F5-01)", () => {
     expect(read).toHaveBeenCalledWith(SCOPE, RUN, expect.objectContaining({ window: "HOLDOUT", fold_id: "fold_1", limit: 200 }), "ANALYTICS", undefined);
     const receipt = receiptOf(output);
     expect(receipt).toMatchObject({ source_kind: "REAL", operation_id: "researchWindowAnalyticsGetV1", group: "evidence_claims", ref: { run_id: RUN } });
-    const page = windowPage(RUN) as { rows: unknown[]; next_cursor: string | null };
+    const page = WindowExecutionPageSchema.parse(windowPage(RUN));
     expect(receipt.complete).toBe(page.next_cursor === null && page.rows.length <= 25 && !receipt.truncated);
     expect(REPLAY_OPERATIONS.WINDOW_ANALYTICS).toBe("researchWindowAnalyticsGetV1");
   });

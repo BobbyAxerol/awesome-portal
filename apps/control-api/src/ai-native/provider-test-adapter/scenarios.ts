@@ -152,19 +152,28 @@ function compactionLine(input: ScenarioStepInput): string {
 /**
  * A3-W3B (QF-GW-26): the source of one revision as this attempt's `draft.read` results handed it, numbering dropped, pages in order; the
  * next page's first line when the last page was cut; null when no read succeeded. Read as untrusted text, exactly what a model sees.
+ * Accept legacy pages or one bounded CITED_READ_RESULT layer. Citation metadata is never source, pins or permission; do not unwrap recursively.
  */
 function sourceFromDraftReads(input: ScenarioStepInput): { text: string; next: number | null } | null {
   const lines: string[] = [];
   let next: number | null = null;
   let read = false;
   for (const result of input.toolResults) {
-    if (result.outcome !== "SUCCEEDED" || result.content === null) continue;
-    let page: { lines?: unknown; next_line_from?: unknown } | null;
+    if (result.outcome !== "SUCCEEDED" || result.content === null || result.content.length > 32_768) continue;
+    let document: unknown;
     try {
-      page = JSON.parse(result.content) as { lines?: unknown; next_line_from?: unknown } | null;
+      document = JSON.parse(result.content);
+      if (document && typeof document === "object" && !Array.isArray(document) && "kind" in document && document.kind === "CITED_READ_RESULT") {
+        if (!("content" in document) || typeof document.content !== "string" || document.content.length > 32_768
+          || !("citation" in document) || !document.citation || typeof document.citation !== "object" || Array.isArray(document.citation)) continue;
+        document = JSON.parse(document.content);
+      }
     } catch {
       continue;
     }
+    if (!document || typeof document !== "object" || Array.isArray(document)
+      || ("kind" in document && document.kind === "CITED_READ_RESULT")) continue;
+    const page = document as { lines?: unknown; next_line_from?: unknown };
     if (!page || !Array.isArray(page.lines)) continue;
     read = true;
     for (const line of page.lines) if (typeof line === "string") lines.push(line.replace(/^\d+\t/, ""));

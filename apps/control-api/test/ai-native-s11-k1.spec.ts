@@ -67,7 +67,7 @@ import { blockEgressClass, classesOfPlan, toolEgressClass } from "../src/ai-nati
 import { renderBlocks } from "../src/ai-native/provider/materialize/render";
 import { canonicalJson } from "../src/ai-native/context/canonical";
 import type { ResearchEvidenceHubResponse } from "../src/research/evidence.contract";
-import { AiNativeAlphaProfileSchema, AiNativeEventSchema, type AiNativeContextRef, type AiNativeEvent } from "../src/ai-native/session.contract";
+import { AiNativeAlphaProfileSchema, AiNativeEventSchema, AiNativeReadReceiptSchema, type AiNativeContextRef, type AiNativeEvent } from "../src/ai-native/session.contract";
 import { AiNativeMemoryStore } from "../src/ai-native/session.memory-store";
 import { AiNativeSessionService } from "../src/ai-native/session.service";
 import type { AttemptRow, TaskKind } from "../src/ai-native/session.store";
@@ -368,7 +368,14 @@ describe("S11-K1 · R1 research.diagnose through the real gateway (test adapter)
       ref: { alpha_id: ALPHA }, indirect_evidence: false });
     const submitted = bridge.submittedTools[0]![0]!;
     if (submitted.outcome !== "SUCCEEDED") throw new Error("the tool result was not submitted as SUCCEEDED");
-    const result = JSON.parse(submitted.output.content as string) as Record<string, unknown> & {
+    const receipt = AiNativeReadReceiptSchema.parse((completed?.payload as { card?: unknown }).card);
+    const cited = JSON.parse(submitted.output.content as string) as { kind: string; citation: unknown; content: string };
+    expect(cited.kind).toBe("CITED_READ_RESULT");
+    expect(cited.citation).toEqual({ operation_id: receipt.operation_id, ref: receipt.ref, receipt_read_at_utc_ms: receipt.read_at_utc_ms,
+      complete: receipt.complete, truncated: receipt.truncated, continuation: receipt.continuation });
+    expect(submitted.output.content!.length).toBeLessThanOrEqual(32_768);
+    expect(typeof cited.content).toBe("string");
+    const result = JSON.parse(cited.content) as Record<string, unknown> & {
       hypotheses: Array<{ hypothesis_id: string; verdict: string; counts: Record<string, number> }>; retrieval: { include: string[]; steps: Array<{ tool: string; offered: boolean }> } };
     expect(result.intent).toBe("VERSION_IMPROVEMENT_WHY");
     expect(result.retrieval.include).toEqual(["FAILED_RUNS", "REJECTED_CANDIDATES", "CONTRADICTING_EVIDENCE"]);

@@ -28,7 +28,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import type { ControlApiConfig } from "../src/config";
 import type { PortalUser } from "../src/domain";
-import type { ResearchScope } from "../src/research/contracts";
+import type { ResearchArtifactReservationInput, ResearchScope } from "../src/research/contracts";
 import { P04_DELTA_BINDING } from "../src/research/p04-delta.binding";
 import { ResearchP04DeltaBindingService } from "../src/research/p04-delta-binding.service";
 import type { ResearchRequestedSpec } from "../src/research/preflight.contract";
@@ -119,7 +119,7 @@ function snapshot(runId: string, attemptId: string, leaseEpoch: number, sequence
     budget: { used: "0", cap: null, unit: "core-min", pct: 0 },
     folds: [], artifacts: [],
     claim: {
-      state: "NOT_ISSUED", text: "P11 has no release claim.", cursor: null,
+      state: "NOT_ISSUED", text: "P11 has no release claim.", cursor: null, handoff_cursor: null,
       methodology_certificate: { state: "NOT_PUBLISHED", grade: null, issued_at_utc_ms: null, reason_code: "SOURCE_DID_NOT_PUBLISH_METHODOLOGY_CERTIFICATE" },
     },
     readiness: { mandatory: "PENDING", optional: "NOT_APPLICABLE" },
@@ -270,7 +270,7 @@ describe.skipIf(!BASE_URL)("S12-A3 W2B · F12: a run admitted across a Control A
     expect(await restarted.service.ingest(ingress(run, 2, "heartbeat"))).toEqual({ accepted: true, latest_sequence: 2 });
 
     const artifactId = "rart_w2b_restart";
-    const reserve = {
+    const reserve: ResearchArtifactReservationInput = {
       artifactId, runId: run.runId, workerAttemptId: run.workerAttemptId, leaseEpoch: run.leaseEpoch,
       storageLocator: `artifacts/${artifactId}`, retentionClass: "RESEARCH_EVIDENCE",
     };

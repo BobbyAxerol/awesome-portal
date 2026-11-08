@@ -16,7 +16,7 @@
 
 import { randomUUID } from "node:crypto";
 
-import { Pool } from "pg";
+import { Pool, type PoolClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { AiNativeAnalysisRepository } from "../src/ai-native/analysis/analysis.repository";
@@ -59,23 +59,23 @@ async function seedUser(database: Pool, userId: string, workspaceId: string): Pr
 /** Counts the statements a pool runs (the list's own and each reader's). */
 function counted(pool: Pool): { pool: Pool; statements: string[] } {
   const statements: string[] = [];
-  const wrap = <T extends { query: (...args: never[]) => unknown }>(target: T): T => new Proxy(target, {
+  const wrap = <T extends Pool | PoolClient>(target: T): T => new Proxy(target, {
     get(object, property, receiver) {
       if (property === "query") {
         return (...args: unknown[]) => {
           const sql = typeof args[0] === "string" ? args[0] : (args[0] as { text?: string })?.text ?? "";
           if (/^\s*(SELECT|WITH)/i.test(sql)) statements.push(sql.replace(/\s+/g, " ").trim());
-          return (object.query as (...a: unknown[]) => unknown)(...args);
+          return Reflect.apply(object.query, object, args);
         };
       }
-      if (property === "connect") {
-        return async () => wrap(await object.connect() as never);
+      if (property === "connect" && object instanceof Pool) {
+        return async () => wrap(await object.connect());
       }
       const value = Reflect.get(object, property, receiver);
       return typeof value === "function" ? value.bind(object) : value;
     },
   }) as T;
-  return { pool: wrap(pool as never) as Pool, statements };
+  return { pool: wrap(pool), statements };
 }
 
 describe.skipIf(!baseUrl)("AI Native A3 §9.3 · Resume summary on disposable PostgreSQL", () => {
@@ -108,7 +108,7 @@ describe.skipIf(!baseUrl)("AI Native A3 §9.3 · Resume summary on disposable Po
     const analysisRepo = new AiNativeAnalysisRepository(pool);
     const authoring = new AiNativeAuthoringRepository(pool, analysisRepo, draftsRepo);
     const validations = new AiNativeValidationService(authoring, {} as never, {} as never, {} as never, clock, config as never);
-    const registrations = new AiNativeRegistrationService(authoring, {} as never, {} as never, {} as never, clock, config as never);
+    const registrations = new AiNativeRegistrationService(authoring, {} as never, {} as never, clock, config);
     const drafts = new AiNativeDraftsService(draftsRepo, clock, config, new AiNativeDraftTemplates(), sessions, null, registrations, validations);
     const experiments = new AiNativeExperimentsRepository(pool);
     const axis = new AiNativeExperimentAxis(experiments, { enabled: () => true } as never, clock);

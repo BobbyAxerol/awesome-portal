@@ -761,7 +761,7 @@ describe("S3-B1 · result ingestion, artifacts and rerun", () => {
     h.store.withSystem = <T>(work: Parameters<typeof original<T>>[0]) => original<T>((tx) => work(!failNext ? tx : new Proxy(tx, {
       get(target, property, receiver) {
         if (property === "insertArtifact") {
-          return async () => { failNext = false; throw new AiNativeError("AI_NATIVE_UNAVAILABLE", "AI Native is temporarily unavailable; retry shortly.", 503); };
+          return async () => { failNext = false; throw AiNativeError.unavailable(); };
         }
         const value = Reflect.get(target, property, receiver);
         return typeof value === "function" ? value.bind(target) : value;

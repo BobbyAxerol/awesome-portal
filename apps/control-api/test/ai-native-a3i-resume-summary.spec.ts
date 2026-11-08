@@ -277,7 +277,7 @@ describe("A3 §9.3 · validation and registration batch reads keep the axis rule
     return {
       store,
       validations: new AiNativeValidationService(store, {} as never, {} as never, {} as never, clock, config),
-      registrations: new AiNativeRegistrationService(store, {} as never, {} as never, {} as never, clock, config),
+      registrations: new AiNativeRegistrationService(store, {} as never, {} as never, clock, config),
     };
   }
 
