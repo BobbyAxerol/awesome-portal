@@ -18362,7 +18362,7 @@ làm đổi Research, chưa enable production và chưa promote dev/main.
 | ANPI-P4 | `SOURCE_COMMITTED / NATIVE_PROPOSAL_CONTINUATION_PASS / C4_PASS` | `fb11cee18d04b999d63416b7f1e80430b455b500`; normal-hook exit 0, exact tree/identity, clean worktree and final C4 verified by `/tmp/anpi-p4-x90_er9q/checks/P4_PHASE_CLOSEOUT.json`. 14,439 backend tests passed; both native slots consumed. See §15.16–15.17 |
 | ANPI-P5 | `SOURCE_COMMITTED / NATIVE_REVIEW_PASS / FINAL_CLOSEOUT_ENFORCED_AT_LANDING` | Source `b53704565…` passed the normal hook (1,942 contract / 14,490 backend tests). Actual approved two-run compute, native review (13 checks) and browser functional readout (7 checks) passed. 15/17 native slots consumed, USD15.12288 reserved; 16–17 unused. Exact final docs landing and phase-wide C4 are enforced by `P5_PHASE_CLOSEOUT.json`; see §15.17 and the final closeout packet |
 | ANPI-P6 | `SOURCE_COMMITTED / FAULT_SECURITY_OPS_PASS / C4_PASS` | `d52181bd24aeb9344450ebb01d35d0acfd769dc7`; normal hook exit0 (1,942 contracts / 14,520 backend PASS; 27 skipped / 1 todo), exact tree/identity and phase-wide C4 closed in `/tmp/anpi-p6-25gzevur/checks/P6_PHASE_CLOSEOUT.json`. No native or compute calls. See §15.18 |
-| ANPI-P7 | `PARTIAL_QUALIFICATION / GUIDANCE_SOURCE_ACCEPTANCE_ENFORCED_AT_LANDING` | C3 `f3c585ab` source normal hook/identity/tree/source C4 PASS; native Q3 then consumed slots26–32 without READY or END_TURN. Total32/USD32.40 allowance exhausted. Bobby approved descriptions/test plus one converter metadata hunk; strict/cross-loop/build, captured refusals,13 suites278 PASS/2 SKIP and9-check actual-PG offline replay PASS. Successor requires its own normal hook/clean pin/C4; native qualification remains OPEN. New native0/compute0/allowance0; see §15.24–15.25 |
+| ANPI-P7 | `NATIVE_QUALIFICATION_PASS / FINAL_CLOSEOUT_ENFORCED_AT_LANDING` | C_GUIDANCE `04c61d2c09a3` normal source hook/identity/tree/source C4 PASS. Owner separately approved7 new Haiku requests/USD7.10 plus exact egress, replacement ceiling39/USD39.50. Actual native Q3 used6, reached READY → six source checks PASS → durable successful submit receipt → native END_TURN; independent audit PASS. Total38/39, slot39 unused, new compute0; all38 raw responses/usage reconciled. Prior unaffected evidence and accepted source/UI dispositions retained; final docs normal commit, clean successor, handoff and whole-phase C4 remain enforced by `P7_PHASE_CLOSEOUT.json`. No push/promotion; see §15.26 |
 | Research promotion | `NOT_AUTHORIZED_BY_THIS_PLAN` | Quyết định riêng của Bobby trên exact qualified candidate |
 
 Không đồng nhất bốn mốc A4: `B-RECEIVE` nhận nguồn, `T-CLOSE` chấp nhận phần
@@ -19428,3 +19428,59 @@ Private root: `/tmp/anpi-p7-guidance-1L0NA1PG/`; final offline authority is
 `envfix-v1/VALIDATION_RESULT.json`, not the preserved initial FAIL. Normal-hook
 source acceptance requires `source-normal.result.json`, `source-C4.json` and
 `SOURCE_CLOSEOUT.json`; the draft pin is `CANDIDATE_GUIDANCE_DRAFT.json`.
+
+## 15.26. ANPI-P7 — actual native Q3 qualification and final handoff
+
+C_GUIDANCE `04c61d2c09a3452657a064b348d398d4c3aebae9`, tree
+`18d9a4848c3546df61e5b1999b009b76645ef004`, actually passed its normal hook
+in4956.36s:1942 contract and14628 backend tests PASS,27 SKIP/1 TODO,
+PostgreSQL restore preservation, both BobbyAxerol identities, clean worktree
+and source C4 PASS. Independent source acceptance26/26 PASS is retained.
+
+Bobby then approved seven new Haiku5.5 requests/USD7.10 additional and the
+exact scoped payload to the official Anthropic Messages API. Replacement
+ceiling39/USD39.50; no new QuantBT compute, automatic case retry or activation.
+The new runner binds4627 source inputs/1044 actual compiled artifacts and all32
+historical immutable slots to C_GUIDANCE, never reusing the exhausted C3 grant.
+No-provider rehearsal9 checks/cleanup PASS;17 invalid grants refused and the
+valid grant admitted before custody. No validator/permission/egress relaxation.
+
+Actual native Q3 used6 requests, slots33–38, and passed9 harness checks:
+READY, all six deterministic source checks PASS, durable successful submit
+receipt and native END_TURN. Independent terminal audit PASS. Total38/39;
+slot39 stays unused. All38 raw responses match retained hashes and deduped
+durable usage audits, including prior failed reviews:726847 input/30654 output
+tokens, no cache benefit claimed. Official-rate estimate USD0.0880117 is NOT
+an invoice; provider invoice remains UNKNOWN. Conservative reservation
+USD38.38912 stays below39.50. No further native/compute/allowance is requested.
+
+Impact review retains Q1 recovered diagnosis with its original quality failure,
+Q2 revision-bound proposal/no Apply and Q4 real compaction/process restart;
+these are prior native outcomes, not newly rerun cases. Current Q3 exercises
+the changed read/citation/validation/review path on the actual candidate.
+Compiled comparison of37 tools shows only observations.propose/reviews.submit
+argument metadata changed by guidance; structures/effects/egress unchanged.
+All4023 render inputs and retained source/frontend/mobile/API/131-case visual
+receipts remain hash-matched. Fresh/restore and backend regressions passed the
+current source hook; the tracking successor must pass its own normal hook.
+
+Accepted T/R checkpoints remain included/read-only, not contributor-final
+certification. The15 source-policy exceptions and one-PNG disposition remain
+explicit; ANPI-P7-UI-02 long-picker population debt stays with Bobby. No claim
+of a1M-token benchmark, multi-host active-active, native OpenAI/DeepSeek or
+subscription-proxy qualification. Reconcile any target delta before promotion.
+
+Phase-wide pre-commit C4 PASS: recorded owned containers/networks/volumes and
+ephemeral journal keys absent, runners active, root27.69% free. Retain the
+below30% observation and owner-only evidence; no broad cache/data/worktree
+pruning. Final whole-phase C4 also includes the tracking hook's exact resources.
+P7 closes only when terminal `P7_PHASE_CLOSEOUT.json` confirms normal commit,
+exact reviewed docs-only tree/parent, BobbyAxerol identities, clean source,
+unchanged qualified runtime/38 receipts, final handoff and whole-phase C4 PASS.
+This text alone does not assert a future commit SHA or mark the phase closed.
+
+[Current native qualification, reuse, debt and rollback handoff](ai_native_loop/integration/ANPI_P7_NATIVE_QUALIFICATION_AND_FINAL_HANDOFF_2026-11-08.md).
+Private evidence: `/tmp/anpi-p7-q3-guidance-oAQ5iSmU/`; actual native audit is
+`INDEPENDENT_NATIVE_AUDIT.json`, all-slot reconciliation `ALL38_USAGE_RECONCILED.json`,
+pre-landing review `FINAL_GATE_REVIEW.json`. No push, target merge or production
+activation is authorized by qualification or final tracking delivery.
