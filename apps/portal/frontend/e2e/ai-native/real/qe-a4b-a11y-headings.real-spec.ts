@@ -167,6 +167,10 @@ test("QE-A4B-a11y-headings: one h1, one h2 per screen 00–06, no skipped level,
       const composer = page.getByRole("textbox", { name: "Message" });
       await expect(composer).toBeVisible({ timeout: 60_000 });
       const send = page.getByRole("button", { name: "Send", exact: true });
+      /* A4 T_FIX (F90): the composer is drawn before the session snapshot answers; until that read lands, Send is disabled with
+         its typed reason ("the session snapshot has not offered Send yet") and Tab skips it, so a walk that starts too early
+         falls off the end of the document. The walk starts once the snapshot has offered Send (closing 8: 05 raced it by 21 ms). */
+      await expect(send).toBeEnabled({ timeout: 60_000 });
       const composerId = await idOf(composer);
       const sendId = await idOf(send);
       await page.keyboard.press("Tab");
@@ -215,7 +219,7 @@ test("QE-A4B-a11y-headings: one h1, one h2 per screen 00–06, no skipped level,
   expect(failures, failures.join("\n")).toEqual([]);
   writeReceipt({
     test_id: "QE-A4B-a11y-headings",
-    mapped_requirement_ids: ["A4-QA-03", "F77", "DX-477", "QE-T047", "UXB-T015", "F86"],
+    mapped_requirement_ids: ["A4-QA-03", "F77", "DX-477", "QE-T047", "UXB-T015", "F86", "F90"],
     lane: "BROWSER_DOMAIN_REAL",
     status: test.info().errors.length === 0 ? "PASS" : "FAIL",
     actor_roles: ["ADMIN"],
