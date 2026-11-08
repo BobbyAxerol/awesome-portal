@@ -15,6 +15,7 @@ import type { SessionSnapshot } from "../api/types";
 import { AI_NATIVE_START, AI_NATIVE_WRITE, sessionPath, writePath } from "../routes";
 import { reasonText } from "../state/axes";
 import { affordance, DFT, DR, draftDoc, draftRevision, json, listPage, r3Sources, revisionHeader, session, SID, snapshot, S4_SOURCE_BASE } from "./fixtures";
+import { START_LOADING_REASON } from "../state/startDraft";
 import { coldEntryDoc } from "./s11B1Fixtures";
 
 vi.mock("../../../auth/session", async (importOriginal) => {
@@ -27,7 +28,7 @@ const VERSION = "av_sma_regime_example_1_0_0";
 const CATALOG = { schema_version: "research.dataset-catalog.v1", datasets: [] };
 type Call = { url: string; method: string; body: Record<string, unknown> | undefined };
 let calls: Call[] = [];
-type Handler = (url: string, method: string, body: Record<string, unknown> | undefined) => Response | undefined;
+type Handler = (url: string, method: string, body: Record<string, unknown> | undefined) => Response | Promise<Response> | undefined; // F91: a read that never answers
 
 const head = revisionHeader({ revision_id: DR(1), seq: 1 }, S4_SOURCE_BASE);
 const draft = () => draftDoc(head, { draft_id: DFT });
@@ -213,6 +214,18 @@ describe("S12-P24 · the Start entries create the draft they name (QF-01-07)", (
     });
     await waitFor(() => expect(where()).toBe(AI_NATIVE_WRITE));
     expect(posts()).toHaveLength(1);
+  });
+
+  it("F91 (A4 T_FIX): with a session whose snapshot is on its way the entries wait with the typed reason; the cold-entry row is not read and nothing is created unpinned", async () => {
+    serve((url) => (url.includes("/snapshot") ? new Promise<Response>(() => undefined) : undefined), snapshot());
+    renderAt(sessionPath(SID));
+    await screen.findByText(`Start from template · SMA regime · ${START_LOADING_REASON}`);
+    for (const name of ["Start from template · SMA regime", "Blank file"]) expect((screen.getByRole("button", { name }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Blank file" }));
+    expect(posts()).toHaveLength(0);
+    expect(patches()).toHaveLength(0);
+    expect(calls.filter((call) => call.url.startsWith(`${API}/drafts/cold-entry`))).toHaveLength(0);
+    expect(where()).toBe(sessionPath(SID));
   });
 
   it("the server's row decides: cold entry without drafts.create, or a session row disabled, says why and posts nothing", async () => {
