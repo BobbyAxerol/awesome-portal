@@ -7,7 +7,9 @@
  *  - `Open existing alpha`: a picker on 01 (no navigation, no write), its rows equal GET authoring/sources; a workspace draft opens as it is, a registered version opens a child draft.
  *
  * Replaces what QE-P19A-draft-entries asserted (nothing created on 01), which described the old behaviour.
- * Setup through the API (not under test): the session's older pinned draft; the person's clicks are everything else.
+ * Setup through the API (not under test): the session's older pinned draft; on a cell where no version was registered from a draft yet,
+ * one template draft checked and registered (F92, A4 T_FIX: the picker's registered section used to rely on earlier specs of the run set);
+ * the person's clicks are everything else.
  */
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -15,11 +17,15 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test, type BrowserContext, type Locator, type Page, type Response } from "@playwright/test";
 
-import { ORIGIN, ROOT, csrf, observe, signedIn, writeReceipt } from "./cell";
+import { ORIGIN, ROOT, csrf, observe, signedIn, unitWeight, writeReceipt } from "./cell";
 
 const API = "/api/v1/quantbt/ai-native";
 const NONCE = `${Date.now().toString(36)}`;
 const TEMPLATE = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..", "..", "packages", "contracts", "ai-native", "templates", "sma_regime_weight.py"), "utf8"); // A3-C (F10a, DX-449): the entries open sma-regime-example@1.1.0
+
+/* F92: the bytes the setup registers when the cell has no version registered from a draft (the example template with unit notional, as QE-A4A / QE-P22A-readout). */
+const EXAMPLE = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..", "..", "packages", "contracts", "ai-native", "templates", "sma_regime_example.py"), "utf8");
+const REG_VERSION = `1.63.${Number.parseInt(NONCE, 36) % 100000}`;
 
 test.setTimeout(20 * 60_000);
 
@@ -124,6 +130,19 @@ test("QE-P22A-start-cold: with no session each entry creates the draft it names 
   }
   expect(new Set(drafts).size, "each click made its own draft").toBe(CREATES.length);
 
+  /* F92 (A4 T_FIX, closing 10 pre on c8d89c28): the picker's registered section needs a version this actor registered from a draft. On a
+     cell where this spec runs first none exists, so the setup makes one through the API (not under test), as QE-P22A-readout does. */
+  const listed = await getJson<{ drafts: { entries: Draft[] }; registered: { entries: Entry[] } }>(context, `${API}/authoring/sources`);
+  if (!listed.registered.entries.some((item) => listed.drafts.entries.some((draft) => draft.registration.alpha_version_id === item.alpha_version_id))) {
+    const made = await postJson(context, "/drafts", { origin: { kind: "TEMPLATE", template_id: "sma-regime-example@1.0.0" }, idempotency_key: `p22a-reg-draft-${NONCE}` });
+    const saved = await postJson(context, `/drafts/${made.draft_id}/revisions`, { expected_head_revision_id: made.head.revision_id, idempotency_key: `p22a-reg-save-${NONCE}`,
+      source_text: unitWeight(EXAMPLE).replace('"version": "1.0.0"', `"version": "${REG_VERSION}"`).replace('"""Minimal valid imported alpha', `"""QE-P22A ${NONCE} · minimal valid imported alpha`) });
+    const validation = await postJson(context, "/authoring/validations", { draft_id: made.draft_id, revision_id: saved.revision.revision_id, expected_source_digest: saved.revision.source_digest, idempotency_key: `p22a-reg-check-${NONCE}` });
+    expect(validation.outcome, JSON.stringify(validation).slice(0, 300)).toBe("PASS");
+    await postJson(context, "/authoring/registrations", { validation_id: validation.validation_id, acknowledged_source_digest: validation.source_digest, alpha_id: `qe-p22a-start-${NONCE}`, idempotency_key: `p22a-reg-${NONCE}` });
+    assertions.push(`setup (API, not under test; F92): no version registered from a draft on this cell yet → draft ${made.draft_id} checked and registered as qe-p22a-start-${NONCE} ${REG_VERSION}`);
+  }
+
   /* Open existing alpha: a picker here, nothing written. */
   await page.goto(`${ROOT}/start`);
   const before = posts();
@@ -170,7 +189,7 @@ test("QE-P22A-start-cold: with no session each entry creates the draft it names 
   assertions.push(`picker › registered ${version!.alpha_id} → POST /drafts origin REGISTERED_VERSION ${child.draft.origin.alpha_version_id}, child ${child.draft.draft_id} on 02 with its head bytes`);
 
   writeReceipt({
-    test_id: "QE-P22A-start-cold", mapped_requirement_ids: ["QF-01-07"], lane: "BROWSER_DOMAIN_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
+    test_id: "QE-P22A-start-cold", mapped_requirement_ids: ["QF-01-07", "F92"], lane: "BROWSER_DOMAIN_REAL", status: test.info().errors.length === 0 ? "PASS" : "FAIL",
     actors: ["cell-admin"], actor_roles: ["ADMIN"], provider_mode: "TEST_ADAPTER", assertions, network: network.entries,
     persistence_assertion_refs: ["page.reload() on 02 after each create: the editor equals GET drafts/{id} head again", "GET drafts/{id} origin"],
     expected_source_refs: ["the POST /drafts answer", "GET drafts/{id}", "GET drafts/{id}/revisions/{rev}", "GET authoring/sources", "packages/contracts/ai-native/templates/sma_regime_weight.py"],
