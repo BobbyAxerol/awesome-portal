@@ -31,20 +31,24 @@ export interface ToolState {
   detail: string | null;
 }
 
-/** The page's state of one tool: enabled, and its reason line, kind and detail when it has them. */
+/** The page's state of one tool: enabled, and its reason line, kind and detail when it has them. Read in one evaluation: a tool re-renders
+ *  when the snapshot's rows or the run's evidence land, and an id read a moment earlier may no longer be in the document (DX-485). */
 export async function toolState(page: Page, group: Locator, label: string): Promise<ToolState> {
   const button = group.getByRole("button", { name: label, exact: true });
   await expect(button).toBeVisible({ timeout: 60_000 });
-  const enabled = await button.isEnabled();
-  const describedBy = await button.getAttribute("aria-describedby");
-  if (!describedBy) return { enabled, reason: null, kind: null, detail: null };
-  const line = page.locator(`[id="${describedBy}"]`);
-  const reason = ((await line.textContent()) ?? "").trim().replace(/\s+/g, " ");
-  const kind = await line.getAttribute("data-reason-kind");
-  /* The disclosure follows the reason line inside the same group (OpenFocusButton draws them as siblings). */
-  const detailNode = line.locator("xpath=following-sibling::*[1][self::details]");
-  const detail = (await detailNode.count()) > 0 ? ((await detailNode.textContent()) ?? "").replace(/^details/, "").trim() : null;
-  return { enabled, reason, kind, detail };
+  void page; // kept in the signature for the callers; the read is one evaluation on the button
+  return button.evaluate((el) => {
+    const enabled = !(el as HTMLButtonElement).disabled && el.getAttribute("aria-disabled") !== "true";
+    const describedBy = el.getAttribute("aria-describedby");
+    const line = describedBy ? document.getElementById(describedBy) : null;
+    if (!line) return { enabled, reason: null, kind: null, detail: null };
+    const reason = (line.textContent ?? "").trim().replace(/\s+/g, " ");
+    const kind = line.getAttribute("data-reason-kind");
+    /* The disclosure follows the reason line inside the same group (OpenFocusButton draws them as siblings). */
+    const next = line.nextElementSibling;
+    const detail = next && next.tagName === "DETAILS" ? (next.textContent ?? "").replace(/^details/, "").trim() : null;
+    return { enabled, reason, kind, detail };
+  });
 }
 
 /** The session's action rows, as the server publishes them now. */

@@ -220,11 +220,16 @@ export function hubLaneRead(slot: ReadSlot<EvidenceHub>, runId: string | null): 
   const hub = slot.value;
   const available = hub.availability.state === "AVAILABLE";
   const code = available ? null : hub.availability.reason_code ?? hub.availability.state;
+  /* A4 T_FIX (F88, QE-A4B-dock-05-pending): while the run is still in progress (the Hub's own lifecycle phase IN_PROGRESS: QUEUED,
+     RUNNING, SEALING) the Hub answers NOT_PUBLISHED · P13_SOURCE_EVIDENCE_NOT_PUBLISHED; that is evidence pending, not evidence
+     absent — the readout tools stay disabled with the evidence reason until the lane is published. A run no longer in progress
+     with nothing published stays ABSENT. The phase is the Hub's published field; nothing is inferred from RUNNING alone. */
+  const inProgress = hub.lifecycle?.phase === "IN_PROGRESS";
   return {
     state: "rows",
     rows: hubRows(hub, runId),
     revision: hub.revision,
-    readiness: available ? (hub.readiness === "COMPLETE" ? "AVAILABLE" : "PARTIAL") : code !== null && code.startsWith("PENDING") ? "PENDING" : "ABSENT",
+    readiness: available ? (hub.readiness === "COMPLETE" ? "AVAILABLE" : "PARTIAL") : code !== null && (code.startsWith("PENDING") || inProgress) ? "PENDING" : "ABSENT",
     code,
   };
 }

@@ -27,10 +27,15 @@ import {
 } from "../screens/ReadResults";
 import { LIBRARY_DIALOG } from "../shell/LibraryDialog"; // S11-A1
 import { readPlotRows } from "../state/readSurfaces"; // S11-A1
+import type { EvidenceHub } from "../../../research/evidenceClient"; // A4 T_FIX (F88)
+import { hubKeepsReading, hubReadDelay, useRunEvidence } from "../state/useRunEvidence"; // A4 T_FIX (F89)
+import { aiNativeKeys } from "../api/queryKeys"; // A4 T_FIX (F89)
+import { renderHook } from "@testing-library/react"; // A4 T_FIX (F89)
 import { applyActivityItem, EMPTY_PROJECTION } from "../state/conversation";
 import {
   buildLesson,
   evidenceView,
+  hubLaneRead,
   lanePatch,
   LESSON_NO_ALPHA,
   LESSON_NO_RECEIPT,
@@ -48,6 +53,7 @@ import {
   DCN_ID,
   EXP_CURRENT_ID,
   EXP_ID,
+  evidenceHub,
   FIXED_WINDOWS,
   OBS_ID,
   OBS_SAVED_ID,
@@ -204,6 +210,59 @@ describe("05 selectors", () => {
     expect(evidenceView(cut, RUN_A, "HISTORICAL").readiness).toBe("PARTIAL");
     const notPublished = fold([toolCompletedWithReceipt(2, readReceipt({ absence: { code: "NOT_PUBLISHED", detail: "x" } }))]);
     expect(evidenceView(notPublished, RUN_A, "HISTORICAL")).toMatchObject({ readiness: "ABSENT", code: "NOT_PUBLISHED" });
+  });
+
+  it("A4 T_FIX (F88): the Hub's NOT_PUBLISHED answer for a run still in progress is evidence pending; for a run no longer in progress it is absent", () => {
+    const notPublished = { state: "NOT_PUBLISHED" as const, reason_code: "P13_SOURCE_EVIDENCE_NOT_PUBLISHED" };
+    const running = { ...evidenceHub({ values: null }), availability: notPublished, lifecycle: { vocabulary: "research.run-status-vocabulary.v1" as const, durable_status: "RUNNING" as const, display_status: "RUNNING" as const, phase: "IN_PROGRESS" as const, terminal_outcome: null, availability: { state: "AVAILABLE" as const, reason_code: null } } } as unknown as EvidenceHub;
+    expect(hubLaneRead({ state: "ready", value: running }, RUN_A)).toMatchObject({ state: "rows", readiness: "PENDING", code: "P13_SOURCE_EVIDENCE_NOT_PUBLISHED" });
+    const failed = { ...running, lifecycle: { ...running.lifecycle!, durable_status: "FAILED" as const, display_status: "FAILED" as const, phase: "TERMINAL" as const, terminal_outcome: "FAILED" as const } } as EvidenceHub;
+    expect(hubLaneRead({ state: "ready", value: failed }, RUN_A)).toMatchObject({ state: "rows", readiness: "ABSENT", code: "P13_SOURCE_EVIDENCE_NOT_PUBLISHED" });
+    /* The pending readiness reaches the view through mergeReadiness: a lane nothing has read yet takes the Hub's word. */
+    expect(mergeReadiness({ readiness: "NOT_READ", code: null, laneState: null, revision: null, receipt: null, card: null }, hubLaneRead({ state: "ready", value: running }, RUN_A)).readiness).toBe("PENDING");
+  });
+
+  it("A4 T_FIX (F89): the Hub of a run still in progress is read again on Screen 04's cadence until it is no longer in progress; a settled Hub is read once", async () => {
+    const notPublished = { state: "NOT_PUBLISHED" as const, reason_code: "P13_SOURCE_EVIDENCE_NOT_PUBLISHED" };
+    const inProgress = { vocabulary: "research.run-status-vocabulary.v1" as const, durable_status: "RUNNING" as const, display_status: "RUNNING" as const, phase: "IN_PROGRESS" as const, terminal_outcome: null, availability: { state: "AVAILABLE" as const, reason_code: null } };
+    const running = { ...evidenceHub({ values: null }), availability: notPublished, lifecycle: inProgress } as unknown as EvidenceHub;
+    const settled = { ...evidenceHub({ values: { sharpe: "1.1", mdd: "0.1", trades: "12" } }), lifecycle: { ...inProgress, durable_status: "COMPLETED" as const, display_status: "COMPLETED" as const, phase: "TERMINAL" as const, terminal_outcome: "COMPLETED" as const } } as unknown as EvidenceHub;
+    /* The predicate and the delay: 04's first delay while in progress, no read otherwise (no lifecycle block included). */
+    expect(hubKeepsReading(running)).toBe(true);
+    expect(hubKeepsReading(settled)).toBe(false);
+    expect(hubKeepsReading(undefined)).toBe(false);
+    expect(hubKeepsReading({ ...settled, lifecycle: undefined } as unknown as EvidenceHub)).toBe(false);
+    expect(hubReadDelay(running, 0)).toBe(2000);
+    expect(hubReadDelay(running, 1)).toBe(4000);
+    expect(hubReadDelay(running, 9)).toBe(10000);
+    expect(hubReadDelay(settled, 0)).toBe(false);
+    /* The hook wires the delay into the Hub query: in progress → the query polls; once settled → it stops. */
+    let hubBody: EvidenceHub = running;
+    const hubCalls: string[] = [];
+    vi.stubGlobal("fetch", (url: string) => {
+      if (url.startsWith(`/api/v1/quantbt/runs/${RUN_A}/evidence`)) {
+        hubCalls.push(url);
+        return json(200, hubBody);
+      }
+      if (url.includes(`/research/runs/${RUN_A}/requested-spec`)) return json(200, { requested_spec: {} });
+      return json(404, { code: "NOT_FOUND" });
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+    const { result } = renderHook(() => useRunEvidence({ actor: "u1", workspaceKey: "ws", workspaceId: "ws_1", runId: RUN_A, lane: "HISTORICAL", readSample: false }), { wrapper });
+    await waitFor(() => expect(result.current.hub.state).toBe("ready"));
+    const query = client.getQueryCache().find({ queryKey: aiNativeKeys.research("u1", "ws", "hub", RUN_A) })!;
+    const interval = (query.options as { refetchInterval?: unknown }).refetchInterval as (query: unknown) => number | false;
+    expect(typeof interval).toBe("function");
+    expect(interval(query)).toBe(2000);
+    expect(hubCalls).toHaveLength(1);
+    hubBody = settled;
+    await act(async () => {
+      await client.refetchQueries({ queryKey: aiNativeKeys.research("u1", "ws", "hub", RUN_A) });
+    });
+    await waitFor(() => expect(result.current.hub.state === "ready" && result.current.hub.value.lifecycle?.phase).toBe("TERMINAL"));
+    expect(hubCalls).toHaveLength(2);
+    expect(interval(client.getQueryCache().find({ queryKey: aiNativeKeys.research("u1", "ws", "hub", RUN_A) })!)).toBe(false);
   });
 
   it("records the lane as one UI_SELECTION pin, historical by default", () => {

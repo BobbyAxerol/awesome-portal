@@ -33,10 +33,21 @@
  * so a second identity in the same browser is never served the first one's
  * evidence (HF-V1-14).
  *
- * What this hook never does: poll, write, read a run that is not pinned, or
- * turn a refusal into a value.
+ * A4 T_FIX (F89): while the Hub says the run is still in progress
+ * (`lifecycle.phase === "IN_PROGRESS"`, F88's pending state), the Hub read is
+ * revalidated with its ETag on Screen 04's cadence (`commandPollDelay`: 2 s,
+ * doubling while nothing changes, capped at 10 s) and stops at the first
+ * answer that is no longer in progress. The session stream announces no run
+ * or evidence subject (DX-293: a poll stops only for a kind the stream
+ * announced), so without this read the pinned run stayed `evidence pending`
+ * on 05 until a reload, long after its evidence was published (closing 7,
+ * QE-A4B-dock-05-pending). `hubKeepsReading` is the predicate.
+ *
+ * What this hook never does: write, read a run that is not pinned, poll a
+ * run that is not in progress, or turn a refusal into a value.
  */
 
+import { useRef } from "react"; // A4 T_FIX (F89)
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
@@ -54,6 +65,7 @@ import { walkForwardOf, type WalkForwardWindow } from "../../../research/retaine
 import { ResearchLaneConflictError, toResearchRefusal, type ResearchRefusal } from "../../../research/researchRefusal";
 import { aiNativeKeys } from "../api/queryKeys";
 import type { ReadLane } from "../api/types";
+import { commandPollDelay } from "./verify"; // A4 T_FIX (F89): Screen 04's poll cadence
 
 export type CurrentSourceRead =
   | { kind: "evidence"; answer: CurrentSourceEvidence | CurrentSourceNotApplicable }
@@ -118,6 +130,21 @@ export type SeriesSampleRead = { kind: "sample"; sample: EvidenceSeries["source_
 /** S12-P29 (QF-05-12): the ledger's answer, or the lane's typed not-applicable (a fixed run has no retained lane). */
 export type TransitionsRead = ReplayTransitions | CurrentSourceLaneNotApplicable;
 
+/**
+ * A4 T_FIX (F89): true while the Hub's own lifecycle says the run is still in
+ * progress — the only state in which the Hub is read again without an event.
+ * A Hub with no lifecycle block, or one that is terminal or needs attention,
+ * is read once (an event or a reload reads it again).
+ */
+export function hubKeepsReading(hub: EvidenceHub | undefined): boolean {
+  return hub?.lifecycle?.phase === "IN_PROGRESS";
+}
+
+/** A4 T_FIX (F89): the next Hub read's delay while the run is in progress (Screen 04's cadence), or `false`. */
+export function hubReadDelay(hub: EvidenceHub | undefined, unchanged: number): number | false {
+  return hubKeepsReading(hub) ? commandPollDelay(unchanged) : false;
+}
+
 export interface RunEvidenceReads {
   hub: ReadSlot<EvidenceHub>;
   currentSource: ReadSlot<CurrentSourceRead>;
@@ -149,15 +176,23 @@ export function useRunEvidence(input: {
   const run = runId ?? "@none";
 
   const hubKey = aiNativeKeys.research(actor, workspaceKey, "hub", run);
+  // A4 T_FIX (F89): how many reads in a row answered 304 for this key (the backoff input, never shown).
+  const hubUnchanged = useRef<{ key: string; count: number }>({ key: run, count: 0 });
+  if (hubUnchanged.current.key !== run) hubUnchanged.current = { key: run, count: 0 };
   const hubQuery = useQuery({
     queryKey: hubKey,
     enabled: runId !== null,
     retry: false,
     refetchOnWindowFocus: false,
+    refetchInterval: (query: { state: { data: EvidenceHub | undefined } }) => hubReadDelay(query.state.data, hubUnchanged.current.count), // A4 T_FIX (F89)
     queryFn: async ({ signal }): Promise<EvidenceHub> => {
       const held = client.getQueryData<EvidenceHub>(hubKey);
       const answer = await evidenceApi.hub(runId as string, { workspaceId, etag: held?.etag ?? null, signal });
-      if (answer !== EVIDENCE_NOT_MODIFIED) return answer;
+      if (answer !== EVIDENCE_NOT_MODIFIED) {
+        hubUnchanged.current.count = 0;
+        return answer;
+      }
+      hubUnchanged.current.count += 1;
       if (held) return held;
       const again = await evidenceApi.hub(runId as string, { workspaceId, signal });
       if (again === EVIDENCE_NOT_MODIFIED) throw new Error("The Evidence Hub answered 304 with no copy held.");

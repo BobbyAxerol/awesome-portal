@@ -18363,6 +18363,9 @@ làm đổi Research, chưa enable production và chưa promote dev/main.
 | ANPI-P5 | `SOURCE_COMMITTED / NATIVE_REVIEW_PASS / FINAL_CLOSEOUT_ENFORCED_AT_LANDING` | Source `b53704565…` passed the normal hook (1,942 contract / 14,490 backend tests). Actual approved two-run compute, native review (13 checks) and browser functional readout (7 checks) passed. 15/17 native slots consumed, USD15.12288 reserved; 16–17 unused. Exact final docs landing and phase-wide C4 are enforced by `P5_PHASE_CLOSEOUT.json`; see §15.17 and the final closeout packet |
 | ANPI-P6 | `SOURCE_COMMITTED / FAULT_SECURITY_OPS_PASS / C4_PASS` | `d52181bd24aeb9344450ebb01d35d0acfd769dc7`; normal hook exit0 (1,942 contracts / 14,520 backend PASS; 27 skipped / 1 todo), exact tree/identity and phase-wide C4 closed in `/tmp/anpi-p6-25gzevur/checks/P6_PHASE_CLOSEOUT.json`. No native or compute calls. See §15.18 |
 | ANPI-P7 | `NATIVE_QUALIFICATION_PASS / FINAL_CLOSEOUT_ENFORCED_AT_LANDING` | C_GUIDANCE `04c61d2c09a3` normal source hook/identity/tree/source C4 PASS. Owner separately approved7 new Haiku requests/USD7.10 plus exact egress, replacement ceiling39/USD39.50. Actual native Q3 used6, reached READY → six source checks PASS → durable successful submit receipt → native END_TURN; independent audit PASS. Total38/39, slot39 unused, new compute0; all38 raw responses/usage reconciled. Prior unaffected evidence and accepted source/UI dispositions retained; final docs normal commit, clean successor, handoff and whole-phase C4 remain enforced by `P7_PHASE_CLOSEOUT.json`. No push/promotion; see §15.26 |
+| A4-B4 final source | `SOURCE_RECEIVED / CLOSEOUT_ENFORCED_AT_LANDING` | Bobby assigned final T_FIX intake on2026-11-09. Receive full T_FINAL `6770905c…` into B `5c8533b3…`, preserving both histories and provider/mobile repairs; current-source frontend/type/build/visual/browser and normal merge/C4 gates required. See §15.27 and its acceptance receipt. |
+| A4-B5 Research | `R_ALREADY_INCLUDED` | Assigned local R_FINAL `2faa8968…` is already an ancestor of B; no duplicate merge, source-branch write or reset to an older remote mirror. Recheck before landing. |
+| A4-B6 combination | `BOUNDED_QUALIFICATION / EXTERNAL_GATES_REMAIN` | Recheck affected FE and real-API/browser paths; reuse unchanged qualified native/backend evidence explicitly. No new provider/compute allowance. Positive WFO/FULL05/native-imported, sizing custody and authentic legacy-data gates remain distinct from source acceptance. See §15.27. |
 | Research promotion | `NOT_AUTHORIZED_BY_THIS_PLAN` | Quyết định riêng của Bobby trên exact qualified candidate |
 
 Không đồng nhất bốn mốc A4: `B-RECEIVE` nhận nguồn, `T-CLOSE` chấp nhận phần
@@ -19484,3 +19487,81 @@ Private evidence: `/tmp/anpi-p7-q3-guidance-oAQ5iSmU/`; actual native audit is
 `INDEPENDENT_NATIVE_AUDIT.json`, all-slot reconciliation `ALL38_USAGE_RECONCILED.json`,
 pre-landing review `FINAL_GATE_REVIEW.json`. No push, target merge or production
 activation is authorized by qualification or final tracking delivery.
+
+## 15.27. A4 B4/B5/B6 — final Thanhvuong source and combined acceptance
+
+Bobby assigned this intake on2026-11-09 after reviewing the actual final
+branch and the supplied A4 report. Work remains on
+`chore/ai-native-integration-20261104`; source branches, protected kernel,
+provider credentials, deployment flags and Research/dev/main stay untouched.
+No paid native or QuantBT allowance is added by the source-integration approval.
+
+Receive full T_FINAL `6770905c1afdd5967ea68b73985cf0eb59341fa7` as the second
+merge parent of B `5c8533b3b718f921412815d5f8ac04b0d308e073`. Its T_FIX handoff
+is `26e148cf38b2861fee8bd379afaea486e7de4fe5`, tested checkout
+`ca431a50b34bc8e6b0b10468b97059bc8e0c26ed`, product
+`84d0ac6ad27469a22dd3b2d5b1cd522f50f077b4`. Preserve every original source
+commit/author and Bobby's provider/mobile patches; normal merge author AND
+committer are BobbyAxerol <vugioan11022002@gmail.com>. Do not squash or reset.
+R_FINAL `2faa8968fddbde59b2e59525e334ba3d83886144` is already included; recheck
+the assigned local Research ref, not an older remote mirror, before landing.
+
+Incoming14 commits change22 paths,+5299/-754, including only four runtime
+frontend files. StartResearch retains both the existing PanelReturn and the
+incoming session loading gates. F88 pending-state mapping and F89 conditional
+ETag polling are consumed without inventing RUN/EVIDENCE invalidation or a
+command ADMITTED→SETTLED transition. Backend/contracts/migrations are unchanged.
+
+Required affected gates: unfiltered full frontend, strict typecheck/build,
+all131 immutable visual comparisons,8×5-width strict responsive/keyboard/axe,
+and actual current-bundle Nest/FastAPI/PG browser read-back on restored P5 data.
+The latter also exercises fresh migration and historical restore/upgrade,
+with provider dispatch off and zero new compute. Native Q3 evidence is reused
+only after verifying original receipts and unchanged backend/tool/contract
+inputs; this is not a new native execution on the merged frontend.
+
+Retain raw15 historical scope FAIL rows and their exact previous owner
+disposition. The incoming manifest adds only four approval-ref annotations,
+not scope permissions. Contributor closing10 counts remain attributed to
+the source report; its host-only raw pack was not attached. The new receipt
+maps all24 residuals, separating existing Bobby F84/F85 repairs from pending
+Research/platform, positive-profile, sizing-custody and legacy-data gates.
+
+Normal hook, exact two-parent/tree/identity checks, clean worktree and C4 are
+enforced at landing by `/tmp/anpi-a4-test-recovery-hEraNTXo/FINAL_SOURCE_CLOSEOUT.json`.
+Only that terminal receipt establishes landed source acceptance; a failed
+gate stops the chain without bypass or automatic retry. Root capacity is
+below30% observation but above20% floor; preserve evidence through review,
+clean only exact-owned cells and never prune shared caches/volumes/worktrees.
+
+[Full source acceptance, evidence,24-row debt reconciliation and feedback to Thanhvuong](ai_native_loop/integration/BOBBY_A4_FINAL_SOURCE_ACCEPTANCE_2026-11-09.md).
+Bobby can receive and maintain the handed-off source from here; no repeat
+Thanhvuong sign-off is required. Prepare a receipt, not an automatic external
+message. Bounded combined qualification is not all-profile product acceptance
+or permission to push/promote/deploy. Prepare one exact follow-up packet for
+the remaining positive-profile/custody/data gates instead of restarting P1–P7.
+
+Manual current390px inspection additionally records ANPI-A4-UI-01: Choose
+Data symbol cards wrap BTCUSDT one character per line despite passing axe
+and page-overflow assertions. No incoming picker/CSS delta; this is separate
+Bobby-owned UI debt, not waived by source acceptance or the prior long-picker
+disposition. Full responsive usability remains open pending a bounded repair.
+
+First full frontend admission stopped on the runner's missing fixture-bff
+dist output mount, not a demonstrated source failure. Retain that raw result;
+the exact output-tmpfs repair passed all3 bundle cases. Require a new full
+unfiltered retake before the one normal merge attempt; no assertion waiver.
+
+The completed retake then failed one unchanged Research test: Search T09 in
+`searchSurface.x2.test.tsx` emitted an update outside React `act`. Preserve its
+raw exit1,891 file PASS/1 FAIL/3 skipped and all earlier collector failures.
+Bobby approved the exact one-helper test-only +4/-1 repair on2026-11-09:
+mount inside the already-imported asynchronous `act` boundary. Assertions,
+console guard, runtime, fixtures and baselines stay unchanged. The recovery
+uses a fresh evidence directory `/tmp/anpi-a4-test-recovery-hEraNTXo`, three
+targeted repetitions, strict TypeScript and one new unfiltered full suite.
+Reuse prior build/visual/browser/native evidence only after proving unchanged
+runtime/dependency inputs. Only a new full PASS permits one normal merge
+attempt, exact parents/tree/identity/clean worktree and C4. The previous
+STOPPED receipts remain immutable; no test/hook retry is automatic and no
+new provider or compute allowance is granted.
