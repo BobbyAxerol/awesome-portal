@@ -1,0 +1,623 @@
+{
+  "schema_version": "a4-integrated-acceptance.run-identity.v1",
+  "candidate": {
+    "C": "f50ffde76530edd6497ac551e969ac7d03cde805",
+    "tree": "e017f4b4",
+    "parents": {
+      "B": "5c8533b3b718f921412815d5f8ac04b0d308e073",
+      "T": "6770905c1afdd5967ea68b73985cf0eb59341fa7"
+    },
+    "C_QA": null
+  },
+  "work_branch": {
+    "name": "feat/ai-native/a4-integrated-acceptance-thanhvuong",
+    "remote": "primus-origin",
+    "tip_at_write": "07bd440dfea9b37b70d9057b07f7808d26ee275d"
+  },
+  "lanes": {
+    "tree": "~/a5lanes/cleanC @ C",
+    "baseline_tree": "404d5f0c76e520650be3e11c61f3342eac63b71a",
+    "pins": "PASS_WITH_ACCEPTED_LINK_MISMATCH (node_modules linked from ~/awesome-primus-portal)",
+    "playwright_image": "mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e"
+  },
+  "cell": {
+    "cell_id": "ai-native-cell",
+    "compose_project": "ai-native-cell",
+    "host": "ubuntu-s-8vcpu-32gb-640gb-intel-sgp1",
+    "provider_mode": "TEST_ADAPTER",
+    "suite": {
+      "path": "/home/thanhvuong/a5lanes/cleanC/upgrade/ai_native_loop/implementation/cell",
+      "sha": "f50ffde76530edd6497ac551e969ac7d03cde805",
+      "dirty": false
+    },
+    "lane": "real_e2e",
+    "spec_filter": "^(qe\\-a3\\-walk\\-viewports|qe\\-a3a\\-dataset\\-bars|qe\\-a3b\\-helper\\-preview|qe\\-a3b\\-registered\\-source|qe\\-a3e\\-session\\-logout|qe\\-a3g\\-entry|qe\\-a3i\\-pins\\-chips|qe\\-a3i\\-working\\-draft|qe\\-a3w2e\\-diagnostic\\-qualification|qe\\-a4b\\-a11y\\-headings|qe\\-a4b\\-dock\\-01\\-05|qe\\-a4d\\-two\\-worker\\-fence|qe\\-j02\\-cold\\-analysis|qe\\-j07\\-protocol\\-readout|qe\\-j10\\-crash\\-reconnect|qe\\-p12\\-interaction\\-expiry|qe\\-p12\\-worker\\-limits|qe\\-p13\\-analysis\\-cancel|qe\\-p13\\-dock\\-1280|qe\\-p13\\-effective\\-flags|qe\\-p13\\-ops\\-metrics|qe\\-p13\\-provider\\-off|qe\\-p13\\-worker\\-restart|qe\\-p13a\\-context|qe\\-p13b\\-validation\\-expiry|qe\\-p14\\-finalize\\-crash|qe\\-p14\\-worker\\-result|qe\\-p15\\-additive|qe\\-p15\\-dataset\\-metadata|qe\\-p15\\-field\\-manifest|qe\\-p15\\-load|qe\\-p15\\-quality\\-cost|qe\\-p17\\-stop\\-after\\-receipt|qe\\-p18\\-loop\\-map|qe\\-p18\\-task\\-controls|qe\\-p19a\\-assessment|qe\\-p19a\\-composer|qe\\-p19a\\-conflict|qe\\-p19a\\-data|qe\\-p19a\\-interaction|qe\\-p19a\\-provider|qe\\-p19a\\-shell|qe\\-p19a\\-start|qe\\-p19b\\-adapter\\-boundary|qe\\-p19b\\-analysis\\-approval|qe\\-p19b\\-analysis\\-card|qe\\-p19b\\-analysis\\-rows|qe\\-p19b\\-apply\\-review|qe\\-p19b\\-branch\\-probe|qe\\-p19b\\-cas\\-conflict|qe\\-p19b\\-cold\\-entry|qe\\-p19b\\-fe\\-fixes|qe\\-p19b\\-market\\-context|qe\\-p19b\\-stale\\-regenerate|qe\\-p19c\\-align\\-digest|qe\\-p19c\\-branch\\-check|qe\\-p19c\\-gate\\-chips\\-fix|qe\\-p19c\\-register\\-stage|qe\\-p19c\\-same\\-bytes|qe\\-p19d\\-capsule\\-list|qe\\-p19d\\-chart\\-absence|qe\\-p19d\\-dataset\\-chart\\-state|qe\\-p19d\\-next\\-decisions|qe\\-p19d\\-next\\-source|qe\\-p19d\\-provider\\-consent|qe\\-p19d\\-read\\-cold|qe\\-p19d\\-read\\-prepare|qe\\-p19e\\-bars\\-tools|qe\\-p20a\\-capsule\\-read|qe\\-p20a\\-read\\-again|qe\\-p20a\\-refine\\-rows|qe\\-p20a\\-route\\-library|qe\\-p20a\\-start\\-dock|qe\\-p20a\\-write\\-cold|qe\\-p20b\\-attach\\-acl|qe\\-p20b\\-digest\\-fault|qe\\-p20b\\-gateway\\-reads|qe\\-p20b\\-kit\\-map|qe\\-p20b\\-nav\\-lane|qe\\-p20b\\-pin\\-next\\-turn|qe\\-p20b\\-regenerate\\-head|qe\\-p22a\\-capsule\\-selection|qe\\-p22a\\-start\\-entries|qe\\-p22b\\-alpha\\-pin|qe\\-p22b\\-preferences\\-limit|qe\\-p22b\\-recheck\\-clears\\-refusal|qe\\-p22b\\-retry\\-failed\\-turn|qe\\-p22b\\-tool\\-flag\\-off|qe\\-p23\\-kit\\-compaction|qe\\-p23\\-kit\\-cut|qe\\-p23\\-kit\\-order|qe\\-p23\\-kit\\-revoked|qe\\-p23\\-one\\-orchestrator|qe\\-p23\\-stopped\\-retry|qe\\-p28\\-nav\\-split|qe\\-p30d\\-cell\\-counts|qe\\-p30d\\-library\\-page|qe\\-p30e\\-alpha\\-source|qe\\-p30e\\-analysis\\-off|qe\\-p30e\\-preferences\\-applied|qe\\-p30e\\-session\\-workspace|qe\\-p30e\\-walkthrough|qe\\-t003\\-cell\\-smoke|qe\\-w1\\-cold\\-import|qe\\-w1\\-proposals\\-refine|qe\\-w2\\-security|qe\\-w2a\\-intent\\-retention|qe\\-w2a\\-same\\-key\\-different\\-payload|qe\\-w3a\\-chart\\-controls|qe\\-w3b\\-egress\\-consent|qe\\-w3b\\-provider\\-select|qe\\-w3c\\-preview\\-02|qe\\-w3c\\-refine\\-03|qe\\-w4\\-interactions|qe\\-w4\\-loop\\-map\\-counts|qe\\-w4\\-start\\-brief\\-composer|qe\\-w4\\-stream\\-persistence|qe\\-w4\\-unknown\\-session|qe\\-w5\\-layout\\-keyboard|qe\\-w5\\-walkthrough\\-recheck|qf\\-04\\-15\\-run\\-cancel)$",
+    "started_at_utc": "2026-11-09T09:16:15Z",
+    "images": {
+      "control-api": "sha256:c202a5554309cd00810f90a24eb3eed9e8495ea6559036acefb8305c2accd7ce",
+      "portal-api": "sha256:b428a83067bdac156a50d4d7b7ca4b1c2893a3356a64aee7dad071577c1e7443",
+      "quant-worker-py": "sha256:b428a83067bdac156a50d4d7b7ca4b1c2893a3356a64aee7dad071577c1e7443",
+      "portal-web": "sha256:b174c4636b496c10c4316a93c824f6eaf2763ef794e4e96a486c3114379f36d5",
+      "roadmap-task-board-api": "sha256:298807d1d89e7fc8cf48946e80dbbaf6ead929d1666460e31aa20ca842ac2e7d",
+      "portal-postgres": "sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685",
+      "portal-nats": "sha256:b83efabe3e7def1e0a4a31ec6e078999bb17c80363f881df35edc70fcb6bb927"
+    },
+    "migration_head": "1723680000205_ai-native-worker-fences-v1.sql",
+    "dataset_snapshot_ref": "hmd:2026-08-14T0847#manifest-sha256:1f16db3544a9fb59bee522800d7832a6bc893755cd19bc7d173aef9be2404494",
+    "engine_release": {
+      "quantbt-engine": "1.1.1",
+      "quantbt-native": "0.4.2",
+      "primus-historical-market-data": "0.1.0rc3"
+    },
+    "flags_digest": "sha256-16:4a53a0000bc141f6",
+    "sanitized_config_digest": "sha256-16:c3b92a08f6c99658",
+    "toolchain": {
+      "node": "v20.20.2",
+      "npm": "10.8.2",
+      "python3": "Python 3.10.12",
+      "playwright": "Version 1.62.1",
+      "docker": "29.7.2",
+      "compose": "5.4.0"
+    },
+    "plan_digest": "sha256-16:6f289ca94ca9a541"
+  },
+  "cell_runs": {
+    "nocompute": {
+      "note": "real_e2e, 121-spec no-compute filter, 2026-11-09T09:16Z→10:59Z",
+      "run_identity": {
+        "schema_version": "ai-native.run-identity.v1",
+        "checkout_sha": "f50ffde76530edd6497ac551e969ac7d03cde805",
+        "integration_target_sha": null,
+        "suite": {
+          "path": "/home/thanhvuong/a5lanes/cleanC/upgrade/ai_native_loop/implementation/cell",
+          "sha": "f50ffde76530edd6497ac551e969ac7d03cde805",
+          "dirty": false
+        },
+        "lane": "real_e2e",
+        "provider_mode": "TEST_ADAPTER",
+        "cell_id": "ai-native-cell",
+        "compose_project": "ai-native-cell",
+        "spec_filter": "^(qe\\-a3\\-walk\\-viewports|qe\\-a3a\\-dataset\\-bars|qe\\-a3b\\-helper\\-preview|qe\\-a3b\\-registered\\-source|qe\\-a3e\\-session\\-logout|qe\\-a3g\\-entry|qe\\-a3i\\-pins\\-chips|qe\\-a3i\\-working\\-draft|qe\\-a3w2e\\-diagnostic\\-qualification|qe\\-a4b\\-a11y\\-headings|qe\\-a4b\\-dock\\-01\\-05|qe\\-a4d\\-two\\-worker\\-fence|qe\\-j02\\-cold\\-analysis|qe\\-j07\\-protocol\\-readout|qe\\-j10\\-crash\\-reconnect|qe\\-p12\\-interaction\\-expiry|qe\\-p12\\-worker\\-limits|qe\\-p13\\-analysis\\-cancel|qe\\-p13\\-dock\\-1280|qe\\-p13\\-effective\\-flags|qe\\-p13\\-ops\\-metrics|qe\\-p13\\-provider\\-off|qe\\-p13\\-worker\\-restart|qe\\-p13a\\-context|qe\\-p13b\\-validation\\-expiry|qe\\-p14\\-finalize\\-crash|qe\\-p14\\-worker\\-result|qe\\-p15\\-additive|qe\\-p15\\-dataset\\-metadata|qe\\-p15\\-field\\-manifest|qe\\-p15\\-load|qe\\-p15\\-quality\\-cost|qe\\-p17\\-stop\\-after\\-receipt|qe\\-p18\\-loop\\-map|qe\\-p18\\-task\\-controls|qe\\-p19a\\-assessment|qe\\-p19a\\-composer|qe\\-p19a\\-conflict|qe\\-p19a\\-data|qe\\-p19a\\-interaction|qe\\-p19a\\-provider|qe\\-p19a\\-shell|qe\\-p19a\\-start|qe\\-p19b\\-adapter\\-boundary|qe\\-p19b\\-analysis\\-approval|qe\\-p19b\\-analysis\\-card|qe\\-p19b\\-analysis\\-rows|qe\\-p19b\\-apply\\-review|qe\\-p19b\\-branch\\-probe|qe\\-p19b\\-cas\\-conflict|qe\\-p19b\\-cold\\-entry|qe\\-p19b\\-fe\\-fixes|qe\\-p19b\\-market\\-context|qe\\-p19b\\-stale\\-regenerate|qe\\-p19c\\-align\\-digest|qe\\-p19c\\-branch\\-check|qe\\-p19c\\-gate\\-chips\\-fix|qe\\-p19c\\-register\\-stage|qe\\-p19c\\-same\\-bytes|qe\\-p19d\\-capsule\\-list|qe\\-p19d\\-chart\\-absence|qe\\-p19d\\-dataset\\-chart\\-state|qe\\-p19d\\-next\\-decisions|qe\\-p19d\\-next\\-source|qe\\-p19d\\-provider\\-consent|qe\\-p19d\\-read\\-cold|qe\\-p19d\\-read\\-prepare|qe\\-p19e\\-bars\\-tools|qe\\-p20a\\-capsule\\-read|qe\\-p20a\\-read\\-again|qe\\-p20a\\-refine\\-rows|qe\\-p20a\\-route\\-library|qe\\-p20a\\-start\\-dock|qe\\-p20a\\-write\\-cold|qe\\-p20b\\-attach\\-acl|qe\\-p20b\\-digest\\-fault|qe\\-p20b\\-gateway\\-reads|qe\\-p20b\\-kit\\-map|qe\\-p20b\\-nav\\-lane|qe\\-p20b\\-pin\\-next\\-turn|qe\\-p20b\\-regenerate\\-head|qe\\-p22a\\-capsule\\-selection|qe\\-p22a\\-start\\-entries|qe\\-p22b\\-alpha\\-pin|qe\\-p22b\\-preferences\\-limit|qe\\-p22b\\-recheck\\-clears\\-refusal|qe\\-p22b\\-retry\\-failed\\-turn|qe\\-p22b\\-tool\\-flag\\-off|qe\\-p23\\-kit\\-compaction|qe\\-p23\\-kit\\-cut|qe\\-p23\\-kit\\-order|qe\\-p23\\-kit\\-revoked|qe\\-p23\\-one\\-orchestrator|qe\\-p23\\-stopped\\-retry|qe\\-p28\\-nav\\-split|qe\\-p30d\\-cell\\-counts|qe\\-p30d\\-library\\-page|qe\\-p30e\\-alpha\\-source|qe\\-p30e\\-analysis\\-off|qe\\-p30e\\-preferences\\-applied|qe\\-p30e\\-session\\-workspace|qe\\-p30e\\-walkthrough|qe\\-t003\\-cell\\-smoke|qe\\-w1\\-cold\\-import|qe\\-w1\\-proposals\\-refine|qe\\-w2\\-security|qe\\-w2a\\-intent\\-retention|qe\\-w2a\\-same\\-key\\-different\\-payload|qe\\-w3a\\-chart\\-controls|qe\\-w3b\\-egress\\-consent|qe\\-w3b\\-provider\\-select|qe\\-w3c\\-preview\\-02|qe\\-w3c\\-refine\\-03|qe\\-w4\\-interactions|qe\\-w4\\-loop\\-map\\-counts|qe\\-w4\\-start\\-brief\\-composer|qe\\-w4\\-stream\\-persistence|qe\\-w4\\-unknown\\-session|qe\\-w5\\-layout\\-keyboard|qe\\-w5\\-walkthrough\\-recheck|qf\\-04\\-15\\-run\\-cancel)$",
+        "host": "ubuntu-s-8vcpu-32gb-640gb-intel-sgp1",
+        "started_at_utc": "2026-11-09T09:16:15Z",
+        "ended_at_utc": "2026-11-09T10:59:08Z",
+        "status": "FAIL",
+        "cell_identity": {
+          "git_commit": "f50ffde76530edd6497ac551e969ac7d03cde805",
+          "matches_candidate": true,
+          "recorded_at_utc": "2026-11-09T10:58:57Z"
+        },
+        "images": {
+          "control-api": "sha256:2093727182958b5c16ee7e04803f1bc8bc5ecd0ec471f2af928b0a0a510263ba",
+          "portal-api": "sha256:76d6599884c6e13ae5e34e18706e4dfe06190a70d66fc94232a09246caeea281",
+          "quant-worker-py": "sha256:76d6599884c6e13ae5e34e18706e4dfe06190a70d66fc94232a09246caeea281",
+          "portal-web": "sha256:912a26ae28312d3f110f9d24663ac2391aae786e3e45fa352b9e87c1c2083fe4",
+          "roadmap-task-board-api": "sha256:6075da05fef02d13daf7f7805ba691e729706ac93093f2bf05aff53794e79b45",
+          "portal-postgres": "sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685",
+          "portal-nats": "sha256:b83efabe3e7def1e0a4a31ec6e078999bb17c80363f881df35edc70fcb6bb927"
+        },
+        "migration_head": "support",
+        "dataset_snapshot_ref": "hmd:2026-08-14T0847#manifest-sha256:1f16db3544a9fb59bee522800d7832a6bc893755cd19bc7d173aef9be2404494",
+        "engine_release": {
+          "quantbt-engine": "1.1.1",
+          "quantbt-native": "0.4.2",
+          "primus-historical-market-data": "0.1.0rc3"
+        },
+        "flags_digest": "sha256-16:4a53a0000bc141f6",
+        "sanitized_config_digest": "sha256-16:c3b92a08f6c99658",
+        "toolchain": {
+          "node": "v20.20.2",
+          "npm": "10.8.2",
+          "python3": "Python 3.10.12",
+          "playwright": "Version 1.62.1",
+          "docker": "29.7.2",
+          "compose": "5.4.0"
+        },
+        "bootstrap": {
+          "checkout_sha": "f50ffde76530edd6497ac551e969ac7d03cde805",
+          "chromium": "chromium-1234 ffmpeg-1011 chromium_headless_shell-1234",
+          "fetch": "--depth 1",
+          "host": "ubuntu-s-8vcpu-32gb-640gb-intel-sgp1",
+          "node_modules": "linked from /home/thanhvuong/awesome-primus-portal (node_modules of packages/contracts apps/control-api apps/portal/frontend features/roadmap-task-board/frontend; compared with the lockfiles by pins_check.py)",
+          "pins": {
+            "accept_link_mismatch": true,
+            "allow_drift": true,
+            "checks": {
+              "locks": {
+                "also_drift": true,
+                "apps/control-api": {
+                  "linked": {
+                    "entries_installed": 172,
+                    "entries_locked": 197,
+                    "installed_not_locked": [
+                      "node_modules/fast-uri"
+                    ],
+                    "missing_non_optional": [
+                      "node_modules/@fastify/ajv-compiler/node_modules/fast-uri",
+                      "node_modules/@fastify/middie",
+                      "node_modules/fast-json-stringify/node_modules/fast-uri"
+                    ],
+                    "optional_absent": 23,
+                    "version_or_integrity_mismatch": [
+                      "node_modules/@fastify/proxy-addr",
+                      "node_modules/@nestjs/platform-fastify",
+                      "node_modules/ajv/node_modules/fast-uri",
+                      "node_modules/brace-expansion",
+                      "node_modules/fastify",
+                      "node_modules/fastq",
+                      "node_modules/undici"
+                    ]
+                  },
+                  "lockfileVersion": 3,
+                  "sha256": "a0d5c4ea56a8c421ba3ca9e1dd1d76388740bfed72b82ae340209b32c9d42750"
+                },
+                "apps/portal/frontend": {
+                  "linked": {
+                    "entries_installed": 335,
+                    "entries_locked": 360,
+                    "installed_not_locked": [],
+                    "missing_non_optional": [
+                      "node_modules/@axe-core/playwright",
+                      "node_modules/axe-core"
+                    ],
+                    "optional_absent": 23,
+                    "version_or_integrity_mismatch": []
+                  },
+                  "lockfileVersion": 3,
+                  "sha256": "43f7388ff2e2dad1230b04baa951e86830df24ee7fd234e51df5813e38105820"
+                },
+                "features/roadmap-task-board/frontend": {
+                  "linked": {
+                    "entries_installed": 251,
+                    "entries_locked": 274,
+                    "installed_not_locked": [],
+                    "missing_non_optional": [],
+                    "optional_absent": 23,
+                    "version_or_integrity_mismatch": []
+                  },
+                  "lockfileVersion": 3,
+                  "sha256": "ac4c28d02e411ae40c7c9eb0a80871adf9a179c12ad0bb33930a37797e083ac7"
+                },
+                "packages/contracts": {
+                  "linked": {
+                    "entries_installed": 81,
+                    "entries_locked": 105,
+                    "installed_not_locked": [],
+                    "missing_non_optional": [
+                      "node_modules/zod"
+                    ],
+                    "optional_absent": 23,
+                    "version_or_integrity_mismatch": []
+                  },
+                  "lockfileVersion": 3,
+                  "sha256": "e20b366ecbc7bf76c5dd6e21f763cbe1277dadc42e725ab7688f550db6454eff"
+                },
+                "status": "LINK_MISMATCH_ACCEPTED"
+              },
+              "node": {
+                "engines": ">=22.12 <23",
+                "host": "v20.20.2",
+                "nvmrc": "22",
+                "status": "DRIFT"
+              },
+              "playwright": {
+                "image": "mcr.microsoft.com/playwright:v1.62.1-noble",
+                "locked_version": "1.62.1",
+                "observed_digests": [
+                  "mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e"
+                ],
+                "pinned_digest": "sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e",
+                "pinned_version": "1.62.1",
+                "status": "PASS"
+              },
+              "python": {
+                "host": "Python 3.10.12",
+                "image_pin": "python:3.12.14-slim@sha256:2c941e860699f878900b0edc2403613c234d4b32eda3cc9fa7036991a2a63c4a",
+                "note": "product Python runs in the pinned image; host python3 runs the stdlib-only tools with -I",
+                "status": "DRIFT"
+              }
+            },
+            "verdict": "PASS_WITH_ACCEPTED_LINK_MISMATCH"
+          },
+          "recorded_at_utc": "2026-11-09T08:29:37Z",
+          "remote": "/home/thanhvuong/awesome-primus-portal",
+          "schema_version": "ai-native.bootstrap-record.v1",
+          "toolchain": {
+            "git": "git version 2.34.1",
+            "node": "v20.20.2",
+            "npm": "10.8.2",
+            "python3": "Python 3.10.12"
+          }
+        },
+        "receipts_dir": "/home/thanhvuong/.config/ai-native-cell/receipts/f50ffde76530",
+        "out_dir": "/home/thanhvuong/.config/ai-native-cell/closing/f50ffde76530-20261109T091615Z",
+        "plan_digest": "sha256-16:6f289ca94ca9a541",
+        "written_at_utc": "2026-11-09T10:59:09Z"
+      }
+    },
+    "a3f": {
+      "note": "real_e2e, spec a3f-new-run-registry-pages only, 2026-11-09T11:01Z",
+      "run_identity": {
+        "schema_version": "ai-native.run-identity.v1",
+        "checkout_sha": "f50ffde76530edd6497ac551e969ac7d03cde805",
+        "integration_target_sha": null,
+        "suite": {
+          "path": "/home/thanhvuong/a5lanes/cleanC/upgrade/ai_native_loop/implementation/cell",
+          "sha": "f50ffde76530edd6497ac551e969ac7d03cde805",
+          "dirty": false
+        },
+        "lane": "real_e2e",
+        "provider_mode": "TEST_ADAPTER",
+        "cell_id": "ai-native-cell",
+        "compose_project": "ai-native-cell",
+        "spec_filter": "^a3f-new-run-registry-pages$",
+        "host": "ubuntu-s-8vcpu-32gb-640gb-intel-sgp1",
+        "started_at_utc": "2026-11-09T11:01:33Z",
+        "ended_at_utc": "2026-11-09T11:04:03Z",
+        "status": "FAIL",
+        "cell_identity": {
+          "git_commit": "f50ffde76530edd6497ac551e969ac7d03cde805",
+          "matches_candidate": true,
+          "recorded_at_utc": "2026-11-09T11:02:17Z"
+        },
+        "images": {
+          "control-api": "sha256:924e4e5af7f8ca2883d072b67c2eabbdc4f7015c140d4abf2080d9c50e564ae0",
+          "portal-api": "sha256:9d622d4158c9661132506eac2e4dd26065cdcd9e381e1bce149935cf59b08a6f",
+          "quant-worker-py": "sha256:9d622d4158c9661132506eac2e4dd26065cdcd9e381e1bce149935cf59b08a6f",
+          "portal-web": "sha256:ed68f4386e44b8b82b0be1430ffb241d070d6cc11480342715375cf03e6f413a",
+          "roadmap-task-board-api": "sha256:1243c30ee5f56310f5ac431c17d495aac7cc344baedccbb564ca2b3acf7b556c",
+          "portal-postgres": "sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685",
+          "portal-nats": "sha256:b83efabe3e7def1e0a4a31ec6e078999bb17c80363f881df35edc70fcb6bb927"
+        },
+        "migration_head": "support",
+        "dataset_snapshot_ref": "hmd:2026-08-14T0847#manifest-sha256:1f16db3544a9fb59bee522800d7832a6bc893755cd19bc7d173aef9be2404494",
+        "engine_release": {
+          "quantbt-engine": "1.1.1",
+          "quantbt-native": "0.4.2",
+          "primus-historical-market-data": "0.1.0rc3"
+        },
+        "flags_digest": "sha256-16:4a53a0000bc141f6",
+        "sanitized_config_digest": "sha256-16:c3b92a08f6c99658",
+        "toolchain": {
+          "node": "v20.20.2",
+          "npm": "10.8.2",
+          "python3": "Python 3.10.12",
+          "playwright": "Version 1.62.1",
+          "docker": "29.7.2",
+          "compose": "5.4.0"
+        },
+        "bootstrap": {
+          "checkout_sha": "f50ffde76530edd6497ac551e969ac7d03cde805",
+          "chromium": "chromium-1234 ffmpeg-1011 chromium_headless_shell-1234",
+          "fetch": "--depth 1",
+          "host": "ubuntu-s-8vcpu-32gb-640gb-intel-sgp1",
+          "node_modules": "linked from /home/thanhvuong/awesome-primus-portal (node_modules of packages/contracts apps/control-api apps/portal/frontend features/roadmap-task-board/frontend; compared with the lockfiles by pins_check.py)",
+          "pins": {
+            "accept_link_mismatch": true,
+            "allow_drift": true,
+            "checks": {
+              "locks": {
+                "also_drift": true,
+                "apps/control-api": {
+                  "linked": {
+                    "entries_installed": 172,
+                    "entries_locked": 197,
+                    "installed_not_locked": [
+                      "node_modules/fast-uri"
+                    ],
+                    "missing_non_optional": [
+                      "node_modules/@fastify/ajv-compiler/node_modules/fast-uri",
+                      "node_modules/@fastify/middie",
+                      "node_modules/fast-json-stringify/node_modules/fast-uri"
+                    ],
+                    "optional_absent": 23,
+                    "version_or_integrity_mismatch": [
+                      "node_modules/@fastify/proxy-addr",
+                      "node_modules/@nestjs/platform-fastify",
+                      "node_modules/ajv/node_modules/fast-uri",
+                      "node_modules/brace-expansion",
+                      "node_modules/fastify",
+                      "node_modules/fastq",
+                      "node_modules/undici"
+                    ]
+                  },
+                  "lockfileVersion": 3,
+                  "sha256": "a0d5c4ea56a8c421ba3ca9e1dd1d76388740bfed72b82ae340209b32c9d42750"
+                },
+                "apps/portal/frontend": {
+                  "linked": {
+                    "entries_installed": 335,
+                    "entries_locked": 360,
+                    "installed_not_locked": [],
+                    "missing_non_optional": [
+                      "node_modules/@axe-core/playwright",
+                      "node_modules/axe-core"
+                    ],
+                    "optional_absent": 23,
+                    "version_or_integrity_mismatch": []
+                  },
+                  "lockfileVersion": 3,
+                  "sha256": "43f7388ff2e2dad1230b04baa951e86830df24ee7fd234e51df5813e38105820"
+                },
+                "features/roadmap-task-board/frontend": {
+                  "linked": {
+                    "entries_installed": 251,
+                    "entries_locked": 274,
+                    "installed_not_locked": [],
+                    "missing_non_optional": [],
+                    "optional_absent": 23,
+                    "version_or_integrity_mismatch": []
+                  },
+                  "lockfileVersion": 3,
+                  "sha256": "ac4c28d02e411ae40c7c9eb0a80871adf9a179c12ad0bb33930a37797e083ac7"
+                },
+                "packages/contracts": {
+                  "linked": {
+                    "entries_installed": 81,
+                    "entries_locked": 105,
+                    "installed_not_locked": [],
+                    "missing_non_optional": [
+                      "node_modules/zod"
+                    ],
+                    "optional_absent": 23,
+                    "version_or_integrity_mismatch": []
+                  },
+                  "lockfileVersion": 3,
+                  "sha256": "e20b366ecbc7bf76c5dd6e21f763cbe1277dadc42e725ab7688f550db6454eff"
+                },
+                "status": "LINK_MISMATCH_ACCEPTED"
+              },
+              "node": {
+                "engines": ">=22.12 <23",
+                "host": "v20.20.2",
+                "nvmrc": "22",
+                "status": "DRIFT"
+              },
+              "playwright": {
+                "image": "mcr.microsoft.com/playwright:v1.62.1-noble",
+                "locked_version": "1.62.1",
+                "observed_digests": [
+                  "mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e"
+                ],
+                "pinned_digest": "sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e",
+                "pinned_version": "1.62.1",
+                "status": "PASS"
+              },
+              "python": {
+                "host": "Python 3.10.12",
+                "image_pin": "python:3.12.14-slim@sha256:2c941e860699f878900b0edc2403613c234d4b32eda3cc9fa7036991a2a63c4a",
+                "note": "product Python runs in the pinned image; host python3 runs the stdlib-only tools with -I",
+                "status": "DRIFT"
+              }
+            },
+            "verdict": "PASS_WITH_ACCEPTED_LINK_MISMATCH"
+          },
+          "recorded_at_utc": "2026-11-09T08:29:37Z",
+          "remote": "/home/thanhvuong/awesome-primus-portal",
+          "schema_version": "ai-native.bootstrap-record.v1",
+          "toolchain": {
+            "git": "git version 2.34.1",
+            "node": "v20.20.2",
+            "npm": "10.8.2",
+            "python3": "Python 3.10.12"
+          }
+        },
+        "receipts_dir": "/home/thanhvuong/.config/ai-native-cell/receipts/f50ffde76530",
+        "out_dir": "/home/thanhvuong/.config/ai-native-cell/closing/f50ffde76530-20261109T110133Z",
+        "plan_digest": "sha256-16:f4f7b8f280a0c3dd",
+        "written_at_utc": "2026-11-09T11:04:05Z"
+      }
+    },
+    "ops": {
+      "note": "ops_fault, 2026-11-09T11:18Z→11:22Z",
+      "run_identity": {
+        "schema_version": "ai-native.run-identity.v1",
+        "checkout_sha": "f50ffde76530edd6497ac551e969ac7d03cde805",
+        "integration_target_sha": null,
+        "suite": {
+          "path": "/home/thanhvuong/a5lanes/cleanC/upgrade/ai_native_loop/implementation/cell",
+          "sha": "f50ffde76530edd6497ac551e969ac7d03cde805",
+          "dirty": false
+        },
+        "lane": "ops_fault",
+        "provider_mode": "TEST_ADAPTER",
+        "cell_id": "ai-native-cell",
+        "compose_project": "ai-native-cell",
+        "spec_filter": null,
+        "host": "ubuntu-s-8vcpu-32gb-640gb-intel-sgp1",
+        "started_at_utc": "2026-11-09T11:18:37Z",
+        "ended_at_utc": "2026-11-09T11:21:59Z",
+        "status": "FAIL",
+        "cell_identity": {
+          "git_commit": "f50ffde76530edd6497ac551e969ac7d03cde805",
+          "matches_candidate": true,
+          "recorded_at_utc": "2026-11-09T11:02:17Z"
+        },
+        "images": {
+          "control-api": "sha256:924e4e5af7f8ca2883d072b67c2eabbdc4f7015c140d4abf2080d9c50e564ae0",
+          "portal-api": "sha256:9d622d4158c9661132506eac2e4dd26065cdcd9e381e1bce149935cf59b08a6f",
+          "quant-worker-py": "sha256:9d622d4158c9661132506eac2e4dd26065cdcd9e381e1bce149935cf59b08a6f",
+          "portal-web": "sha256:ed68f4386e44b8b82b0be1430ffb241d070d6cc11480342715375cf03e6f413a",
+          "roadmap-task-board-api": "sha256:1243c30ee5f56310f5ac431c17d495aac7cc344baedccbb564ca2b3acf7b556c",
+          "portal-postgres": "sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685",
+          "portal-nats": "sha256:b83efabe3e7def1e0a4a31ec6e078999bb17c80363f881df35edc70fcb6bb927"
+        },
+        "migration_head": "support",
+        "dataset_snapshot_ref": "hmd:2026-08-14T0847#manifest-sha256:1f16db3544a9fb59bee522800d7832a6bc893755cd19bc7d173aef9be2404494",
+        "engine_release": {
+          "quantbt-engine": "1.1.1",
+          "quantbt-native": "0.4.2",
+          "primus-historical-market-data": "0.1.0rc3"
+        },
+        "flags_digest": "sha256-16:4a53a0000bc141f6",
+        "sanitized_config_digest": "sha256-16:c3b92a08f6c99658",
+        "toolchain": {
+          "node": "v20.20.2",
+          "npm": "10.8.2",
+          "python3": "Python 3.10.12",
+          "playwright": "Version 1.62.1",
+          "docker": "29.7.2",
+          "compose": "5.4.0"
+        },
+        "bootstrap": {
+          "checkout_sha": "f50ffde76530edd6497ac551e969ac7d03cde805",
+          "chromium": "chromium-1234 ffmpeg-1011 chromium_headless_shell-1234",
+          "fetch": "--depth 1",
+          "host": "ubuntu-s-8vcpu-32gb-640gb-intel-sgp1",
+          "node_modules": "linked from /home/thanhvuong/awesome-primus-portal (node_modules of packages/contracts apps/control-api apps/portal/frontend features/roadmap-task-board/frontend; compared with the lockfiles by pins_check.py)",
+          "pins": {
+            "accept_link_mismatch": true,
+            "allow_drift": true,
+            "checks": {
+              "locks": {
+                "also_drift": true,
+                "apps/control-api": {
+                  "linked": {
+                    "entries_installed": 172,
+                    "entries_locked": 197,
+                    "installed_not_locked": [
+                      "node_modules/fast-uri"
+                    ],
+                    "missing_non_optional": [
+                      "node_modules/@fastify/ajv-compiler/node_modules/fast-uri",
+                      "node_modules/@fastify/middie",
+                      "node_modules/fast-json-stringify/node_modules/fast-uri"
+                    ],
+                    "optional_absent": 23,
+                    "version_or_integrity_mismatch": [
+                      "node_modules/@fastify/proxy-addr",
+                      "node_modules/@nestjs/platform-fastify",
+                      "node_modules/ajv/node_modules/fast-uri",
+                      "node_modules/brace-expansion",
+                      "node_modules/fastify",
+                      "node_modules/fastq",
+                      "node_modules/undici"
+                    ]
+                  },
+                  "lockfileVersion": 3,
+                  "sha256": "a0d5c4ea56a8c421ba3ca9e1dd1d76388740bfed72b82ae340209b32c9d42750"
+                },
+                "apps/portal/frontend": {
+                  "linked": {
+                    "entries_installed": 335,
+                    "entries_locked": 360,
+                    "installed_not_locked": [],
+                    "missing_non_optional": [
+                      "node_modules/@axe-core/playwright",
+                      "node_modules/axe-core"
+                    ],
+                    "optional_absent": 23,
+                    "version_or_integrity_mismatch": []
+                  },
+                  "lockfileVersion": 3,
+                  "sha256": "43f7388ff2e2dad1230b04baa951e86830df24ee7fd234e51df5813e38105820"
+                },
+                "features/roadmap-task-board/frontend": {
+                  "linked": {
+                    "entries_installed": 251,
+                    "entries_locked": 274,
+                    "installed_not_locked": [],
+                    "missing_non_optional": [],
+                    "optional_absent": 23,
+                    "version_or_integrity_mismatch": []
+                  },
+                  "lockfileVersion": 3,
+                  "sha256": "ac4c28d02e411ae40c7c9eb0a80871adf9a179c12ad0bb33930a37797e083ac7"
+                },
+                "packages/contracts": {
+                  "linked": {
+                    "entries_installed": 81,
+                    "entries_locked": 105,
+                    "installed_not_locked": [],
+                    "missing_non_optional": [
+                      "node_modules/zod"
+                    ],
+                    "optional_absent": 23,
+                    "version_or_integrity_mismatch": []
+                  },
+                  "lockfileVersion": 3,
+                  "sha256": "e20b366ecbc7bf76c5dd6e21f763cbe1277dadc42e725ab7688f550db6454eff"
+                },
+                "status": "LINK_MISMATCH_ACCEPTED"
+              },
+              "node": {
+                "engines": ">=22.12 <23",
+                "host": "v20.20.2",
+                "nvmrc": "22",
+                "status": "DRIFT"
+              },
+              "playwright": {
+                "image": "mcr.microsoft.com/playwright:v1.62.1-noble",
+                "locked_version": "1.62.1",
+                "observed_digests": [
+                  "mcr.microsoft.com/playwright@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e"
+                ],
+                "pinned_digest": "sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e",
+                "pinned_version": "1.62.1",
+                "status": "PASS"
+              },
+              "python": {
+                "host": "Python 3.10.12",
+                "image_pin": "python:3.12.14-slim@sha256:2c941e860699f878900b0edc2403613c234d4b32eda3cc9fa7036991a2a63c4a",
+                "note": "product Python runs in the pinned image; host python3 runs the stdlib-only tools with -I",
+                "status": "DRIFT"
+              }
+            },
+            "verdict": "PASS_WITH_ACCEPTED_LINK_MISMATCH"
+          },
+          "recorded_at_utc": "2026-11-09T08:29:37Z",
+          "remote": "/home/thanhvuong/awesome-primus-portal",
+          "schema_version": "ai-native.bootstrap-record.v1",
+          "toolchain": {
+            "git": "git version 2.34.1",
+            "node": "v20.20.2",
+            "npm": "10.8.2",
+            "python3": "Python 3.10.12"
+          }
+        },
+        "receipts_dir": "/home/thanhvuong/.config/ai-native-cell/receipts/f50ffde76530",
+        "out_dir": "/home/thanhvuong/.config/ai-native-cell/closing/f50ffde76530-20261109T111837Z",
+        "plan_digest": "sha256-16:74df0d08b80e6f14",
+        "written_at_utc": "2026-11-09T11:22:00Z"
+      }
+    }
+  },
+  "fixture_lane_mac": {
+    "base_url": "http://127.0.0.1:18492 (Vite dev preview of the lead worktree, /api proxied to the cell through a local proxy)",
+    "tree": "lead worktree e5edeed3c (= C + campaign commits; server shas differ, same content)",
+    "playwright": "1.62.1",
+    "browser": "Google Chrome 157.0.8103.38 (channel chrome)",
+    "node": "v24.11.1",
+    "os": "macOS 26.5.1",
+    "note": "supporting evidence; the pinned-image gate on cleanC is the strict visual/a11y proof"
+  },
+  "runtime_mode": "FEATURE_AI_NATIVE on · provider TEST_ADAPTER · compute 0 · native 0 · USD 0",
+  "topology": "one host (ubuntu-s-8vcpu-32gb-640gb-intel-sgp1), one compose project, two AI Native workers inside it; Mac client over ssh tunnel",
+  "disposable_project_owner": "thanhvuong",
+  "time_range": {
+    "start_utc": "2026-11-09T05:30Z (IQ0)",
+    "end_utc": "2026-11-09T11:40:00Z"
+  },
+  "visual_gate": {
+    "image": "mcr.microsoft.com/playwright:v1.62.1-noble",
+    "checkout": "~/a5lanes/cleanC at C",
+    "result": "131/131 snapshots PASS (visual.spec 101, research-loop.visual 30), 0 mismatches; 65 fixture-lane files misrouted (harness)",
+    "at_utc": "2026-11-09T11:19:42Z"
+  },
+  "cleanup": {
+    "disposable_cell_teardown_utc": "2026-11-09T11:38Z",
+    "command": "cell.sh teardown (containers + volumes of project ai-native-cell)",
+    "after": {
+      "containers": 0,
+      "volumes": 0,
+      "images_kept": 11,
+      "root_fs": "621G total · 462G used · 159G free (75 %)"
+    },
+    "kept": [
+      "~/a5lanes/cleanC (lane checkout at C, node_modules installed/hardlinked)",
+      "~/.config/ai-native-cell/closing/f50ffde76530-2026110{9T091615Z,9T110133Z,9T111837Z} (host-only)",
+      "~/.config/ai-native-cell/receipts/f50ffde76530 (357 receipts, host-only)",
+      "docker images of the C cell (6.0 GB) and the shared build cache (25.9 GB, not pruned: shared host state)"
+    ]
+  }
+}

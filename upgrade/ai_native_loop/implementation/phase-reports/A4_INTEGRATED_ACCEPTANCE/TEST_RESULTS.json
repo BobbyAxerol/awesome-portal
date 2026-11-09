@@ -1,0 +1,432 @@
+{
+  "schema_version": "a4-integrated-acceptance.test-results.v1",
+  "candidate_sha": "f50ffde76530edd6497ac551e969ac7d03cde805",
+  "generated_at_utc": "2026-11-09T11:40:00Z",
+  "suite": "A4 integrated acceptance (IQ1 lanes · fixture lane · real_e2e no-compute · a3f · ops_fault · visual)",
+  "gates": [
+    {
+      "gate": "lane:contracts_vitest",
+      "command": "lanes.sh (vitest, group fast)",
+      "cwd": "/home/thanhvuong/a5lanes/cleanC",
+      "candidate": "f50ffde76530edd6497ac551e969ac7d03cde805",
+      "exit": 0,
+      "seconds": 66,
+      "counts": {
+        "numTotalTestSuites": 298,
+        "numFailedTestSuites": 0,
+        "numPassedTests": 1942,
+        "numFailedTests": 0,
+        "numPendingTests": 0,
+        "numTodoTests": 0
+      },
+      "failures": [],
+      "vs_baseline": "SAME_AS_BASELINE",
+      "baseline_tree": "404d5f0c76e520650be3e11c61f3342eac63b71a",
+      "attempt_classification": "first_attempt",
+      "artifact_hash_refs": {
+        "lanes_result.json": "3061b7c9c095331ec0a588c0339f4a66235d4123168f2c61041a3d85bba0e065"
+      }
+    },
+    {
+      "gate": "lane:control_api_tsc",
+      "command": "lanes.sh (tsc, group fast)",
+      "cwd": "/home/thanhvuong/a5lanes/cleanC",
+      "candidate": "f50ffde76530edd6497ac551e969ac7d03cde805",
+      "exit": 0,
+      "seconds": 203,
+      "counts": {
+        "error_lines": 0
+      },
+      "failures": [],
+      "vs_baseline": "SAME_AS_BASELINE",
+      "baseline_tree": "404d5f0c76e520650be3e11c61f3342eac63b71a",
+      "attempt_classification": "first_attempt",
+      "artifact_hash_refs": {
+        "lanes_result.json": "3061b7c9c095331ec0a588c0339f4a66235d4123168f2c61041a3d85bba0e065"
+      }
+    },
+    {
+      "gate": "lane:fe_vitest",
+      "command": "lanes.sh (vitest, group fast)",
+      "cwd": "/home/thanhvuong/a5lanes/cleanC",
+      "candidate": "f50ffde76530edd6497ac551e969ac7d03cde805",
+      "exit": 1,
+      "seconds": 238,
+      "counts": {
+        "numTotalTestSuites": 1932,
+        "numFailedTestSuites": 6,
+        "numPassedTests": 6066,
+        "numFailedTests": 2,
+        "numPendingTests": 3,
+        "numTodoTests": 0
+      },
+      "failures": [
+        "apps/portal/frontend/src/research/FoldTimeline.test.tsx",
+        "apps/portal/frontend/src/research/LinkedWindowCalendar.test.tsx",
+        "apps/portal/frontend/src/research/compareDetail.test.tsx",
+        "apps/portal/frontend/src/research/searchQaS06.test.tsx"
+      ],
+      "vs_baseline": "NEW_FAILURE",
+      "baseline_tree": "404d5f0c76e520650be3e11c61f3342eac63b71a",
+      "attempt_classification": "first_attempt",
+      "artifact_hash_refs": {
+        "lanes_result.json": "3061b7c9c095331ec0a588c0339f4a66235d4123168f2c61041a3d85bba0e065"
+      }
+    },
+    {
+      "gate": "lane:fe_tsc",
+      "command": "lanes.sh (tsc, group fast)",
+      "cwd": "/home/thanhvuong/a5lanes/cleanC",
+      "candidate": "f50ffde76530edd6497ac551e969ac7d03cde805",
+      "exit": 2,
+      "seconds": 156,
+      "counts": {
+        "error_lines": 8
+      },
+      "failures": [
+        "apps/portal/frontend/src/research/FoldTimeline.test.tsx: TS2307",
+        "apps/portal/frontend/src/research/FoldTimeline.test.tsx: TS7006",
+        "apps/portal/frontend/src/research/LinkedWindowCalendar.test.tsx: TS2307",
+        "apps/portal/frontend/src/research/LinkedWindowCalendar.test.tsx: TS7006"
+      ],
+      "vs_baseline": "SAME_AS_BASELINE",
+      "baseline_tree": "404d5f0c76e520650be3e11c61f3342eac63b71a",
+      "attempt_classification": "first_attempt",
+      "artifact_hash_refs": {
+        "lanes_result.json": "3061b7c9c095331ec0a588c0339f4a66235d4123168f2c61041a3d85bba0e065"
+      }
+    },
+    {
+      "gate": "lane:e2e_tsc",
+      "command": "lanes.sh (tsc, group fast)",
+      "cwd": "/home/thanhvuong/a5lanes/cleanC",
+      "candidate": "f50ffde76530edd6497ac551e969ac7d03cde805",
+      "exit": 2,
+      "seconds": 10,
+      "counts": {
+        "error_lines": 3
+      },
+      "failures": [
+        "apps/portal/frontend/e2e/ai-native/real/qe-p14-worker-result.real-spec.ts: TS6133",
+        "apps/portal/frontend/e2e/ai-native/real/qe-p15-load.real-spec.ts: TS2322",
+        "apps/portal/frontend/e2e/ai-native/real/qe-w5-walkthrough-recheck.real-spec.ts: TS6133"
+      ],
+      "vs_baseline": "SAME_AS_BASELINE",
+      "baseline_tree": "404d5f0c76e520650be3e11c61f3342eac63b71a",
+      "attempt_classification": "first_attempt",
+      "artifact_hash_refs": {
+        "lanes_result.json": "3061b7c9c095331ec0a588c0339f4a66235d4123168f2c61041a3d85bba0e065"
+      }
+    },
+    {
+      "gate": "lane:control_api_db",
+      "command": "lanes.sh (vitest, group db_worker)",
+      "cwd": "/home/thanhvuong/a5lanes/cleanC",
+      "candidate": "f50ffde76530edd6497ac551e969ac7d03cde805",
+      "exit": 1,
+      "seconds": 1399,
+      "counts": {
+        "numTotalTestSuites": 1167,
+        "numFailedTestSuites": 1,
+        "numPassedTests": 3805,
+        "numFailedTests": 0,
+        "numPendingTests": 22,
+        "numTodoTests": 1
+      },
+      "failures": [
+        "apps/control-api/test/research-run-library-alpha-catalogue.pg.spec.ts"
+      ],
+      "vs_baseline": "NEW_FAILURE",
+      "baseline_tree": "404d5f0c76e520650be3e11c61f3342eac63b71a",
+      "attempt_classification": "first_attempt",
+      "artifact_hash_refs": {
+        "lanes_result.json": "3061b7c9c095331ec0a588c0339f4a66235d4123168f2c61041a3d85bba0e065"
+      }
+    },
+    {
+      "gate": "closing_run:dry-run",
+      "command": "closing_run.sh --candidate-sha C --integration-target-sha null --dry-run",
+      "cwd": "~/a5lanes/cleanC/upgrade/ai_native_loop/implementation/cell",
+      "candidate": "f50ffde76530edd6497ac551e969ac7d03cde805",
+      "exit": 0,
+      "counts": {
+        "specs_in_plan": 192
+      },
+      "artifact_hash_refs": {
+        "g1_dryrun.txt": "2e883dc3f83a9e07f7d048cca60360c6670e1b219af10f3fe6e732f61d7f45b5"
+      }
+    },
+    {
+      "gate": "unit:ai-native",
+      "command": "npx vitest run src/features/ai-native",
+      "cwd": "apps/portal/frontend (lead worktree)",
+      "candidate": "C + campaign commits",
+      "exit": 0,
+      "counts": {
+        "files": 102,
+        "tests": 1374,
+        "failed": 0
+      },
+      "attempt_classification": "first_attempt"
+    },
+    {
+      "gate": "fixture:full-lane",
+      "command": "playwright test -c e2e/ai-native/playwright.config.ts (all specs, Chrome channel, Mac, dev preview)",
+      "cwd": "apps/portal/frontend",
+      "candidate": "C + campaign commits",
+      "exit": 1,
+      "seconds": 1080,
+      "counts": {
+        "tests": 150,
+        "passed": 140,
+        "failed": 10
+      },
+      "failures": [
+        "a11y-a11y-·-200-zoom-at-12-3cd75-chable-zoom-200-·-screen-01-chrome",
+        "a11y-a11y-·-200-zoom-at-12-5328c-chable-zoom-200-·-screen-03-chrome",
+        "a11y-a11y-·-200-zoom-at-12-68afa-chable-zoom-200-·-screen-05-chrome",
+        "a11y-a11y-·-200-zoom-at-12-72eec-chable-zoom-200-·-screen-02-chrome",
+        "a11y-a11y-·-200-zoom-at-12-be872-chable-zoom-200-·-screen-04-chrome",
+        "a11y-a11y-·-200-zoom-at-12-d5884-chable-zoom-200-·-screen-06-chrome",
+        "a11y-a11y-·-axe-on-every-s-8889c-ate-1440-axe-·-vs-e-partial-chrome",
+        "vs-e-partial-VS-E-partial--0814c-e-VS-E-partial-walk-at-1680-chrome",
+        "vs-e-partial-VS-E-partial--5c173-e-VS-E-partial-walk-at-1440-chrome",
+        "vs-e-partial-VS-E-partial--63f4e-e-VS-E-partial-walk-at-1280-chrome"
+      ],
+      "attempt_classification": "first_attempt; 6 = F-G2-01 (fixed in 10478099, 6/6 PASS after), 4 = F-G2-02 dev StrictMode artefact (PASS with StrictMode off locally)",
+      "artifact_hash_refs": {
+        "a11y-screens.json": "1b2a28307609b781d40d905d54d0fa338cfbc70a6dbd4646feea9cff806405d4",
+        "a11y.json": "128d9e784f6bebb638f38bc56afa404a63eee512f9a860a0b54b605376c22ffd",
+        "a4-ui-01-choose-data.json": "0c5e7e29c70034a7ea9a889adbdfb125b8bc3fed63c577378c1459369d536cd0",
+        "a4-ui-02-source-picker-201.json": "6f93c67838dab2705d33aede37d6e5b8778846a7b4f51ca7f84510b2b9ddfb72",
+        "a4-ui-02-source-picker-500.json": "fe19711f29cade0c85a89d347e2970bd716ba844b44bb20674c9ea796d29a913",
+        "axe-allowlist.json": "27322bff37aa46cd8a67f8bd491190dfd13380abfe4575738d84dfefba10be3a",
+        "fonts-routes.json": "9efd611824f4ad43bf9d83a49542134c3155d3f5f22cf22890aeb450d9b274f6",
+        "load-client.json": "3beaaa6e915ad5a61a28e23f0293cf880e19bd8a4985bc66909aa9fcedf83fa0",
+        "p7-responsive-01.json": "6dde8dcf7c97c74637cfc92a4e6b842199756e7e34d89940fa6624f32acb6b1e",
+        "p7-responsive-02-analysis.json": "febbbcebc0942343f9b5bf1808f8cd3b87f4ecd95a9bf531f7c4f60becc09e3e",
+        "p7-responsive-02-authoring.json": "2bf82cda42407d9ac73444b026fff516ced12cea33ab2dee95f5e5d744598022",
+        "p7-responsive-03.json": "501beb22ac6a3211c6c8d9c4c9d35287a17f037ef9bce24c5fc70529caf38b2d",
+        "p7-responsive-04.json": "068fc6d48e8f1d7c45f68db6069828384f8bed5d413bc6194dfa23ebe2adf3ca",
+        "p7-responsive-05-chart.json": "0d75c297c8aa749caab2921120bfad0aa4cc09ce6648834d7e20e420bb07d0d5",
+        "p7-responsive-05.json": "45c6400cc53cf307765b445f92fca39ba6bbb9fed9954f4d481d27ee08b32ffa",
+        "p7-responsive-06.json": "68a61c40b0d8d9383adb9021c0f45c48dd813ad9ad65c8f57eb6269d0a1edd21",
+        "recovery.json": "3b8020ecd525cbb308ac0e4cd5eeadb6640002251a5b359bc3ec8f3c5374a541",
+        "s10-cancel.json": "8496b83d093477e669b61c5b281352316ee6802851648f18e41e944d367f0356",
+        "s10-proposals.json": "23e588c42ac5a5b90d04edda953255e5117e628daf7a43af19de59a57c0fbef9",
+        "s11-next.json": "c504ace4a11adc034b191372ce3497a20440f19a507337a24a196c50014d2852",
+        "s11-path-b.json": "b7c165bc764552a8dae2d65a1eb0e0ee8ea46e4175599aae028889fdc2fa61f2",
+        "s11-provider-absent.json": "d41296e3a565e837421a37360886cc26e2bf3b629b48bcb847ea1cc48dc10163",
+        "s11-provider-incompatible.json": "e7eeee1c0e4d37e65ec869225cab86f799627c26dc56819ffe1a8219cb97d2c6",
+        "s11-read.json": "fcf22c0ad1e790994e3877861901eba1158ca42a6ddf81a9c2d63e161c21b9f8",
+        "s11-verify.json": "55f130d1f65e97b8fdd9c1672779a057a769db499a20141f4c75b1d54740f1bf",
+        "s11-write.json": "95d5586ea801c1179fcd49078b7315495270bf96aa1c0bfaf1f0b77bea099b39",
+        "s11f-brief-baseline.json": "76264630cf60648b4873abb109f7612b17417d5aa4cc6d4a73cdb2ff377f58ff",
+        "s11f-next-capsules.json": "282333cc8e3a66d20a90f4d52c8233fbd676a8e47b3a9a75f06652c3f94fb3eb",
+        "s11f-verify-continuation.json": "e7f477f5bd91b9a990a05571ad701ba644bd5626adb87ef04719a09e1311f678",
+        "s11f-verify-inputs.json": "13f4e081ff4cfc8ce6c1b67f5a4ca81130dfd447ea51b039ab95ea7ca32871df",
+        "s11f2-check-reload.json": "6f827c27a32a5b29a9e26be56d9317990f615f44f74d747f8a38f7bd4604bd59",
+        "s11f2-import.json": "7da5491bd515bb6a96145256d93bdd0eb82f1f5c75e83eac3c480b9b07d36a86",
+        "s11f2-inputs.json": "ff0ff77c41e9f35fcbdfdb961c5d9dc0bd0199f127d8729e49bf9408db00714e",
+        "vs-a-lesson.json": "c2bc2ac2f3c7a14830535c5fcce3370ca99b37c0254a666459ad06aa87d71d7a",
+        "vs-a.json": "543c72c99f7b0ebbf6cb78135ba1fc7154061d2ce2804a443ddc222dc42be465",
+        "vs-b-fixture.json": "621d8bbebf9c5cd350a94da4fae620e0c9519b58f4bc969889cb63963ebe7fe4",
+        "vs-c.json": "cc33cef911007da794a087c1e49ad9183a33b5c32b53ce41c824dfa06e52b92e",
+        "vs-d-reject.json": "f501ed1a891cbdb390f7f98f200ec162b5d28b24c1d98c69310b40aeb0bfb300",
+        "vs-d.json": "61ddf379664088c150dd6170f33aeb80d49bb79a4181d1b651a171d47a94192d",
+        "vs-e-partial.json": "dab204b77f33874fbc7b282d1b92ce4819efc4eb6e3da23ab1e64c2ec71ad5a2",
+        "vs-f.json": "63a7c6245c4922af513cca1f0a323c916a6d489377ce250890fe014e2daa60e4",
+        "vs-g.json": "b0ba78ba5440e813ad6efa29722c94a9475a76e5cd31d07e45220998c4c60a48"
+      }
+    },
+    {
+      "gate": "fixture:a4-f30-module-boundary",
+      "command": "playwright test -c e2e/ai-native/playwright.config.ts (fixture lane, Chrome channel, Mac)",
+      "cwd": "apps/portal/frontend",
+      "candidate": "lead worktree = C + campaign commits",
+      "exit": 0,
+      "counts": {
+        "rows": 3
+      },
+      "artifact_hash_refs": {
+        "a4-f30-module-boundary.json": "94e01344087fc6f63bd0d88042dbfbcb24d6c4eb10c18341d0ddb43562568442"
+      }
+    },
+    {
+      "gate": "fixture:a4-ui-01-choose-data",
+      "command": "playwright test -c e2e/ai-native/playwright.config.ts (fixture lane, Chrome channel, Mac)",
+      "cwd": "apps/portal/frontend",
+      "candidate": "lead worktree = C + campaign commits",
+      "exit": 0,
+      "counts": {
+        "rows": 5
+      },
+      "artifact_hash_refs": {
+        "a4-ui-01-choose-data.json": "0c5e7e29c70034a7ea9a889adbdfb125b8bc3fed63c577378c1459369d536cd0"
+      }
+    },
+    {
+      "gate": "fixture:a4-ui-02-source-picker-201",
+      "command": "playwright test -c e2e/ai-native/playwright.config.ts (fixture lane, Chrome channel, Mac)",
+      "cwd": "apps/portal/frontend",
+      "candidate": "lead worktree = C + campaign commits",
+      "exit": 0,
+      "counts": {
+        "rows": 5
+      },
+      "artifact_hash_refs": {
+        "a4-ui-02-source-picker-201.json": "6f93c67838dab2705d33aede37d6e5b8778846a7b4f51ca7f84510b2b9ddfb72"
+      }
+    },
+    {
+      "gate": "fixture:a4-ui-02-source-picker-500",
+      "command": "playwright test -c e2e/ai-native/playwright.config.ts (fixture lane, Chrome channel, Mac)",
+      "cwd": "apps/portal/frontend",
+      "candidate": "lead worktree = C + campaign commits",
+      "exit": 0,
+      "counts": {
+        "rows": 5
+      },
+      "artifact_hash_refs": {
+        "a4-ui-02-source-picker-500.json": "fe19711f29cade0c85a89d347e2970bd716ba844b44bb20674c9ea796d29a913"
+      }
+    },
+    {
+      "gate": "real_e2e:no-compute",
+      "command": "closing_run.sh --candidate-sha C --integration-target-sha null --lane real_e2e --spec-filter <121 no-compute specs> (g1_specs.sh)",
+      "cwd": "~/a5lanes/cleanC/upgrade/ai_native_loop/implementation/cell",
+      "candidate": "f50ffde76530edd6497ac551e969ac7d03cde805",
+      "out_dir": "~/.config/ai-native-cell/closing/f50ffde76530-20261109T091615Z",
+      "exit": 1,
+      "seconds": 6180,
+      "counts": {
+        "summary_rows": 118,
+        "PASS": 104,
+        "FAIL_NO_OUTSIDE_CAUSE": 14,
+        "slots_pass": 8,
+        "restart_tail_pass": 3
+      },
+      "failures": [
+        "qe-j07-protocol-readout",
+        "qe-w5-walkthrough-recheck",
+        "qe-p19a-composer",
+        "qe-p19a-data",
+        "qe-p19d-next-decisions",
+        "qe-p19d-capsule-list",
+        "qe-p15-field-manifest",
+        "qe-p15-additive",
+        "qe-p15-quality-cost",
+        "qe-p20b-attach-acl",
+        "qe-p20b-gateway-reads",
+        "qe-p30e-alpha-source",
+        "qe-p28-nav-split",
+        "qe-p30d-cell-counts"
+      ],
+      "attempt_classification": "first_attempt; 11 FAIL_PRECONDITION_EXCLUDED_DEPENDENCY (COMPLETED runs absent under the 0-run envelope, R-01) incl. qe-w5 #26 compact pane (spec fixed on the branch, lane ran C); 3 F-G1-05 read_alpha (R-13)",
+      "artifact_hash_refs": {
+        "summary.tsv": "a51e8dd8a5155d35907ba5b1ebc359e3c050003a7e7060bf46f31c45bc4558e7",
+        "steps.tsv": "3a097631405253db74fc164f2db608d668e7f74b2c6db79a5b9d740e01392689",
+        "run_identity.json": "854a6280476ee989c4da1c10af06e395bb8b1c9885340a477be61f17f0525ed6"
+      }
+    },
+    {
+      "gate": "real_e2e:a3f-new-run-registry-pages",
+      "command": "closing_run.sh … --lane real_e2e --spec-filter ^a3f-new-run-registry-pages$ (g1_after.sh; 201 import registrations, gates only, 0 runs)",
+      "cwd": "~/a5lanes/cleanC/upgrade/ai_native_loop/implementation/cell",
+      "candidate": "f50ffde76530edd6497ac551e969ac7d03cde805",
+      "out_dir": "~/.config/ai-native-cell/closing/f50ffde76530-20261109T110133Z",
+      "exit": 1,
+      "seconds": 390,
+      "counts": {
+        "tests": 1,
+        "passed": 0,
+        "failed": 1
+      },
+      "failures": [
+        "a3f-new-run-registry-pages: built-in offered 0 times (not a registry row on a 0-run cell); every page read once with the served cursor PASSED"
+      ],
+      "attempt_classification": "first_attempt; BLOCKED_ON_COMPUTE_ENVELOPE for the built-in-once half (F25/C3)",
+      "artifact_hash_refs": {
+        "summary.tsv": "f33cf78b491d0b2fbd2384cadfe2c4ad27a3ad61fabf3226bef789b2a4f4f85b",
+        "run_identity.json": "e333bfbb8adaedb5f96ee0a71c885c9bbf7c6c526c751e49faa859de100bb6c1",
+        "main-a3f-new-run-registry-pages.log": "b6b6ab40705d83664aec371e3bf31550adda6ce4f18d7e8e18ff0259a864781a"
+      }
+    },
+    {
+      "gate": "ops_fault",
+      "command": "closing_run.sh --candidate-sha C --integration-target-sha null --lane ops_fault (g1_ops.sh)",
+      "cwd": "~/a5lanes/cleanC/upgrade/ai_native_loop/implementation/cell",
+      "candidate": "f50ffde76530edd6497ac551e969ac7d03cde805",
+      "out_dir": "~/.config/ai-native-cell/closing/f50ffde76530-20261109T111837Z",
+      "exit": 1,
+      "seconds": 200,
+      "counts": {
+        "steps": 6,
+        "rc0": 5,
+        "rc_nonzero": 1
+      },
+      "steps": {
+        "br110": {
+          "rc": 1,
+          "detail": ""
+        },
+        "ops_check": {
+          "rc": 0,
+          "detail": "ops_check=PASS"
+        },
+        "ops_check.db-pause": {
+          "rc": 0,
+          "detail": "ops_check=PASS"
+        },
+        "ops_check.db-stop": {
+          "rc": 0,
+          "detail": "ops_check=PASS"
+        },
+        "leak_scan": {
+          "rc": 0,
+          "detail": "sources_with_hits_by_kind=none"
+        },
+        "runbook_check": {
+          "rc": 0,
+          "detail": "runbook sudo lines=0 runbook /home/ lines=0 cell.sh /home/ lines=0 "
+        }
+      },
+      "failures": [
+        "br110: pg_restore --exit-on-error on CREATE TRIGGER native_current_authority_guard (function from B-only migration 153 not in the table-only dump) — F-G4-01 / R-15"
+      ],
+      "attempt_classification": "first_attempt",
+      "artifact_hash_refs": {
+        "steps.tsv": "5da440a1f5205157be6ee759c6c9f2442503c7e76aee1ebee295b91d14028e7c",
+        "br110.log": "b560852285c3fe8aecb507db8e4c90beb072426a44301048f735c7aa4b15fc2a",
+        "leak_scan.txt": "d8e45a06ec7269f4feaca078ababf25a30baa4b07787eb0246f8864fa87e80cc",
+        "runbook_check.txt": "a341045b3d8f867780e3c355750d68a78de49e26ccad6940b9f055dadefcb8b9",
+        "run_identity.json": "e061c9085773ce22cedfb17d63d4502381214d09d58fb04c9f30055d59264397"
+      }
+    },
+    {
+      "gate": "visual:pinned-image",
+      "command": "RESEARCH_LOOP_VISUAL=1 bash scripts/portal-web-visual.sh e2e/visual.spec.ts e2e/research-loop.visual.spec.ts (+ a11y/vs-s11 wrongly included: fixture-lane files)",
+      "cwd": "~/a5lanes/cleanC",
+      "candidate": "f50ffde76530edd6497ac551e969ac7d03cde805",
+      "exit": 1,
+      "seconds": 294,
+      "counts": {
+        "visual.spec": "101/101",
+        "research-loop.visual.spec": "30/30",
+        "snapshot_mismatches": 0,
+        "harness_scoping_failures": 65
+      },
+      "failures": [
+        "65 × a11y.spec.ts / vs-s11.spec.ts: AI_NATIVE_E2E_BASE_URL is not set — fixture-lane files run under the root config; not a product fault (results from the Mac fixture lane)"
+      ],
+      "attempt_classification": "second run (first run: zod not found — control-api node_modules outside the mount, F-G1-06/R-14)",
+      "artifact_hash_refs": {
+        "g1_visual2.log": "add48148be8b508d5ff382f2224aa3a5bd7b64983b08b6d36cef58e31cbc6596"
+      }
+    }
+  ],
+  "notes": [
+    "counts come from the recorded outputs; nothing here is a rerun",
+    "real_e2e no-compute lane rows are appended when its summary.tsv is final"
+  ]
+}

@@ -1,0 +1,4834 @@
+{
+  "schema_version": "ai-native.closing-manifest.v2",
+  "branch": "feat/ai-native/anx-00-01-thanhvuong",
+  "approved_base_sha": "f50ffde76530edd6497ac551e969ac7d03cde805",
+  "product_code_sha": "f59ebf4ec2b75208b5a943b178c3cc3fb3c93eb3",
+  "test_code_sha": "f59ebf4ec2b75208b5a943b178c3cc3fb3c93eb3",
+  "docs_sha": "f59ebf4ec2b75208b5a943b178c3cc3fb3c93eb3",
+  "dirty_tree": false,
+  "runtime_binding_ref": "quantbt-engine==1.1.1; quantbt-native==0.4.2; primus-historical-market-data==0.1.0rc3 (run_identity.engine_release of the C no-compute closing f50ffde76530-20261109T091615Z)",
+  "images": {
+    "control-api": "sha256:2093727182958b5c16ee7e04803f1bc8bc5ecd0ec471f2af928b0a0a510263ba",
+    "portal-api": "sha256:76d6599884c6e13ae5e34e18706e4dfe06190a70d66fc94232a09246caeea281",
+    "quant-worker-py": "sha256:76d6599884c6e13ae5e34e18706e4dfe06190a70d66fc94232a09246caeea281",
+    "portal-web": "sha256:912a26ae28312d3f110f9d24663ac2391aae786e3e45fa352b9e87c1c2083fe4",
+    "roadmap-task-board-api": "sha256:6075da05fef02d13daf7f7805ba691e729706ac93093f2bf05aff53794e79b45",
+    "portal-postgres": "sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685",
+    "portal-nats": "sha256:b83efabe3e7def1e0a4a31ec6e078999bb17c80363f881df35edc70fcb6bb927"
+  },
+  "dataset_snapshot_refs": [
+    "hmd:2026-08-14T0847#manifest-sha256:1f16db3544a9fb59bee522800d7832a6bc893755cd19bc7d173aef9be2404494"
+  ],
+  "db_migration_head": "1723680000205_ai-native-worker-fences-v1.sql",
+  "cell_config_digest": "sha256-16:c3b92a08f6c99658",
+  "flags_digest": "sha256-16:4a53a0000bc141f6",
+  "actor_capability_manifest_ref": "cell/identities.py + cell/bootstrap-users.cell.yaml (cell-admin ADMIN, cell-researcher USER member, cell-outsider non-member; passwords in the owner-only cell home)",
+  "run_set_id": "f50ffde76530-20261109T091615Z",
+  "receipt_manifest_ref": "~/.config/ai-native-cell/receipts/ca431a50b34b/ on the host (one <test_id>.json per receipt, mode 600, never in Git); per-file sha256-16 in REAL_BROWSER_E2E_REPORT.md §Receipts; the review pack (redacted) and raw_evidence_access.json name the raw layer",
+  "canonical_run_refs": [],
+  "scope_approval_refs": [
+    "DX-444 (AP-01…04)",
+    "BOBBY-2026-11-03-A3 (SCOPE_MANIFEST.yaml, approved_hunks.json)",
+    "DX-446 (14 guard rows)",
+    "BOBBY-2026-11-04-A4 (A4 entries: runLibrary.test.tsx, research-loop.visual.spec.ts, the baseline patterns, the ExecuteRoute cap; Vuong AP-A4-1 2026-11-06)"
+  ],
+  "actual_draft_pr_url": null,
+  "merged_to_dev_or_main": false,
+  "not_applicable": {
+    "actual_draft_pr_url": "PR not opened: review target pending (R-03)",
+    "review.draft_pr_url": "R-03 pending",
+    "review.target_ref": "R-03 pending",
+    "review.target_sha_observed": "R-03 pending",
+    "source.product_tree_sha": "filled at freeze (C_QA tree)",
+    "source.workflow_sha": "no CI workflow in the contributor branch (.github is Bobby's; proposal only)",
+    "canonical_run_refs": "no QuantBT run admitted in this campaign (envelope 0; R-01 pending)"
+  },
+  "native_provider": "NOT_RUN",
+  "matrix": {
+    "rows": 236,
+    "unique_ids": 236,
+    "status": {
+      "PASS": 232,
+      "NOT_RUN": 4
+    },
+    "core": {
+      "rows": 209,
+      "status": {
+        "PASS": 209
+      }
+    },
+    "disposition": {
+      "DECISION_RECORDED": 3,
+      "PROVIDER_PENDING": 1
+    },
+    "core_open_ids": [],
+    "matrix_digest": "35dae0100aab01b6"
+  },
+  "qe_t": {
+    "rows": 108,
+    "status": {
+      "PASS": 106,
+      "BLOCKED": 1,
+      "NOT_RUN": 1
+    }
+  },
+  "receipts": {
+    "receipts": 356,
+    "by_status": {
+      "PASS": 356
+    },
+    "attempts": 450,
+    "first_attempt_pass": 296,
+    "failed_attempts": 94,
+    "receipts_with_failed_attempts": 60,
+    "skipped_attempt_dirs": 20,
+    "digest": "e3df8ea38cabb5e0"
+  },
+  "status": "PARTIAL",
+  "source": {
+    "remote": "primus-origin",
+    "branch": "feat/ai-native/a4-integrated-acceptance-thanhvuong",
+    "approved_base_sha": "f50ffde76530edd6497ac551e969ac7d03cde805",
+    "checkpoint_t0_sha": "3f1bb2969161cddcc834a03c6e766f586382e2a0",
+    "final_handoff_sha": "f59ebf4ec2b75208b5a943b178c3cc3fb3c93eb3",
+    "tested_checkout_sha": "f50ffde76530edd6497ac551e969ac7d03cde805",
+    "test_suite_sha": "f59ebf4ec2b75208b5a943b178c3cc3fb3c93eb3",
+    "workflow_sha": null,
+    "product_tree_sha": null
+  },
+  "review": {
+    "draft_pr_url": null,
+    "target_ref": null,
+    "target_sha_observed": null,
+    "merge_authorized_by_this_handoff": false
+  },
+  "runtime": {
+    "cell_id": "ai-native-cell",
+    "image_manifest_ref": "run_identity.json#images (REAL_BROWSER_E2E_REPORT.md §Images of the tested commit)",
+    "dataset_manifest_ref": "hmd:2026-08-14T0847#manifest-sha256:1f16db3544a9fb59bee522800d7832a6bc893755cd19bc7d173aef9be2404494 (run_identity.dataset_snapshot_ref; bit-exact research dataset snapshot)",
+    "migration_manifest_ref": "apps/control-api/migrations/ at the tested sha, head 1723680000205_ai-native-worker-fences-v1.sql (run_identity.migration_head; applied by control-api-migrate on the fresh volume)",
+    "sanitized_config_digest": "sha256-16:c3b92a08f6c99658",
+    "provider_mode": "TEST_ADAPTER"
+  },
+  "qualification": {
+    "non_provider_status": "PARTIAL",
+    "ci_run_refs": [],
+    "scope_resolution_ref": "SCOPE_RESOLUTION_A4.md",
+    "redacted_artifact_manifest_ref": "host primus-research ~/a4lanes/review_pack_a4/pack_manifest.json + digests.json (cell/export_review_pack.sh: 1 161 files, 299 shareable receipts, 307 traces, 336 screenshots, 307 attempts, refused 0, left out 1; shape scan and leak_scan clean)",
+    "raw_evidence_access_ref": "host primus-research ~/a4lanes/review_pack_a4/raw_evidence_access.json; raw receipts ~/.config/ai-native-cell/receipts/ba2ec36261b1/ (mode 600) and the run dir above; retention: host only, kept until Bobby closes the A4 review",
+    "passed_positive_cases": [
+      {
+        "test_id": "QE-A3A-bars-analysis",
+        "mapped_requirement_ids": [
+          "QE-J02",
+          "QE-T005"
+        ]
+      },
+      {
+        "test_id": "QE-A3A-bars-analysis",
+        "mapped_requirement_ids": [
+          "QE-J02",
+          "QE-T005"
+        ]
+      },
+      {
+        "test_id": "QE-A3A-chart-pan",
+        "mapped_requirement_ids": [
+          "QE-T045",
+          "QF-02-11",
+          "QF-SH-27"
+        ]
+      },
+      {
+        "test_id": "QE-A3A-chart-pan",
+        "mapped_requirement_ids": [
+          "QE-T045",
+          "QF-02-11",
+          "QF-SH-27"
+        ]
+      },
+      {
+        "test_id": "QE-A3A-region-counterexamples",
+        "mapped_requirement_ids": [
+          "QF-02-16"
+        ]
+      },
+      {
+        "test_id": "QE-A3A-region-counterexamples",
+        "mapped_requirement_ids": [
+          "QF-02-16"
+        ]
+      },
+      {
+        "test_id": "QE-A3B-helper-preview",
+        "mapped_requirement_ids": [
+          "BR-51",
+          "F7-02",
+          "QF-02-25"
+        ]
+      },
+      {
+        "test_id": "QE-A3B-helper-preview",
+        "mapped_requirement_ids": [
+          "BR-51",
+          "F7-02",
+          "QF-02-25"
+        ]
+      },
+      {
+        "test_id": "QE-A3B-registered-source",
+        "mapped_requirement_ids": [
+          "BR-11"
+        ]
+      },
+      {
+        "test_id": "QE-A3B-registered-source",
+        "mapped_requirement_ids": [
+          "BR-11"
+        ]
+      },
+      {
+        "test_id": "QE-A3E-session-logout",
+        "mapped_requirement_ids": [
+          "A3 §10.2",
+          "DX-431",
+          "DX-436 (1)",
+          "DX-S12-P2A-1"
+        ]
+      },
+      {
+        "test_id": "QE-A3E-session-logout",
+        "mapped_requirement_ids": [
+          "A3 §10.2",
+          "DX-431",
+          "DX-436 (1)",
+          "DX-S12-P2A-1"
+        ]
+      },
+      {
+        "test_id": "QE-A3G-availability",
+        "mapped_requirement_ids": [
+          "A3-12-B1",
+          "A3-12-B2",
+          "A3-12-B4",
+          "A3-12-U-R7",
+          "BR-09",
+          "F20",
+          "F35"
+        ]
+      },
+      {
+        "test_id": "QE-A3G-availability",
+        "mapped_requirement_ids": [
+          "A3-12-B1",
+          "A3-12-B2",
+          "A3-12-B4",
+          "A3-12-U-R7",
+          "BR-09",
+          "F20",
+          "F35"
+        ]
+      },
+      {
+        "test_id": "QE-A3G-hub-back",
+        "mapped_requirement_ids": [
+          "A3-12-B1",
+          "A3-12-B2",
+          "A3-12-B4",
+          "A3-12-U-R7",
+          "BR-09",
+          "F20",
+          "F35"
+        ]
+      },
+      {
+        "test_id": "QE-A3G-hub-back",
+        "mapped_requirement_ids": [
+          "A3-12-B1",
+          "A3-12-B2",
+          "A3-12-B4",
+          "A3-12-U-R7",
+          "BR-09",
+          "F20",
+          "F35"
+        ]
+      },
+      {
+        "test_id": "QE-A3G-journey",
+        "mapped_requirement_ids": [
+          "A3-12-B1",
+          "A3-12-B2",
+          "A3-12-B4",
+          "A3-12-U-R7",
+          "BR-09",
+          "F20",
+          "F35"
+        ]
+      },
+      {
+        "test_id": "QE-A3G-journey",
+        "mapped_requirement_ids": [
+          "A3-12-B1",
+          "A3-12-B2",
+          "A3-12-B4",
+          "A3-12-U-R7",
+          "BR-09",
+          "F20",
+          "F35"
+        ]
+      },
+      {
+        "test_id": "QE-A3G-library-origin",
+        "mapped_requirement_ids": [
+          "A3-12-B1",
+          "A3-12-B2",
+          "A3-12-B4",
+          "A3-12-U-R7",
+          "BR-09",
+          "F20",
+          "F35"
+        ]
+      },
+      {
+        "test_id": "QE-A3G-library-origin",
+        "mapped_requirement_ids": [
+          "A3-12-B1",
+          "A3-12-B2",
+          "A3-12-B4",
+          "A3-12-U-R7",
+          "BR-09",
+          "F20",
+          "F35"
+        ]
+      },
+      {
+        "test_id": "QE-A3I-pin-dataset",
+        "mapped_requirement_ids": [
+          "QF-01-05"
+        ]
+      },
+      {
+        "test_id": "QE-A3I-pin-dataset",
+        "mapped_requirement_ids": [
+          "QF-01-05"
+        ]
+      },
+      {
+        "test_id": "QE-A3I-pins-chips",
+        "mapped_requirement_ids": [
+          "QF-01-05",
+          "QF-SH-16"
+        ]
+      },
+      {
+        "test_id": "QE-A3I-pins-chips",
+        "mapped_requirement_ids": [
+          "QF-01-05",
+          "QF-SH-16"
+        ]
+      },
+      {
+        "test_id": "QE-A3I-working-draft",
+        "mapped_requirement_ids": [
+          "A3I-2a",
+          "A3I-2c",
+          "QF-01-07",
+          "QF-02-33"
+        ]
+      },
+      {
+        "test_id": "QE-A3I-working-draft",
+        "mapped_requirement_ids": [
+          "A3I-2a",
+          "A3I-2c",
+          "QF-01-07",
+          "QF-02-33"
+        ]
+      },
+      {
+        "test_id": "QE-A4B-a11y-headings",
+        "mapped_requirement_ids": [
+          "A4-QA-03",
+          "DX-477",
+          "F77",
+          "F86",
+          "F90",
+          "QE-T047",
+          "UXB-T015"
+        ]
+      },
+      {
+        "test_id": "QE-A4B-a11y-headings",
+        "mapped_requirement_ids": [
+          "A4-QA-03",
+          "DX-477",
+          "F77",
+          "F86",
+          "F90",
+          "QE-T047",
+          "UXB-T015"
+        ]
+      },
+      {
+        "test_id": "QE-A4B-dock-01-05",
+        "mapped_requirement_ids": [
+          "A4-QA-04",
+          "F63",
+          "QF-01-14",
+          "QF-05-21"
+        ]
+      },
+      {
+        "test_id": "QE-A4B-dock-01-05",
+        "mapped_requirement_ids": [
+          "A4-QA-04",
+          "F63",
+          "QF-01-14",
+          "QF-05-21"
+        ]
+      },
+      {
+        "test_id": "QE-A4D-two-worker-fence",
+        "mapped_requirement_ids": [
+          "QA-07",
+          "QE-J10"
+        ]
+      },
+      {
+        "test_id": "QE-A4D-two-worker-fence",
+        "mapped_requirement_ids": [
+          "QA-07",
+          "QE-J10"
+        ]
+      },
+      {
+        "test_id": "QE-J02-cold-analysis",
+        "mapped_requirement_ids": [
+          "QE-J02"
+        ]
+      },
+      {
+        "test_id": "QE-J02-cold-analysis",
+        "mapped_requirement_ids": [
+          "QE-J02"
+        ]
+      },
+      {
+        "test_id": "QE-J10-crash-reconnect",
+        "mapped_requirement_ids": [
+          "QE-J10"
+        ]
+      },
+      {
+        "test_id": "QE-J10-crash-reconnect",
+        "mapped_requirement_ids": [
+          "QE-J10"
+        ]
+      },
+      {
+        "test_id": "QE-P12-interaction-expiry",
+        "mapped_requirement_ids": [
+          "QE-T054"
+        ]
+      },
+      {
+        "test_id": "QE-P12-interaction-expiry",
+        "mapped_requirement_ids": [
+          "QE-T054"
+        ]
+      },
+      {
+        "test_id": "QE-P12-worker-limits",
+        "mapped_requirement_ids": [
+          "QE-T078"
+        ]
+      },
+      {
+        "test_id": "QE-P12-worker-limits",
+        "mapped_requirement_ids": [
+          "QE-T078"
+        ]
+      },
+      {
+        "test_id": "QE-P13-analysis-cancel",
+        "mapped_requirement_ids": [
+          "QE-T081",
+          "QF-02-14"
+        ]
+      },
+      {
+        "test_id": "QE-P13-analysis-cancel",
+        "mapped_requirement_ids": [
+          "QE-T081",
+          "QF-02-14"
+        ]
+      },
+      {
+        "test_id": "QE-P13-dock-1280",
+        "mapped_requirement_ids": [
+          "QE-T046"
+        ]
+      },
+      {
+        "test_id": "QE-P13-dock-1280",
+        "mapped_requirement_ids": [
+          "QE-T046"
+        ]
+      },
+      {
+        "test_id": "QE-P13-effective-flags",
+        "mapped_requirement_ids": [
+          "QE-T003"
+        ]
+      },
+      {
+        "test_id": "QE-P13-effective-flags",
+        "mapped_requirement_ids": [
+          "QE-T003"
+        ]
+      },
+      {
+        "test_id": "QE-P13-ops-metrics",
+        "mapped_requirement_ids": [
+          "QE-T103",
+          "QF-BE-01"
+        ]
+      },
+      {
+        "test_id": "QE-P13-ops-metrics",
+        "mapped_requirement_ids": [
+          "QE-T103",
+          "QF-BE-01"
+        ]
+      },
+      {
+        "test_id": "QE-P13-worker-restart",
+        "mapped_requirement_ids": [
+          "QE-T087"
+        ]
+      },
+      {
+        "test_id": "QE-P13-worker-restart",
+        "mapped_requirement_ids": [
+          "QE-T087"
+        ]
+      },
+      {
+        "test_id": "QE-P13a-T065-T066-packs",
+        "mapped_requirement_ids": [
+          "QE-T065",
+          "QE-T066"
+        ]
+      },
+      {
+        "test_id": "QE-P13a-T065-T066-packs",
+        "mapped_requirement_ids": [
+          "QE-T065",
+          "QE-T066"
+        ]
+      },
+      {
+        "test_id": "QE-P13a-T069-T071-checkpoints",
+        "mapped_requirement_ids": [
+          "QE-T069",
+          "QE-T071"
+        ]
+      },
+      {
+        "test_id": "QE-P13a-T069-T071-checkpoints",
+        "mapped_requirement_ids": [
+          "QE-T069",
+          "QE-T071"
+        ]
+      },
+      {
+        "test_id": "QE-P13a-T070-cross-user",
+        "mapped_requirement_ids": [
+          "QE-T070"
+        ]
+      },
+      {
+        "test_id": "QE-P13a-T070-cross-user",
+        "mapped_requirement_ids": [
+          "QE-T070"
+        ]
+      },
+      {
+        "test_id": "QE-P13b-03-expired-ttl",
+        "mapped_requirement_ids": [
+          "QE-T022",
+          "QE-T023",
+          "QF-03-02"
+        ]
+      },
+      {
+        "test_id": "QE-P13b-03-expired-ttl",
+        "mapped_requirement_ids": [
+          "QE-T022",
+          "QE-T023",
+          "QF-03-02"
+        ]
+      },
+      {
+        "test_id": "QE-P14-finalize-crash",
+        "mapped_requirement_ids": [
+          "QE-T080"
+        ]
+      },
+      {
+        "test_id": "QE-P14-finalize-crash",
+        "mapped_requirement_ids": [
+          "QE-T080"
+        ]
+      },
+      {
+        "test_id": "QE-P14-worker-result",
+        "mapped_requirement_ids": [
+          "QE-T079"
+        ]
+      },
+      {
+        "test_id": "QE-P14-worker-result",
+        "mapped_requirement_ids": [
+          "QE-T079"
+        ]
+      },
+      {
+        "test_id": "QE-P15-dataset-metadata",
+        "mapped_requirement_ids": [
+          "QE-T005"
+        ]
+      },
+      {
+        "test_id": "QE-P15-dataset-metadata",
+        "mapped_requirement_ids": [
+          "QE-T005"
+        ]
+      },
+      {
+        "test_id": "QE-P15-load",
+        "mapped_requirement_ids": [
+          "QE-T082",
+          "QE-T083"
+        ]
+      },
+      {
+        "test_id": "QE-P15-load",
+        "mapped_requirement_ids": [
+          "QE-T082",
+          "QE-T083"
+        ]
+      },
+      {
+        "test_id": "QE-P17-stop-after-receipt",
+        "mapped_requirement_ids": [
+          "QF-GW-24",
+          "QF-GW-40"
+        ]
+      },
+      {
+        "test_id": "QE-P17-stop-after-receipt",
+        "mapped_requirement_ids": [
+          "QF-GW-24",
+          "QF-GW-40"
+        ]
+      },
+      {
+        "test_id": "QE-P18-loop-map",
+        "mapped_requirement_ids": [
+          "QF-00-01",
+          "QF-00-02",
+          "QF-00-03",
+          "QF-00-04",
+          "QF-00-05",
+          "QF-00-06"
+        ]
+      },
+      {
+        "test_id": "QE-P18-loop-map",
+        "mapped_requirement_ids": [
+          "QF-00-01",
+          "QF-00-02",
+          "QF-00-03",
+          "QF-00-04",
+          "QF-00-05",
+          "QF-00-06"
+        ]
+      },
+      {
+        "test_id": "QE-P18-resume-facts",
+        "mapped_requirement_ids": [
+          "QF-00-05"
+        ]
+      },
+      {
+        "test_id": "QE-P18-resume-facts",
+        "mapped_requirement_ids": [
+          "QF-00-05"
+        ]
+      },
+      {
+        "test_id": "QE-P18-task-controls",
+        "mapped_requirement_ids": [
+          "QF-SH-06",
+          "QF-SH-07",
+          "QF-SH-08"
+        ]
+      },
+      {
+        "test_id": "QE-P18-task-controls",
+        "mapped_requirement_ids": [
+          "QF-SH-06",
+          "QF-SH-07",
+          "QF-SH-08"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-assessment",
+        "mapped_requirement_ids": [
+          "QF-BE-11"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-assessment",
+        "mapped_requirement_ids": [
+          "QF-BE-11"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-chips",
+        "mapped_requirement_ids": [
+          "QF-SH-16"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-chips",
+        "mapped_requirement_ids": [
+          "QF-SH-16"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-choose-data",
+        "mapped_requirement_ids": [
+          "QF-01-01"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-choose-data",
+        "mapped_requirement_ids": [
+          "QF-01-01"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-clock-clear",
+        "mapped_requirement_ids": [
+          "QF-01-03"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-clock-clear",
+        "mapped_requirement_ids": [
+          "QF-01-03"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-conflict",
+        "mapped_requirement_ids": [
+          "QF-01-01",
+          "QF-SH-04",
+          "QF-SH-30"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-conflict",
+        "mapped_requirement_ids": [
+          "QF-01-01",
+          "QF-SH-04",
+          "QF-SH-30"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-counterexamples",
+        "mapped_requirement_ids": [
+          "QF-01-12"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-counterexamples",
+        "mapped_requirement_ids": [
+          "QF-01-12"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-evidence-link",
+        "mapped_requirement_ids": [
+          "QF-SH-38"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-evidence-link",
+        "mapped_requirement_ids": [
+          "QF-SH-38"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-expand",
+        "mapped_requirement_ids": [
+          "QF-SH-18"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-expand",
+        "mapped_requirement_ids": [
+          "QF-SH-18"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-gap",
+        "mapped_requirement_ids": [
+          "QF-SH-29"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-gap",
+        "mapped_requirement_ids": [
+          "QF-SH-29"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-identity",
+        "mapped_requirement_ids": [
+          "QF-SH-23"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-identity",
+        "mapped_requirement_ids": [
+          "QF-SH-23"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-import",
+        "mapped_requirement_ids": [
+          "QF-01-08"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-import",
+        "mapped_requirement_ids": [
+          "QF-01-08"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-keys",
+        "mapped_requirement_ids": [
+          "QF-SH-03"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-keys",
+        "mapped_requirement_ids": [
+          "QF-SH-03"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-mode",
+        "mapped_requirement_ids": [
+          "QF-SH-04"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-mode",
+        "mapped_requirement_ids": [
+          "QF-SH-04"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-provider",
+        "mapped_requirement_ids": [
+          "QF-SH-32",
+          "QF-SH-33"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-provider",
+        "mapped_requirement_ids": [
+          "QF-SH-32",
+          "QF-SH-33"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-quick-probe",
+        "mapped_requirement_ids": [
+          "QF-01-10"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-quick-probe",
+        "mapped_requirement_ids": [
+          "QF-01-10"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-reconnect",
+        "mapped_requirement_ids": [
+          "QF-SH-29"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-reconnect",
+        "mapped_requirement_ids": [
+          "QF-SH-29"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-reply",
+        "mapped_requirement_ids": [
+          "QF-SH-11"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-reply",
+        "mapped_requirement_ids": [
+          "QF-SH-11"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-send-actions",
+        "mapped_requirement_ids": [
+          "QF-SH-02"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-send-actions",
+        "mapped_requirement_ids": [
+          "QF-SH-02"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-skip",
+        "mapped_requirement_ids": [
+          "QF-SH-12"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-skip",
+        "mapped_requirement_ids": [
+          "QF-SH-12"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-steps",
+        "mapped_requirement_ids": [
+          "QF-SH-20"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-steps",
+        "mapped_requirement_ids": [
+          "QF-SH-20"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-tabs",
+        "mapped_requirement_ids": [
+          "QF-SH-21"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-tabs",
+        "mapped_requirement_ids": [
+          "QF-SH-21"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-test-claim",
+        "mapped_requirement_ids": [
+          "QF-01-11"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-test-claim",
+        "mapped_requirement_ids": [
+          "QF-01-11"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-unpin",
+        "mapped_requirement_ids": [
+          "QF-01-05"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-unpin",
+        "mapped_requirement_ids": [
+          "QF-01-05"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-usage",
+        "mapped_requirement_ids": [
+          "QF-SH-35"
+        ]
+      },
+      {
+        "test_id": "QE-P19A-usage",
+        "mapped_requirement_ids": [
+          "QF-SH-35"
+        ]
+      },
+      {
+        "test_id": "QE-P19B-adapter-boundary",
+        "mapped_requirement_ids": [
+          "QF-GW-38"
+        ]
+      },
+      {
+        "test_id": "QE-P19B-adapter-boundary",
+        "mapped_requirement_ids": [
+          "QF-GW-38"
+        ]
+      },
+      {
+        "test_id": "QE-P19B-analysis-approval",
+        "mapped_requirement_ids": [
+          "QF-02-31"
+        ]
+      },
+      {
+        "test_id": "QE-P19B-analysis-approval",
+        "mapped_requirement_ids": [
+          "QF-02-31"
+        ]
+      },
+      {
+        "test_id": "QE-P19B-analysis-candle-kinds",
+        "mapped_requirement_ids": [
+          "QF-02-12"
+        ]
+      },
+      {
+        "test_id": "QE-P19B-analysis-candle-kinds",
+        "mapped_requirement_ids": [
+          "QF-02-12"
+        ]
+      },
+      {
+        "test_id": "QE-P19B-analysis-card",
+        "mapped_requirement_ids": [
+          "QF-02-12",
+          "QF-02-17",
+          "QF-02-27",
+          "QF-02-28"
+        ]
+      },
+      {
+        "test_id": "QE-P19B-analysis-card",
+        "mapped_requirement_ids": [
+          "QF-02-12",
+          "QF-02-17",
+          "QF-02-27",
+          "QF-02-28"
+        ]
+      },
+      {
+        "test_id": "QE-P19B-analysis-rows",
+        "mapped_requirement_ids": [
+          "QF-02-15"
+        ]
+      },
+      {
+        "test_id": "QE-P19B-analysis-rows",
+        "mapped_requirement_ids": [
+          "QF-02-15"
+        ]
+      },
+      {
+        "test_id": "QE-P19B-apply-review",
+        "mapped_requirement_ids": [
+          "QF-02-01",
+          "QF-02-03",
+          "QF-02-24"
+        ]
+      },
+      {
+        "test_id": "QE-P19B-apply-review",
+        "mapped_requirement_ids": [
+          "QF-02-01",
+          "QF-02-03",
+          "QF-02-24"
+        ]
+      },
+      {
+        "test_id": "QE-P19B-branch-to-edit",
+        "mapped_requirement_ids": [
+          "QF-02-33"
+        ]
+      },
+      {
+        "test_id": "QE-P19B-branch-to-edit",
+        "mapped_requirement_ids": [
+          "QF-02-33"
+        ]
+      },
+      {
+        "test_id": "QE-P19B-cas-conflict",
+        "mapped_requirement_ids": [
+          "QE-T020",
+          "QF-02-07"
+        ]
+      },
+      {
+        "test_id": "QE-P19B-cas-conflict",
+        "mapped_requirement_ids": [
+          "QE-T020",
+          "QF-02-07"
+        ]
+      },
+      {
+        "test_id": "QE-P19B-cold-create",
+        "mapped_requirement_ids": [
+          "QF-02-19"
+        ]
+      },
+      {
+        "test_id": "QE-P19B-cold-create",
+        "mapped_requirement_ids": [
+          "QF-02-19"
+        ]
+      },
+      {
+        "test_id": "QE-P19B-cold-pick",
+        "mapped_requirement_ids": [
+          "QF-02-21"
+        ]
+      },
+      {
+        "test_id": "QE-P19B-cold-pick",
+        "mapped_requirement_ids": [
+          "QF-02-21"
+        ]
+      },
+      {
+        "test_id": "QE-P19B-fe-branch-moves",
+        "mapped_requirement_ids": [
+          "QF-02-33"
+        ]
+      },
+      {
+        "test_id": "QE-P19B-fe-branch-moves",
+        "mapped_requirement_ids": [
+          "QF-02-33"
+        ]
+      },
+      {
+        "test_id": "QE-P19B-fe-formula-dataset",
+        "mapped_requirement_ids": [
+          "QF-02-12"
+        ]
+      },
+      {
+        "test_id": "QE-P19B-fe-formula-dataset",
+        "mapped_requirement_ids": [
+          "QF-02-12"
+        ]
+      },
+      {
+        "test_id": "QE-P19B-fe-preview-words",
+        "mapped_requirement_ids": [
+          "QF-02-01"
+        ]
+      },
+      {
+        "test_id": "QE-P19B-fe-preview-words",
+        "mapped_requirement_ids": [
+          "QF-02-01"
+        ]
+      },
+      {
+        "test_id": "QE-P19B-fe-review-diff-dock",
+        "mapped_requirement_ids": [
+          "QF-02-03"
+        ]
+      },
+      {
+        "test_id": "QE-P19B-fe-review-diff-dock",
+        "mapped_requirement_ids": [
+          "QF-02-03"
+        ]
+      },
+      {
+        "test_id": "QE-P19B-market-context",
+        "mapped_requirement_ids": [
+          "QF-02-10"
+        ]
+      },
+      {
+        "test_id": "QE-P19B-market-context",
+        "mapped_requirement_ids": [
+          "QF-02-10"
+        ]
+      },
+      {
+        "test_id": "QE-P19B-quick-probe",
+        "mapped_requirement_ids": [
+          "QF-02-29"
+        ]
+      },
+      {
+        "test_id": "QE-P19B-quick-probe",
+        "mapped_requirement_ids": [
+          "QF-02-29"
+        ]
+      },
+      {
+        "test_id": "QE-P19B-stale-regenerate",
+        "mapped_requirement_ids": [
+          "QF-02-26"
+        ]
+      },
+      {
+        "test_id": "QE-P19B-stale-regenerate",
+        "mapped_requirement_ids": [
+          "QF-02-26"
+        ]
+      },
+      {
+        "test_id": "QE-P19C-align-digest",
+        "mapped_requirement_ids": [
+          "QF-03-07",
+          "QF-03-16"
+        ]
+      },
+      {
+        "test_id": "QE-P19C-align-digest",
+        "mapped_requirement_ids": [
+          "QF-03-07",
+          "QF-03-16"
+        ]
+      },
+      {
+        "test_id": "QE-P19C-branch-check",
+        "mapped_requirement_ids": [
+          "QF-03-09",
+          "QF-03-18",
+          "QF-03-21"
+        ]
+      },
+      {
+        "test_id": "QE-P19C-branch-check",
+        "mapped_requirement_ids": [
+          "QF-03-09",
+          "QF-03-18",
+          "QF-03-21"
+        ]
+      },
+      {
+        "test_id": "QE-P19C-fix-problems",
+        "mapped_requirement_ids": [
+          "QF-03-12"
+        ]
+      },
+      {
+        "test_id": "QE-P19C-fix-problems",
+        "mapped_requirement_ids": [
+          "QF-03-12"
+        ]
+      },
+      {
+        "test_id": "QE-P19C-gate-chips",
+        "mapped_requirement_ids": [
+          "QF-03-03"
+        ]
+      },
+      {
+        "test_id": "QE-P19C-gate-chips",
+        "mapped_requirement_ids": [
+          "QF-03-03"
+        ]
+      },
+      {
+        "test_id": "QE-P19C-register-stage",
+        "mapped_requirement_ids": [
+          "QF-04-06"
+        ]
+      },
+      {
+        "test_id": "QE-P19C-register-stage",
+        "mapped_requirement_ids": [
+          "QF-04-06"
+        ]
+      },
+      {
+        "test_id": "QE-P19C-same-bytes",
+        "mapped_requirement_ids": [
+          "QE-T023",
+          "QF-03-05"
+        ]
+      },
+      {
+        "test_id": "QE-P19C-same-bytes",
+        "mapped_requirement_ids": [
+          "QE-T023",
+          "QF-03-05"
+        ]
+      },
+      {
+        "test_id": "QE-P19D-chart-absence",
+        "mapped_requirement_ids": []
+      },
+      {
+        "test_id": "QE-P19D-chart-absence",
+        "mapped_requirement_ids": []
+      },
+      {
+        "test_id": "QE-P19D-dataset-chart-state",
+        "mapped_requirement_ids": []
+      },
+      {
+        "test_id": "QE-P19D-dataset-chart-state",
+        "mapped_requirement_ids": []
+      },
+      {
+        "test_id": "QE-P19D-next-source",
+        "mapped_requirement_ids": [
+          "QF-06-04",
+          "QF-06-05",
+          "QF-06-15"
+        ]
+      },
+      {
+        "test_id": "QE-P19D-next-source",
+        "mapped_requirement_ids": [
+          "QF-06-04",
+          "QF-06-05",
+          "QF-06-15"
+        ]
+      },
+      {
+        "test_id": "QE-P19D-provider-consent",
+        "mapped_requirement_ids": []
+      },
+      {
+        "test_id": "QE-P19D-provider-consent",
+        "mapped_requirement_ids": []
+      },
+      {
+        "test_id": "QE-P19D-read-cold",
+        "mapped_requirement_ids": [
+          "QF-05-15"
+        ]
+      },
+      {
+        "test_id": "QE-P19D-read-cold",
+        "mapped_requirement_ids": [
+          "QF-05-15"
+        ]
+      },
+      {
+        "test_id": "QE-P19D-read-prepare",
+        "mapped_requirement_ids": [
+          "QF-05-17"
+        ]
+      },
+      {
+        "test_id": "QE-P19D-read-prepare",
+        "mapped_requirement_ids": [
+          "QF-05-17"
+        ]
+      },
+      {
+        "test_id": "QE-P19E-bars-tools",
+        "mapped_requirement_ids": [
+          "QF-GW-22",
+          "QF-GW-26"
+        ]
+      },
+      {
+        "test_id": "QE-P19E-bars-tools",
+        "mapped_requirement_ids": [
+          "QF-GW-22",
+          "QF-GW-26"
+        ]
+      },
+      {
+        "test_id": "QE-P20A-capsule-read",
+        "mapped_requirement_ids": [
+          "QF-BE-03"
+        ]
+      },
+      {
+        "test_id": "QE-P20A-capsule-read",
+        "mapped_requirement_ids": [
+          "QF-BE-03"
+        ]
+      },
+      {
+        "test_id": "QE-P20A-choose-data",
+        "mapped_requirement_ids": [
+          "QF-01-02"
+        ]
+      },
+      {
+        "test_id": "QE-P20A-choose-data",
+        "mapped_requirement_ids": [
+          "QF-01-02"
+        ]
+      },
+      {
+        "test_id": "QE-P20A-clear-range",
+        "mapped_requirement_ids": [
+          "QF-02-09"
+        ]
+      },
+      {
+        "test_id": "QE-P20A-clear-range",
+        "mapped_requirement_ids": [
+          "QF-02-09"
+        ]
+      },
+      {
+        "test_id": "QE-P20A-continue-analysis",
+        "mapped_requirement_ids": [
+          "QF-02-22"
+        ]
+      },
+      {
+        "test_id": "QE-P20A-continue-analysis",
+        "mapped_requirement_ids": [
+          "QF-02-22"
+        ]
+      },
+      {
+        "test_id": "QE-P20A-import-source",
+        "mapped_requirement_ids": []
+      },
+      {
+        "test_id": "QE-P20A-import-source",
+        "mapped_requirement_ids": []
+      },
+      {
+        "test_id": "QE-P20A-library",
+        "mapped_requirement_ids": [
+          "QF-SH-36"
+        ]
+      },
+      {
+        "test_id": "QE-P20A-library",
+        "mapped_requirement_ids": [
+          "QF-SH-36"
+        ]
+      },
+      {
+        "test_id": "QE-P20A-read-again",
+        "mapped_requirement_ids": [
+          "QF-00-10"
+        ]
+      },
+      {
+        "test_id": "QE-P20A-read-again",
+        "mapped_requirement_ids": [
+          "QF-00-10"
+        ]
+      },
+      {
+        "test_id": "QE-P20A-refine-rows",
+        "mapped_requirement_ids": [
+          "QF-03-17",
+          "QF-03-19"
+        ]
+      },
+      {
+        "test_id": "QE-P20A-refine-rows",
+        "mapped_requirement_ids": [
+          "QF-03-17",
+          "QF-03-19"
+        ]
+      },
+      {
+        "test_id": "QE-P20A-route-chip",
+        "mapped_requirement_ids": [
+          "QF-SH-22"
+        ]
+      },
+      {
+        "test_id": "QE-P20A-route-chip",
+        "mapped_requirement_ids": [
+          "QF-SH-22"
+        ]
+      },
+      {
+        "test_id": "QE-P20A-start-dock",
+        "mapped_requirement_ids": [
+          "QF-01-14"
+        ]
+      },
+      {
+        "test_id": "QE-P20A-start-dock",
+        "mapped_requirement_ids": [
+          "QF-01-14"
+        ]
+      },
+      {
+        "test_id": "QE-P20A-write-details",
+        "mapped_requirement_ids": [
+          "QF-02-32"
+        ]
+      },
+      {
+        "test_id": "QE-P20A-write-details",
+        "mapped_requirement_ids": [
+          "QF-02-32"
+        ]
+      },
+      {
+        "test_id": "QE-P20B-attach-acl",
+        "mapped_requirement_ids": [
+          "QF-SH-17"
+        ]
+      },
+      {
+        "test_id": "QE-P20B-attach-acl",
+        "mapped_requirement_ids": [
+          "QF-SH-17"
+        ]
+      },
+      {
+        "test_id": "QE-P20B-digest-fault",
+        "mapped_requirement_ids": [
+          "QF-03-07"
+        ]
+      },
+      {
+        "test_id": "QE-P20B-digest-fault",
+        "mapped_requirement_ids": [
+          "QF-03-07"
+        ]
+      },
+      {
+        "test_id": "QE-P20B-kit-map",
+        "mapped_requirement_ids": [
+          "QE-T049",
+          "QE-T050",
+          "QE-T060",
+          "QF-GW-38"
+        ]
+      },
+      {
+        "test_id": "QE-P20B-kit-map",
+        "mapped_requirement_ids": [
+          "QE-T049",
+          "QE-T050",
+          "QE-T060",
+          "QF-GW-38"
+        ]
+      },
+      {
+        "test_id": "QE-P20B-nav-entries",
+        "mapped_requirement_ids": [
+          "QE-T044",
+          "QF-05-14"
+        ]
+      },
+      {
+        "test_id": "QE-P20B-nav-entries",
+        "mapped_requirement_ids": [
+          "QE-T044",
+          "QF-05-14"
+        ]
+      },
+      {
+        "test_id": "QE-P20B-nav-lane",
+        "mapped_requirement_ids": [
+          "QE-T044",
+          "QF-05-14"
+        ]
+      },
+      {
+        "test_id": "QE-P20B-nav-lane",
+        "mapped_requirement_ids": [
+          "QE-T044",
+          "QF-05-14"
+        ]
+      },
+      {
+        "test_id": "QE-P20B-pin-next-turn",
+        "mapped_requirement_ids": [
+          "QF-01-05"
+        ]
+      },
+      {
+        "test_id": "QE-P20B-pin-next-turn",
+        "mapped_requirement_ids": [
+          "QF-01-05"
+        ]
+      },
+      {
+        "test_id": "QE-P20B-regenerate-head",
+        "mapped_requirement_ids": [
+          "QF-02-26"
+        ]
+      },
+      {
+        "test_id": "QE-P20B-regenerate-head",
+        "mapped_requirement_ids": [
+          "QF-02-26"
+        ]
+      },
+      {
+        "test_id": "QE-P22A-capsule-selection",
+        "mapped_requirement_ids": [
+          "QF-06-11"
+        ]
+      },
+      {
+        "test_id": "QE-P22A-capsule-selection",
+        "mapped_requirement_ids": [
+          "QF-06-11"
+        ]
+      },
+      {
+        "test_id": "QE-P22A-start-bound",
+        "mapped_requirement_ids": [
+          "QF-01-07"
+        ]
+      },
+      {
+        "test_id": "QE-P22A-start-bound",
+        "mapped_requirement_ids": [
+          "QF-01-07"
+        ]
+      },
+      {
+        "test_id": "QE-P22A-start-cold",
+        "mapped_requirement_ids": [
+          "F92",
+          "QF-01-07"
+        ]
+      },
+      {
+        "test_id": "QE-P22A-start-cold",
+        "mapped_requirement_ids": [
+          "F92",
+          "QF-01-07"
+        ]
+      },
+      {
+        "test_id": "QE-P22B-alpha-pin",
+        "mapped_requirement_ids": [
+          "QF-01-05"
+        ]
+      },
+      {
+        "test_id": "QE-P22B-alpha-pin",
+        "mapped_requirement_ids": [
+          "QF-01-05"
+        ]
+      },
+      {
+        "test_id": "QE-P22B-preferences-422",
+        "mapped_requirement_ids": [
+          "F42",
+          "QF-BE-12"
+        ]
+      },
+      {
+        "test_id": "QE-P22B-preferences-422",
+        "mapped_requirement_ids": [
+          "F42",
+          "QF-BE-12"
+        ]
+      },
+      {
+        "test_id": "QE-P22B-recheck-clears-refusal",
+        "mapped_requirement_ids": [
+          "F43",
+          "QF-03-07"
+        ]
+      },
+      {
+        "test_id": "QE-P22B-recheck-clears-refusal",
+        "mapped_requirement_ids": [
+          "F43",
+          "QF-03-07"
+        ]
+      },
+      {
+        "test_id": "QE-P23-kit-auth-revoked",
+        "mapped_requirement_ids": [
+          "QF-GW-38"
+        ]
+      },
+      {
+        "test_id": "QE-P23-kit-auth-revoked",
+        "mapped_requirement_ids": [
+          "QF-GW-38"
+        ]
+      },
+      {
+        "test_id": "QE-P23-kit-compaction",
+        "mapped_requirement_ids": [
+          "QF-GW-38"
+        ]
+      },
+      {
+        "test_id": "QE-P23-kit-compaction",
+        "mapped_requirement_ids": [
+          "QF-GW-38"
+        ]
+      },
+      {
+        "test_id": "QE-P23-kit-cut",
+        "mapped_requirement_ids": [
+          "QF-GW-38"
+        ]
+      },
+      {
+        "test_id": "QE-P23-kit-cut",
+        "mapped_requirement_ids": [
+          "QF-GW-38"
+        ]
+      },
+      {
+        "test_id": "QE-P23-kit-member-revoked",
+        "mapped_requirement_ids": [
+          "QF-GW-38"
+        ]
+      },
+      {
+        "test_id": "QE-P23-kit-member-revoked",
+        "mapped_requirement_ids": [
+          "QF-GW-38"
+        ]
+      },
+      {
+        "test_id": "QE-P23-kit-order",
+        "mapped_requirement_ids": [
+          "QF-GW-38"
+        ]
+      },
+      {
+        "test_id": "QE-P23-kit-order",
+        "mapped_requirement_ids": [
+          "QF-GW-38"
+        ]
+      },
+      {
+        "test_id": "QE-P23-one-orchestrator",
+        "mapped_requirement_ids": [
+          "QF-GW-38"
+        ]
+      },
+      {
+        "test_id": "QE-P23-one-orchestrator",
+        "mapped_requirement_ids": [
+          "QF-GW-38"
+        ]
+      },
+      {
+        "test_id": "QE-P23-stopped-retry",
+        "mapped_requirement_ids": [
+          "F45",
+          "QF-SH-10"
+        ]
+      },
+      {
+        "test_id": "QE-P23-stopped-retry",
+        "mapped_requirement_ids": [
+          "F45",
+          "QF-SH-10"
+        ]
+      },
+      {
+        "test_id": "QE-P28-direct-routes",
+        "mapped_requirement_ids": [
+          "OWNER-S12-P28-NAV-SPLIT"
+        ]
+      },
+      {
+        "test_id": "QE-P28-direct-routes",
+        "mapped_requirement_ids": [
+          "OWNER-S12-P28-NAV-SPLIT"
+        ]
+      },
+      {
+        "test_id": "QE-P28-entries-admin",
+        "mapped_requirement_ids": [
+          "OWNER-S12-P28-NAV-SPLIT"
+        ]
+      },
+      {
+        "test_id": "QE-P28-entries-admin",
+        "mapped_requirement_ids": [
+          "OWNER-S12-P28-NAV-SPLIT"
+        ]
+      },
+      {
+        "test_id": "QE-P28-entries-user",
+        "mapped_requirement_ids": [
+          "OWNER-S12-P28-NAV-SPLIT"
+        ]
+      },
+      {
+        "test_id": "QE-P28-entries-user",
+        "mapped_requirement_ids": [
+          "OWNER-S12-P28-NAV-SPLIT"
+        ]
+      },
+      {
+        "test_id": "QE-P28-quantbt-current",
+        "mapped_requirement_ids": [
+          "OWNER-S12-P28-NAV-SPLIT"
+        ]
+      },
+      {
+        "test_id": "QE-P28-quantbt-current",
+        "mapped_requirement_ids": [
+          "OWNER-S12-P28-NAV-SPLIT"
+        ]
+      },
+      {
+        "test_id": "QE-P28-registry-links",
+        "mapped_requirement_ids": [
+          "OWNER-S12-P28-NAV-SPLIT"
+        ]
+      },
+      {
+        "test_id": "QE-P28-registry-links",
+        "mapped_requirement_ids": [
+          "OWNER-S12-P28-NAV-SPLIT"
+        ]
+      },
+      {
+        "test_id": "QE-P28-removed-routes",
+        "mapped_requirement_ids": [
+          "OWNER-S12-P28-NAV-SPLIT"
+        ]
+      },
+      {
+        "test_id": "QE-P28-removed-routes",
+        "mapped_requirement_ids": [
+          "OWNER-S12-P28-NAV-SPLIT"
+        ]
+      },
+      {
+        "test_id": "QE-P28-run-links",
+        "mapped_requirement_ids": [
+          "OWNER-S12-P28-NAV-SPLIT"
+        ]
+      },
+      {
+        "test_id": "QE-P28-run-links",
+        "mapped_requirement_ids": [
+          "OWNER-S12-P28-NAV-SPLIT"
+        ]
+      },
+      {
+        "test_id": "QE-P28-sidebar-switch",
+        "mapped_requirement_ids": [
+          "OWNER-S12-P28-NAV-SPLIT"
+        ]
+      },
+      {
+        "test_id": "QE-P28-sidebar-switch",
+        "mapped_requirement_ids": [
+          "OWNER-S12-P28-NAV-SPLIT"
+        ]
+      },
+      {
+        "test_id": "QE-P30B-preferences-applied",
+        "mapped_requirement_ids": [
+          "QF-BE-12"
+        ]
+      },
+      {
+        "test_id": "QE-P30B-preferences-applied",
+        "mapped_requirement_ids": [
+          "QF-BE-12"
+        ]
+      },
+      {
+        "test_id": "QE-P30d-library-next-page",
+        "mapped_requirement_ids": [
+          "F47",
+          "F76",
+          "QF-SH-36"
+        ]
+      },
+      {
+        "test_id": "QE-P30d-library-next-page",
+        "mapped_requirement_ids": [
+          "F47",
+          "F76",
+          "QF-SH-36"
+        ]
+      },
+      {
+        "test_id": "QE-P30d-ops-delta",
+        "mapped_requirement_ids": [
+          "QE-T103",
+          "QF-BE-01"
+        ]
+      },
+      {
+        "test_id": "QE-P30d-ops-delta",
+        "mapped_requirement_ids": [
+          "QE-T103",
+          "QF-BE-01"
+        ]
+      },
+      {
+        "test_id": "QE-P30d-ops-read",
+        "mapped_requirement_ids": [
+          "QE-T103",
+          "QF-BE-01"
+        ]
+      },
+      {
+        "test_id": "QE-P30d-ops-read",
+        "mapped_requirement_ids": [
+          "QE-T103",
+          "QF-BE-01"
+        ]
+      },
+      {
+        "test_id": "QE-P30e-01-analyses",
+        "mapped_requirement_ids": [
+          "QF-01-09"
+        ]
+      },
+      {
+        "test_id": "QE-P30e-01-analyses",
+        "mapped_requirement_ids": [
+          "QF-01-09"
+        ]
+      },
+      {
+        "test_id": "QE-P30e-composer-options",
+        "mapped_requirement_ids": []
+      },
+      {
+        "test_id": "QE-P30e-composer-options",
+        "mapped_requirement_ids": []
+      },
+      {
+        "test_id": "QE-P30e-dock-reading",
+        "mapped_requirement_ids": []
+      },
+      {
+        "test_id": "QE-P30e-dock-reading",
+        "mapped_requirement_ids": []
+      },
+      {
+        "test_id": "QE-P30e-draft-read-failed",
+        "mapped_requirement_ids": []
+      },
+      {
+        "test_id": "QE-P30e-draft-read-failed",
+        "mapped_requirement_ids": []
+      },
+      {
+        "test_id": "QE-P30e-resume-states",
+        "mapped_requirement_ids": [
+          "QF-00-05"
+        ]
+      },
+      {
+        "test_id": "QE-P30e-resume-states",
+        "mapped_requirement_ids": [
+          "QF-00-05"
+        ]
+      },
+      {
+        "test_id": "QE-P30e-session-workspace",
+        "mapped_requirement_ids": [
+          "D5",
+          "R19"
+        ]
+      },
+      {
+        "test_id": "QE-P30e-session-workspace",
+        "mapped_requirement_ids": [
+          "D5",
+          "R19"
+        ]
+      },
+      {
+        "test_id": "QE-T003-admin-shell",
+        "mapped_requirement_ids": [
+          "QE-T003",
+          "QE-T097"
+        ]
+      },
+      {
+        "test_id": "QE-T003-admin-shell",
+        "mapped_requirement_ids": [
+          "QE-T003",
+          "QE-T097"
+        ]
+      },
+      {
+        "test_id": "QE-T004-outsider-session",
+        "mapped_requirement_ids": [
+          "QE-T004",
+          "QE-T073"
+        ]
+      },
+      {
+        "test_id": "QE-T004-outsider-session",
+        "mapped_requirement_ids": [
+          "QE-T004",
+          "QE-T073"
+        ]
+      },
+      {
+        "test_id": "QE-T004-researcher-negatives",
+        "mapped_requirement_ids": [
+          "QE-T004",
+          "QE-T074"
+        ]
+      },
+      {
+        "test_id": "QE-T004-researcher-negatives",
+        "mapped_requirement_ids": [
+          "QE-T004",
+          "QE-T074"
+        ]
+      },
+      {
+        "test_id": "QE-T046-real-widths",
+        "mapped_requirement_ids": [
+          "QE-T046"
+        ]
+      },
+      {
+        "test_id": "QE-T046-real-widths",
+        "mapped_requirement_ids": [
+          "QE-T046"
+        ]
+      },
+      {
+        "test_id": "QE-T047-real-keyboard",
+        "mapped_requirement_ids": [
+          "QE-T047"
+        ]
+      },
+      {
+        "test_id": "QE-T047-real-keyboard",
+        "mapped_requirement_ids": [
+          "QE-T047"
+        ]
+      },
+      {
+        "test_id": "QE-W1-02-reject-undo",
+        "mapped_requirement_ids": [
+          "QE-T020",
+          "QF-02-02",
+          "QF-02-04"
+        ]
+      },
+      {
+        "test_id": "QE-W1-02-reject-undo",
+        "mapped_requirement_ids": [
+          "QE-T020",
+          "QF-02-02",
+          "QF-02-04"
+        ]
+      },
+      {
+        "test_id": "QE-W1-03-agent-reject-apply-check",
+        "mapped_requirement_ids": [
+          "QE-T020",
+          "QE-T055"
+        ]
+      },
+      {
+        "test_id": "QE-W1-03-agent-reject-apply-check",
+        "mapped_requirement_ids": [
+          "QE-T020",
+          "QE-T055"
+        ]
+      },
+      {
+        "test_id": "QE-W1-03-duplicate-bytes",
+        "mapped_requirement_ids": [
+          "QE-T023"
+        ]
+      },
+      {
+        "test_id": "QE-W1-03-duplicate-bytes",
+        "mapped_requirement_ids": [
+          "QE-T023"
+        ]
+      },
+      {
+        "test_id": "QE-W1-03-fail-reload-semver",
+        "mapped_requirement_ids": [
+          "QE-T022",
+          "QE-T023",
+          "QF-03-02"
+        ]
+      },
+      {
+        "test_id": "QE-W1-03-fail-reload-semver",
+        "mapped_requirement_ids": [
+          "QE-T022",
+          "QE-T023",
+          "QF-03-02"
+        ]
+      },
+      {
+        "test_id": "QE-W1-03-inputs-register-review",
+        "mapped_requirement_ids": [
+          "QE-T040",
+          "QF-03-04",
+          "QF-03-11"
+        ]
+      },
+      {
+        "test_id": "QE-W1-03-inputs-register-review",
+        "mapped_requirement_ids": [
+          "QE-T040",
+          "QF-03-04",
+          "QF-03-11"
+        ]
+      },
+      {
+        "test_id": "QE-W1-cold-import",
+        "mapped_requirement_ids": [
+          "QE-T008",
+          "QE-T017",
+          "QF-02-20"
+        ]
+      },
+      {
+        "test_id": "QE-W1-cold-import",
+        "mapped_requirement_ids": [
+          "QE-T008",
+          "QE-T017",
+          "QF-02-20"
+        ]
+      },
+      {
+        "test_id": "QE-W2-csrf-scope",
+        "mapped_requirement_ids": [
+          "QE-T004",
+          "QE-T074",
+          "QF-BE-10"
+        ]
+      },
+      {
+        "test_id": "QE-W2-csrf-scope",
+        "mapped_requirement_ids": [
+          "QE-T004",
+          "QE-T074",
+          "QF-BE-10"
+        ]
+      },
+      {
+        "test_id": "QE-W2-revoke-artifacts",
+        "mapped_requirement_ids": [
+          "QE-T073"
+        ]
+      },
+      {
+        "test_id": "QE-W2-revoke-artifacts",
+        "mapped_requirement_ids": [
+          "QE-T073"
+        ]
+      },
+      {
+        "test_id": "QE-W2A-retention",
+        "mapped_requirement_ids": [
+          "A3 §6.1",
+          "A3 §6.6",
+          "BR-14",
+          "BR-63",
+          "DX-393"
+        ]
+      },
+      {
+        "test_id": "QE-W2A-retention",
+        "mapped_requirement_ids": [
+          "A3 §6.1",
+          "A3 §6.6",
+          "BR-14",
+          "BR-63",
+          "DX-393"
+        ]
+      },
+      {
+        "test_id": "QE-W2A-same-key",
+        "mapped_requirement_ids": [
+          "A3 §6.1",
+          "A3 §6.6",
+          "BR-67",
+          "DX-A3D-4"
+        ]
+      },
+      {
+        "test_id": "QE-W2A-same-key",
+        "mapped_requirement_ids": [
+          "A3 §6.1",
+          "A3 §6.6",
+          "BR-67",
+          "DX-A3D-4"
+        ]
+      },
+      {
+        "test_id": "QE-W3A-chart-brush",
+        "mapped_requirement_ids": [
+          "QF-SH-26"
+        ]
+      },
+      {
+        "test_id": "QE-W3A-chart-brush",
+        "mapped_requirement_ids": [
+          "QF-SH-26"
+        ]
+      },
+      {
+        "test_id": "QE-W3A-chart-legend",
+        "mapped_requirement_ids": [
+          "QF-SH-25"
+        ]
+      },
+      {
+        "test_id": "QE-W3A-chart-legend",
+        "mapped_requirement_ids": [
+          "QF-SH-25"
+        ]
+      },
+      {
+        "test_id": "QE-W3B-egress-consent",
+        "mapped_requirement_ids": [
+          "QF-SH-33",
+          "QF-SH-34"
+        ]
+      },
+      {
+        "test_id": "QE-W3B-egress-consent",
+        "mapped_requirement_ids": [
+          "QF-SH-33",
+          "QF-SH-34"
+        ]
+      },
+      {
+        "test_id": "QE-W3B-provider-select",
+        "mapped_requirement_ids": [
+          "QF-SH-32"
+        ]
+      },
+      {
+        "test_id": "QE-W3B-provider-select",
+        "mapped_requirement_ids": [
+          "QF-SH-32"
+        ]
+      },
+      {
+        "test_id": "QE-W3C-counterexamples-03",
+        "mapped_requirement_ids": [
+          "QF-03-15"
+        ]
+      },
+      {
+        "test_id": "QE-W3C-counterexamples-03",
+        "mapped_requirement_ids": [
+          "QF-03-15"
+        ]
+      },
+      {
+        "test_id": "QE-W3C-parity-03",
+        "mapped_requirement_ids": [
+          "QF-03-14"
+        ]
+      },
+      {
+        "test_id": "QE-W3C-parity-03",
+        "mapped_requirement_ids": [
+          "QF-03-14"
+        ]
+      },
+      {
+        "test_id": "QE-W3C-preview-02",
+        "mapped_requirement_ids": [
+          "QF-02-05",
+          "QF-02-06",
+          "QF-02-08"
+        ]
+      },
+      {
+        "test_id": "QE-W3C-preview-02",
+        "mapped_requirement_ids": [
+          "QF-02-05",
+          "QF-02-06",
+          "QF-02-08"
+        ]
+      },
+      {
+        "test_id": "QE-W4-loop-map-counts",
+        "mapped_requirement_ids": [
+          "QE-T037",
+          "QF-00-07"
+        ]
+      },
+      {
+        "test_id": "QE-W4-loop-map-counts",
+        "mapped_requirement_ids": [
+          "QE-T037",
+          "QF-00-07"
+        ]
+      },
+      {
+        "test_id": "QE-W4-question-cancel-refused",
+        "mapped_requirement_ids": [
+          "QE-T054",
+          "QF-SH-13"
+        ]
+      },
+      {
+        "test_id": "QE-W4-question-cancel-refused",
+        "mapped_requirement_ids": [
+          "QE-T054",
+          "QF-SH-13"
+        ]
+      },
+      {
+        "test_id": "QE-W4-source-switch-mid-stream",
+        "mapped_requirement_ids": [
+          "QE-T086",
+          "QF-SH-24"
+        ]
+      },
+      {
+        "test_id": "QE-W4-source-switch-mid-stream",
+        "mapped_requirement_ids": [
+          "QE-T086",
+          "QF-SH-24"
+        ]
+      },
+      {
+        "test_id": "QE-W4-start-brief-composer",
+        "mapped_requirement_ids": [
+          "QE-T038",
+          "QF-01-06",
+          "QF-SH-19"
+        ]
+      },
+      {
+        "test_id": "QE-W4-start-brief-composer",
+        "mapped_requirement_ids": [
+          "QE-T038",
+          "QF-01-06",
+          "QF-SH-19"
+        ]
+      },
+      {
+        "test_id": "QE-W4-stream-persistence",
+        "mapped_requirement_ids": [
+          "QE-T050"
+        ]
+      },
+      {
+        "test_id": "QE-W4-stream-persistence",
+        "mapped_requirement_ids": [
+          "QE-T050"
+        ]
+      },
+      {
+        "test_id": "QE-W4-suggestion-no-dispatch",
+        "mapped_requirement_ids": [
+          "QE-T028",
+          "QF-SH-15"
+        ]
+      },
+      {
+        "test_id": "QE-W4-suggestion-no-dispatch",
+        "mapped_requirement_ids": [
+          "QE-T028",
+          "QF-SH-15"
+        ]
+      },
+      {
+        "test_id": "QF-04-15-run-cancel",
+        "mapped_requirement_ids": [
+          "QE-J10",
+          "QF-04-15"
+        ]
+      },
+      {
+        "test_id": "QF-04-15-run-cancel",
+        "mapped_requirement_ids": [
+          "QE-J10",
+          "QF-04-15"
+        ]
+      }
+    ],
+    "passed_refusal_cases": [
+      {
+        "test_id": "QE-P22B-preferences-400",
+        "mapped_requirement_ids": [
+          "F42",
+          "QF-BE-12"
+        ]
+      },
+      {
+        "test_id": "QE-P22B-preferences-400",
+        "mapped_requirement_ids": [
+          "F42",
+          "QF-BE-12"
+        ]
+      },
+      {
+        "test_id": "QE-P22B-retry-failed-turn",
+        "mapped_requirement_ids": [
+          "F39"
+        ]
+      },
+      {
+        "test_id": "QE-P22B-retry-failed-turn",
+        "mapped_requirement_ids": [
+          "F39"
+        ]
+      },
+      {
+        "test_id": "QE-P23-retry-refused",
+        "mapped_requirement_ids": [
+          "F46",
+          "QF-SH-10"
+        ]
+      },
+      {
+        "test_id": "QE-P23-retry-refused",
+        "mapped_requirement_ids": [
+          "F46",
+          "QF-SH-10"
+        ]
+      },
+      {
+        "test_id": "QE-P30e-analysis-off",
+        "mapped_requirement_ids": [
+          "QF-00-05"
+        ]
+      },
+      {
+        "test_id": "QE-P30e-analysis-off",
+        "mapped_requirement_ids": [
+          "QF-00-05"
+        ]
+      }
+    ],
+    "ambiguous_cases": [
+      {
+        "test_id": "QE-A3A-cutoff-values",
+        "mapped_requirement_ids": [
+          "QE-J09",
+          "QE-T067"
+        ],
+        "why": "every assertion reads as a refusal, some also as a positive observation"
+      },
+      {
+        "test_id": "QE-A3A-cutoff-values",
+        "mapped_requirement_ids": [
+          "QE-J09",
+          "QE-T067"
+        ],
+        "why": "every assertion reads as a refusal, some also as a positive observation"
+      },
+      {
+        "test_id": "QE-P19B-gateway-errors",
+        "mapped_requirement_ids": [
+          "QE-T057",
+          "QF-GW-37"
+        ],
+        "why": "every assertion reads as a refusal, some also as a positive observation"
+      },
+      {
+        "test_id": "QE-P19B-gateway-errors",
+        "mapped_requirement_ids": [
+          "QE-T057",
+          "QF-GW-37"
+        ],
+        "why": "every assertion reads as a refusal, some also as a positive observation"
+      },
+      {
+        "test_id": "QE-P19C-register-stage-after",
+        "mapped_requirement_ids": [
+          "QF-04-06"
+        ],
+        "why": "every assertion reads as a refusal, some also as a positive observation"
+      },
+      {
+        "test_id": "QE-P19C-register-stage-after",
+        "mapped_requirement_ids": [
+          "QF-04-06"
+        ],
+        "why": "every assertion reads as a refusal, some also as a positive observation"
+      },
+      {
+        "test_id": "QE-P22B-tool-flag-off",
+        "mapped_requirement_ids": [
+          "QF-GW-37"
+        ],
+        "why": "every assertion reads as a refusal, some also as a positive observation"
+      },
+      {
+        "test_id": "QE-P22B-tool-flag-off",
+        "mapped_requirement_ids": [
+          "QF-GW-37"
+        ],
+        "why": "every assertion reads as a refusal, some also as a positive observation"
+      },
+      {
+        "test_id": "QF-W4-unknown-session-neutral",
+        "mapped_requirement_ids": [
+          "QF-SH-31"
+        ],
+        "why": "every assertion reads as a refusal, some also as a positive observation"
+      },
+      {
+        "test_id": "QF-W4-unknown-session-neutral",
+        "mapped_requirement_ids": [
+          "QF-SH-31"
+        ],
+        "why": "every assertion reads as a refusal, some also as a positive observation"
+      }
+    ],
+    "missing_clauses": [
+      {
+        "ref": "QE-A3A-bars-analysis",
+        "kind": "receipt.limitation",
+        "clause": "bar values are compared with the read's own invariants and Research's metadata; the public API has no second OHLCV read to compare values with"
+      },
+      {
+        "ref": "QE-A3A-bars-analysis",
+        "kind": "receipt.limitation",
+        "clause": "bar values are compared with the read's own invariants and Research's metadata; the public API has no second OHLCV read to compare values with"
+      },
+      {
+        "ref": "QE-A3A-chart-pan",
+        "kind": "receipt.limitation",
+        "clause": "zoom, pan, Go to date and the price scale are display only (nothing is written); the 01 RANGE presets of QF-SH-27 are QE-P19D-chart-absence"
+      },
+      {
+        "ref": "QE-A3A-chart-pan",
+        "kind": "receipt.limitation",
+        "clause": "zoom, pan, Go to date and the price scale are display only (nothing is written); the 01 RANGE presets of QF-SH-27 are QE-P19D-chart-absence"
+      },
+      {
+        "ref": "QE-A3A-cutoff-values",
+        "kind": "receipt.limitation",
+        "clause": "the causal refusal (DENIED AI_NATIVE_ANALYSIS_CUTOFF_REFUSED) through the gateway is QE-P16 on the same kind of context"
+      },
+      {
+        "ref": "QE-A3A-cutoff-values",
+        "kind": "receipt.limitation",
+        "clause": "the causal refusal (DENIED AI_NATIVE_ANALYSIS_CUTOFF_REFUSED) through the gateway is QE-P16 on the same kind of context"
+      },
+      {
+        "ref": "QE-A3A-region-counterexamples",
+        "kind": "receipt.limitation",
+        "clause": "the region is given as cursor + max_bars through the API (setup of the first two scans); drawing a range with Rectangle on 02 is QE-W3C-preview-02"
+      },
+      {
+        "ref": "QE-A3A-region-counterexamples",
+        "kind": "receipt.limitation",
+        "clause": "the region is given as cursor + max_bars through the API (setup of the first two scans); drawing a range with Rectangle on 02 is QE-W3C-preview-02"
+      },
+      {
+        "ref": "QE-A3B-helper-preview",
+        "kind": "receipt.limitation",
+        "clause": "the first binding is the person's (02 Plots › Plot helper, W3A); the styling-only and lookalike bindings are saved through the API (setup for reuse and the worker's refusal); the helper symbol is typed, since the revision contract lists no helper calls"
+      },
+      {
+        "ref": "QE-A3B-helper-preview",
+        "kind": "receipt.limitation",
+        "clause": "the first binding is the person's (02 Plots › Plot helper, W3A); the styling-only and lookalike bindings are saved through the API (setup for reuse and the worker's refusal); the helper symbol is typed, since the revision contract lists no helper calls"
+      },
+      {
+        "ref": "QE-A3B-registered-source",
+        "kind": "receipt.limitation",
+        "clause": "the version is registered through the Alpha Import screen (setup); the agent's research.read_alpha_source is unit-tested (no scripted scenario calls it)"
+      },
+      {
+        "ref": "QE-A3B-registered-source",
+        "kind": "receipt.limitation",
+        "clause": "the version is registered through the Alpha Import screen (setup); the agent's research.read_alpha_source is unit-tested (no scripted scenario calls it)"
+      },
+      {
+        "ref": "QE-A3E-session-logout",
+        "kind": "receipt.limitation",
+        "clause": "a text-only stream already open is not cut mid-text (the check runs at tool / submit / resume boundaries); half (3) depends on the logout landing before the worker claims the queued row"
+      },
+      {
+        "ref": "QE-A3E-session-logout",
+        "kind": "receipt.limitation",
+        "clause": "a text-only stream already open is not cut mid-text (the check runs at tool / submit / resume boundaries); half (3) depends on the logout landing before the worker claims the queued row"
+      },
+      {
+        "ref": "QE-A3G-availability",
+        "kind": "receipt.limitation",
+        "clause": "flag off is not driven: the cell's env is not this spec's to change; the off arm is unit-tested (a3gEntry.test.tsx B4)"
+      },
+      {
+        "ref": "QE-A3G-availability",
+        "kind": "receipt.limitation",
+        "clause": "flag off is not driven: the cell's env is not this spec's to change; the off arm is unit-tested (a3gEntry.test.tsx B4)"
+      },
+      {
+        "ref": "QE-A3G-hub-back",
+        "kind": "receipt.limitation",
+        "clause": "timing: the window between Back and unmount is the browser's; the unit lane drives it exactly (evidenceCursor.a3g.test.tsx)"
+      },
+      {
+        "ref": "QE-A3G-hub-back",
+        "kind": "receipt.limitation",
+        "clause": "timing: the window between Back and unmount is the browser's; the unit lane drives it exactly (evidenceCursor.a3g.test.tsx)"
+      },
+      {
+        "ref": "QE-A3G-library-origin",
+        "kind": "receipt.limitation",
+        "clause": "another member's AI Native run (NOT_OWNER) needs a second researcher's experiment on the cell; the unit lane covers its word"
+      },
+      {
+        "ref": "QE-A3G-library-origin",
+        "kind": "receipt.limitation",
+        "clause": "another member's AI Native run (NOT_OWNER) needs a second researcher's experiment on the cell; the unit lane covers its word"
+      },
+      {
+        "ref": "QE-A3I-pin-dataset",
+        "kind": "receipt.limitation",
+        "clause": "the DATASET reaches can pin because a second window of the same session unpinned it while the first kept its pick (the only way a data ref the view holds is not pinned in a session); RUN through can pin is UI_FIXTURE only"
+      },
+      {
+        "ref": "QE-A3I-pin-dataset",
+        "kind": "receipt.limitation",
+        "clause": "the DATASET reaches can pin because a second window of the same session unpinned it while the first kept its pick (the only way a data ref the view holds is not pinned in a session); RUN through can pin is UI_FIXTURE only"
+      },
+      {
+        "ref": "QE-A3I-pins-chips",
+        "kind": "receipt.limitation",
+        "clause": "setup: the draft through the API, unpinned; a refused chip pin and the generic control on kinds other than DRAFT are UI_FIXTURE only (a3iPinsChips.test.tsx); the request order is the browser's view of one page"
+      },
+      {
+        "ref": "QE-A3I-pins-chips",
+        "kind": "receipt.limitation",
+        "clause": "setup: the draft through the API, unpinned; a refused chip pin and the generic control on kinds other than DRAFT are UI_FIXTURE only (a3iPinsChips.test.tsx); the request order is the browser's view of one page"
+      },
+      {
+        "ref": "QE-A3I-working-draft",
+        "kind": "receipt.limitation",
+        "clause": "(b) the 06 Register gate on an unedited child and a refused working-draft pin are UI_FIXTURE only; the request order is the browser's view of one page"
+      },
+      {
+        "ref": "QE-A3I-working-draft",
+        "kind": "receipt.limitation",
+        "clause": "(b) the 06 Register gate on an unedited child and a refused working-draft pin are UI_FIXTURE only; the request order is the browser's view of one page"
+      },
+      {
+        "ref": "QE-A4B-a11y-headings",
+        "kind": "receipt.limitation",
+        "clause": "axe not run: @axe-core/playwright is not installed on this host (Error: Cannot find package '@axe-core/playwright' imported from /home/thanhvuong/s12cell/src/apps/portal/frontend/e2e/ai); Chromium only; no screen reader driven; color-contrast and region are off as in the unit a11y tests (contrast stays VD-V43-X-1)"
+      },
+      {
+        "ref": "QE-A4B-a11y-headings",
+        "kind": "receipt.limitation",
+        "clause": "axe not run: @axe-core/playwright is not installed on this host (Error: Cannot find package '@axe-core/playwright' imported from /home/thanhvuong/s12cell/src/apps/portal/frontend/e2e/ai); Chromium only; no screen reader driven; color-contrast and region are off as in the unit a11y tests (contrast stays VD-V43-X-1)"
+      },
+      {
+        "ref": "QE-A4B-dock-01-05",
+        "kind": "receipt.limitation",
+        "clause": "the readout tools' pending-evidence state (a pinned run whose evidence is not published yet) is unit-only (a4bDock.test.tsx): no active run is created here; the reason sentence of a server code is compared by its `<tool> · ` prefix and the row's own detail, not word for word"
+      },
+      {
+        "ref": "QE-A4B-dock-01-05",
+        "kind": "receipt.limitation",
+        "clause": "the readout tools' pending-evidence state (a pinned run whose evidence is not published yet) is unit-only (a4bDock.test.tsx): no active run is created here; the reason sentence of a server code is compared by its `<tool> · ` prefix and the row's own detail, not word for word"
+      },
+      {
+        "ref": "QE-A4D-two-worker-fence",
+        "kind": "receipt.limitation",
+        "clause": "two replicas of one host under rootless Docker (CPU NOT_ENFORCED); the stale writer is a paused container (docker pause), not a network partition; the job is created through the API from the signed-in context; a takeover keeps the attempt's reservation lease (wall + 30 s)"
+      },
+      {
+        "ref": "QE-A4D-two-worker-fence",
+        "kind": "receipt.limitation",
+        "clause": "two replicas of one host under rootless Docker (CPU NOT_ENFORCED); the stale writer is a paused container (docker pause), not a network partition; the job is created through the API from the signed-in context; a takeover keeps the attempt's reservation lease (wall + 30 s)"
+      },
+      {
+        "ref": "QE-J02-cold-analysis",
+        "kind": "receipt.blocked_by",
+        "clause": "R5 · market bars (fixture / venue candles off; dataset bars a protected producer)"
+      },
+      {
+        "ref": "QE-J02-cold-analysis",
+        "kind": "receipt.blocked_by",
+        "clause": "R5 · market bars (fixture / venue candles off; dataset bars a protected producer)"
+      },
+      {
+        "ref": "QE-J02-cold-analysis",
+        "kind": "receipt.limitation",
+        "clause": "CANDLE analysis BLOCKED on this cell: no readable bars (no fixture, venue candles off, DATASET metadata only — request R5); counterexamples need an episode analysis on bars"
+      },
+      {
+        "ref": "QE-J02-cold-analysis",
+        "kind": "receipt.limitation",
+        "clause": "CANDLE analysis BLOCKED on this cell: no readable bars (no fixture, venue candles off, DATASET metadata only — request R5); counterexamples need an episode analysis on bars"
+      },
+      {
+        "ref": "QE-J10-crash-reconnect",
+        "kind": "receipt.limitation",
+        "clause": "faults injected on the dev cell only and labelled: browser offline (setOffline), control-api restart (cell.sh compose restart); the worker-crash / stale-writer fence and create-timeout OUTCOME_UNKNOWN paths are proven in the unit / DB fault suites, the browser sees their recovery markers only when the restart lands inside the create call"
+      },
+      {
+        "ref": "QE-J10-crash-reconnect",
+        "kind": "receipt.limitation",
+        "clause": "faults injected on the dev cell only and labelled: browser offline (setOffline), control-api restart (cell.sh compose restart); the worker-crash / stale-writer fence and create-timeout OUTCOME_UNKNOWN paths are proven in the unit / DB fault suites, the browser sees their recovery markers only when the restart lands inside the create call"
+      },
+      {
+        "ref": "QE-P12-interaction-expiry",
+        "kind": "receipt.limitation",
+        "clause": "the cell ran with a short question card TTL (90000 ms, cell.sh ttl) for this spec only and was set back to the 24 h default after it; the sweep half is driven (the turn worker's tick), the reply-in-the-same-unit half (a reply that reaches a card past its TTL before the sweep) stays on the unit tests (ai-native-s12-p2a-controls.spec.ts); the late reply is sent through the API from the signed-in browser context because the screen rightly offers no control for it"
+      },
+      {
+        "ref": "QE-P12-interaction-expiry",
+        "kind": "receipt.limitation",
+        "clause": "the cell ran with a short question card TTL (90000 ms, cell.sh ttl) for this spec only and was set back to the 24 h default after it; the sweep half is driven (the turn worker's tick), the reply-in-the-same-unit half (a reply that reaches a card past its TTL before the sweep) stays on the unit tests (ai-native-s12-p2a-controls.spec.ts); the late reply is sent through the API from the signed-in browser context because the screen rightly offers no control for it"
+      },
+      {
+        "ref": "QE-P12-worker-limits",
+        "kind": "receipt.limitation",
+        "clause": "the limited budgets are sent through the API from the signed-in context (the 02 form has no budget field); the CPU check is sampled every 64 deadline ticks with an RLIMIT_CPU backstop of ceil(cpu_ms / 1 000) + 1 s, so the CPU case uses a job far past its budget (a light job under one sampling interval can finish past a tiny CPU budget); the hard wall kill (wall_ms + grace, transport) is not reached because the cooperative deadline stops the job first; container CPU quotas are a platform limit (rootless)"
+      },
+      {
+        "ref": "QE-P12-worker-limits",
+        "kind": "receipt.limitation",
+        "clause": "the limited budgets are sent through the API from the signed-in context (the 02 form has no budget field); the CPU check is sampled every 64 deadline ticks with an RLIMIT_CPU backstop of ceil(cpu_ms / 1 000) + 1 s, so the CPU case uses a job far past its budget (a light job under one sampling interval can finish past a tiny CPU budget); the hard wall kill (wall_ms + grace, transport) is not reached because the cooperative deadline stops the job first; container CPU quotas are a platform limit (rootless)"
+      },
+      {
+        "ref": "QE-P13-analysis-cancel",
+        "kind": "receipt.limitation",
+        "clause": "the two jobs are created through the API from the signed-in context (the 02 form has no series field); a stale worker is shown fenced by the absence of any change after the cancel (no second worker replica is started on the cell: the fencing token itself is unit-tested, ai-native-analysis.spec.ts)"
+      },
+      {
+        "ref": "QE-P13-analysis-cancel",
+        "kind": "receipt.limitation",
+        "clause": "the two jobs are created through the API from the signed-in context (the 02 form has no series field); a stale worker is shown fenced by the absence of any change after the cancel (no second worker replica is started on the cell: the fencing token itself is unit-tested, ai-native-analysis.spec.ts)"
+      },
+      {
+        "ref": "QE-P13-dock-1280",
+        "kind": "receipt.limitation",
+        "clause": "the 02 chart has no bars on the cell (R5): the chart height the dock rule leaves at 1280 × 800 (580 px column) is not measured with a drawn plot"
+      },
+      {
+        "ref": "QE-P13-dock-1280",
+        "kind": "receipt.limitation",
+        "clause": "the 02 chart has no bars on the cell (R5): the chart height the dock rule leaves at 1280 × 800 (580 px column) is not measured with a drawn plot"
+      },
+      {
+        "ref": "QE-P13-effective-flags",
+        "kind": "receipt.limitation",
+        "clause": "each actor in its own fresh session (no experiment, draft or run, so most actions read their typed precondition reasons); the module flag-off reason is QE-J12's receipt and the run-creation refusal for a USER is QE-J09's; controls the hi-fi has without an affordance (AbsentAction) are not part of the server matrix and are not counted"
+      },
+      {
+        "ref": "QE-P13-effective-flags",
+        "kind": "receipt.limitation",
+        "clause": "each actor in its own fresh session (no experiment, draft or run, so most actions read their typed precondition reasons); the module flag-off reason is QE-J12's receipt and the run-creation refusal for a USER is QE-J09's; controls the hi-fi has without an affordance (AbsentAction) are not part of the server matrix and are not counted"
+      },
+      {
+        "ref": "QE-P13-ops-metrics",
+        "kind": "receipt.limitation",
+        "clause": "the read is a request through the gateway, not a screen (no 00–06 screen shows ops metrics); a metrics export pipeline is not part of the cell and is not checked"
+      },
+      {
+        "ref": "QE-P13-ops-metrics",
+        "kind": "receipt.limitation",
+        "clause": "the read is a request through the gateway, not a screen (no 00–06 screen shows ops metrics); a metrics export pipeline is not part of the cell and is not checked"
+      },
+      {
+        "ref": "QE-P13-worker-restart",
+        "kind": "receipt.limitation",
+        "clause": "the jobs are created through the API from the signed-in context (the 02 form has no series field); the faults are dev-cell container stop / restart, not a host crash; a job already claimed when the worker goes away is the restart case (2): it is failed by the lease sweep, not re-queued"
+      },
+      {
+        "ref": "QE-P13-worker-restart",
+        "kind": "receipt.limitation",
+        "clause": "the jobs are created through the API from the signed-in context (the 02 form has no series field); the faults are dev-cell container stop / restart, not a host crash; a job already claimed when the worker goes away is the restart case (2): it is failed by the lease sweep, not re-queued"
+      },
+      {
+        "ref": "QE-P13a-T065-T066-packs",
+        "kind": "receipt.limitation",
+        "clause": "only the instruction pack's digest reaches the browser (snapshot manifest and the 01 manifest row); skill and runtime packs are visible as versioned refs only (usage attempt context), their digests are taken from packs-manifest.v1.json, and no screen draws an attempt's skills or runtime pack; QE-T066 lane Q (pack selection on a real QuantBT run of each route) is not run: no run is made in this pass and the runtime pack follows the session's pins, not a run"
+      },
+      {
+        "ref": "QE-P13a-T065-T066-packs",
+        "kind": "receipt.limitation",
+        "clause": "only the instruction pack's digest reaches the browser (snapshot manifest and the 01 manifest row); skill and runtime packs are visible as versioned refs only (usage attempt context), their digests are taken from packs-manifest.v1.json, and no screen draws an attempt's skills or runtime pack; QE-T066 lane Q (pack selection on a real QuantBT run of each route) is not run: no run is made in this pass and the runtime pack follows the session's pins, not a run"
+      },
+      {
+        "ref": "QE-P13a-T069-T071-checkpoints",
+        "kind": "receipt.limitation",
+        "clause": "the context ledger itself (retained / candidate turns, budget ref) is recorded on the attempt plan and not readable from the browser; the budget is shown through each attempt's token_estimate_total (an estimate, CHARS_DIV_4); the prompt serialization is shown only through the fingerprint (no browser read returns the rendered prefix); setup (drafts, pins) through the API"
+      },
+      {
+        "ref": "QE-P13a-T069-T071-checkpoints",
+        "kind": "receipt.limitation",
+        "clause": "the context ledger itself (retained / candidate turns, budget ref) is recorded on the attempt plan and not readable from the browser; the budget is shown through each attempt's token_estimate_total (an estimate, CHARS_DIV_4); the prompt serialization is shown only through the fingerprint (no browser read returns the rendered prefix); setup (drafts, pins) through the API"
+      },
+      {
+        "ref": "QE-P13a-T070-cross-user",
+        "kind": "receipt.limitation",
+        "clause": "the application evidence cache (context/evidence-cache-reader.ts on research.read_evidence) is not exercised: the member has no QuantBT run of his own and the cell's runs sit in the admin workspace (DENIED in a member session), so lane Q is not run; cache hits / misses / invalidations are not observable from the browser (the stats stay in process); this proves the outcome (no cross-user serve, no stale revision) on the draft read path only; each member read also left a pending proposal (the scripted authoring_propose), never applied"
+      },
+      {
+        "ref": "QE-P13a-T070-cross-user",
+        "kind": "receipt.limitation",
+        "clause": "the application evidence cache (context/evidence-cache-reader.ts on research.read_evidence) is not exercised: the member has no QuantBT run of his own and the cell's runs sit in the admin workspace (DENIED in a member session), so lane Q is not run; cache hits / misses / invalidations are not observable from the browser (the stats stay in process); this proves the outcome (no cross-user serve, no stale revision) on the draft read path only; each member read also left a pending proposal (the scripted authoring_propose), never applied"
+      },
+      {
+        "ref": "QE-P13b-03-expired-ttl",
+        "kind": "receipt.limitation",
+        "clause": "the `was` line is compared with the live line of the same record, not with the record's gate rows; the stale-TTL registration refusal is a labelled API fault probe from the browser context (03 offers no registration on an expired record, which is what the screen part asserts); no QuantBT run (R5): the Q of QE-T022 / QE-T023 rests on the native gates and the Research registry, not on a run"
+      },
+      {
+        "ref": "QE-P13b-03-expired-ttl",
+        "kind": "receipt.limitation",
+        "clause": "the `was` line is compared with the live line of the same record, not with the record's gate rows; the stale-TTL registration refusal is a labelled API fault probe from the browser context (03 offers no registration on an expired record, which is what the screen part asserts); no QuantBT run (R5): the Q of QE-T022 / QE-T023 rests on the native gates and the Research registry, not on a run"
+      },
+      {
+        "ref": "QE-P14-finalize-crash",
+        "kind": "receipt.limitation",
+        "clause": "the crash point is made reachable by a table lock on the cell database and a container SIGKILL, not a host power loss; the cleanup of staging leftovers is the dry-run / apply tool of QE-T103 (ops_check.sh)"
+      },
+      {
+        "ref": "QE-P14-finalize-crash",
+        "kind": "receipt.limitation",
+        "clause": "the crash point is made reachable by a table lock on the cell database and a container SIGKILL, not a host power loss; the cleanup of staging leftovers is the dry-run / apply tool of QE-T103 (ops_check.sh)"
+      },
+      {
+        "ref": "QE-P14-worker-result",
+        "kind": "receipt.limitation",
+        "clause": "the faults are dev-cell edits of the worker's result on the shared volume while control-api is paused (a forged or corrupted result), not a second worker image; a worker build that predates a fix is refused only for label-gated kinds (DX-S11-K4-1), which need readable bars (R5)"
+      },
+      {
+        "ref": "QE-P14-worker-result",
+        "kind": "receipt.limitation",
+        "clause": "the faults are dev-cell edits of the worker's result on the shared volume while control-api is paused (a forged or corrupted result), not a second worker image; a worker build that predates a fix is refused only for label-gated kinds (DX-S11-K4-1), which need readable bars (R5)"
+      },
+      {
+        "ref": "QE-P15-dataset-metadata",
+        "kind": "receipt.limitation",
+        "clause": "metadata half and the first bar page; bar values against Research and the browser half are qe-a3a-dataset-bars"
+      },
+      {
+        "ref": "QE-P15-dataset-metadata",
+        "kind": "receipt.limitation",
+        "clause": "metadata half and the first bar page; bar values against Research and the browser half are qe-a3a-dataset-bars"
+      },
+      {
+        "ref": "QE-P15-load",
+        "kind": "receipt.limitation",
+        "clause": "single cell, single worker replica, rootless Docker without CPU quotas; the scripted adapter's latency is not model latency; QE-T082's shared occupancy read is Research's (R4), only the aggregate is measured; turns are sent through the API (the person's Send), not typed on a screen"
+      },
+      {
+        "ref": "QE-P15-load",
+        "kind": "receipt.limitation",
+        "clause": "single cell, single worker replica, rootless Docker without CPU quotas; the scripted adapter's latency is not model latency; QE-T082's shared occupancy read is Research's (R4), only the aggregate is measured; turns are sent through the API (the person's Send), not typed on a screen"
+      },
+      {
+        "ref": "QE-P17-stop-after-receipt",
+        "kind": "receipt.limitation",
+        "clause": "the model is the scripted adapter; the send goes through the API because the composer sends authoring.request from 03 only"
+      },
+      {
+        "ref": "QE-P17-stop-after-receipt",
+        "kind": "receipt.limitation",
+        "clause": "the model is the scripted adapter; the send goes through the API because the composer sends authoring.request from 03 only"
+      },
+      {
+        "ref": "QE-P18-loop-map",
+        "kind": "receipt.limitation",
+        "clause": "Alpha declares / Portal admits on the capability card are typed absences, not reads; the session rows of Show more were created through the API when the admin had too few"
+      },
+      {
+        "ref": "QE-P18-loop-map",
+        "kind": "receipt.limitation",
+        "clause": "Alpha declares / Portal admits on the capability card are typed absences, not reads; the session rows of Show more were created through the API when the admin had too few"
+      },
+      {
+        "ref": "QE-P18-resume-facts",
+        "kind": "receipt.limitation",
+        "clause": "the row's approval, run and evidence rows are not driven here (no run in this session); a row past the 10 read rows, and the row re-reading on a newer revision, are unit only; the row's reading and refused words are QE-P30e-dock-reading and QE-P30e-resume-states; older untitled rows naming their pin (`alpha …`, `draft …`) are read in QE-P30e-resume-states; hi-fi layout is not compared"
+      },
+      {
+        "ref": "QE-P18-resume-facts",
+        "kind": "receipt.limitation",
+        "clause": "the row's approval, run and evidence rows are not driven here (no run in this session); a row past the 10 read rows, and the row re-reading on a newer revision, are unit only; the row's reading and refused words are QE-P30e-dock-reading and QE-P30e-resume-states; older untitled rows naming their pin (`alpha …`, `draft …`) are read in QE-P30e-resume-states; hi-fi layout is not compared"
+      },
+      {
+        "ref": "QE-P18-task-controls",
+        "kind": "receipt.limitation",
+        "clause": "the scripted stream hangs, so Pause holds a turn with no next tool step; the held step is the unit half (ai-native-s12-p2 specs); the adapter names the note's id, the note's text inside the block is the unit half"
+      },
+      {
+        "ref": "QE-P18-task-controls",
+        "kind": "receipt.limitation",
+        "clause": "the scripted stream hangs, so Pause holds a turn with no next tool step; the held step is the unit half (ai-native-s12-p2 specs); the adapter names the note's id, the note's text inside the block is the unit half"
+      },
+      {
+        "ref": "QE-P19A-assessment",
+        "kind": "receipt.limitation",
+        "clause": "setup through the API: the two pins. No run is made here; the run and its value come from the run library and the 05 dock"
+      },
+      {
+        "ref": "QE-P19A-assessment",
+        "kind": "receipt.limitation",
+        "clause": "setup through the API: the two pins. No run is made here; the run and its value come from the run library and the 05 dock"
+      },
+      {
+        "ref": "QE-P19A-chips",
+        "kind": "receipt.limitation",
+        "clause": "a chip adds words only: ACTION_TRACEABILITY names context.update on Send with resolvable refs, and no chip resolves a ref on Send (the matrix row says so too)"
+      },
+      {
+        "ref": "QE-P19A-chips",
+        "kind": "receipt.limitation",
+        "clause": "a chip adds words only: ACTION_TRACEABILITY names context.update on Send with resolvable refs, and no chip resolves a ref on Send (the matrix row says so too)"
+      },
+      {
+        "ref": "QE-P19A-choose-data",
+        "kind": "receipt.limitation",
+        "clause": "a pick pins refs; no bar is read on 01 and the cell has no readable bars (R5). The refused pick (a stale window) is receipt QE-P19A-conflict"
+      },
+      {
+        "ref": "QE-P19A-choose-data",
+        "kind": "receipt.limitation",
+        "clause": "a pick pins refs; no bar is read on 01 and the cell has no readable bars (R5). The refused pick (a stale window) is receipt QE-P19A-conflict"
+      },
+      {
+        "ref": "QE-P19A-clock-clear",
+        "kind": "receipt.limitation",
+        "clause": "no bar is read"
+      },
+      {
+        "ref": "QE-P19A-clock-clear",
+        "kind": "receipt.limitation",
+        "clause": "no bar is read"
+      },
+      {
+        "ref": "QE-P19A-conflict",
+        "kind": "receipt.limitation",
+        "clause": "the stale window is made by a labelled browser fault (offline plus Page.stopLoading) so it cannot read the second window's write; the second window is the same person in a second browser context"
+      },
+      {
+        "ref": "QE-P19A-conflict",
+        "kind": "receipt.limitation",
+        "clause": "the stale window is made by a labelled browser fault (offline plus Page.stopLoading) so it cannot read the second window's write; the second window is the same person in a second browser context"
+      },
+      {
+        "ref": "QE-P19A-counterexamples",
+        "kind": "receipt.limitation",
+        "clause": "setup through the API: the first episode scan (02's form is QE-P19B-analysis-candle-kinds); the DATASET context is resolved by the person on 02"
+      },
+      {
+        "ref": "QE-P19A-counterexamples",
+        "kind": "receipt.limitation",
+        "clause": "setup through the API: the first episode scan (02's form is QE-P19B-analysis-candle-kinds); the DATASET context is resolved by the person on 02"
+      },
+      {
+        "ref": "QE-P19A-evidence-link",
+        "kind": "receipt.limitation",
+        "clause": "setup through the API: the RUN pin; the tool call is the scripted read_evidence through the real gateway"
+      },
+      {
+        "ref": "QE-P19A-evidence-link",
+        "kind": "receipt.limitation",
+        "clause": "setup through the API: the RUN pin; the tool call is the scripted read_evidence through the real gateway"
+      },
+      {
+        "ref": "QE-P19A-expand",
+        "kind": "receipt.limitation",
+        "clause": "no server state belongs to the dialog itself"
+      },
+      {
+        "ref": "QE-P19A-expand",
+        "kind": "receipt.limitation",
+        "clause": "no server state belongs to the dialog itself"
+      },
+      {
+        "ref": "QE-P19A-gap",
+        "kind": "receipt.limitation",
+        "clause": "setup through the API: the pins and the missed turns; the fault is the labelled browser one (offline plus Page.stopLoading); the terminal frame itself is inferred from the reads that follow it, EventSource frames are not in the page's network log; the first end of the stream comes about 100 events in, before the 2000-event bound, which fits the server's AI_NATIVE_DOWNSTREAM_BACKPRESSURE terminal, not AI_NATIVE_REPLAY_TOO_LONG"
+      },
+      {
+        "ref": "QE-P19A-gap",
+        "kind": "receipt.limitation",
+        "clause": "setup through the API: the pins and the missed turns; the fault is the labelled browser one (offline plus Page.stopLoading); the terminal frame itself is inferred from the reads that follow it, EventSource frames are not in the page's network log; the first end of the stream comes about 100 events in, before the 2000-event bound, which fits the server's AI_NATIVE_DOWNSTREAM_BACKPRESSURE terminal, not AI_NATIVE_REPLAY_TOO_LONG"
+      },
+      {
+        "ref": "QE-P19A-identity",
+        "kind": "receipt.limitation",
+        "clause": "setup through the API: the two pins. The picker lists pins and opens other focuses; it has no list of sources of its own"
+      },
+      {
+        "ref": "QE-P19A-identity",
+        "kind": "receipt.limitation",
+        "clause": "setup through the API: the two pins. The picker lists pins and opens other focuses; it has no list of sources of its own"
+      },
+      {
+        "ref": "QE-P19A-import",
+        "kind": "receipt.limitation",
+        "clause": "01 has no Import control of its own: the way is the source picker (matrix: NAV alpha_import); the import itself is QE-W1-cold-import from 02"
+      },
+      {
+        "ref": "QE-P19A-import",
+        "kind": "receipt.limitation",
+        "clause": "01 has no Import control of its own: the way is the source picker (matrix: NAV alpha_import); the import itself is QE-W1-cold-import from 02"
+      },
+      {
+        "ref": "QE-P19A-keys",
+        "kind": "receipt.limitation",
+        "clause": "Meta and Control are pressed on Linux Chromium; the composer accepts either, on any platform"
+      },
+      {
+        "ref": "QE-P19A-keys",
+        "kind": "receipt.limitation",
+        "clause": "Meta and Control are pressed on Linux Chromium; the composer accepts either, on any platform"
+      },
+      {
+        "ref": "QE-P19A-mode",
+        "kind": "receipt.limitation",
+        "clause": "the refused switch (a stale window, 409, no optimistic mode) is receipt QE-P19A-conflict"
+      },
+      {
+        "ref": "QE-P19A-mode",
+        "kind": "receipt.limitation",
+        "clause": "the refused switch (a stale window, 409, no optimistic mode) is receipt QE-P19A-conflict"
+      },
+      {
+        "ref": "QE-P19A-provider",
+        "kind": "receipt.blocked_by",
+        "clause": "native provider not bound on the cell (final qualification)"
+      },
+      {
+        "ref": "QE-P19A-provider",
+        "kind": "receipt.blocked_by",
+        "clause": "native provider not bound on the cell (final qualification)"
+      },
+      {
+        "ref": "QE-P19A-provider",
+        "kind": "receipt.limitation",
+        "clause": "a positive switch (second admitted profile) and a positive consent (a consentable class on an admitted native profile) cannot be reached: the cell has one admitted profile, TEST_ADAPTER"
+      },
+      {
+        "ref": "QE-P19A-provider",
+        "kind": "receipt.limitation",
+        "clause": "a positive switch (second admitted profile) and a positive consent (a consentable class on an admitted native profile) cannot be reached: the cell has one admitted profile, TEST_ADAPTER"
+      },
+      {
+        "ref": "QE-P19A-quick-probe",
+        "kind": "receipt.limitation",
+        "clause": "setup through the API: the registered version and the first experiment. The experiment waits on 04 for Check plan and approval; no run is made here"
+      },
+      {
+        "ref": "QE-P19A-quick-probe",
+        "kind": "receipt.limitation",
+        "clause": "setup through the API: the registered version and the first experiment. The experiment waits on 04 for Check plan and approval; no run is made here"
+      },
+      {
+        "ref": "QE-P19A-reconnect",
+        "kind": "receipt.limitation",
+        "clause": "the fault is the browser's: offline plus Page.stopLoading on the page, labelled; the cut stream resumes by replay from its cursor; the gap path (a terminal ai_native.gap, then snapshot + activity?after_seq) needs 2000 missed events or a server buffer overflow and was not reached"
+      },
+      {
+        "ref": "QE-P19A-reconnect",
+        "kind": "receipt.limitation",
+        "clause": "the fault is the browser's: offline plus Page.stopLoading on the page, labelled; the cut stream resumes by replay from its cursor; the gap path (a terminal ai_native.gap, then snapshot + activity?after_seq) needs 2000 missed events or a server buffer overflow and was not reached"
+      },
+      {
+        "ref": "QE-P19A-reply",
+        "kind": "receipt.limitation",
+        "clause": "the question is the scripted card; a choice-only answer is QE-J05; the labels Pin an alpha / Discuss generally / Yes switch to Build of a real model's questions are model text, not scripted here"
+      },
+      {
+        "ref": "QE-P19A-reply",
+        "kind": "receipt.limitation",
+        "clause": "the question is the scripted card; a choice-only answer is QE-J05; the labels Pin an alpha / Discuss generally / Yes switch to Build of a real model's questions are model text, not scripted here"
+      },
+      {
+        "ref": "QE-P19A-send-actions",
+        "kind": "receipt.limitation",
+        "clause": "the reply of each task is the scripted TEST_ADAPTER's; what a real model does with the kind is not shown"
+      },
+      {
+        "ref": "QE-P19A-send-actions",
+        "kind": "receipt.limitation",
+        "clause": "the reply of each task is the scripted TEST_ADAPTER's; what a real model does with the kind is not shown"
+      },
+      {
+        "ref": "QE-P19A-skip",
+        "kind": "receipt.limitation",
+        "clause": "the optional question is scripted with required=false"
+      },
+      {
+        "ref": "QE-P19A-skip",
+        "kind": "receipt.limitation",
+        "clause": "the optional question is scripted with required=false"
+      },
+      {
+        "ref": "QE-P19A-steps",
+        "kind": "receipt.limitation",
+        "clause": "the snapshot publishes a navigation.resolve row only for ai_native_loop here, so the other steps open through the local allowlist (state/navigation.ts); a target the server disables was not shown"
+      },
+      {
+        "ref": "QE-P19A-steps",
+        "kind": "receipt.limitation",
+        "clause": "the snapshot publishes a navigation.resolve row only for ai_native_loop here, so the other steps open through the local allowlist (state/navigation.ts); a target the server disables was not shown"
+      },
+      {
+        "ref": "QE-P19A-tabs",
+        "kind": "receipt.limitation",
+        "clause": "on 02–06 the dock tabs are selected only; their contents are the rows of those screens"
+      },
+      {
+        "ref": "QE-P19A-tabs",
+        "kind": "receipt.limitation",
+        "clause": "on 02–06 the dock tabs are selected only; their contents are the rows of those screens"
+      },
+      {
+        "ref": "QE-P19A-test-claim",
+        "kind": "receipt.limitation",
+        "clause": "by design (DX-P4A-10) the row routes to 02; preparing from a claim on an analysis card is the 02 row. The row disabled by the server was not shown"
+      },
+      {
+        "ref": "QE-P19A-test-claim",
+        "kind": "receipt.limitation",
+        "clause": "by design (DX-P4A-10) the row routes to 02; preparing from a claim on an analysis card is the 02 row. The row disabled by the server was not shown"
+      },
+      {
+        "ref": "QE-P19A-unpin",
+        "kind": "receipt.limitation",
+        "clause": "setup through the API: the ALPHA pin (the control is QE-P22B-alpha-pin). There is no generic Pin to session control: pins come from Choose data, Choose run, a run on 00 and the Library dialog; the brief is not a pin"
+      },
+      {
+        "ref": "QE-P19A-unpin",
+        "kind": "receipt.limitation",
+        "clause": "setup through the API: the ALPHA pin (the control is QE-P22B-alpha-pin). There is no generic Pin to session control: pins come from Choose data, Choose run, a run on 00 and the Library dialog; the brief is not a pin"
+      },
+      {
+        "ref": "QE-P19A-usage",
+        "kind": "receipt.limitation",
+        "clause": "counters are the scripted adapter's receipts; other agents use the same workspace at the same time, so each line is compared with the answer the page read, not a fixed number"
+      },
+      {
+        "ref": "QE-P19A-usage",
+        "kind": "receipt.limitation",
+        "clause": "counters are the scripted adapter's receipts; other agents use the same workspace at the same time, so each line is compared with the answer the page read, not a fixed number"
+      },
+      {
+        "ref": "QE-P19B-adapter-boundary",
+        "kind": "receipt.limitation",
+        "clause": "only the scripted adapter is exercised (TEST_ADAPTER); a native provider, its auth and its model stay NOT_RUN (QE-P)"
+      },
+      {
+        "ref": "QE-P19B-adapter-boundary",
+        "kind": "receipt.limitation",
+        "clause": "only the scripted adapter is exercised (TEST_ADAPTER); a native provider, its auth and its model stay NOT_RUN (QE-P)"
+      },
+      {
+        "ref": "QE-P19B-analysis-approval",
+        "kind": "receipt.limitation",
+        "clause": "the allowance is spent through the API (setup); the agent path to the same card (analysis.execute past the allowance) is not driven here"
+      },
+      {
+        "ref": "QE-P19B-analysis-approval",
+        "kind": "receipt.limitation",
+        "clause": "the allowance is spent through the API (setup); the agent path to the same card (analysis.execute past the allowance) is not driven here"
+      },
+      {
+        "ref": "QE-P19B-analysis-candle-kinds",
+        "kind": "receipt.limitation",
+        "clause": "FORMULA is QE-P19B-analysis-card; the worker's numbers inside each artifact are compared by QE-A3A-bars-analysis (EPISODES on the same bars), not re-derived here"
+      },
+      {
+        "ref": "QE-P19B-analysis-candle-kinds",
+        "kind": "receipt.limitation",
+        "clause": "FORMULA is QE-P19B-analysis-card; the worker's numbers inside each artifact are compared by QE-A3A-bars-analysis (EPISODES on the same bars), not re-derived here"
+      },
+      {
+        "ref": "QE-P19B-analysis-card",
+        "kind": "receipt.limitation",
+        "clause": "FORMULA here; the candle kinds of QF-02-12 on a DATASET context are QE-P19B-analysis-candle-kinds (A3 U-R5); the message of Test this claim carries no scenario directive, so the adapter answers in text; #5 reads a scalar: the null, series, not-persisted and no-output words of the result row are unit only; #4 the reserved name `code` is refused by the worker after a job is queued, so its server half is not probed here"
+      },
+      {
+        "ref": "QE-P19B-analysis-card",
+        "kind": "receipt.limitation",
+        "clause": "FORMULA here; the candle kinds of QF-02-12 on a DATASET context are QE-P19B-analysis-candle-kinds (A3 U-R5); the message of Test this claim carries no scenario directive, so the adapter answers in text; #5 reads a scalar: the null, series, not-persisted and no-output words of the result row are unit only; #4 the reserved name `code` is refused by the worker after a job is queued, so its server half is not probed here"
+      },
+      {
+        "ref": "QE-P19B-analysis-rows",
+        "kind": "receipt.limitation",
+        "clause": "the two long jobs are created through the API because the 02 form sends no series"
+      },
+      {
+        "ref": "QE-P19B-analysis-rows",
+        "kind": "receipt.limitation",
+        "clause": "the two long jobs are created through the API because the 02 form sends no series"
+      },
+      {
+        "ref": "QE-P19B-apply-review",
+        "kind": "receipt.limitation",
+        "clause": "the proposals come from the scripted adapter; the preview after Apply is queued on a DATASET binding with readable bars (A3 U-R5); previous / next hunk are driven on 03's Source tab because a scripted proposal has one hunk"
+      },
+      {
+        "ref": "QE-P19B-apply-review",
+        "kind": "receipt.limitation",
+        "clause": "the proposals come from the scripted adapter; the preview after Apply is queued on a DATASET binding with readable bars (A3 U-R5); previous / next hunk are driven on 03's Source tab because a scripted proposal has one hunk"
+      },
+      {
+        "ref": "QE-P19B-branch-to-edit",
+        "kind": "receipt.limitation",
+        "clause": "the registered draft is one an earlier spec left in this workspace"
+      },
+      {
+        "ref": "QE-P19B-branch-to-edit",
+        "kind": "receipt.limitation",
+        "clause": "the registered draft is one an earlier spec left in this workspace"
+      },
+      {
+        "ref": "QE-P19B-cas-conflict",
+        "kind": "receipt.limitation",
+        "clause": "two tabs of one person; a second person's write would meet the same CAS, which this spec does not drive"
+      },
+      {
+        "ref": "QE-P19B-cas-conflict",
+        "kind": "receipt.limitation",
+        "clause": "two tabs of one person; a second person's write would meet the same CAS, which this spec does not drive"
+      },
+      {
+        "ref": "QE-P19B-cold-pick",
+        "kind": "receipt.limitation",
+        "clause": "the registered row is a version an earlier spec registered in this workspace"
+      },
+      {
+        "ref": "QE-P19B-cold-pick",
+        "kind": "receipt.limitation",
+        "clause": "the registered row is a version an earlier spec registered in this workspace"
+      },
+      {
+        "ref": "QE-P19B-fe-branch-moves",
+        "kind": "receipt.limitation",
+        "clause": "setup through the API is named in the assertions"
+      },
+      {
+        "ref": "QE-P19B-fe-branch-moves",
+        "kind": "receipt.limitation",
+        "clause": "setup through the API is named in the assertions"
+      },
+      {
+        "ref": "QE-P19B-fe-formula-dataset",
+        "kind": "receipt.limitation",
+        "clause": "setup through the API is named in the assertions"
+      },
+      {
+        "ref": "QE-P19B-fe-formula-dataset",
+        "kind": "receipt.limitation",
+        "clause": "setup through the API is named in the assertions"
+      },
+      {
+        "ref": "QE-P19B-fe-preview-words",
+        "kind": "receipt.limitation",
+        "clause": "the refusal wording for a metadata-only DATASET binding is covered by refusal.test.ts, not on the cell"
+      },
+      {
+        "ref": "QE-P19B-fe-preview-words",
+        "kind": "receipt.limitation",
+        "clause": "the refusal wording for a metadata-only DATASET binding is covered by refusal.test.ts, not on the cell"
+      },
+      {
+        "ref": "QE-P19B-fe-review-diff-dock",
+        "kind": "receipt.limitation",
+        "clause": "the tab and the open diff are view state and are not kept across a reload (session ses_o53fc3gt4ybghbiviots)"
+      },
+      {
+        "ref": "QE-P19B-fe-review-diff-dock",
+        "kind": "receipt.limitation",
+        "clause": "the tab and the open diff are view state and are not kept across a reload (session ses_~69cf4d8a6e)"
+      },
+      {
+        "ref": "QE-P19B-gateway-errors",
+        "kind": "receipt.limitation",
+        "clause": "a tool whose feature flag is off (DENIED TOOL_NOT_ENABLED) needs a flag change, which this pass may not make: every tool flag is on on this cell"
+      },
+      {
+        "ref": "QE-P19B-gateway-errors",
+        "kind": "receipt.limitation",
+        "clause": "a tool whose feature flag is off (DENIED TOOL_NOT_ENABLED) needs a flag change, which this pass may not make: every tool flag is on on this cell"
+      },
+      {
+        "ref": "QE-P19B-market-context",
+        "kind": "receipt.limitation",
+        "clause": "a DATASET context only: fixture and venue resolve to a typed refusal on this cell (no fixture evidence, no venue egress); its bars are checked in QE-A3A-bars-analysis"
+      },
+      {
+        "ref": "QE-P19B-market-context",
+        "kind": "receipt.limitation",
+        "clause": "a DATASET context only: fixture and venue resolve to a typed refusal on this cell (no fixture evidence, no venue egress); its bars are checked in QE-A3A-bars-analysis"
+      },
+      {
+        "ref": "QE-P19B-quick-probe",
+        "kind": "receipt.limitation",
+        "clause": "the registered draft is one an earlier spec left in this workspace; no data is pinned, so the plan on 04 waits for the person's data and windows"
+      },
+      {
+        "ref": "QE-P19B-quick-probe",
+        "kind": "receipt.limitation",
+        "clause": "the registered draft is one an earlier spec left in this workspace; no data is pinned, so the plan on 04 waits for the person's data and windows"
+      },
+      {
+        "ref": "QE-P19B-stale-regenerate",
+        "kind": "receipt.limitation",
+        "clause": "the message carries no scenario directive, so the scripted adapter answers in text and proposes nothing: a new proposal on the head is a model's work, not proven here"
+      },
+      {
+        "ref": "QE-P19B-stale-regenerate",
+        "kind": "receipt.limitation",
+        "clause": "the message carries no scenario directive, so the scripted adapter answers in text and proposes nothing: a new proposal on the head is a model's work, not proven here"
+      },
+      {
+        "ref": "QE-P19C-align-digest",
+        "kind": "receipt.limitation",
+        "clause": "the other tab is a labelled API write; VALIDATION_DIGEST_MISMATCH and REGISTRATION_ACK_MISMATCH reach no screen path (03 sends the digest of the revision it read), they are shown as API answers only; on screen the moved-bytes refusal is REGISTRATION_VALIDATION_STALE, whose recovery the two codes share (BYTES_MOVED_CODES)"
+      },
+      {
+        "ref": "QE-P19C-align-digest",
+        "kind": "receipt.limitation",
+        "clause": "the other tab is a labelled API write; VALIDATION_DIGEST_MISMATCH and REGISTRATION_ACK_MISMATCH reach no screen path (03 sends the digest of the revision it read), they are shown as API answers only; on screen the moved-bytes refusal is REGISTRATION_VALIDATION_STALE, whose recovery the two codes share (BYTES_MOVED_CODES)"
+      },
+      {
+        "ref": "QE-P19C-branch-check",
+        "kind": "receipt.limitation",
+        "clause": "QF-03-14 and QF-03-15 here are the typed disabled state with no market pin and no episode analysis; their positive halves are QE-W3C-parity-03 and QE-W3C-counterexamples-03. The move of the session onto the child is an API context pin, as QE-J08. The server offers Check once per bytes, so 03 and 06 are compared on two heads of one draft; the same-bytes replay under a new key is an API call"
+      },
+      {
+        "ref": "QE-P19C-branch-check",
+        "kind": "receipt.limitation",
+        "clause": "QF-03-14 and QF-03-15 here are the typed disabled state with no market pin and no episode analysis; their positive halves are QE-W3C-parity-03 and QE-W3C-counterexamples-03. The move of the session onto the child is an API context pin, as QE-J08. The server offers Check once per bytes, so 03 and 06 are compared on two heads of one draft; the same-bytes replay under a new key is an API call"
+      },
+      {
+        "ref": "QE-P19C-fix-problems",
+        "kind": "receipt.limitation",
+        "clause": "the answer to the message is the scripted adapter's general reply; the proposal a real model would make is QF-03-13 (scenario authoring_propose in QE-W1)"
+      },
+      {
+        "ref": "QE-P19C-fix-problems",
+        "kind": "receipt.limitation",
+        "clause": "the answer to the message is the scripted adapter's general reply; the proposal a real model would make is QF-03-13 (scenario authoring_propose in QE-W1)"
+      },
+      {
+        "ref": "QE-P19C-gate-chips",
+        "kind": "receipt.limitation",
+        "clause": "all 7 gates PASS here; a FAIL chip's line is QE-P19C-fix-problems"
+      },
+      {
+        "ref": "QE-P19C-gate-chips",
+        "kind": "receipt.limitation",
+        "clause": "all 7 gates PASS here; a FAIL chip's line is QE-P19C-fix-problems"
+      },
+      {
+        "ref": "QE-P19C-register-stage",
+        "kind": "receipt.limitation",
+        "clause": "this path registers through Register on 03; the inline register DRAFT step on 04 is QE-A3I-stage-register; setup through the API: draft, bytes, DRAFT pin"
+      },
+      {
+        "ref": "QE-P19C-register-stage",
+        "kind": "receipt.limitation",
+        "clause": "this path registers through Register on 03; the inline register DRAFT step on 04 is QE-A3I-stage-register; setup through the API: draft, bytes, DRAFT pin"
+      },
+      {
+        "ref": "QE-P19C-register-stage-after",
+        "kind": "receipt.limitation",
+        "clause": "setup through the API is named in the assertions"
+      },
+      {
+        "ref": "QE-P19C-register-stage-after",
+        "kind": "receipt.limitation",
+        "clause": "setup through the API is named in the assertions"
+      },
+      {
+        "ref": "QE-P19C-same-bytes",
+        "kind": "receipt.limitation",
+        "clause": "the first registration is setup on the Alpha Import screen; the case where a PASS record of another draft still lives (no REGISTERED_BYTES, the record is replayed) is QE-W1-03-duplicate-bytes"
+      },
+      {
+        "ref": "QE-P19C-same-bytes",
+        "kind": "receipt.limitation",
+        "clause": "the first registration is setup on the Alpha Import screen; the case where a PASS record of another draft still lives (no REGISTERED_BYTES, the record is replayed) is QE-W1-03-duplicate-bytes"
+      },
+      {
+        "ref": "QE-P19D-chart-absence",
+        "kind": "receipt.blocked_by",
+        "clause": "R5 · no readable bars on the cell: legend, brush, cursor, zoom, pan, Go to date, scale, timeframe switch cannot be driven"
+      },
+      {
+        "ref": "QE-P19D-chart-absence",
+        "kind": "receipt.blocked_by",
+        "clause": "R5 · no readable bars on the cell: legend, brush, cursor, zoom, pan, Go to date, scale, timeframe switch cannot be driven"
+      },
+      {
+        "ref": "QE-P19D-chart-absence",
+        "kind": "receipt.limitation",
+        "clause": "QF-SH-25, QF-SH-26 and the chart half of QF-SH-27 are NOT proven (mapped_requirement_ids is empty on purpose): this receipt holds their absences and the 01 RANGE presets only"
+      },
+      {
+        "ref": "QE-P19D-chart-absence",
+        "kind": "receipt.limitation",
+        "clause": "QF-SH-25, QF-SH-26 and the chart half of QF-SH-27 are NOT proven (mapped_requirement_ids is empty on purpose): this receipt holds their absences and the 01 RANGE presets only"
+      },
+      {
+        "ref": "QE-P19D-dataset-chart-state",
+        "kind": "receipt.limitation",
+        "clause": "a draft through the API (setup)"
+      },
+      {
+        "ref": "QE-P19D-dataset-chart-state",
+        "kind": "receipt.limitation",
+        "clause": "a draft through the API (setup)"
+      },
+      {
+        "ref": "QE-P19D-next-source",
+        "kind": "receipt.limitation",
+        "clause": "parent and child bytes, the pins and BUILD mode through the API (setup); chart previews on 06 need bars (R5)"
+      },
+      {
+        "ref": "QE-P19D-next-source",
+        "kind": "receipt.limitation",
+        "clause": "parent and child bytes, the pins and BUILD mode through the API (setup); chart previews on 06 need bars (R5)"
+      },
+      {
+        "ref": "QE-P19D-provider-consent",
+        "kind": "receipt.blocked_by",
+        "clause": "cell · no egress policy rule with CONSENT_REQUIRED (config, not changeable in this pass): no consent can be created, so QF-SH-34 Revoke is not driven"
+      },
+      {
+        "ref": "QE-P19D-provider-consent",
+        "kind": "receipt.blocked_by",
+        "clause": "cell · no egress policy rule with CONSENT_REQUIRED (config, not changeable in this pass): no consent can be created, so QF-SH-34 Revoke is not driven"
+      },
+      {
+        "ref": "QE-P19D-provider-consent",
+        "kind": "receipt.limitation",
+        "clause": "QF-SH-34 is NOT proven by this receipt (mapped_requirement_ids is empty on purpose): it records why Revoke cannot be reached on this cell"
+      },
+      {
+        "ref": "QE-P19D-provider-consent",
+        "kind": "receipt.limitation",
+        "clause": "QF-SH-34 is NOT proven by this receipt (mapped_requirement_ids is empty on purpose): it records why Revoke cannot be reached on this cell"
+      },
+      {
+        "ref": "QE-P19D-read-cold",
+        "kind": "receipt.limitation",
+        "clause": "the session itself was made by the person's first Send on 01; no fixture or API setup of a pin"
+      },
+      {
+        "ref": "QE-P19D-read-cold",
+        "kind": "receipt.limitation",
+        "clause": "the session itself was made by the person's first Send on 01; no fixture or API setup of a pin"
+      },
+      {
+        "ref": "QE-P19D-read-prepare",
+        "kind": "receipt.limitation",
+        "clause": "registration, the first experiment and pins through the API (setup); no review on this scope, so the claim is the readout's question"
+      },
+      {
+        "ref": "QE-P19D-read-prepare",
+        "kind": "receipt.limitation",
+        "clause": "registration, the first experiment and pins through the API (setup); no review on this scope, so the claim is the readout's question"
+      },
+      {
+        "ref": "QE-P19E-bars-tools",
+        "kind": "receipt.limitation",
+        "clause": "the sends go through the API, the composer sends each action from its own screen; the pins are the scripted model's choice (each declared range at its low end), not a model's judgement"
+      },
+      {
+        "ref": "QE-P19E-bars-tools",
+        "kind": "receipt.limitation",
+        "clause": "the sends go through the API, the composer sends each action from its own screen; the pins are the scripted model's choice (each declared range at its low end), not a model's judgement"
+      },
+      {
+        "ref": "QE-P20A-capsule-read",
+        "kind": "receipt.limitation",
+        "clause": "no screen reads this route (the row says no FE consumer): the request itself is the control; the 06 card shows the POST receipt, which QE-T043 drives on the screen"
+      },
+      {
+        "ref": "QE-P20A-capsule-read",
+        "kind": "receipt.limitation",
+        "clause": "no screen reads this route (the row says no FE consumer): the request itself is the control; the 06 card shows the POST receipt, which QE-T043 drives on the screen"
+      },
+      {
+        "ref": "QE-P20A-choose-data",
+        "kind": "receipt.limitation",
+        "clause": "focus is view state and has no server side; what a reload proves here is the pick the focus led to"
+      },
+      {
+        "ref": "QE-P20A-choose-data",
+        "kind": "receipt.limitation",
+        "clause": "focus is view state and has no server side; what a reload proves here is the pick the focus led to"
+      },
+      {
+        "ref": "QE-P20A-clear-range",
+        "kind": "receipt.blocked_by",
+        "clause": "R5 · the range is pinned through the API: Rectangle needs bars, so the person cannot draw it on this cell"
+      },
+      {
+        "ref": "QE-P20A-clear-range",
+        "kind": "receipt.blocked_by",
+        "clause": "R5 · the range is pinned through the API: Rectangle needs bars, so the person cannot draw it on this cell"
+      },
+      {
+        "ref": "QE-P20A-clear-range",
+        "kind": "receipt.limitation",
+        "clause": "the range pin is setup through the API, written in the screen's own grammar (R5); clearing a draft range that was drawn but never pinned needs a chart and is not driven"
+      },
+      {
+        "ref": "QE-P20A-clear-range",
+        "kind": "receipt.limitation",
+        "clause": "the range pin is setup through the API, written in the screen's own grammar (R5); clearing a draft range that was drawn but never pinned needs a chart and is not driven"
+      },
+      {
+        "ref": "QE-P20A-continue-analysis",
+        "kind": "receipt.limitation",
+        "clause": "FORMULA analyses, the kind that needs no bars (R5); focus is view state"
+      },
+      {
+        "ref": "QE-P20A-continue-analysis",
+        "kind": "receipt.limitation",
+        "clause": "FORMULA analyses, the kind that needs no bars (R5); focus is view state"
+      },
+      {
+        "ref": "QE-P20A-import-source",
+        "kind": "receipt.limitation",
+        "clause": "regression check of the first pass's D4; it maps no row (QF-02-20 is the entry without a session); navigation.resolve is the browser's dispatcher (no request of its own)"
+      },
+      {
+        "ref": "QE-P20A-import-source",
+        "kind": "receipt.limitation",
+        "clause": "regression check of the first pass's D4; it maps no row (QF-02-20 is the entry without a session); navigation.resolve is the browser's dispatcher (no request of its own)"
+      },
+      {
+        "ref": "QE-P20A-library",
+        "kind": "receipt.limitation",
+        "clause": "draft and pins through the API; the dialog lists pins only, a library read does not exist (portal library NOT_PUBLISHED); navigation.resolve is the browser's dispatcher (no request of its own)"
+      },
+      {
+        "ref": "QE-P20A-library",
+        "kind": "receipt.limitation",
+        "clause": "draft and pins through the API; the dialog lists pins only, a library read does not exist (portal library NOT_PUBLISHED); navigation.resolve is the browser's dispatcher (no request of its own)"
+      },
+      {
+        "ref": "QE-P20A-read-again",
+        "kind": "receipt.limitation",
+        "clause": "the failure is a labelled browser-side fault: the tab's browser blocks the URL through CDP (no response made up, the server is not touched); a real 5xx of these reads is not driven, the 503 case is unit-tested (s12P4a01.test.tsx QF-00-10)"
+      },
+      {
+        "ref": "QE-P20A-read-again",
+        "kind": "receipt.limitation",
+        "clause": "the failure is a labelled browser-side fault: the tab's browser blocks the URL through CDP (no response made up, the server is not touched); a real 5xx of these reads is not driven, the 503 case is unit-tested (s12P4a01.test.tsx QF-00-10)"
+      },
+      {
+        "ref": "QE-P20A-refine-rows",
+        "kind": "receipt.limitation",
+        "clause": "Update chart's other state, `candidate preview already on chart`, needs a preview, which needs bars (R5); it is not driven"
+      },
+      {
+        "ref": "QE-P20A-refine-rows",
+        "kind": "receipt.limitation",
+        "clause": "Update chart's other state, `candidate preview already on chart`, needs a preview, which needs bars (R5); it is not driven"
+      },
+      {
+        "ref": "QE-P20A-route-chip",
+        "kind": "receipt.limitation",
+        "clause": "navigation.resolve is the browser's dispatcher (no request of its own): the receipt proves the landing and the card, not a server row for this target"
+      },
+      {
+        "ref": "QE-P20A-route-chip",
+        "kind": "receipt.limitation",
+        "clause": "navigation.resolve is the browser's dispatcher (no request of its own): the receipt proves the landing and the card, not a server row for this target"
+      },
+      {
+        "ref": "QE-P20A-start-dock",
+        "kind": "receipt.limitation",
+        "clause": "A4-B (F63) supersedes DX-P4A-11's always-open routing: a fresh session has no draft, so its tools are disabled here and only the enabled ones are clicked; qe-a4b-dock-01-05 makes the draft that enables Check; navigation.resolve is the browser's dispatcher (no request of its own)"
+      },
+      {
+        "ref": "QE-P20A-start-dock",
+        "kind": "receipt.limitation",
+        "clause": "A4-B (F63) supersedes DX-P4A-11's always-open routing: a fresh session has no draft, so its tools are disabled here and only the enabled ones are clicked; qe-a4b-dock-01-05 makes the draft that enables Check; navigation.resolve is the browser's dispatcher (no request of its own)"
+      },
+      {
+        "ref": "QE-P20A-write-details",
+        "kind": "receipt.limitation",
+        "clause": "one SUCCEEDED FORMULA analysis: a TIMED_OUT receipt (NOT_PERSISTED, open disabled) is not reachable on demand on the cell"
+      },
+      {
+        "ref": "QE-P20A-write-details",
+        "kind": "receipt.limitation",
+        "clause": "one SUCCEEDED FORMULA analysis: a TIMED_OUT receipt (NOT_PERSISTED, open disabled) is not reachable on demand on the cell"
+      },
+      {
+        "ref": "QE-P20B-attach-acl",
+        "kind": "receipt.limitation",
+        "clause": "setup through the API: the pins (no screen lists a run the actor cannot read, so the foreign chip can only exist by a pin made outside the screen); this test covers ACL and trust on a delivered ref; cutoff and size are QE-P20B-attach-cutoff"
+      },
+      {
+        "ref": "QE-P20B-attach-acl",
+        "kind": "receipt.limitation",
+        "clause": "setup through the API: the pins (no screen lists a run the actor cannot read, so the foreign chip can only exist by a pin made outside the screen); this test covers ACL and trust on a delivered ref; cutoff and size are QE-P20B-attach-cutoff"
+      },
+      {
+        "ref": "QE-P20B-digest-fault",
+        "kind": "receipt.limitation",
+        "clause": "labelled browser-side fault: one request body per named code is rewritten in the browser (route.continue, no response altered, nothing fulfilled). Without the fault no screen path sends either code, so the path a person can reach with no fault is REGISTRATION_VALIDATION_STALE (QE-P19C-align-digest)"
+      },
+      {
+        "ref": "QE-P20B-digest-fault",
+        "kind": "receipt.limitation",
+        "clause": "labelled browser-side fault: one request body per named code is rewritten in the browser (route.continue, no response altered, nothing fulfilled). Without the fault no screen path sends either code, so the path a person can reach with no fault is REGISTRATION_VALIDATION_STALE (QE-P19C-align-digest)"
+      },
+      {
+        "ref": "QE-P20B-kit-map",
+        "kind": "receipt.limitation",
+        "clause": "only the scripted adapter is exercised; a native provider stays NOT_RUN. Each DRIVEN line rests on stored rows (A3-W2E): what only the adapter can say (its resume count, its submit calls) is named as not read, never asserted. Setup through the API: the draft, its pin, BUILD mode, the run pin; the late answer of S15 is an API post because the card is gone"
+      },
+      {
+        "ref": "QE-P20B-kit-map",
+        "kind": "receipt.limitation",
+        "clause": "only the scripted adapter is exercised; a native provider stays NOT_RUN. Each DRIVEN line rests on stored rows (A3-W2E): what only the adapter can say (its resume count, its submit calls) is named as not read, never asserted. Setup through the API: the draft, its pin, BUILD mode, the run pin; the late answer of S15 is an API post because the card is gone"
+      },
+      {
+        "ref": "QE-P20B-nav-entries",
+        "kind": "receipt.limitation",
+        "clause": "the Run Library entry opens 04 on the session (A3-G B1 design), and 05 is reached from there by the focus rail; RUN pinned through the API so 05 reads the picked run"
+      },
+      {
+        "ref": "QE-P20B-nav-entries",
+        "kind": "receipt.limitation",
+        "clause": "the Run Library entry opens 04 on the session (A3-G B1 design), and 05 is reached from there by the focus rail; RUN pinned through the API so 05 reads the picked run"
+      },
+      {
+        "ref": "QE-P20B-nav-lane",
+        "kind": "receipt.limitation",
+        "clause": "the Evidence Hub source is the /enter link loaded with page.goto; Open from the Run Library and from Attempt Lineage are clicks in QE-P20B-nav-entries. Pins through the API"
+      },
+      {
+        "ref": "QE-P20B-nav-lane",
+        "kind": "receipt.limitation",
+        "clause": "the Evidence Hub source is the /enter link loaded with page.goto; Open from the Run Library and from Attempt Lineage are clicks in QE-P20B-nav-entries. Pins through the API"
+      },
+      {
+        "ref": "QE-P20B-pin-next-turn",
+        "kind": "receipt.limitation",
+        "clause": "pins here come from the per-kind controls (data card, Choose run, Pick a source); the generic Pin to session is QE-A3I-pins-chips; the ALPHA pin here is API setup; the control that pins an ALPHA is QE-P22B-alpha-pin. The one delay of GET snapshot is a labelled browser-side delay, used only for the early pick"
+      },
+      {
+        "ref": "QE-P20B-pin-next-turn",
+        "kind": "receipt.limitation",
+        "clause": "pins here come from the per-kind controls (data card, Choose run, Pick a source); the generic Pin to session is QE-A3I-pins-chips; the ALPHA pin here is API setup; the control that pins an ALPHA is QE-P22B-alpha-pin. The one delay of GET snapshot is a labelled browser-side delay, used only for the early pick"
+      },
+      {
+        "ref": "QE-P20B-regenerate-head",
+        "kind": "receipt.limitation",
+        "clause": "scripted TEST_ADAPTER: the regeneration is the scenario authoring_regenerate, selected by the sentence the button sends, not a model's judgement of the change. Setup through the API: the draft, its source and the pin. The new proposal is not applied here; Apply change has its own row"
+      },
+      {
+        "ref": "QE-P20B-regenerate-head",
+        "kind": "receipt.limitation",
+        "clause": "scripted TEST_ADAPTER: the regeneration is the scenario authoring_regenerate, selected by the sentence the button sends, not a model's judgement of the change. Setup through the API: the draft, its source and the pin. The new proposal is not applied here; Apply change has its own row"
+      },
+      {
+        "ref": "QE-P22A-capsule-selection",
+        "kind": "receipt.limitation",
+        "clause": "the pins, the decision and the exports are setup through the API; the Export dialog's own selection is QE-P19D-capsule-list; a refused manifest read is unit-tested"
+      },
+      {
+        "ref": "QE-P22A-capsule-selection",
+        "kind": "receipt.limitation",
+        "clause": "the pins, the decision and the exports are setup through the API; the Export dialog's own selection is QE-P19D-capsule-list; a refused manifest read is unit-tested"
+      },
+      {
+        "ref": "QE-P22A-start-bound",
+        "kind": "receipt.limitation",
+        "clause": "the older pinned draft is setup through the API; the brief card's two entries run in QE-P22A-start-cold, they share one hook with the dock's two"
+      },
+      {
+        "ref": "QE-P22A-start-bound",
+        "kind": "receipt.limitation",
+        "clause": "the older pinned draft is setup through the API; the brief card's two entries run in QE-P22A-start-cold, they share one hook with the dock's two"
+      },
+      {
+        "ref": "QE-P22A-start-cold",
+        "kind": "receipt.limitation",
+        "clause": "a cold 01 has no session, so a pick cannot be context.update: a draft opens on 02 by id in history state, a registered version opens a child draft (02's picker rule); ACTION_TRACEABILITY's context.update is the bound test"
+      },
+      {
+        "ref": "QE-P22A-start-cold",
+        "kind": "receipt.limitation",
+        "clause": "a cold 01 has no session, so a pick cannot be context.update: a draft opens on 02 by id in history state, a registered version opens a child draft (02's picker rule); ACTION_TRACEABILITY's context.update is the bound test"
+      },
+      {
+        "ref": "QE-P22B-alpha-pin",
+        "kind": "receipt.limitation",
+        "clause": "the ALPHA pin is a control on the Library dialog, not the hi-fi's generic `Pin to session` on 01 `template` that pins a source and the brief together; the other kinds keep their own pins (QE-P20B-pin-next-turn)"
+      },
+      {
+        "ref": "QE-P22B-alpha-pin",
+        "kind": "receipt.limitation",
+        "clause": "the ALPHA pin is a control on the Library dialog, not the hi-fi's generic `Pin to session` on 01 `template` that pins a source and the brief together; the other kinds keep their own pins (QE-P20B-pin-next-turn)"
+      },
+      {
+        "ref": "QE-P22B-preferences-400",
+        "kind": "receipt.limitation",
+        "clause": "the field and limit on this line are the form's own read, because the 400 names neither; the 422 is the other test"
+      },
+      {
+        "ref": "QE-P22B-preferences-400",
+        "kind": "receipt.limitation",
+        "clause": "the field and limit on this line are the form's own read, because the 400 names neither; the 422 is the other test"
+      },
+      {
+        "ref": "QE-P22B-preferences-422",
+        "kind": "receipt.limitation",
+        "clause": "needs AI_NATIVE_BATCH_MAX_NODES lowered for this run (cell env), a limit lowered on purpose. chart_view applied (R5) and the model-profile pre-fill (one admitted profile on the cell) are not driven"
+      },
+      {
+        "ref": "QE-P22B-preferences-422",
+        "kind": "receipt.limitation",
+        "clause": "needs AI_NATIVE_BATCH_MAX_NODES lowered for this run (cell env), a limit lowered on purpose. chart_view applied (R5) and the model-profile pre-fill (one admitted profile on the cell) are not driven"
+      },
+      {
+        "ref": "QE-P22B-recheck-clears-refusal",
+        "kind": "receipt.limitation",
+        "clause": "labelled browser-side fault: one request body rewritten in the browser (route.continue, no response altered). A version-conflict refusal staying through a Check is unit-tested only (refusalsAfterCheck)"
+      },
+      {
+        "ref": "QE-P22B-recheck-clears-refusal",
+        "kind": "receipt.limitation",
+        "clause": "labelled browser-side fault: one request body rewritten in the browser (route.continue, no response altered). A version-conflict refusal staying through a Check is unit-tested only (refusalsAfterCheck)"
+      },
+      {
+        "ref": "QE-P22B-retry-failed-turn",
+        "kind": "receipt.limitation",
+        "clause": "scripted TEST_ADAPTER failures; a refused retry and a turn marked not retryable are unit-tested (s12P22bRetry), not driven here"
+      },
+      {
+        "ref": "QE-P22B-retry-failed-turn",
+        "kind": "receipt.limitation",
+        "clause": "scripted TEST_ADAPTER failures; a refused retry and a turn marked not retryable are unit-tested (s12P22bRetry), not driven here"
+      },
+      {
+        "ref": "QE-P22B-tool-flag-off",
+        "kind": "receipt.limitation",
+        "clause": "a v0 attempt: with context v1 on the same refusal reads TOOL_NOT_IN_TASK_SUBSET. Six other refusals of this row are in QE-P19B-gateway-errors"
+      },
+      {
+        "ref": "QE-P22B-tool-flag-off",
+        "kind": "receipt.limitation",
+        "clause": "a v0 attempt: with context v1 on the same refusal reads TOOL_NOT_IN_TASK_SUBSET. Six other refusals of this row are in QE-P19B-gateway-errors"
+      },
+      {
+        "ref": "QE-P23-kit-auth-revoked",
+        "kind": "receipt.limitation",
+        "clause": "AUTH_REVOKED is the scripted adapter's event: no real connection was revoked and no reconnect screen exists to drive; the refused retry is an API post because the control is closed"
+      },
+      {
+        "ref": "QE-P23-kit-auth-revoked",
+        "kind": "receipt.limitation",
+        "clause": "AUTH_REVOKED is the scripted adapter's event: no real connection was revoked and no reconnect screen exists to drive; the refused retry is an API post because the control is closed"
+      },
+      {
+        "ref": "QE-P23-kit-compaction",
+        "kind": "receipt.limitation",
+        "clause": "the compaction half of the kit's S13 only, on the scripted adapter: the model text is the adapter stating what its own pull carried. Whether a real provider receives or uses the block is not proven. The review half is QE-P20B-kit-map"
+      },
+      {
+        "ref": "QE-P23-kit-compaction",
+        "kind": "receipt.limitation",
+        "clause": "the compaction half of the kit's S13 only, on the scripted adapter: the model text is the adapter stating what its own pull carried. Whether a real provider receives or uses the block is not proven. The review half is QE-P20B-kit-map"
+      },
+      {
+        "ref": "QE-P23-kit-cut",
+        "kind": "receipt.limitation",
+        "clause": "the kit's S09 only, on the scripted adapter; the store has no row for a resume, so `one resume per cut` is the adapter's own count read from the model's text, not a server row. Setup through the API: the draft, its pin, BUILD mode"
+      },
+      {
+        "ref": "QE-P23-kit-cut",
+        "kind": "receipt.limitation",
+        "clause": "the kit's S09 only, on the scripted adapter; the store has no row for a resume, so `one resume per cut` is the adapter's own count read from the model's text, not a server row. Setup through the API: the draft, its pin, BUILD mode"
+      },
+      {
+        "ref": "QE-P23-kit-member-revoked",
+        "kind": "receipt.limitation",
+        "clause": "the revoke is SQL on the cell's disposable database, on cell-revoked only (the QE-J09 path; Portal has no member-removal route); the window is the adapter's hold, released by cell-admin's own turn; the retry is an API post because the screens are gone"
+      },
+      {
+        "ref": "QE-P23-kit-member-revoked",
+        "kind": "receipt.limitation",
+        "clause": "the revoke is SQL on the cell's disposable database, on cell-revoked only (the QE-J09 path; Portal has no member-removal route); the window is the adapter's hold, released by cell-admin's own turn; the retry is an API post because the screens are gone"
+      },
+      {
+        "ref": "QE-P23-kit-order",
+        "kind": "receipt.limitation",
+        "clause": "order as stored, with the time of each submit as the adapter states it in model text: weaker than a stored row, and compared across the stored milliseconds of the application clock and the adapter's clock in that process. `live` is not a stored field, it is read from the pull that succeeded. Setup through the API: the draft, its pin, BUILD mode"
+      },
+      {
+        "ref": "QE-P23-kit-order",
+        "kind": "receipt.limitation",
+        "clause": "order as stored, with the time of each submit as the adapter states it in model text: weaker than a stored row, and compared across the stored milliseconds of the application clock and the adapter's clock in that process. `live` is not a stored field, it is read from the pull that succeeded. Setup through the API: the draft, its pin, BUILD mode"
+      },
+      {
+        "ref": "QE-P23-one-orchestrator",
+        "kind": "receipt.limitation",
+        "clause": "the hook makes the scripted adapter declare the loop; no real SDK bridge exists on the cell. Card as drawn: \"provider contract not supported · nothing was sent to a provideryour message was stored · the model turn was not produced · no other provider is triedRetry turn\""
+      },
+      {
+        "ref": "QE-P23-one-orchestrator",
+        "kind": "receipt.limitation",
+        "clause": "the hook makes the scripted adapter declare the loop; no real SDK bridge exists on the cell. Card as drawn: \"provider contract not supported · nothing was sent to a provideryour message was stored · the model turn was not produced · no other provider is triedRetry turn\""
+      },
+      {
+        "ref": "QE-P23-retry-refused",
+        "kind": "receipt.limitation",
+        "clause": "the stale window is the labelled browser fault of QE-P19A-conflict (offline plus Page.stopLoading on the first window); nothing on the cell was changed"
+      },
+      {
+        "ref": "QE-P23-retry-refused",
+        "kind": "receipt.limitation",
+        "clause": "the stale window is the labelled browser fault of QE-P19A-conflict (offline plus Page.stopLoading on the first window); nothing on the cell was changed"
+      },
+      {
+        "ref": "QE-P23-stopped-retry",
+        "kind": "receipt.limitation",
+        "clause": "a stop by the person only; a policy stop's words are unit-tested (s12P23StoppedRetry), its Retry is not driven here. The consent card's ownership of Retry is not reached: the cell has no CONSENT_REQUIRED class"
+      },
+      {
+        "ref": "QE-P23-stopped-retry",
+        "kind": "receipt.limitation",
+        "clause": "a stop by the person only; a policy stop's words are unit-tested (s12P23StoppedRetry), its Retry is not driven here. The consent card's ownership of Retry is not reached: the cell has no CONSENT_REQUIRED class"
+      },
+      {
+        "ref": "QE-P28-run-links",
+        "kind": "receipt.limitation",
+        "clause": "No Research link names a session: the /enter link with a session is loaded with page.goto. The Hub's `Discuss this run` opens 01 with the run pending, not this session (QE-P29-reverse-links), and QuantBT's own AI Native tab is on the legacy run workspace only, which a Research run does not open. Setup through the API: the pins"
+      },
+      {
+        "ref": "QE-P28-run-links",
+        "kind": "receipt.limitation",
+        "clause": "No Research link names a session: the /enter link with a session is loaded with page.goto. The Hub's `Discuss this run` opens 01 with the run pending, not this session (QE-P29-reverse-links), and QuantBT's own AI Native tab is on the legacy run workspace only, which a Research run does not open. Setup through the API: the pins"
+      },
+      {
+        "ref": "QE-P28-sidebar-switch",
+        "kind": "receipt.limitation",
+        "clause": "HTTP 4xx responses are listed, not refused: a 4xx may be a screen's typed answer"
+      },
+      {
+        "ref": "QE-P28-sidebar-switch",
+        "kind": "receipt.limitation",
+        "clause": "HTTP 4xx responses are listed, not refused: a 4xx may be a screen's typed answer"
+      },
+      {
+        "ref": "QE-P30B-preferences-applied",
+        "kind": "receipt.blocked_by",
+        "clause": "R5 · analysis_max_bars and the `at most N bars` scope line need a readable whole binding, and a candle-kind form needs bars"
+      },
+      {
+        "ref": "QE-P30B-preferences-applied",
+        "kind": "receipt.blocked_by",
+        "clause": "R5 · analysis_max_bars and the `at most N bars` scope line need a readable whole binding, and a candle-kind form needs bars"
+      },
+      {
+        "ref": "QE-P30B-preferences-applied",
+        "kind": "receipt.limitation",
+        "clause": "analysis_max_bars, the `at most N bars` scope line and any candle-kind form are unit only (R5, no bars); a clamped budget needs a limit lowered on the cell, so the `clamped to today's limit` note is unit only; an emptied field going back to the profile value and a late preferences answer starting a new idempotency key are unit only; the agent's own analysis capped by the saved budget (A3-E, unit and DB lanes) is not driven here; the batch note was read on a plan a non-ADMIN cannot run, so a run past the default is not shown; `no dialog` is read 1.5 s after entry, a dialog opened later would not show; the theme check reads <html> attributes on 00, not every screen; the why words are compared with the spec's copy of the table in state/preferences.tsx, not with a server read"
+      },
+      {
+        "ref": "QE-P30B-preferences-applied",
+        "kind": "receipt.limitation",
+        "clause": "analysis_max_bars, the `at most N bars` scope line and any candle-kind form are unit only (R5, no bars); a clamped budget needs a limit lowered on the cell, so the `clamped to today's limit` note is unit only; an emptied field going back to the profile value and a late preferences answer starting a new idempotency key are unit only; the agent's own analysis capped by the saved budget (A3-E, unit and DB lanes) is not driven here; the batch note was read on a plan a non-ADMIN cannot run, so a run past the default is not shown; `no dialog` is read 1.5 s after entry, a dialog opened later would not show; the theme check reads <html> attributes on 00, not every screen; the why words are compared with the spec's copy of the table in state/preferences.tsx, not with a server read"
+      },
+      {
+        "ref": "QE-P30d-library-next-page",
+        "kind": "receipt.limitation",
+        "clause": "the burst's writes are registrations through the API by the same user (the closing's event pattern); a second user writing at the same time is not this spec; a refused page is not provoked; pinning a row of a later page is not clicked; other users of `useRegisteredPages` are not this spec"
+      },
+      {
+        "ref": "QE-P30d-library-next-page",
+        "kind": "receipt.limitation",
+        "clause": "the burst's writes are registrations through the API by the same user (the closing's event pattern); a second user writing at the same time is not this spec; a refused page is not provoked; pinning a row of a later page is not clicked; other users of `useRegisteredPages` are not this spec"
+      },
+      {
+        "ref": "QE-P30d-ops-delta",
+        "kind": "receipt.limitation",
+        "clause": "one turn with the scripted adapter on an otherwise idle cell; the other measures need a preview, an analysis or a review and are not moved here; the database write counters are not compared; retention, log ACL and readiness are other rows of QE-T103"
+      },
+      {
+        "ref": "QE-P30d-ops-delta",
+        "kind": "receipt.limitation",
+        "clause": "one turn with the scripted adapter on an otherwise idle cell; the other measures need a preview, an analysis or a review and are not moved here; the database write counters are not compared; retention, log ACL and readiness are other rows of QE-T103"
+      },
+      {
+        "ref": "QE-P30d-ops-read",
+        "kind": "receipt.limitation",
+        "clause": "one read of one process since its last start: nothing is compared with a target, no value is a deployment SLA, and the ACL half is QE-P13-ops-metrics"
+      },
+      {
+        "ref": "QE-P30d-ops-read",
+        "kind": "receipt.limitation",
+        "clause": "one read of one process since its last start: nothing is compared with a target, no value is a deployment SLA, and the ACL half is QE-P13-ops-metrics"
+      },
+      {
+        "ref": "QE-P30e-01-analyses",
+        "kind": "receipt.limitation",
+        "clause": "a refused list (`analyses · not read`), a page the server cuts and flag off drawing nothing are unit only; one GET is counted for one open, on a settled session: a turn in flight moves the revision and may read again, by design; a real provider's turn having no note cannot be shown on this cell (no provider)"
+      },
+      {
+        "ref": "QE-P30e-01-analyses",
+        "kind": "receipt.limitation",
+        "clause": "a refused list (`analyses · not read`), a page the server cuts and flag off drawing nothing are unit only; one GET is counted for one open, on a settled session: a turn in flight moves the revision and may read again, by design; a real provider's turn having no note cannot be shown on this cell (no provider)"
+      },
+      {
+        "ref": "QE-P30e-analysis-off",
+        "kind": "receipt.limitation",
+        "clause": "Only the analyses list is refused here. A server refusal of the snapshot read on a Resume row, and of a draft read on 02 and 03, is unit only"
+      },
+      {
+        "ref": "QE-P30e-analysis-off",
+        "kind": "receipt.limitation",
+        "clause": "Only the analyses list is refused here. A server refusal of the snapshot read on a Resume row, and of a draft read on 02 and 03, is unit only"
+      },
+      {
+        "ref": "QE-P30e-composer-options",
+        "kind": "receipt.limitation",
+        "clause": "options read from the DOM; a browser's datalist popup is not clicked; the notes are in QE-W5 and unit tests"
+      },
+      {
+        "ref": "QE-P30e-composer-options",
+        "kind": "receipt.limitation",
+        "clause": "options read from the DOM; a browser's datalist popup is not clicked; the notes are in QE-W5 and unit tests"
+      },
+      {
+        "ref": "QE-P30e-dock-reading",
+        "kind": "receipt.limitation",
+        "clause": "the states are real but stretched: each answer is delayed 900 ms by Network.emulateNetworkConditions, so this shows the order of states, not how long a person sees them; a state shorter than one DOM mutation is not recorded; the 03 header CTA's reason shares the words and is not compared separately; the snapshot-refused branch is not driven"
+      },
+      {
+        "ref": "QE-P30e-dock-reading",
+        "kind": "receipt.limitation",
+        "clause": "the states are real but stretched: each answer is delayed 900 ms by Network.emulateNetworkConditions, so this shows the order of states, not how long a person sees them; a state shorter than one DOM mutation is not recorded; the 03 header CTA's reason shares the words and is not compared separately; the snapshot-refused branch is not driven"
+      },
+      {
+        "ref": "QE-P30e-draft-read-failed",
+        "kind": "receipt.limitation",
+        "clause": "The failing reads are Network.setBlockedURLs, a labelled browser-side fault, not a server answer, and the pattern takes the draft read with its `/previews` and `/revisions` reads: `every request reaches the BFF` does not hold for those three. A server refusal of a draft read on these screens (NOT_PERMITTED, a 503) is unit only: no screen names a draft this person cannot read, and DX-P30E-2 refused writing one into history"
+      },
+      {
+        "ref": "QE-P30e-draft-read-failed",
+        "kind": "receipt.limitation",
+        "clause": "The failing reads are Network.setBlockedURLs, a labelled browser-side fault, not a server answer, and the pattern takes the draft read with its `/previews` and `/revisions` reads: `every request reaches the BFF` does not hold for those three. A server refusal of a draft read on these screens (NOT_PERMITTED, a 503) is unit only: no screen names a draft this person cannot read, and DX-P30E-2 refused writing one into history"
+      },
+      {
+        "ref": "QE-P30e-resume-states",
+        "kind": "receipt.limitation",
+        "clause": "A part the list could not read (UNAVAILABLE: a module store failing during the list) has no route on this cell without a fault in the server; it is unit only (ai-native-a3i-resume-summary.spec.ts, s12P30a \"review 7\"). Reading is stretched by 900 ms"
+      },
+      {
+        "ref": "QE-P30e-resume-states",
+        "kind": "receipt.limitation",
+        "clause": "A part the list could not read (UNAVAILABLE: a module store failing during the list) has no route on this cell without a fault in the server; it is unit only (ai-native-a3i-resume-summary.spec.ts, s12P30a \"review 7\"). Reading is stretched by 900 ms"
+      },
+      {
+        "ref": "QE-P30e-session-workspace",
+        "kind": "receipt.limitation",
+        "clause": "API only, no page: the screens never send workspace_id; POST and GET sessions are the two routes `boundWorkspaceId` guards; six reads of what a session holds are walked, writes to it and the capsule import route are not; the analysis 404 copy for a real session is closed by reading the code, not by a receipt; a shared-workspace AI Native is a product question (DX-P30C-1), this proves today's refusal and no more; these lines are not in qe-j09 because that spec writes SQL"
+      },
+      {
+        "ref": "QE-P30e-session-workspace",
+        "kind": "receipt.limitation",
+        "clause": "API only, no page: the screens never send workspace_id; POST and GET sessions are the two routes `boundWorkspaceId` guards; six reads of what a session holds are walked, writes to it and the capsule import route are not; the analysis 404 copy for a real session is closed by reading the code, not by a receipt; a shared-workspace AI Native is a product question (DX-P30C-1), this proves today's refusal and no more; these lines are not in qe-j09 because that spec writes SQL"
+      },
+      {
+        "ref": "QE-T046-real-widths",
+        "kind": "receipt.limitation",
+        "clause": "setup through the API (draft, Check, registration, experiment, pins); 00 has no composer by design (Start a conversation opens 01); vertical position is reported, not asserted (the page scrolls vertically); Chromium only"
+      },
+      {
+        "ref": "QE-T046-real-widths",
+        "kind": "receipt.limitation",
+        "clause": "setup through the API (draft, Check, registration, experiment, pins); 00 has no composer by design (Start a conversation opens 01); vertical position is reported, not asserted (the page scrolls vertically); Chromium only"
+      },
+      {
+        "ref": "QE-T047-real-keyboard",
+        "kind": "receipt.limitation",
+        "clause": "no axe-core on the cell host: names, roles and focus from Playwright's accessibility tree, contrast from computed styles; reduced motion not checked; screen readers not driven; Chromium only; setup through the API as labelled"
+      },
+      {
+        "ref": "QE-T047-real-keyboard",
+        "kind": "receipt.limitation",
+        "clause": "no axe-core on the cell host: names, roles and focus from Playwright's accessibility tree, contrast from computed styles; reduced motion not checked; screen readers not driven; Chromium only; setup through the API as labelled"
+      },
+      {
+        "ref": "QE-W1-02-reject-undo",
+        "kind": "receipt.limitation",
+        "clause": "the proposal comes from the scripted test adapter (TEST_ADAPTER), selected by a directive the person types on 03 with the draft id (a 02 Send is an ANALYSIS task without draft.propose_change: defect reported by w1); the draft is pinned through a second session's Pick a source; the stale-base Apply refusal (CAS) stays unit-level (ai-native-s12-p3.db.spec.ts); no preview (R5: no bars), so the plot half of the proposal is not exercised"
+      },
+      {
+        "ref": "QE-W1-02-reject-undo",
+        "kind": "receipt.limitation",
+        "clause": "the proposal comes from the scripted test adapter (TEST_ADAPTER), selected by a directive the person types on 03 with the draft id (a 02 Send is an ANALYSIS task without draft.propose_change: defect reported by w1); the draft is pinned through a second session's Pick a source; the stale-base Apply refusal (CAS) stays unit-level (ai-native-s12-p3.db.spec.ts); no preview (R5: no bars), so the plot half of the proposal is not exercised"
+      },
+      {
+        "ref": "QE-W1-03-agent-reject-apply-check",
+        "kind": "receipt.limitation",
+        "clause": "agent events are the scripted test adapter's; the native gates and the research authority are real; the Check is the same authoring.validate the manual path uses (J03), so 'same workflow as manual' is shown by the endpoint and receipt shape, not by a side-by-side run"
+      },
+      {
+        "ref": "QE-W1-03-agent-reject-apply-check",
+        "kind": "receipt.limitation",
+        "clause": "agent events are the scripted test adapter's; the native gates and the research authority are real; the Check is the same authoring.validate the manual path uses (J03), so 'same workflow as manual' is shown by the endpoint and receipt shape, not by a side-by-side run"
+      },
+      {
+        "ref": "QE-W1-03-duplicate-bytes",
+        "kind": "receipt.limitation",
+        "clause": "on the 45b95065 images this records defect w1-D2 (FAIL receipt); the fix is in the w1 sandbox only (RefineCandidate.tsx, refineCandidate.test.tsx) and needs a rebuilt cell"
+      },
+      {
+        "ref": "QE-W1-03-duplicate-bytes",
+        "kind": "receipt.limitation",
+        "clause": "on the 45b95065 images this records defect w1-D2 (FAIL receipt); the fix is in the w1 sandbox only (RefineCandidate.tsx, refineCandidate.test.tsx) and needs a rebuilt cell"
+      },
+      {
+        "ref": "QE-W1-03-fail-reload-semver",
+        "kind": "receipt.limitation",
+        "clause": "EXPIRED was not reached (the upstream gate TTL is longer than the pass; EXPIRED after reload stays unit-level: refineCandidate.test.tsx:459, ai-native-authoring.spec.ts:618); the stale TTL refusal of QE-T023 is likewise not driven; the duplicate-bytes half is test QE-W1-03-duplicate-bytes"
+      },
+      {
+        "ref": "QE-W1-03-fail-reload-semver",
+        "kind": "receipt.limitation",
+        "clause": "EXPIRED was not reached (the upstream gate TTL is longer than the pass; EXPIRED after reload stays unit-level: refineCandidate.test.tsx:459, ai-native-authoring.spec.ts:618); the stale TTL refusal of QE-T023 is likewise not driven; the duplicate-bytes half is test QE-W1-03-duplicate-bytes"
+      },
+      {
+        "ref": "QE-W1-03-inputs-register-review",
+        "kind": "receipt.limitation",
+        "clause": "with no bars on the cell (R5) no preview ran, so no user_selected or agent suggested pin exists: the user / agent slots are proven only in their absent form; 'missing pins never sent empty' (QE-T019) is not exercised here (a plan or preview would send them); QF-03-04 exact bytes are shown as revision + digest prefix with the full digest in the title"
+      },
+      {
+        "ref": "QE-W1-03-inputs-register-review",
+        "kind": "receipt.limitation",
+        "clause": "with no bars on the cell (R5) no preview ran, so no user_selected or agent suggested pin exists: the user / agent slots are proven only in their absent form; 'missing pins never sent empty' (QE-T019) is not exercised here (a plan or preview would send them); QF-03-04 exact bytes are shown as revision + digest prefix with the full digest in the title"
+      },
+      {
+        "ref": "QE-W1-cold-import",
+        "kind": "receipt.limitation",
+        "clause": "the signed-out check shows the cold entry and Import controls are absent without a Portal session, and the parse refusal without a session is an API negative from the signed-out browser context, not a screen step; the outsider/non-member refusal of the cold entry stays unit-level (ai-native-s11-b1.spec.ts:526). No model turn is involved (provider_mode is the cell's TEST_ADAPTER label). The source was pasted; the file upload path was not driven."
+      },
+      {
+        "ref": "QE-W1-cold-import",
+        "kind": "receipt.limitation",
+        "clause": "the signed-out check shows the cold entry and Import controls are absent without a Portal session, and the parse refusal without a session is an API negative from the signed-out browser context, not a screen step; the outsider/non-member refusal of the cold entry stays unit-level (ai-native-s11-b1.spec.ts:526). No model turn is involved (provider_mode is the cell's TEST_ADAPTER label). The source was pasted; the file upload path was not driven."
+      },
+      {
+        "ref": "QE-W2-csrf-scope",
+        "kind": "receipt.limitation",
+        "clause": "the admin's session and draft are made through the API as setup; the foreign Origin goes through the browser context's request API (a page cannot set Origin)"
+      },
+      {
+        "ref": "QE-W2-csrf-scope",
+        "kind": "receipt.limitation",
+        "clause": "the admin's session and draft are made through the API as setup; the foreign Origin goes through the browser context's request API (a page cannot set Origin)"
+      },
+      {
+        "ref": "QE-W2-revoke-artifacts",
+        "kind": "receipt.limitation",
+        "clause": "the revoke is SQL on the cell's disposable DB (no member-removal route), on cell-revoked only; the reads after it are sent through the browser context's request API; SSE / late reply / next message after a revoke are QE-J09"
+      },
+      {
+        "ref": "QE-W2-revoke-artifacts",
+        "kind": "receipt.limitation",
+        "clause": "the revoke is SQL on the cell's disposable DB (no member-removal route), on cell-revoked only; the reads after it are sent through the browser context's request API; SSE / late reply / next message after a revoke are QE-J09"
+      },
+      {
+        "ref": "QE-W2A-retention",
+        "kind": "receipt.limitation",
+        "clause": "waits out the cell's own preflight TTL (about 10 min); the lookup itself has no browser route, so its answer is shown through the producer's replay / refusal and the canonical rows"
+      },
+      {
+        "ref": "QE-W2A-retention",
+        "kind": "receipt.limitation",
+        "clause": "waits out the cell's own preflight TTL (about 10 min); the lookup itself has no browser route, so its answer is shown through the producer's replay / refusal and the canonical rows"
+      },
+      {
+        "ref": "QE-W2A-same-key",
+        "kind": "receipt.limitation",
+        "clause": "API lane (the same call New Run and an AI Native dispatch make); the built-in Delta run is cancelled after the check"
+      },
+      {
+        "ref": "QE-W2A-same-key",
+        "kind": "receipt.limitation",
+        "clause": "API lane (the same call New Run and an AI Native dispatch make); the built-in Delta run is cancelled after the check"
+      },
+      {
+        "ref": "QE-W3A-chart-brush",
+        "kind": "receipt.limitation",
+        "clause": "the turn the Send starts is not read here (TEST_ADAPTER); the pin before it is the row's outcome"
+      },
+      {
+        "ref": "QE-W3A-chart-brush",
+        "kind": "receipt.limitation",
+        "clause": "the turn the Send starts is not read here (TEST_ADAPTER); the pin before it is the row's outcome"
+      },
+      {
+        "ref": "QE-W3A-chart-legend",
+        "kind": "receipt.limitation",
+        "clause": "04 draws market candles only (no preview layer), so remove from chart is asserted absent there; hide / show / remove of preview layers is the same handler on 02 / 03 / 06 (unit lane)"
+      },
+      {
+        "ref": "QE-W3A-chart-legend",
+        "kind": "receipt.limitation",
+        "clause": "04 draws market candles only (no preview layer), so remove from chart is asserted absent there; hide / show / remove of preview layers is the same handler on 02 / 03 / 06 (unit lane)"
+      },
+      {
+        "ref": "QE-W3B-egress-consent",
+        "kind": "receipt.limitation",
+        "clause": "the consentable class is set by the test adapter's TEST_ADAPTER-only egress policy hook of this flag slot; a native provider's classes are Bobby's (A3 §14.1)"
+      },
+      {
+        "ref": "QE-W3B-egress-consent",
+        "kind": "receipt.limitation",
+        "clause": "the consentable class is set by the test adapter's TEST_ADAPTER-only egress policy hook of this flag slot; a native provider's classes are Bobby's (A3 §14.1)"
+      },
+      {
+        "ref": "QE-W3B-provider-select",
+        "kind": "receipt.limitation",
+        "clause": "both admitted profiles are the scripted adapter (flag slot); a native profile is Bobby's (A3 §14.1); nothing about model quality is claimed"
+      },
+      {
+        "ref": "QE-W3B-provider-select",
+        "kind": "receipt.limitation",
+        "clause": "both admitted profiles are the scripted adapter (flag slot); a native profile is Bobby's (A3 §14.1); nothing about model quality is claimed"
+      },
+      {
+        "ref": "QE-W3C-counterexamples-03",
+        "kind": "receipt.limitation",
+        "clause": "setup through the API: the episode scan the row negates; the DATASET context is resolved by the person on 02"
+      },
+      {
+        "ref": "QE-W3C-counterexamples-03",
+        "kind": "receipt.limitation",
+        "clause": "setup through the API: the episode scan the row negates; the DATASET context is resolved by the person on 02"
+      },
+      {
+        "ref": "QE-W3C-parity-03",
+        "kind": "receipt.limitation",
+        "clause": "a comment-only head is the case parity must pass; a head that changes the target notional (DIFFERS with a first difference) is unit only (refine.test parityModel)"
+      },
+      {
+        "ref": "QE-W3C-parity-03",
+        "kind": "receipt.limitation",
+        "clause": "a comment-only head is the case parity must pass; a head that changes the target notional (DIFFERS with a first difference) is unit only (refine.test parityModel)"
+      },
+      {
+        "ref": "QE-W3C-preview-02",
+        "kind": "receipt.limitation",
+        "clause": "the range ref is the UI_SELECTION `range:` form (the binding names the snapshot; no bar index is stored in the ref); RUNNING_LAST_GOOD is recorded when the poll sees it, a fast worker may finish first"
+      },
+      {
+        "ref": "QE-W3C-preview-02",
+        "kind": "receipt.limitation",
+        "clause": "the range ref is the UI_SELECTION `range:` form (the binding names the snapshot; no bar index is stored in the ref); RUNNING_LAST_GOOD is recorded when the poll sees it, a fast worker may finish first"
+      },
+      {
+        "ref": "QE-W4-loop-map-counts",
+        "kind": "receipt.limitation",
+        "clause": "the waiting card comes from the scripted TEST_ADAPTER question scenario; jobs / approvals / failed / expired move only with analyses, plans and runs, which this pass does not make: those cells are compared with the server as they stand, not driven; Discuss a run (ACL) is QE-J08"
+      },
+      {
+        "ref": "QE-W4-loop-map-counts",
+        "kind": "receipt.limitation",
+        "clause": "the waiting card comes from the scripted TEST_ADAPTER question scenario; jobs / approvals / failed / expired move only with analyses, plans and runs, which this pass does not make: those cells are compared with the server as they stand, not driven; Discuss a run (ACL) is QE-J08"
+      },
+      {
+        "ref": "QE-W4-question-cancel-refused",
+        "kind": "receipt.limitation",
+        "clause": "expiry is off on this cell (AI_NATIVE_INTERACTION_TTL_MS unset, cards never expire; changing it is an owner flag): the expired half of QE-T054 stays on the unit tests (ai-native-s12-p2a-controls.spec.ts:340/:383); the late reply after a revoke is QE-J09; the late reply here is sent through the API from the signed-in browser context because the screen rightly offers no control for it"
+      },
+      {
+        "ref": "QE-W4-question-cancel-refused",
+        "kind": "receipt.limitation",
+        "clause": "expiry is off on this cell (AI_NATIVE_INTERACTION_TTL_MS unset, cards never expire; changing it is an owner flag): the expired half of QE-T054 stays on the unit tests (ai-native-s12-p2a-controls.spec.ts:340/:383); the late reply after a revoke is QE-J09; the late reply here is sent through the API from the signed-in browser context because the screen rightly offers no control for it"
+      },
+      {
+        "ref": "QE-W4-source-switch-mid-stream",
+        "kind": "receipt.limitation",
+        "clause": "the switch is the 02 source picker (a DRAFT pin; 01 / 04 / 05 have no Switch, QF-SH-24 fe_locator); the streaming reply is the scripted long_stream, which emits nothing after its first chunk, so 'late' content is the absence of any event naming the new source; a user switch mid-stream (membership revoke) is QE-J09"
+      },
+      {
+        "ref": "QE-W4-source-switch-mid-stream",
+        "kind": "receipt.limitation",
+        "clause": "the switch is the 02 source picker (a DRAFT pin; 01 / 04 / 05 have no Switch, QF-SH-24 fe_locator); the streaming reply is the scripted long_stream, which emits nothing after its first chunk, so 'late' content is the absence of any event naming the new source; a user switch mid-stream (membership revoke) is QE-J09"
+      },
+      {
+        "ref": "QE-W4-start-brief-composer",
+        "kind": "receipt.limitation",
+        "clause": "the composer draft is tab-local view state by design (QF-SH-19, sessionStorage): its persistence is the tab's, not the server's; pinning on 01 is QE-J05 / QE-J08; the free-chat reply is the scripted TEST_ADAPTER"
+      },
+      {
+        "ref": "QE-W4-start-brief-composer",
+        "kind": "receipt.limitation",
+        "clause": "the composer draft is tab-local view state by design (QF-SH-19, sessionStorage): its persistence is the tab's, not the server's; pinning on 01 is QE-J05 / QE-J08; the free-chat reply is the scripted TEST_ADAPTER"
+      },
+      {
+        "ref": "QE-W4-stream-persistence",
+        "kind": "receipt.limitation",
+        "clause": "replies come from the scripted TEST_ADAPTER scenarios general / err_quota / long_stream; a real model's chunking is not exercised"
+      },
+      {
+        "ref": "QE-W4-stream-persistence",
+        "kind": "receipt.limitation",
+        "clause": "replies come from the scripted TEST_ADAPTER scenarios general / err_quota / long_stream; a real model's chunking is not exercised"
+      },
+      {
+        "ref": "QE-W4-suggestion-no-dispatch",
+        "kind": "receipt.limitation",
+        "clause": "the suggestion card is the scripted TEST_ADAPTER suggestion scenario; the question half of QE-T028 is QE-J05"
+      },
+      {
+        "ref": "QE-W4-suggestion-no-dispatch",
+        "kind": "receipt.limitation",
+        "clause": "the suggestion card is the scripted TEST_ADAPTER suggestion scenario; the question half of QE-T028 is QE-J05"
+      },
+      {
+        "ref": "QF-01-15",
+        "kind": "matrix.missing_clause",
+        "clause": "chart-only focus mode: not built on any screen; removed on 01 by decision (DX-P4A-12), 01 draws no chart; Expand conversation (QF-SH-18) focuses the chat, not the chart"
+      },
+      {
+        "ref": "QF-03-16",
+        "kind": "matrix.missing_clause",
+        "clause": "A4 (QA-05, DX-485): the sizing read-back from the run's OOS observations is BLOCKED (QE-A4C-sizing-consistency: HISTORICAL_WINDOW_EXECUTION_CUSTODY_NOT_RECORDED); the chain template → pack → plan → run is proven by the requested-spec digest, the Hub refusals row and the known-input probe; owner of the custody record: Research (Bobby / codex)"
+      },
+      {
+        "ref": "QF-03-20",
+        "kind": "matrix.missing_clause",
+        "clause": "indicators toolbar on 03: removed by decision (DX-P4A-13); 03 has no Library entry; the Library opens from 01, 05 and 06 (QF-SH-36) and helper plots are bound on 02 (QF-02-25)"
+      },
+      {
+        "ref": "QF-04-15-run-cancel",
+        "kind": "receipt.limitation",
+        "clause": "FEATURE_AI_NATIVE_RUN_CANCEL is on in this dev cell only (cell.sh flag); a deployment's flag stays an owner decision"
+      },
+      {
+        "ref": "QF-04-15-run-cancel",
+        "kind": "receipt.limitation",
+        "clause": "FEATURE_AI_NATIVE_RUN_CANCEL is on in this dev cell only (cell.sh flag); a deployment's flag stays an owner decision"
+      },
+      {
+        "ref": "QF-06-10",
+        "kind": "matrix.missing_clause",
+        "clause": "export of a provider capsule to a native provider target (the provider is not connected; A3 §14, §16.6)"
+      },
+      {
+        "ref": "QF-SH-28",
+        "kind": "matrix.missing_clause",
+        "clause": "drawing rail (rectangle / trend / fib sketches): removed by decision (DX-P4A-07); a range is selected with the chart brush (QF-SH-26) or 02's Rectangle (QF-02-08), and no sketch is stored"
+      },
+      {
+        "ref": "QF-W4-unknown-session-neutral",
+        "kind": "receipt.limitation",
+        "clause": "the flag-off half of QF-SH-31 (404 AI_NATIVE_NOT_ENABLED on every route) is QE-J12; the researcher's session id is read through the researcher's own list (setup)"
+      },
+      {
+        "ref": "QF-W4-unknown-session-neutral",
+        "kind": "receipt.limitation",
+        "clause": "the flag-off half of QF-SH-31 (404 AI_NATIVE_NOT_ENABLED on every route) is QE-J12; the researcher's session id is read through the researcher's own list (setup)"
+      }
+    ],
+    "failed_attempt_refs": [
+      {
+        "test_id": "QE-P19A-assessment",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095214634Z (failed: Error: expect(received).toBeGreaterThanOrEqual(expected))"
+      },
+      {
+        "test_id": "QE-P19A-assessment",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095214634Z (failed: Error: expect(received).toBeGreaterThanOrEqual(expected))"
+      },
+      {
+        "test_id": "QE-P19A-assessment",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095730494Z (failed: Error: expect(received).toBeGreaterThan(expected))"
+      },
+      {
+        "test_id": "QE-P19A-assessment",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095730494Z (failed: Error: expect(received).toBeGreaterThan(expected))"
+      },
+      {
+        "test_id": "QE-P19A-choose-data",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095214634Z (failed: Error: expect(received).toBeGreaterThanOrEqual(expected))"
+      },
+      {
+        "test_id": "QE-P19A-choose-data",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095214634Z (failed: Error: expect(received).toBeGreaterThanOrEqual(expected))"
+      },
+      {
+        "test_id": "QE-P19A-clock-clear",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095214634Z (failed: Error: expect(received).toBeGreaterThanOrEqual(expected))"
+      },
+      {
+        "test_id": "QE-P19A-clock-clear",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095214634Z (failed: Error: expect(received).toBeGreaterThanOrEqual(expected))"
+      },
+      {
+        "test_id": "QE-P19A-conflict",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095214634Z (failed: Error: expect(received).toBeGreaterThanOrEqual(expected))"
+      },
+      {
+        "test_id": "QE-P19A-conflict",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095214634Z (failed: Error: expect(received).toBeGreaterThanOrEqual(expected))"
+      },
+      {
+        "test_id": "QE-P19A-counterexamples",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095214634Z (failed: Error: expect(received).toBeGreaterThanOrEqual(expected))"
+      },
+      {
+        "test_id": "QE-P19A-counterexamples",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095214634Z (failed: Error: expect(received).toBeGreaterThanOrEqual(expected))"
+      },
+      {
+        "test_id": "QE-P19A-counterexamples",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095730494Z (failed: Error: expect(received).toBeGreaterThan(expected))"
+      },
+      {
+        "test_id": "QE-P19A-counterexamples",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095730494Z (failed: Error: expect(received).toBeGreaterThan(expected))"
+      },
+      {
+        "test_id": "QE-P19A-evidence-link",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095214634Z (failed: Error: expect(received).toBeGreaterThanOrEqual(expected))"
+      },
+      {
+        "test_id": "QE-P19A-evidence-link",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095214634Z (failed: Error: expect(received).toBeGreaterThanOrEqual(expected))"
+      },
+      {
+        "test_id": "QE-P19A-evidence-link",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095730494Z (failed: Error: expect(received).toBeGreaterThan(expected))"
+      },
+      {
+        "test_id": "QE-P19A-evidence-link",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095730494Z (failed: Error: expect(received).toBeGreaterThan(expected))"
+      },
+      {
+        "test_id": "QE-P19A-expand",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095214634Z (failed: Error: expect(received).toBeGreaterThanOrEqual(expected))"
+      },
+      {
+        "test_id": "QE-P19A-expand",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095214634Z (failed: Error: expect(received).toBeGreaterThanOrEqual(expected))"
+      },
+      {
+        "test_id": "QE-P19A-gap",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095214634Z (failed: Error: expect(received).toBeGreaterThanOrEqual(expected))"
+      },
+      {
+        "test_id": "QE-P19A-gap",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095214634Z (failed: Error: expect(received).toBeGreaterThanOrEqual(expected))"
+      },
+      {
+        "test_id": "QE-P19A-identity",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095214634Z (failed: Error: expect(received).toBeGreaterThanOrEqual(expected))"
+      },
+      {
+        "test_id": "QE-P19A-identity",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095214634Z (failed: Error: expect(received).toBeGreaterThanOrEqual(expected))"
+      },
+      {
+        "test_id": "QE-P19A-import",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095214634Z (failed: Error: expect(received).toBeGreaterThanOrEqual(expected))"
+      },
+      {
+        "test_id": "QE-P19A-import",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095214634Z (failed: Error: expect(received).toBeGreaterThanOrEqual(expected))"
+      },
+      {
+        "test_id": "QE-P19A-import",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095730494Z (failed: Error: expect(received).toBeGreaterThan(expected))"
+      },
+      {
+        "test_id": "QE-P19A-import",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095730494Z (failed: Error: expect(received).toBeGreaterThan(expected))"
+      },
+      {
+        "test_id": "QE-P19A-provider",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095214634Z (failed: Error: expect(received).toBeGreaterThanOrEqual(expected))"
+      },
+      {
+        "test_id": "QE-P19A-provider",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095214634Z (failed: Error: expect(received).toBeGreaterThanOrEqual(expected))"
+      },
+      {
+        "test_id": "QE-P19A-provider",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095730494Z (failed: Error: expect(received).toBeGreaterThan(expected))"
+      },
+      {
+        "test_id": "QE-P19A-provider",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095730494Z (failed: Error: expect(received).toBeGreaterThan(expected))"
+      },
+      {
+        "test_id": "QE-P19A-quick-probe",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095214634Z (failed: Error: expect(received).toBeGreaterThanOrEqual(expected))"
+      },
+      {
+        "test_id": "QE-P19A-quick-probe",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095214634Z (failed: Error: expect(received).toBeGreaterThanOrEqual(expected))"
+      },
+      {
+        "test_id": "QE-P19A-quick-probe",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095730494Z (failed: Error: expect(received).toBeGreaterThan(expected))"
+      },
+      {
+        "test_id": "QE-P19A-quick-probe",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095730494Z (failed: Error: expect(received).toBeGreaterThan(expected))"
+      },
+      {
+        "test_id": "QE-P19A-reconnect",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095214634Z (failed: Error: expect(received).toBeGreaterThanOrEqual(expected))"
+      },
+      {
+        "test_id": "QE-P19A-reconnect",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095214634Z (failed: Error: expect(received).toBeGreaterThanOrEqual(expected))"
+      },
+      {
+        "test_id": "QE-P19A-reply",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095214634Z (failed: Error: expect(received).toBeGreaterThanOrEqual(expected))"
+      },
+      {
+        "test_id": "QE-P19A-reply",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095214634Z (failed: Error: expect(received).toBeGreaterThanOrEqual(expected))"
+      },
+      {
+        "test_id": "QE-P19A-skip",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095214634Z (failed: Error: expect(received).toBeGreaterThanOrEqual(expected))"
+      },
+      {
+        "test_id": "QE-P19A-skip",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095214634Z (failed: Error: expect(received).toBeGreaterThanOrEqual(expected))"
+      },
+      {
+        "test_id": "QE-P19A-steps",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095214634Z (failed: Error: expect(received).toBeGreaterThanOrEqual(expected))"
+      },
+      {
+        "test_id": "QE-P19A-steps",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095214634Z (failed: Error: expect(received).toBeGreaterThanOrEqual(expected))"
+      },
+      {
+        "test_id": "QE-P19A-tabs",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095214634Z (failed: Error: expect(received).toBeGreaterThanOrEqual(expected))"
+      },
+      {
+        "test_id": "QE-P19A-tabs",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095214634Z (failed: Error: expect(received).toBeGreaterThanOrEqual(expected))"
+      },
+      {
+        "test_id": "QE-P19A-test-claim",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095214634Z (failed: Error: expect(received).toBeGreaterThanOrEqual(expected))"
+      },
+      {
+        "test_id": "QE-P19A-test-claim",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095214634Z (failed: Error: expect(received).toBeGreaterThanOrEqual(expected))"
+      },
+      {
+        "test_id": "QE-P19A-test-claim",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095730494Z (failed: Error: expect(received).toBeGreaterThan(expected))"
+      },
+      {
+        "test_id": "QE-P19A-test-claim",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095730494Z (failed: Error: expect(received).toBeGreaterThan(expected))"
+      },
+      {
+        "test_id": "QE-P19A-unpin",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095214634Z (failed: Error: expect(received).toBeGreaterThanOrEqual(expected))"
+      },
+      {
+        "test_id": "QE-P19A-unpin",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095214634Z (failed: Error: expect(received).toBeGreaterThanOrEqual(expected))"
+      },
+      {
+        "test_id": "QE-P19A-unpin",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095730494Z (failed: Error: expect(received).toBeGreaterThan(expected))"
+      },
+      {
+        "test_id": "QE-P19A-unpin",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095730494Z (failed: Error: expect(received).toBeGreaterThan(expected))"
+      },
+      {
+        "test_id": "QE-P19A-usage",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095214634Z (failed: Error: expect(received).toBeGreaterThanOrEqual(expected))"
+      },
+      {
+        "test_id": "QE-P19A-usage",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095214634Z (failed: Error: expect(received).toBeGreaterThanOrEqual(expected))"
+      },
+      {
+        "test_id": "QE-P19A-usage",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095730494Z (failed: Error: expect(received).toBeGreaterThan(expected))"
+      },
+      {
+        "test_id": "QE-P19A-usage",
+        "ref": "attempts/QE-P19A-attempt-2026-11-09T095730494Z (failed: Error: expect(received).toBeGreaterThan(expected))"
+      },
+      {
+        "test_id": "QE-P19D-chart-absence",
+        "ref": "attempts/QE-P19D-attempt-2026-11-09T101453043Z (failed: Error: an alpha with no decision among 0)"
+      },
+      {
+        "test_id": "QE-P19D-chart-absence",
+        "ref": "attempts/QE-P19D-attempt-2026-11-09T101453043Z (failed: Error: an alpha with no decision among 0)"
+      },
+      {
+        "test_id": "QE-P19D-chart-absence",
+        "ref": "attempts/QE-P19D-attempt-2026-11-09T101525850Z (failed: Error: expect(received).toBeTruthy())"
+      },
+      {
+        "test_id": "QE-P19D-chart-absence",
+        "ref": "attempts/QE-P19D-attempt-2026-11-09T101525850Z (failed: Error: expect(received).toBeTruthy())"
+      },
+      {
+        "test_id": "QE-P19D-dataset-chart-state",
+        "ref": "attempts/QE-P19D-attempt-2026-11-09T101453043Z (failed: Error: an alpha with no decision among 0)"
+      },
+      {
+        "test_id": "QE-P19D-dataset-chart-state",
+        "ref": "attempts/QE-P19D-attempt-2026-11-09T101453043Z (failed: Error: an alpha with no decision among 0)"
+      },
+      {
+        "test_id": "QE-P19D-dataset-chart-state",
+        "ref": "attempts/QE-P19D-attempt-2026-11-09T101525850Z (failed: Error: expect(received).toBeTruthy())"
+      },
+      {
+        "test_id": "QE-P19D-dataset-chart-state",
+        "ref": "attempts/QE-P19D-attempt-2026-11-09T101525850Z (failed: Error: expect(received).toBeTruthy())"
+      },
+      {
+        "test_id": "QE-P19D-next-source",
+        "ref": "attempts/QE-P19D-attempt-2026-11-09T101453043Z (failed: Error: an alpha with no decision among 0)"
+      },
+      {
+        "test_id": "QE-P19D-next-source",
+        "ref": "attempts/QE-P19D-attempt-2026-11-09T101453043Z (failed: Error: an alpha with no decision among 0)"
+      },
+      {
+        "test_id": "QE-P19D-provider-consent",
+        "ref": "attempts/QE-P19D-attempt-2026-11-09T101453043Z (failed: Error: an alpha with no decision among 0)"
+      },
+      {
+        "test_id": "QE-P19D-provider-consent",
+        "ref": "attempts/QE-P19D-attempt-2026-11-09T101453043Z (failed: Error: an alpha with no decision among 0)"
+      },
+      {
+        "test_id": "QE-P19D-provider-consent",
+        "ref": "attempts/QE-P19D-attempt-2026-11-09T101525850Z (failed: Error: expect(received).toBeTruthy())"
+      },
+      {
+        "test_id": "QE-P19D-provider-consent",
+        "ref": "attempts/QE-P19D-attempt-2026-11-09T101525850Z (failed: Error: expect(received).toBeTruthy())"
+      },
+      {
+        "test_id": "QE-P20B-digest-fault",
+        "ref": "attempts/QE-P20B-attempt-2026-11-09T102744790Z (failed: Error: expect(received).toHaveLength(expected))"
+      },
+      {
+        "test_id": "QE-P20B-digest-fault",
+        "ref": "attempts/QE-P20B-attempt-2026-11-09T102744790Z (failed: Error: expect(received).toHaveLength(expected))"
+      },
+      {
+        "test_id": "QE-P20B-kit-map",
+        "ref": "attempts/QE-P20B-attempt-2026-11-09T102744790Z (failed: Error: expect(received).toHaveLength(expected))"
+      },
+      {
+        "test_id": "QE-P20B-kit-map",
+        "ref": "attempts/QE-P20B-attempt-2026-11-09T102744790Z (failed: Error: expect(received).toHaveLength(expected))"
+      },
+      {
+        "test_id": "QE-P20B-kit-map",
+        "ref": "attempts/QE-P20B-attempt-2026-11-09T102759463Z (failed: Error: expect(received).toBe(expected) // Object.is equality)"
+      },
+      {
+        "test_id": "QE-P20B-kit-map",
+        "ref": "attempts/QE-P20B-attempt-2026-11-09T102759463Z (failed: Error: expect(received).toBe(expected) // Object.is equality)"
+      },
+      {
+        "test_id": "QE-P20B-nav-entries",
+        "ref": "attempts/QE-P20B-attempt-2026-11-09T102744790Z (failed: Error: expect(received).toHaveLength(expected))"
+      },
+      {
+        "test_id": "QE-P20B-nav-entries",
+        "ref": "attempts/QE-P20B-attempt-2026-11-09T102744790Z (failed: Error: expect(received).toHaveLength(expected))"
+      },
+      {
+        "test_id": "QE-P20B-nav-entries",
+        "ref": "attempts/QE-P20B-attempt-2026-11-09T102759463Z (failed: Error: expect(received).toBe(expected) // Object.is equality)"
+      },
+      {
+        "test_id": "QE-P20B-nav-entries",
+        "ref": "attempts/QE-P20B-attempt-2026-11-09T102759463Z (failed: Error: expect(received).toBe(expected) // Object.is equality)"
+      },
+      {
+        "test_id": "QE-P20B-nav-lane",
+        "ref": "attempts/QE-P20B-attempt-2026-11-09T102744790Z (failed: Error: expect(received).toHaveLength(expected))"
+      },
+      {
+        "test_id": "QE-P20B-nav-lane",
+        "ref": "attempts/QE-P20B-attempt-2026-11-09T102744790Z (failed: Error: expect(received).toHaveLength(expected))"
+      },
+      {
+        "test_id": "QE-P20B-nav-lane",
+        "ref": "attempts/QE-P20B-attempt-2026-11-09T102759463Z (failed: Error: expect(received).toBe(expected) // Object.is equality)"
+      },
+      {
+        "test_id": "QE-P20B-nav-lane",
+        "ref": "attempts/QE-P20B-attempt-2026-11-09T102759463Z (failed: Error: expect(received).toBe(expected) // Object.is equality)"
+      },
+      {
+        "test_id": "QE-P20B-pin-next-turn",
+        "ref": "attempts/QE-P20B-attempt-2026-11-09T102744790Z (failed: Error: expect(received).toHaveLength(expected))"
+      },
+      {
+        "test_id": "QE-P20B-pin-next-turn",
+        "ref": "attempts/QE-P20B-attempt-2026-11-09T102744790Z (failed: Error: expect(received).toHaveLength(expected))"
+      },
+      {
+        "test_id": "QE-P20B-pin-next-turn",
+        "ref": "attempts/QE-P20B-attempt-2026-11-09T102759463Z (failed: Error: expect(received).toBe(expected) // Object.is equality)"
+      },
+      {
+        "test_id": "QE-P20B-pin-next-turn",
+        "ref": "attempts/QE-P20B-attempt-2026-11-09T102759463Z (failed: Error: expect(received).toBe(expected) // Object.is equality)"
+      },
+      {
+        "test_id": "QE-P20B-regenerate-head",
+        "ref": "attempts/QE-P20B-attempt-2026-11-09T102744790Z (failed: Error: expect(received).toHaveLength(expected))"
+      },
+      {
+        "test_id": "QE-P20B-regenerate-head",
+        "ref": "attempts/QE-P20B-attempt-2026-11-09T102744790Z (failed: Error: expect(received).toHaveLength(expected))"
+      },
+      {
+        "test_id": "QE-P20B-regenerate-head",
+        "ref": "attempts/QE-P20B-attempt-2026-11-09T102759463Z (failed: Error: expect(received).toBe(expected) // Object.is equality)"
+      },
+      {
+        "test_id": "QE-P20B-regenerate-head",
+        "ref": "attempts/QE-P20B-attempt-2026-11-09T102759463Z (failed: Error: expect(received).toBe(expected) // Object.is equality)"
+      }
+    ],
+    "case_rule": "tools/closing_manifest.py REFUSAL / POSITIVE / SETUP: refusal = every non-setup assertion refusal-shaped and none positive-shaped; ambiguous = counted in neither list"
+  },
+  "handoff": {
+    "provider_kit_ref": "PROVIDER_INTEGRATION_KIT.md §7; AGENT_ACTION_QUALIFICATION.md §2",
+    "reproduction_entry_point": "cell/README.md \"Closing from a clean checkout\" (cell/bootstrap_clean_checkout.sh → cell/closing_run.sh)",
+    "ci_reuse_entry_point": "cell/lanes.sh, cell/closing_run.sh, cell/export_review_pack.sh; ci_ai_native_real.proposed.yml (proposal, .github is Bobby's)",
+    "explicit_bobby_transfers": [
+      {
+        "id": "QE-T101",
+        "to": "Bobby",
+        "what": "DX-298: the 14 guard FAIL rows + migration 198, one-time decision",
+        "where": "SCOPE_RESOLUTION_A4.md §1–§3"
+      },
+      {
+        "id": "QE-T105",
+        "to": "Vuong (open), Bobby (review, never merge by this hand-off)",
+        "what": "the Draft PR to docs/research-loop-plan from the compare page (no gh on the hosts)",
+        "where": "tmp/ai-native-impl/a4/PR_BODY_A4.md"
+      }
+    ],
+    "live_provider_status": "NOT_RUN",
+    "remaining_non_provider_debt": [
+      {
+        "id": "QE-T101",
+        "source": "QE_T_REGISTER.md",
+        "status": "BLOCKED",
+        "detail": "Scope guard with policy; DX-298 and each expected FAIL reviewed",
+        "transferred_to": "Bobby",
+        "transfer_ref": null
+      },
+      {
+        "id": "QE-T105",
+        "source": "QE_T_REGISTER.md",
+        "status": "NOT_RUN",
+        "detail": "Actual Draft PR number/URL, base/head, no merge",
+        "transferred_to": "Vuong (open), Bobby (review, never merge by this hand-off)",
+        "transfer_ref": null
+      },
+      {
+        "id": "F12",
+        "source": "REAL_BROWSER_E2E_REPORT.md#findings",
+        "status": "OPEN",
+        "detail": "research request filed (S12_P7_P8.md §6); thanhvuong mitigation done: the runtime off switch needs no restart (DX-344, J12 MET); the env flag keeps the runbook rule: drain in-flight runs before a toggle"
+      },
+      {
+        "id": "F20",
+        "source": "REAL_BROWSER_E2E_REPORT.md#findings",
+        "status": "OPEN",
+        "detail": "alpha half fixed, DX-431: `QE-P30e-alpha-source-member` (PASS), a USER's own alpha with no run reads through the gateway; the Run Library half is a Research read model and stays open"
+      },
+      {
+        "id": "F25",
+        "source": "REAL_BROWSER_E2E_REPORT.md#findings",
+        "status": "OPEN",
+        "detail": "request C3 with the hunk (DX-374); the closing run uses fresh cell volumes"
+      },
+      {
+        "id": "F30",
+        "source": "REAL_BROWSER_E2E_REPORT.md#findings",
+        "status": "OPEN",
+        "detail": "open: request C5 for the shell owner; a boundary inside `features/ai-native` would catch neither case"
+      },
+      {
+        "id": "F35",
+        "source": "REAL_BROWSER_E2E_REPORT.md#findings",
+        "status": "OPEN",
+        "detail": "partial, DX-422: the 06 PASS wording is real (`QE-P19C-branch-check`); Back from the Hub keeps its hash (D5, protected `evidenceCursor.ts`, no fix); the loading half is unit only"
+      },
+      {
+        "id": "F41",
+        "source": "REAL_BROWSER_E2E_REPORT.md#findings",
+        "status": "OPEN",
+        "detail": "narrowed: the cell is dropped on 04; Backend request for the preflight's native facts on the command read"
+      },
+      {
+        "id": "F48",
+        "source": "REAL_BROWSER_E2E_REPORT.md#findings",
+        "status": "OPEN",
+        "detail": "request: a Hub route query taking the evidence ref"
+      },
+      {
+        "id": "F56",
+        "source": "REAL_BROWSER_E2E_REPORT.md#findings",
+        "status": "OPEN",
+        "detail": "open, DX-417; backend and Execution owners"
+      },
+      {
+        "id": "F57",
+        "source": "REAL_BROWSER_E2E_REPORT.md#findings",
+        "status": "OPEN",
+        "detail": "partial, DX-422: the refusal states the cause (`QE-J01-manual-delta-ai-native-OFF`); the sidebar half stays open, B4"
+      },
+      {
+        "id": "F58",
+        "source": "REAL_BROWSER_E2E_REPORT.md#findings",
+        "status": "OPEN",
+        "detail": "fixed for a run and an alpha, DX-419; Run Library stays open (B1), the journey cards R6, B2, and the legacy tab is BLOCKED on cell data"
+      },
+      {
+        "id": "F69",
+        "source": "REAL_BROWSER_E2E_REPORT.md#findings",
+        "status": "OPEN",
+        "detail": "open, watched: `workspaceRoutes.test.tsx` failed 2 of 4 full lanes, alone 3 of 3; no recurrence in the A3 full FE lanes (which proves nothing about the flake); backlog in HANDOFF §0.3"
+      },
+      {
+        "id": "F70",
+        "source": "REAL_BROWSER_E2E_REPORT.md#findings",
+        "status": "OPEN",
+        "detail": "open, watched: closing 4 lost 3 first attempts to ERR_NETWORK_CHANGED, closing 5 (383d1e22) 6 (`qe-w3-verify-controls`, `qe-p19b-adapter-boundary`, `qe-p19d-read-nav`, `qe-p15-report-readonly`, `qe-p30e-walkthrough`, `qe-a4b-dock-01-05`), closing 6 (ba2ec362) 2 (`qe-p19d-branch-scope`, `qe-p20a-seed`); each green on its one retry with the first attempt kept under `failed_attempt_refs` (DX-479, DX-484, DX-485); the runner's classifier names this cause and only this one"
+      },
+      {
+        "id": "F71",
+        "source": "REAL_BROWSER_E2E_REPORT.md#findings",
+        "status": "OPEN",
+        "detail": "partly done, DX-440, DX-441: scope line, `provider_mode` and the draft fault wording fixed in S12-130 / 131; the ops network clause was already fixed at S12-127. Reader cap kept, manifest rows are request C6, the rest stands"
+      },
+      {
+        "id": "F79",
+        "source": "REAL_BROWSER_E2E_REPORT.md#findings",
+        "status": "OPEN",
+        "detail": "open, watched (DX-481, DX-485): not touched by A4; it failed the full fe_vitest lane of closing 6 twice on the clean checkout (the lane's only new failure, lanes:fast FAIL) and passes alone 60 / 60; closing 5's lane passed it; Research owner's test (`src/research`)"
+      },
+      {
+        "id": "F80",
+        "source": "REAL_BROWSER_E2E_REPORT.md#findings",
+        "status": "OPEN",
+        "detail": "open, watched (DX-481): the timeout is the spec's, not the product's"
+      },
+      {
+        "id": "F84",
+        "source": "REAL_BROWSER_E2E_REPORT.md#findings",
+        "status": "OPEN",
+        "detail": "open, owner ruling (A4 QA-03, DX-482): three constraints collide — the hi-fi single-row dock, the guide's `no tabindex` (five unit guards), and axe's focusable scroll region. A tab-stop attribute was tried and reverted (the guards); a wrapping toolbar was tried and reverted after closing 5 failed `qe-p13-dock-1280` (Save pushed out of the 1280 × 800 frame, the F16 lineage). Candidates for the ruling: `aria-disabled` tools that stay focusable (their reason reachable by keyboard, DX-P4A-11's rows unchanged), or a ruled exception for the two scroll regions; the plot half is F85"
+      },
+      {
+        "id": "F85",
+        "source": "REAL_BROWSER_E2E_REPORT.md#findings",
+        "status": "OPEN",
+        "detail": "open, owner ruling (A4 QA-03, DX-482): the chart's height share on 02 / 05 against the inspector (hi-fi), and a focusable plot control or a ruled exception to `no tabindex`; evidence: trace frames of `s11-read` / `s11-write` on the Mac lane (`SP/a4/dbg_shots`), not committed"
+      }
+    ],
+    "debt_scan": {
+      "sources": {
+        "FEATURE_ACTION_TEST_MATRIX.json": "8f1f11a5fc18c7b1",
+        "QE_T_REGISTER.md": "d5944ef374423501",
+        "REAL_BROWSER_E2E_REPORT.md": "2f1d5aa0c4a68ceb"
+      },
+      "rows_scanned": {
+        "matrix": 236,
+        "qe_t": 108,
+        "findings": 92,
+        "receipts": 356
+      },
+      "excluded_from_debt": {
+        "matrix:DECISION_RECORDED": 3,
+        "matrix:PROVIDER_PENDING": 1
+      },
+      "ambiguous_findings": [
+        {
+          "id": "F3",
+          "disposition": "`cell.sh index` (DX-328)"
+        },
+        {
+          "id": "F5",
+          "disposition": "reruns spaced; recorded"
+        },
+        {
+          "id": "F10",
+          "disposition": "the drafts and specs size by weight 1 (DX-342); J06 exact reuse VERIFIED; template wording request to its owner and a sizing note request to Research"
+        },
+        {
+          "id": "F11",
+          "disposition": "recorded; native resume semantics are a provider question"
+        },
+        {
+          "id": "F15",
+          "disposition": "count added (DX-362); ids: upstream request C1 (codex)"
+        },
+        {
+          "id": "F21",
+          "disposition": "recorded (DX-367); the crash case is `compose kill`"
+        },
+        {
+          "id": "F27",
+          "disposition": "recorded (DX-375); optional request C4 (codex)"
+        },
+        {
+          "id": "F33",
+          "disposition": "wrong: New Run takes `?alpha=&av=`, 05 sent no binding; fixed, DX-397 (`QE-P22A-read-verify`)"
+        },
+        {
+          "id": "F64",
+          "disposition": "recorded, DX-426"
+        },
+        {
+          "id": "F87",
+          "disposition": "recorded (A4 closing 6, DX-485): one occurrence in 191 specs × 6 closings; kept as a first attempt under the receipt's failed_attempt_refs; no spec or product change; if it recurs, the spec can wait for `load` before Back at the cost of the case it tests (Back the moment the Hub opens)"
+        }
+      ],
+      "rule": "debt = matrix rows not PASS (except PROVIDER_PENDING / DECISION_RECORDED), QE-T rows BLOCKED / NOT_RUN / PARTIAL / FAIL, open F-findings (OPEN_HEAD / OPEN_ANY), receipts not PASS"
+    }
+  }
+}
