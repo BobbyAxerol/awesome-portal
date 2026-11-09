@@ -674,6 +674,61 @@ a.an-btn:hover {
 .an-radio[aria-checked="true"] {
   border: 5px solid var(--accent);
 }
+/* ANPI-A4-UI-01: the card head wraps as whole items at narrow widths; the Clear button never breaks per character and
+   the long "selected: …" note wraps on its own line instead of squeezing the button. */
+.an-choose-head {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.an-choose-head .an-btn {
+  white-space: nowrap;
+  flex: none;
+}
+.an-choose-selected {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.an-dataset-main {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-auto-rows: min-content;
+  column-gap: 10px;
+  row-gap: 4px;
+}
+.an-dataset-head {
+  grid-column: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.an-dataset-id {
+  overflow-wrap: anywhere;
+}
+.an-dataset-symbols {
+  grid-column: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.an-dataset-main > .an-reason {
+  grid-column: 1;
+}
+.an-dataset-status {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  align-self: start;
+  justify-self: end;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
 .an-symbol {
   display: inline-flex;
   align-items: center;
@@ -682,6 +737,26 @@ a.an-btn:hover {
   border-radius: 6px;
   background: var(--paper-raised);
   padding: 2px 6px;
+  white-space: nowrap; /* ANPI-A4-UI-01: a symbol is one token; the row wraps whole chips */
+  max-width: 100%;
+}
+.an-symbol-label {
+  white-space: nowrap;
+}
+/* ANPI-A4-UI-01: under 660px the grid is one column — the status chips sit under the heading as one wrapping row and
+   the symbols keep the row's full width instead of the ~80px left beside three chips at 390px. */
+@media (max-width: 659px) {
+  .an-dataset-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .an-dataset-status {
+    grid-column: 1;
+    grid-row: auto;
+    justify-self: stretch;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+  }
 }
 .an-symbol[aria-pressed="true"] {
   border-color: var(--accent);
