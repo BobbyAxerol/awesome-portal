@@ -11,8 +11,9 @@
 | `cf0644bd` | pkt04 | docs: AR packets, provider coverage, R-11 | exit 0 | (same run) | OK |
 | `72c97fb4` | pkt05 | test: F30 module boundary consumer proof | exit 0 | PASS rows=17 | OK |
 | `f59ebf4e` | pkt05 | docs: R-12 | exit 0 | (same run) | OK |
-| (this packet) | pkt06 | docs: dossier — receipt, test results, register, run identity, impact/reuse, rollback, manifest + matrix snapshot, findings, R-13…R-15, delivery | normal hook | docs only (no `apps/` change) | OK |
-Each packet replays on the server checkout from a clean index, commits with the normal hook (never `--no-verify`), runs `scope_check.py` against C and `snapshot.py --check`, then pushes to `primus-origin` only. No merge, rebase, cherry-pick, amend, force-push, tag or branch deletion. Remote tip before pkt06: `f59ebf4ec2b75208b5a943b178c3cc3fb3c93eb3` = local HEAD, `git status --porcelain` empty.
+| `d53fe44d` | pkt06 | docs: dossier — receipt, test results, register, run identity, impact/reuse, rollback, manifest + matrix snapshot, findings, R-13…R-15, delivery | exit 0 | PASS rows=29 failed=0 | 892 OK |
+| (this packet) | pkt07 | docs: DELIVERY sha closure — pkt06 sha recorded, remote tip after pkt06 | normal hook | docs only | OK |
+Each packet replays on the server checkout from a clean index, commits with the normal hook (never `--no-verify`), runs `scope_check.py` against C and `snapshot.py --check`, then pushes to `primus-origin` only. No merge, rebase, cherry-pick, amend, force-push, tag or branch deletion. Remote tip before pkt06: `f59ebf4ec2b75208b5a943b178c3cc3fb3c93eb3` = local HEAD, `git status --porcelain` empty. Remote tip after pkt06: `d53fe44d073d9fdcb2d7957baa6483bf023b7a3b` (`git ls-remote --heads primus-origin` = local HEAD, porcelain empty). pkt06/pkt07 are docs-only, so the C_QA source tip named in the receipt stays `f59ebf4e`.
 
 ## Index / worktree
 Server contributor checkout: clean after every replay. Mac lead worktree: one untracked local file `apps/portal/frontend/vite.live.config.mjs` and `.claude/launch.json` changes (dev preview wiring, never committed) plus the scratchpad; the Mac mirror commits carry different shas (same content) and are not pushed.
