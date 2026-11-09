@@ -2807,3 +2807,54 @@ a.an-btn:hover {
     padding-right: 12px;
   }
 }
+
+/* ANPI-P7-UI-02 (A4 integrated acceptance): the bounded registered-version list of the source pickers. */
+.an-registered-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.an-registered-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.an-registered-filter {
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+  padding: 3px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper-raised);
+  color: var(--ink);
+}
+.an-registered-count {
+  overflow-wrap: anywhere;
+}
+.an-registered-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: min(40vh, 360px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 2px;
+}
+.an-registered-item {
+  display: flex;
+  min-width: 0;
+}
+.an-registered-item > .an-picker-row,
+.an-registered-item > .an-picker-pair {
+  flex: 1;
+  min-width: 0;
+}
+.an-registered-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
