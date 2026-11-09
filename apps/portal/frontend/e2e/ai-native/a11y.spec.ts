@@ -291,11 +291,21 @@ test.describe("a11y · 200% zoom at 1280: composer and primary CTA reachable", (
           if (!inside) finding(sc.key, "ZOOM", `${label} lies outside the 640 px CSS viewport at 200% (x ${box?.x}, w ${box?.width})`);
           return inside;
         };
+        /* A4 integrated acceptance (C): under 1024 CSS px the shell is one pane at a time (`nav[aria-label="Workspace panes"]`,
+           P7 compact panes); a 640 px viewport is that shell, so a target is reached through its pane first, then measured.
+           The receipt says which pane was opened; a pane switch is a local view change, no read and no write. */
+        const panes = l.page.getByRole("navigation", { name: "Workspace panes" });
+        const compact = await panes.isVisible().catch(() => false);
+        const reveal = async (pane: "Workspace" | "Agent") => {
+          if (compact) await panes.getByRole("button", { name: pane, exact: true }).click();
+        };
+        await reveal("Agent");
         const composer = await reach("composer", l.page.getByRole("textbox", { name: "Message" }));
+        await reveal(sc.cta === send ? "Agent" : "Workspace");
         const cta = await reach("primary CTA", sc.cta(l.page));
         const overflow = await l.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         if (overflow > 1) finding(sc.key, "ZOOM-OVERFLOW", `horizontal page scroll of ${overflow} px at 200%`);
-        receipt("a11y-screens.json", `zoom-${sc.key}`, { result: "PASS · fixture", composer_reachable: composer, cta_reachable: cta, horizontal_overflow_px: overflow });
+        receipt("a11y-screens.json", `zoom-${sc.key}`, { result: "PASS · fixture", compact_panes: compact, composer_reachable: composer, cta_reachable: cta, horizontal_overflow_px: overflow });
       } finally {
         await l.close();
       }

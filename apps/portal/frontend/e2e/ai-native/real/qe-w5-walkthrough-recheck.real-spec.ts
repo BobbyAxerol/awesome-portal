@@ -315,6 +315,13 @@ test("QE-W5 walk-through re-check: #8 toolbar Check / Run, #9 no-source dock, #1
     const row: string[] = [`${key}: scrollWidth ${overflow.scrollWidth} / innerWidth ${overflow.innerWidth}`];
     if (overflow.scrollWidth > overflow.innerWidth) findings.push(`#26 390 px ${key}: page scrolls sideways (${overflow.scrollWidth} > ${overflow.innerWidth})`);
     if (key !== "00") {
+      /* A4 integrated acceptance (C): under 1024 px the shell is one pane at a time (P7 compact panes); the composer and Send
+         live in the Agent pane, so it is opened first (a local view change, no read, no write) and the row says so. */
+      const panes = small.getByRole("navigation", { name: "Workspace panes" });
+      if (await panes.isVisible().catch(() => false)) {
+        await panes.getByRole("button", { name: "Agent", exact: true }).click();
+        row.push("Agent pane opened");
+      }
       for (const [name, locator] of [["composer", small.getByRole("textbox", { name: "Message" })], ["Send", small.getByRole("button", { name: "Send", exact: true })]] as const) {
         const box = await locator.first().boundingBox();
         const inside = box !== null && box.x >= 0 && box.x + box.width <= overflow.innerWidth + 0.5;
