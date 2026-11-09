@@ -15,7 +15,7 @@ One row per request. Kinds: code · data · profile · compute · credentials/eg
 
 - Owner: Bobby. Needed: `FINAL_SOURCE_CLOSEOUT.json`, `frontend-result.json` (sha256 7f719b19444df9e4a65a5b4376e1181ab71ae54f1e13733fe731d7a967b45442), `typecheck-result.json`, `build-result.json`, `visual-result.json`, `responsive-result.json`, `current-api-browser-result.json`, `source-binding.json`, plus the P7 `INDEPENDENT_NATIVE_AUDIT.json` / `ALL38_USAGE_RECONCILED.json` hashes — redacted, through an approved channel (not Bobby's `/tmp`).
 - Why: every REUSED row in IMPACT_AND_REUSE.md must cite the original hash and prove input equality; without the extracts the rows stay NOT_RUN or are rerun where offline.
-- Fallback: rerun offline gates on C (lanes, tsc, build, 131 visual, 8×5 responsive) and mark native Q3 as REUSED-UNVERIFIED-INPUTS. Reply: ⟨pending⟩
+- Fallback: rerun offline gates on C (lanes, tsc, build, 131 visual, 8×5 responsive) and mark native Q3 as REUSED-UNVERIFIED-INPUTS. The provider rows the extracts would turn into REUSED are listed in `PROVIDER_COVERAGE.md` §1. Reply: ⟨pending⟩
 
 ## R-03 · scope/baseline · review target for the new delivery (QE-T105)
 
@@ -23,11 +23,11 @@ One row per request. Kinds: code · data · profile · compute · credentials/eg
 
 ## R-04 · profile · AR-1 WFO / FULL05 profile (A4D-imported-search-admitted, A4D-mode4-mode5-admitted)
 
-- Owner: Bobby. Needed: exact approval to activate the profile on the disposable cell plus a compute envelope for the positive branches (separate from R-01). Packet to follow in IQ3 with frozen plan / source / data, expected receipts and denominators. Reply: ⟨pending⟩
+- Owner: Bobby. Needed: exact approval to activate the profile on the disposable cell plus a compute envelope for the positive branches (separate from R-01). Packet: `AR_PACKETS.md` §AR-1 (specs, admission read, branches, denominators, data, profiles to open, envelope ≤ 6 runs, claim limit). Reply: ⟨pending⟩
 
 ## R-05 · profile · AR-2 native imported profile (QE-P29C-modelled-native)
 
-- Owner: Bobby. Needed: FULL06 vs imported-execution flag meaning confirmed, then the profile grant. Packet in IQ3. Reply: ⟨pending⟩
+- Owner: Bobby. Needed: FULL06 vs imported-execution flag meaning confirmed, then the profile grant. Packet: `AR_PACKETS.md` §AR-2 (1 native imported run, spec third test, denominators). Reply: ⟨pending⟩
 
 ## R-06 · data · authoritative historical-window custody read-back (QE-A4C-sizing-consistency)
 
@@ -52,3 +52,9 @@ One row per request. Kinds: code · data · profile · compute · credentials/eg
 
 - Owner: Bobby / research FE (`apps/portal/frontend/src/research/**` is protected). Finding: at C the full lane (1932 suites) fails `src/research/compareDetail.test.tsx` ("P24 pair picker keeps workspace…": expected 2 options, got 1) and `src/research/searchQaS06.test.tsx` ("D1 … arrows move inside": an `act(...)` warning caught by N29-FE-01 §5). In isolation on the same tree, 3 runs × 80 tests pass. Baseline failures (axe-core import in `FoldTimeline.test.tsx`, `LinkedWindowCalendar.test.tsx`) are unchanged.
 - Ask: a fix or an explicit flake allowance for `lanes:fast` so a closing on C_QA is not failed by this pair. Fallback: recorded as FLAKY_UNDER_FULL_SUITE with the isolation evidence; the consumer does not retry a closing to hide it. Reply: ⟨pending⟩
+
+## R-11 · scope/baseline · compact panes under 1024 px vs the 200 % zoom and 390 px walk-through checks (IQ2 F-G2-01)
+
+- Owner: Bobby (the P7 compact shell, `src/features/ai-native/shell/AiNativeShell.tsx`, `nav[aria-label="Workspace panes"]`). Finding: under 1024 CSS px the shell shows one pane at a time, so the composer (Agent pane) and a header CTA (Workspace pane) are never both in the DOM. The fixture a11y check "200 % zoom at 1280" (640 × 400 CSS, scale 2) and the real `qe-w5-walkthrough-recheck` #26 (390 × 844) looked for the composer without a pane switch and failed on C (both passed on T, which had no compact shell).
+- Consumer disposition (taken): the two specs now open the pane first — a local view change, no read and no write — and record it (`compact_panes: true`, "Agent pane opened"); zoom 6 / 6 PASS after, w5 to be rerun on the cell. The product is not changed.
+- Question for the owner: at 200 % zoom (WCAG 1.4.10 reflow at 320 CSS px equivalent) is "composer reachable after one pane switch" the accepted design, or should the Agent pane be the default pane on screens whose primary action is Send (01, 02, 05)? Default if no reply: accepted design, recorded as such; the a11y receipt keeps the pane step visible so it is not mistaken for a one-pane layout. Reply: ⟨pending⟩
