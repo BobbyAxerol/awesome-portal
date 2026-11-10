@@ -19,7 +19,7 @@ import { promisify } from "node:util";
 
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
-import { ORIGIN, ROOT, csrf, observe, signedIn, unitWeight, workspaceOf, writeReceipt } from "./cell";
+import { ORIGIN, ROOT, csrf, handedBody, observe, signedIn, unitWeight, workspaceOf, writeReceipt } from "./cell";
 
 const API = "/api/v1/quantbt/ai-native";
 const NONCE = `${Date.now().toString(36)}`;
@@ -155,7 +155,7 @@ test("QE-P17-gateway-reads: the remaining read tools answer through the gateway 
   const capabilities = byName.get("research.read_capabilities")!;
   const stored = await psql(`SELECT c.payload::text FROM ai_native.checkpoints c JOIN ai_native.turns t ON t.turn_id = c.turn_id WHERE t.session_id = '${sessionId}' AND c.kind = 'TOOL_RESULT' AND c.tool_call_id = '${capabilities.tool_call_id}' ORDER BY c.created_at DESC LIMIT 1`);
   expect(stored, "a stored TOOL_RESULT of read_capabilities").not.toBe("");
-  const handedAtlas = JSON.parse((JSON.parse(stored) as { result: { output: { content: string } } }).result.output.content).engine_atlas as AtlasSummary;
+  const handedAtlas = handedBody<{ engine_atlas: AtlasSummary }>((JSON.parse(stored) as { result: { output: { content: string } } }).result.output.content).engine_atlas;
   const personAtlas = await getJson(context, "/api/v1/research/quantbt/atlas");
   expect(handedAtlas.state).toBe("SUMMARY");
   expect(handedAtlas.selected_release_id).toBe(personAtlas.selected_release_id);

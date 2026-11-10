@@ -308,3 +308,24 @@ export function writeReceipt(receipt: Receipt): string {
   chmodSync(shareable, 0o600);
   return file;
 }
+
+/* Since C (f3c585ab, ANPI-CITATION-01) the gateway stores and hands a READ_AUTHORIZED tool result as
+ * {"kind":"CITED_READ_RESULT","citation":{operation_id, ref, receipt_read_at_utc_ms, complete, truncated, continuation},"content":"<the tool's JSON, verbatim>"};
+ * every other effect class keeps the bare body. These unwrap exactly one layer and never repair, re-order or promote the text
+ * (A4 integrated acceptance F-G1-05 / F-G8-02: the T specs read the body where the envelope now stands). */
+export interface HandedCitation { operation_id: string; ref: Record<string, unknown>; receipt_read_at_utc_ms: number; complete: boolean; truncated: boolean; continuation: string | null }
+export function handedCitation(content: string): HandedCitation | null {
+  try {
+    const parsed = JSON.parse(content) as { kind?: unknown; citation?: unknown; content?: unknown };
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed) && parsed.kind === "CITED_READ_RESULT" && typeof parsed.content === "string") return (parsed.citation ?? null) as HandedCitation | null;
+  } catch { /* not JSON: bare bytes */ }
+  return null;
+}
+export function handedContent(content: string): string {
+  try {
+    const parsed = JSON.parse(content) as { kind?: unknown; content?: unknown };
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed) && parsed.kind === "CITED_READ_RESULT" && typeof parsed.content === "string") return parsed.content;
+  } catch { /* not JSON: bare bytes */ }
+  return content;
+}
+export function handedBody<T = unknown>(content: string): T { return JSON.parse(handedContent(content)) as T; }

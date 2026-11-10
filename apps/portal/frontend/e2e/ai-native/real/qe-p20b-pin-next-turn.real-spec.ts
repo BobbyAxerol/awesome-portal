@@ -14,7 +14,7 @@ import { promisify } from "node:util";
 
 import { expect, test, type BrowserContext, type Page, type Response } from "@playwright/test";
 
-import { ORIGIN, ROOT, csrf, observe, signedIn, workspaceOf, writeReceipt } from "./cell";
+import { ORIGIN, ROOT, csrf, handedContent, observe, signedIn, workspaceOf, writeReceipt } from "./cell";
 
 const API = "/api/v1/quantbt/ai-native";
 const NONCE = `${Date.now().toString(36)}`;
@@ -78,7 +78,7 @@ async function readTurn(page: Page, context: BrowserContext, sessionId: string) 
   expect(sessionCall?.outcome, JSON.stringify(calls).slice(0, 300)).toBe("SUCCEEDED");
   const stored = await psql(`SELECT c.payload::text FROM ai_native.checkpoints c JOIN ai_native.turns t ON t.turn_id = c.turn_id WHERE t.session_id = '${sessionId}' AND c.kind = 'TOOL_RESULT' AND c.tool_call_id = '${sessionCall!.tool_call_id}' ORDER BY c.created_at DESC LIMIT 1`);
   expect(stored.length).toBeGreaterThan(0);
-  return { task, names: calls.map((call) => call.name), handed: (JSON.parse(stored) as { result: { output: { content: string } } }).result.output.content };
+  return { task, names: calls.map((call) => call.name), handed: handedContent((JSON.parse(stored) as { result: { output: { content: string } } }).result.output.content) };
 }
 
 test("QE-P20B-pin-next-turn: the pin controls that exist put each ref in the next turn's context; Unpin takes it out of the next turn; no Pin to session before a session", async ({ browser }) => {

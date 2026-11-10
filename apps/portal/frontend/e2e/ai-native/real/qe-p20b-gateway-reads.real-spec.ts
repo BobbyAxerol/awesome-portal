@@ -19,7 +19,7 @@ import { promisify } from "node:util";
 
 import { expect, test, type BrowserContext, type Page, type Response } from "@playwright/test";
 
-import { ORIGIN, ROOT, csrf, observe, signedIn, workspaceOf, writeReceipt } from "./cell";
+import { ORIGIN, ROOT, csrf, handedBody, observe, signedIn, workspaceOf, writeReceipt } from "./cell";
 
 const API = "/api/v1/quantbt/ai-native";
 const NONCE = `${Date.now().toString(36)}`;
@@ -126,7 +126,7 @@ test("QE-P20B-gateway-reads: read_alpha and read_release_candidate as the owner,
   const mine = await turn(page, owner, sessionId, "scenario:read_more");
   expect(mine.alpha?.outcome).toBe("SUCCEEDED");
   expect(mine.alphaHanded!.result.output!.content_trust).toBe("UNTRUSTED_TOOL_OUTPUT");
-  const alphaBody = JSON.parse(mine.alphaHanded!.result.output!.content) as { alpha_id: string; source_kind?: string; source: unknown; registry?: { total: number }; rows_inline?: number; rows_total?: number; registry_entries?: RegistryRow[] };
+  const alphaBody = handedBody<{ alpha_id: string; source_kind?: string; source: unknown; registry?: { total: number }; rows_inline?: number; rows_total?: number; registry_entries?: RegistryRow[] }>(mine.alphaHanded!.result.output!.content);
   expect(alphaBody.alpha_id).toBe(alphaId);
   expect(mine.alpha?.card?.ref?.alpha_id).toBe(alphaId);
   expect(JSON.stringify(alphaBody.source)).toContain("NOT_PUBLISHED");

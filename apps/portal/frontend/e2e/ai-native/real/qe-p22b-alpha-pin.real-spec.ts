@@ -15,7 +15,7 @@ import { promisify } from "node:util";
 
 import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
 
-import { ROOT, observe, signedIn, writeReceipt } from "./cell";
+import { ROOT, handedContent, observe, signedIn, writeReceipt } from "./cell";
 
 const API = "/api/v1/quantbt/ai-native";
 const NONCE = `${Date.now().toString(36)}`;
@@ -78,7 +78,7 @@ async function handedNextTurn(page: Page, context: BrowserContext, sessionId: st
   expect(call?.payload.outcome).toBe("SUCCEEDED");
   const stored = await psql(`SELECT c.payload::text FROM ai_native.checkpoints c JOIN ai_native.turns t ON t.turn_id = c.turn_id WHERE t.session_id = '${sessionId}' AND c.kind = 'TOOL_RESULT' AND c.tool_call_id = '${call!.payload.tool_call_id}' ORDER BY c.created_at DESC LIMIT 1`);
   expect(stored.length).toBeGreaterThan(0);
-  return (JSON.parse(stored) as { result: { output: { content: string } } }).result.output.content;
+  return handedContent((JSON.parse(stored) as { result: { output: { content: string } } }).result.output.content);
 }
 
 test("QE-P22B-alpha-pin: Pin to session and Unpin on the Library dialog's alpha row move the ALPHA ref at the snapshot's revision, and the next turn's context follows", async ({ browser }) => {

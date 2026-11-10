@@ -17,7 +17,7 @@ import { promisify } from "node:util";
 
 import { expect, test, type BrowserContext, type Page, type Response } from "@playwright/test";
 
-import { ORIGIN, ROOT, csrf, observe, signedIn, unitWeight, workspaceOf, writeReceipt } from "./cell";
+import { ORIGIN, ROOT, csrf, handedBody, observe, signedIn, unitWeight, workspaceOf, writeReceipt } from "./cell";
 
 const API = "/api/v1/quantbt/ai-native";
 const NONCE = `${Date.now().toString(36)}`;
@@ -144,7 +144,7 @@ test("QE-P30e-alpha-source: a registered version's bytes reach the model only th
   /* Alpha pinned, draft not. */
   const first = await turn(page, context, sessionId);
   expect(first.alpha?.outcome).toBe("SUCCEEDED");
-  const body = JSON.parse(first.alphaHanded!.result.output!.content) as AlphaBody;
+  const body = handedBody<AlphaBody>(first.alphaHanded!.result.output!.content);
   expect(body.source.state, "read_alpha itself never hands source").toBe("NOT_PUBLISHED");
   expect(body.draft_sources_cut).toBe(false);
   expect(first.alpha?.card?.complete, "a list that is not cut leaves the receipt whole").toBe(true);
@@ -172,7 +172,7 @@ test("QE-P30e-alpha-source: a registered version's bytes reach the model only th
   const second = await turn(page, context, sessionId);
   expect(second.read?.outcome, JSON.stringify(second.read).slice(0, 300)).toBe("SUCCEEDED");
   expect(second.readHanded!.result.output!.content_trust).toBe("UNTRUSTED_TOOL_OUTPUT");
-  const lines = JSON.parse(second.readHanded!.result.output!.content) as ReadBody;
+  const lines = handedBody<ReadBody>(second.readHanded!.result.output!.content);
   expect([lines.draft_id, lines.revision_id]).toEqual([named.draft_id, named.revision_id]);
   const row = registryRow(named.alpha_version_id);
   expect(bare(lines.source_digest), "draft.read digest = registry source_digest").toBe(row.source_digest);
@@ -184,7 +184,7 @@ test("QE-P30e-alpha-source: a registered version's bytes reach the model only th
   expect(handedLines).toEqual(personLines.slice(0, handedLines.length));
   expect(hash, "the person's bytes hash to the registry digest").toBe(row.source_digest);
   /* The only way in: whatever `read_alpha` handed, on either turn, holds no line of the source, before or after the draft was pinned. */
-  const secondBody = JSON.parse(second.alphaHanded!.result.output!.content) as AlphaBody;
+  const secondBody = handedBody<AlphaBody>(second.alphaHanded!.result.output!.content);
   expect((secondBody.draft_sources ?? []).map((source) => source.alpha_version_id).sort(), "the pointer stands once the draft is pinned").toEqual(listed.map((source) => source.alpha_version_id).sort());
   const sourceLines = [...new Set(personLines.map((text) => text.trim()).filter((text) => text.length > 24))];
   expect(sourceLines.length).toBeGreaterThan(5);
@@ -211,7 +211,7 @@ test("QE-P30e-alpha-source: a registered version's bytes reach the model only th
   await page.reload();
   const third = await turn(page, context, other);
   expect(third.alpha?.outcome).toBe("SUCCEEDED");
-  const externalBody = JSON.parse(third.alphaHanded!.result.output!.content) as AlphaBody;
+  const externalBody = handedBody<AlphaBody>(third.alphaHanded!.result.output!.content);
   expect(externalBody.draft_sources).toEqual([]);
   expect(externalBody.source.state).toBe("NOT_PUBLISHED");
   expect(third.read, "no draft to read").toBeUndefined();
@@ -249,7 +249,7 @@ test("QE-P30e-alpha-source-member: a USER's own alpha, registered here with no r
 
   const { alpha: call, alphaHanded } = await turn(page, context, sessionId);
   expect(call?.outcome, JSON.stringify(call).slice(0, 300)).toBe("SUCCEEDED");
-  const body = JSON.parse(alphaHanded!.result.output!.content) as AlphaBody;
+  const body = handedBody<AlphaBody>(alphaHanded!.result.output!.content);
   expect((body.registry_entries ?? []).map(({ alpha_version_id, source_digest }) => ({ alpha_version_id, source_digest }))).toEqual(registry.entries.map(({ alpha_version_id, source_digest }) => ({ alpha_version_id, source_digest })));
   expect((body.draft_sources ?? []).map((row) => row.alpha_version_id)).toEqual([version.alphaVersionId]);
   assertions.push(`research.read_alpha ${line(call)} for the USER: the row handed the model equals the person's GET /research/alphas on version and digest, and draft_sources names it; no ADMIN in this turn`);

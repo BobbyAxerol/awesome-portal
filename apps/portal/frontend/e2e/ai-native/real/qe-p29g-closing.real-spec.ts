@@ -20,7 +20,7 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test, type BrowserContext, type Page, type Request } from "@playwright/test";
 
-import { ORIGIN, ROOT, csrf, observe, signedIn, unitWeight, workspaceOf, writeReceipt } from "./cell";
+import { ORIGIN, ROOT, csrf, handedBody, observe, signedIn, unitWeight, workspaceOf, writeReceipt } from "./cell";
 
 const API = "/api/v1/quantbt/ai-native";
 const NONCE = `${Date.now().toString(36)}`;
@@ -312,7 +312,7 @@ test("QE-P29g-lexical-part: a search for rsi finds delta-rsi-polynomial-alpha th
   const handed = checkpoint("TOOL_RESULT") as { result: { outcome: string; output: { content: string; content_trust: string } } };
   expect(handed.result.outcome).toBe("SUCCEEDED");
   expect(handed.result.output.content_trust).toBe("UNTRUSTED_TOOL_OUTPUT");
-  const body = JSON.parse(handed.result.output.content) as { matched: number; hits: { text: string; ref: { run_id?: string; alpha_id?: string } }[] };
+  const body = handedBody<{ matched: number; hits: { text: string; ref: { run_id?: string; alpha_id?: string } }[] }>(handed.result.output.content);
   expect(body.hits.length).toBe(call?.card?.row_count ?? 0);
 
   /* The rule of `matchScore`, read on the words themselves: `tokensOf` splits on this class, a head match starts a token, a part follows a `-`. */

@@ -21,7 +21,7 @@ import { promisify } from "node:util";
 
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
-import { ORIGIN, ROOT, csrf, observe, signedIn, workspaceOf, writeReceipt } from "./cell";
+import { ORIGIN, ROOT, csrf, handedBody, observe, signedIn, workspaceOf, writeReceipt } from "./cell";
 
 const API = "/api/v1/quantbt/ai-native";
 const NONCE = `${Date.now().toString(36)}`;
@@ -137,7 +137,7 @@ test("QE-A3B-read-stored: the agent's report read on a run without a stored repo
     expect([report.outcome, report.failure_code ?? null], `turn ${turn}`).toEqual(["SUCCEEDED", null]);
     const result = await handed(report.tool_call_id);
     expect(result.result.output!.content_trust).toBe("UNTRUSTED_TOOL_OUTPUT");
-    const body = JSON.parse(result.result.output!.content);
+    const body = handedBody<any>(result.result.output!.content);
     expect(body.schema_version).toBe("ai_native.stored_report_absence.v1");
     expect(body.availability.state).toBe("NOT_STORED");
     expect(ABSENCE_REASONS).toContain(body.availability.reason_code);
