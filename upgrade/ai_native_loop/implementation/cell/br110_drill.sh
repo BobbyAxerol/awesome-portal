@@ -47,7 +47,12 @@ dump_sha=$(pg sh -c "sha256sum /tmp/drill/ai_native.dump | cut -c1-64")
 dump_bytes=$(pg sh -c "stat -c %s /tmp/drill/ai_native.dump")
 s2=$(t)
 pg createdb -U portal "$DRILL"
-pg pg_restore -U portal -d "$DRILL" --no-owner --exit-on-error /tmp/drill/public_refs.dump
+# A4 integrated acceptance F-G4-01: a table-only dump carries the TRIGGER entries of its tables but not the functions they call
+# (B's migration 153 put public.portal_guard_native_current_authority() on public.portal_users), so the TOC is filtered: the three
+# reference tables and their rows restore, their triggers do not (the drill DB holds no authority rows to guard). Counted in the summary.
+pg sh -c "pg_restore -l /tmp/drill/public_refs.dump > /tmp/drill/public_refs.toc && grep -v ' TRIGGER ' /tmp/drill/public_refs.toc > /tmp/drill/public_refs.list"
+public_refs_triggers_skipped=$(pg sh -c "grep -c ' TRIGGER ' /tmp/drill/public_refs.toc || true")
+pg pg_restore -U portal -d "$DRILL" --no-owner --exit-on-error -L /tmp/drill/public_refs.list /tmp/drill/public_refs.dump
 q "$DRILL" "DO \$\$ BEGIN CREATE ROLE portal_research_runtime NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END \$\$;" >/dev/null
 pg pg_restore -U portal -d "$DRILL" --no-owner --disable-triggers --exit-on-error /tmp/drill/ai_native.dump
 s3=$(t)
@@ -83,7 +88,7 @@ drill_db=$DRILL
 artifact_manifests_source=$(sed -n "s/^artifact_manifests|//p" "$OUT/before.counts") artifact_manifests_restored=$(sed -n "s/^artifact_manifests|//p" "$OUT/after.counts")
 artifact_manifests_restored_storage="$artifacts_restored" artifact_bytes_checked=$(grep -c "^MATCH" "$OUT/read_check.txt" || true)_staged_match_$(grep -c "^MISMATCH" "$OUT/read_check.txt" || true)_mismatch api_read_after_restore=$(sed -n "s/^restore_read_check=//p" "$OUT/read_check.txt") counts_and_dump_snapshot=$snap
 source_tables=$(sed -n 's/tables=//p' "$OUT/before.facts") restored_tables=$(sed -n 's/tables=//p' "$OUT/after.facts")
-dump_table_data_entries=$table_data dump_sha256=$dump_sha dump_bytes=$dump_bytes
+dump_table_data_entries=$table_data dump_sha256=$dump_sha dump_bytes=$dump_bytes public_refs_triggers_skipped=$public_refs_triggers_skipped
 row_count_diff_lines=$diff_rows facts_diff_lines=$diff_facts content_diff_lines=$diff_content content_tables=$(wc -l < "$OUT/after.content") total_rows_source=$(awk -F'|' '{s+=$2} END {print s}' "$OUT/before.counts")
 facts_source=$(tr '\n' ' ' < "$OUT/before.facts")
 facts_restored=$(tr '\n' ' ' < "$OUT/after.facts")

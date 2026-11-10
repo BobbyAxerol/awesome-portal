@@ -22,7 +22,7 @@ A real cell for the A2 real lanes: the branch's own images (control-api, portal-
 | `retention_probe.py`, `ops_check.sh` | S12-P13 (QE-T103): staging cleanup dry runs on the live root (`--apply` only on a `/tmp` copy), lexical prune dry run and ACL, readiness, log ACL; `ops_check.sh --db-pause` / `--db-stop` add the readiness fault (the cell PostgreSQL paused or stopped) |
 | `bootstrap_clean_checkout.sh`, `pins_check.py`, `pins.json` | A4-E: a detached checkout of one full sha from the configured remote, its declared pins (Node engines, the Python image pin, Playwright 1.62.1 and its image digest, the lockfiles) checked against the host, `npm ci` or a verified `--link-from`, Chromium as the lock pins it; record in `.git/ai-native-bootstrap.json` |
 | `closing_run.sh`, `closing_run.py`, `closing_order.json` | A4-E: the closing runner (the versioned `cellrun_a3w4.sh` + `reset_p15.sh`): plan, refusals, fresh cell, every real spec once with a classified retry, flag slots, walk, BR-110, ops, scans, `summary.txt`, `run_identity.json` |
-| `br110_drill.sh` | A4-E: the BR-110 drill the A3 closings ran from the host (`/tmp/br110_drill.sh`), versioned unchanged but for its paths |
+| `br110_drill.sh` | A4-E: the BR-110 drill the A3 closings ran from the host (`/tmp/br110_drill.sh`), versioned unchanged but for its paths; A4 integrated acceptance (F-G4-01): the `public_refs.dump` restore goes through a `pg_restore -L` list without the TRIGGER entries, because a table-only dump names the triggers of `public.portal_users` but not the guard function B's migration 153 gave them (`public_refs_triggers_skipped=` in `summary.txt`) |
 | `lanes.sh`, `lanes_compare.py`, `lanes_baseline.json` | A4-E: the fast / db_worker lanes and their comparison with the baseline commit's failure SETS |
 | `export_review_pack.sh`, `review_pack.py` | A4-E: the two-layer evidence export (A4 §10): a redacted review pack with its own digests, and the access record of the raw layer that stays on the host |
 
@@ -116,6 +116,8 @@ bash $CELL/export_review_pack.sh "${AI_NATIVE_CELL_HOME:-$HOME/.config/ai-native
 python3 -I $CELL/../tools/closing_manifest.py --refs <refs.json> --receipts <receipt dir> \
   --run-identity <out dir>/run_identity.json --schema v2 --write     # 4 the v2 closing manifest
 ```
+
+The `visual_shared` lane (`scripts/portal-web-visual.sh`) runs inside the pinned Playwright image with the checkout mounted at `/repo`, and the AI Native e2e stubs import `apps/control-api/src/ai-native/preferences/preferences.contract.ts` (→ `zod`): `apps/control-api/node_modules` must therefore be a real directory inside the checkout (`npm ci`, the bootstrap default, or a hard-link copy such as `cp -al` from a checkout with the same lockfile). A `--link-from` symlink points outside the mount and the lane fails every spec with `Cannot find module 'zod'` (A4 integrated acceptance F-G1-06).
 
 `WORK` is any directory the contributor owns; when the suite lives in the clean checkout itself (the normal case after the scripts are merged), `CELL="$WORK/clean/upgrade/ai_native_loop/implementation/cell"` and `AI_NATIVE_CELL_CHECKOUT` can be left out.
 
