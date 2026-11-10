@@ -23,7 +23,7 @@ No listener added; no Bobby-owned container, volume, network, cache or checkout 
 | after cleanup (teardown) | 462 G (75 %) | 159 G | containers 0, volumes 0; the 95 MB of cell volumes freed; images kept for a possible R-13/R-01 rerun |
 
 ## 4. Limitations
-- Fault drills run inside one compose project (two workers, one host); no host restart, no production custody; BR-110 did not complete at C (F-G4-01).
+- Fault drills run inside one compose project (two workers, one host); no host restart, no production custody; BR-110 did not complete at C on 2026-11-09 (F-G4-01) and completed on 2026-11-10 with the pkt08 drill repair (fresh C cell, 77/77 tables, counts/facts/content diff 0).
 - The OFF path is proven by route refusals and restored flag values in the lane, not by a deployment.
 - Native provider never on (TEST_ADAPTER); the P7 native evidence is reused by citation with one named provider-file delta (IMPACT_AND_REUSE.md).
 - 69 compute specs and the `visual_shared` lane are NOT_RUN (envelope / Bobby's lane).

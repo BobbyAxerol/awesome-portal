@@ -41,11 +41,11 @@ Before (C): both pickers mapped `sources.registered.entries` straight into the D
 | fixture UI-01 / UI-02 / F30 | 5/5 · 10/10 · 1/1 | — |
 | real_e2e no-compute | 104 PASS / 14 FAIL of 118 | 11 precondition (runs absent, R-01), 3 F-G1-05 (R-13); 8 flag slots, 3 restart_tail, 2 new, head: all PASS |
 | a3f (F25/C3) | FAIL | pagination half verified; built-in absent from the registry on a 0-run cell |
-| ops_fault | 5 PASS / 1 FAIL | br110 restore FAIL at C (F-G4-01, R-15) |
+| ops_fault | 5 PASS / 1 FAIL → br110 PASS on rerun | br110 FAIL at C on 2026-11-09 (F-G4-01); rerun 2026-11-10 with the pkt08 drill on a fresh C cell: rc=0, 77/77 tables, counts/facts/content diff 0, 3 public-ref TRIGGER entries skipped (R-15 closed) |
 | visual (pinned image) | 131/131 | 0 snapshot mismatches |
 
 ## 4. Residual decisions (RESIDUAL_REGISTER.json, 32 rows)
 Closed or verified at C by the consumer: F30, F85 (plot ≥ 110 px at 5 widths), F84 (no `tabindex`, Tab order, zoom after the pane step, snapshots unchanged), F69 (under the envelope), F70 (nothing to classify), ANPI-A4-UI-01, ANPI-P7-UI-02 (owner review pending, R-08). Blocked on the compute envelope: F25/C3 built-in half, F41, F12 flag_off pair, QE-P29C, AR-1/AR-2 rows. New at C: F-G2-03 (case-only pair, R-12), F-G1-05 (read_alpha / registry rows, R-13, undetermined), F-G1-06 (harness, resolved, R-14), F-G4-01 (BR-110 restore, R-15). Half-closed: F56, F57. Everything else unchanged with its request named.
 
 ## 5. Status
-**PARTIAL_ACCEPTANCE_WITH_NAMED_EXTERNAL_BLOCKERS.** The product fixes and consumer proofs at C pass their gates; the campaign cannot call C_QA accepted because (a) 69 compute specs and the `visual_shared` lane need Bobby's envelope (R-01), (b) three real specs fail at C for a cause not yet attributed (F-G1-05, R-13), (c) the BR-110 restore drill fails at C (F-G4-01, R-15), and (d) the shared lane DB refuses the C migration set (R-09). None of (a)–(d) is a defect in the campaign's own commits.
+**PARTIAL_ACCEPTANCE_WITH_NAMED_EXTERNAL_BLOCKERS.** The product fixes and consumer proofs at C pass their gates; the campaign cannot call C_QA accepted because (a) 69 compute specs and the `visual_shared` lane need Bobby's envelope (R-01), (b) three real specs fail at C for a cause not yet attributed (F-G1-05, R-13), and (c) the shared lane DB refuses the C migration set (R-09). The BR-110 restore failure (F-G4-01) was a harness defect of the drill against B's migration 153 and is repaired in pkt08 (drill PASS on a fresh C cell, 2026-11-10); R-14/R-15 are closed by the consumer inside the editable `cell/` scope. None of (a)–(c) is a defect in the campaign's own commits.

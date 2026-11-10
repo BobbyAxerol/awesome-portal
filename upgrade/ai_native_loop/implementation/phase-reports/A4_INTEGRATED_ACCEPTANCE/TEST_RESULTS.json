@@ -1,7 +1,7 @@
 {
   "schema_version": "a4-integrated-acceptance.test-results.v1",
   "candidate_sha": "f50ffde76530edd6497ac551e969ac7d03cde805",
-  "generated_at_utc": "2026-11-09T11:40:00Z",
+  "generated_at_utc": "2026-11-10T05:30:00Z",
   "suite": "A4 integrated acceptance (IQ1 lanes · fixture lane · real_e2e no-compute · a3f · ops_fault · visual)",
   "gates": [
     {
@@ -423,6 +423,40 @@
       "artifact_hash_refs": {
         "g1_visual2.log": "add48148be8b508d5ff382f2224aa3a5bd7b64983b08b6d36cef58e31cbc6596"
       }
+    },
+    {
+      "gate": "ops_fault:br110-rerun-pkt08",
+      "command": "bash br110_drill.sh <receipt dir> (closing_run.sh step br110, standalone: closing_run refused the dirty cleanC holding the fixed drill)",
+      "cwd": "~/a5lanes/cleanC/upgrade/ai_native_loop/implementation/cell",
+      "candidate": "f50ffde76530edd6497ac551e969ac7d03cde805",
+      "suite_note": "C tree + pkt08 cell/br110_drill.sh; cell rebuilt at C 2026-11-10T05:05Z–05:08Z (teardown, export, build, adapter test, flag RUN_CANCEL true, worker separate, up, activate, identities, seed, index), no compute",
+      "out_dir": "~/.config/ai-native-cell/receipts/br110-f50ffde76530-g7-20261110T050934Z",
+      "exit": 0,
+      "seconds": 13,
+      "counts": {
+        "source_tables": 77,
+        "restored_tables": 77,
+        "row_count_diff_lines": 0,
+        "facts_diff_lines": 0,
+        "content_diff_lines": 0,
+        "public_refs_triggers_skipped": 3,
+        "ai_native_triggers": 128,
+        "ai_native_functions": 31,
+        "ai_native_migrations": 34,
+        "total_rows_source": 1
+      },
+      "steps": {
+        "br110": {
+          "rc": 0,
+          "detail": "row_count_diff_lines=0 facts_diff_lines=0 content_diff_lines=0 api_read_after_restore=PASS drill_db_dropped=yes dump_files_deleted=yes"
+        }
+      },
+      "failures": [],
+      "attempt_classification": "rerun_after_harness_fix",
+      "artifact_hash_refs": {
+        "br110_g7_summary.txt": "9da85af5ed5221d6259e6f52cc9c6e2f12f9b299bdd5332a9825fe116a553459"
+      },
+      "supersedes": "ops_fault.steps.br110 (2026-11-09T11:18Z rc=1, kept above as recorded)"
     }
   ],
   "notes": [

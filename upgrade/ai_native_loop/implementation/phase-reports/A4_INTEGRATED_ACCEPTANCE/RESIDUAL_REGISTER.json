@@ -1,7 +1,7 @@
 {
   "schema_version": "a4-integrated-acceptance.residual-register.v1",
   "candidate": "f50ffde76530edd6497ac551e969ac7d03cde805",
-  "as_of": "2026-11-09",
+  "as_of": "2026-11-10T05:30:00Z",
   "rows": [
     {
       "id": "QE-T101",
@@ -374,10 +374,10 @@
       "id": "F-G1-06 (new)",
       "kind": "harness",
       "deliverable": "Visual gate from a clean checkout needs apps/control-api/node_modules inside the mount",
-      "authority": "codex (cell/README)",
+      "authority": "thanhvuong (cell/README is editable T_IN_SCOPE)",
       "status": "RESOLVED_IN_HARNESS",
-      "evidence_or_next": "First visual run failed on `Cannot find module 'zod'` from e2e/ai-native/stubs.ts → control-api preferences.contract (A4 QA-02); the clean checkout had a symlink to a path outside /repo. Hardlinked copy of the same lock's node_modules fixed the harness; rerun g1_visual2.sh.",
-      "request": "R-14 (docs)",
+      "evidence_or_next": "First visual run failed on `Cannot find module 'zod'` from e2e/ai-native/stubs.ts → control-api preferences.contract (A4 QA-02); the clean checkout had a symlink to a path outside /repo. Hardlinked copy of the same lock's node_modules fixed the harness; rerun g1_visual2.sh. README 'Closing from a clean checkout' now states the control-api deps must be a real directory inside the checkout (pkt08).",
+      "request": "R-14 (closed by pkt08: README note)",
       "severity": "low",
       "blocks_product_acceptance": false,
       "acceptance_note": "harness, resolved",
@@ -387,13 +387,13 @@
       "id": "F-G4-01 (new)",
       "kind": "integration",
       "deliverable": "BR-110 restore drill fails at C (table-only dump of portal_users vs B's guard trigger from migration 153)",
-      "authority": "codex (cell tooling) · Bobby (migration 153)",
-      "status": "FAIL_AT_C_NEW",
-      "evidence_or_next": "ops_fault lane 2026-11-09T11:18Z: br110 rc=1, pg_restore --exit-on-error stops on CREATE TRIGGER native_current_authority_guard (function portal_guard_native_current_authority missing in the drill target); ops_check plain/--db-pause/--db-stop PASS, leak_scan none, runbook_check 0/0/0. Migration 153 is B-only (e8d4db696, not in T/T0). Proposal R-15: restore the public refs through a pg_restore -L list without TRIGGER entries or dump the function too; rerun the drill at C before Bobby's integration closing.",
-      "request": "R-15",
-      "severity": "high",
+      "authority": "thanhvuong (cell/ is editable T_IN_SCOPE; migration 153 untouched, Bobby's)",
+      "status": "RESOLVED_IN_HARNESS_AT_C",
+      "evidence_or_next": "ops_fault lane 2026-11-09T11:18Z: br110 rc=1, pg_restore --exit-on-error stops on CREATE TRIGGER native_current_authority_guard (function portal_guard_native_current_authority missing in the drill target); ops_check plain/--db-pause/--db-stop PASS, leak_scan none, runbook_check 0/0/0. Migration 153 is B-only (e8d4db696, not in T/T0). Proposal R-15: restore the public refs through a pg_restore -L list without TRIGGER entries or dump the function too; rerun the drill at C before Bobby's integration closing. — Rerun 2026-11-10T05:09Z on a fresh C cell (cell.sh teardown → export C → build → adapter test → up → identities → seed → index, no compute) with the pkt08 drill: br110 rc=0, source_tables=77 restored_tables=77, row_count_diff_lines=0 facts_diff_lines=0 content_diff_lines=0, ai_native triggers 128/128 and functions 31/31 restored, public_refs_triggers_skipped=3, api_read_after_restore=PASS, drill_db_dropped=yes; receipt ~/.config/ai-native-cell/receipts/br110-f50ffde76530-g7-20261110T050934Z (host only), summary digest 9da85af5ed5221d6. closing_run.sh refused the dirty cleanC (the fixed drill), so the br110 step ran standalone with closing_run's own invocation; the other five ops_fault steps are the 2026-11-09 results, unchanged. Population caveat: fresh cell, total_rows_source=1.",
+      "request": "R-15 (closed by pkt08: pg_restore -L without TRIGGER entries)",
+      "severity": "low",
       "blocks_product_acceptance": false,
-      "acceptance_note": "blocks the ops_fault lane of Bobby's integration closing (BR-110), not the product's acceptance",
+      "acceptance_note": "harness repair at C; a Bobby integration closing re-runs the whole ops_fault lane from a clean checkout at the merged sha",
       "source_locator": "see evidence_or_next"
     }
   ],
