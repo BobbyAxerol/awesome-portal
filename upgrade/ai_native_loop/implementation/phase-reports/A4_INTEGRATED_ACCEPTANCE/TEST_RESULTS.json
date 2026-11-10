@@ -1,7 +1,7 @@
 {
   "schema_version": "a4-integrated-acceptance.test-results.v1",
   "candidate_sha": "f50ffde76530edd6497ac551e969ac7d03cde805",
-  "generated_at_utc": "2026-11-10T05:30:00Z",
+  "generated_at_utc": "2026-11-10T22:50:09Z",
   "suite": "A4 integrated acceptance (IQ1 lanes · fixture lane · real_e2e no-compute · a3f · ops_fault · visual)",
   "gates": [
     {
@@ -457,6 +457,92 @@
         "br110_g7_summary.txt": "9da85af5ed5221d6259e6f52cc9c6e2f12f9b299bdd5332a9825fe116a553459"
       },
       "supersedes": "ops_fault.steps.br110 (2026-11-09T11:18Z rc=1, kept above as recorded)"
+    },
+    {
+      "gate": "closing:C_QA-6017780d:all",
+      "command": "closing_run.sh --candidate-sha 6017780d… --integration-target-sha C --lane all (g8_closing.sh)",
+      "cwd": "~/a5lanes/cleanC/upgrade/ai_native_loop/implementation/cell",
+      "candidate": "6017780d1bb7c0e85333b81c7f9654435a247278",
+      "out_dir": "~/.config/ai-native-cell/closing/6017780d1bb7-20261110T080259Z",
+      "exit": 1,
+      "seconds": 12990,
+      "counts": {
+        "specs": 192,
+        "pass": 183,
+        "fail": 9,
+        "retries": 0
+      },
+      "steps": {
+        "lanes:fast": "PASS",
+        "lanes:db_worker": "FAIL (R-09, 1 suite)",
+        "sandbox_probe": "PASS ×3",
+        "br110": "rc=0 77/77 tables rows=31648 diff=0",
+        "ops_check": "PASS ×3",
+        "leak_scan": "none",
+        "runbook_check": "0/0/0"
+      },
+      "failures": [
+        "qe-p13a-gateway (F-G8-01)",
+        "qe-p17-gateway-reads, qe-p19b-gateway-tools, qe-p20b-gateway-reads, qe-p30e-alpha-source, qe-p29g-closing, qe-a3b-read-stored-absence, qe-w3b-release-candidate, qe-p30d-cell-counts (F-G8-02 = F-G1-05 cause)"
+      ],
+      "attempt_classification": "first_attempt",
+      "envelope": "R-01 granted via Vuong 2026-11-10",
+      "artifact_hash_refs": {
+        "summary.tsv": "c9e45ce1e1824d3e81737a23bbded1383866497d7c7c0a35e058e13b48ff3fd3",
+        "steps.tsv": "b9b360108d747290f99aafa304f3ec150f2aaede4341af79964816c7cffe109f",
+        "run_identity.json": "ce1bd23ab106a26359e0265bc1dea9b378937edb8dab11151e60b1dbd1614d91",
+        "summary.txt": "75a4a2ec9608d16c62e1e897d69547515632173e13087f52f232743ac136e17a"
+      }
+    },
+    {
+      "gate": "closing:C_QA-6017780d:visual_shared",
+      "command": "closing_run.sh … --lane visual_shared",
+      "candidate": "6017780d1bb7c0e85333b81c7f9654435a247278",
+      "out_dir": "~/.config/ai-native-cell/closing/6017780d1bb7-20261110T114110Z",
+      "exit": 0,
+      "counts": {
+        "walk": 3
+      },
+      "steps": {
+        "walk": "PASS",
+        "walk:adapter-off": "PASS ×2"
+      },
+      "failures": []
+    },
+    {
+      "gate": "closing:C_QA-9dc29d63:all+visual_shared",
+      "command": "closing_run.sh --candidate-sha 9dc29d63… --integration-target-sha C --lane all; then --lane visual_shared (g9_closing.sh)",
+      "candidate": "9dc29d63b1fff63a7263897d239631a6e803335d",
+      "out_dir": "~/.config/ai-native-cell/closing/9dc29d63b1ff-20261110T191224Z",
+      "exit": 1,
+      "counts": {
+        "specs": 192,
+        "pass": 192,
+        "fail": 0,
+        "receipts": 602
+      },
+      "steps": {
+        "lanes:fast": "PASS",
+        "lanes:db_worker": "FAIL (R-09)",
+        "sandbox_probe": "PASS x3",
+        "br110": "rc=0 77/77 tables rows=32367 diff=0",
+        "ops_check": "PASS x3",
+        "leak_scan": "none",
+        "runbook_check": "0/0/0",
+        "visual_shared (9dc29d63b1ff-20261110T224256Z)": "walk, walk:adapter-off, provider-off PASS",
+        "prior attempts on the same sha": "T114256Z killed at spec 75/192 by the host reboot 14:11Z (0 FAIL); T142856Z 189/192 under host saturation (load 373–529, RAM exhausted by other users' processes; p19a chips timeout, walk x2 crashed); T190640Z single-spec rerun p19a: chips PASS, attachments FAIL_PRECONDITION (fresh cell, <9 runs)"
+      },
+      "failures": [],
+      "attempt_classification": "rerun_after_spec_fix",
+      "envelope": "R-01 granted via Vuong 2026-11-10",
+      "artifact_hash_refs": {
+        "summary.tsv": "a964bdf621749fc8e893f0ab7c9f6479eb373afe06055a5de49110b5942707f4",
+        "steps.tsv": "05ce6efaa5ad9808cadf2c93cde5469be801aa95977e39cc09bcfb4ce8e7466f",
+        "run_identity.json": "d37922d875b6b1eb62ffd5787eecf4727657ddf775606f50bd7f36a76e275837",
+        "summary.txt": "f8b2a2e0a84d596abb9c1c1d3ef3ea2d49c436fb3c20d09d889674ec8e19903d",
+        "leak_scan.txt": "9afadda82c503509b397bc92f5c347ee9fa244090d0213095562e29712b50eb8",
+        "runbook_check.txt": "50cdee5788b5d7a610cddee1bfa595bc2f7449a46a8cf2cb688a34c9dfd813b2"
+      }
     }
   ],
   "notes": [
