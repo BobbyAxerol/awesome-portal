@@ -195,6 +195,8 @@ export interface WorldOptions {
   /** `FEATURE_AI_NATIVE` off: every AI Native route answers the typed 404. */
   aiNative: boolean;
   stepMs: number;
+  /** ANPI-P7-UI-02: registered versions the core `GET authoring/sources` publishes (200 a page, `registered_cursor` = `p<N>`); 0 = none. */
+  registeredVersions: number;
 }
 
 export class World {
@@ -209,7 +211,7 @@ export class World {
   disposed = false;
 
   constructor(opts: Partial<WorldOptions> = {}) {
-    this.opts = { workspace: "research-default", principal: "usr_e2e_alice", aiNative: true, stepMs: 400, ...opts };
+    this.opts = { workspace: "research-default", principal: "usr_e2e_alice", aiNative: true, stepMs: 400, registeredVersions: 0, ...opts };
   }
 
   later(ms: number, fn: () => void, owner: StubSession | null = null): void {

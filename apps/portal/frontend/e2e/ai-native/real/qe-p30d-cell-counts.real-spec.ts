@@ -21,7 +21,7 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test } from "@playwright/test";
 
-import { ROOT, observe, signedIn, writeReceipt } from "./cell";
+import { ROOT, handedBody, observe, signedIn, writeReceipt } from "./cell";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..", "..");
 const CELL_SH = join(REPO, "upgrade", "ai_native_loop", "implementation", "cell", "cell.sh");
@@ -79,7 +79,7 @@ test("QE-P30d-rag-runtime: field counts of the agent's real tool results against
     if (row.truncated === "true") tool.truncated += 1;
     try {
       const raw = new Set<string>();
-      walk(JSON.parse(row.content ?? ""), "$", raw);
+      walk(handedBody(row.content ?? ""), "$", raw); // one CITED_READ_RESULT layer off (C, ANPI-CITATION-01): the reader view's own paths are what the manifest names
       for (const path of raw) tool.paths.add(folded(upstreamPath(registry.tool_view_paths?.[row.name], path))); // A3-C (C6): the upstream path of the reader view
       tool.paths.delete("$");
     } catch {

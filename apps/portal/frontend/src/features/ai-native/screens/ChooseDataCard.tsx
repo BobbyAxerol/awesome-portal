@@ -21,6 +21,12 @@
  * never a clock this file names. Copy (DX-50): the catalog's own facts, its
  * description when it publishes one, and a typed `admission · not published`
  * chip for the imported-execution fact the catalog does not publish.
+ *
+ * ANPI-A4-UI-01 (A4 integrated acceptance): the row is three columns on a
+ * desktop (radio · heading + symbols · status chips in a right column of
+ * the same grid); under 660px the grid is one column, so the status chips
+ * sit under the heading as a row and the symbols keep the full width. A
+ * symbol label never breaks inside the symbol (`.an-dataset-*`, aiNative.css).
  */
 
 import { useId } from "react";
@@ -58,10 +64,10 @@ export function ChooseDataCard({
   const label = selectionLabel(selection);
   return (
     <div className="an-card" style={{ overflow: "hidden" }} data-choose-data>
-      <div className="an-card-head" style={{ alignItems: "center" }}>
+      <div className="an-card-head an-choose-head" style={{ alignItems: "center" }}>
         <span className="an-lbl">Choose data</span>
         <span style={{ flex: 1 }} />
-        <span className="mono an-note">{label ? `selected: ${label}` : "nothing selected"}</span>
+        <span className="mono an-note an-choose-selected">{label ? `selected: ${label}` : "nothing selected"}</span>
         {selection ? (
           <button type="button" className="an-btn quiet" style={{ padding: "1px 6px", fontSize: 10.5 }} onClick={() => onSelect(null)}>
             Clear
@@ -140,15 +146,31 @@ function DatasetRow({
         disabled={unavailable}
         onClick={() => (on ? undefined : onSelect(datasetPick(dataset)))}
       />
-      <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
-        <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
-          <span className="mono" style={{ fontSize: 11.5, fontWeight: 600 }}>
+      <div className="an-dataset-main">
+        <div className="an-dataset-head">
+          <span className="mono an-dataset-id" style={{ fontSize: 11.5, fontWeight: 600 }}>
             {dataset.dataset_id}
           </span>
           <span style={{ fontSize: 11, color: "var(--ink-soft)" }}>{datasetDescription(dataset)}</span>
           <span className="mono an-note">{dataset.source_class}</span>
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+        <span className="an-dataset-status">
+          <span className={`an-chip ${unavailable ? "grey" : "green"}`} title="dataset availability · as the catalog publishes it">
+            {dataset.availability}
+          </span>
+          {dataset.usage_scopes.length > 0 ? (
+            <span className="an-chip" title="usage scopes the catalog publishes · reading for analysis">
+              {dataset.usage_scopes.join(" · ")}
+            </span>
+          ) : null}
+          <span
+            className="an-chip grey"
+            title="imported execution admission is answered per run by preflight · the catalog does not publish it · reading stays selectable"
+          >
+            admission · not published
+          </span>
+        </span>
+        <div className="an-dataset-symbols">
           {dataset.symbols.state === "PUBLISHED" ? (
             dataset.symbols.items.map((item) => (
               <button
@@ -161,7 +183,7 @@ function DatasetRow({
                   onSelect({ datasetId: dataset.dataset_id, symbol: item.symbol, clock: on ? selection?.clock ?? null : dataset.timeframes[0] ?? null, range: on ? selection?.range ?? null : null })
                 }
               >
-                <span className="mono" style={{ fontSize: 11, fontWeight: 600 }}>
+                <span className="mono an-symbol-label" style={{ fontSize: 11, fontWeight: 600 }}>
                   {item.symbol}
                 </span>
                 {item.contract_kind ? <span className="an-chip">{item.contract_kind}</span> : null}
@@ -179,22 +201,6 @@ function DatasetRow({
           </span>
         ) : null}
       </div>
-      <span style={{ flex: "none", display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4 }}>
-        <span className={`an-chip ${unavailable ? "grey" : "green"}`} title="dataset availability · as the catalog publishes it">
-          {dataset.availability}
-        </span>
-        {dataset.usage_scopes.length > 0 ? (
-          <span className="an-chip" title="usage scopes the catalog publishes · reading for analysis">
-            {dataset.usage_scopes.join(" · ")}
-          </span>
-        ) : null}
-        <span
-          className="an-chip grey"
-          title="imported execution admission is answered per run by preflight · the catalog does not publish it · reading stays selectable"
-        >
-          admission · not published
-        </span>
-      </span>
     </div>
   );
 }

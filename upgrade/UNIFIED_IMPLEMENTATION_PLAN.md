@@ -18366,6 +18366,7 @@ làm đổi Research, chưa enable production và chưa promote dev/main.
 | A4-B4 final source | `SOURCE_RECEIVED / CLOSEOUT_ENFORCED_AT_LANDING` | Bobby assigned final T_FIX intake on2026-11-09. Receive full T_FINAL `6770905c…` into B `5c8533b3…`, preserving both histories and provider/mobile repairs; current-source frontend/type/build/visual/browser and normal merge/C4 gates required. See §15.27 and its acceptance receipt. |
 | A4-B5 Research | `R_ALREADY_INCLUDED` | Assigned local R_FINAL `2faa8968…` is already an ancestor of B; no duplicate merge, source-branch write or reset to an older remote mirror. Recheck before landing. |
 | A4-B6 combination | `BOUNDED_QUALIFICATION / EXTERNAL_GATES_REMAIN` | Recheck affected FE and real-API/browser paths; reuse unchanged qualified native/backend evidence explicitly. No new provider/compute allowance. Positive WFO/FULL05/native-imported, sizing custody and authentic legacy-data gates remain distinct from source acceptance. See §15.27. |
+| A5-R1 source intake | `OWNER_ASSIGNED / CLOSEOUT_ENFORCED_AT_LANDING` | Receive full T5 `d2e2651a…` into C `f50ffde…`, preserving14 original commits; require current affected source checks, one normal hook, exact parents/tree/Bobby identities, clean Git and C4. No Research merge or native/compute allowance; see §15.28. |
 | Research promotion | `NOT_AUTHORIZED_BY_THIS_PLAN` | Quyết định riêng của Bobby trên exact qualified candidate |
 
 Không đồng nhất bốn mốc A4: `B-RECEIVE` nhận nguồn, `T-CLOSE` chấp nhận phần
@@ -19565,3 +19566,50 @@ runtime/dependency inputs. Only a new full PASS permits one normal merge
 attempt, exact parents/tree/identity/clean worktree and C4. The previous
 STOPPED receipts remain immutable; no test/hook retry is automatic and no
 new provider or compute allowance is granted.
+
+## 15.28. A5-R1 — owner-approved consumer source intake (2026-11-12)
+
+Bobby approved A5-R1 only: receive full A5 tip
+`d2e2651aaef901cc1179f31c148cc07723014f16` from
+`primus-origin/feat/ai-native/a4-integrated-acceptance-thanhvuong` into existing
+integration C `f50ffde76530edd6497ac551e969ac7d03cde805`, preserving all14
+incoming commits and their original authors. The report's15-commit count is
+not the actual Git range. Incoming delta44 files,+17270/-108; backend, provider,
+contracts, migrations, protected kernel, hooks and workflows are unchanged.
+The tested C_QA is `9dc29d63b1fff63a7263897d239631a6e803335d`; later T5
+changes only ten dossier files. Merge author AND committer are BobbyAxerol.
+
+Require actual normal-hook success, exact C/T5 parents and frozen tree, both
+identities, clean Git, source preservation and phase-owned C4 before recording
+source acceptance. Run current affected frontend/type/build/fixture checks;
+attribute historical192/192 scenarios to their contributor run, not GitHub CI
+or an all-green closing (its DB lane exits1). Keep the incoming dossier intact.
+Historical P7 native Q3 already passed; stale November7 provider citations do
+not require paid reruns and do not qualify OpenAI/DeepSeek or proxy modes.
+
+All heavy work uses the owner-approved shared build envelope. No native or
+QuantBT allowance, shared DB reset, immutable SQL renumbering, source-branch
+write, Research merge, push, release or activation is authorized. Retain the
+R-09 isolation/migration-ledger, source-picker DOM-bound, restore-guard,
+artifact-provenance and positive-profile/custody/legacy-data gaps for separate
+assigned follow-up. R1 does not imply full product acceptance or start R2.
+
+[Source intake, evidence boundaries, gate profile and rollback](ai_native_loop/integration/BOBBY_A5_R1_SOURCE_INTAKE_2026-11-12.md).
+Private evidence: `/tmp/anpi-a5-r1-9hNJfA`; only terminal successful
+`SOURCE_CLOSEOUT.json` establishes the actual landed commit and final C4.
+
+**F30 approved compatibility repair:** Bobby approved exactly the shared
+`ModuleErrorBoundary.tsx` CSS-preload classifier, `a3gEntry.test.tsx`
+regressions and the F30 browser spec, plus these two intake tracking documents.
+The original mixed-asset case and all assertions remain; explicit JS-only and
+CSS-only recovery cases bring the affected browser profile to50 cases.
+Ordinary render Retry stays local; failed module CSS takes the existing reload
+path. No API, permission or contributor-history change is authorized.
+The old prepared tree `8cefde90c4d761052da5b91e14d26decc0422974` passed full
+frontend but its corrected browser retake failed47/48 on CSS recovery; preserve
+that failure, not a retrospective PASS. The new candidate must rerun focused,
+strict type, build, unfiltered frontend and all50 browser cases before the
+normal hook. Approved packet: `/tmp/anpi-a5-r1-f30-4TO7t8pG/A5_R1_F30_COMPATIBILITY_FIX_REQUEST.md`.
+New frozen-input/gate/normal-commit/Git/C4 evidence:
+`/tmp/anpi-a5-r1-f30-fix-u9fde29O`; source acceptance still requires its actual
+successful `SOURCE_CLOSEOUT.json`. New native/compute/allowance remains zero.

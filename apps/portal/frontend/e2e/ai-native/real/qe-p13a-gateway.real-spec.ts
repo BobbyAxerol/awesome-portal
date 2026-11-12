@@ -115,7 +115,9 @@ test("QE-P13a-T057-gateway-refusals: bad / unknown / injection / oversize tool c
     expect(payload.failure_code).toMatch(CODE);
     expect(payload.operation_receipt_ref).toBeNull();
     expect(payload.card).toBeUndefined();
-    expect(typeof payload.summary === "string" && (payload.summary as string).endsWith("nothing was dispatched.")).toBe(true);
+    // Every typed refusal still ends by saying nothing was dispatched; since C (375a45e8, ANPI-P7 validation feedback) the
+    // TOOL_ARGUMENTS_INVALID message is the schema feedback ending "… Nothing was dispatched." — case differs, meaning does not.
+    expect(typeof payload.summary === "string" && /nothing was dispatched\.$/i.test(payload.summary as string), `${entry.ask}: summary ends with the not-dispatched sentence (got: ${String(payload.summary).slice(-80)})`).toBe(true);
     expect(events.filter((event) => event.type === "tool.call.requested" && event.payload.tool_call_id === entry.callId), `${entry.ask}: never announced as requested (not dispatched)`).toHaveLength(0);
     const terminal = events.filter((event) => event.type === "turn.completed").at(-1);
     expect(terminal?.payload.terminal_reason, `${entry.ask}: the turn continued to its end`).toBe("END_TURN");

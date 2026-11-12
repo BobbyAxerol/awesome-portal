@@ -261,7 +261,26 @@ export class Stub {
     }
     /* A4 QA-03 (DX-482): the source picker a wide 05 opens (`GET authoring/sources`, 1680 px) — no draft, no registered version. */
     if ((sub === "/authoring/sources" || sub.startsWith("/authoring/sources?")) && method === "GET") {
-      return ok(r3Sources([], []), "BUILT empty sources (AiNativeAuthoringSourcesListV1ResponseSchema)");
+      const population = world.opts.registeredVersions;
+      if (population <= 0) return ok(r3Sources([], []), "BUILT empty sources (AiNativeAuthoringSourcesListV1ResponseSchema)");
+      /* ANPI-P7-UI-02: a registered population paged 200 at a time in id order; the last entry is the built-in example,
+         the rest are labelled stress rows (`stress-alpha-NNN`). `registered_cursor` = `p<N>` names the page to read. */
+      const PAGE = 200;
+      const cursor = url.searchParams.get("registered_cursor");
+      const pageNo = cursor && /^p\d+$/.test(cursor) ? Number(cursor.slice(1)) : 1;
+      const from = (pageNo - 1) * PAGE;
+      if (from >= population) return refuse(400, "AI_NATIVE_CURSOR_INVALID", "the registered cursor names no page");
+      const entries = Array.from({ length: Math.min(PAGE, population - from) }, (_, k) => {
+        const i = from + k;
+        if (i === population - 1) return { alpha_id: "sma-regime-example", alpha_version_id: "av_sma-regime-example_1.0.0", version_label: "1.0.0", lifecycle_state: "DRAFT" };
+        const id = `stress-alpha-${String(i).padStart(3, "0")}`;
+        return { alpha_id: id, alpha_version_id: `av_${id}_1.0.0`, version_label: "1.0.0", lifecycle_state: i % 7 === 0 ? "REGISTERED" : "DRAFT" };
+      });
+      const body = r3Sources([], entries);
+      body.registered.total = population;
+      body.registered.next_cursor = from + entries.length < population ? `p${pageNo + 1}` : null;
+      body.etag = `"src-reg-${population}-${pageNo}"`;
+      return ok(body, `BUILT paged sources (${population} registered · page ${pageNo})`);
     }
     if (/^\/experiments\/[^/]+\/continuation\/runner$/.test(sub) && method === "GET") {
       return refuse(404, "AI_NATIVE_NEUTRAL_NOT_FOUND", NEUTRAL);

@@ -20,7 +20,7 @@ import { promisify } from "node:util";
 
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
-import { ORIGIN, ROOT, csrf, observe, signedIn, workspaceOf, writeReceipt } from "./cell";
+import { ORIGIN, ROOT, csrf, handedBody, observe, signedIn, workspaceOf, writeReceipt } from "./cell";
 
 const API = "/api/v1/quantbt/ai-native";
 const NONCE = `${Date.now().toString(36)}`;
@@ -137,7 +137,7 @@ test("QE-P19B-gateway-tools: what each read tool handed the model is compared wi
   const alphaResult = await handed(alphaCall.tool_call_id);
   const alphaContent = alphaResult.result.output!.content;
   expect(alphaResult.result.output!.content_trust).toBe("UNTRUSTED_TOOL_OUTPUT");
-  const alphaBody = JSON.parse(alphaContent);
+  const alphaBody = handedBody<any>(alphaContent);
   const registry = await getJson(context, `/api/v1/research/alphas?workspace_id=${workspaceOf("cell-admin")}&alpha_id=${encodeURIComponent(alpha)}`);
   const registryRows = (registry.entries ?? registry.items ?? []) as { alpha_id: string }[];
   expect(registryRows.length, "the person's registry holds the alpha the agent read").toBeGreaterThan(0);
@@ -151,7 +151,7 @@ test("QE-P19B-gateway-tools: what each read tool handed the model is compared wi
   // A3 U-R2 (DX-77): the stored report, never a build (was DENIED TOOL_NOT_IN_TASK_SUBSET before A3).
   expect([report.outcome, report.failure_code ?? null]).toEqual(["SUCCEEDED", null]);
   const reportResult = await handed(report.tool_call_id);
-  const reportBody = JSON.parse(reportResult.result.output!.content);
+  const reportBody = handedBody<any>(reportResult.result.output!.content);
   // A3-W3B (QF-GW-15): the STORED branch, after the person opened the Report: the handed head equals the person's own read.
   expect(personReportBody.schema_version, "the person's Report is a sealed report detail").toBe("research.report-detail.v1");
   expect(reportBody.schema_version).toBe(personReportBody.schema_version);
@@ -173,7 +173,7 @@ test("QE-P19B-gateway-tools: what each read tool handed the model is compared wi
   const lexical = byName.get("research.search_lexical")!;
   expect(lexical.outcome).toBe("SUCCEEDED");
   const lexicalContent = (await handed(lexical.tool_call_id)).result.output!.content;
-  const lexicalBody = JSON.parse(lexicalContent);
+  const lexicalBody = handedBody<any>(lexicalContent);
   const library = await getJson(context, `/api/v1/quantbt/runs?workspace_id=${workspaceOf("cell-admin")}&limit=5`);
   assertions.push(`research.search_lexical "delta": handed ${lexicalContent.slice(0, 300)}; card rows ${lexical.card?.row_count ?? "none"}; Run Library total ${library.page?.total_rows}`);
   /* matched counts every entry that matched; the card counts the hits handed over, at most the limit of 5. */
@@ -196,7 +196,7 @@ test("QE-P19B-gateway-tools: what each read tool handed the model is compared wi
   const resolveCall = (await callsOf(resolveTask))[0]!;
   // A3 U-R5 (QF-GW-20): the agent path resolves a DATASET as the session owner; the binding it handed the model equals the person's own resolve.
   expect([resolveCall.name, resolveCall.outcome, resolveCall.failure_code ?? null]).toEqual(["market.resolve_context", "SUCCEEDED", null]);
-  const resolvedBody = JSON.parse((await handed(resolveCall.tool_call_id)).result.output!.content);
+  const resolvedBody = handedBody<any>((await handed(resolveCall.tool_call_id)).result.output!.content);
   const personBinding = binding as unknown as Record<string, unknown>;
   const agentBinding = await getJson(context, `${API}/market-context/${resolvedBody.binding_ref}`);
   expect(resolvedBody.binding_ref).toMatch(/^mkt_[a-z2-7]{20}$/);
@@ -213,7 +213,7 @@ test("QE-P19B-gateway-tools: what each read tool handed the model is compared wi
   const barsCalls = (await callsOf(barsTask)).filter((call) => call.name === "market.read_bars");
   expect(barsCalls.map((call) => call.outcome)).toEqual(["SUCCEEDED", "SUCCEEDED"]);
   const barsContent = (await handed(barsCalls[0]!.tool_call_id)).result.output!.content;
-  const barsBody = JSON.parse(barsContent);
+  const barsBody = handedBody<any>(barsContent);
   const personBars = await getJson(context, `${API}/market-context/${binding.binding_ref}/bars?limit=24`);
   // A3 U-R5 (QF-GW-21): real bars, the same as the person's GET bars of the same page.
   expect(barsBody.reason_code).toBe(personBars.reason_code);
@@ -245,7 +245,7 @@ test("QE-P19B-gateway-tools: what each read tool handed the model is compared wi
   const rows = (analysis.artifacts as { inline_rows: Record<string, string | number | null>[] | null; name?: string }[]).find((item) => item.inline_rows !== null)!.inline_rows!;
   const values = rows.map((row) => (row.value === null || row.value === undefined ? null : Number(row.value)));
   expect(values).toEqual(expected);
-  const toolBody = JSON.parse((await handed(execute.tool_call_id)).result.output!.content);
+  const toolBody = handedBody<any>((await handed(execute.tool_call_id)).result.output!.content);
   expect(toolBody.analysis_id).toBe(analysisId);
   expect(toolBody.status).toBe("SUCCEEDED");
   const card = page.locator(`[data-analysis-card='${analysisId}']`);

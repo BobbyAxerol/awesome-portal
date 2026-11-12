@@ -108,6 +108,7 @@ import {
   type LiveSubject,
   type PathAView,
 } from "../state/drafts";
+import { RegisteredVersionList } from "./RegisteredVersionList"; // ANPI-P7-UI-02
 import type { RefineEntryState, WriteEntryState } from "../routes"; // S12-P24: WriteEntryState
 import type { ScreenSendAction } from "../state/sendAction"; // S12-P20
 import { asPolled } from "../state/useAnalysis";
@@ -694,36 +695,36 @@ export function usePathA(ctx: PathAContext): PathA {
             ) : sources.registered.entries.length === 0 ? (
               <span className="mono an-absent">no registered version in this workspace</span>
             ) : (
-              sources.registered.entries.map((entry, index) => {
-                const versionId = typeof entry.alpha_version_id === "string" ? entry.alpha_version_id : null;
-                const label = [entry.alpha_id, entry.version ?? entry.version_label, entry.lifecycle_state].filter((part): part is string => typeof part === "string").join(" · ");
-                const alphaOfRow = typeof entry.alpha_id === "string" ? entry.alpha_id : null;
-                return versionId ? (
-                  <span key={versionId} className="an-picker-pair">
-                    <button
-                      type="button"
-                      className="an-btn quiet mono an-picker-row"
-                      disabled={!pickCreate.enabled /* S12-P4A: drafts.create from its own row */}
-                      title={pickCreate.reason ? `opens a child draft · ${pickCreate.reason}` : "opens a child draft · registered bytes stay immutable"}
-                      onClick={() => void createDraft({ kind: "REGISTERED_VERSION", alpha_version_id: versionId }, "Pick a source")}
-                    >
-                      {`${label || versionId} · registered · read-only`}
-                    </button>
-                    {/* A3 U-R3 (BR-11): read the registered bytes without creating anything; also a version imported outside AI Native. */}
-                    {alphaOfRow ? (
-                      <button type="button" className="an-btn quiet mono" data-view-registered-source={versionId}
-                        title="reads the registered bytes read-only · nothing is created"
-                        onClick={() => setViewingSource({ alphaId: alphaOfRow, alphaVersionId: versionId })}>
-                        View source
+              /* ANPI-P7-UI-02: a bounded list (filter · 50 at a time · server pages one click each · honest count). */
+              <RegisteredVersionList
+                first={sources}
+                idPrefix="write-picker"
+                renderRow={(row) =>
+                  row.versionId ? (
+                    <span className="an-picker-pair">
+                      <button
+                        type="button"
+                        className="an-btn quiet mono an-picker-row"
+                        disabled={!pickCreate.enabled /* S12-P4A: drafts.create from its own row */}
+                        title={pickCreate.reason ? `opens a child draft · ${pickCreate.reason}` : "opens a child draft · registered bytes stay immutable"}
+                        onClick={() => void createDraft({ kind: "REGISTERED_VERSION", alpha_version_id: row.versionId as string }, "Pick a source")}
+                      >
+                        {`${row.label || row.versionId} · registered · read-only`}
                       </button>
-                    ) : null}
-                  </span>
-                ) : (
-                  <span key={index} className="mono an-absent">
-                    {`${label || "entry"} · no version id published`}
-                  </span>
-                );
-              })
+                      {/* A3 U-R3 (BR-11): read the registered bytes without creating anything; also a version imported outside AI Native. */}
+                      {row.alphaId ? (
+                        <button type="button" className="an-btn quiet mono" data-view-registered-source={row.versionId}
+                          title="reads the registered bytes read-only · nothing is created"
+                          onClick={() => setViewingSource({ alphaId: row.alphaId as string, alphaVersionId: row.versionId as string })}>
+                          View source
+                        </button>
+                      ) : null}
+                    </span>
+                  ) : (
+                    <span className="mono an-absent">{`${row.label || "entry"} · no version id published`}</span>
+                  )
+                }
+              />
             )}
           </div>
         </>

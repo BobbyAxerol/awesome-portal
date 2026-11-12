@@ -18,10 +18,10 @@ export const MODULE_ERROR_COPY = {
   render: "This screen stopped with an error. Nothing was sent or changed. Retry draws it again; Back returns to the previous screen.",
 } as const;
 
-/** A failed dynamic import, as Vite / the browsers word it. */
+/** A failed dynamic import or its CSS preload, as Vite / browsers word it. */
 export function isChunkLoadError(error: unknown): boolean {
   const text = error instanceof Error ? `${error.name} ${error.message}` : String(error);
-  return /dynamically imported module|Importing a module script failed|error loading dynamically imported module|ChunkLoadError|Loading chunk \S+ failed/i.test(text);
+  return /dynamically imported module|Importing a module script failed|error loading dynamically imported module|ChunkLoadError|Loading chunk \S+ failed|Unable to preload CSS for \S+/i.test(text);
 }
 
 interface BoundaryProps {

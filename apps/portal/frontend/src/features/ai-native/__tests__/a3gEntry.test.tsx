@@ -358,9 +358,13 @@ describe("B1 / U-R7 · the run's entry on Research screens", () => {
 describe("C5 · a module that fails says so in its pane", () => {
   beforeEach(() => vi.spyOn(console, "error").mockImplementation(() => {}));
 
-  it("a chunk that does not load: the reason, Retry reloads, Back; the path change clears it", async () => {
+  it.each([
+    ["JavaScript import", new TypeError("Failed to fetch dynamically imported module: /assets/AiNativeModule.js")],
+    ["absolute CSS preload", new Error("Unable to preload CSS for http://127.0.0.1:4418/assets/AiNativeModule.css")],
+    ["relative CSS preload", new Error("Unable to preload CSS for /assets/AiNativeModule.css")],
+  ])("a chunk that does not load (%s): the reason, Retry reloads, Back; the path change clears it", async (_label, error) => {
     const reload = vi.fn();
-    const Broken = lazy(() => Promise.reject(new TypeError("Failed to fetch dynamically imported module: /assets/AiNativeModule.js")));
+    const Broken = lazy(() => Promise.reject(error));
     render(
       <MemoryRouter initialEntries={["/research/quantbt/ai-native"]}>
         <Link to="/">elsewhere</Link>
@@ -385,6 +389,7 @@ describe("C5 · a module that fails says so in its pane", () => {
   });
 
   it("a render error: its own words, and Retry draws the screen again", async () => {
+    const reload = vi.fn();
     let fail = true;
     function Flaky() {
       if (fail) throw new Error("boom");
@@ -392,7 +397,7 @@ describe("C5 · a module that fails says so in its pane", () => {
     }
     render(
       <MemoryRouter>
-        <ModuleErrorBoundary label="QuantBT Backtest"><Flaky /></ModuleErrorBoundary>
+        <ModuleErrorBoundary label="QuantBT Backtest" reload={reload}><Flaky /></ModuleErrorBoundary>
       </MemoryRouter>,
     );
     const panel = screen.getByRole("alert");
@@ -401,8 +406,22 @@ describe("C5 · a module that fails says so in its pane", () => {
     fail = false;
     act(() => within(panel).getByText("Retry").click());
     expect(screen.getByText("drawn")).toBeTruthy();
+    expect(reload).not.toHaveBeenCalled();
     expect(isChunkLoadError(new Error("boom"))).toBe(false);
     expect(isChunkLoadError(new TypeError("error loading dynamically imported module"))).toBe(true);
+  });
+
+  it.each([
+    [new TypeError("Importing a module script failed"), true],
+    [new Error("ChunkLoadError: Loading chunk AI failed"), true],
+    [new Error("Loading chunk 42 failed"), true],
+    ["Unable to preload CSS for /assets/AiNativeModule.css", true],
+    [new Error("Unable to preload CSS for"), false],
+    [new Error("CSS render failed"), false],
+    [new Error("Unable to preload image for /assets/image.png"), false],
+    [null, false],
+  ])("classifies the module-asset failure without changing ordinary errors: %s", (error, chunk) => {
+    expect(isChunkLoadError(error)).toBe(chunk);
   });
 });
 

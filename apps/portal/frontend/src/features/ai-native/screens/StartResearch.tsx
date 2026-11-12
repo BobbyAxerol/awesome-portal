@@ -107,6 +107,7 @@ import { type VerifyEntryState } from "../routes";
 import { COUNTER_DOES, useCounterexamples } from "../state/counterexamples";
 import { draftPickHead, draftPickIds, isTransit, lockedByRegistration, NOT_OFFERED, TEMPLATE_ID, useAuthoringSources, useIntentKeys } from "../state/drafts"; // S12-P24: the Start entries and picker
 import { BLANK_FILE, OPEN_EXISTING, START_BLANK, START_TEMPLATE, USE_TEMPLATE, useStartDraft, type StartDraft } from "../state/startDraft"; // S12-P24
+import { RegisteredVersionList } from "./RegisteredVersionList"; // ANPI-P7-UI-02
 import { COLD_TITLES } from "../state/writeIndicator"; // S12-P24
 import { probeQuestion } from "../state/verify";
 import { useTaskControls } from "./TaskControls"; // S12-P4B (QF-SH-06…08)
@@ -254,26 +255,26 @@ function StartSourcePicker({ start }: { start: StartDraft }) {
             ) : sources.registered.entries.length === 0 ? (
               <span className="mono an-absent">no registered version in this workspace</span>
             ) : (
-              sources.registered.entries.map((entry, index) => {
-                const versionId = typeof entry.alpha_version_id === "string" ? entry.alpha_version_id : null;
-                const label = [entry.alpha_id, entry.version ?? entry.version_label, entry.lifecycle_state].filter((part): part is string => typeof part === "string").join(" · ");
-                return versionId ? (
-                  <button
-                    key={versionId}
-                    type="button"
-                    className="an-btn quiet mono an-picker-row"
-                    disabled={!createState.enabled}
-                    title={createState.reason ? `opens a child draft · ${createState.reason}` : "opens a child draft · registered bytes stay immutable"}
-                    onClick={() => void start.create({ kind: "REGISTERED_VERSION", alpha_version_id: versionId }, OPEN_EXISTING)}
-                  >
-                    {`${label || versionId} · registered · read-only`}
-                  </button>
-                ) : (
-                  <span key={index} className="mono an-absent">
-                    {`${label || "entry"} · no version id published`}
-                  </span>
-                );
-              })
+              /* ANPI-P7-UI-02: a bounded list (filter · 50 at a time · server pages one click each · honest count). */
+              <RegisteredVersionList
+                first={sources}
+                idPrefix="start-picker"
+                renderRow={(row) =>
+                  row.versionId ? (
+                    <button
+                      type="button"
+                      className="an-btn quiet mono an-picker-row"
+                      disabled={!createState.enabled}
+                      title={createState.reason ? `opens a child draft · ${createState.reason}` : "opens a child draft · registered bytes stay immutable"}
+                      onClick={() => void start.create({ kind: "REGISTERED_VERSION", alpha_version_id: row.versionId as string }, OPEN_EXISTING)}
+                    >
+                      {`${row.label || row.versionId} · registered · read-only`}
+                    </button>
+                  ) : (
+                    <span className="mono an-absent">{`${row.label || "entry"} · no version id published`}</span>
+                  )
+                }
+              />
             )}
           </div>
         </>

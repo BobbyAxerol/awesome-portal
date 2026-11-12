@@ -21,7 +21,7 @@ import { promisify } from "node:util";
 
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
-import { ORIGIN, ROOT, csrf, observe, signedIn, workspaceOf, writeReceipt } from "./cell";
+import { ORIGIN, ROOT, csrf, handedBody, observe, signedIn, workspaceOf, writeReceipt } from "./cell";
 
 const API = "/api/v1/quantbt/ai-native";
 const NONCE = `${Date.now().toString(36)}`;
@@ -128,7 +128,7 @@ test("QE-W3B-release-candidate: with the composer on, the release candidate the 
   if (nativeRefusal === null) {
     expect([candidate!.outcome, candidate!.failure_code ?? null]).toEqual(["SUCCEEDED", null]);
     expect(handed.result.output!.content_trust).toBe("UNTRUSTED_TOOL_OUTPUT");
-    const body = JSON.parse(handed.result.output!.content) as Record<string, unknown>;
+    const body = handedBody<Record<string, unknown>>(handed.result.output!.content);
     for (const key of HEAD) expect(body[key], `handed ${key} = the person's read`).toEqual(personBody[key]);
     expect(candidate!.card?.ref?.run_id).toBe(runId);
     assertions.push(`research.read_release_candidate: SUCCEEDED, "${candidate!.summary}"; handed ${HEAD.map((key) => `${key} ${JSON.stringify(body[key])}`).join(", ")} = the person's own GET release-candidate`);
