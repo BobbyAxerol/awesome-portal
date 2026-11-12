@@ -1,0 +1,181 @@
+# A5-R2 — owner-assigned Research convergence
+
+Bobby assigned A5-R2 on2026-11-12: continue on the integration branch, rather
+than send ownership back to Thanhvuong. This is source convergence and consumer
+verification, not publication, deployment or full-product acceptance.
+
+## 1. Frozen inputs and ownership
+
+| Input | Exact pin |
+| --- | --- |
+| Integration worktree | `/home/bobby/portal-ai-native-integration` |
+| Integration branch | `chore/ai-native-integration-20261104` |
+| First parent / accepted A5-R1 | `619e0b6ffaa20f816278d1a1fbd996b20c561e7a` |
+| Research incoming checkpoint / second parent | `7c3d100000e1801a4389d04c8420caeebc6d6f01` |
+| Read-only source ref | `refs/heads/docs/research-loop-plan` |
+| Merge base / previously received Research | `2faa8968fddbde59b2e59525e334ba3d83886144` |
+| Accepted contributor T5 | `d2e2651aaef901cc1179f31c148cc07723014f16` |
+| Private execution evidence | `/tmp/anpi-a5-r2-7vI6fVFe` |
+
+The pinned incoming range contains102 commits and827 changed files,
++88137/-1627 relative to the merge base. It includes ongoing Execution V2
+source and contracts, not just Research documents. Receive the exact checkpoint
+without changing its branch, existing commit identities or accepted design.
+Later source advances are audited separately; do not silently chase its tip.
+New merge author AND committer: BobbyAxerol <vugioan11022002@gmail.com>.
+
+Preserve both histories, the complete A5 contributor dossier, provider bridge,
+native receipts, mobile fixes and A5-R1 CSS recovery. No provider/native calls,
+QuantBT compute, extra allowance, source-branch writes, shared database reset,
+immutable migration edits, visual-baseline refresh, push or deployment.
+
+## 2. Conflict and impact review
+
+Fifteen paths changed on both sides. Review base/ours/theirs and retain both
+meanings; do not resolve an entire runtime file using an ours/theirs shortcut.
+
+| Surface | Required preservation / check |
+| --- | --- |
+| `apps/control-api/src/app.module.ts` | Accepted AI Native registrations and incoming explicit, fail-closed Execution candidate registrations |
+| `apps/portal/backend/src/portal_api/workers/durable_worker.py` | Accepted worker semantics plus source-owned terminal-subject coverage guard; no new compute |
+| `apps/portal/frontend/src/app/PortalShell.tsx` | AI Native integration/mobile behavior plus Execution document title hook |
+| `apps/portal/frontend/src/fixtureBff/golden/stub-golden.json` | Preserve accepted22 Account candidates and incoming reviewed fixture changes; a new expected-value change needs a specific disposition |
+| `packages/contracts/contracts-snapshot.json` | Mechanically derive the union from canonical inputs; do not choose one stale manifest |
+| `packages/contracts/package.json` and `tooling/snapshot.py` | Retain both sets of generation commands and tracked contract inputs |
+| `scripts/control-api-test.sh` | Preserve isolated native/provider test fixtures and new read-only source mounts; no environment/security weakening |
+| N29/EDS12 four qualification ledger files | Reconcile mechanically against combined source with their existing tools; do not claim new operational evidence |
+| `upgrade/UNIFIED_IMPLEMENTATION_PLAN.md` | Preserve original Research/Execution history and AI Native §15; append this assignment only |
+| `upgrade/research_loop/evidence/P01/route-inventory.live.json` | Derive from the combined controller set using the unchanged inventory tool |
+| `hifi_execution_loop/r2_ledger/capability-inventory.v1.json` | Preserve the union of authored route entries and derive its count;117 ours/19 incoming conflict rows have9 identical duplicates, so retain all127 distinct rows |
+
+Full incoming paths, commit identities, overlap, conflict decisions and generated
+input/output bindings are recorded in private evidence. Existing SQL migration
+files and the protected strategy kernel must remain unchanged. The incoming
+candidate SQL files are source only: no installation or runtime activation.
+
+## 3. Declared ordered checks
+
+Pre-qualification source review: all8 textual conflicts resolved; all812
+incoming-exclusive files retain their exact incoming blobs. AI Native runtime,
+provider source, immutable migrations and original A5 dossier retain accepted
+first-parent blobs. The capability ledger union has391 unique authored routes;
+the unchanged live-route generator records456 combined static routes. Contracts
+snapshot validates904 tracked inputs; N29 and EDS12 static checks pass with
+their existing NO_GO / deployed-evidence-pending semantics. No operational
+acceptance is inferred from those static results. New full/type/build/browser,
+worker and normal-hook results are still pending.
+
+1. Pin inputs, inspect graph and all incoming paths, confirm clean integration
+   and source read-only status. Record protected refs and installed hook digest.
+2. Merge only the pinned checkpoint into integration with two preserved
+   parents. Inspect every unresolved hunk and all overlapping runtime files.
+3. Reconcile generated union artifacts using their existing canonical tools;
+   check source preservation, migrations, kernel, whitespace and all conflicts.
+4. Freeze the exact index tree and tracked-source export. Run locked frontend
+   strict typecheck, production build, unfiltered unit suite and affected
+   AI Native/Execution browser fixtures. Fixture success is not real API proof.
+5. Run affected worker terminal-event tests without starting a QuantBT run.
+   The installed normal hook covers contracts, Control API build/full tests,
+   isolated PostgreSQL restore checks and the unchanged monorepo verification.
+6. One normal two-parent commit with both Bobby identities; never bypass hooks,
+   weaken tests, refresh baselines or automatically retry a failed gate.
+7. Independently verify actual commit parents/tree/identity, complete ancestry,
+   clean index/worktree, source branch non-interference and phase-owned C4.
+
+All heavy checks use `/usr/local/bin/primus-build` as Bobby, one shared slot.
+Rootful test containers share `primus-build.slice`; private plumbing may reuse
+the qualified R1 public-only Compose renderer wrapper without changing hooks.
+No provider credentials enter source exports, prompts or test environments.
+Dependency preparation may access registries using package metadata only;
+source tests use no external network except their explicit isolated cells.
+
+Existing PASS artifacts are inherited with original SHA/scope/provenance, not
+relabelled as a PASS on the new tree. Fresh impacted checks are mandatory.
+Any legitimate source integration failure stops its stage and is recorded with
+the smallest repair/authority requirement; a stopped result remains stopped.
+
+## 4. Acceptance, residuals and rollback
+
+Acceptance requires every declared source gate, normal hook, exact Git readback
+and C4. Only terminal successful private `SOURCE_CLOSEOUT.json` establishes the
+actual landed SHA; this prepared receipt does not assert a future PASS.
+
+Retain separately: R-09 historical database/ledger reproduction, source-picker
+large-population DOM bound, full authority-guard DR, dossier/provenance
+reconciliation, positive profiles/AR-1/AR-2, sizing custody, authentic legacy
+data, remaining UI/library links and other-provider/subscription qualification.
+Historical Anthropic Q3 PASS remains its original candidate's evidence, not an
+automatic native qualification of this new combination. No paid rerun here.
+
+Teardown exact phase-owned containers/networks/volumes, record root capacity
+(at least20% free), build envelope and runner service states. Never prune shared
+resources. Retain private evidence until Bobby's review; retention review date
+2026-11-26. A failed C4 means source closeout remains open.
+
+If separately requested, rollback is a reviewed merge revert against the first
+parent, never a reset/rewrite of either contributor history. No production
+state changes here, therefore no production rollback or promotion is claimed.
+The receipt informs Thanhvuong of consumer intake; it does not transfer this
+assignment back or require him to redo Bobby's remaining qualification work.
+
+## 5. Stopped frontend gate and owner-approved narrow retake
+
+The first attempt stopped at unfiltered frontend on tree
+`56a8dc0bb564a2275b2f596d535095e512953252` (exit1,1493.24s):905 files passed,
+2 failed,3 skipped;89595 ordinary tests passed,2 failed,5 expected-fail and
+8 skipped. Its controller/finalizer are STOPPED, not resumable. Browser,
+worker, commit, visual and source acceptance were NOT_RUN. Preserve all original
+receipts at `/tmp/anpi-a5-r2-7vI6fVFe`; earlier static/type/build results do not
+qualify the repaired tree.
+
+The unchanged R2 assertion found399 static controller identities against391
+ledger entries, exactly8 missing and no surplus. All eight controllers/routes
+are intact in source; neither parent recorded them. Add source-evidenced,
+uncommissioned entries without changing taxonomy, guards or activation.
+The independent live-route census456 is a different inventory.
+
+The Admin manual-open/Close test failed while System health remained visible.
+One unchanged focused diagnostic reproduced the ledger failure but passed all61
+Admin tests; it does not clear the full-suite failure or establish a runtime
+cause. The approved test-only correction waits for the initial health selection,
+then confirms the manually selected row and distinct pane before closing it.
+Focus-on-open, pane absence and exact-row focus return assertions remain;
+timeouts, runtime and expected behaviour do not change.
+
+Bobby approved the exact four-file packet
+`/tmp/anpi-a5-r2-triage-CvJL8Sv6/A5_R2_FAILURE_AND_REPAIR_REQUEST.md` in the
+2026-11-12 continuation. Only the capability inventory, that single Admin test,
+this receipt and Unified A5-R2 tracking may change. The inherited812 exact
+incoming-exclusive blobs now have one explicit, approved test delta; verify
+all other incoming-exclusive blobs rather than claiming all812 still match.
+
+New single-shot evidence/controller root:
+`/tmp/anpi-a5-r2-repair-XgKCGfyM`. Record the new exact tree in SOURCE_BINDING.json
+after staging these four paths. First run both focused files; failure stops.
+Then fresh type/build/unfiltered frontend, the declared browser/worker profile,
+one normal BobbyAxerol commit, visual and independent Git/C4. No PASS is asserted
+in advance. Additional canonical output or runtime changes require a named
+scope amendment. Native/compute/allowance/push/deployment remain0.
+
+## 6. ANPI-NIGHT-01 v1 approved continuation (2026-11-13 Vietnam date)
+
+Bobby approved the complete [five-phase package](night_20261113/PLAN.md), bound
+to the unchanged parent pins and starting tree in
+[APPROVAL.json](night_20261113/APPROVAL.json). Keep this receipt's earlier failed
+attempts and the original producer dossier intact.
+
+The subsequent browser-cwd attempt correctly started the browser but stopped
+with1/17 Execution cases PASS and16 FAIL: availability was unstubbed and the
+strict501/console guard correctly rejected it. No merge landed. N1 now adds
+the exact GET synthetic availability response, private no-cache/no ETag, with
+method fallback and later OFF override unchanged; a new regression invokes
+the actual shared handler. This is not production capability authorization.
+
+Fresh current-tree type/build/full frontend, AI/Execution browser enumeration
+and execution, worker/static/preservation, normal BobbyAxerol merge, immutable
+visual and independent Git/C4 are mandatory. No earlier full-suite PASS is
+reused for the modified fixture. Private attempt:
+`/tmp/anpi-night-n1-kme8WR6t`; only its terminal successful
+`SOURCE_CLOSEOUT.json` establishes C_N1 and permits the approved N2–N5 work.
+See [N1 closeout requirements](night_20261113/N1_SOURCE_CLOSEOUT.md).
+Native/canonical-compute/new-USD/push/deploy remain0.

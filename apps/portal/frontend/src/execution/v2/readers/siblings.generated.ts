@@ -42,10 +42,18 @@ export const SIBLINGS = {
   },
   "alpha-readiness": {
     gap: "GAP-9", schemaVersion: "portal.execution.alpha-readiness.v1",
-    read: S.obj({ "schema_version": S.lit("portal.execution.alpha-readiness.v1"), "workspace_id": S.str(256), "record_authority": S.lit("PORTAL_PROJECTION"), "read_at_ms": S.ms, "environment": S.en("paper", "sandbox", "live"), "items": S.arr(S.obj({ "alpha_id": S.id, "readiness": S.sec(S.refine(S.obj({ "met": S.int(0), "total": S.int(1) }), (v: any) => v.met <= v.total)), "archive_state": S.sec(S.en("ACTIVE", "PAPER_WATCH", "ARCHIVE_IN_PROGRESS", "ARCHIVED")) }), 200) }),
+    read: S.obj({ "schema_version": S.lit("portal.execution.alpha-readiness.v1"), "workspace_id": S.str(256), "record_authority": S.lit("PORTAL_PROJECTION"), "read_at_ms": S.ms, "environment": S.en("paper", "sandbox", "live"), "items": S.sec(S.arr(S.obj({ "alpha_id": S.id, "readiness": S.sec(S.refine(S.obj({ "met": S.int(0), "total": S.int(1) }), (v: any) => v.met <= v.total)), "archive_state": S.sec(S.en("ACTIVE", "PAPER_WATCH", "ARCHIVE_IN_PROGRESS", "ARCHIVED")) }), 200)) }),
     path: (params) => {
       const query = new URLSearchParams(); for (const key of ["workspace_id","environment"]) if (params[key]) query.set(key, params[key]!);
       return `/readiness${query.toString() === "" ? "" : "?" + query.toString()}`;
+    },
+  },
+  "fleet-map": {
+    gap: "FE-035", schemaVersion: "portal.execution.fleet-map.v1",
+    read: S.refine(S.obj({ "schema_version": S.lit("portal.execution.fleet-map.v1"), "workspace_id": S.str(256), "record_authority": S.lit("PORTAL_PROJECTION"), "read_at_ms": S.ms, "window": S.str(32), "rows": S.arr(S.obj({ "row_key": S.str(2048), "name": S.sec(S.str(256)), "allocation": S.sec(S.obj({ "currency": S.str(32), "value": S.dec })), "window_return": S.sec(S.obj({ "ratio_scale": S.en("FRACTION", "PERCENT"), "value": S.dec })), "net_pnl": S.sec(S.obj({ "currency": S.str(32), "value": S.dec })), "health": S.sec(S.str(256)), "stage_presence": S.arr(S.en("PAPER", "SANDBOX", "CANARY", "LIVE"), 4) }), 1000), "total_count": S.nul(S.int(0)), "truncated": S.bool }), (v: any) => new Set(v.rows.map((r: any) => r.row_key)).size === v.rows.length && (v.truncated === true || v.total_count === null || v.total_count <= v.rows.length)),
+    path: (params) => {
+      const query = new URLSearchParams(); for (const key of ["workspace_id","window"]) if (params[key]) query.set(key, params[key]!);
+      return `/manager/fleet-map${query.toString() === "" ? "" : "?" + query.toString()}`;
     },
   },
   "reconciliation": {

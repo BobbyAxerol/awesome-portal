@@ -190,6 +190,23 @@ export async function stubPortalApi(
     }),
   );
 
+  // Synthetic module discovery only: this does not grant an AI capability.
+  // Keep the exact path, no ETag, and let later per-test OFF overrides win.
+  await page.route("**/api/v1/quantbt/ai-native/availability", (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: { "cache-control": "private, no-cache" },
+      body: JSON.stringify({
+        schema_version: "ai_native.availability.v1",
+        feature_id: "AI_NATIVE_LOOP",
+        state: "AVAILABLE",
+        reason_code: null,
+      }),
+    });
+  });
+
   await page.route("**/api/v1/portal/registry", (route) => void json(route, registry));
   await page.route("**/api/v1/portal/links", (route) => void json(route, links));
   await page.route("**/api/v1/portal/summary", (route) => void json(route, summaryDocument));

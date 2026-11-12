@@ -145,7 +145,9 @@ describe("why nothing is live", () => {
     await loaded();
     const banner = screen.getAllByRole("status").find((n) => n.textContent?.includes("First reason nothing is live"))!;
     expect(banner.textContent).toContain("Command authority: Fail closed");
-    expect(banner.textContent).toContain("PROJECTION, kill switch engaged");
+    // UI review D12: the capability by its plain name and the kill switch as a sentence, not "PROJECTION, kill switch engaged".
+    expect(banner.textContent).toContain("Projection: the kill switch is engaged");
+    expect(banner.textContent).not.toContain("PROJECTION");
   });
 
   it("each action's provenance row gives its code as a display name (the code behind a disclosure), else the activation's sentence", async () => {
@@ -348,7 +350,7 @@ describe("planning", () => {
     await fill(pane);
     fireEvent.click(makePlan(pane));
     await waitFor(() => expect(posts()).toHaveLength(1), SLOW);
-    await waitFor(() => expect(pane.textContent).toContain("COMMAND_R2: kill switch engaged"), SLOW);
+    await waitFor(() => expect(pane.textContent).toContain("Command R2: the kill switch is engaged"), SLOW);
     expect((within(pane).getByRole("button", { name: "Apply" }) as HTMLButtonElement).disabled).toBe(true);
     expect(calls.some((c) => /\/apply$/.test(c.path))).toBe(false);
   });
@@ -544,10 +546,16 @@ describe("the auto-open is once, filter-aware and does not take focus", () => {
   it("a pane the reader opened themselves takes focus and gives it back to that row on Close", async () => {
     mount();
     await loaded();
+    // The initial automatic selection must settle before this manual selection.
+    await waitFor(() => expect(search().get("sel")).toBe("health"), SLOW);
+    const initialPane = await dock();
+    expect(within(initialPane).getByRole("heading", { name: "System health" })).toBeTruthy();
     const row = within(tierTable("Read")).getAllByRole("row")[2]!;
     row.focus();
     fireEvent.click(row);
+    await waitFor(() => expect(row.getAttribute("data-selected")).toBe("true"), SLOW);
     const pane = await dock();
+    expect(pane).not.toBe(initialPane);
     await waitFor(() => expect(document.activeElement).toBe(pane), SLOW);
     fireEvent.click(within(pane).getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("complementary")).toBeNull(), SLOW);
