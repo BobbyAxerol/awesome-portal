@@ -1,0 +1,12 @@
+{
+  "schema": "anpi.night.debt-register.v1",
+  "scope": "Night-local only; original24 and A5 register36 require N5 reconciliation, not implicit closure",
+  "debts": [
+    {"id": "ANPI-N2-HISTORY-01", "status": "BLOCKED_HISTORICAL_GATE_OPEN", "owner": "Bobby", "receipt": "N2_DB_COMPATIBILITY.md", "next": "Authentic executable pre-rename history or separately approved exact forward-fix/input; no shared DB reset or migration rewriting"},
+    {"id": "ANPI-N3-DOCK-01", "status": "OPEN", "owner": "Bobby/frontend", "origin": "Preserved baseline/candidate review", "finding": "Dock minimum height about111px at390 and67px at1280; target access is not full responsive/HiFi acceptance", "next": "Separately scoped design/runtime refinement; capture-only is not a fix"},
+    {"id": "ANPI-N3-HIFI-01", "status": "OPEN", "owner": "Bobby/frontend", "finding": "Narrow side-pane wrapping and full-screen HiFi/responsive qualification outside bounded target acceptance", "next": "Retain original debts and reconcile at N5; no silent baseline change"},
+    {"id": "ANPI-N4-NATIVE-01", "status": "NATIVE_REQUALIFICATION_REQUIRED", "owner": "Bobby/provider", "receipt": "N4_PROVIDER_OFFLINE.md", "finding": "Offline tests do not qualify current-source native behavior; OpenAI/DeepSeek text-only, subscription/proxy OFF", "next": "Separate candidate/model/connection/egress/budget approval before native"},
+    {"id": "ANPI-N5-EXTERNAL-01", "status": "OPEN_NOT_RUN", "owner": "Bobby", "finding": "Real read-only browser, profile/custody/authentic-legacy and full residual reconciliation are separate gates", "next": "Approved N5 after N3 delivery; exact missing inputs become blockers, not synthetic PASS"}
+  ],
+  "source_delivered_is_not_product_accepted": true
+}

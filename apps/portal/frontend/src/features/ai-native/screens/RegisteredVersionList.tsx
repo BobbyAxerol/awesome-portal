@@ -8,8 +8,8 @@
  *    `total`, `next_cursor`); later pages are read one click at a time
  *    through `useRegisteredPages` (S12-P29A) and appended in the server's
  *    order — nothing is fetched unbounded;
- *  - the list draws `REGISTERED_PAGE_SIZE` rows at a time (`Show more` reveals
- *    the next slice of what is already loaded); a filter narrows the loaded
+ *  - the list mounts at most `REGISTERED_PAGE_SIZE` rows; Previous/Next move
+ *    through local windows of what is already loaded; a filter narrows the loaded
  *    rows by alpha id, version label and lifecycle state (client side, over
  *    loaded rows only, and it says so);
  *  - the count line names what is shown, what is loaded, the server total
@@ -50,11 +50,13 @@ const matches = (row: RegisteredRow, needle: string): boolean => {
   return needle.split(/\s+/).filter(Boolean).every((part) => hay.includes(part));
 };
 
-export function registeredCountLine(input: { shown: number; matching: number; loaded: number; total: number | null; filter: string; more: boolean; pageCount: number }): string {
-  const parts = [`showing ${input.shown} of ${input.matching}${input.filter ? " matching" : ""} · ${input.loaded} loaded`];
+export function registeredCountLine(input: { start: number; shown: number; matching: number; loaded: number; total: number | null; filter: string; more: boolean; pageCount: number }): string {
+  const range = input.shown === 0 ? "0–0" : `${input.start + 1}–${input.start + input.shown}`;
+  const parts = [`showing ${range} of ${input.matching} matching loaded · ${input.loaded} loaded`];
   parts.push(input.total === null ? "total not published" : `${input.total} registered in this workspace`);
+  if (input.total !== null && input.loaded < input.total) parts.push(`partial · ${input.loaded} of ${input.total} loaded`);
   if (input.pageCount > 1) parts.push(`${input.pageCount} pages read`);
-  if (input.more) parts.push("more on the server");
+  parts.push(input.more ? "more on the server" : "no further server page published");
   if (input.filter) parts.push(`filter applies to loaded rows only`);
   return parts.join(" · ");
 }
@@ -74,23 +76,23 @@ export function RegisteredVersionList({
 }) {
   const pages = useRegisteredPages(first, alphaId);
   const sources = pages.sources ?? first;
-  const [filter, setFilter] = useState("");
-  const [limit, setLimit] = useState(REGISTERED_PAGE_SIZE);
+  const [view, setView] = useState({ scope: pages.scope, filter: "", start: 0 });
+  const { filter, start } = view.scope === pages.scope ? view : { filter: "", start: 0 };
+  const rowBox = useRef<HTMLDivElement>(null);
   const rows = useMemo(() => sources.registered.entries.map((entry, index) => registeredRowOf(entry, index)), [sources.registered.entries]);
-  /* A page the person asked for is shown at once: the limit grows to the loaded length when the page count rises (never at mount). */
-  const seenPages = useRef(pages.pageCount);
-  useEffect(() => {
-    if (pages.pageCount > seenPages.current) setLimit(rows.length);
-    seenPages.current = pages.pageCount;
-  }, [pages.pageCount, rows.length]);
   const needle = filter.trim().toLowerCase();
   const matching = useMemo(() => rows.filter((row) => matches(row, needle)), [rows, needle]);
-  const shown = matching.slice(0, limit);
+  const shown = matching.slice(start, start + REGISTERED_PAGE_SIZE);
+  // Only local navigation/filter/scope changes reset scroll. A server completion
+  // keeps the person's current window, filter, scroll and keyboard focus.
+  useEffect(() => { if (rowBox.current) rowBox.current.scrollTop = 0; }, [pages.scope, filter, start]);
   const total = sources.registered.total;
   const more = sources.registered.next_cursor !== null;
-  const allLoadedShown = shown.length === matching.length;
-  const count = registeredCountLine({ shown: shown.length, matching: matching.length, loaded: rows.length, total, filter: needle, more, pageCount: pages.pageCount });
+  const previous = start > 0;
+  const next = start + REGISTERED_PAGE_SIZE < matching.length;
+  const count = registeredCountLine({ start, shown: shown.length, matching: matching.length, loaded: rows.length, total, filter: needle, more, pageCount: pages.pageCount });
   const filterId = `${idPrefix}-registered-filter`;
+  const rowsId = `${idPrefix}-registered-rows`;
   return (
     <div className="an-registered-list" data-registered-list data-registered-loaded={rows.length} data-registered-shown={shown.length}>
       <div className="an-registered-head">
@@ -105,51 +107,54 @@ export function RegisteredVersionList({
           placeholder="alpha id · version · state"
           aria-describedby={`${idPrefix}-registered-count`}
           onChange={(event) => {
-            setFilter(event.target.value);
-            setLimit(REGISTERED_PAGE_SIZE);
+            setView({ scope: pages.scope, filter: event.target.value, start: 0 });
           }}
         />
       </div>
-      <span id={`${idPrefix}-registered-count`} className="mono an-note an-registered-count" role="status" data-registered-count>
+      <span id={`${idPrefix}-registered-count`} className="mono an-note an-registered-count" role="status" aria-atomic="true" data-registered-count>
         {count}
       </span>
-      {matching.length === 0 ? (
-        <span className="mono an-absent" data-registered-no-match>
-          {`no loaded version matches "${filter.trim()}" · ${rows.length} loaded${more ? " · more pages on the server are not searched" : ""}`}
-        </span>
-      ) : (
-        <div className="an-registered-rows" role="list" aria-label="Registered versions">
-          {shown.map((row) => (
-            <div key={row.versionId ?? `absent-${row.index}`} role="listitem" className="an-registered-item">
-              {renderRow(row)}
-            </div>
-          ))}
-        </div>
-      )}
-      <div className="an-registered-foot">
-        {!allLoadedShown ? (
-          <button type="button" className="an-btn quiet" data-registered-show-more onClick={() => setLimit((value) => value + REGISTERED_PAGE_SIZE)}>
-            {`Show ${Math.min(REGISTERED_PAGE_SIZE, matching.length - shown.length)} more`}
-          </button>
-        ) : null}
-        {allLoadedShown && more ? (
-          <button
-            type="button"
-            className="an-btn quiet"
-            data-registered-next-page
-            disabled={pages.pending}
-            aria-busy={pages.pending || undefined}
-            title="reads the next page of registered versions · appended in the server's order · nothing is created"
-            onClick={() => void pages.next()}
-          >
-            {pages.pending ? "Reading the next page…" : "Next page"}
-          </button>
-        ) : null}
-        {pages.refusal ? (
-          <span className="an-reason mono" role="alert" data-registered-page-refusal>
-            {pages.refusal}
+      <div ref={rowBox} id={rowsId} className="an-registered-rows">
+        {matching.length === 0 ? (
+          <span className="mono an-absent" data-registered-no-match>
+            {`no loaded version matches "${filter.trim()}" · ${rows.length} loaded${more ? " · more pages on the server are not searched" : ""}`}
           </span>
-        ) : null}
+        ) : (
+          <div className="an-registered-window" role="list" aria-label="Registered versions">
+            {shown.map((row, index) => (
+              <div key={row.versionId ?? `absent-${row.index}`} role="listitem" aria-posinset={start + index + 1} aria-setsize={matching.length} className="an-registered-item">
+                {renderRow(row)}
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="an-registered-foot">
+          {/* Keep controls mounted and focusable at boundaries and after the last
+              server page. These native controls also make the scroll region
+              keyboard reachable when every row action is disabled. */}
+          <button type="button" className="an-btn quiet" data-registered-previous aria-controls={rowsId} aria-disabled={!previous}
+            title="previous window of matching loaded versions · no server read"
+            onClick={() => { if (previous) setView({ scope: pages.scope, filter, start: start - REGISTERED_PAGE_SIZE }); }}>
+            Previous
+          </button>
+          <button type="button" className="an-btn quiet" data-registered-next aria-controls={rowsId} aria-disabled={!next}
+            title="next window of matching loaded versions · no server read"
+            onClick={() => { if (next) setView({ scope: pages.scope, filter, start: start + REGISTERED_PAGE_SIZE }); }}>
+            Next
+          </button>
+          <button type="button" className="an-btn quiet" data-registered-next-page aria-disabled={pages.pending || !more}
+            aria-busy={pages.pending || undefined}
+            title={more ? "reads one server page · appended in server order · use Next to browse loaded versions · nothing is created" : "no further server page published"}
+            onClick={() => { if (!pages.pending && more) void pages.next(); }}>
+            Read next server page
+          </button>
+          {pages.pending ? <span className="mono an-note" role="status">Reading the next server page…</span> : null}
+          {pages.refusal ? (
+            <span className="an-reason mono" role="alert" data-registered-page-refusal>
+              {pages.refusal}
+            </span>
+          ) : null}
+        </div>
       </div>
     </div>
   );

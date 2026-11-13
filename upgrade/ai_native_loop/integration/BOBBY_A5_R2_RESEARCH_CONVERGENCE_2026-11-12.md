@@ -226,3 +226,19 @@ remaining browser/visual/manual gates pending. Owner approved the narrowly bound
 host-metadata continuation, not a full rerun or automatic retry. N2 historical
 blocker and N5 real-API/product gates remain open. OFFLINE_ONLY and
 NATIVE_REQUALIFICATION_REQUIRED; native/compute/newUSD/push/deploy0.
+
+## 10. N3 bounded picker and main target acceptance — 2026-11-13
+
+Exact seven-file slice applied from tested export, +605/-123: at most50 mounted
+rows, separate local navigation/server reads, honest partial/unknown counts and
+late/foreign-scope answer fencing. No backend authority or source-history change.
+Fresh validator86/86 and candidate browser4/4 PASS; baseline4/4 and prior green
+suites are input-bound REUSED, not rerun. Main reviewed355/355 native images by
+path/hash, unread0. [N3 receipt](night_20261113/N3_UI_SCALE.md) binds provenance.
+
+Only `/tmp/anpi-night-n3-delivery-Vmha9D5c/SOURCE_CLOSEOUT.json` establishes
+unchanged hook, landed identity/parent/tree, clean Git and fresh C4, not this
+precommit note. N4 already landed6e0dca6b with normal-hook/Git/C4 PASS. After N3
+terminal success, N5 may execute original approved read-only scope. N2 historical,
+dock/full-HiFi/responsive, profile/custody/legacy and native gates remain open.
+Native/compute/newUSD/push/deploy0; no baseline PNG change.

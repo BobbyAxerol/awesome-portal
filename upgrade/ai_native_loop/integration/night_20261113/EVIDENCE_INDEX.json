@@ -1,0 +1,23 @@
+{
+  "schema": "anpi.night.evidence-index.v1",
+  "purpose": "Authored metadata index; not raw generated output or full-product acceptance",
+  "N1": {"status": "SOURCE_ACCEPTED", "commit": "5e9183f8dba18c30ad2f720ad16184f4638fad4c", "receipt": "N1_SOURCE_CLOSEOUT.md"},
+  "N2": {"status": "BLOCKED_HISTORICAL_GATE_OPEN", "receipt": "N2_DB_COMPATIBILITY.md", "request": "ANPI-N2-HISTORY-01"},
+  "N3": {
+    "status": "AUTOMATED_AND_MAIN_TARGET_REVIEW_PASS_DELIVERY_PENDING",
+    "receipt": "N3_UI_SCALE.md",
+    "source_parent": "6e0dca6b9ee13fb57c75831ecfb80c5881fa281b",
+    "private_run": "/tmp/anpi-night-n3-PNG-continuation-sBZuHDWi/runs/attribution-r9j0z19y",
+    "automated_result_sha256": "463902168cd28d91064a1221006d3e60a0adf58363076e070d9f7fe8f2356daf",
+    "main_review": "/tmp/anpi-night-n3-PNG-continuation-sBZuHDWi/MAIN_FINAL_TARGET_REVIEW.json",
+    "main_review_sha256": "6ce9f1e53899e43dd8f9348ad023156ba76533907938f67538efb6f9ffdb7d42",
+    "manual_counts": {"baseline": 165, "candidate": 190, "unread": 0},
+    "delivery_closeout": "/tmp/anpi-night-n3-delivery-Vmha9D5c/SOURCE_CLOSEOUT.json",
+    "normal_hook": "PENDING_UNCHANGED_HOOK_REQUIRED",
+    "real_api": "NOT_RUN",
+    "full_hifi_responsive": "OPEN_DEBT_NOT_CLOSED_BY_TARGET_REVIEW"
+  },
+  "N4": {"status": "SOURCE_ACCEPTED_OFFLINE_ONLY", "commit": "6e0dca6b9ee13fb57c75831ecfb80c5881fa281b", "receipt": "N4_PROVIDER_OFFLINE.md", "closeout": "/tmp/anpi-night-n4-delivery-KqNUE4aZ/SOURCE_CLOSEOUT.json", "closeout_sha256": "7cb642b5dfb5afd8db09f535a162eb9a6d5d5882844f32fa080c7927f2932218", "native": "NATIVE_REQUALIFICATION_REQUIRED"},
+  "N5": {"status": "NOT_RUN", "dependency": "N3 terminal normal-hook/Git/C4 success; carry external blockers"},
+  "new_caps": {"native": 0, "compute": 0, "usd": 0, "push": false, "deploy": false}
+}

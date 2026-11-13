@@ -21,3 +21,14 @@ No private credentials are needed or read for this package.
 
 Retain private logs/screenshots/dumps and STOPPED receipts for Bobby's review.
 Retention review is a separate owner decision, not an automatic deletion.
+
+## N3 coherent source slice
+
+The seven-file bounded picker (+605/-123) and tracking land together. Read the
+actual SHA/parent/tree from
+`/tmp/anpi-night-n3-delivery-Vmha9D5c/SOURCE_CLOSEOUT.json` after success only.
+Rollback needs a reviewed ordinary revert, not reset/stash/history rewriting.
+It restores cumulative Show more and old registered-page hook behavior; do not
+revert the two workspace mock fields independently from their runtime consumer.
+No backend contract, flag, profile, DB or production state changed. Preserve all
+355 PNGs, raw receipts and old STOPPED roots; external and dock/HiFi debts stay open.

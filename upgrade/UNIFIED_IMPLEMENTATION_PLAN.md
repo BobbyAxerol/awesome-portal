@@ -18907,7 +18907,7 @@ làm đổi Research, chưa enable production và chưa promote dev/main.
 | A4-B6 combination | `BOUNDED_QUALIFICATION / EXTERNAL_GATES_REMAIN` | Recheck affected FE and real-API/browser paths; reuse unchanged qualified native/backend evidence explicitly. No new provider/compute allowance. Positive WFO/FULL05/native-imported, sizing custody and authentic legacy-data gates remain distinct from source acceptance. See §15.27. |
 | A5-R1 source intake | `OWNER_ASSIGNED / CLOSEOUT_ENFORCED_AT_LANDING` | Receive full T5 `d2e2651a…` into C `f50ffde…`, preserving14 original commits; require current affected source checks, one normal hook, exact parents/tree/Bobby identities, clean Git and C4. No Research merge or native/compute allowance; see §15.28. |
 | A5-R2 Research convergence | `SOURCE_ACCEPTED_PRODUCT_GATES_OPEN` | C_N1 `5e9183f8…`, exact T/R parents, 102 incoming commits/T5 preserved, clean Git and independent C4. Fresh full frontend/backend, AI50/Execution17 and immutable visual131 PASS; see §15.30/N1 receipt. No whole-product acceptance. |
-| ANPI-NIGHT-01 N1–N5 | `OWNER_APPROVED / N1_ACCEPTED / N2_BLOCKED / N4_OFFLINE_GATES_PASS` | N4 both strict types/build, offline117/117, affected337PASS1existing-skip, PG7/7+5/5, C4 clean; exact wire/test source delivery is bound to the normal-hook/Git/C4 receipt. N3 remaining browser/visual/manual pending after host-namespace harness correction; N5 NOT_RUN. N2 ANPI-N2-HISTORY-01 remains open. Native0/compute0/USD0/push0/deploy0. See §15.30. |
+| ANPI-NIGHT-01 N1–N5 | `OWNER_APPROVED / N1_ACCEPTED / N2_BLOCKED / N4_SOURCE_ACCEPTED / N3_TARGET_GATES_PASS_DELIVERY_PENDING` | N4 landed6e0dca6b, normal hook/Git/C4 PASS, OFFLINE_ONLY. N3 exact seven files+605/-123 applied; candidate4/4, baseline4/4 REUSED,355/355 main target review PASS; prior frontend/browser/visual input-bound REUSED. N3 source closeout requires unchanged normal hook/Git/C4 at Vmha9D5c; N5 NOT_RUN. N2 ANPI-N2-HISTORY-01 and full product/HiFi/responsive open. Native0/compute0/USD0/push0/deploy0. See §15.30. |
 | Research promotion | `NOT_AUTHORIZED_BY_THIS_PLAN` | Quyết định riêng của Bobby trên exact qualified candidate |
 
 Không đồng nhất bốn mốc A4: `B-RECEIVE` nhận nguồn, `T-CLOSE` chấp nhận phần
@@ -20281,3 +20281,32 @@ N5 real-API acceptance remains NOT_RUN. Provider status is OFFLINE_ONLY /
 NATIVE_REQUALIFICATION_REQUIRED; historical native results are not transplanted.
 N2 historical/profile/custody/legacy/product gates remain open. Native/compute/
 newUSD/push/deploy0; no source-branch intake or PNG baseline update.
+
+### N3 bounded picker — automated and main target review, 2026-11-13
+
+[N3 receipt](ai_native_loop/integration/night_20261113/N3_UI_SCALE.md) records
+the approved seven-file slice+605/-123: at most50 mounted rows, truthful
+local/loaded/total/server-page counts and workspace/alpha/first-page fencing.
+Frozen hashes checked before application. Guide01/02 mapping is scoped to
+picker/data access and approved scale refinement, not full HiFi/dock/responsive.
+
+Latest approval call_91d4beb48a5b453fafaccb8067293d0e/0 admits one private PNG
+reader correction and one candidate continuation. Fresh86/86 tiny tests and
+candidate4/4 PASS; baseline4/4 REUSED,165 original artifacts revalidated. Main
+reviewed355 individual original images by ID/hash, unread0. Prior full frontend
+89,635 ordinary PASS, AI51/51, Execution17/17 and immutable visual131/131 REUSED
+after exact relevant-input proof, not rerun. Old failures/V1 misses/V2 policy
+distinctions and all PNGs remain immutable.
+
+N4 actually landed6e0dca6b with normal-hook/BobbyAxerol/clean-Git/C4 PASS. N3
+delivery is independently decided by
+`/tmp/anpi-night-n3-delivery-Vmha9D5c/SOURCE_CLOSEOUT.json`; no future commit is
+preclaimed. Unchanged normal hook, exact parent/tree, both BobbyAxerol identities,
+clean Git and fresh C4 mandatory. No staging edits during hook or automatic retry.
+Browser C4: two containers absent, three shared runners active, unchanged3CPU/
+high6GiB/max8GiB envelope, root free>20%; delivery needs fresh before/after C4.
+
+After terminal N3 success only, approved N5 may proceed. N2 historical,
+dock/full-HiFi/responsive, profile/custody/legacy and native gates remain open.
+Night-local debt index does not replace N5 reconciliation of original24/A5
+register36. Native/provider/compute/newUSD/push/deploy0; no key read/source intake.

@@ -2843,6 +2843,12 @@ a.an-btn:hover {
   overscroll-behavior: contain;
   padding-right: 2px;
 }
+.an-registered-window {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  gap: 2px;
+}
 .an-registered-item {
   display: flex;
   min-width: 0;
@@ -2857,4 +2863,17 @@ a.an-btn:hover {
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
+  flex: none;
+  position: sticky;
+  bottom: 0;
+  background: var(--paper-raised);
+}
+.an-registered-foot > button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.an-registered-foot > button[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: default;
 }

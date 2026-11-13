@@ -12,7 +12,7 @@ const pages = vi.hoisted(() => ({ first: [] as unknown[], firstCursor: null as s
 vi.mock("../state/drafts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../state/drafts")>()),
   useAuthoringSources: () => ({
-    data: { body: { etag: "e1", registered: { availability: "AVAILABLE", entries: pages.first, next_cursor: pages.firstCursor, total: null, absence: null } } },
+    data: { body: { workspace_id: "ws1", etag: "e1", registered: { availability: "AVAILABLE", entries: pages.first, next_cursor: pages.firstCursor, total: null, absence: null } } },
     error: null,
   }),
 }));
@@ -24,7 +24,7 @@ vi.mock("../api/draftsClient", async (importOriginal) => {
       ...actual.draftsApi,
       sources: vi.fn(async () => {
         const page = pages.later[pages.calls++]!;
-        return { etag: `p${pages.calls}`, body: { registered: { availability: "AVAILABLE", entries: page.entries, next_cursor: page.next, total: null, absence: null } } };
+        return { etag: `p${pages.calls}`, body: { workspace_id: "ws1", registered: { availability: "AVAILABLE", entries: page.entries, next_cursor: page.next, total: null, absence: null } } };
       }),
     },
   };

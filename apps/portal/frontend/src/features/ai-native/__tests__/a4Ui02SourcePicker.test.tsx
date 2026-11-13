@@ -4,8 +4,8 @@
  * fetch is stubbed; nothing here is a real-lane receipt).
  *
  *  - the server's first page (200 entries, total 500, a cursor) draws 50 rows
- *    and an honest count line; `Show 50 more` reveals the loaded rest;
- *  - once every loaded row is shown, `Next page` reads the server's next page
+ *    and an honest count line; Previous/Next browse 50-row local windows;
+ *  - `Read next server page` reads the server's next page on an explicit click
  *    with the cursor and appends it in the server's order (the 201st entry is
  *    the page-2 entry: the F25 / C3 boundary a client cap would have hidden);
  *  - the filter narrows loaded rows only and says so when nothing matches;
@@ -99,31 +99,52 @@ afterEach(() => {
 });
 
 describe("ANPI-P7-UI-02 · a long registered population is a bounded surface", () => {
-  it("draws 50 of the 200 loaded rows with an honest count, reveals the rest 50 at a time, then reads the server's next page on one click", async () => {
+  it("keeps 50 rows mounted through local windows and an explicit server read; item 201 stays reachable", async () => {
     await openPicker();
-    expect(count()).toBe(registeredCountLine({ shown: 50, matching: 200, loaded: 200, total: 500, filter: "", more: true, pageCount: 1 }));
+    expect(count()).toBe(registeredCountLine({ start: 0, shown: 50, matching: 200, loaded: 200, total: 500, filter: "", more: true, pageCount: 1 }));
     expect(count()).toContain("500 registered in this workspace");
     expect(count()).toContain("more on the server");
-    expect(within(list()).queryByRole("button", { name: /Next page/ })).toBeNull(); // not before every loaded row is shown
+    const nextWindow = within(list()).getByRole("button", { name: /^Next$/ });
+    const previous = within(list()).getByRole("button", { name: /^Previous$/ });
+    const nextPage = within(list()).getByRole("button", { name: "Read next server page" });
+    expect(previous.getAttribute("aria-disabled")).toBe("true");
     expect(rows()[0].textContent).toContain("stress-alpha-001");
-    for (let shown = 50; shown < 200; shown += 50) {
-      fireEvent.click(within(list()).getByRole("button", { name: /Show 50 more/ }));
-      await waitFor(() => expect(rows().length).toBe(Math.min(200, shown + 50)));
-    }
-    expect(rows()[199].textContent).toContain("stress-alpha-200");
-    expect(within(list()).queryByRole("button", { name: /Show/ })).toBeNull();
-    const next = within(list()).getByRole("button", { name: "Next page" });
     const reads = calls.filter((call) => call.url.startsWith(`${API}/authoring/sources`)).length;
-    fireEvent.click(next);
-    await waitFor(() => expect(rows().length).toBe(201));
+    nextWindow.focus();
+    for (let start = 50; start < 200; start += 50) {
+      fireEvent.click(nextWindow);
+      expect(rows()).toHaveLength(REGISTERED_PAGE_SIZE);
+      expect(rows()[0].textContent).toContain(`stress-alpha-${String(start + 1).padStart(3, "0")}`);
+      expect(document.activeElement).toBe(nextWindow);
+    }
+    expect(rows()[49].textContent).toContain("stress-alpha-200");
+    expect(nextWindow.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(nextWindow); // boundary guard: neither fetches nor moves
+    expect(calls.filter((call) => call.url.startsWith(`${API}/authoring/sources`))).toHaveLength(reads);
+    nextPage.focus();
+    fireEvent.click(nextPage);
+    fireEvent.click(nextPage); // one GET even before pending has rendered
+    await waitFor(() => expect(count()).toContain("201 loaded"));
+    expect(rows()).toHaveLength(REGISTERED_PAGE_SIZE);
+    expect(rows()[0].textContent).toContain("stress-alpha-151"); // server completion keeps the local window
+    expect(document.activeElement).toBe(nextPage);
     const pageReads = calls.filter((call) => call.url.includes("registered_cursor=c2"));
     expect(pageReads).toHaveLength(1);
     expect(calls.filter((call) => call.url.startsWith(`${API}/authoring/sources`)).length).toBe(reads + 1);
-    expect(rows()[200].textContent).toContain("sma-regime-example"); // the built-in example after the first 200, still reachable
+    fireEvent.click(nextWindow);
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0].textContent).toContain("sma-regime-example"); // the built-in example after the first 200, still reachable
     expect(count()).toContain("201 loaded");
     expect(count()).toContain("2 pages read");
     expect(count()).not.toContain("more on the server");
-    expect(within(list()).queryByRole("button", { name: /Next page/ })).toBeNull();
+    expect(count()).toContain("partial · 201 of 500 loaded");
+    expect(count()).toContain("no further server page published");
+    expect(nextPage.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(nextPage); // exhausted cursor guard
+    expect(calls.filter((call) => call.url.includes("registered_cursor=c2"))).toHaveLength(1);
+    fireEvent.click(previous);
+    expect(rows()).toHaveLength(REGISTERED_PAGE_SIZE);
+    expect(rows()[0].textContent).toContain("stress-alpha-151");
     expect(writes()).toHaveLength(0);
   });
 
@@ -132,7 +153,7 @@ describe("ANPI-P7-UI-02 · a long registered population is a bounded surface", (
     const filter = within(list()).getByRole("searchbox");
     fireEvent.change(filter, { target: { value: "alpha-19" } });
     await waitFor(() => expect(rows().length).toBe(10)); // 190–199
-    expect(count()).toContain("showing 10 of 10 matching · 200 loaded");
+    expect(count()).toContain("showing 1–10 of 10 matching loaded · 200 loaded");
     expect(count()).toContain("filter applies to loaded rows only");
     fireEvent.change(filter, { target: { value: "sma-regime" } });
     await waitFor(() => expect(rows().length).toBe(0));
