@@ -1,6 +1,6 @@
 # ANPI-NIGHT-01 — N1 source closeout
 
-Status: `IMPLEMENTED / FRESH_GATES_PENDING / CLOSEOUT_ENFORCED_AT_LANDING`.
+Status: `SOURCE_ACCEPTED_PRODUCT_GATES_OPEN` — terminal readback 2026-11-12 20:29 UTC.
 Owner approval: [APPROVAL.json](APPROVAL.json). Scope: [PLAN.md §4](PLAN.md).
 Private, single-shot attempt: `/tmp/anpi-night-n1-kme8WR6t`.
 
@@ -77,3 +77,32 @@ Source acceptance is not all-product or release acceptance.
 5. Evidence: only actual receipts may replace NOT_RUN; no cached PASS substitution.
 6. Next: fresh qualification, normal merge commit, visual and independent readback.
 7. Transition: successful `SOURCE_CLOSEOUT.json` plus clean Git/C4 opens N2.
+
+## Terminal readback (additive, after the prepared commit)
+
+C_N1 is `5e9183f8dba18c30ad2f720ad16184f4638fad4c`, tree
+`a256e31e80272a8f44e59f7d944abec211f16b95`. Exact parents above, BobbyAxerol
+author and committer, all 102 incoming commits plus T5 preserved, clean Git.
+Private terminal receipt: `/tmp/anpi-night-n1-kme8WR6t/SOURCE_CLOSEOUT.json`.
+
+- Availability regression 13/13; focused frontend 122 PASS; strict tsc and both
+  production/V2 builds PASS. Unfiltered frontend 908 passed files / 3 skipped,
+  89,610 ordinary PASS + 5 expected failures + 8 skipped = 89,623 total; zero FAIL.
+- AI fixture browser 50/50; Execution browser 17/17, no retries/flaky/skips.
+  Affected worker exit0, 23 tests. Fresh catalogue PG 2/2.
+- Normal hook exit0: contracts 113 files / 1,963 PASS; backend 796 passed files /
+  33 skipped, 14,986 PASS / 182 skipped / 1 todo = 15,169 total, zero FAIL.
+- Visual initial enumeration STOPPED before comparison because private runner
+  omitted the pinned-image marker. Remediation 1/2 changed private plumbing
+  only: image-bound marker and both existing suites (101+30). Four admission
+  tests PASS, enumeration 131, immutable comparison 131/131; no PNG updates.
+  Original failure and qualified inputs remain unchanged.
+- Independent readback verified all receipts/input hashes, actual export and
+  exact absence of 30 owned resources. C4 `NO_ACTION_NEEDED`; root free ~37%,
+  three runner services active; aggregate 3 CPU / high6GiB / max8GiB unchanged.
+
+N1 authored delta relative to the inherited starting tree: eight paths,
++616/-1; inherited 828-path merge is not reassigned authorship. The later
+tracking update containing this section is a successor, not part of C_N1's
+tested tree. N2–N5 may now begin under the existing package approval. Source
+accepted is not profile/custody/legacy/native/product acceptance.

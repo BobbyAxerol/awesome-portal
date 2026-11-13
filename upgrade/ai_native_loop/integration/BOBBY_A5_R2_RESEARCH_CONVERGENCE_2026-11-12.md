@@ -179,3 +179,32 @@ reused for the modified fixture. Private attempt:
 `SOURCE_CLOSEOUT.json` establishes C_N1 and permits the approved N2–N5 work.
 See [N1 closeout requirements](night_20261113/N1_SOURCE_CLOSEOUT.md).
 Native/canonical-compute/new-USD/push/deploy remain0.
+
+## 7. N1 terminal intake — 2026-11-12 20:29 UTC
+
+Source accepted at `5e9183f8dba18c30ad2f720ad16184f4638fad4c`, tree
+`a256e31e80272a8f44e59f7d944abec211f16b95`, exact pinned parents, both identities
+BobbyAxerol; all102 incoming commits/T5 preserved and clean Git. Full frontend
+89,610 ordinary PASS/5 expected-fail/8 skipped, full backend14,986PASS/182skipped/
+1todo; zero failures. AI50/50, Execution17/17, immutable visual131/131, independent
+export/Git/C4 PASS with30 owned resources absent. Source accepted is not full
+profile/custody/legacy/native/release acceptance. See [terminal N1 receipt](night_20261113/N1_SOURCE_CLOSEOUT.md).
+
+The first visual enumeration failed before image comparison; one approved
+private-plumbing remediation added the actual pinned-image admission marker
+and both existing visual suites. No PNG/source/hook/assertion was changed;
+old failed receipts remain immutable. N2 begins under the already approved
+night package with no native/compute/allowance/push/deployment.
+
+## 8. N2 final-attempt disposition — 2026-11-12 21:02 UTC
+
+Strict full backend types PASS; explicit historical upgrade suite2PASS/1FAIL.
+Actual Research/contributor histories upgrade and preserve original facts;
+pre-rename construction fails before its production upgrade because original
+0015 references a relation introduced in0028. This is not an R-09 reproduction.
+Restore and affected DB checks are NOT_RUN. All five owned resources absent,
+C4 NO_ACTION_NEEDED. Two remediation rounds exhausted; no automatic third run.
+[N2 packet](night_20261113/N2_DB_COMPATIBILITY.md) records ANPI-N2-HISTORY-01,
+exact missing input and remaining gates. Normal commit preserves this blocked
+slice, not N2 qualification. N3/N4 may proceed independently after N1; product
+acceptance remains open. Native/compute/new-USD/publication remain0.

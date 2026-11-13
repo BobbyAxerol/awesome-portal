@@ -18906,8 +18906,8 @@ làm đổi Research, chưa enable production và chưa promote dev/main.
 | A4-B5 Research | `R_ALREADY_INCLUDED` | Assigned local R_FINAL `2faa8968…` is already an ancestor of B; no duplicate merge, source-branch write or reset to an older remote mirror. Recheck before landing. |
 | A4-B6 combination | `BOUNDED_QUALIFICATION / EXTERNAL_GATES_REMAIN` | Recheck affected FE and real-API/browser paths; reuse unchanged qualified native/backend evidence explicitly. No new provider/compute allowance. Positive WFO/FULL05/native-imported, sizing custody and authentic legacy-data gates remain distinct from source acceptance. See §15.27. |
 | A5-R1 source intake | `OWNER_ASSIGNED / CLOSEOUT_ENFORCED_AT_LANDING` | Receive full T5 `d2e2651a…` into C `f50ffde…`, preserving14 original commits; require current affected source checks, one normal hook, exact parents/tree/Bobby identities, clean Git and C4. No Research merge or native/compute allowance; see §15.28. |
-| A5-R2 Research convergence | `ANPI_NIGHT_N1_APPROVED / FRESH_GATES_PENDING` | Keep pinned R `7c3d1000…` into A5-R1 `619e0b6f…` and the approved inventory/Admin repair. Bobby approved ANPI-NIGHT-01 v1: exact synthetic availability fixture + regression, fresh full/type/build/browser/worker, normal merge, immutable visual and independent Git/C4. Source acceptance remains enforced at landing; see §15.29–15.30. |
-| ANPI-NIGHT-01 N1–N5 | `OWNER_APPROVED / N1_IMPLEMENTING` | Exact five-phase allowlists, bounded two-round remediation and dependency transitions approved; native0/compute0/USD0/push0/deploy0. N2–N5 implementation waits for N1 acceptance. See §15.30 and the approved package. |
+| A5-R2 Research convergence | `SOURCE_ACCEPTED_PRODUCT_GATES_OPEN` | C_N1 `5e9183f8…`, exact T/R parents, 102 incoming commits/T5 preserved, clean Git and independent C4. Fresh full frontend/backend, AI50/Execution17 and immutable visual131 PASS; see §15.30/N1 receipt. No whole-product acceptance. |
+| ANPI-NIGHT-01 N1–N5 | `OWNER_APPROVED / N1_ACCEPTED / N2_BLOCKED / N3_N4_ELIGIBLE` | N2 strict backend types PASS; actual historical suite2PASS/1FAIL constructing pre-rename SQL, restore/affected DB NOT_RUN, C4 clean; two remediation rounds exhausted. ANPI-N2-HISTORY-01 needs genuine history input/new bounded retake. N3/N4 independently approved; native0/compute0/USD0/push0/deploy0. See §15.30. |
 | Research promotion | `NOT_AUTHORIZED_BY_THIS_PLAN` | Quyết định riêng của Bobby trên exact qualified candidate |
 
 Không đồng nhất bốn mốc A4: `B-RECEIVE` nhận nguồn, `T-CLOSE` chấp nhận phần
@@ -20235,6 +20235,27 @@ expansion. No source-branch writes, push, deployment, native requests, canonical
 QuantBT runs or new allowance. Keep original contributor dossier unchanged.
 
 N1 private single-shot evidence: `/tmp/anpi-night-n1-kme8WR6t`.
-No phase is asserted PASS by this prepared index. Actual command receipts,
-tested tree, landed identity/parents and independent terminal closeout decide
-acceptance. Source accepted remains distinct from all-product/release accepted.
+N1 landed `5e9183f8dba18c30ad2f720ad16184f4638fad4c`; terminal
+`SOURCE_CLOSEOUT.json` at20:29UTC2026-11-12 independently verifies fresh gates,
+identity/parents/history, clean Git, visual131/131 and C4 (30 owned resources
+absent). Private visual plumbing remediation1/2 preserved the initial STOPPED
+enumeration; no source or PNG was changed for it. See
+[N1 receipt](ai_native_loop/integration/night_20261113/N1_SOURCE_CLOSEOUT.md).
+
+N2 now implements only the new disposable runner and two permitted DB tests;
+[N2 packet](ai_native_loop/integration/night_20261113/N2_DB_COMPATIBILITY.md)
+records actual historic Git pins, full-guard restore, explicit ownership and
+failure dispositions. Private attempt `/tmp/anpi-night-n2-TtrwnRaQ`; DB checks
+are NOT_RUN at preparation. N3/N4/N5 are approved, not yet implemented here.
+Source accepted remains distinct from all-product/release accepted.
+
+N2 final permitted retake `/tmp/anpi-night-n2-JGGl6JhZ` stopped at history:
+strict full backend types PASS; actual Research/contributor upgrades PASS;
+pre-rename original SQL cannot construct its schema (0015 references a table
+created in0028). History2PASS/1FAIL/0skip; R-09 not reproduced. Full restore and
+affected DB NOT_RUN. All five owned resources absent/C4 NO_ACTION_NEEDED.
+Both remediation rounds exhausted; no third retake. Preserve the source and
+explicit BLOCKED disposition through a normal commit without claiming N2 PASS.
+See ANPI-N2-HISTORY-01 in the [N2 packet](ai_native_loop/integration/night_20261113/N2_DB_COMPATIBILITY.md).
+N3/N4 remain independently eligible under the already-approved package; N5
+must retain this blocker. No additional native, compute, allowance or publication.
