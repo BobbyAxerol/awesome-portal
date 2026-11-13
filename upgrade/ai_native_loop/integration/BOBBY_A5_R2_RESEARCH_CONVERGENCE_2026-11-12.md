@@ -208,3 +208,21 @@ C4 NO_ACTION_NEEDED. Two remediation rounds exhausted; no automatic third run.
 exact missing input and remaining gates. Normal commit preserves this blocked
 slice, not N2 qualification. N3/N4 may proceed independently after N1; product
 acceptance remains open. Native/compute/new-USD/publication remain0.
+
+## 9. N4 offline bridge qualification — 2026-11-13
+
+Actual isolated patched export on43514f5: strict backend/cross-loop types and
+fresh build PASS; offline117/117; existing337 PASS/1 allowed skip; new PG7/7
+and existing DB5/5 PASS. C4 NO_ACTION_NEEDED with11 exact owned resources absent.
+The real OpenAI invalid-terminal RED probe is repaired by exact wire+4/-2,
+with two new regressions and all prior115/DB7 assertion bodies preserved.
+See [N4 tested-input receipt](night_20261113/N4_PROVIDER_OFFLINE.md).
+
+The three tested source files plus tracking form one normal BobbyAxerol commit;
+only `/tmp/anpi-night-n4-delivery-KqNUE4aZ/SOURCE_CLOSEOUT.json` establishes its
+hook/identity/parents/tree/clean-Git/C4 result. This precommit receipt is not a
+future commit claim. N3 source remains unlanded: six frontend receipts retained,
+remaining browser/visual/manual gates pending. Owner approved the narrowly bound
+host-metadata continuation, not a full rerun or automatic retry. N2 historical
+blocker and N5 real-API/product gates remain open. OFFLINE_ONLY and
+NATIVE_REQUALIFICATION_REQUIRED; native/compute/newUSD/push/deploy0.

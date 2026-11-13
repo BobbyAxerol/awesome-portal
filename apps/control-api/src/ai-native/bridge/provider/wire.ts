@@ -112,8 +112,10 @@ export class WireDecoder {
         const response = object(d.response); begin(response.id);
         if (response.output?.some((v: Json) => v.type !== "message" && v.type !== "reasoning")) throw new WireError("CAPABILITY_UNSUPPORTED");
         if (d.type === "response.completed" && response.status === "completed") this.stop = "END_TURN";
-        else if (response.status === "incomplete") finish(response.incomplete_details?.reason);
-        else throw new WireError("PROVIDER_UNAVAILABLE");
+        else if (d.type === "response.incomplete" && response.status === "incomplete") {
+          if (response.incomplete_details?.reason !== "max_output_tokens") throw new WireError("CAPABILITY_UNSUPPORTED");
+          this.stop = "MAX_OUTPUT_TOKENS";
+        } else throw new WireError("PROVIDER_UNAVAILABLE");
         this.usage = response.usage == null ? {} : object(response.usage); this.terminal = true;
         out.push({ kind: "terminal", reason: this.stop!, usage: this.usage });
       } else if (d.type === "response.failed") throw new WireError("PROVIDER_UNAVAILABLE");

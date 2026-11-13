@@ -18907,7 +18907,7 @@ làm đổi Research, chưa enable production và chưa promote dev/main.
 | A4-B6 combination | `BOUNDED_QUALIFICATION / EXTERNAL_GATES_REMAIN` | Recheck affected FE and real-API/browser paths; reuse unchanged qualified native/backend evidence explicitly. No new provider/compute allowance. Positive WFO/FULL05/native-imported, sizing custody and authentic legacy-data gates remain distinct from source acceptance. See §15.27. |
 | A5-R1 source intake | `OWNER_ASSIGNED / CLOSEOUT_ENFORCED_AT_LANDING` | Receive full T5 `d2e2651a…` into C `f50ffde…`, preserving14 original commits; require current affected source checks, one normal hook, exact parents/tree/Bobby identities, clean Git and C4. No Research merge or native/compute allowance; see §15.28. |
 | A5-R2 Research convergence | `SOURCE_ACCEPTED_PRODUCT_GATES_OPEN` | C_N1 `5e9183f8…`, exact T/R parents, 102 incoming commits/T5 preserved, clean Git and independent C4. Fresh full frontend/backend, AI50/Execution17 and immutable visual131 PASS; see §15.30/N1 receipt. No whole-product acceptance. |
-| ANPI-NIGHT-01 N1–N5 | `OWNER_APPROVED / N1_ACCEPTED / N2_BLOCKED / N3_N4_ELIGIBLE` | N2 strict backend types PASS; actual historical suite2PASS/1FAIL constructing pre-rename SQL, restore/affected DB NOT_RUN, C4 clean; two remediation rounds exhausted. ANPI-N2-HISTORY-01 needs genuine history input/new bounded retake. N3/N4 independently approved; native0/compute0/USD0/push0/deploy0. See §15.30. |
+| ANPI-NIGHT-01 N1–N5 | `OWNER_APPROVED / N1_ACCEPTED / N2_BLOCKED / N4_OFFLINE_GATES_PASS` | N4 both strict types/build, offline117/117, affected337PASS1existing-skip, PG7/7+5/5, C4 clean; exact wire/test source delivery is bound to the normal-hook/Git/C4 receipt. N3 remaining browser/visual/manual pending after host-namespace harness correction; N5 NOT_RUN. N2 ANPI-N2-HISTORY-01 remains open. Native0/compute0/USD0/push0/deploy0. See §15.30. |
 | Research promotion | `NOT_AUTHORIZED_BY_THIS_PLAN` | Quyết định riêng của Bobby trên exact qualified candidate |
 
 Không đồng nhất bốn mốc A4: `B-RECEIVE` nhận nguồn, `T-CLOSE` chấp nhận phần
@@ -20259,3 +20259,25 @@ explicit BLOCKED disposition through a normal commit without claiming N2 PASS.
 See ANPI-N2-HISTORY-01 in the [N2 packet](ai_native_loop/integration/night_20261113/N2_DB_COMPATIBILITY.md).
 N3/N4 remain independently eligible under the already-approved package; N5
 must retain this blocker. No additional native, compute, allowance or publication.
+
+### N4 offline tested-input receipt — 2026-11-13
+
+[N4 receipt](ai_native_loop/integration/night_20261113/N4_PROVIDER_OFFLINE.md)
+records actual remediation1 OFFLINE_GATES_PASS: both strict types, fresh build,
+117/117 new cases,337 PASS/1 existing allowed skip across14 affected files,
+7/7 new PostgreSQL cases and5/5 existing DB cases. Eleven owned resources absent,
+C4 NO_ACTION_NEEDED. Preserve initial missing-FE-media failure and the real
+two-invalid-terminal OpenAI RED reproduction. Exact runtime wire hunk+4/-2
+rejects invalid event/status pairs; new tests retain all original115 cases and
+unchanged seven DB assertions. No auth/policy/capability/precision expansion.
+
+Normal delivery of the exact three-source-file/tracking slice is independently
+decided by `/tmp/anpi-night-n4-delivery-KqNUE4aZ/SOURCE_CLOSEOUT.json`; this
+tested-input note does not preclaim that future hook/commit. Both identities
+must be BobbyAxerol, exact parent/tree and clean Git/C4 must pass. No N3 hunk
+is included; its six frontend receipts stay input-bound while remaining
+browser/visual/manual gates await the approved host-metadata continuation.
+N5 real-API acceptance remains NOT_RUN. Provider status is OFFLINE_ONLY /
+NATIVE_REQUALIFICATION_REQUIRED; historical native results are not transplanted.
+N2 historical/profile/custody/legacy/product gates remain open. Native/compute/
+newUSD/push/deploy0; no source-branch intake or PNG baseline update.
