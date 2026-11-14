@@ -32,3 +32,23 @@ It restores cumulative Show more and old registered-page hook behavior; do not
 revert the two workspace mock fields independently from their runtime consumer.
 No backend contract, flag, profile, DB or production state changed. Preserve all
 355 PNGs, raw receipts and old STOPPED roots; external and dock/HiFi debts stay open.
+
+## N5 independent read-only qualification and tracking
+
+One separate ordinary N5 commit after N3 aec00e56. Resolve its actual SHA and
+tree only from `/tmp/anpi-night-n5-delivery-Q7pN5R2v/SOURCE_CLOSEOUT.json`
+after the unchanged hook/Git/C4 gates succeed; no predicted commit is used.
+The only new canonical test is night-readonly-acceptance.real-spec.ts, plus
+approved tracking/reconciliation. A reviewed ordinary revert of that N5
+commit removes the test/tracking slice, not N1/N3/N4 or contributor history.
+No runtime, deployed profile, shared DB, migration, PNG or provider setting
+was changed, so no production activation/data rollback is claimed.
+
+Retain `/tmp/anpi-night-n5-oracles-SY98CRxf`, its11 original images, before/
+after156-table digests, network attestation, main review and all prior STOPPED
+attempts. Browser teardown removed only its six exact owned resources. Normal
+delivery records its own before/after C4 and quiescence; a failed gate stops
+without automatic retry. Do not rerun green suites, prune shared resources or
+consume a native/compute allowance as rollback. Further retention cleanup is
+a separate reviewed decision. All41 residual IDs stay traceable through the
+original immutable manifests even if this metadata slice is later reverted.

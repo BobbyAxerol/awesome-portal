@@ -242,3 +242,33 @@ precommit note. N4 already landed6e0dca6b with normal-hook/Git/C4 PASS. After N3
 terminal success, N5 may execute original approved read-only scope. N2 historical,
 dock/full-HiFi/responsive, profile/custody/legacy and native gates remain open.
 Native/compute/newUSD/push/deploy0; no baseline PNG change.
+
+## 11. N3 landed; N5 bounded candidate acceptance — 2026-11-14
+
+Independent N3 closeout verifies landed `aec00e56b1f6e04482f82ce8998a76a8c9538bc1`,
+exact parent6e0dca6b/treeb03c756d, both BobbyAxerol identities, unchanged normal
+hook, clean Git and C4 PASS. That is the tested runtime parent for N5; no new
+Research/Thanhvuong source is imported and no existing identity is rewritten.
+
+[N5 handoff](night_20261113/N5_FINAL_HANDOFF.md) binds actual real TEST browser
+9/9,156-table before/after equality and zero-business-write attestation, five
+picker widths, scoped session/source/foreign/OFF reads, main11/11 original
+images and exact6-resource C4 PASS. Fresh strict and profile guards PASS.
+Green backend/frontend/fixture/visual evidence is input-bound REUSED, not
+rerun. Two mistaken new-test oracles and the isolated TEST reader profile
+were specifically owner-approved; production flags/runtime remain untouched.
+
+All24 original manifest entries map to36 A5 IDs plus five night-local IDs;
+41 distinct IDs stay individually assessed, not silently closed. Historical,
+profile, custody, genuine legacy, current-provider-native and full HiFi/dock
+requirements remain open in the [reconciled register](night_20261113/DEBT_REGISTER.json).
+No qualification authority or unused P7 allowance is inherited.
+
+N5's separate unchanged normal-hook/BobbyAxerol/Git/C4 result is enforced at
+landing by `/tmp/anpi-night-n5-delivery-Q7pN5R2v/SOURCE_CLOSEOUT.json`, never by
+an anticipated SHA in this packet. Source convergence and bounded TEST reads
+are not all-product/release acceptance. No reverse handoff to Thanhvuong is
+required; Bobby retains remaining qualification. A receipt draft below names
+open requirements without assigning him unapproved runtime/data/provider work.
+Native/compute/newUSD/push/deploy0; no shared DB reset, old migration edit or
+protected-branch write. Retain all earlier failures and producer dossier.

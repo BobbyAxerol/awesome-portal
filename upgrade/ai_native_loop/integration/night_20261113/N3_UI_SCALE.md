@@ -99,3 +99,17 @@ Native/provider requests0, canonical compute0,newUSD0,push0/deploy0; no key read
 Next: normal BobbyAxerol author AND committer commit, exact parent/tree,
 clean index/worktree and fresh C4. After terminal success only, execute already
 approved N5 read-only candidate/reconciliation scope. Source != product accepted.
+
+## Terminal landing readback recorded by N5 — 2026-11-14
+
+The preparation status above is historical. Actual N3 commit:
+`aec00e56b1f6e04482f82ce8998a76a8c9538bc1`, parent
+`6e0dca6b9ee13fb57c75831ecfb80c5881fa281b`, tree
+`b03c756d311d535eaaf5e4135a7bc60eeae83910`. Both identities BobbyAxerol;
+normal hook exit0 with matching Trace2 witness, clean Git and C4 PASS.
+Terminal closeout SHA256:
+`7d869c0ddf22acfe4ffb70c6188e29a6ddb0bc8b1789666daa5cc3d42164a396`.
+Source boundary is accepted independently of full-product/UI gates.
+N5 real9-case read-only qualification now PASS under its own exact TEST
+profile; see [N5 handoff](N5_FINAL_HANDOFF.md), not an inferred N3 real run.
+N3 source was not amended or combined with N5. Existing debts remain open.

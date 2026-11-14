@@ -18907,7 +18907,7 @@ làm đổi Research, chưa enable production và chưa promote dev/main.
 | A4-B6 combination | `BOUNDED_QUALIFICATION / EXTERNAL_GATES_REMAIN` | Recheck affected FE and real-API/browser paths; reuse unchanged qualified native/backend evidence explicitly. No new provider/compute allowance. Positive WFO/FULL05/native-imported, sizing custody and authentic legacy-data gates remain distinct from source acceptance. See §15.27. |
 | A5-R1 source intake | `OWNER_ASSIGNED / CLOSEOUT_ENFORCED_AT_LANDING` | Receive full T5 `d2e2651a…` into C `f50ffde…`, preserving14 original commits; require current affected source checks, one normal hook, exact parents/tree/Bobby identities, clean Git and C4. No Research merge or native/compute allowance; see §15.28. |
 | A5-R2 Research convergence | `SOURCE_ACCEPTED_PRODUCT_GATES_OPEN` | C_N1 `5e9183f8…`, exact T/R parents, 102 incoming commits/T5 preserved, clean Git and independent C4. Fresh full frontend/backend, AI50/Execution17 and immutable visual131 PASS; see §15.30/N1 receipt. No whole-product acceptance. |
-| ANPI-NIGHT-01 N1–N5 | `OWNER_APPROVED / N1_ACCEPTED / N2_BLOCKED / N4_SOURCE_ACCEPTED / N3_TARGET_GATES_PASS_DELIVERY_PENDING` | N4 landed6e0dca6b, normal hook/Git/C4 PASS, OFFLINE_ONLY. N3 exact seven files+605/-123 applied; candidate4/4, baseline4/4 REUSED,355/355 main target review PASS; prior frontend/browser/visual input-bound REUSED. N3 source closeout requires unchanged normal hook/Git/C4 at Vmha9D5c; N5 NOT_RUN. N2 ANPI-N2-HISTORY-01 and full product/HiFi/responsive open. Native0/compute0/USD0/push0/deploy0. See §15.30. |
+| ANPI-NIGHT-01 N1–N5 | `N1_ACCEPTED / N2_BLOCKED / N3_ACCEPTED / N4_OFFLINE_ACCEPTED / N5_BOUNDED_QUALIFICATION_PASS_CLOSEOUT_ENFORCED_AT_LANDING` | N3 aec00e56 landed separately, normal hook/Git/C4 PASS. N5 real current-bundle TEST browser9/9,156-table readonly equality,66 profile negatives, fresh strict and11/11 main images PASS; existing frontend/AI51/Execution17/visual131 input-bound REUSED. Separate normal N5 commit/Git/C4 enforced by terminal closeout;41 residual IDs reconciled, not closed. Historical/native/profile/custody/legacy/full HiFi remain open. Native0/compute0/USD0/push0/deploy0. See §15.30/N5. |
 | Research promotion | `NOT_AUTHORIZED_BY_THIS_PLAN` | Quyết định riêng của Bobby trên exact qualified candidate |
 
 Không đồng nhất bốn mốc A4: `B-RECEIVE` nhận nguồn, `T-CLOSE` chấp nhận phần
@@ -20310,3 +20310,50 @@ After terminal N3 success only, approved N5 may proceed. N2 historical,
 dock/full-HiFi/responsive, profile/custody/legacy and native gates remain open.
 Night-local debt index does not replace N5 reconciliation of original24/A5
 register36. Native/provider/compute/newUSD/push/deploy0; no key read/source intake.
+
+### N3 landed and N5 bounded qualification — 2026-11-14
+
+N3 actually landed `aec00e56b1f6e04482f82ce8998a76a8c9538bc1`, parent
+`6e0dca6b9ee13fb57c75831ecfb80c5881fa281b`, tree
+`b03c756d311d535eaaf5e4135a7bc60eeae83910`. Its unchanged hook, both BobbyAxerol
+identities, clean Git and fresh C4 PASS are independently recorded in
+`/tmp/anpi-night-n3-delivery-Vmha9D5c/SOURCE_CLOSEOUT.json`. Earlier pending
+notes above are preserved as preparation history, not current blockers.
+
+[N5 final handoff](ai_native_loop/integration/night_20261113/N5_FINAL_HANDOFF.md)
+records the one owner-approved oracle/TEST-profile retake at
+`/tmp/anpi-night-n5-oracles-SY98CRxf`: nine real browser cases PASS with no
+skip/flaky/retry, five widths390/660/1280/1440/1680, actual source identity,
+cursor201 boundary, session deep-link/reload/Back, foreign refusal and OFF.
+Both snapshots cover156 real tables with equal count/content hashes; network
+write attestation PASS, no jobs/attempts/outbox or compute, exact6 resources
+absent/C4 PASS. Main reviewed11/11 original images; bounded read-target PASS
+does not close dock/full-HiFi/responsive debt. Private guards29/29, actual
+snapshot predicate24/24, real config/factory66 negative cases and fresh strict
+PASS. Prior failed attempts stay STOPPED, not relabelled as successful.
+
+Only the new read-only real-spec and approved tracking change; no runtime,
+migration, deployed profile, permission, PNG, installed hook or source-branch
+change. Private TEST readers are enabled with real UnavailableAnalysisTransport;
+provider/local-runner/dispatch/producer/fixture flags remain OFF. Analysis's
+actual sweep timer is enabled, not patched; zero-work and table equality are
+proved. Backend/frontend builds, full frontend89,635 ordinary PASS/5 expected-
+fail/8 skipped, AI51/Execution17 and immutable visual131 are explicitly REUSED
+after current input comparisons, never rerun or claimed fresh native proof.
+
+N5 reconciles the actual immutable24-row closing-manifest ledger with all36
+A5 register rows, F25/C3 and `(new)` aliases retained, plus five night IDs:
+41 distinct IDs, not41 closed findings. [Debt register](ai_native_loop/integration/night_20261113/DEBT_REGISTER.json)
+keeps producer reports separate from independently verified or missing gates.
+Historical ANPI-N2-HISTORY-01, AR-1 positive WFO/FULL05, AR-2 FULL06/imported
+semantics, custody same-window readback, authentic legacy data, current native
+provider qualification and full UI remain explicit outside-scope blockers.
+
+The N5 source-closeout point is the separately committed packet after the
+unchanged normal hook, exact parent/tree/ancestry/BobbyAxerol identities, clean
+Git and final C4. Terminal authority:
+`/tmp/anpi-night-n5-delivery-Q7pN5R2v/SOURCE_CLOSEOUT.json`; this tested-input
+note does not fabricate a future SHA or hook PASS. No staging changes during
+hook; failure stops without retry. Night scope completion is not whole-product,
+release, production activation or permission to begin new qualification.
+Additional native/compute/USD/push/deploy remain0; old P7 grants are not reused.
