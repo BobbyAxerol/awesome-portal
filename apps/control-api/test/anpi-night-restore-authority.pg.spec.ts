@@ -9,7 +9,7 @@ import { Pool } from "pg";
 import { describe, expect, it } from "vitest";
 import { runControlApiMigrations } from "../src/cli/migrate";
 
-const BASELINE = "5e9183f8dba18c30ad2f720ad16184f4638fad4c";
+const BASELINE = "e88f6458f4e5e6053616976cd1581ed78e30d4ab";
 const MARKER = "TEST_ONLY_DISPOSABLE_TWO_CLUSTERS";
 const MANIFEST = "/evidence/CELL.json";
 const migrations = join(__dirname, "../migrations");
@@ -26,6 +26,225 @@ const stable = (value: unknown): string => JSON.stringify(value, (_key, item: un
   item && typeof item === "object" && !Array.isArray(item)
     ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => a.localeCompare(b))) : item);
 const sortRows = (rows: unknown[]) => rows.map(stable).sort();
+
+// Diagnostics only: never used as the acceptance predicate or to normalize
+// the snapshots. Preserve missing keys separately from serialized values.
+function diagnoseSnapshots(source: Facts, restored: Facts) {
+  const categories = [...new Set([...Object.keys(source), ...Object.keys(restored)])].sort().map(name => {
+    const sourcePresent = Object.prototype.hasOwnProperty.call(source, name);
+    const restoredPresent = Object.prototype.hasOwnProperty.call(restored, name);
+    const sourceBytes = JSON.stringify(source[name]);
+    const restoredBytes = JSON.stringify(restored[name]);
+    return { name, source_present: sourcePresent, restored_present: restoredPresent,
+      source_count: Array.isArray(source[name]) ? source[name].length : null,
+      restored_count: Array.isArray(restored[name]) ? restored[name].length : null,
+      source_serialized_sha256: sourceBytes === undefined ? null : sha(sourceBytes),
+      restored_serialized_sha256: restoredBytes === undefined ? null : sha(restoredBytes),
+      differs: sourcePresent !== restoredPresent || sourceBytes !== restoredBytes };
+  });
+  return { categories, differing_categories: categories.filter(value => value.differs).map(value => value.name) };
+}
+
+// R3 is an explicitly approved representation-comparison rule. Raw snapshots
+// and their raw equality verdict are retained separately, never called equal.
+const SEMANTIC_RULE = "anpi.night.verified-structural-equivalence.v2";
+const CHECK_TARGETS = [
+  ["ai_native", "artifact_manifests", "artifact_manifests_storage_ref_shape_check"],
+  ["public", "execution_instance_registration_commands", "execution_instance_registration_commands_check1"],
+  ["public", "execution_pending_recall_commands", "execution_pending_recall_commands_check1"],
+  ["public", "governance_approval_analytics_scopes", "governance_approval_analytics_scopes_currency_check"],
+  ["public", "governance_approval_analytics_scopes", "governance_approval_analytics_scopes_portfolio_id_check"],
+] as const;
+const ACL_TARGET = ["public", "portal_migration_history_joins_v1"] as const;
+// A replacement callback keeps SQL's dollar-plus-quote literal; String.replace
+// otherwise expands it as the suffix special replacement pattern.
+const narrowedCurrencyPattern = (definition: string) =>
+  definition.replace("'^[A-Z0-9]+$'", () => "'^[A-Z]+$'");
+type CheckProof = { identity: readonly string[]; source: string; restored: string;
+  source_canonical: string; restored_canonical: string };
+type AclProof = { owner: string; acl: unknown; acl_is_default: boolean; effective: string[] };
+type SemanticProof = { rule: string; checks: CheckProof[]; acl: { source: AclProof; restored: AclProof } };
+
+function factRows(facts: Facts, category: string): Facts[] {
+  expect(Array.isArray(facts[category]), category).toBe(true);
+  return (facts[category] as unknown[]).map(value => {
+    expect(typeof value, "serialized catalog row").toBe("string");
+    return JSON.parse(value as string) as Facts;
+  });
+}
+
+function namedRow(facts: Facts, category: string, identity: readonly string[]): Facts {
+  const rows = factRows(facts, category).filter(row => row.nspname === identity[0]
+    && row.relname === identity[1] && (identity.length === 2 || row.conname === identity[2]));
+  expect(rows, "one exact catalog identity").toHaveLength(1);
+  return rows[0];
+}
+
+function verifiedSnapshots(source: Facts, restored: Facts, proof: SemanticProof): [Facts, Facts] {
+  expect(proof.rule).toBe(SEMANTIC_RULE);
+  expect(proof.checks).toHaveLength(CHECK_TARGETS.length);
+  expect(new Set(proof.checks.map(row => stable(row.identity))).size).toBe(CHECK_TARGETS.length);
+  const normalized: [Facts, Facts] = [structuredClone(source), structuredClone(restored)];
+  for (const identity of CHECK_TARGETS) {
+    const matches = proof.checks.filter(row => stable(row.identity) === stable(identity));
+    expect(matches).toHaveLength(1);
+    const record = matches[0];
+    const a = namedRow(source, "constraints", identity), b = namedRow(restored, "constraints", identity);
+    expect([a.contype, a.convalidated, a.condeferrable, a.condeferred]).toEqual(["c", true, false, false]);
+    expect([b.contype, b.convalidated, b.condeferrable, b.condeferred]).toEqual(["c", true, false, false]);
+    expect(record.source).toBe(a.definition);
+    expect(record.restored).toBe(b.definition);
+    expect(record.source_canonical.startsWith("CHECK (")).toBe(true);
+    expect(record.restored_canonical).toBe(record.source_canonical);
+    for (const facts of normalized) facts.constraints = factRows(facts, "constraints").map(row =>
+      stable(row.nspname === identity[0] && row.relname === identity[1] && row.conname === identity[2]
+        ? { ...row, definition: record.source_canonical } : row)).sort();
+  }
+  for (const [index, key] of (["source", "restored"] as const).entries()) {
+    const row = namedRow(index === 0 ? source : restored, "relations", ACL_TARGET);
+    const record = proof.acl[key];
+    expect({ owner: record.owner, acl: record.acl, acl_is_default: record.acl_is_default })
+      .toEqual({ owner: row.owner, acl: row.acl, acl_is_default: row.acl_is_default });
+    expect(record.effective.length).toBeGreaterThan(0);
+    normalized[index].relations = factRows(normalized[index], "relations").map(value =>
+      stable(value.nspname === ACL_TARGET[0] && value.relname === ACL_TARGET[1]
+        ? { ...value, acl: record.effective.slice().sort(), acl_is_default: "VERIFIED_EFFECTIVE_ACL" } : value)).sort();
+  }
+  expect(proof.acl.restored.effective.slice().sort()).toEqual(proof.acl.source.effective.slice().sort());
+  // Any extra identity, category, owner, bit, state, dependency or value fails.
+  expect(normalized[1], "R3 exact remainder plus server-verified representations").toEqual(normalized[0]);
+  return normalized;
+}
+
+async function canonicalCheck(db: Pool, schema: string, table: string, definition: string): Promise<string> {
+  expect(definition.startsWith("CHECK (") && definition.length <= 16_384).toBe(true);
+  const client = await db.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("SET LOCAL search_path=pg_catalog");
+    // Empty TEMP clone only: no source table DDL, no writes to seeded rows.
+    await client.query(`CREATE TEMP TABLE anpi_n2_check_proof (LIKE ${tableName(schema, table)}) ON COMMIT DROP`);
+    const roundTrip = async (value: string): Promise<string> => {
+      await client.query(`ALTER TABLE pg_temp.anpi_n2_check_proof ADD CONSTRAINT n2_proof ${value}`);
+      const rows = (await client.query(`SELECT pg_get_constraintdef(oid,false) AS definition FROM pg_constraint
+        WHERE conrelid='pg_temp.anpi_n2_check_proof'::regclass AND conname='n2_proof'`)).rows;
+      expect(rows).toHaveLength(1);
+      await client.query("ALTER TABLE pg_temp.anpi_n2_check_proof DROP CONSTRAINT n2_proof");
+      return rows[0].definition as string;
+    };
+    const once = await roundTrip(definition);
+    expect(await roundTrip(once), "server canonical form must be stable").toBe(once);
+    return once;
+  } finally { await client.query("ROLLBACK"); client.release(); }
+}
+
+async function effectiveAcl(db: Pool): Promise<AclProof> {
+  const args = [...ACL_TARGET];
+  const raw = (await db.query(`SELECT pg_get_userbyid(c.relowner) AS owner,c.relacl IS NULL AS acl_is_default,
+    ARRAY(SELECT x::text FROM unnest(c.relacl) x ORDER BY x::text) AS acl
+    FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+    WHERE n.nspname=$1 AND c.relname=$2 AND c.relkind='r'`, args)).rows;
+  expect(raw).toHaveLength(1);
+  const entries = (await db.query(`SELECT pg_get_userbyid(x.grantor) AS grantor,
+    CASE WHEN x.grantee=0 THEN 'PUBLIC' ELSE pg_get_userbyid(x.grantee) END AS grantee,
+    x.privilege_type,x.is_grantable FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+    CROSS JOIN LATERAL aclexplode(COALESCE(c.relacl,acldefault('r',c.relowner))) x
+    WHERE n.nspname=$1 AND c.relname=$2 AND c.relkind='r'`, args)).rows;
+  return { ...raw[0], effective: sortRows(entries) } as AclProof;
+}
+
+async function semanticProof(source: Pool, restored: Pool, a: Facts, b: Facts): Promise<SemanticProof> {
+  const checks: CheckProof[] = [];
+  for (const identity of CHECK_TARGETS) {
+    const left = namedRow(a, "constraints", identity).definition as string;
+    const right = namedRow(b, "constraints", identity).definition as string;
+    checks.push({ identity, source: left, restored: right,
+      source_canonical: await canonicalCheck(source, identity[0], identity[1], left),
+      restored_canonical: await canonicalCheck(restored, identity[0], identity[1], right) });
+  }
+  return { rule: SEMANTIC_RULE, checks, acl: { source: await effectiveAcl(source), restored: await effectiveAcl(restored) } };
+}
+
+describe("ANPI NIGHT N2 restore diagnostics without a database", () => {
+  it("exposes ACL/dependency/role/sequence/content and missing/extra differences without altering inputs", () => {
+    const source: Facts = { acl: ["portal=r/portal"], dependencies: ["owner:portal", "grant:runtime"],
+      roles: [{ name: "runtime", superuser: false }], sequence_values: [{ last_value: "7", is_called: true }],
+      table_content: [{ count: 2, sorted_content_sha256: "a".repeat(64) }] };
+    const before = JSON.stringify(source);
+    expect(diagnoseSnapshots(source, structuredClone(source)).differing_categories).toEqual([]);
+    const mutations: [string, (value: Facts) => void][] = [
+      ["acl", value => { value.acl = ["portal=arwdDxt/portal"]; }],
+      ["dependencies", value => { value.dependencies = ["owner:portal"]; }],
+      ["dependencies", value => { value.dependencies = ["owner:portal", "grant:runtime", "grant:foreign"]; }],
+      ["roles", value => { value.roles = [{ name: "runtime", superuser: true }]; }],
+      ["sequence_values", value => { value.sequence_values = [{ last_value: "8", is_called: true }]; }],
+      ["table_content", value => { value.table_content = [{ count: 2, sorted_content_sha256: "b".repeat(64) }]; }],
+      ["acl", value => { delete value.acl; }],
+      ["extra", value => { value.extra = []; }],
+    ];
+    for (const [category, mutate] of mutations) {
+      const restored = structuredClone(source);
+      mutate(restored);
+      const report = diagnoseSnapshots(source, restored);
+      expect(report.differing_categories).toEqual([category]);
+      const row = report.categories.find(value => value.name === category)!;
+      expect(row.source_present).toBe(category !== "extra");
+      expect(row.restored_present).toBe(Object.prototype.hasOwnProperty.call(restored, category));
+      expect(row.source_serialized_sha256).not.toBe(row.restored_serialized_sha256);
+      expect(JSON.stringify(source)).toBe(before);
+    }
+  });
+
+  it("R3 proofs remain bound to raw facts and reject semantic, authority and unknown deltas", () => {
+    expect(narrowedCurrencyPattern("CHECK (currency ~ '^[A-Z0-9]+$'::text)"))
+      .toBe("CHECK (currency ~ '^[A-Z]+$'::text)");
+    const definition = "CHECK (((x > 0) AND (x < 9)))";
+    const canonical = "CHECK ((x > 0) AND (x < 9))";
+    const source: Facts = { constraints: CHECK_TARGETS.map(([nspname, relname, conname]) => stable({
+      nspname, relname, conname, contype: "c", convalidated: true, condeferrable: false, condeferred: false, definition })),
+      relations: [stable({ nspname: ACL_TARGET[0], relname: ACL_TARGET[1], owner: "portal",
+        acl: ["portal=arwdDxt/portal"], acl_is_default: false })],
+      roles: [stable({ role: "runtime", superuser: false })], functions: [stable({ owner: "portal" })],
+      dependencies: ["owner", "grant"], sequence_values: [{ last_value: "7" }], table_content: [{ hash: "source" }] };
+    const restored = structuredClone(source);
+    restored.constraints = factRows(source, "constraints").map(row => stable({ ...row, definition: canonical }));
+    restored.relations = [stable({ ...namedRow(source, "relations", ACL_TARGET), acl: [], acl_is_default: true })];
+    const effective = [stable({ grantor: "portal", grantee: "portal", privilege_type: "SELECT", is_grantable: false })];
+    const proof: SemanticProof = { rule: SEMANTIC_RULE, checks: CHECK_TARGETS.map(identity => ({ identity,
+      source: definition, restored: canonical, source_canonical: canonical, restored_canonical: canonical })),
+    acl: { source: { owner: "portal", acl: ["portal=arwdDxt/portal"], acl_is_default: false, effective },
+      restored: { owner: "portal", acl: [], acl_is_default: true, effective: [...effective] } } };
+    const before = stable([source, restored, proof]);
+    verifiedSnapshots(source, restored, proof);
+    const mutations: ((facts: Facts, evidence: SemanticProof) => void)[] = [
+      facts => { facts.roles = [stable({ role: "runtime", superuser: true })]; },
+      facts => { facts.functions = [stable({ owner: "night_restore" })]; },
+      facts => { facts.dependencies = ["owner"]; }, facts => { facts.dependencies = ["owner", "grant", "extra"]; },
+      facts => { facts.sequence_values = [{ last_value: "8" }]; }, facts => { facts.table_content = [{ hash: "changed" }]; },
+      facts => { facts.extra = []; }, facts => { delete facts.roles; },
+      facts => { (facts.constraints as string[]).pop(); },
+      facts => { (facts.constraints as string[]).push(stable({ conname: "extra" })); },
+      facts => { facts.constraints = factRows(facts, "constraints").map(row => stable({ ...row, convalidated: false })); },
+      facts => { facts.constraints = factRows(facts, "constraints").map(row => stable({ ...row, definition: "CHECK (x > 1)" })); },
+      (_facts, evidence) => { evidence.checks[0].restored_canonical = "CHECK (x > 1)"; },
+      (_facts, evidence) => { evidence.checks.pop(); },
+      (_facts, evidence) => { evidence.checks[0] = structuredClone(evidence.checks[1]); },
+      (_facts, evidence) => { evidence.acl.restored.owner = "night_restore"; },
+      (_facts, evidence) => { evidence.acl.restored.acl_is_default = false; },
+      (_facts, evidence) => { evidence.acl.restored.effective = []; },
+      (_facts, evidence) => { evidence.acl.restored.effective.push(stable({ grantee: "PUBLIC", privilege_type: "SELECT" })); },
+      ...["grantor", "grantee", "privilege_type", "is_grantable"].map(key => (_facts: Facts, evidence: SemanticProof) => {
+        evidence.acl.restored.effective[0] = stable({ ...JSON.parse(effective[0]), [key]: key === "is_grantable" ? true : "changed" });
+      }),
+    ];
+    for (const mutate of mutations) {
+      const facts = structuredClone(restored), evidence = structuredClone(proof);
+      mutate(facts, evidence);
+      expect(() => verifiedSnapshots(source, facts, evidence)).toThrow();
+      expect(stable([source, restored, proof])).toBe(before);
+    }
+  });
+});
 
 function loadCell(): Cell {
   expect(process.env.ANPI_NIGHT_TEST_CELL, "night marker").toBe(MARKER);
@@ -382,6 +601,23 @@ async function verifyBootstrapExclusion(source: Pool, restored: Pool, cell: Cell
         OR d.classid IN ('pg_namespace'::regclass,'pg_default_acl'::regclass)))
       OR (d.classid='pg_database'::regclass AND d.objid=(SELECT oid FROM pg_database WHERE datname=current_database())))`, [role])).rows;
   expect(uses, "bootstrap role must own/grant no application object").toEqual([]);
+  // Pinned initdb roles have no pg_shdepend ownership edges. Check owner
+  // columns directly as well; R2 exposed extension members hidden by that fact.
+  const directOwners = (await restored.query(`SELECT kind,object FROM (
+      SELECT 'relation' AS kind,format('%I.%I',n.nspname,c.relname) AS object,c.relowner AS owner
+        FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE ${userSchema}
+      UNION ALL SELECT 'function',p.oid::regprocedure::text,p.proowner
+        FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE ${userSchema}
+      UNION ALL SELECT 'type',format('%I.%I',n.nspname,t.typname),t.typowner
+        FROM pg_type t JOIN pg_namespace n ON n.oid=t.typnamespace WHERE ${userSchema}
+      UNION ALL SELECT 'schema',n.nspname,n.nspowner FROM pg_namespace n WHERE ${userSchema}
+      UNION ALL SELECT 'extension',e.extname,e.extowner FROM pg_extension e
+        JOIN pg_namespace n ON n.oid=e.extnamespace WHERE ${userSchema}
+      UNION ALL SELECT 'event_trigger',evtname,evtowner FROM pg_event_trigger
+      UNION ALL SELECT 'default_acl',d.oid::text,d.defaclrole FROM pg_default_acl d
+      UNION ALL SELECT 'database',datname,datdba FROM pg_database WHERE datname=current_database()
+    ) objects WHERE owner=(SELECT oid FROM pg_roles WHERE rolname=$1)`, [role])).rows;
+  expect(directOwners, "bootstrap role must directly own no application object, including pinned dependencies").toEqual([]);
   expect((await restored.query("SELECT 1 FROM pg_db_role_setting s JOIN pg_roles r ON r.oid=s.setrole WHERE r.rolname=$1", [role])).rows).toEqual([]);
   return role;
 }
@@ -427,7 +663,29 @@ describe.skipIf(!requested)("ANPI NIGHT N2 complete restore authority on two dis
         const original = await snapshot(source);
         const copy = await snapshot(restored, ignored);
         expect(sha(stable(original)), "source unchanged since SEED").toBe(seedResult.snapshot_sha256);
-        expect(copy, "full structural, ACL, dependency, role and content equivalence").toEqual(original);
+        const structures = JSON.stringify({ schema_version: "anpi.night.restore-structures.v1",
+          baseline: BASELINE, owner: cell.owner, manifest_sha256: result.manifest_sha256, stage: "COMPARE",
+          synthetic: "TEST_ONLY", vendor_egress: false, source_snapshot: original, restored_snapshot: copy,
+          source_stable_sha256: sha(stable(original)), diagnostic: diagnoseSnapshots(original, copy) }, null, 2) + "\n";
+        writeFileSync("/evidence/n2-restore-COMPARE-structures.json", structures, { mode: 0o600, flag: "wx" });
+        result.structures_sha256 = sha(structures);
+        let rawEqual = true;
+        try {
+          expect(copy, "full structural, ACL, dependency, role and content equivalence").toEqual(original);
+        } catch (error) {
+          if (!(error instanceof Error) || error.name !== "AssertionError") throw error;
+          rawEqual = false;
+        }
+        result.raw_snapshot_equality = rawEqual ? "PASS" : "FAIL";
+        const proof = await semanticProof(source, restored, original, copy);
+        verifiedSnapshots(original, copy, proof);
+        const equivalence = JSON.stringify({ schema_version: SEMANTIC_RULE, baseline: BASELINE,
+          owner: cell.owner, manifest_sha256: result.manifest_sha256, structures_sha256: result.structures_sha256,
+          raw_snapshot_equality: result.raw_snapshot_equality, proof, status: "PASS",
+          synthetic: "TEST_ONLY", vendor_egress: false }, null, 2) + "\n";
+        writeFileSync("/evidence/n2-restore-COMPARE-equivalence.json", equivalence, { mode: 0o600, flag: "wx" });
+        result.equivalence_sha256 = sha(equivalence);
+        result.acceptance_rule = SEMANTIC_RULE;
         result.snapshot_sha256 = sha(stable(original));
         result.table_content = original.table_content;
         result.compared_categories = Object.keys(original);
@@ -447,5 +705,25 @@ describe.skipIf(!requested)("ANPI NIGHT N2 complete restore authority on two dis
       await Promise.all([source.end(), restored.end()]);
       writeFileSync(`/evidence/n2-restore-${stage}-result.json`, JSON.stringify(result, null, 2) + "\n", { mode: 0o600, flag: "wx" });
     }
+  }, 180_000);
+
+  it("uses real PostgreSQL canonical CHECK parsing and rejects changed predicates", async () => {
+    const cell = loadCell(), db = pool(cell.source);
+    try {
+      const before = await snapshot(db);
+      const nested = "CHECK ((((octet_length(currency) >= 2) AND (octet_length(currency) <= 12)) AND (currency ~ '^[A-Z0-9]+$'::text)))";
+      const flat = "CHECK (((octet_length(currency) >= 2) AND (octet_length(currency) <= 12) AND (currency ~ '^[A-Z0-9]+$'::text)))";
+      const canonical = await canonicalCheck(db, "public", "governance_approval_analytics_scopes", nested);
+      expect(await canonicalCheck(db, "public", "governance_approval_analytics_scopes", flat)).toBe(canonical);
+      const changed = [
+        flat.replace(">= 2", ">= 3"), flat.replace("<= 12", "<= 11"),
+        flat.replace(" AND ", " OR "), flat.replace("octet_length", "char_length"),
+        narrowedCurrencyPattern(flat),
+        "CHECK (((octet_length(currency) >= 2) AND (currency ~ '^[A-Z0-9]+$'::text)))",
+      ];
+      for (const definition of changed)
+        expect(await canonicalCheck(db, "public", "governance_approval_analytics_scopes", definition)).not.toBe(canonical);
+      expect(await snapshot(db), "TEMP proof/negative checks leave full source facts unchanged").toEqual(before);
+    } finally { await db.end(); }
   }, 180_000);
 });

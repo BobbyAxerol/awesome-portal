@@ -272,3 +272,61 @@ required; Bobby retains remaining qualification. A receipt draft below names
 open requirements without assigning him unapproved runtime/data/provider work.
 Native/compute/newUSD/push/deploy0; no shared DB reset, old migration edit or
 protected-branch write. Retain all earlier failures and producer dossier.
+
+### N2 renewed R1 approved — 2026-11-14
+
+After N5 landed `e88f6458f4e5e6053616976cd1581ed78e30d4ab`, Bobby approved
+ANPI-N2-HISTORY-01/R1: correct the historical fixture to actual pre-rename
+parent `e18d21f223ea1a25e485801fad30265306b144d6`, pin C_N5 plus exact
+overlays and retain every original SQL byte and the unchanged production CLI.
+One new attempt plus at most two scoped remediations; four test/runner paths
+and six tracking paths only. Admission17/17 PASS, qualification NOT_RUN at
+preparation. [N2 packet](night_20261113/N2_DB_COMPATIBILITY.md) records the
+request digest and upgrade/restore/security/normal-hook/Git/C4 exit gates.
+No new source intake, shared DB or native/compute/USD/push/deploy authority.
+
+### H1 terminal R1 and independent readiness — 2026-11-16
+
+R1 final attempt `/tmp/anpi-night-n2-H1final_PT8AgktT` has strict PASS,
+three reconstructed Git history upgrades/idempotence plus pure oracle4/4,
+SEED1/1 and an executed unfiltered roles/custom archive restore. Unchanged
+full snapshot COMPARE still FAILS; matched non-pinned application ownership
+does not justify any equivalence claim. Restored postcompare negatives and
+affectedDB10 NOT_RUN. Exact7 resources absent/C4 clean, no running job or new
+commit; all R1 source remediation allowance is consumed.
+
+Four-hour package H2/H3/H4 readiness packets under
+`/tmp/anpi-acceptance-4h-run-I7UcR5q6` are complete, including actual profile
+binding/capability gaps, scoped custody/legacy inputs and full provider
+fingerprint-based offline receipt reuse. None closes positive runtime/native
+acceptance. H5 runtime repair remains NOT_STARTED behind H1; its precise dock
+audit/proposal fallback is available. Original contributor/source history,
+41 residual IDs and product gates remain intact. No reverse handoff or new
+Research merge is inferred. Native/compute/USD/push/deploy additions0.
+
+## 12. H1 reviewed R4 composite; normal source landing enforced — 2026-11-17
+
+Bobby explicitly approved R2 forensics, R3 structural-equivalence v2 and R4
+compiled-fixture continuation with bounded successor/mountpoint recovery.
+Final R3 donor strict/history4/SEED4/COMPARE4 are input-bound REUSED, not rerun;
+its affected9/10 and raw equality FAIL remain retained failures. Separate
+PostgreSQL CHECK/complete-effective-ACL proof PASS preserves all other exact
+structural/data/security checks. No production migration or authority changed.
+
+Fresh `/tmp/anpi-night-n2-R4mount_son0I82Z` compiler283.38s, unchanged offline
+fixture smoke6.77s and original affectedDB10/10(0skip)66.46s PASS. Primary
+independent composite review PASS, SHA256
+51db461b8de3747e924236d62f2f203817f828365a493abcadb11082655e4710;
+10993 source files/complete dependencies bound, no export mismatch. Exact four
+containers and internal network absent/C4 clean. [N2 receipt](night_20261113/N2_DB_COMPATIBILITY.md)
+retains the original failures and actual scope/denominator distinctions.
+
+Only successful `/tmp/anpi-night-n2-R4mount_son0I82Z/SOURCE_CLOSEOUT.json`
+establishes N5 parent, actual normal hook/commit/tree, both BobbyAxerol
+identities, preserved contributor ancestry, clean Git and final C4. This
+qualification/tracking note is not a claim that a future source commit passed.
+H5 dock refinement waits for that terminal closeout and uses a separate commit.
+H2–H4 readiness is complete, not positive-profile/custody/native acceptance.
+Authentic operational backup/original R-09, prefix0158 checker, positive AR1/AR2,
+custody/genuine legacy, current native and full HiFi/responsive remain open.
+Deadline10:00 Vietnam18Nov; native/auth/compute/USD/push/deploy additions0.

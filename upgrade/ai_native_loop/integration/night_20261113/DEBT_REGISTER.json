@@ -43,7 +43,7 @@
     {"id": "F79", "producer_id": "F79", "original24": true, "producer_status": "OPEN", "producer_request": "R-10",
       "status": "RESEARCH_FLAKE_OPEN", "owner": "Bobby/Research", "next": "Keep R-10 reproduction and dedicated disposition; night receipt reuse does not erase historical failures"},
     {"id": "F80", "producer_id": "F80", "original24": true, "producer_status": "OPEN", "producer_request": "R-09",
-      "status": "HISTORICAL_DATABASE_OPEN", "owner": "Bobby/DB", "next": "N2 did not reproduce R-09; follow ANPI-N2-HISTORY-01 for real history input, full-guard restore and affected DB gates"},
+      "status": "RECONSTRUCTED_HISTORY_FULL_GUARD_TEST_RESTORE_QUALIFIED_ORIGINAL_R09_OPEN", "owner": "Bobby/DB", "next": "R4 reviewed composite qualifies reconstructed Git history, full-guard TEST restore and fresh affected10; normal source closeout is enforced at landing. Raw representation FAIL and all old STOPPED attempts retained; authentic backup/original R-09 remain open"},
     {"id": "F84", "producer_id": "F84", "original24": true, "producer_status": "VERIFIED_CONSUMER_AT_C", "producer_request": "R-11 (design)",
       "status": "SCOPED_CONSUMER_ACCEPTED_FULL_UI_OPEN", "owner": "Bobby/frontend", "next": "Retain scoped fixture and N3 individual target review; all eight screens/full HiFi are not accepted by those targets"},
     {"id": "F85", "producer_id": "F85", "original24": true, "producer_status": "REPAIRED_AT_C_VERIFIED_CONSUMER", "producer_request": null,
@@ -73,7 +73,7 @@
     {"id": "F-G1-06", "producer_id": "F-G1-06 (new)", "original24": false, "producer_status": "RESOLVED_IN_HARNESS", "producer_request": "R-14 (closed by pkt08: README note)",
       "status": "PRODUCER_HARNESS_RESOLUTION_RETAINED", "owner": "Bobby/test infrastructure", "next": "Preserve pkt08 README/procedure provenance; harness result is not native/product acceptance"},
     {"id": "F-G4-01", "producer_id": "F-G4-01 (new)", "original24": false, "producer_status": "RESOLVED_IN_HARNESS_AT_C", "producer_request": "R-15 (closed by pkt08: pg_restore -L without TRIGGER entries)",
-      "status": "PARTIAL_RESTORE_PROCEDURE_RETAINED_FULL_GUARD_OPEN", "owner": "Bobby/DB", "next": "A restore omitting TRIGGER entries cannot substitute for full restore-authority; keep N2 historical/full-guard gate open"},
+      "status": "FULL_GUARD_TEST_RESTORE_COMPOSITE_QUALIFIED_SOURCE_CLOSEOUT_AT_LANDING", "owner": "Bobby/DB", "next": "Retain original partial restore, raw equality FAIL and separately approved v2 PostgreSQL CHECK/complete-ACL proof PASS. R3 SEED4/COMPARE4 plus fresh R4 affected10 are reviewed; actual normal hook/Git-C4 closeout still required. No authentic operational backup claim"},
     {"id": "F-G8-01", "producer_id": "F-G8-01 (new)", "original24": false, "producer_status": "RESOLVED_SPEC_ADAPTED_AT_C", "producer_request": "none (consumer fix, pkt09)",
       "status": "PRODUCER_CONSUMER_RESOLUTION_RETAINED", "owner": "Bobby/integration", "next": "Keep pkt09 adapted-spec proof with its scope; N5 does not redefine its acceptance oracle"},
     {"id": "F-G8-02", "producer_id": "F-G8-02 (new)", "original24": false, "producer_status": "RESOLVED_SPEC_ADAPTED_AT_C", "producer_request": "none (consumer fix, pkt09); owner review at merge",
@@ -84,7 +84,7 @@
       "status": "MIGRATION_OBSERVER_NOTE_RETAINED", "owner": "Bobby/test infrastructure", "next": "Retain pgmigrations observer correction as a harness note; not authority to edit migrations or shared DB"}
   ],
   "debts": [
-    {"id": "ANPI-N2-HISTORY-01", "status": "BLOCKED_HISTORICAL_GATE_OPEN", "owner": "Bobby", "receipt": "N2_DB_COMPATIBILITY.md", "next": "Authentic executable pre-rename history or separately approved exact forward-fix/input; no shared DB reset or migration rewriting"},
+    {"id": "ANPI-N2-HISTORY-01", "status": "COMPOSITE_QUALIFIED_SOURCE_CLOSEOUT_ENFORCED_AT_LANDING", "owner": "Bobby", "receipt": "N2_DB_COMPATIBILITY.md", "next": "Composite51db461b binds donor strict/history4/SEED4/COMPARE4 and fresh compiler/smoke/affected10 PASS; raw equality FAIL and approved v2 proof stay distinct. Only successful R4mount_son0I82Z/SOURCE_CLOSEOUT.json closes normal hook/identity/tree/Git-C4. Authentic restore and physical-prefix checker debt remain separate"},
     {"id": "ANPI-N3-DOCK-01", "status": "OPEN", "owner": "Bobby/frontend", "origin": "Preserved baseline/candidate review", "finding": "Dock minimum height about111px at390 and67px at1280; target access is not full responsive/HiFi acceptance", "next": "Separately scoped design/runtime refinement; capture-only is not a fix"},
     {"id": "ANPI-N3-HIFI-01", "status": "OPEN", "owner": "Bobby/frontend", "finding": "Narrow side-pane wrapping and full-screen HiFi/responsive qualification outside bounded target acceptance", "next": "All original debts retained through N5 reconciliation; separately scoped refinement, no silent baseline change"},
     {"id": "ANPI-N4-NATIVE-01", "status": "NATIVE_REQUALIFICATION_REQUIRED", "owner": "Bobby/provider", "receipt": "N4_PROVIDER_OFFLINE.md", "finding": "Offline tests do not qualify current-source native behavior; OpenAI/DeepSeek text-only, subscription/proxy OFF", "next": "Separate candidate/model/connection/egress/budget approval before native"},

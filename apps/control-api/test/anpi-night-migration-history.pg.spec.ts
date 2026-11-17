@@ -10,13 +10,13 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runControlApiMigrations, N09_GOVERNANCE_MIGRATION, N09_LEDGER_SENTINEL_MIGRATION,
   STAGED_ACTIVATION_MIGRATION } from "../src/cli/migrate";
 
-const BASELINE = "5e9183f8dba18c30ad2f720ad16184f4638fad4c";
+const BASELINE = "e88f6458f4e5e6053616976cd1581ed78e30d4ab";
 const MANIFEST = "/evidence/CELL.json";
 const current = join(__dirname, "../migrations");
 const pins = {
   research: "4b8622e50dc84e26886ecfdeb050968a1c245d3e",
   contributor: "404d5f0c76e520650be3e11c61f3342eac63b71a",
-  pre_rename: "726dbf4bf7a09ce1660ae896ceef512f061fcf6a",
+  pre_rename: "e18d21f223ea1a25e485801fad30265306b144d6",
 } as const;
 type Lineage = keyof typeof pins;
 type Target = { container: string; system_identifier: string; url: string; database: string; user?: string };
@@ -90,13 +90,15 @@ function verifyHistory(cell: Cell, lineage: Lineage): Facts {
     expect(actual[filename], `${lineage}/${filename}`).toBe(history.files[filename]);
   }
   if (lineage === "pre_rename") {
-    // git ls-tree of the pinned commit has 29 files: ordinals 0000..0028.
+    // Actual parent BEFORE the short-lived rename: 29 files, 0000..0027
+    // including the two original 0012 siblings. Never reorder/edit SQL.
     // Pin the complete filename->SHA256 map, not a slice of today's SQL.
     expect(names).toHaveLength(29);
-    expect(sha(JSON.stringify(actual))).toBe("ea06371ef029f03b4ec3903e233de9232d9346c058f7d30da1929a3bc36820ec");
-    expect(names).toContain("1723680000028_execution-n09-governance-workflow.sql");
+    expect(sha(JSON.stringify(actual))).toBe("55b21f512c75e96d37cfe406af525977e6b7cf8b856ff6a64833019dae246a79");
+    expect(names).not.toContain("1723680000028_execution-n09-governance-workflow.sql");
     expect(names).not.toContain(`${N09_LEDGER_SENTINEL_MIGRATION}.sql`);
-    expect(names).not.toContain(`${N09_GOVERNANCE_MIGRATION}.sql`);
+    expect(names).toContain(`${N09_GOVERNANCE_MIGRATION}.sql`);
+    for (const name of names) expect(actual[name]).toBe(catalog.manifest.files[name.slice(0, -4)]);
   } else {
     expect(catalog.manifest.source_pins[lineage]).toBe(pins[lineage]);
     const expected = Object.fromEntries(catalog.manifest.lineages[lineage]!.map(name => [`${name}.sql`, catalog.manifest.files[name]]));
@@ -131,6 +133,65 @@ async function labelledData(db: Pool): Promise<Facts> {
   for (const name of ["portal_users", "workspaces"]) result[name] = (await db.query(`SELECT to_jsonb(t)::text AS row FROM public.${name} t ORDER BY to_jsonb(t)::text COLLATE "C"`)).rows;
   return result;
 }
+function assertPreservedData(before: Facts, after: Facts, lineage: Lineage): void {
+  // Compare complete keyed rows, not JSON serialization across two schemas.
+  // Original 0035 adds exactly these defaults; no old field is discarded.
+  const keys = { portal_users: "user_id", workspaces: "workspace_id" } as const;
+  expect(Object.keys(after).sort()).toEqual(Object.keys(before).sort());
+  expect(Object.keys(before).sort()).toEqual(Object.keys(keys).sort());
+  for (const table of Object.keys(keys) as (keyof typeof keys)[]) {
+    const index = (facts: Facts) => {
+      const rows = facts[table] as { row: string }[];
+      const parsed = rows.map(value => JSON.parse(value.row) as Record<string, unknown>);
+      const ids = parsed.map(value => value[keys[table]]);
+      expect(ids.every(value => typeof value === "string" && value.length > 0)).toBe(true);
+      expect(new Set(ids).size, `${table}: duplicate immutable ID`).toBe(rows.length);
+      return new Map(parsed.map(value => [value[keys[table]] as string, value]));
+    };
+    const oldRows = index(before), newRows = index(after);
+    expect([...newRows.keys()].sort(), `${table}: complete population`).toEqual([...oldRows.keys()].sort());
+    for (const [id, original] of oldRows) {
+      if (lineage === "pre_rename" && table === "portal_users") {
+        expect(Object.hasOwn(original, "account_revision")).toBe(false);
+        expect(Object.hasOwn(original, "archived_at")).toBe(false);
+        expect(newRows.get(id), `${table}/${id}: every old field plus exact 0035 defaults`).toEqual({
+          ...original, account_revision: 1, archived_at: null,
+        });
+      } else expect(newRows.get(id), `${table}/${id}: every original field`).toEqual(original);
+    }
+  }
+}
+
+it("preservation oracle accepts only exact schema additions and rejects data/population corruption", () => {
+  // TEST_ONLY unit inputs; these are not historical database evidence.
+  const row = (value: Record<string, unknown>) => ({ row: JSON.stringify(value) });
+  const user = { user_id: "TEST_ONLY_USER", username: "unchanged", role: "USER", status: "ACTIVE",
+    created_at: "2026-01-01T00:00:00.123456+00:00" };
+  const workspace = { workspace_id: "TEST_ONLY_WORKSPACE", owner_user_id: user.user_id, name: "unchanged" };
+  const before: Facts = { portal_users: [row(user)], workspaces: [row(workspace)] };
+  const upgraded = { ...user, account_revision: 1, archived_at: null };
+  const after: Facts = { portal_users: [row(upgraded)], workspaces: [row(workspace)] };
+  assertPreservedData(before, after, "pre_rename");
+  for (const lineage of ["research", "contributor"] as const) assertPreservedData(after, after, lineage);
+  // Reordering serialization cannot change logical facts or lose precision.
+  assertPreservedData(before, { ...after, portal_users: [row(Object.fromEntries(Object.entries(upgraded).reverse()))] }, "pre_rename");
+  const { username: _missing, ...missingField } = upgraded;
+  const corruptions: Facts[] = [
+    { ...after, portal_users: [row({ ...upgraded, username: "changed" })] },
+    { ...after, portal_users: [row(missingField)] },
+    { ...after, portal_users: [] },
+    { ...after, portal_users: [row(upgraded), row({ ...upgraded, user_id: "TEST_ONLY_EXTRA" })] },
+    { ...after, portal_users: [row(upgraded), row(upgraded)] },
+    { ...after, portal_users: [row({ ...upgraded, user_id: "TEST_ONLY_REPLACED" })] },
+    { ...after, portal_users: [row({ ...upgraded, unexpected_column: null })] },
+    { ...after, portal_users: [row({ ...upgraded, account_revision: 2 })] },
+    { ...after, portal_users: [row({ ...upgraded, archived_at: "2026-01-01T00:00:00Z" })] },
+    { ...after, portal_users: [row({ ...upgraded, created_at: "2026-01-01T00:00:00.123+00:00" })] },
+    { ...after, workspaces: [row({ ...workspace, owner_user_id: "TEST_ONLY_OTHER" })] },
+    { ...after, workspaces: [row({ ...workspace, unexpected_column: null })] },
+  ];
+  for (const corruption of corruptions) expect(() => assertPreservedData(before, corruption, "pre_rename")).toThrow();
+});
 async function seed(db: Pool, lineage: Lineage): Promise<void> {
   const user = `TEST_ONLY_N2_${lineage}_USER`;
   const ws = `TEST_ONLY_N2_${lineage}_WORKSPACE`;
@@ -227,22 +288,14 @@ describe.skipIf(!requested)("ANPI NIGHT N2 actual immutable Git migration histor
         row.historical_log_sha256 = sha(JSON.stringify(historicLogs));
 
         if (lineage === "pre_rename") {
+          expect(ledgerNames(before)).toContain(N09_GOVERNANCE_MIGRATION);
           expect(ledgerNames(before)).toContain(STAGED_ACTIVATION_MIGRATION);
           expect(ledgerNames(before)).not.toContain(N09_LEDGER_SENTINEL_MIGRATION);
           const logs: string[] = [];
           row.raw_full_catalogue = await captureRefusal(() => rawRun(url.href, current, logs));
-          expect(row.raw_full_catalogue).toMatchObject({ refused: true });
-          expect(String((row.raw_full_catalogue as Facts).message)).toContain("Not run migration");
-          expect(await ledger(db), "raw full runner cannot write past its order refusal").toEqual(before);
-          // The rename is the first mismatch in this exact old catalogue. A
-          // second, explicitly diagnostic selection isolates the next missing
-          // sentinel. It executes no SQL and does not repair/fake a ledger.
-          const ignorePattern = `^${N09_GOVERNANCE_MIGRATION}\\.sql$`;
-          row.sentinel_probe_catalogue_exclusion = `${N09_GOVERNANCE_MIGRATION}.sql`;
-          row.raw_sentinel_order = await captureRefusal(() => rawRun(url.href, current, logs, ignorePattern));
-          expect(row.raw_sentinel_order).toMatchObject({ refused: true,
+          expect(row.raw_full_catalogue).toMatchObject({ refused: true,
             message: `Not run migration ${N09_LEDGER_SENTINEL_MIGRATION} is preceding already run migration ${STAGED_ACTIVATION_MIGRATION}` });
-          expect(await ledger(db)).toEqual(before);
+          expect(await ledger(db), "raw full runner cannot write past its order refusal").toEqual(before);
           expect(await labelledData(db)).toEqual(saved);
           row.raw_order_logs = logs;
         }
@@ -253,17 +306,29 @@ describe.skipIf(!requested)("ANPI NIGHT N2 actual immutable Git migration histor
         row.production_cli_logs = cliLogs;
         const after = await ledger(db);
         row.production_ledger = after;
-        expect(await labelledData(db), "labelled user/workspace facts survive the production outcome").toEqual(saved);
-        if (cli.refused) {
-          // Only a precise fail-closed history refusal qualifies as the negative
-          // case. Connection, SQL or unexpected runtime failures stay failures.
-          expect(lineage, "R/T upgrades are required to succeed").toBe("pre_rename");
-          expect(String(cli.message)).toMatch(/history join v1 refused: (applied migration definition is missing|unknown or partial branch history)/);
-          expect(ledgerNames(after)).toContain("1723680000028_execution-n09-governance-workflow");
-          expect(ledgerNames(after)).not.toContain(catalog.JOIN_NAME);
-          expect((await db.query("SELECT to_regclass('public.portal_migration_history_joins_v1') AS receipt")).rows[0].receipt).toBeNull();
-          row.disposition = "REPRODUCED / HISTORICAL_GATE_OPEN";
-          row.production_preflight_changed_ledger = JSON.stringify(before) !== JSON.stringify(after);
+        const upgradedData = await labelledData(db);
+        assertPreservedData(saved, upgradedData, lineage);
+        row.labelled_data_preservation = { keyed_complete_rows: true, all_original_fields: true,
+          exact_added_defaults: lineage === "pre_rename" ? { account_revision: 1, archived_at: null } : {} };
+        expect(cli, "all three original Git histories must really upgrade; refusal is not PASS").toEqual({ refused: false });
+        if (lineage === "pre_rename") {
+          row.join = await joinFacts(db, "combined");
+          const originalRows = before.map(value => JSON.parse(value) as { id: number; name: string; run_on: string });
+          const staged = originalRows.find(value => value.name === STAGED_ACTIVATION_MIGRATION)!;
+          const afterRows = after.map(value => JSON.parse(value) as { id: number; name: string; run_on: string });
+          // Only the existing production helper may shift the original suffix
+          // by one and insert the assertion sentinel. No fixture ledger writes.
+          for (const original of originalRows) {
+            expect(afterRows.find(value => value.name === original.name)).toEqual({ ...original,
+              id: original.id >= staged.id ? original.id + 1 : original.id });
+          }
+          expect(afterRows.find(value => value.name === N09_LEDGER_SENTINEL_MIGRATION)).toEqual({
+            id: staged.id, name: N09_LEDGER_SENTINEL_MIGRATION, run_on: staged.run_on });
+          const currentNames = readdirSync(current).filter(file => /\.(sql|js)$/.test(file))
+            .map(file => file.replace(/\.(sql|js)$/, "")).sort(catalog.order);
+          expect(ledgerNames(after)).toEqual(currentNames);
+          row.reconstruction = "ORIGINAL_GIT_SQL_TEST_HISTORY_NOT_PRODUCTION_BACKUP";
+          row.controlled_sentinel_recovery = true;
         } else {
           row.join = await joinFacts(db, lineage);
           // Historical rows remain byte-for-byte real, including microseconds.
@@ -271,12 +336,12 @@ describe.skipIf(!requested)("ANPI NIGHT N2 actual immutable Git migration histor
           const forward = readdirSync(current).filter(file => /\.(sql|js)$/.test(file))
             .map(file => file.replace(/\.(sql|js)$/, "")).filter(name => Number(name.split("_")[0]) > 1723680000205).sort(catalog.order);
           expect(ledgerNames(after).slice(before.length)).toEqual([catalog.JOIN_NAME, ...forward]);
-          await runControlApiMigrations(url.href, current, line => cliLogs.push(line));
-          expect(await ledger(db), "production CLI retry is idempotent").toEqual(after);
-          expect(await labelledData(db)).toEqual(saved);
-          row.retry_idempotent = true;
-          row.historical_gate = "PASS";
         }
+        await runControlApiMigrations(url.href, current, line => cliLogs.push(line));
+        expect(await ledger(db), "production CLI retry is idempotent").toEqual(after);
+        expect(await labelledData(db), "retry preserves the entire upgraded schema and all row values").toEqual(upgradedData);
+        row.retry_idempotent = true;
+        row.historical_gate = "PASS";
         row.status = "PASS";
       } finally {
         await db.end();

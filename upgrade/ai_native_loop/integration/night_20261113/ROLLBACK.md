@@ -52,3 +52,43 @@ without automatic retry. Do not rerun green suites, prune shared resources or
 consume a native/compute allowance as rollback. Further retention cleanup is
 a separate reviewed decision. All41 residual IDs stay traceable through the
 original immutable manifests even if this metadata slice is later reverted.
+
+## N2 renewed R1 history/restore qualification
+
+The approved correction affects only the two existing PG tests, isolated
+runner/admission regressions and six tracking paths. A reviewed ordinary
+revert of its actual landed commit restores those test bindings; it must not
+revert N5, change frozen SQL/CLI or rewrite contributor history. Resolve the
+future actual commit only from successful terminal readback, not a guess.
+Retain original STOPPED attempts and the new private R1 approval/input seals,
+genuine ledgers, full dumps and raw failures. Teardown only exact new owned
+disposable clusters/network/children. No shared DB, deployed profile or
+production activation change. Exhausted allowance/out-of-scope defects stop.
+
+R1 final attempt `/tmp/anpi-night-n2-H1final_PT8AgktT` stopped at COMPARE;
+all7 exact owned resources are absent/C4 clean and its service is terminal.
+There is no new landed R1 SHA to revert and no runtime/data rollback to run.
+Preserve the pending ten-path test/tracking overlay, every original failure,
+full dumps and exact hashes. Do not reset/discard the overlay, relabel a
+failure or invoke the prepared green-only delivery helper. New qualification
+requires a newly approved bounded packet; R1 remaining attempts0.
+
+## N2 R2–R4 composite and separate normal source landing
+
+The owner-approved R3 PostgreSQL CHECK/complete-ACL proof is versioned
+separately from retained raw equality FAIL. Final donor positives are not a
+rewritten R3 STOPPED receipt. Fresh R4 compiler/smoke/affected10 and the primary
+composite review pass at `/tmp/anpi-night-n2-R4mount_son0I82Z`;
+composite SHA25651db461b8de3747e924236d62f2f203817f828365a493abcadb11082655e4710.
+Only its successful SOURCE_CLOSEOUT.json supplies the actual N2 commit/tree
+and final normal-hook/Git/C4 evidence. Do not predict or amend that SHA.
+A later approved ordinary revert targets that separate ten-file TEST/tracking
+commit, never N5/contributor history, production runtime or frozen migrations.
+
+Retain R2/R3 raw24-category snapshots, original failure logs, roles/full dumps,
+all consumed admission markers and both R4 predecessor stops. Diagnostic and
+affected teardown already prove four exact containers and one internal network
+absent, confirmed by independent readback. Delivery tracks its own resources/
+capacity separately; never prune unrelated resources. No production/shared DB,
+profile or provider was changed, so no production/data rollback is claimed.
+H5 source/commit remains independent after actual N2 source closeout only.

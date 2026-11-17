@@ -20357,3 +20357,169 @@ note does not fabricate a future SHA or hook PASS. No staging changes during
 hook; failure stops without retry. Night scope completion is not whole-product,
 release, production activation or permission to begin new qualification.
 Additional native/compute/USD/push/deploy remain0; old P7 grants are not reused.
+
+### N2 renewed R1 — approved 2026-11-14, qualification pending
+
+Bobby approved ANPI-N2-HISTORY-01/R1 after accepted N5
+`e88f6458f4e5e6053616976cd1581ed78e30d4ab`. The original fixture had selected
+the rename commit itself; use actual parent
+`e18d21f223ea1a25e485801fad30265306b144d6` and its complete29-file hash map,
+not edited/reordered SQL or fake ledger entries. Pin C_N5 plus exact overlays,
+preserve C_N1/T5 and all history. Four test/runner files plus six tracking
+paths; one renewed attempt plus at most two scoped remediations. Admission
+17/17 PASS; DB/restore/affected10 qualification NOT_RUN at preparation.
+[N2 receipt](ai_native_loop/integration/night_20261113/N2_DB_COMPATIBILITY.md)
+keeps request digest and original failures. Require real upgrade, full-guard
+restore/security negatives, normal per-slice hook/commit and Git/C4. No new
+runtime/migration/permission/PNG/branch intake; native/compute/USD/push/deploy0.
+
+### ANPI-ACCEPTANCE-4H-01 v1 — approved 2026-11-16
+
+Bobby approved five bounded stages on integration only: H1 historical/full-
+guard TEST restore and source closeout; H2 AR-1/AR-2 readiness without compute;
+H3 custody/authentic-legacy input readiness; H4 provider offline/native-packet
+readiness without egress; H5 scoped dock/responsive repair only after H1 closes
+and sufficient verification time remains. Execution window starts
+2026-11-16T15:35:13Z and ends 19:35:13Z (22:35:13 to02:35:13 next day UTC+7).
+Exact approved packet: `/tmp/anpi-acceptance-4h-plan-r1lQP4sV/ANPI_ACCEPTANCE_4H_01_V1_REQUEST.md`,
+SHA256 `035f093b7a4bfafb772691f4a69dee20589db135defd8a4f3f541fda34036e50`.
+R1 attempt1 actually STOPPED with historical2/3 and teardown clean; it is not
+still waiting for HMD. H1 retains R1's two remaining input-changing remediation
+rounds. Current correction compares complete keyed old rows plus the exact
+0035 added defaults, with one independent oracle regression rejecting12 data
+corruptions; denominator is3 real histories +1 oracle, not4 real histories.
+No SQL/migrator/hook/security/PNG/other-branch change; native/compute/USD/push/
+deploy additions0. Qualification and source closeout remain pending; private
+live packet root `/tmp/anpi-acceptance-4h-run-I7UcR5q6` holds subsequent evidence.
+
+H1 R1 attempt2 reached strict PASS, history4/4 (3 real histories +1 oracle),
+SEED1/1 and full archive restore; unchanged structural COMPARE failed and
+affected10 was NOT_RUN. Exact7 resources absent/C4 clean. The final remaining
+R1 remediation adjusts only synthetic source-cluster initialization so portal
+is a normal created application owner on both clusters; it does not remove
+ownership/dependency, ACL, role, trigger or content comparisons. Tiny admission
+22/22 PASS; final root `/tmp/anpi-night-n2-H1final_PT8AgktT`, qualification and
+normal source delivery pending. Prior failure remains immutable. H2/H3/H4
+private readiness packets are authored, not positive runtime/native acceptance;
+H5 source repair is still NOT_STARTED and waits for H1 source closeout.
+
+Terminal H1 R1 attempt3 STOPPED at full snapshot COMPARE (exit1), despite
+strict PASS513.15s, history4/4 PASS (3 real upgrades +1 oracle), SEED1/1 and
+matched non-pinned owner topology. The full archive restore executed, but
+restored postcompare negatives, affectedDB10 and normal delivery NOT_RUN.
+Exact7 resources absent/C4 clean, service terminal; R1 remaining attempts0.
+Do not launch a fourth attempt or label source accepted. H1 BLOCKED; H2/H3/H4
+readiness DONE without positive compute/data/native proof; H5 dock audit and
+proposal fallback authored, runtime repair NOT_STARTED. Private final status
+and consolidated new-scope request live under the package root above. No
+source intake, shared DB, migration, hook, validator or baseline waiver.
+
+### ANPI-ACCEPTANCE-12H-01 v1 / H1 R2 — owner-approved continuation
+
+Bobby approved exact R2 forensic packet SHA256
+20880458021e55d533b642c635e8222dfa94115ad54680c345197c0b7d33ef43,
+then extended the same five-stage package and clarified the deadline as
+2026-11-18T10:00:00+07:00 (03:00 UTC). Updated active goal is
+ANPI-ACCEPTANCE-12H-01 v1. Retain all old attempts and caps; do not renew R1.
+R2 allows one forensic qualification plus at most one proven TEST-only setup
+remediation. Add complete private before-assertion snapshots/diagnostics and
+one pure test; unchanged full equality/security oracle. SEED/COMPARE each
+require the original DB case plus pure regression (2), history remains3+1
+and affectedDB10 unchanged. No production/migration/permission/hook change.
+Private approval/progress: /tmp/anpi-acceptance-12h-run-FhqO920S. First R2 root
+/tmp/anpi-night-n2-R2forensic_hp0T2oNX; not yet run at preparation. Only full
+qualification → normal separate BobbyAxerol commit → Git/C4 closes H1 source.
+H2–H4 readiness is not positive acceptance; H5 runtime waits for H1. Native/
+compute/USD/push/deploy0. Auto-approval within scope is not gate lowering.
+
+### H1 R3 — explicitly approved structural-equivalence rule v2
+
+R2 terminal: strict PASS, history4/4, SEED2/2; COMPARE1 PASS/1 FAIL.
+All24 forensic categories retained;18 match,269 table-content hashes match.
+Remaining owner loss and CHECK/ACL representations are documented, not waived.
+Seven owned resources absent/C4 clean; affectedDB10 and delivery NOT_RUN.
+Bobby explicitly approved R3 packet SHA256
+b66fb5111f6d3abfc23160d5eb051d60a502269f238058e595d5693245fe22cb.
+Same ten paths, integration only: TEST restore executor portal; direct
+bootstrap-owner checks; preserve complete raw snapshots and raw equality FAIL;
+separately prove five named CHECK definitions via stable PostgreSQL TEMP
+parse/deparse and one named table's complete effective ACL. All other facts
+remain exact; negative regressions reject changed semantics/authority/data.
+No regex normalization, migration/runtime/hook/permission or dependency edit.
+One new R3 qualification, at most one input-changing remediation; restore
+inventory4 per stage (original DB, pure forensic, pure proof, real-PG proof),
+history3+1, affectedDB10. New root /tmp/anpi-night-n2-R3proof_OD4kRajQ;
+native/auth/compute/USD/push/deploy0. Deadline unchanged03:00UTC18Nov.
+Normal separate N2 BobbyAxerol commit/Git/C4 only after actual PASS/review.
+H5 waits for that source closeout and retains its own caps/separate commit.
+
+R3 attempt1 STOPPED at SEED: strict PASS466.18s, history4/4 PASS17.96s,
+SEED3 PASS/1 FAIL. Main SEED/guard case passed, but the new real-PG negative
+fixture used JavaScript replacement text containing dollar-plus-quote; JS
+expanded the suffix, producing malformed SQL instead of the intended changed
+regex. This is a proven TEST fixture defect, not a PostgreSQL equivalence
+waiver. Six owned resources absent/C4 clean; no COMPARE/affectedDB/commit.
+Original root /tmp/anpi-night-n2-R3proof_OD4kRajQ remains immutable.
+Use the SINGLE approved R3 remediation: literal replacement callback plus a
+pure regression, same predicates/assertions/denominator and unchanged oracle.
+Final new root /tmp/anpi-night-n2-R3final_azLnZa8N; attempt2, no further R3
+remediation or automatic retry. Native/compute/USD/push/deploy0 unchanged.
+
+### H1 R4 — approved compiled-fixture diagnostic and affected-only continuation
+
+Final R3 terminal: strict PASS443.82s, history4/4, SEED4/4, COMPARE4/4;
+affectedDB9 PASS/1 FAIL (replica30s timeout), all8 resources absent/C4 clean.
+Raw representation equality remains FAIL; approved v2 PostgreSQL/complete-ACL
+proof is PASS. No original failure is rewritten. Root R3final_azLnZa8N retained.
+Bobby approved exact R4 packet SHA256
+e0d84b6f360255522d86d73457c336509728e04feb5e33cfc1fb20a34e289468,
+selection call_104fa1a4786341a3802c5af9fe1622ff/0. Only TEST runner/admission
+and the same six tracking paths; replica spec/fixture/runtime/SQL are frozen.
+ONE no-DB diagnostic builds fresh private dist with pinned compiler/image and
+smokes unchanged fixture INIT/READY/CLOSE/CLOSED/exit0 under network none.
+Only diagnostic PASS plus primary review permits ONE affectedDB10 continuation
+in a new internal disposable cell. No retry/remediation or renewed R3 cap.
+Explicitly bound composite receipt may reuse donor strict/history4/SEED4/
+COMPARE4 after full input/dependency/proof/hash review; fresh affected10 must
+retain all original identities/assertions/timeouts and zero skips. Do not
+rerun green identical gates or relabel donor STOPPED. Before execution tiny
+admission34/34 PASS; build/smoke/affected NOT_RUN at preparation. New root
+/tmp/anpi-night-n2-R4_pDsCQX8w. Full composite + primary review → unchanged
+normal hook → separate BobbyAxerol N2 commit → Git/C4. H5 remains separate.
+Deadline10:00 Vietnam18Nov; native/auth/compute/USD/push/deploy0 unchanged.
+
+### H1 R4 mountpoint recovery — actual composite PASS, landing still enforced
+
+2026-11-17: retain original R4 reader STOPPED and successor OCI exit125 before
+compiler entrypoint; consumed markers were not reset. Bobby explicitly
+approved mount recovery packet SHA256
+2f09a8a9e5e71f2b5a5d21dcac1b575a197bb64592d1041fe8072fe0aaa18b33.
+The same two Python TEST paths prepare five exact empty owned nested mount
+destinations in a fresh export/copy and reject conflicts/symlinks/foreign owners.
+No tracked/dependency bytes, RO aliases, fixture, runtime, SQL, assertion,
+timeout, heap/resource/network limits or installed hook were weakened.
+Tiny admission40/40 and private composite/delivery guards15/15 PASS.
+
+Actual new root /tmp/anpi-night-n2-R4mount_son0I82Z: pinned fresh compiler PASS
+283.38s; unchanged network-none fixture INIT/READY/CLOSE/CLOSED/exit0 smoke PASS
+6.77s; original affected DB10/10 PASS(0skip)66.46s, including replica R04.
+Diagnostic/affected single-shot services exit0, Restart=no. Both C4 receipts
+and independent readback confirm exact four containers/internal network absent.
+Full10993-file export, dependency bytes/modes/link targets, command/image/log
+vectors and original test identities reviewed without mismatch.
+
+Versioned composite51db461b8de3747e924236d62f2f203817f828365a493abcadb11082655e4710
+and primary review PASS. It explicitly REUSES final R3 strict/history4/SEED4/
+COMPARE4; fresh compiler/smoke/affected10 are separate, not22 distinct DB cases.
+R3 affected9/10/raw equality FAIL remain FAIL; separately approved v2 PostgreSQL
+CHECK/complete-ACL equivalence PASS is not an erased original failure.
+Update the same six tracking paths only after this actual composite review.
+
+Unchanged normal hook → separate ten-file BobbyAxerol N2 commit → verified
+parentN5/tree/both identities/contributor ancestry/clean Git/final C4 remains
+required at landing. Only successful SOURCE_CLOSEOUT.json in the new root
+establishes the actual SHA; this note does not invent a future commit result.
+H5 runtime writes/own commit start only after that source closeout. H2–H4
+readiness is not positive/native/product acceptance. Authentic backup/original
+R-09, physical-prefix0158 discrepancy, profiles/custody/legacy/native/full UI
+remain separate. Native/auth/compute/USD/push/deploy0; deadline unchanged.
