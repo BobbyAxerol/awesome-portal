@@ -170,6 +170,22 @@ Rules for these agents:
   Keep commits small, single-purpose and descriptive; never leave finished
   unrelated work uncommitted. A contributor commits coherent work normally on
   their assigned feature branch and hands it off through a Primus pull request.
+- Owner clarification (Bobby, 2026-11-18): commit each independently completed
+  sub-slice as soon as it is ready; do not accumulate work until the whole
+  phase, browser matrix, external dependency or product acceptance passes.
+  A source-preservation commit is not phase acceptance. Record the exact
+  validation already run and every remaining FAIL/BLOCKED/NOT_RUN gate in the
+  same change's tracking; keep the phase open until its exit gates pass.
+  Partial-phase work must still form a reviewable, single-purpose commit;
+  never sweep unrelated or another session's changes into it.
+- Normal hooks remain mandatory for each such commit: no bypass, lowered
+  assertion or fabricated PASS. If the installed hook fails or the build slot
+  is busy, retain the slice and report that concrete delivery blocker rather
+  than silently postponing it until phase closeout. Do not edit staging while
+  a hook is running. Commit authority does not grant push/deploy authority.
+- For Bobby's AI Native integration work, both author and committer must be
+  `BobbyAxerol <vugioan11022002@gmail.com>`; preserve existing contributors'
+  identities and history. This does not replace their assigned identities.
 - Do not commit credentials, market data, artifacts, databases, virtual
   environments, dependency caches, generated reports, or local configuration.
   Version only documented examples/templates.

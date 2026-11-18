@@ -20523,3 +20523,23 @@ H5 runtime writes/own commit start only after that source closeout. H2–H4
 readiness is not positive/native/product acceptance. Authentic backup/original
 R-09, physical-prefix0158 discrepancy, profiles/custody/legacy/native/full UI
 remain separate. Native/auth/compute/USD/push/deploy0; deadline unchanged.
+
+## 15.31. Owner clarification — incremental commits before phase acceptance
+
+2026-11-18: Bobby explicitly requires one commit per independently completed,
+reviewable sub-slice, without waiting for the entire phase or product gates.
+AGENTS.md Commit discipline and CLAUDE.md §§7.1/7.5/9 now distinguish source
+preservation from acceptance. Include actual evidence and open gates in the
+same slice; normal hooks remain mandatory, staging stays frozen during a
+running hook, and Bobby integration author AND committer are BobbyAxerol
+<vugioan11022002@gmail.com>. Preserve other contributors' history.
+
+This rules-only slice changes no runtime, contract, dependency, visual baseline
+or feature flag. It does not close H5 or any profile/custody/legacy/native gate.
+At preparation, integration parent is 96740e4516ae6f67ee796c803e427a02892733a1;
+normal commit is NOT_RUN, not preclaimed. The unstarted H5 editor feasibility
+launcher was cancelled before admission to avoid invalidating its HEAD pin;
+no prototype attempt was consumed. After rules delivery, rebind only against
+a verified rules-only descendant with identical product inputs, then resume
+the same one-attempt scope. Existing raw failures stay failures. No additional
+native/provider requests, QuantBT compute, USD, push or deploy are authorized.

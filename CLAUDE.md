@@ -255,6 +255,14 @@ không tự chọn mô tả tiện lợi.
    mục trong markdown plan/guide đang active (vd "v1.1 plan §3.4", "v0.5
    §12.2"). Không gộp nhiều mục vào một commit mờ nghĩa; không "làm tắt" rồi
    hứa slice sau.
+
+   **Incremental commits — Bobby, 2026-11-18:** commit each independently
+   completed, reviewable sub-slice immediately; do not wait for the entire
+   phase or acceptance matrix to pass. Include its tracking and actual
+   PASS/FAIL/BLOCKED/NOT_RUN evidence, with remaining work explicit. A commit
+   preserves source; it does not close the phase. Run the installed normal
+   hook for every commit, never bypass it, and do not modify staging while
+   it runs. If delivery is blocked, report the exact hook/resource failure.
 2. **Sáng tạo trong khuôn khổ**: được thiết kế mới khi nó đọc từ dữ liệu đã
    có và làm người dùng quyết định tốt hơn — nhưng phải nêu rõ nguồn dữ liệu
    và không được bịa thêm state (v0.5 §10.3, rule §3.3/§3.5 ở trên).
@@ -283,6 +291,8 @@ không tự chọn mô tả tiện lợi.
 5. **Không tự đánh dấu xong**: một mục chỉ được coi là đóng khi có gate xanh
    (`npm test` + `npm run build` ở frontend liên quan, e2e nếu có) và được ghi
    vào §8.1 "Đã đóng"; phần còn treo nằm ở §8.2 kèm lý do thật.
+   This is an acceptance rule, not permission to withhold independent commits
+   until every gate is green; apply the incremental-commit rule in §7.1.
 6. **Backend request phải được kiểm lại**: mỗi lần bắt đầu slice mới, verify
    lại từng request đang treo trong §8.3 (còn thiếu hay đã giao) và ghi ngày
    kiểm. Khi backend giao contract mới, regenerate
@@ -441,6 +451,12 @@ nghĩ một kiểu.
 
 Áp dụng cho task AI Native Loop; §0–§8 giữ nguyên cho các campaign khác.
 
+- **Bobby integration commits — 2026-11-18:** apply AGENTS.md's incremental
+  commit discipline on Bobby's assigned integration branch; both author and
+  committer are `BobbyAxerol <vugioan11022002@gmail.com>`. Track integration
+  work in Unified §15 and `upgrade/ai_native_loop/integration/`, not the older
+  Execution trackers. Thanhvuong's contributor identity below remains his;
+  do not rewrite his history. No push/deploy or new native budget is implied.
 - **Owner, V11 §2.1**: thanhvuong làm UI/FE, domain BE, RAG, system instructions, context compiler và cost của AI Native, tự test trong scope. Bobby giữ provider bridge, QuantBT engine, Backtest Loop, Execution Loop V1/V2 và platform; Bobby review PR, merge và nghiệm thu cuối.
 - **Baseline**: `primus-origin/docs/research-loop-plan` @ `7818d5631e0da37563bca5715fd46d40b66ef1de`, Bobby giao 2026-10-22. Exception baseline: commit này không phải ancestor của `primus-origin/dev`; đưa vào `dev` là quyết định merge của Bobby. Bản ghi: `upgrade/ai_native_loop/implementation/START_RECEIPT.md`.
 - **Nhánh implementation**: `feat/ai-native/anx-00-01-thanhvuong` tạo từ baseline trên. PR chỉ vào `dev` sau mỗi cặp phase; không tự merge, không force-push, không đổi branch protection.
