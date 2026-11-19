@@ -20543,3 +20543,28 @@ no prototype attempt was consumed. After rules delivery, rebind only against
 a verified rules-only descendant with identical product inputs, then resume
 the same one-attempt scope. Existing raw failures stay failures. No additional
 native/provider requests, QuantBT compute, USD, push or deploy are authorized.
+
+## 15.32. H5-ADOPT-S1 — approved SourceInput foundation, not screen adoption
+
+2026-11-19: Bobby approved the exact nine-path S1 packet, SHA256
+67d3cf54895a2218ecbc902d117f6dfced496adf8bc6eb4a71f987a941adf253.
+Design, consumer inventory and live gate status:
+[H5_SOURCE_INPUT_ADOPTION.md](ai_native_loop/integration/H5_SOURCE_INPUT_ADOPTION.md).
+Baseline9a83d72e989cd19d4911fac1338bad9b4afd8e11. Build a separate input-only
+React/view boundary and pure handler/tests/scoped CSS, pin three reviewed
+dependencies with existing lock versions preserved. SourceEditor/sourceBuffer,
+three production callers and all existing tests remain unchanged/unmounted.
+One qualification plus at most two same-scope remediations; normal incremental
+BobbyAxerol commits, Git and phase-local C4 required. Existing external
+ANPI-CI-READINESS-01 remains OPEN; no service action. At preparation S1 gates
+are NOT_RUN. Maximum S1 closeout FOUNDATION_ONLY; H5/product acceptance OPEN.
+S2 screen/consumer adoption and S3 real product/HiFi/responsive qualification
+require separate approval. Native/compute/USD/push/deploy/screenshots0.
+
+S1 qualification actually PASS2026-11-19T06:25:37Z:69 units (28pure/15React/
+26tokens),strict214.979s,build41.254s,360 old lock entries unchanged plus12
+necessary additions; all exact containers absent/localC4 satisfied. Prior
+admission and two JSX-fixture failures remain preserved in the receipt.
+Normal-hook source commit/Git/finalC4 are pending at staging; actual SHA and
+terminal result belong to the linked adoption note's SOURCE_CLOSEOUT readback,
+not a future SHA invented here. H5 remains OPEN; no screen adoption yet.

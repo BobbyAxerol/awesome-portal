@@ -1,0 +1,45 @@
+/* S1 foundation only: intentionally unmounted by current product screens. */
+.an-source-input {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 68px;
+  overflow: hidden;
+  border: 1px solid var(--line-soft);
+  background: var(--paper);
+  color: var(--ink);
+}
+.an-source-input .cm-editor {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  max-height: 100%;
+  font-size: 10.5px;
+}
+.an-source-input .cm-scroller {
+  overflow: auto;
+  font-family: var(--font-mono);
+  line-height: 17px;
+}
+.an-source-input .cm-content {
+  min-height: 68px;
+  padding: 6px 0;
+  white-space: pre;
+  caret-color: var(--ink);
+}
+.an-source-input .cm-line { padding: 0 10px; }
+.an-source-input .cm-gutters {
+  background: var(--paper);
+  color: var(--ink-faint);
+  border-right: 1px solid var(--line-soft);
+}
+.an-source-input .cm-lineNumbers .cm-gutterElement {
+  min-width: 36px;
+  padding-right: 8px;
+}
+.an-source-input .cm-editor.cm-focused {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: -2px;
+}
+.an-source-input .cm-content ::selection { background: var(--accent-soft); }
+.an-source-input[data-read-only] .cm-content { color: var(--ink-soft); }
