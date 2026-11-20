@@ -19,12 +19,13 @@ import { toAiNativeRefusal } from "../api/aiNativeRefusal";
 import { saveOutcomeOf } from "../state/drafts";
 
 const css = readFileSync(join(process.cwd(), "src", "features", "ai-native", "aiNative.css"), "utf8");
+const inputCss = readFileSync(join(process.cwd(), "src", "features", "ai-native", "sourceInput", "sourceInput.css"), "utf8");
 
 /** Every declaration block whose selector list contains `selector` exactly, joined. */
-function blocksOf(selector: string): string {
+function blocksOf(selector: string, stylesheet = css): string {
   const out: string[] = [];
   const pattern = /([^{}]+)\{([^{}]*)\}/g;
-  for (let match = pattern.exec(css); match; match = pattern.exec(css)) {
+  for (let match = pattern.exec(stylesheet); match; match = pattern.exec(stylesheet)) {
     const selectors = match[1]!.replace(/\/\*[\s\S]*?\*\//g, "").split(",").map((part) => part.trim());
     if (selectors.includes(selector)) out.push(match[2]!);
   }
@@ -32,10 +33,11 @@ function blocksOf(selector: string): string {
 }
 
 describe("S12-P12 long source · the editor scrolls in its pane", () => {
-  it("the line gutter never sizes the editor (size containment), so the textarea sets the height and scrolls", () => {
-    expect(blocksOf(".an-src-gutter")).toMatch(/contain:\s*size/);
-    expect(blocksOf(".an-src-gutter")).toMatch(/overflow:\s*hidden/);
-    expect(blocksOf(".an-src-text")).toMatch(/overflow:\s*auto/);
+  it("the source body bounds the viewport; the model gutter cannot grow it to the full document", () => {
+    expect(blocksOf(".an-src-body")).toMatch(/height:\s*calc\(var\(--an-source-rows/);
+    expect(blocksOf(".an-src-body")).toMatch(/overflow:\s*hidden/);
+    expect(blocksOf(".an-source-input .cm-scroller", inputCss)).toMatch(/overflow:\s*auto/);
+    expect(blocksOf(".an-source-input .cm-editor", inputCss)).toMatch(/max-height:\s*100%/);
   });
 
   it("on 02 the editor takes the dock height left under the toolbar and shrinks to it, never below a few lines", () => {

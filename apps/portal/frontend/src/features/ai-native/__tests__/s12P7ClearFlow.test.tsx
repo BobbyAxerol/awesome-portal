@@ -24,6 +24,7 @@ import type { AiNativeEvent, AiNativePlanRevision, SessionSnapshot } from "../ap
 import { ChooseRunCard } from "../screens/ChooseRunCard";
 import { FormulaAnalyzeForm } from "../screens/FormulaAnalyze";
 import { SourceEditor } from "../screens/SourceEditor";
+import { changeSource, sourceText } from "./sourceEditorTestUtils";
 import { ctaModel, headerChip, nextLine, resultsStatus, verifyView } from "../state/verify";
 // Pure parts added with the fixes (the DOM blocks above them are the failing-first evidence).
 import { toAiNativeRefusal } from "../api/aiNativeRefusal";
@@ -231,11 +232,11 @@ describe("#7 · unsaved source edits are kept per draft for this tab (DX-335)", 
     const onSave = vi.fn();
     const first = render(<SourceEditor revision={HEAD} mode="EDIT" onSave={onSave} bufferKey={{ actor: "usr_a", draftId: DFT }} />);
     const edited = `${S4_SOURCE_BASE}# my edit\n`;
-    fireEvent.change(screen.getByRole("textbox", { name: "Source" }), { target: { value: edited } });
+    changeSource(screen.getByRole("textbox", { name: "Source" }), edited);
     expect(window.sessionStorage.getItem(BUFFER_KEY)).not.toBeNull();
     first.unmount();
     render(<SourceEditor revision={HEAD} mode="EDIT" onSave={onSave} bufferKey={{ actor: "usr_a", draftId: DFT }} />);
-    expect((screen.getByRole("textbox", { name: "Source" }) as HTMLTextAreaElement).value).toBe(edited);
+    expect(sourceText(screen.getByRole("textbox", { name: "Source" }))).toBe(edited);
     expect(document.querySelector("[data-buffer-state]")?.getAttribute("data-buffer-state")).toBe("UNSAVED");
     expect(document.querySelector("[data-buffer-state]")?.textContent).toBe("unsaved · local buffer");
     expect(onSave).not.toHaveBeenCalled();
@@ -244,11 +245,11 @@ describe("#7 · unsaved source edits are kept per draft for this tab (DX-335)", 
   it("a buffer equal to the revision is not kept; logout / another actor clears the tab copy", () => {
     render(<SourceEditor revision={HEAD} mode="EDIT" onSave={vi.fn()} bufferKey={{ actor: "usr_a", draftId: DFT }} />);
     const box = screen.getByRole("textbox", { name: "Source" });
-    fireEvent.change(box, { target: { value: `${S4_SOURCE_BASE}x` } });
+    changeSource(box, `${S4_SOURCE_BASE}x`);
     expect(window.sessionStorage.getItem(BUFFER_KEY)).not.toBeNull();
-    fireEvent.change(box, { target: { value: S4_SOURCE_BASE } });
+    changeSource(box, S4_SOURCE_BASE);
     expect(window.sessionStorage.getItem(BUFFER_KEY)).toBeNull();
-    fireEvent.change(box, { target: { value: `${S4_SOURCE_BASE}y` } });
+    changeSource(box, `${S4_SOURCE_BASE}y`);
     clearAiNativeStorage("usr_b");
     expect(window.sessionStorage.getItem(BUFFER_KEY)).not.toBeNull();
     clearAiNativeStorage("usr_a");
@@ -259,7 +260,7 @@ describe("#7 · unsaved source edits are kept per draft for this tab (DX-335)", 
     const saved = { revision_id: DR(3), source_text: `${S4_SOURCE_BASE}z`, source_digest: sha(`${S4_SOURCE_BASE}z`) };
     const onSave = vi.fn(async () => ({ kind: "SAVED" as const, revisionId: DR(3) }));
     const view = render(<SourceEditor revision={HEAD} mode="EDIT" onSave={onSave} bufferKey={{ actor: "usr_a", draftId: DFT }} />);
-    fireEvent.change(screen.getByRole("textbox", { name: "Source" }), { target: { value: saved.source_text } });
+    changeSource(screen.getByRole("textbox", { name: "Source" }), saved.source_text);
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Save" }));
     });
@@ -275,7 +276,7 @@ describe("#7 · unsaved source edits are kept per draft for this tab (DX-335)", 
     let resolve: (value: { kind: "SAVED"; revisionId: string }) => void = () => undefined;
     const onSave = vi.fn(() => new Promise<{ kind: "SAVED"; revisionId: string }>((r) => (resolve = r)));
     const first = render(<SourceEditor revision={HEAD} mode="EDIT" onSave={onSave} bufferKey={{ actor: "usr_a", draftId: DFT }} />);
-    fireEvent.change(screen.getByRole("textbox", { name: "Source" }), { target: { value: saved.source_text } });
+    changeSource(screen.getByRole("textbox", { name: "Source" }), saved.source_text);
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     first.unmount();
     await act(async () => resolve({ kind: "SAVED", revisionId: DR(3) }));

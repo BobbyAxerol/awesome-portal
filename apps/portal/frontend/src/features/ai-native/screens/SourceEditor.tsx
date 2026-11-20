@@ -4,7 +4,7 @@
  * with an indicator"; guide G:208-220 head CAS). Shared with screen 03
  * (S4-A2).
  *
- * A `<textarea name="Source">` with a mono line gutter, no editor library.
+ * SourceInput owns the viewport, line gutter, selection and undo history.
  * The buffer lives in this component and is never sent anywhere but through
  * `onSave`, which the screen binds to `drafts.save_revision` with
  * `expected_head_revision_id` = the revision this buffer was opened from
@@ -25,8 +25,9 @@
  * browser storage (the tab copy is the reader's typing, never a revision).
  */
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 
+import { SourceInput } from "../sourceInput/SourceInput";
 import { dropSourceBuffer, readSourceBuffer, writeSourceBuffer } from "../state/sourceBuffer"; // S12-P7 (DX-335)
 
 /** The revision whose exact bytes the editor opens (the head, or a registered version read-only). */
@@ -68,9 +69,9 @@ export interface SourceEditorProps {
   saveBlockedReason?: string | null;
   /** S12-P4A: a block on `Branch to edit` (its `drafts.create` affordance absent or disabled); the button stays, disabled, with the reason. */
   branchBlockedReason?: string | null;
-  /** Accessible name of the textarea; default `Source` (the textarea name is always `Source`). */
+  /** Accessible name of the source textbox; default `Source`. */
   label?: string;
-  /** Visible rows of the textarea. */
+  /** Preferred visible rows outside a height-constrained dock. */
   rows?: number;
   /** S12-P7 (DX-335): keep a dirty buffer of this draft for this tab (EDIT mode only); the caller remounts the editor per draft. */
   bufferKey?: { actor: string; draftId: string } | null;
@@ -85,7 +86,11 @@ export function shortDigest(digest: string | null | undefined): string {
 
 function lineCount(text: string): number {
   if (text === "") return 1;
-  return text.split("\n").length;
+  let lines = 1;
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === "\n" || (text[i] === "\r" && text[i + 1] !== "\n")) lines++;
+  }
+  return lines;
 }
 
 interface Conflict {
@@ -109,7 +114,8 @@ export function SourceEditor({
   /* A caller that has not read the revision yet may pass undefined: the same as null. */
   const revision = revisionProp ?? null;
   const statusId = useId();
-  const gutter = useRef<HTMLPreElement | null>(null);
+  // Deliberate document adoption, never keyed to revision_id or saving locks.
+  const [inputReset, setInputReset] = useState(0);
   /* S12-P7 (DX-335): unsaved edits this tab kept for the draft come back with the revision they were opened on. */
   const keptCopy = () => {
     if (!bufferKey) return null;
@@ -150,6 +156,7 @@ export function SourceEditor({
       if (copy !== null && buffer === base.source_text) {
         setBase(copy.base);
         setBuffer(copy.text);
+        setInputReset((value) => value + 1);
         return;
       }
     }
@@ -175,9 +182,13 @@ export function SourceEditor({
     if (adopt) {
       setBase(revision);
       // S12-P9 (DX-338, recheck MEDIUM-1): the saved head arrived while the person kept typing: keep the newer text on the new base.
-      const keepTyped = awaiting !== null && revision.revision_id === awaiting && awaitingFor.current === "save" && buffer !== revision.source_text;
+      const savedHead = awaiting !== null && revision.revision_id === awaiting && awaitingFor.current === "save";
+      const keepTyped = savedHead && buffer !== revision.source_text;
       awaitingFor.current = null;
       if (!keepTyped) setBuffer(revision.source_text);
+      // A save acknowledgement advances the CAS base, not the typing history.
+      // Reload/external adoption must not let Undo resurrect discarded edits.
+      if (!savedHead) setInputReset((value) => value + 1);
       setConflict(null);
       setRefusal(null);
       setAwaiting(null);
@@ -195,7 +206,6 @@ export function SourceEditor({
 
   const headMoved = revision !== null && base !== null && revision.revision_id !== base.revision_id && dirty;
   const lines = lineCount(buffer);
-  const gutterText = Array.from({ length: lines }, (_, i) => String(i + 1)).join("\n");
 
   const save = async () => {
     if (!onSave || base === null || saving || !dirty) return;
@@ -231,6 +241,8 @@ export function SourceEditor({
     if (revision !== null && (target === null || revision.revision_id === target)) {
       setBase(revision);
       setBuffer(revision.source_text);
+      setInputReset((value) => value + 1);
+      awaitingFor.current = null;
       setConflict(null);
       setAwaiting(null);
       return;
@@ -330,25 +342,14 @@ export function SourceEditor({
           {refusal.code ? `${refusal.code} · ${refusal.message}` : refusal.message}
         </p>
       ) : null}
-      <div className="an-src-body">
-        <pre className="an-src-gutter mono" aria-hidden="true" ref={gutter}>
-          {gutterText}
-        </pre>
-        <textarea
-          name="Source"
-          aria-label={label}
-          className="an-src-text mono"
+      <div className="an-src-body" style={{ "--an-source-rows": rows } as CSSProperties}>
+        <SourceInput
           value={buffer}
+          onChange={setBuffer}
+          label={label}
+          describedBy={statusId}
+          resetKey={inputReset}
           readOnly={readOnly || saving /* S12-P9 (DX-337, review #5): Save sends this buffer; nothing typed in flight is replaced by the saved head */}
-          aria-readonly={readOnly || saving || undefined}
-          spellCheck={false}
-          autoComplete="off"
-          wrap="off"
-          rows={rows}
-          onChange={(event) => setBuffer(event.target.value)}
-          onScroll={(event) => {
-            if (gutter.current) gutter.current.scrollTop = event.currentTarget.scrollTop;
-          }}
         />
       </div>
     </div>

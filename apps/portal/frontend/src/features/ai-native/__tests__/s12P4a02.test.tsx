@@ -25,6 +25,7 @@ import { AiNativeModule } from "../AiNativeModule";
 import type { ActionAffordance, AiNativeEvent } from "../api/types";
 import { NOT_OFFERED } from "../state/drafts";
 import { WRITE_PRECONDITIONS } from "../screens/WriteIndicator";
+import { changeSource, sourceText } from "./sourceEditorTestUtils";
 import {
   affordance,
   AGENT_TRN,
@@ -227,8 +228,8 @@ describe("S12-P4A · 02 proposal writes read their own affordance", () => {
     const tools = await waitFor(() => screen.getAllByRole("group", { name: "Editor toolbar" })[0]);
     const update = within(tools).getByRole("button", { name: "Update chart" }) as HTMLButtonElement;
     expect(update.disabled).toBe(true);
-    const textarea = (await screen.findByRole("textbox", { name: "Source" })) as HTMLTextAreaElement;
-    fireEvent.change(textarea, { target: { value: `${textarea.value}\n# edit` } });
+    const textbox = await screen.findByRole("textbox", { name: "Source" });
+    changeSource(textbox, `${sourceText(textbox)}\n# edit`);
     const save = screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
     expect(screen.getByText(NOT_OFFERED.save)).toBeTruthy();

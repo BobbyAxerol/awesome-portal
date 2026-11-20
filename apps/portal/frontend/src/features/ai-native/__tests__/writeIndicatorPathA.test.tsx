@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { resetDatasetRouteMemory } from "../../../research/datasetClient";
 import { AiNativeModule } from "../AiNativeModule";
+import { changeSource, sourceReadOnly, sourceText } from "./sourceEditorTestUtils";
 import type { AiNativeEvent, AiNativeDraftRevision, AiNativePreview } from "../api/types";
 import { applyPresentation, buildScene } from "../chart/scene";
 import { belongsToScope } from "../api/queryKeys";
@@ -443,17 +444,17 @@ describe("02 proposal (PROPOSED on dr_1, preview of the proposal digest)", () =>
       }
       return undefined;
     });
-    const editor = (await screen.findByRole("textbox", { name: "Source" })) as HTMLTextAreaElement;
-    expect(editor.value).toBe(S4_SOURCE_BASE);
+    const editor = await screen.findByRole("textbox", { name: "Source" });
+    expect(sourceText(editor)).toBe(S4_SOURCE_BASE);
     const edited = `${S4_SOURCE_BASE}# local edit\n`;
-    fireEvent.change(editor, { target: { value: edited } });
+    changeSource(editor, edited);
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Save" }));
     });
     await waitFor(() => expect(posts(`/drafts/${DFT}/revisions`).length).toBe(1));
     expect(posts(`/drafts/${DFT}/revisions`)[0].body).toMatchObject({ expected_head_revision_id: DR(1), source_text: edited });
     await waitFor(() => expect(document.querySelector("[data-head-conflict]")?.textContent).toContain(`head moved · current ${DR(9)} · seq 9 · sha256:cdcdcdcd…`));
-    expect((screen.getByRole("textbox", { name: "Source" }) as HTMLTextAreaElement).value).toBe(edited);
+    expect(sourceText(screen.getByRole("textbox", { name: "Source" }))).toBe(edited);
   });
 });
 
@@ -568,7 +569,7 @@ describe("02 registered head and cold entry", () => {
     state.snapshot = { ...state.snapshot, axes: { ...state.snapshot.axes, draft: { ...state.snapshot.axes.draft!, registration: { state: "DRAFT", alpha_version_id: "av_sma-regime-example_1.1.0" } } } };
     await open(state, (url, method) => (method === "POST" && url === `${API}/drafts` ? json(201, draftDoc(revisionHeader(), { draft_id: `dft_${"b".repeat(20)}` })) : undefined));
     await waitFor(() => expect(screen.getByText(/read-only · registered bytes · edits open a child draft/)).toBeTruthy());
-    expect((screen.getByRole("textbox", { name: "Source" }) as HTMLTextAreaElement).readOnly).toBe(true);
+    expect(sourceReadOnly(screen.getByRole("textbox", { name: "Source" }))).toBe(true);
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Branch to edit" }));

@@ -17,6 +17,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { AiNativeModule } from "../AiNativeModule";
+import { changeSource, sourceReadOnly } from "./sourceEditorTestUtils";
 import { AI_NATIVE_COPY, retryHint, toAiNativeRefusal } from "../api/aiNativeRefusal";
 import type { AiNativeEvent } from "../api/types";
 import { refinePath, resolveNavigationTarget } from "../routes";
@@ -505,11 +506,12 @@ describe("03 Refine candidate", () => {
     server.onSave = () => json(503, { error: { code: "AI_NATIVE_UNAVAILABLE", message: "unavailable" } });
     await openRefine(server);
     openDock("Source");
-    const textarea = (await screen.findByRole("textbox", { name: "Source" })) as HTMLTextAreaElement;
-    fireEvent.change(textarea, { target: { value: EDITED } });
+    const textbox = await screen.findByRole("textbox", { name: "Source" });
+    changeSource(textbox, EDITED);
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(posts(`/drafts/${DFT}/revisions`)).toHaveLength(1));
-    fireEvent.change(textarea, { target: { value: `${EDITED}# more\n` } });
+    await waitFor(() => expect(sourceReadOnly(textbox)).toBe(false));
+    changeSource(textbox, `${EDITED}# more\n`);
     await waitFor(() => expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(posts(`/drafts/${DFT}/revisions`)).toHaveLength(2));
@@ -523,8 +525,8 @@ describe("03 Refine candidate", () => {
     fireEvent.click(cta());
     await waitFor(() => expect(cta().textContent).toBe("Review registration"));
     openDock("Source");
-    const textarea = (await screen.findByRole("textbox", { name: "Source" })) as HTMLTextAreaElement;
-    fireEvent.change(textarea, { target: { value: EDITED } });
+    const textbox = await screen.findByRole("textbox", { name: "Source" });
+    changeSource(textbox, EDITED);
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(posts(`/drafts/${DFT}/revisions`)).toHaveLength(1));
     expect(posts(`/drafts/${DFT}/revisions`)[0].body).toMatchObject({ expected_head_revision_id: DR(2), source_text: EDITED });
@@ -754,10 +756,14 @@ describe("03 F-05b", () => {
     expect(document.querySelector("[data-refine-card='review']")).toBeNull();
   });
 
-  it("2 · one always-mounted polite live region says Check, the outcome, the receipt and parity verbatim", async () => {
+  it("2 · one application live region says Check/outcome/receipt/parity; the input keeps its own accessible announcements", async () => {
     await openRefine(baseServer());
-    const live = () => document.querySelectorAll("[aria-live]");
+    const live = () => [...document.querySelectorAll("[aria-live]")]
+      .filter((region) => !region.matches(".an-source-input .cm-announced"));
     expect(live()).toHaveLength(1);
+    const inputAnnouncements = document.querySelectorAll(".an-source-input .cm-announced");
+    expect(inputAnnouncements).toHaveLength(1);
+    expect(inputAnnouncements[0]?.getAttribute("aria-live")).toBe("polite");
     const region = document.querySelector("[data-live-region]") as HTMLElement;
     expect(region.getAttribute("aria-live")).toBe("polite");
     fireEvent.click(cta());

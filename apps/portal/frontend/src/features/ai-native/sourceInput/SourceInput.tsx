@@ -36,7 +36,7 @@ function inputAttributes(readOnly: boolean, label: string, describedBy: string |
 
 /**
  * Input-only foundation. No Save, storage, revision/digest, network or permissions.
- * S1 deliberately has no production caller; SourceEditor still owns all CAS/buffer rules.
+ * SourceEditor owns all CAS/buffer rules; this child has no persistence authority.
  */
 export function SourceInput(props: SourceInputProps) {
   const host = useRef<HTMLDivElement>(null);

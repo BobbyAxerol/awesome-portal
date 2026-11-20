@@ -1,4 +1,4 @@
-/* S1 foundation only: intentionally unmounted by current product screens. */
+/* Input-scoped viewport; SourceEditor supplies the enclosing row/dock bounds. */
 .an-source-input {
   display: flex;
   flex: 1 1 auto;

@@ -12,6 +12,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { RegisteredSourceView } from "../screens/RegisteredSourceView";
+import { sourceReadOnly, sourceText } from "./sourceEditorTestUtils";
 
 const SOURCE = 'ALPHA_CONTRACT = {"schema_version": "research.alpha-source.v1", "entrypoint": "alpha"}\n\ndef alpha(context):\n    return {}\n';
 const DIGEST = `sha256:${"ab".repeat(32)}`;
@@ -44,8 +45,8 @@ describe("A3 U-R3 · RegisteredSourceView", () => {
     mount(branch);
     expect(screen.getByText("reading the registered source…")).toBeTruthy();
     const editor = await screen.findByRole("textbox", { name: "Source of av_imported_alpha_1_0_0" });
-    expect((editor as HTMLTextAreaElement).value).toBe(SOURCE);
-    expect((editor as HTMLTextAreaElement).readOnly).toBe(true);
+    expect(sourceText(editor)).toBe(SOURCE);
+    expect(sourceReadOnly(editor)).toBe(true);
     expect(String(fetchMock.mock.calls[0]?.[0])).toContain("/alpha-versions/av_imported_alpha_1_0_0/source?alpha_id=imported-alpha");
     expect(document.querySelector('[data-registered-source-state="AVAILABLE"]')?.textContent).toContain("Alpha Import");
     fireEvent.click(screen.getByRole("button", { name: /Branch to edit/ }));

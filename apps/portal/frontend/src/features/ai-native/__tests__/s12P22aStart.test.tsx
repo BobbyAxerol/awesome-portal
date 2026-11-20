@@ -11,6 +11,7 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AiNativeModule } from "../AiNativeModule";
+import { sourceText } from "./sourceEditorTestUtils";
 import type { SessionSnapshot } from "../api/types";
 import { AI_NATIVE_START, AI_NATIVE_WRITE, sessionPath, writePath } from "../routes";
 import { reasonText } from "../state/axes";
@@ -111,9 +112,9 @@ async function openSession(snap: SessionSnapshot, handler?: Handler) {
 }
 
 const editor = () => waitFor(() => {
-  const area = document.querySelector("textarea[name='Source']") as HTMLTextAreaElement | null;
+  const area = document.querySelector<HTMLElement>(".an-src-body [role='textbox'][aria-label='Source']");
   expect(area).not.toBeNull();
-  return area as HTMLTextAreaElement;
+  return area!;
 });
 
 beforeEach(() => {
@@ -140,7 +141,7 @@ describe("S12-P24 · the Start entries create the draft they name (QF-01-07)", (
     expect(typeof posts()[0]!.body?.idempotency_key).toBe("string");
     await waitFor(() => expect(where()).toBe(AI_NATIVE_WRITE));
     expect(whereState()).toEqual({ start_draft_id: DFT });
-    expect((await editor()).value).toBe(S4_SOURCE_BASE);
+    expect(sourceText(await editor())).toBe(S4_SOURCE_BASE);
   });
 
   it("with a session the create carries it and 02 opens on the session", async () => {
@@ -177,7 +178,7 @@ describe("S12-P24 · the Start entries create the draft they name (QF-01-07)", (
   it("a reload of 02 reads the same draft from the server: the id is history state, the bytes are not", async () => {
     serve();
     renderAt({ pathname: AI_NATIVE_WRITE, state: { start_draft_id: DFT } });
-    expect((await editor()).value).toBe(S4_SOURCE_BASE);
+    expect(sourceText(await editor())).toBe(S4_SOURCE_BASE);
     expect(calls.some((call) => call.method === "GET" && call.url === `${API}/drafts/${DFT}`)).toBe(true);
     expect(posts()).toHaveLength(0);
   });

@@ -1700,7 +1700,7 @@ a.an-btn:hover {
   color: var(--ink-soft);
 }
 
-/* S4-A1 · source editor (textarea + mono gutter) and LCS diff, shared with 03 */
+/* SourceEditor owns the buffer/CAS; SourceInput owns the bounded editor viewport. */
 .an-src-editor {
   display: flex;
   flex-direction: column;
@@ -1752,45 +1752,15 @@ a.an-btn:hover {
 }
 .an-src-body {
   display: flex;
-  min-height: 0;
+  height: calc(var(--an-source-rows, 14) * 17px + 12px);
+  min-height: 68px;
+  min-width: 0;
+  overflow: hidden;
   border: 1px solid var(--line-soft);
   background: var(--paper);
 }
-.an-src-gutter {
-  flex: none;
-  width: 36px;
-  margin: 0;
-  padding: 6px 8px 6px 0;
-  overflow: hidden;
-  text-align: right;
-  font-size: 10.5px;
-  line-height: 17px;
-  color: var(--ink-faint);
-  border-right: 1px solid var(--line-soft);
-  user-select: none;
-}
-.an-src-text {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  padding: 6px 10px;
+.an-src-body > .an-source-input {
   border: 0;
-  resize: vertical;
-  font-size: 10.5px;
-  line-height: 17px;
-  color: var(--ink);
-  background: transparent;
-  white-space: pre;
-  overflow: auto;
-}
-.an-src-text[readonly] {
-  color: var(--ink-soft);
-}
-/* S12-P12 (p12b, A2 §11.4 long source): the gutter's content height (17 px per line) stretched the flex row, so a
-   2 452-line source made the editor 41 713 px tall, the textarea never scrolled and the dock pane did, taking Save
-   and Check out of view. Size containment lets the textarea set the height; the gutter follows its scroll. */
-.an-src-gutter {
-  contain: size;
 }
 /* On 02 the editor takes the dock height left under the toolbar and scrolls inside it (a few lines at least). */
 [data-path-a-dock] {
@@ -1807,6 +1777,7 @@ a.an-btn:hover {
 }
 [data-path-a-dock] .an-src-body {
   flex: 1 1 auto;
+  height: auto;
   min-height: 68px;
 }
 /* S12-P13: at 1280 × 800 the 160 px dock (F7-21) hid Save below its 67 px body. While the 02 source editor is open

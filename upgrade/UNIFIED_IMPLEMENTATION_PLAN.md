@@ -20568,3 +20568,38 @@ admission and two JSX-fixture failures remain preserved in the receipt.
 Normal-hook source commit/Git/finalC4 are pending at staging; actual SHA and
 terminal result belong to the linked adoption note's SOURCE_CLOSEOUT readback,
 not a future SHA invented here. H5 remains OPEN; no screen adoption yet.
+
+## 15.33. H5-ADOPT-S2 — input adoption under whole-product follow-through
+
+2026-11-20 Asia/Saigon: Bobby approved continuing the six-package whole-product
+recommendation. S1 actually landed a00ae8bbb0f89c63de29d47ba168e836dbed1d82;
+normal hook exit0, both BobbyAxerol identities, clean Git and phase-local C4
+are recorded in /tmp/anpi-h5-s1-lX2EpNr9/SOURCE_CLOSEOUT.json. Maximum S1 outcome
+FOUNDATION_ONLY; external CI readiness remains OPEN.
+
+[S2 execution and acceptance boundaries](ai_native_loop/integration/H5_SOURCE_INPUT_INTEGRATION.md)
+split SourceEditor/unit adoption (S2a), browser-consumer compatibility (S2b)
+and real product performance/responsive/HiFi (S3). Preserve raw bytes, CAS,
+actor/draft storage/logout, saving locks and late-head typing. Reset history
+only for intentional external adoption/Reload, never a blind revision key.
+No SourceInput history boundary creates storage, save or permission authority.
+
+S2a actually qualified2026-11-20T04:27:16Z:455/455 units across20 files,
+strict tsc -b exit0(165.898s),build exit0(23.017s),exact owned containers absent
+and phase-local C4 satisfied. Initial228PASS/1FAIL remains retained; the
+explicit compound-widget aria-live oracle adaptation preserves the input's
+polite announcer and exactly one application region. See the linked S2 note
+and /tmp/anpi-h5-s2-r1-psBfSn8B for sealed inputs and actual receipts.
+
+Normal hook/commit/Git/finalC4 are PENDING at this update; only a successful
+SOURCE_CLOSEOUT.json establishes the real delivered SHA. S2b browser-consumer
+compatibility and S3 actual performance/responsive/HiFi remain NOT_RUN.
+Commit this independently completed slice without waiting for product gates.
+No native/compute/USD,target-branch writes,push,deploy or CI service action.
+
+S2a delivery interruption readback2026-11-20:old controller absent, no hook-exit
+witness or commit; partial backend15106PASS/194skip/1todo is not full-hook PASS.
+Exact orphan TEST PostgreSQL/network teardown and local recovery C4 passed.
+Same qualified application bytes resume via one durable Restart=no Bobby job
+and unchanged normal hook; see recovery root in the linked S2 note. No gate
+waiver, source/permission change, automatic retry or extra provider/compute.
