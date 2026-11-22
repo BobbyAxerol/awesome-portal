@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ai-native.example/bridge/v1/capabilities.v1.json",
+  "title": "ai_native.agent_bridge.capabilities.v1",
+  "description": "status PROPOSED · BASELINE_RECEIVED 7818d563 (2026-10-22). get_capabilities result (V11 §9.3, §9.4, §9.8). Owner P. API and subscription are separate adapters with separate capabilities. Cache support is resolved per model + transport + auth_mode + billing_mode + bridge_version; no shared TTL or threshold is hardcoded. Unknown limits are null, never 0.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "bridge_version", "contract", "policy_revision", "capability_revision", "connections", "model_profiles", "built_in_tools_policy"],
+  "properties": {
+    "schema_version": {"const": "ai_native.agent_bridge.capabilities.v1"},
+    "bridge_version": {"$ref": "#/$defs/ref"},
+    "contract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract_version", "supported_schema_versions", "accepts_context_delivery_plan", "exchange_loop_mode"],
+      "properties": {
+        "contract_version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(-[a-z0-9.]+)?$"},
+        "supported_schema_versions": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/ref"}},
+        "accepts_context_delivery_plan": {"type": "boolean"},
+        "exchange_loop_mode": {"enum": ["SDK_LOOP_WITH_GATEWAY_CALLBACK", "STEPWISE_CONTINUATION"], "description": "See PROVIDER_BRIDGE_CONTRACT_V1.md §3. Exactly one owner per continuation step."},
+        "deprecated_schema_versions": {"type": "array", "items": {"$ref": "#/$defs/ref"}}
+      }
+    },
+    "policy_revision": {"$ref": "#/$defs/ref"},
+    "capability_revision": {"$ref": "#/$defs/ref"},
+    "connections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["connection_ref", "state", "auth_mode", "billing_mode", "connection_owner"],
+        "properties": {
+          "connection_ref": {"$ref": "#/$defs/ref"},
+          "state": {"enum": ["CONNECTED", "DISCONNECTED", "REVOKED", "NOT_ENABLED"]},
+          "auth_mode": {"$ref": "#/$defs/auth_mode"},
+          "billing_mode": {"$ref": "#/$defs/billing_mode"},
+          "connection_owner": {"$ref": "#/$defs/connection_owner"}
+        }
+      }
+    },
+    "model_profiles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["model_profile_ref", "provider", "model", "transport", "auth_mode", "billing_mode", "connection_owner", "capability_revision", "runtime_label", "features", "limits", "cache", "usage"],
+        "properties": {
+          "model_profile_ref": {"$ref": "#/$defs/ref"},
+          "provider": {"$ref": "#/$defs/ref"},
+          "model": {"$ref": "#/$defs/ref"},
+          "transport": {"$ref": "#/$defs/ref"},
+          "auth_mode": {"$ref": "#/$defs/auth_mode"},
+          "billing_mode": {"$ref": "#/$defs/billing_mode"},
+          "connection_owner": {"$ref": "#/$defs/connection_owner"},
+          "capability_revision": {"$ref": "#/$defs/ref"},
+          "runtime_label": {"enum": ["TEST_ADAPTER", "REAL_PROVIDER", "NOT_ENABLED"], "description": "Shown as is in the UI; a test adapter is never labelled as a real provider (V11 §17.2 HF-V1-05)."},
+          "features": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["streaming", "tool_calling", "parallel_tool_calls", "images", "files", "resume", "cancel", "max_suspend_seconds"],
+            "properties": {
+              "streaming": {"type": "boolean"},
+              "tool_calling": {"type": "boolean"},
+              "parallel_tool_calls": {"type": "boolean"},
+              "images": {"type": "boolean"},
+              "files": {"type": "boolean"},
+              "resume": {"enum": ["REPLAY_FROM_SEQUENCE", "STATUS_ONLY", "UNSUPPORTED"]},
+              "cancel": {"enum": ["SUPPORTED", "BEST_EFFORT", "UNSUPPORTED"]},
+              "max_suspend_seconds": {"type": ["integer", "null"], "minimum": 0}
+            }
+          },
+          "limits": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["max_context_tokens", "max_output_tokens", "max_tool_calls_per_step"],
+            "properties": {
+              "max_context_tokens": {"type": ["integer", "null"], "minimum": 0},
+              "max_output_tokens": {"type": ["integer", "null"], "minimum": 0},
+              "max_tool_calls_per_step": {"type": ["integer", "null"], "minimum": 0}
+            }
+          },
+          "cache": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["support", "resolved_for", "options_resolved_by", "write_category", "usage_reporting", "isolation_scope"],
+            "properties": {
+              "support": {"enum": ["SUPPORTED", "UNSUPPORTED", "UNKNOWN"]},
+              "resolved_for": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["model", "transport", "auth_mode", "billing_mode", "bridge_version"],
+                "properties": {
+                  "model": {"$ref": "#/$defs/ref"},
+                  "transport": {"$ref": "#/$defs/ref"},
+                  "auth_mode": {"$ref": "#/$defs/auth_mode"},
+                  "billing_mode": {"$ref": "#/$defs/billing_mode"},
+                  "bridge_version": {"$ref": "#/$defs/ref"}
+                }
+              },
+              "options_resolved_by": {"const": "PROVIDER_ADAPTER"},
+              "write_category": {"enum": ["SEPARATE", "CONFIRMED_ABSENT", "UNKNOWN"]},
+              "usage_reporting": {"enum": ["REPORTED", "PARTIAL", "NOT_REPORTED"]},
+              "isolation_scope": {"enum": ["PER_USER_CONNECTION", "PER_WORKSPACE", "PROVIDER_ORG", "UNKNOWN"]}
+            }
+          },
+          "usage": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["usage_schema_ref", "mapping_version", "cost_reported"],
+            "properties": {
+              "usage_schema_ref": {"$ref": "#/$defs/ref"},
+              "mapping_version": {"$ref": "#/$defs/ref"},
+              "cost_reported": {"type": "boolean"}
+            }
+          }
+        }
+      }
+    },
+    "built_in_tools_policy": {
+      "description": "V11 §9.7 safe built-in tools policy and §17.2 HF-V1-10.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sdk_shell", "sdk_file_write", "sdk_network", "auto_approved_tools", "business_tools_via_gateway_only"],
+      "properties": {
+        "sdk_shell": {"enum": ["DISABLED", "SANDBOX_ONLY"]},
+        "sdk_file_write": {"enum": ["DISABLED", "SANDBOX_ONLY"]},
+        "sdk_network": {"enum": ["DISABLED", "ALLOWLIST_ONLY"]},
+        "auto_approved_tools": {"type": "array", "maxItems": 0, "items": {"$ref": "#/$defs/ref"}},
+        "business_tools_via_gateway_only": {"const": true}
+      }
+    },
+    "generated_at": {"type": "string", "format": "date-time"}
+  },
+  "$defs": {
+    "ref": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:\\-]{0,199}$"},
+    "auth_mode": {"enum": ["SERVER_HELD_API_KEY", "OFFICIAL_ACCOUNT_CONNECTION", "TEST_ADAPTER"]},
+    "billing_mode": {"enum": ["METERED_API", "SUBSCRIPTION_QUOTA", "NONE_TEST", "UNKNOWN"]},
+    "connection_owner": {"enum": ["USER", "WORKSPACE", "PLATFORM"]}
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "schema_version": "ai_native.draft.v1",
+  "draft_id": "dft_zqq4fqztn2mj6gdo2h23",
+  "workspace_id": "ws_s11b1_a",
+  "owner_actor_user_id": "usr_s11b1_a",
+  "alpha_id": null,
+  "origin": {
+    "kind": "ANALYSIS",
+    "analysis_id": "an_lkcp4pvw4ag4o6n4624o",
+    "attempt_ordinal": 1,
+    "attempt_id": "ana_g6gd4s5brb54tqfy3qwl",
+    "analysis_kind": "EPISODES",
+    "spec_digest": "sha256:8bdd2e27ffaa55da99acaf74de103d993001881953888674838546dd127f0503",
+    "code_digest": "sha256:22604960ec36065d04643cc62ae1de89ffdb3225ae094855d5ac77d57da96a43",
+    "source_map": {
+      "definition": {
+        "start_line": 14,
+        "end_line": 14
+      }
+    }
+  },
+  "session_id": "ses_sbonesessionaaaaaaaa",
+  "head": {
+    "revision_id": "dr_rz43inrrf373a6ap5g3k",
+    "seq": 1,
+    "kind": "CREATE",
+    "source_digest": "sha256:b176d264ce0f0826e1c5b978adec32c47c5243a1ca07ce674d574d64cf4945f3",
+    "byte_length": 954,
+    "line_count": 14,
+    "binding_digest": "sha256:0b3377a66a9ff5df52cf4670d8efe019c327793a20da920069e49f8d5560d3c5",
+    "parent_revision_id": null,
+    "proposal_id": null,
+    "restored_from_revision_id": null,
+    "author": "USER",
+    "author_note": null,
+    "created_at_utc_ms": 1790600000020,
+    "version_label": null,
+    "contract_parse": {
+      "state": "NO_CONTRACT",
+      "reason_code": "CONTRACT_NOT_DECLARED"
+    }
+  },
+  "registration": {
+    "state": "NOT_REGISTERED",
+    "alpha_version_id": null,
+    "registration_id": null
+  },
+  "created_at_utc_ms": 1790600000020,
+  "etag": "\"an-draft-144ffa26280012a19b9de265aa8d560c\""
+}

@@ -1,9 +1,10 @@
 /** BE-P16 CR-02: the revision-scoped repair retry budget, as a pure state machine, plus migration 148 hygiene and the store's use of it. No PostgreSQL. */
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseRepairEntries, refuse, settle, spentAttempts, SERIES_REPAIR_ATTEMPTS, SERIES_REPAIR_MAX_TRACKED, type RepairEntry } from "../src/execution-v2/manager-series-repair";
 import { SERIES_REPAIR_ATTEMPTS as STORE_ATTEMPTS } from "../src/execution-v2/manager-series.store";
+import { reviewedResearchMigrationFiles } from "./helpers/reviewed-migration-history";
 
 describe("revision-scoped repair budget (pure)", () => {
   it("keeps the three-attempt bound: attempts 1 and 2 retry, attempt 3 exhausts and states the gap", () => {
@@ -53,8 +54,8 @@ describe("revision-scoped repair budget (pure)", () => {
 describe("BE-P16 migration 148: file hygiene (no PostgreSQL)", () => {
   const dir = resolve(__dirname, "../migrations"), name = "1723680000148_execution-manager-series-repair-attempts.sql";
   const sql = readFileSync(resolve(dir, name), "utf8"), [up, down] = sql.split("-- Down Migration");
-  it("is the only migration with its number, directly after 147, and 145-147 are untouched in name", () => {
-    const files = readdirSync(dir).filter(f => f.endsWith(".sql")).sort();
+  it("is unique in the verified Research lineage, directly after 147, with its original names", () => {
+    const files = reviewedResearchMigrationFiles(dir);
     expect(files.filter(f => f.startsWith("1723680000148_"))).toEqual([name]);
     expect(files.indexOf(name)).toBe(files.indexOf("1723680000147_execution-manager-series-observations.sql") + 1);
   });

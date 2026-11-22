@@ -17,7 +17,7 @@
     "golden_market": "sha256:16131e4d930bc78b8375ad3fb14584b5d5b8191d7f89bec29ce502470e4646ae",
     "golden_metadata": "sha256:13128530dc74744e2bf5dc562eb3792d49b2e942a8579dcd01fb1b74b7c9a725",
     "golden_signals": "sha256:5a24f1b35566b9755b4f3c2a4f863c0e12541ecb173a5e6cec24ca32fd293c0c",
-    "links_sidecar": "sha256:5fe5ea3ffa4c12bf78dc396bf1371d34bbcf6f47b099e12918d0a9957be0a1a6",
+    "links_sidecar": "sha256:c7d1a6088bba7d4e45b4ee98acfa8d091490bb5adbc7d52cef6507b58c0ea215",
     "nginx_portal_conf": "sha256:93d66ab1be41b94388b307463540f851a3c3ae9cb391582ea7706a7fd49bf50e",
     "openapi_planning_snapshot": "sha256:1566dcdff7c3cc72debdeb392566ad6bd36d029babb23db7ed220c7d5633d605",
     "openapi_portal": "sha256:9c65cc8c1041207cd335c15cd9f22275b9ad81b6e6f1f2da92d93378e7e949e0",
@@ -28,20 +28,20 @@
     "planning_requirements_dev": "sha256:6b932715dbbe91092d3abd614cbb095f2d105ddce45eaa99f5c98159ec93156b",
     "portal_app_main": "sha256:8ce0677eb9a896fd60bdb20c76acf981dd7513cff49314ba40b6659d353f728d",
     "portal_backend_pyproject": "sha256:a489eb77579290a7abc8e08d9c8b524eeb0e6c73fad4d78571b8e42323275fe8",
-    "portal_frontend_lock": "sha256:1f19e5c4c1ce102f87fc1651975e6239cca29d83254f2ad11f3ce28f6eab1e0c",
-    "portal_frontend_package": "sha256:9b06da502ad2d5010ca580ae3e4ad2e35f88e5f19631c47296a197ad4bb36216",
+    "portal_frontend_lock": "sha256:9c41d36ced8658e9833c3ff6aeff1abc4443d973e0d6ec9274744743976bb6aa",
+    "portal_frontend_package": "sha256:75034e4d6f3a68e77d4ffef9c9a1e23c2bddcbcf8e54d9a111287a82f3f6307c",
     "protected_kernel_hash": "sha256:3d7f0520defd55acddcf21bfde2fcca34b7aabbf26e5413eb7cd5c4e90c684d9",
     "protected_kernel_main": "sha256:34dc1847d051ca40f9ae3d2fbbf2d7e8fdc6b8d1e853beb0cc480b69afe2054d",
     "quantbt_gateway": "sha256:7e7eb5e053a4805fbc3dacc652e38952b9e98853961a32fa1b2aaa482bf04db9",
-    "registry_source": "sha256:24e09b4e46fdcbb0908f9d8a284390618068d49a77ed7907b450a82253b523d9",
-    "research_engine_atlas_internal_route": "sha256:13193bbddd9731e6654efe5087ec35674b4ea09fb53c51eac5eda6de022e5ec8",
+    "registry_source": "sha256:d2b3afd110a6272a3bab3cc83ff7c0659504856b511db31d9099ee5221a33f93",
+    "research_engine_atlas_internal_route": "sha256:59ae8dc5ecf171d18479a0a7f906acb6f39984fa7e073d7d1d44320157f63327",
     "research_engine_catalog": "sha256:afe2ea7dfc5c64d3644a4d8a3482f70f3a69b0b99007cfc99c5af18eefcff4ba",
     "research_engine_catalog_schema": "sha256:7a6020948784a15941947c8662cdeb35ecae164b10b98699548c442e70ec7ef0",
     "research_engine_catalog_service": "sha256:20a1f240625fdf0cec3d7c0daad400fa1422a95b0e9f245703196954d7a17bb2",
     "research_run_evidence_schema": "sha256:ac1213412f91adbfb3f76c12dc12c6943fc979e83e75b1a5de9909e7fb01b730",
     "run_request_schema": "sha256:78d05826d83d4d19c46855c33814c6c349ddfc9d615a7c0da359197392edec73"
   },
-  "frozen_at_commit": "8fcb9d3a8f777653fa185c30a3df6804a1a4f724",
+  "frozen_at_commit": "880e36eaa1ed9e60a7166ed07a62a2c3b4888c3d",
   "golden_tolerances": {
     "exit_price": {
       "atol": 1e-12,
@@ -54,7 +54,7 @@
     "historical_market_data_reader": "primus-historical-market-data==0.1.0rc3",
     "quantbt_engine": "quantbt-engine==1.1.1"
   },
-  "registry_source_digest": "sha256:9c5c25f6501c8bc93a108c9de683b3dcc6ba5b6a226eec0b4ca8e6d2519b1772",
+  "registry_source_digest": "sha256:433ec5ab48a1b873b0ebc5a6e788e747a56d02ff98693d2f6bde3e98d0ed1d8f",
   "rollback": {
     "last_known_good_images": [
       "local/portal-portal-api:dev",

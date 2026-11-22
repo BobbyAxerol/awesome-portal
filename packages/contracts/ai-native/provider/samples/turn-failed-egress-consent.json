@@ -1,0 +1,120 @@
+{
+  "schema_version": "ai_native.provider-sample.v1",
+  "runtime": "FIXTURE",
+  "sample": "turn-failed-egress-consent",
+  "label": "Activity of the same session: turn.failed EGRESS_CONSENT_REQUIRED (WAIT_USER, NONE_DISPATCHED) with zero bridge calls.",
+  "responses": {
+    "aiNativeActivityListV1": {
+      "schema_version": "ai_native.activity_page.v1",
+      "session_id": "ses_jax5axniey4yk2henb2n",
+      "items": [
+        {
+          "schema_version": "ai_native.event.v1",
+          "event_id": "evt_syxoawali3ezzuj3u2lv",
+          "session_id": "ses_jax5axniey4yk2henb2n",
+          "sequence": 1,
+          "task_id": "tsk_runvfu4watjyqyhix3qh",
+          "turn_id": "trn_5eobb6jf22ilfzwmq5dc",
+          "attempt_id": null,
+          "created_at_utc_ms": 1792000000015,
+          "type": "turn.accepted",
+          "payload": {
+            "turn_id": "trn_5eobb6jf22ilfzwmq5dc",
+            "task_id": "tsk_runvfu4watjyqyhix3qh",
+            "client_message_id": "msg-00000002",
+            "text": "summarize my workspace",
+            "mode": "ASK",
+            "created_at_utc_ms": 1792000000015
+          }
+        },
+        {
+          "schema_version": "ai_native.event.v1",
+          "event_id": "evt_n5korq6rttoksuw3k2e5",
+          "session_id": "ses_jax5axniey4yk2henb2n",
+          "sequence": 2,
+          "task_id": "tsk_runvfu4watjyqyhix3qh",
+          "turn_id": "trn_jjuidoh7owtlb6ikhjhk",
+          "attempt_id": "att_3btoslizxbpboewazbos",
+          "created_at_utc_ms": 1792000000015,
+          "type": "task.state_changed",
+          "payload": {
+            "task_id": "tsk_runvfu4watjyqyhix3qh",
+            "from": null,
+            "to": "RUNNING",
+            "reason_code": null
+          }
+        },
+        {
+          "schema_version": "ai_native.event.v1",
+          "event_id": "evt_df5aze4bgdqvzcvfemju",
+          "session_id": "ses_jax5axniey4yk2henb2n",
+          "sequence": 3,
+          "task_id": "tsk_runvfu4watjyqyhix3qh",
+          "turn_id": "trn_jjuidoh7owtlb6ikhjhk",
+          "attempt_id": "att_3btoslizxbpboewazbos",
+          "created_at_utc_ms": 1792000000015,
+          "type": "snapshot.invalidated",
+          "payload": {
+            "snapshot_revision": 2,
+            "reason_code": "TASK_STATE_CHANGED"
+          }
+        },
+        {
+          "schema_version": "ai_native.event.v1",
+          "event_id": "evt_asbqc3bfvv2sngdge5ok",
+          "session_id": "ses_jax5axniey4yk2henb2n",
+          "sequence": 4,
+          "task_id": "tsk_runvfu4watjyqyhix3qh",
+          "turn_id": "trn_jjuidoh7owtlb6ikhjhk",
+          "attempt_id": "att_3btoslizxbpboewazbos",
+          "created_at_utc_ms": 1792000000035,
+          "type": "turn.failed",
+          "payload": {
+            "code": "EGRESS_CONSENT_REQUIRED",
+            "retryable": false,
+            "consumer_action": "WAIT_USER",
+            "side_effect_state": "NONE_DISPATCHED",
+            "retry_after_seconds": null,
+            "message_safe": "Allow WORKSPACE_REFERENCE for this provider to continue; nothing was sent."
+          }
+        },
+        {
+          "schema_version": "ai_native.event.v1",
+          "event_id": "evt_pa7wh6uc3tr6wsbpnepf",
+          "session_id": "ses_jax5axniey4yk2henb2n",
+          "sequence": 5,
+          "task_id": "tsk_runvfu4watjyqyhix3qh",
+          "turn_id": "trn_jjuidoh7owtlb6ikhjhk",
+          "attempt_id": "att_3btoslizxbpboewazbos",
+          "created_at_utc_ms": 1792000000035,
+          "type": "task.state_changed",
+          "payload": {
+            "task_id": "tsk_runvfu4watjyqyhix3qh",
+            "from": "RUNNING",
+            "to": "WAITING_INPUT",
+            "reason_code": "EGRESS_CONSENT_REQUIRED"
+          }
+        },
+        {
+          "schema_version": "ai_native.event.v1",
+          "event_id": "evt_r5642rxc26xbflsumlrw",
+          "session_id": "ses_jax5axniey4yk2henb2n",
+          "sequence": 6,
+          "task_id": "tsk_runvfu4watjyqyhix3qh",
+          "turn_id": "trn_jjuidoh7owtlb6ikhjhk",
+          "attempt_id": "att_3btoslizxbpboewazbos",
+          "created_at_utc_ms": 1792000000035,
+          "type": "snapshot.invalidated",
+          "payload": {
+            "snapshot_revision": 3,
+            "reason_code": "TASK_STATE_CHANGED"
+          }
+        }
+      ],
+      "next_after_seq": 6,
+      "has_more": false,
+      "event_cursor": 6,
+      "as_of_utc_ms": 1792000000060
+    }
+  }
+}

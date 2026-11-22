@@ -1,0 +1,17 @@
+{
+  "schema_version": "ai_native.validation_latest.v1",
+  "draft_id": "dft_7bv6qetizeu4s7bfhy5o",
+  "revision_id": "dr_f3yk5p3pb54n4nqntckn",
+  "source_digest": "sha256:e0720d97622d1f9b09699f5878d9b26ebef5cede0eab901dac56cb52b8424d73",
+  "axis": "STALE",
+  "validation": null,
+  "other_bytes": {
+    "validation_id": "val_l5sxkbjbhdfjdkxpmvuu",
+    "revision_id": "dr_xuhhgbll7ozoaoa2o6dc",
+    "source_digest": "sha256:03bd222551a803c56cc05e52dbbe549800350262d785a81fad928f03dd768652",
+    "outcome": "FAIL",
+    "created_at_utc_ms": 1790600000011
+  },
+  "as_of_utc_ms": 1790600000015,
+  "etag": "W/\"aivallatest_b711f504e07249ca231c91959bacf7ffc68e7fc1\""
+}

@@ -4,7 +4,12 @@
  * With VITE_EXECUTION_V2_SCREENS unset the shell must render exactly the tree
  * it rendered before the V2 command bar was wired in. The digests below were
  * captured from the shell at 8791b1d2, BEFORE the PortalShell edit; a diff here
- * is a change to every V1 screen's chrome. A digest rather than the markup:
+ * is a change to every V1 screen's chrome. The historic digest uses the exact
+ * Research registry input at 4b8622e50dc84e26886ecfdeb050968a1c245d3e;
+ * adding AI Native and hiding its three commissioned predecessors changes
+ * the current registry's rail/palette by design, not the V2 flag-off contract.
+ * Current combined-registry behavior is checked separately below.
+ * A digest rather than the markup:
  * the tree holds the whole registry sidebar, which nobody can review inline.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -23,15 +28,19 @@ import { PreferencesProvider } from "./preferences";
 
 const FIXTURES = join(process.cwd(), "../registry/fixtures");
 const registry: PortalRegistryDocument = JSON.parse(readFileSync(join(FIXTURES, "registry.public.json"), "utf8"));
+// Immutable test input copied byte-for-byte from R_INITIAL, not another runtime registry.
+const researchRegistry: PortalRegistryDocument = JSON.parse(
+  readFileSync(join(process.cwd(), "src/app/__fixtures__/registry.research-pre-ai-native.json"), "utf8"),
+);
 const summary = JSON.parse(readFileSync(join(FIXTURES, "summary.healthy.json"), "utf8"));
 const links = JSON.parse(readFileSync(join(FIXTURES, "links.public.json"), "utf8"));
 const originalFetch = globalThis.fetch;
 
-function mount(route: string) {
+function mount(route: string, inputRegistry = registry) {
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = String(input);
     if (url.includes("/portal/registry")) {
-      return new Response(JSON.stringify(registry), { status: 200, headers: { ETag: `"${registry.content_digest}"` } });
+      return new Response(JSON.stringify(inputRegistry), { status: 200, headers: { ETag: `"${inputRegistry.content_digest}"` } });
     }
     if (url.includes("/portal/summary")) return new Response(JSON.stringify(summary), { status: 200 });
     if (url.includes("/portal/links")) return new Response(JSON.stringify(links), { status: 200 });
@@ -84,7 +93,7 @@ describe("shell with the V2 flag off", () => {
     ["/execution", "05edc01a028b1c25", "d20e1bb50cb6d89d"],
     ["/governance/approvals", "99db84dedb4b8d8f", "fe27d9b2bcf194eb"],
   ])("%s renders the pre-wiring tree, closed and with the palette open", async (route, closedDigest, openDigest) => {
-    const { container } = mount(route);
+    const { container } = mount(route, researchRegistry);
     await screen.findByRole("navigation", { name: "Primary navigation" });
     await waitFor(() => expect(container.querySelector("main#portal-content")).not.toBeNull());
     await new Promise((resolve) => setTimeout(resolve, 50));
@@ -96,5 +105,23 @@ describe("shell with the V2 flag off", () => {
     expect(screen.queryByRole("dialog", { name: "Command bar" })).toBeNull();
     expect(container.querySelector(".exec-cmdbar")).toBeNull();
     expect(digest(container)).toBe(openDigest);
+  });
+
+  it.each(["/", "/execution", "/governance/approvals"])("%s keeps V1 chrome with the combined registry's explicit navigation changes", async (route) => {
+    const { container } = mount(route);
+    const nav = await screen.findByRole("navigation", { name: "Primary navigation" });
+    const hrefs = [...nav.querySelectorAll("a.portal-navitem")].map((link) => link.getAttribute("href"));
+    expect(hrefs).toContain("/research/quantbt");
+    expect(hrefs).toContain("/research/quantbt/ai-native");
+    for (const id of ["ALPHA_POOL", "ALPHA_MINING", "STRATEGY_COMPOSER"]) {
+      const feature = registry.features.find((item) => item.id === id)!;
+      expect(feature.navigation.show_in_sidebar).toBe(false);
+      expect(hrefs).not.toContain(feature.canonical_route);
+    }
+    expect(container.querySelector(".exec-cmdbar")).toBeNull();
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    await screen.findByRole("dialog", { name: "Command palette" });
+    expect(screen.queryByRole("dialog", { name: "Command bar" })).toBeNull();
+    expect(container.querySelector(".exec-cmdbar")).toBeNull();
   });
 });

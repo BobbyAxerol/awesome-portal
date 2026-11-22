@@ -1,0 +1,26 @@
+{
+  "schema_version": "ai_native.memory-sample.v1",
+  "sample": "baseline-no-baseline",
+  "runtime": "FIXTURE",
+  "label": "05 no experiment in scope: NO_BASELINE NO_EXPERIMENT, no pair, values NOT_COMPUTED.",
+  "responses": {
+    "aiNativeBaselineComparabilityGetV1": {
+      "schema_version": "ai_native.baseline_comparability.v1",
+      "session_id": "ses_hzak64giaptrn6edjqbh",
+      "scope": {
+        "experiment_id": null,
+        "plan_revision_id": null,
+        "node_id": null,
+        "run_ids": [],
+        "lane": null
+      },
+      "status": "NO_BASELINE",
+      "absence": "NO_EXPERIMENT",
+      "pairs": [],
+      "values": "NOT_COMPUTED",
+      "complete": true,
+      "etag": "\"an-baseline-a692dcc532fd1584c03e4c297f9d5ba8\"",
+      "as_of_utc_ms": 1791000000006
+    }
+  }
+}

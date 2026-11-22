@@ -1,0 +1,9 @@
+{
+  "schema_version": "ai-native.closing-pins.v1",
+  "note": "pins the checkout does not carry by itself; everything else pins_check.py reads from the checkout (engines, Dockerfile FROM, package-lock). The digest is the one the contributor store resolved for the tag on 2026-09-29 (FG-07 slice 2) and still holds on primus-research.",
+  "playwright": {
+    "version": "1.62.1",
+    "image": "mcr.microsoft.com/playwright:v1.62.1-noble",
+    "image_digest": "sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e"
+  }
+}

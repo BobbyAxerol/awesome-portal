@@ -1,0 +1,36 @@
+{
+  "schema_version": "ai_native.memory-sample.v1",
+  "sample": "brief-empty",
+  "runtime": "FIXTURE",
+  "label": "01 before the first save: seq 0, no head, brief.save offered against seq 0.",
+  "responses": {
+    "aiNativeSessionBriefGetV1": {
+      "schema_version": "ai_native.session_brief.v1",
+      "session_id": "ses_j2aw2fzuobgk6th2a7jq",
+      "seq": 0,
+      "head": null,
+      "history": [],
+      "complete": true,
+      "available_actions": [
+        {
+          "action_id": "brief.save",
+          "target_ref": "ses_j2aw2fzuobgk6th2a7jq",
+          "context_revision": 1,
+          "enabled": true,
+          "reason_code": "AI_NATIVE_REASON_NONE",
+          "required_inputs": [
+            "expected_seq",
+            "fields",
+            "idempotency_key"
+          ],
+          "approval_requirement": "NONE",
+          "effect_class": "PROPOSE_CHANGE",
+          "cost_summary": "a new brief revision · no turn edited · no QuantBT run",
+          "navigation_target": null
+        }
+      ],
+      "etag": "\"an-brief-63a2ffb6fcf524c258e49b3a3166d94e\"",
+      "as_of_utc_ms": 1791000000006
+    }
+  }
+}

@@ -1,0 +1,98 @@
+{
+  "schema_version": "ai_native.load_profiles.v1",
+  "status": "DECLARED_BEFORE_ANY_RUN",
+  "declared_at": "2026-10-23",
+  "source": "S9_COMMON DX-267, DX-268, DX-282; S9_OPEN_QUESTIONS Q-03, Q-04, Q-05, Q-18",
+  "note": "In-process numbers through app.inject on fixture and scripted runtimes. They prove invariants under concurrency and give labelled distributions; they are never capacity and never a provider or QuantBT measurement.",
+  "labels": ["IN_PROCESS_FIXTURE_MEMORY", "IN_PROCESS_FIXTURE_TEST_DB", "SCRIPTED_LATENCY", "TEST_ADAPTER", "FIXTURE_RUNS", "TEST_DB", "PASS · fixture"],
+  "lanes": {
+    "IN_PROCESS_FIXTURE_MEMORY": { "store": "memory", "spec": "test/ai-native-load.spec.ts", "machines": ["mac", "linux"] },
+    "IN_PROCESS_FIXTURE_TEST_DB": {
+      "store": "test-db",
+      "spec": "test/ai-native-load.db.spec.ts",
+      "requires": ["TEST_DATABASE_URL"],
+      "opt_in": { "env": "AI_NATIVE_LOAD_DB_ENVELOPE", "value": "BR-111", "reason": "Q-18 interim: the server test-DB load profile stays NOT_RUN until Bobby approves the envelope (BR-111)" },
+      "envelope": { "max_sessions": 20, "max_python_workers": 2, "max_minutes": 15, "database": "test DB only, disposable database per run", "listener": "none" }
+    }
+  },
+  "sampling": {
+    "period_ms": 250,
+    "memory": "process.memoryUsage() heapUsed and rss",
+    "workers": "ps -eo pid=,ppid=,rss=,comm= limited to descendants of the test process whose command matches python",
+    "runner_inflight": "LocalSubprocessRunner in-flight children counted at every publish and every sample",
+    "database": "pg_stat_activity rows of the current database and pool total / idle / waiting counts (test-DB lane only)"
+  },
+  "actors": {
+    "count": 20,
+    "role": "ADMIN",
+    "workspaces": [
+      { "workspace_id": "ws_load_a", "actors": 10 },
+      { "workspace_id": "ws_load_b", "actors": 10 }
+    ],
+    "assignment": "session i (0-based) is owned by actor i; actors 0-9 belong to ws_load_a and 10-19 to ws_load_b, each a member of its own workspace only",
+    "identity": "test double behind the real SessionGuard: one cookie session token and one CSRF token per actor, a fresh PortalUser object per request"
+  },
+  "n": { "default": [1, 10, 20], "full": [1, 10, 15, 20], "full_switch": "AI_NATIVE_LOAD_FULL=1" },
+  "scripted_latency.v1": { "ttft_ms": 800, "chunk_ms": 50, "chunks": 40, "label": "SCRIPTED_LATENCY", "bridge": "ScriptedBridge of S8 behind a latency wrapper, labelled TEST_ADAPTER" },
+  "profiles": {
+    "IDLE": {
+      "description": "session open, snapshot GET with If-None-Match every 2 s, activity GET",
+      "poll_ms": 2000,
+      "window_ms": { "default": 4000, "full": 120000 },
+      "full_window_n": [20],
+      "requests_per_poll": ["GET /sessions/:id/snapshot (If-None-Match)", "GET /sessions/:id/activity (If-None-Match)"],
+      "flags": { "FEATURE_AI_NATIVE": "true", "FEATURE_AI_NATIVE_FIXTURE_BRIDGE": "true" }
+    },
+    "STREAM": {
+      "description": "one message per session on the scripted bridge, one fan-out viewer, one reconnect with after_seq mid-stream, one duplicate send with the same idempotency key",
+      "latency_profile": "scripted_latency.v1",
+      "viewers_per_session": 1,
+      "reconnect_after_events": 12,
+      "duplicate_send": true,
+      "default_n": [1],
+      "full_n": [1, 10, 15, 20],
+      "default_n_reason": "the turn worker drains one turn at a time per process, so N scripted turns take about N x 2.8 s; STREAM N 10, 15 and 20 run behind AI_NATIVE_LOAD_FULL=1",
+      "timeout_ms_per_session": 6000,
+      "flags": { "FEATURE_AI_NATIVE": "true", "FEATURE_AI_NATIVE_FIXTURE_BRIDGE": "false", "FEATURE_AI_NATIVE_PROVIDER": "false" }
+    },
+    "ANALYSIS": {
+      "description": "one bounded EPISODES analysis per session through LocalSubprocessRunner on FIXTURE bars",
+      "caps": [1, 2],
+      "kind": "EPISODES",
+      "market": { "source_kind": "FIXTURE", "symbol": "BTCUSDT", "timeframe": "1h", "start_inclusive_utc_ms": 1708387200000, "end_exclusive_utc_ms": 1708732800000 },
+      "timeout_ms": 120000,
+      "flags": { "FEATURE_AI_NATIVE": "true", "FEATURE_AI_NATIVE_ANALYSIS": "true", "FEATURE_AI_NATIVE_ANALYSIS_LOCAL_RUNNER": "true", "FEATURE_AI_NATIVE_FIXTURE_EVIDENCE": "true" }
+    },
+    "PROBE": {
+      "description": "create two experiments per session and approve both concurrently on the scripted run authority (FIXTURE runtime), plus one duplicate click of the first approve",
+      "approvals_per_session": 2,
+      "duplicate_click": true,
+      "authority": "ScriptedRunAuthority (test binding, runtime FIXTURE, canCreate true)",
+      "flags": { "FEATURE_AI_NATIVE": "true", "FEATURE_AI_NATIVE_EXPERIMENTS": "true", "FEATURE_AI_NATIVE_DISPATCH": "true", "FEATURE_AI_NATIVE_FIXTURE_RUNS": "true", "FEATURE_AI_NATIVE_BATCH": "true" }
+    },
+    "MIX": {
+      "description": "60 % IDLE, 25 % STREAM, 10 % ANALYSIS, 5 % PROBE",
+      "weights": { "IDLE": 60, "STREAM": 25, "ANALYSIS": 10, "PROBE": 5 },
+      "assignment": "floor of N x weight, then the largest remainders, ties in declared order",
+      "analysis_cap": 1,
+      "default_n": [10],
+      "full_n": [1, 10, 15, 20]
+    }
+  },
+  "probes": {
+    "capacity": { "viewers_before": 20, "request": "GET /sessions/:id/events as the 21st viewer", "expected": { "status": 503, "code": "AI_NATIVE_EVENTS_CAPACITY" } },
+    "isolation": { "request": "every actor of ws_load_b reads the snapshot and activity of a ws_load_a session and lists its own sessions", "expected": { "status": 404, "list_foreign_ids": 0 } }
+  },
+  "invariants": [
+    { "id": "INV-01", "text": "spawned Python workers <= the analysis cap at every sample and never one per session", "ref": "UXB-T090 (in-process half)" },
+    { "id": "INV-02", "text": "every session ends terminal or waiting", "ref": "DX-267" },
+    { "id": "INV-03", "text": "zero duplicate command, run or agent turn per intent", "ref": "DX-267, UXB-T041" },
+    { "id": "INV-04", "text": "each event sequence delivered exactly once across the reconnect", "ref": "DX-267" },
+    { "id": "INV-05", "text": "governor reservations back to 0 and allowance charged = consumed", "ref": "UXB-T091" },
+    { "id": "INV-06", "text": "at most one active AI run per actor", "ref": "S6 pacing, DX-267" },
+    { "id": "INV-07", "text": "the 21st viewer of one session gets 503 AI_NATIVE_EVENTS_CAPACITY", "ref": "DX-267" },
+    { "id": "INV-08", "text": "no PortalUser reference held by an AI Native object after a response", "ref": "S5 Q-02" },
+    { "id": "INV-09", "text": "workspace B never reads workspace A rows under load", "ref": "HF-V1-14" }
+  ],
+  "research_budget": { "ram_gb_min": 5, "ram_gb_max": 8, "source": "G:1320", "use": "printed beside the measured peak RSS as a fact, never a verdict" }
+}

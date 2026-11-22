@@ -1,0 +1,24 @@
+{
+  "schema_version": "ai_native.memory-sample.v1",
+  "sample": "finding-value-mismatch",
+  "runtime": "FIXTURE",
+  "label": "05 Save lesson: the value differs from the Evidence Hub at the cited revision; 422 with typed details, nothing saved.",
+  "responses": {},
+  "error": {
+    "status": 422,
+    "body": {
+      "error": {
+        "code": "FINDING_VALUE_MISMATCH",
+        "message": "The value or unit differs from the Evidence Hub at the cited revision; nothing was saved."
+      },
+      "request_id": "req-sample-0002",
+      "details": {
+        "check": "VALUE_MATCH",
+        "field_path": "value",
+        "metric_id": "NET_RETURN_FRACTION",
+        "expected_revision": "p13r1_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "read_revision": "p13r1_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  }
+}

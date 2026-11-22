@@ -1,0 +1,4 @@
+2026-10-25T07:17:34.395Z s10-proposals@1440 a11y PASS · fixture steps=5 zod=35/0 unhandled=0
+2026-10-25T07:26:44.360Z s10-proposals@1280 journey PASS · fixture steps=5 zod=25/0 unhandled=0
+2026-10-25T07:26:45.927Z s10-proposals@1440 journey PASS · fixture steps=5 zod=25/0 unhandled=0
+2026-10-25T07:26:47.498Z s10-proposals@1680 journey PASS · fixture steps=5 zod=25/0 unhandled=0

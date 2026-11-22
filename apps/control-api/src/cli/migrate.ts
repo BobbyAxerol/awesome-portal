@@ -1,6 +1,6 @@
 import "reflect-metadata";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { Pool, PoolClient } from "pg";
 
 // node-pg-migrate publishes its declarations through conditional exports that
@@ -8,7 +8,9 @@ import { Pool, PoolClient } from "pg";
 // runtime CommonJS entrypoint is deterministic. Keep the narrow local shape
 // rather than changing the whole Control API resolver mode for one CLI.
 type NodePgMigrateRunner = (options: {
-  databaseUrl: string;
+  databaseUrl?: string;
+  dbClient?: PoolClient;
+  ignorePattern?: string;
   dir: string;
   direction: "up";
   migrationsTable: string;
@@ -397,6 +399,49 @@ export async function runControlApiMigrations(
   migrationsDir = defaultMigrationsDir(),
   log: (line: string) => void = (line) => console.log(line),
 ): Promise<void> {
+  migrationsDir = resolve(migrationsDir);
+  // Historical test slices without 0205 retain their original normal runner.
+  // The shipped combined catalog always contains this forward migration.
+  const joinMigration = join(migrationsDir, "1723680000205_integration-history-join-v1.js");
+  const support = join(migrationsDir, "support", "history-join-v1.cjs");
+  if (!existsSync(joinMigration) && existsSync(support)) {
+    throw new Error("history join v1 refused: forward migration definition is missing");
+  }
+  if (existsSync(joinMigration)) {
+    const historyJoin = require(support) as {
+      LOCK_ID: string;
+      verifyCatalog: (dir: string) => void;
+      selectCatalog: (db: PoolClient, dir: string) => Promise<{ ignorePattern: string }>;
+    };
+    historyJoin.verifyCatalog(migrationsDir);
+    const pool = new Pool({ connectionString: databaseUrl });
+    let client: PoolClient | undefined;
+    let locked = false;
+    try {
+      client = await pool.connect();
+      const result = await client.query<{ locked: boolean }>(
+        `SELECT pg_try_advisory_lock($1::bigint) AS locked`, [historyJoin.LOCK_ID],
+      );
+      locked = result.rows[0].locked;
+      if (!locked) throw new Error("Another migration is already running; history join refused.");
+      await recoverLegacyN09BeforeMigrate(databaseUrl, migrationsDir, log);
+      await recordN09LedgerSentinel(databaseUrl, migrationsDir, log);
+      const { ignorePattern } = await historyJoin.selectCatalog(client, migrationsDir);
+      // The runner takes its own reentrant lock on THIS SAME session. Its
+      // unchanged order check validates the selected lineage, 0205 and future
+      // forward migrations. Neither checkOrder nor noLock is disabled.
+      await migrate({ dbClient: client, dir: migrationsDir, direction: "up",
+        migrationsTable: "pgmigrations", count: Infinity, log, ignorePattern });
+    } finally {
+      if (locked && client) {
+        await client.query("ROLLBACK").catch(() => undefined);
+        await client.query("SELECT pg_advisory_unlock($1::bigint)", [historyJoin.LOCK_ID]);
+      }
+      client?.release();
+      await pool.end();
+    }
+    return;
+  }
   await recoverLegacyN09BeforeMigrate(databaseUrl, migrationsDir, log);
   await recordN09LedgerSentinel(databaseUrl, migrationsDir, log);
   await migrate({

@@ -113,3 +113,19 @@ bounded:
 The other 17 Execution screens remain at the revision-5 `fixture` policy. The
 registry describes commissioning state; runtime session/RBAC and service-side
 enforcement remain authoritative.
+
+## Revision 8 — AI Native Loop sidebar entry
+
+Revision 8 adds `AI_NATIVE_LOOP`, a `research` sidebar feature directly below
+QuantBT Backtest, canonical at `/research/quantbt/ai-native`. The URL is
+unchanged: `featureForPath` prefers the longest canonical route, so these paths
+now belong to `AI_NATIVE_LOOP` and every other `/research/quantbt/*` path stays
+with `QUANTBT_RESEARCH`.
+
+The feature is `PROTOTYPE` with `data_mode: NONE`: its server surface is the
+Control API behind `FEATURE_AI_NATIVE`, it contributes nothing to the portal
+summary pipeline, and it declares no permission because that surface checks the
+session, not a registry capability.
+
+`ALPHA_POOL`, `ALPHA_MINING` and `STRATEGY_COMPOSER` keep their rows, routes and
+lifecycle stages but no longer opt into the sidebar or the command palette.

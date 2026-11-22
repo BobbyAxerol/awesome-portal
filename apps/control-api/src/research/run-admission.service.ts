@@ -120,6 +120,20 @@ export class ResearchRunAdmissionService {
     }
   }
 
+  /**
+   * A3 U-R1 (BR-63): the account and flag part of `evaluate`, for a same-intent replay of an already accepted intent
+   * (no manifest is re-read: the intent's own producer row is the evidence). Null when the account may act now.
+   */
+  actorRefusal(user: PortalUser): { code: ResearchRunCreateError["code"]; message: string } | null {
+    if (this.config.FEATURE_RESEARCH_RUN_PRODUCER !== "true") {
+      return { code: "RESEARCH_RUN_PRODUCER_UNAVAILABLE", message: "Research run creation is not enabled in this environment." };
+    }
+    if (user.role !== "ADMIN" || user.status !== "ACTIVE" || user.mustChangePassword) {
+      return { code: "RESEARCH_RUN_CREATE_FORBIDDEN", message: "The current account is not eligible to create a Research run." };
+    }
+    return null;
+  }
+
   /** P10 calls this after pinning the token to the exact submitted spec. */
   async require(
     user: PortalUser,
@@ -158,9 +172,8 @@ export class ResearchRunAdmissionService {
     if (this.config.FEATURE_RESEARCH_RUN_PRODUCER !== "true") {
       return denied("RESEARCH_RUN_PRODUCER_UNAVAILABLE", "Research run creation is not enabled in this environment.");
     }
-    if (user.role !== "ADMIN" || user.status !== "ACTIVE" || user.mustChangePassword) {
-      return denied("RESEARCH_RUN_CREATE_FORBIDDEN", "The current account is not eligible to create a Research run.");
-    }
+    const actor = this.actorRefusal(user); // A3 U-R1: the same predicate a bound replay re-checks
+    if (actor) return denied(actor.code, actor.message);
     const parsed = ResearchRequestedSpecSchema.safeParse(manifest.requestedSpec);
     if (!parsed.success || sha256ResearchJson(parsed.data) !== manifest.requestedSpecDigest) {
       return denied("RESEARCH_RUN_PREFLIGHT_NOT_READY", "The immutable preflight specification is no longer valid.");

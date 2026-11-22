@@ -1,0 +1,348 @@
+{
+  "label": "PASS · fixture",
+  "lane": "AI Native e2e · fixture · system Chrome · page.route stubs",
+  "rows": [
+    {
+      "key": "s11-write@1280",
+      "journey": "s11-write",
+      "title": "S11 · entry resolver → 02 cold entry (server affordances) → session scope CAUSAL → Switch to retrospective (reason, one POST, re-read) · plot body at 1280",
+      "width": 1280,
+      "height": 800,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "W1 /enter?target=ai_native_write&from=run_library → 02 cold with `Back to Run Library` (nothing else carried)",
+          "ms": 114,
+          "ok": true
+        },
+        {
+          "step": "W2 cold entry: Import source and the create controls follow the cold-entry read (BR-49)",
+          "ms": 2,
+          "ok": true
+        },
+        {
+          "step": "W3 a refused entry opens nothing (target outside the allowlist)",
+          "ms": 63,
+          "ok": true
+        },
+        {
+          "step": "W4 02 session: scope banner CAUSAL with the cutoff rule, Switch offered by the scope read",
+          "ms": 135,
+          "ok": true
+        },
+        {
+          "step": "W5 F7-21: the plot body keeps a usable height when a chart is drawn",
+          "ms": 3,
+          "ok": true
+        },
+        {
+          "step": "W6 Switch → reason empty: blocked, no POST → reason → one POST (expected_seq 0) → RETROSPECTIVE from the re-read",
+          "ms": 129,
+          "ok": true
+        }
+      ],
+      "step_count": 6,
+      "settled": [
+        {
+          "state": "02 cold entry",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "02 scope causal",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "02 scope retrospective",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [
+        "W5 plot body 120 px at 1280 × 800"
+      ],
+      "findings": [],
+      "zod": {
+        "ok": 25,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 3,
+        "REGISTRY fixtures/registry.public.json": 3,
+        "REGISTRY fixtures/summary.healthy.json": 3,
+        "SHELL access self": 3,
+        "ENGINE session list": 3,
+        "KNOWN 404 catalog-v2 (F6-21)": 2,
+        "SAMPLE drafts/draft-cold-entry re-keyed": 2,
+        "CONTRACT research-preflight.dataset-catalog": 2,
+        "BUILT AiNativeEvaluationScopeSchema (S11-B4)": 2,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · list": 2,
+        "FE_FIXTURE writeFixture(study).exposures": 2,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE writeFixture(study)": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · staged read": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · binding": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · bars": 1,
+        "BUILT AiNativeEvaluationScopeSwitchResultSchema (S11-B4)": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/sessions/ses_jvvwmyd26kxxlp5xxc3a/evaluation-scope/retrospective 200"
+      ],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)",
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)"
+      ]
+    },
+    {
+      "key": "s11-write@1440",
+      "journey": "s11-write",
+      "title": "S11 · entry resolver → 02 cold entry (server affordances) → session scope CAUSAL → Switch to retrospective (reason, one POST, re-read) · plot body at 1280",
+      "width": 1440,
+      "height": 900,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "W1 /enter?target=ai_native_write&from=run_library → 02 cold with `Back to Run Library` (nothing else carried)",
+          "ms": 113,
+          "ok": true
+        },
+        {
+          "step": "W2 cold entry: Import source and the create controls follow the cold-entry read (BR-49)",
+          "ms": 3,
+          "ok": true
+        },
+        {
+          "step": "W3 a refused entry opens nothing (target outside the allowlist)",
+          "ms": 63,
+          "ok": true
+        },
+        {
+          "step": "W4 02 session: scope banner CAUSAL with the cutoff rule, Switch offered by the scope read",
+          "ms": 135,
+          "ok": true
+        },
+        {
+          "step": "W5 F7-21: the plot body keeps a usable height when a chart is drawn",
+          "ms": 3,
+          "ok": true
+        },
+        {
+          "step": "W6 Switch → reason empty: blocked, no POST → reason → one POST (expected_seq 0) → RETROSPECTIVE from the re-read",
+          "ms": 133,
+          "ok": true
+        }
+      ],
+      "step_count": 6,
+      "settled": [
+        {
+          "state": "02 cold entry",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "02 scope causal",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "02 scope retrospective",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [
+        "W5 plot body 135 px at 1440 × 900"
+      ],
+      "findings": [],
+      "zod": {
+        "ok": 25,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 3,
+        "REGISTRY fixtures/registry.public.json": 3,
+        "REGISTRY fixtures/summary.healthy.json": 3,
+        "SHELL access self": 3,
+        "ENGINE session list": 3,
+        "KNOWN 404 catalog-v2 (F6-21)": 2,
+        "SAMPLE drafts/draft-cold-entry re-keyed": 2,
+        "CONTRACT research-preflight.dataset-catalog": 2,
+        "BUILT AiNativeEvaluationScopeSchema (S11-B4)": 2,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · list": 2,
+        "FE_FIXTURE writeFixture(study).exposures": 2,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE writeFixture(study)": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · staged read": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · binding": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · bars": 1,
+        "BUILT AiNativeEvaluationScopeSwitchResultSchema (S11-B4)": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/sessions/ses_mpea7vo6uxnhtj5nm7vf/evaluation-scope/retrospective 200"
+      ],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)",
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)"
+      ]
+    },
+    {
+      "key": "s11-write@1680",
+      "journey": "s11-write",
+      "title": "S11 · entry resolver → 02 cold entry (server affordances) → session scope CAUSAL → Switch to retrospective (reason, one POST, re-read) · plot body at 1280",
+      "width": 1680,
+      "height": 1050,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "W1 /enter?target=ai_native_write&from=run_library → 02 cold with `Back to Run Library` (nothing else carried)",
+          "ms": 108,
+          "ok": true
+        },
+        {
+          "step": "W2 cold entry: Import source and the create controls follow the cold-entry read (BR-49)",
+          "ms": 3,
+          "ok": true
+        },
+        {
+          "step": "W3 a refused entry opens nothing (target outside the allowlist)",
+          "ms": 66,
+          "ok": true
+        },
+        {
+          "step": "W4 02 session: scope banner CAUSAL with the cutoff rule, Switch offered by the scope read",
+          "ms": 131,
+          "ok": true
+        },
+        {
+          "step": "W5 F7-21: the plot body keeps a usable height when a chart is drawn",
+          "ms": 3,
+          "ok": true
+        },
+        {
+          "step": "W6 Switch → reason empty: blocked, no POST → reason → one POST (expected_seq 0) → RETROSPECTIVE from the re-read",
+          "ms": 134,
+          "ok": true
+        }
+      ],
+      "step_count": 6,
+      "settled": [
+        {
+          "state": "02 cold entry",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "02 scope causal",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "02 scope retrospective",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [
+        "W5 plot body 345 px at 1680 × 1050"
+      ],
+      "findings": [],
+      "zod": {
+        "ok": 25,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 3,
+        "REGISTRY fixtures/registry.public.json": 3,
+        "REGISTRY fixtures/summary.healthy.json": 3,
+        "SHELL access self": 3,
+        "ENGINE session list": 3,
+        "KNOWN 404 catalog-v2 (F6-21)": 2,
+        "SAMPLE drafts/draft-cold-entry re-keyed": 2,
+        "CONTRACT research-preflight.dataset-catalog": 2,
+        "BUILT AiNativeEvaluationScopeSchema (S11-B4)": 2,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · list": 2,
+        "FE_FIXTURE writeFixture(study).exposures": 2,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE writeFixture(study)": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · staged read": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · binding": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · bars": 1,
+        "BUILT AiNativeEvaluationScopeSwitchResultSchema (S11-B4)": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/sessions/ses_i64zvx2nvott2rgxh5tu/evaluation-scope/retrospective 200"
+      ],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)",
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)"
+      ]
+    }
+  ]
+}

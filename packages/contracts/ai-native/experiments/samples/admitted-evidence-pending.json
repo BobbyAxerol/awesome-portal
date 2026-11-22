@@ -1,0 +1,126 @@
+{
+  "schema_version": "ai_native.experiment-sample.v1",
+  "sample": "admitted-evidence-pending",
+  "runtime": "FIXTURE",
+  "label": "The run authority admitted the run (202 run-create body verbatim); progress is read live and evidence stays PENDING_RUN_EVIDENCE until the seal. The run exists: never UNBOUND.",
+  "responses": {
+    "aiNativeCommandGetV1": {
+      "command_id": "cmd_sampleprobeaaaaaaaaa",
+      "node_id": "nod_sampleprobeaaaaaaaaa",
+      "approval_id": "apv_sampleprobeaaaaaaaaa",
+      "client_intent_id": "ainl.cmd_sampleprobeaaaaaaaaa",
+      "state": "ADMITTED",
+      "seq": 3,
+      "run_id": "rrun_61654c8e009d282e538373bba3526fc8",
+      "link_verified": true,
+      "retry_class": null,
+      "reason_code": null,
+      "retry_after_seconds": null,
+      "next_action_ids": [
+        "navigation.resolve"
+      ],
+      "runtime": "FIXTURE",
+      "updated_at_utc_ms": 1790000122000,
+      "schema_version": "ai_native.command_read.v1",
+      "approval": {
+        "approval_id": "apv_sampleprobeaaaaaaaaa",
+        "experiment_id": "xpt_sampleprobeaaaaaaaaa",
+        "plan_revision_id": "pl_samplereadyaaaaaaaaa",
+        "execution_manifest_digest": "sha256:e31f6a123aa86932f10484b16423bb80fc7ade6fa42d1a679d9e7ffd5ff55da5",
+        "node_ids": [
+          "nod_sampleprobeaaaaaaaaa"
+        ],
+        "actor_user_id": "usr_sample_owner",
+        "session_id": "ses_samplesessionaaaaaaa",
+        "issued_at_utc_ms": 1790000120000,
+        "expires_at_utc_ms": 1790001920000,
+        "effective": "VALID",
+        "consent": {
+          "execute_exact_plan": true,
+          "automatic_new_experiment": false,
+          "new_provider_egress": false
+        },
+        "budget": {
+          "new_runs": 1,
+          "reused_runs": 0,
+          "max_trials": 1,
+          "profile_id": "p17.imported-signal-notional.v1"
+        },
+        "policy_version": "ai_native.approval-policy.v1"
+      },
+      "attempts": [
+        {
+          "attempt_id": "dsa_sampleattemptbaaaaaa",
+          "ordinal": 1,
+          "kind": "SUBMIT",
+          "fencing_token": 1,
+          "preflight_token": "rpft_sample_probe_0001",
+          "sent_at_utc_ms": 1790000120500,
+          "outcome": {
+            "outcome": "ADMITTED",
+            "native_status": 202,
+            "native_code": null,
+            "native_message": null,
+            "retry_after_seconds": null,
+            "late": false,
+            "run_id": "rrun_61654c8e009d282e538373bba3526fc8",
+            "replayed": false,
+            "upstream": {
+              "schema_version": "research.run-create.v1",
+              "run_id": "rrun_61654c8e009d282e538373bba3526fc8",
+              "status": "QUEUED",
+              "replayed": false,
+              "requested_spec_digest": "fa0f2eb6a1690bee109bf0b874484c129764aefb884d794348a74252e2812850",
+              "effective_spec_digest": "ea7db7b9038a7ee80a7ddc990c759c179cb9b1f9ff0a4c9361f7732a22a1efd4",
+              "dataset_binding_digest": "276c957a38c19e731ac6f325f2a8b0c7e60678b34172bf205b85a9b7e77333dc",
+              "manifest_digest": "be54e66a5d2fc1f5d8232b87a44d35317a216566bb588771f81c843f6bceb56e",
+              "legacy": {
+                "strategy_id": "a_sample_imported_rsi",
+                "dataset_id": "crypto-binance-1m",
+                "protocol": "three_window_decay"
+              }
+            },
+            "at_utc_ms": 1790000120900
+          }
+        }
+      ],
+      "reconciles": [
+        {
+          "reconcile_id": "rcl_sampleverifyaaaaaaaa",
+          "command_id": "cmd_sampleprobeaaaaaaaaa",
+          "method": "RUN_ID_VERIFY",
+          "answer": "FOUND",
+          "created_on_reconcile": false,
+          "attempt_id": "dsa_sampleattemptbaaaaaa",
+          "run_id": "rrun_61654c8e009d282e538373bba3526fc8",
+          "reason_code": null,
+          "at_utc_ms": 1790000122000
+        }
+      ],
+      "observation": {
+        "observed_at_utc_ms": 1790000150000,
+        "progress": {
+          "native": {
+            "pct": 85,
+            "elapsed_s": 8,
+            "eta_s": null,
+            "rate_trials_per_s": null,
+            "trials_done": 0,
+            "trials_declared": 0,
+            "tqdm_line": "Frozen-selection evaluation completed; zero optimizer trials."
+          }
+        },
+        "evidence": {
+          "state": "PENDING",
+          "native": {
+            "availability": "PENDING_SOURCE_CALLBACK",
+            "readiness": {
+              "mandatory": "PENDING"
+            }
+          }
+        }
+      },
+      "etag": "\"an-command-b0a4ed2d47265c7efb673f67f0f3bd43\""
+    }
+  }
+}

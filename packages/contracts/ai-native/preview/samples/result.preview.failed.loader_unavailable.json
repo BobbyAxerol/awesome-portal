@@ -1,0 +1,73 @@
+{
+ "analysis_id": "an_samplesingle22222222",
+ "artifacts": [
+  {
+   "artifact_key": "loader",
+   "columns": [
+    "role",
+    "part",
+    "json"
+   ],
+   "coverage": "COMPLETE",
+   "digest": "sha256:0db8a22e10c42b813aef99b09919148a7d3967e107f9f1ce0410deb27348fe8f",
+   "inline_rows": [
+    {
+     "json": "{\"code\":\"PREVIEW_LOADER_UNAVAILABLE\",\"label\":\"Preview — not a QuantBT result\",\"notes\":[],\"origin\":\"PREVIEW_WORKER\",\"outcome\":\"PREVIEW_LOADER_UNAVAILABLE\",\"strategy\":null}",
+     "part": 0,
+     "role": "CANDIDATE"
+    }
+   ],
+   "kind": "TEXT",
+   "not_persisted_reason": null,
+   "rows_count": 1,
+   "schema_version": "ai_native.artifact.text.v1",
+   "size_bytes": 233,
+   "staged_ref": null,
+   "storage": "INLINE",
+   "title": "Preview loader receipt",
+   "truncated": false
+  }
+ ],
+ "attempt_id": "ana_samplesingle22222222",
+ "coverage": null,
+ "enforcement": {
+  "container": "NOT_ENFORCED",
+  "network": "BEST_EFFORT",
+  "rlimit_as": "NOT_APPLICABLE",
+  "rlimit_core": "NOT_APPLICABLE",
+  "rlimit_cpu": "NOT_APPLICABLE",
+  "rlimit_fsize": "NOT_APPLICABLE",
+  "rlimit_nofile": "NOT_APPLICABLE",
+  "subprocess": "BEST_EFFORT",
+  "wall_alarm": "ENFORCED"
+ },
+ "episode_set": null,
+ "failure": {
+  "code": "PREVIEW_LOADER_UNAVAILABLE",
+  "detail": "RESEARCH_CHILD not requested (AI_NATIVE_PREVIEW_PYTHON unset); a single-function source loads only through research_child (backend runtime); BR-50"
+ },
+ "fencing_token": 1,
+ "reproducibility": {
+  "code_digest": "sha256:8d69fd90714bc09b31e97dfba5d63cb3a827377fd08a14b0dc37711b4f9947d0",
+  "definitions_version": "alpha_preview.v1",
+  "job_digest": "sha256:7bb42f23ed8a659c616dcc202cd8cbc514c2beca98ba61c9f1c2bed3ee59ea8b",
+  "numpy": null,
+  "python_version": "3.13.3",
+  "seed": null,
+  "worker_digest": "sha256:f8a206851beec4ac2bf80abfea19ad0b588866248df70a25d98c7cee0e6c81c6",
+  "worker_package": "ai_native_preview",
+  "worker_version": "0.1.0"
+ },
+ "schema_version": "ai_native.analysis_result.v1",
+ "status": "FAILED",
+ "stderr_tail": "limits: container=NOT_ENFORCED network=ENFORCED rlimit_as=SKIPPED rlimit_core=SKIPPED rlimit_cpu=SKIPPED rlimit_fsize=SKIPPED rlimit_nofile=SKIPPED subprocess=ENFORCED wall_alarm=ENFORCED\nmodules: numpy=absent pydantic=absent\npreview pv_samplesingle22222222 analysis an_samplesingle22222222 mode TARGET loader none finished\n",
+ "stdout_tail": "",
+ "terminal_reason": "PREVIEW_LOADER_UNAVAILABLE",
+ "usage": {
+  "cpu_ms": 43,
+  "elapsed_ms": 5,
+  "io_read_bytes": 7966,
+  "io_write_bytes": 0,
+  "rss_peak_bytes": 27934720
+ }
+}

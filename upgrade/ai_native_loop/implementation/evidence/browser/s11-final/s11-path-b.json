@@ -1,0 +1,264 @@
+{
+  "label": "PASS · fixture",
+  "lane": "AI Native e2e · fixture · system Chrome · page.route stubs",
+  "rows": [
+    {
+      "key": "s11-path-b@1280",
+      "journey": "s11-path-b",
+      "title": "S11 · 02 Path B: Draft a source from this → one POST drafts (origin ANALYSIS + attempt) → the draft from the answer, nothing run",
+      "width": 1280,
+      "height": 800,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "B1 02 agent view: the analysis card offers Draft a source from this (drafts.create offered, attempt citable)",
+          "ms": 171,
+          "ok": true
+        },
+        {
+          "step": "B2 Draft a source from this (double click) → one POST drafts citing the attempt → the created draft opens in the source dock from its read",
+          "ms": 140,
+          "ok": true
+        }
+      ],
+      "step_count": 2,
+      "settled": [
+        {
+          "state": "02 path B offered",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "02 path B drafted",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 33,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "BUILT AiNativeErrorSchema · context v1 off on this lane": 1,
+        "KNOWN 404 catalog-v2 (F6-21)": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · list": 4,
+        "FE_FIXTURE writeFixture(agent).exposures": 4,
+        "SAMPLE drafts/draft-cold-entry re-keyed": 1,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE writeFixture(agent)": 3,
+        "ENGINE session list": 1,
+        "CONTRACT research-preflight.dataset-catalog": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · staged read": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · binding": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · bars": 1,
+        "SAMPLE drafts/draft.analysis-origin re-keyed (session, analysis, attempt) + FE_FIXTURE revisionHeader(S4_SOURCE_BASE) bytes": 1,
+        "ENGINE event stream": 1,
+        "FE_FIXTURE draftRevision(S4_SOURCE_BASE) of the created head": 1,
+        "SAMPLE drafts/draft-revision-contract.no-contract re-keyed": 3,
+        "BUILT empty preview list (AiNativePreviewListPageSchema)": 2,
+        "SAMPLE drafts/draft.analysis-origin (created, re-keyed)": 2
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/drafts 201"
+      ],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/quantbt/ai-native/sessions/ses_khe2f5wpwrhky67veguu/evaluation-scope · BUILT AiNativeErrorSchema · context v1 off on this lane",
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)"
+      ]
+    },
+    {
+      "key": "s11-path-b@1440",
+      "journey": "s11-path-b",
+      "title": "S11 · 02 Path B: Draft a source from this → one POST drafts (origin ANALYSIS + attempt) → the draft from the answer, nothing run",
+      "width": 1440,
+      "height": 900,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "B1 02 agent view: the analysis card offers Draft a source from this (drafts.create offered, attempt citable)",
+          "ms": 171,
+          "ok": true
+        },
+        {
+          "step": "B2 Draft a source from this (double click) → one POST drafts citing the attempt → the created draft opens in the source dock from its read",
+          "ms": 143,
+          "ok": true
+        }
+      ],
+      "step_count": 2,
+      "settled": [
+        {
+          "state": "02 path B offered",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "02 path B drafted",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 33,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "BUILT AiNativeErrorSchema · context v1 off on this lane": 1,
+        "KNOWN 404 catalog-v2 (F6-21)": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · list": 4,
+        "FE_FIXTURE writeFixture(agent).exposures": 4,
+        "SAMPLE drafts/draft-cold-entry re-keyed": 1,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE writeFixture(agent)": 3,
+        "ENGINE session list": 1,
+        "CONTRACT research-preflight.dataset-catalog": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · staged read": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · binding": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · bars": 1,
+        "SAMPLE drafts/draft.analysis-origin re-keyed (session, analysis, attempt) + FE_FIXTURE revisionHeader(S4_SOURCE_BASE) bytes": 1,
+        "ENGINE event stream": 1,
+        "FE_FIXTURE draftRevision(S4_SOURCE_BASE) of the created head": 1,
+        "SAMPLE drafts/draft-revision-contract.no-contract re-keyed": 3,
+        "BUILT empty preview list (AiNativePreviewListPageSchema)": 2,
+        "SAMPLE drafts/draft.analysis-origin (created, re-keyed)": 2
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/drafts 201"
+      ],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/quantbt/ai-native/sessions/ses_3uaesucw2xvvvxotufvu/evaluation-scope · BUILT AiNativeErrorSchema · context v1 off on this lane",
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)"
+      ]
+    },
+    {
+      "key": "s11-path-b@1680",
+      "journey": "s11-path-b",
+      "title": "S11 · 02 Path B: Draft a source from this → one POST drafts (origin ANALYSIS + attempt) → the draft from the answer, nothing run",
+      "width": 1680,
+      "height": 1050,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "B1 02 agent view: the analysis card offers Draft a source from this (drafts.create offered, attempt citable)",
+          "ms": 161,
+          "ok": true
+        },
+        {
+          "step": "B2 Draft a source from this (double click) → one POST drafts citing the attempt → the created draft opens in the source dock from its read",
+          "ms": 140,
+          "ok": true
+        }
+      ],
+      "step_count": 2,
+      "settled": [
+        {
+          "state": "02 path B offered",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "02 path B drafted",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 33,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "BUILT AiNativeErrorSchema · context v1 off on this lane": 1,
+        "KNOWN 404 catalog-v2 (F6-21)": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · list": 4,
+        "FE_FIXTURE writeFixture(agent).exposures": 4,
+        "SAMPLE drafts/draft-cold-entry re-keyed": 1,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE writeFixture(agent)": 3,
+        "ENGINE session list": 1,
+        "CONTRACT research-preflight.dataset-catalog": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · staged read": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · binding": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · bars": 1,
+        "SAMPLE drafts/draft.analysis-origin re-keyed (session, analysis, attempt) + FE_FIXTURE revisionHeader(S4_SOURCE_BASE) bytes": 1,
+        "ENGINE event stream": 1,
+        "FE_FIXTURE draftRevision(S4_SOURCE_BASE) of the created head": 1,
+        "SAMPLE drafts/draft-revision-contract.no-contract re-keyed": 3,
+        "BUILT empty preview list (AiNativePreviewListPageSchema)": 2,
+        "SAMPLE drafts/draft.analysis-origin (created, re-keyed)": 2
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/drafts 201"
+      ],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/quantbt/ai-native/sessions/ses_kpqenj5zvysz6vkjcxyk/evaluation-scope · BUILT AiNativeErrorSchema · context v1 off on this lane",
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)"
+      ]
+    }
+  ]
+}

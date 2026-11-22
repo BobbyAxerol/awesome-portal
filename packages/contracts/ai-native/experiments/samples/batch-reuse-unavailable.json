@@ -1,0 +1,23 @@
+{
+  "schema_version": "ai_native.experiment-sample.v1",
+  "sample": "batch-reuse-unavailable",
+  "runtime": "REAL",
+  "label": "409 REUSE_UNAVAILABLE: a declared reuse is no longer an exact completed run when re-checked before approve; nothing was approved and no fresh run replaces it (stop policy PAUSE_FOR_REVIEW).",
+  "responses": {},
+  "error": {
+    "operation": "aiNativeExperimentApproveV1",
+    "status": 409,
+    "body": {
+      "error": {
+        "code": "REUSE_UNAVAILABLE",
+        "message": "A declared reuse is no longer an exact completed run; nothing was approved. Review the plan (no fresh run replaces it)."
+      },
+      "request_id": "req_sample_batch_reuse",
+      "details": {
+        "node_keys": [
+          "a.w3"
+        ]
+      }
+    }
+  }
+}

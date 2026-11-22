@@ -75,6 +75,12 @@
 > Baseline v0.4 và journal Execution bên dưới giữ nguyên lịch sử, không tự áp
 > engine pin/role/status cũ cho campaign Research mới.
 
+> **AI Native / provider integration — owner direction, 2026-11-04:** xem
+> [§15](#ai-native-provider-integration) cho bước nhận Research + bàn giao
+> thanhvuong vào worktree integration, kiểm nền kết hợp, rồi 7 phase nối
+> provider thật. Research và nhánh thanhvuong chỉ là nguồn đọc; mọi thay đổi
+> của đợt này ở nhánh integration. Đây là kế hoạch, chưa phải receipt thực thi.
+
 > **Trạng thái:** Draft để owner review và chốt thứ tự triển khai<br>
 > **Cập nhật:** 2026-08-15<br>
 > **Nguồn kiến trúc:** [QuantBT Portal Architecture & UI/UX Final v0.4](./quantbt_portal_architecture_uiux_final_v0.4_vi.md)<br>
@@ -18104,6 +18110,7 @@ closeout. Test-inclusive typecheck, the normal hook on `d1462632c` and an
 isolated historical-clone/custody restore passed with the limitations in the
 receipt; an approved operational rollback and connected qualification remain.
 
+---
 
 
 2026-11-04T18:48:55Z | EDGE_DELIVERED_NOT_ACCEPTED | CORE-03 TS C2 Paper r2 c2ccfd2fba2c57e8930cf516b0302f03f1b9ea3663149a3d9df7082162beba77 | upgrade/execution_loop/evidence/ELP2-10/TS_C2_PM_AUTHORITY_HANDOFF_R2_20261104.md | cover upgrade/execution_loop/evidence/ELP2-10/EDGE_TO_CORE_TS_C2_PM_AUTHORITY_COVER_20261104.md sha256 3043bc72f5e89d99b199c8f7b3cdd31f98fd5425d5fc5689647cf0130ebfbcca | public A1 /home/bobby/secure/edge-ts-c2-pm-authority-a1-r1 manifest 7b063476b5daf2218382b31166f48a73218e09befd7804b0eb018b11fc642ab4 | CORE_ACK and A2 pending
@@ -18661,3 +18668,2026 @@ receipt; an approved operational rollback and connected qualification remain.
 2026-11-12 | CORE_PINS_AND_IDENTITY_PATH | [Core to Edge](execution_loop/evidence/ELP2-10/CORE_TO_EDGE_PINS_AND_IDENTITY_PATH_20261112.md) (SHA-256 `b3f46f06ea49b6af7516b9bcf29a1d5dd3ba77ca43edb20a854e8b49118f67d8`, verified on HK EPG10-08): TS candidate pins applied to the private draft (audience, workload, origin, physical-target fingerprint 4fbfab7f independently recomputed, revision/receipt id/policy revision/expiry), 9 manifest fields still open; terminal issuer -terminal kept; Core identity path described from code (human-lease reverse bootstrap with candidate-trust format, Ed25519 dual-EKU leaves, IPC issue-identity) exposing three conflicts with the approved CSR and finite-CA plan and the need for two swaps; R3 still running; no COMMIT, acceptance, session, grant or connected PASS.
 
 2026-11-12 | CORE_C01_C08_DISPOSITION | [Core to Edge](execution_loop/evidence/ELP2-10/CORE_TO_EDGE_C01_C08_DISPOSITION_20261112.md) (SHA-256 `dfd4df5cab7fc1e624229769b7e223b9154e700f098a3de7588c14db5bff3a43`, verified on HK EPG10-08): one disposition for C01-C08; two blockers found in Core own plan by read-only DB readback (workspace already holds an old policy and 7 grants so neither install policy nor successor can write a READ grant for the new catalogue; mutation intent cap 1 vs 57 used, proposed 80); gate (a) ACK withdrawn as install authorization, remedy chosen by Bobby (successor writer may change domain only to the manifest-pinned domain), R3 GREEN on f602a8740 (621 files, 12687 tests, exit 0), first image built then superseded, C02 IPC returns proof (Core earlier wording corrected), C03 candidate trust proposal (no key made), C04 probe CLI planned, two swap outlines; no COMMIT, acceptance, session, grant or connected PASS.
+
+<a id="ai-native-provider-integration"></a>
+# 15. AI Native — hợp nhất nguồn trên integration trước, nối provider sau
+
+## 15.1. Quyết định owner, authority và trạng thái thực
+
+**Bobby, 2026-11-04:** nhận checkpoint mới nhất đã xác minh của
+`docs/research-loop-plan` và bản bàn giao AI Native của thanhvuong vào nhánh
+integration riêng; giải conflict và kiểm nền trước khi bắt đầu 7 phase provider.
+Không sửa, commit, merge, rebase hoặc push vào hai nhánh nguồn trong đợt này.
+Việc tích hợp ngược về Research chỉ được thực hiện sau qualification và quyết
+định promotion riêng của Bobby. Không promote `dev`/`main` hoặc production.
+
+Lần lập plan đầu tiên chỉ ghi kế hoạch. Bobby sau đó xác nhận duyệt **trọn
+I0–I3** trong một assignment; không bao gồm provider P1–P7 hoặc promotion về
+Research. Tiến độ thực thi ở §15.8–15.9 và board §15.6. Không tự
+chuyển phase vì đã có plan hoặc vì một dependency vừa được giao.
+
+Nguồn cần đọc tại checkpoint thực tế, theo thứ tự:
+
+1. Chỉ đạo mới nhất của Bobby; root `AGENTS.md`, `CLAUDE.md` §9 và remote policy.
+2. [A4 — Bobby provider integration](./ai_native_loop/integration/02_BOBBY_PROVIDER_INTEGRATION_RESEARCH_LOOP_PLAN_NEXT_ACTION_V1_1_A4_VI.md),
+   đặc biệt §§2–3, 6–13. Quyết định ghép Research sớm ở đây điều chỉnh thứ tự
+   B5 của A4; vẫn giữ qualification cuối và bốn mốc nghiệm thu tách biệt.
+3. Handoff/closeout/CI và residual ledger **ở SHA thanhvuong bàn giao thực**;
+   không dùng S11 hoặc headline A3 thay cho receipt mới.
+4. [Provider integration kit](./ai_native_loop/implementation/PROVIDER_INTEGRATION_KIT.md),
+   bridge contracts/schemas/fixtures, orchestration và scope manifests ở SHA đó.
+5. Research/Execution journals và amendments ở `R_INITIAL`; phần nào liên quan
+   mới trở thành dependency của integration, không mở lại toàn bộ campaign.
+
+§15 là board và kế hoạch chung của Bobby integration. Giữ nguyên lịch sử
+§§1–14, hi-fi immutable và receipts của thanhvuong. Không dùng campaign cũ để
+tự nâng engine pin, sửa kernel, nới manifest/checker hoặc mở quyền hạ tầng.
+
+### 15.1.1. Snapshot đã đọc — chưa phải các pin được nhận
+
+| Trường | Quan sát local khi soạn 2026-11-04 | Ý nghĩa |
+|---|---|---|
+| Worktree B | `/home/bobby/portal-ai-native-integration` | Nơi duy nhất được ghi của assignment này |
+| Branch B | `chore/ai-native-integration-20261104` | Dùng lại; không tạo lại/reset theo tên ví dụ A4 |
+| B HEAD / AI cached ref | `adaa3b42fcc8f107c78241710679a827c22c183c` | Snapshot S11 đã đọc, chưa xác nhận là handoff cuối |
+| Common ancestor quan sát | `7818d5631e0da37563bca5715fd46d40b66ef1de` | Baseline lịch sử, không phải Research hiện hành |
+| Research local quan sát | `4b8622e50dc84e26886ecfdeb050968a1c245d3e` | Ref local đã tiến; I0 phải xác minh lại nguồn và head |
+| Research cached Primus | `7818d5631e0da37563bca5715fd46d40b66ef1de` | Ref cũ, không được dùng làm current target |
+| Head A3 được A4 dẫn | `404d5f0c76e520650be3e11c61f3342eac63b71a` | Chỉ là báo cáo; object chưa có local, chưa review code này |
+| `T_RECEIVED`, `T_FINAL`, `R_INITIAL`, `R_FINAL`, `C` | Chưa chốt | Không điền bằng suy đoán hoặc short SHA |
+| Runtime/native qualification | `NOT_RUN` | Đã đọc code không có nghĩa đã kiểm runtime |
+
+So sánh S11 với Research local trên cho thấy 6 đường dẫn cùng thay đổi,
+không đồng nghĩa 6 conflict; 14 tiền tố migration `1723680000145`…`0158`
+trùng giữa các migration khác tên. Phải làm lại inventory trên hai pin được
+nhận; đây là rủi ro kiểm tra, chưa kết luận checkpoint mới còn lỗi.
+
+## 15.2. Branch, ownership và phạm vi sửa
+
+| Nguồn/vùng | Quyền trong assignment này | Cách phối hợp |
+|---|---|---|
+| `docs/research-loop-plan`, worktree `/home/bobby/portal-research` | Chỉ đọc; không thay working tree/index/ref, không push | Pin exact commit rồi merge **vào B** |
+| `feat/ai-native/anx-00-01-thanhvuong` trên Primus và workspace contributor | Chỉ đọc/nhận handoff; không sửa, push hoặc gửi provider ngược vào đây | Nhận exact commit; lỗi domain gửi minimal repro |
+| Branch/worktree B | Docs, merge receipts, conflict resolution và provider patches theo phase được giao | Author `BobbyAxerol <vugioan11022002@gmail.com>`; commit nhỏ, normal hooks |
+| `apps/control-api/src/ai-native/bridge/provider/**` trên B | Vùng implementation provider chính | Transport, native serialization, auth/connection và adapter |
+| `ai-native.module.ts`, tokens, bridge schemas/port, dependency lockfiles | Chỉ hunk integration/provider cần thiết, ghi exact owner và contract impact | Registration additive; sửa schema/version phải có compatibility và tests |
+| Shared app registration/contracts/tooling/migrations trên B | Hunk resolve có lý do và evidence; giữ hành vi được nhận từ cả hai nguồn | Không dùng wholesale ours/theirs; không nới scope guard để qua gate |
+| AI Native UI/domain/RAG/instructions/context compiler | Giữ ownership của thanhvuong | Gửi repro/patch request; chỉ nhận sửa thay khi Bobby giao rõ item/hunk |
+| QuantBT engine/kernel, economic semantics, admission/evidence authority, Execution V1/V2, platform auth/security | Không tự mở rộng quyền sửa logic | Đọc/test tương thích; blocker cần producer fix hoặc assignment chính xác riêng |
+| Secrets, production, shared runtime/cells, CI runner controls | Không nằm trong quyền mặc định của plan | Chỉ dùng connection/cell/quota đã được cấp cho lượt test cụ thể |
+
+Nhận code được bàn giao vào B không đồng nghĩa được thiết kế lại protected
+domain đó. Scope contributor vẫn áp cho contributor; Bobby integration không
+đổi author thành Vuong hoặc nhận quyền vô hạn từ vai trò maintainer.
+
+`origin` là canonical working remote theo root rules; `primus-origin` là nguồn
+nhận contributor. Không dùng một biến remote mặc định cho cả T và R như script
+minh họa A4. I0 ghi nguồn Research thực đã xác minh: canonical remote/ref hoặc
+owner-designated committed local checkpoint. Nếu khác nhau, ghi divergence và
+chốt nguồn trước; không checkout/reset/fetch đè ref local đang được session khác
+sử dụng. Fetch objects/remote-tracking refs không được làm đổi hai branch nguồn.
+
+## 15.3. Luồng Git và pin integration
+
+```text
+T handoff ---- T_RECEIVED ----------------------- T_FINAL (nếu có delta)
+                    \                                  \
+B hiện tại -- docs -- M_T -- M_R = B_BASE -- P1...P7 ---- M_FINAL -- C
+                              /                           /
+Research ---------------- R_INITIAL ---------------- R_FINAL
+
+M_T       = nhận exact handoff T vào B, giữ lịch sử contributor
+M_R       = nhận exact Research vào B, chỉ resolve trên B
+B_BASE    = commit sạch sau I0–I3, kiểm được với provider OFF/test adapter
+M_FINAL   = nhận delta T/R được review; có thể không cần nếu đã là ancestor
+C         = candidate kết hợp sạch, có qualification của chính tổ hợp đó
+```
+
+Chỉ promotion riêng sau nghiệm thu mới đưa C vào Research. Không có thao tác
+ghi Research/nhánh T trong I0–I3 hoặc P1–P7. Tên `docs/` không làm Research trở
+thành nhánh chỉ có tài liệu. Không dùng pull vô điều kiện, reset hard, copy folder,
+rebase lịch sử contributor hoặc cherry-pick chọn riêng code mà bỏ dependencies.
+
+Khi giữ Research làm first parent của merge kết hợp, có thể chuẩn bị commit
+trong detached checkout tạm của chính assignment, với exact tree đã review và
+normal hooks. B chỉ nhận commit đó bằng fast-forward sau khi kiểm tree/parents
+và cả hai ancestry; T đã nhận vẫn là ancestor. Không rewrite B/T/R, không sửa
+evidence cũ hoặc nới checker để qua hook. Mọi thay đổi product vẫn thuộc B.
+
+Pin là **latest verified checkpoint tại thời điểm nhận**, không phải theo đuổi
+HEAD mỗi ngày. Mọi lần nhận delta phải ghi full SHA, diff, impact và checks cần
+chạy lại. Nếu nguồn đã là ancestor của B, ghi nhận thay vì tạo merge vô nghĩa.
+
+## 15.4. I0–I3 — ghép hai nguồn và kiểm nền trước provider
+
+| Bước | Việc phải làm trên B | Đầu ra / điều kiện qua bước |
+|---|---|---|
+| **I0 — Receive/pin** | Xác minh branch B/index sạch và user upload đã được phân loại; lấy full T handoff + approved base, Research hiện hành, kit, CI/artifact và cell manifests; kiểm provenance/ancestry và residual ownership | Receipt `T_RECEIVED`, `R_INITIAL`, common ancestor, nguồn ref và limitations. Handoff thiếu hoặc SHA chưa xác minh giữ `SOURCE_UNVERIFIED`; không gọi S11 là T_FINAL |
+| **I1 — Nhận T** | Fetch/đọc exact contributor checkpoint; review delta từ B; merge T vào B nếu cần. Resolve chỉ trong B, bảo toàn docs plan và lịch sử nguồn | Commit `M_T`, conflict ledger và scope review. Nếu T đã final thì `T_RECEIVED = T_FINAL`; không buộc thanhvuong đợi provider |
+| **I2 — Nhận Research** | Review exact R_INITIAL; merge R vào B. Kiểm app registration, contracts/generated artifacts, migrations, auth/session, flags, registry/navigation và CI/toolchain | Commit `M_R`, hai pin là ancestors, resolution rationale từng hunk. Research và T không đổi bởi session này |
+| **I3 — Kiểm nền kết hợp** | Chạy required hook/workspace checks, build/typecheck/contract checks và affected suites; reception smoke provider OFF/test adapter; migration fresh + target-upgrade trên disposable state được cấp | `B_BASE` sạch, baseline failures phân loại, không còn blocker của luồng provider. Evidence đúng SHA/image/config; chưa tuyên bố native provider PASS |
+
+**Thứ tự này là prerequisite của P1.** Có thể đọc/thiết kế provider trong lúc
+chuẩn bị, nhưng implementation và gọi thật chưa bắt đầu trước gate I3. Không
+biến I3 thành việc sửa toàn bộ debt Research; debt không ảnh hưởng phải có
+owner/limitation rõ. Critical failure của auth, isolation, migrations, gateway
+hoặc workflow cần dùng không được miễn để mở P1.
+
+### 15.4.1. Conflict resolution và compatibility checklist
+
+1. Trước mỗi merge: xác nhận đúng B, index/working tree sạch, không có merge
+   khác; ghi pre-merge SHA. Giữ user upload/WIP ngoài index, không stash/reset
+   đại trà. Chuẩn bị phương án abort an toàn trong chính B nếu chưa resolve.
+2. Chỉ nhận full SHA đã xác minh. Ghi `git diff`/log nguồn và review cả thay đổi
+   tự merge sạch; marker conflict không bao phủ behavioral compatibility.
+3. App registration: AI Native vẫn được đăng ký cùng compositions mới của
+   Research/Execution; giữ dependency injection, optional providers và quyền
+   auth/session đúng target. Flag OFF không làm mất surface có sẵn.
+4. Contracts: giữ source schemas của hai phía, regenerate bằng tooling chuẩn,
+   kiểm snapshots và API consumer; không chọn snapshot generated bằng ours/theirs.
+5. Migration inventory: so tên đầy đủ, prefix, dependencies, digest và ledger đã
+   áp ở từng cell. 14 prefix quan sát chỉ là danh sách khởi đầu. Không sửa body
+   migration immutable, tự renumber đã áp, ghi fake ledger hoặc xóa DB chung.
+   Chốt resolution theo repository rule và owner review; kiểm fresh + upgrade
+   từ disposable target snapshot. Code rollback không mặc định rollback DB.
+6. Dependency/runtime pins: giữ engine/package/schema được target chấp nhận;
+   không nâng release để qua test. Lockfile thay đổi phải do dependency có lý do.
+7. UI/registry: kiểm entry AI Native, return context/deep links, existing routes,
+   permissions và provider unavailable; không re-record visual baseline để nuốt
+   regression, không redesign shared theme hoặc hi-fi.
+8. Kết thúc: hết unmerged paths, review resolution diff, chạy checks bị ảnh hưởng,
+   commit trên B. Nếu Unified conflict khi nhận R, giữ live §§1–14 của R và mang
+   nguyên quyết định §15 có review sang; không ghi đè journal target bằng bản cũ.
+
+### 15.4.2. Cell và bằng chứng nền
+
+Ưu tiên compose project/ports/DB/queue/staging/artifact prefix riêng; nếu dùng
+cell nối tiếp phải có lease/handoff sau khi lượt người kia kết thúc. Reuse
+read-only dataset/images theo digest và evidence đúng artifact. Tổng quota host
+không tăng vì có thêm worktree. Không restart service hoặc migrate vào cell
+mutable của thanhvuong/Research, không mượn deployment runner hay production.
+
+Ghi automation, immutable build/data manifests và sanitized evidence riêng.
+Reuse PASS chỉ trong phạm vi code/config/data không bị ảnh hưởng; reception
+smoke và integration checks thuộc B. Evidence của T giữ nguyên metadata, không
+đổi nhãn thành B_BASE PASS. Thiếu môi trường ghi `NOT_RUN` cùng owner/action.
+
+## 15.5. Bảy phase provider sau B_BASE
+
+Định danh `ANPI-P1`…`ANPI-P7` là phase của Bobby integration, không đổi tên hoặc
+trạng thái `ANX-*`, Research `P01–P24`, Execution `ELP2-*` hay EX-BE đã có.
+Chúng đi theo P1–P7 native integration của A4 §7.3. Mỗi phase cần assignment
+trong scope, coherent commits, evidence và review trước khi chuyển phase.
+
+| Phase | Phạm vi chính | Dependency / gate bắt buộc |
+|---|---|---|
+| **ANPI-P1** | Contract, connection, text streaming, capability và usage tối thiểu | I3/B_BASE đạt; provider/mode, connection và budget được chốt |
+| **ANPI-P2** | Read tools và native continuation qua gateway | P1; tool catalog/actor/ref bindings đã kiểm |
+| **ANPI-P3** | Question/reply, timeout/cancel và resume cơ bản | P2; interaction semantics và durable sequence đúng |
+| **ANPI-P4** | Source proposal/diff, Apply/Reject và native check | P3; source/draft/check producers cần dùng đã được giao |
+| **ANPI-P5** | Plan/approval → QuantBT thật → evidence → review | P4; real admission/evidence path được cấp và kiểm |
+| **ANPI-P6** | Faults/security, restart/replica và vận hành | Critical negative tests chạy từ từng phase; P6 kiểm xuyên luồng |
+| **ANPI-P7** | Quality/cost + nhận delta cuối + qualification candidate C | P1–P6, T_FINAL và R_FINAL đã xác minh; owner review mới quyết promotion |
+
+### ANPI-P1 — Contract và lượt native đầu tiên
+
+- Đọc lại kit trên B_BASE; accept/amend/refuse version bridge đang proposed,
+  ghi compatibility. Chốt request/event/ack/status/resume, errors, capabilities,
+  usage và pull refusal mapping, không giả định `1.1.0-proposed` đã accepted.
+- Chọn **một provider, một phương thức kết nối được phép** và model profile;
+  record auth/billing owner, capability revision, quota/budget và limitations.
+  Plan không tự cấp phép API/subscription/OAuth hoặc bất kỳ account nào.
+- Triển khai 8 method của `AgentBridgePort` theo phạm vi hỗ trợ; unsupported
+  có typed refusal. Không quảng cáo capability chưa implement/kiểm.
+- Credentials nằm server-side qua custody được duyệt; handle opaque, resolve
+  đúng workspace/user. Không xem handle `default` là quyền dùng key toàn cục.
+- Adapter pull content qua port materializer đã có, giữ digest/data class và
+  egress/consent. Refusal chặn provider request; không tự dựng RAG hay raw DB pull.
+- Đăng ký additive `AI_NATIVE_PROVIDER_ADAPTERS`, qua `ValidatingBridge`;
+  nối resolver khi cần. Giữ gateway là domain orchestrator duy nhất,
+  `STEPWISE_CONTINUATION`; không thêm SDK loop tự thực thi nghiệp vụ.
+- Text stream, native errors/cancellation và usage có provenance; unknown là
+  null/UNKNOWN, không 0. Thêm smoke factory dùng cùng adapter core cho DI thực.
+
+**Evidence/exit:** required contracts + adapter tests đạt; lượt native ngắn
+hoàn tất; capabilities, usage L1–L4 phù hợp có receipt; missing/revoked connection,
+egress denied và safe errors đúng. Count bắt buộc từng row, không chỉ exit 0;
+`NOT_RUN`/`--allow-not-run` không thành acceptance. P1 chưa nghiệm thu workflow.
+
+### ANPI-P2 — Read tools và continuation
+
+- Serialize native tool names/arguments/call IDs theo catalog và contract;
+  streaming arguments chưa hoàn chỉnh không được dispatch.
+- Read lineage/run/evidence qua gateway, đúng workspace/actor/run/lane/revision;
+  không để bridge tự gọi QuantBT hoặc tự thực thi business tool.
+- Persist checkpoint/result trước `submitToolResults`, continuation nối đúng
+  turn/attempt. Retry dùng committed receipts, không chạy lại tool đã thực hiện.
+- Kiểm invalid args, wrong scope/ref, unavailable/partial evidence và lỗi giữa
+  lúc result commit với native submit. Giữ typed absence, không bịa evidence.
+
+**Evidence/exit:** native read-tool roundtrip + result continuation đạt; replay,
+duplicate và identity negatives đạt, có sanitized receipt của tool/result/model.
+
+### ANPI-P3 — Human interaction và vòng đời lượt
+
+- Map question/card/reply vào interaction/task đúng; persist trước khi hiển thị,
+  answer trước khi continue. Reply không cấp approval, expired/closed từ chối.
+- Native continuation sau reply, timeout và cancel; Stop chỉ dừng model turn,
+  không khẳng định canonical QuantBT run đã hủy.
+- Disconnect/reconnect/resume từ durable sequence, status reconciliation;
+  duplicate không nhân event/action, differing replay trả typed reconcile.
+- Membership/session/connection revoked chặn dependent work; không đợi P6 mới
+  kiểm các negative ảnh hưởng quyền và side effects của phase này.
+
+**Evidence/exit:** question→reply→native continuation, timeout, Stop, reconnect
+và wrong-owner/expired/revoked negatives đạt trên scenario thật phù hợp.
+
+### ANPI-P4 — Proposal, Apply/Reject và native check
+
+- Model đề xuất source/diff gắn revision/digest; AI Native domain giữ draft và
+  decision authority. Source, data và tool text không thành system instructions.
+- Apply/Reject do đúng actor/action, stale revision bị từ chối; bridge không ghi
+  draft hoặc tự Apply. Native check đọc đúng bytes và producer result thực.
+- Kiểm malformed output, injection, repeated Apply, reject rồi resume và check
+  fail/unknown; UI giữ unavailable/insufficient evidence đúng contract.
+- Producer gap ghi exact request, path/hunk, repro và owner. Không patch lén
+  protected source parser/kernel/check semantics để có một kết quả PASS.
+
+**Evidence/exit:** proposal→review→Apply/Reject→native check đúng revision;
+negative tests và browser flow đạt, không tự approve hoặc seed fake check.
+
+### ANPI-P5 — Experiment thật và review
+
+- Plan/DRAFT/READY, inputs/windows/budget và approval gắn exact plan identity;
+  actor phải chủ động duyệt compute. Profile/provider không suy ra quyền.
+- Qua native preflight/admission hiện hành để tạo canonical QuantBT run; theo
+  dõi queued/running/terminal, không coi HTTP 202/accepted là thành công cuối.
+- Evidence/review dùng run/lane/spec/dataset/engine revisions thật; kiểm manual
+  baseline và imported workflow thuộc profile được admit.
+- Timeout/outcome unknown phải reconcile bằng authority đã giao; không submit
+  compute mới chỉ vì thiếu response, không viết run/evidence trực tiếp vào DB.
+- Gap admission/lookup/permit/read chưa được producer giao là blocker có owner;
+  fixture refusal không đóng gate real workflow.
+
+**Evidence/exit:** human-approved plan→real run→evidence→review đạt, giữ canonical
+refs; retry/approval mismatch và evidence unavailable không làm phát sinh run giả
+hoặc compute trùng. Stop model khi run đã admit vẫn báo trạng thái run trung thực.
+
+### ANPI-P6 — Faults, security và ops xuyên luồng
+
+- Ma trận disconnect, duplicate/out-of-order, malformed stream, quota/rate limit,
+  partial output/usage, provider timeout và retry quanh side-effect boundary.
+- User/session/connection revocation, actor/workspace isolation, egress refusal,
+  prompt injection và secret redaction trên logs/traces/UI/artifacts.
+- Restart process, durable resume/status, invalidation across replicas theo
+  topology được cấp; ghi rõ phần mới chỉ kiểm single-instance.
+- Connection lifecycle/cancel/retry không có auto fallback lách policy; incomplete
+  usage giữ basis/limitation, không tự bù token/cost.
+- Rehearse feature OFF/connection disable, application compatibility và rollback
+  trong test scope; giữ sessions, canonical runs và immutable receipts.
+
+**Evidence/exit:** mỗi fault có expected action, actual side-effect state, retry
+policy và receipt; critical security/dedup/recovery checks đạt. Topology/replica
+bắt buộc mà chưa test thì ghi NOT_RUN và giữ gate mở, không hạ chuẩn ngầm.
+
+### ANPI-P7 — Quality/cost và candidate kết hợp cuối
+
+- Retrieval-grounded diagnosis/authoring/review, long context/compaction và budget
+  được kiểm bằng rubric/cases. Lỗi prompt/RAG/domain gửi thanhvuong; native
+  serialization/mapping do Bobby; engine semantics cần scope riêng.
+- Usage/cache/pricing mapping theo native fields và revisions; dedupe cumulative
+  snapshots, cost/latency có provider/model/config và pricing provenance.
+  Cache unsupported/unknown ghi đúng, không bắt cache hit hoặc invent counters.
+- Nhận exact T_FINAL nếu khác T_RECEIVED; review delta contract/wiring/migrations
+  và các residual đã đóng/transfer. Không sửa nhánh T hoặc reset B về T_FINAL.
+- Xác minh lại current Research thành R_FINAL; nếu có delta ngoài ancestry, nhận
+  **vào B**, resolve và chạy affected checks. Nếu đã included thì không merge thừa.
+- Freeze commit sạch C chứa T_FINAL + provider patches + R_FINAL; qualification
+  đúng tree/image/config/data, không dùng PASS của B_BASE hoặc T thay cho C.
+- Kiểm source/scope, non-provider regression, native workflow, QuantBT,
+  FE/visual/a11y/navigation/flag-off, ops/security, fresh+upgrade và rollback.
+  Reuse evidence không bị ảnh hưởng theo impact analysis; critical paths chạy thật.
+- Chuẩn bị PR B→Research và integration receipt; head/test-merge SHA phân biệt.
+  Nếu target tiếp tục đổi trước promotion, nhận delta vào B và kiểm lại ảnh hưởng.
+
+**Evidence/exit:** rubric/budget và required gates đạt; debt có owner/disposition
+được chấp nhận; C và receipts đầy đủ để Bobby quyết. Candidate đủ evidence chưa
+làm đổi Research, chưa enable production và chưa promote dev/main.
+
+## 15.6. Board, giao tiếp và bằng chứng bắt buộc
+
+| ID | Trạng thái khi ghi plan | Owner / next action |
+|---|---|---|
+| PLAN | `PLAN_RECORDED` | Giữ đủ 7 phase; nhận nguồn được Bobby giao sau lần lập plan |
+| I0 | `SOURCE_PINNED_WITH_HANDOFF_LIMITATIONS` | T `404d5f0c…`, R_INITIAL local `4b8622e50…`; provenance/ancestry đã kiểm, residual acceptance riêng |
+| I1 | `SOURCE_RECEIVED` | Fast-forward B tới full T_RECEIVED; 177 commit, không thay nhánh T |
+| I2 | `SOURCE_MERGE_COMMITTED` | `d238a370e17b66f36bdbb99f15fb684067f74834`; exact T/R parents preserved; normal hook passed, no source-branch writes; see §15.12 |
+| I3 | `B_BASE_QUALIFIED_WITH_DISCLOSED_RESIDUALS` | Real-PG fresh/upgrade/restore and normal hook passed; frontend final build passed, full-suite Formula residual remains disclosed; see §15.12 |
+| ANPI-P1 | `SOURCE_COMMITTED / ANTHROPIC_NATIVE_L1_L4_PASS / C4_PASS` | Source `ff9dd72b…` passed the normal hook; one real `claude-haiku-5-5` POST, text stream + `END_TURN`, L1–L4 and real-PG receipts PASS; owned cell removed, no production activation. OpenAI/DeepSeek native NOT_RUN; see §15.13 |
+| ANPI-P2 | `SOURCE_COMMITTED / NATIVE_READ_CONTINUATION_PASS / C4_PASS` | `fb6faffacdee3e9645b041d739ad79c049bd0c22`; normal-hook log, exact landed tree and final C4 reconciled in `P2_PHASE_CLOSEOUT.json`. 14,381 backend tests passed; exactly two native read/continuation POSTs; no production activation. See §15.14–15.15 |
+| ANPI-P3 | `SOURCE_COMMITTED / NATIVE_INTERACTION_CONTINUATION_PASS / C4_PASS` | `c0e30341327efe87f67a7071d3b35a5d72557f07`; captured normal-hook exit 0, exact landed tree and final C4 verified by `P3_PHASE_CLOSEOUT.json`. 14,417 backend tests passed; P3 allowance consumed. See §15.15–15.16 |
+| ANPI-P4 | `SOURCE_COMMITTED / NATIVE_PROPOSAL_CONTINUATION_PASS / C4_PASS` | `fb11cee18d04b999d63416b7f1e80430b455b500`; normal-hook exit 0, exact tree/identity, clean worktree and final C4 verified by `/tmp/anpi-p4-x90_er9q/checks/P4_PHASE_CLOSEOUT.json`. 14,439 backend tests passed; both native slots consumed. See §15.16–15.17 |
+| ANPI-P5 | `SOURCE_COMMITTED / NATIVE_REVIEW_PASS / FINAL_CLOSEOUT_ENFORCED_AT_LANDING` | Source `b53704565…` passed the normal hook (1,942 contract / 14,490 backend tests). Actual approved two-run compute, native review (13 checks) and browser functional readout (7 checks) passed. 15/17 native slots consumed, USD15.12288 reserved; 16–17 unused. Exact final docs landing and phase-wide C4 are enforced by `P5_PHASE_CLOSEOUT.json`; see §15.17 and the final closeout packet |
+| ANPI-P6 | `SOURCE_COMMITTED / FAULT_SECURITY_OPS_PASS / C4_PASS` | `d52181bd24aeb9344450ebb01d35d0acfd769dc7`; normal hook exit0 (1,942 contracts / 14,520 backend PASS; 27 skipped / 1 todo), exact tree/identity and phase-wide C4 closed in `/tmp/anpi-p6-25gzevur/checks/P6_PHASE_CLOSEOUT.json`. No native or compute calls. See §15.18 |
+| ANPI-P7 | `NATIVE_QUALIFICATION_PASS / FINAL_CLOSEOUT_ENFORCED_AT_LANDING` | C_GUIDANCE `04c61d2c09a3` normal source hook/identity/tree/source C4 PASS. Owner separately approved7 new Haiku requests/USD7.10 plus exact egress, replacement ceiling39/USD39.50. Actual native Q3 used6, reached READY → six source checks PASS → durable successful submit receipt → native END_TURN; independent audit PASS. Total38/39, slot39 unused, new compute0; all38 raw responses/usage reconciled. Prior unaffected evidence and accepted source/UI dispositions retained; final docs normal commit, clean successor, handoff and whole-phase C4 remain enforced by `P7_PHASE_CLOSEOUT.json`. No push/promotion; see §15.26 |
+| A4-B4 final source | `SOURCE_RECEIVED / CLOSEOUT_ENFORCED_AT_LANDING` | Bobby assigned final T_FIX intake on2026-11-09. Receive full T_FINAL `6770905c…` into B `5c8533b3…`, preserving both histories and provider/mobile repairs; current-source frontend/type/build/visual/browser and normal merge/C4 gates required. See §15.27 and its acceptance receipt. |
+| A4-B5 Research | `R_ALREADY_INCLUDED` | Assigned local R_FINAL `2faa8968…` is already an ancestor of B; no duplicate merge, source-branch write or reset to an older remote mirror. Recheck before landing. |
+| A4-B6 combination | `BOUNDED_QUALIFICATION / EXTERNAL_GATES_REMAIN` | Recheck affected FE and real-API/browser paths; reuse unchanged qualified native/backend evidence explicitly. No new provider/compute allowance. Positive WFO/FULL05/native-imported, sizing custody and authentic legacy-data gates remain distinct from source acceptance. See §15.27. |
+| A5-R1 source intake | `OWNER_ASSIGNED / CLOSEOUT_ENFORCED_AT_LANDING` | Receive full T5 `d2e2651a…` into C `f50ffde…`, preserving14 original commits; require current affected source checks, one normal hook, exact parents/tree/Bobby identities, clean Git and C4. No Research merge or native/compute allowance; see §15.28. |
+| A5-R2 Research convergence | `SOURCE_ACCEPTED_PRODUCT_GATES_OPEN` | C_N1 `5e9183f8…`, exact T/R parents, 102 incoming commits/T5 preserved, clean Git and independent C4. Fresh full frontend/backend, AI50/Execution17 and immutable visual131 PASS; see §15.30/N1 receipt. No whole-product acceptance. |
+| ANPI-NIGHT-01 N1–N5 | `N1_ACCEPTED / N2_BLOCKED / N3_ACCEPTED / N4_OFFLINE_ACCEPTED / N5_BOUNDED_QUALIFICATION_PASS_CLOSEOUT_ENFORCED_AT_LANDING` | N3 aec00e56 landed separately, normal hook/Git/C4 PASS. N5 real current-bundle TEST browser9/9,156-table readonly equality,66 profile negatives, fresh strict and11/11 main images PASS; existing frontend/AI51/Execution17/visual131 input-bound REUSED. Separate normal N5 commit/Git/C4 enforced by terminal closeout;41 residual IDs reconciled, not closed. Historical/native/profile/custody/legacy/full HiFi remain open. Native0/compute0/USD0/push0/deploy0. See §15.30/N5. |
+| Research promotion | `NOT_AUTHORIZED_BY_THIS_PLAN` | Quyết định riêng của Bobby trên exact qualified candidate |
+
+Không đồng nhất bốn mốc A4: `B-RECEIVE` nhận nguồn, `T-CLOSE` chấp nhận phần
+non-provider, `B-QUALIFY` kiểm tổ hợp và `R-PROMOTE` tích hợp target. Nhận T_FINAL
+không tự đóng P7; merge sạch không tự đóng I3.
+
+**Kiểm tra lần ghi plan đầu tiên 2026-11-04:** `git diff --check` đạt; kiểm nội dung xác
+nhận giữ nguyên §§1–14, đủ 7 heading provider và local source links tồn tại.
+Manual normal pre-commit đã chạy: protected kernel và contracts snapshot 658
+tracked files đạt, sau đó FAIL ở `p01-baseline.mjs --live-routes` vì
+`upgrade/research_loop/evidence/P01/route-inventory.live.json` thiếu các route
+AI Native đã có trong source. Checker/inventory/controllers đều khớp HEAD trước
+lần sửa Markdown, nên đây là gate nền cần kiểm lại ở I0/I3 trên handoff mới.
+Trong docs-only slice không regenerate baseline, sửa checker hoặc bypass hook.
+Khi được giao integration, route ledger đã sinh lại từ source kết hợp, giữ nguyên
+checker; kết quả normal hook của candidate mới phải ghi riêng trong packet §15.8.
+
+Mỗi bước/phase cập nhật dòng board và link packet dưới
+`upgrade/ai_native_loop/integration/` trong **B**. Packet chỉ được tạo khi có
+assignment/thực thi tương ứng; chưa tạo receipt giả trong lần lập plan này.
+Tối thiểu gồm:
+
+- Receipt: assignment/authority, pre/post full SHA, T/R pins, image/config/data
+  manifests, contract/model/capability versions, changed files và real numstat.
+- Tests: exact commands, actual PASS/FAIL/NOT_RUN/skip và required denominator,
+  first failure + retake, sanitized native/event/tool refs; không raw secret.
+- Conflict/impact: path/hunk, hai ý nghĩa phải giữ, chosen resolution, checks,
+  migration ledger/baselines và evidence reuse/rerun reasoning.
+- Requests/debt: ID, owner, minimal repro, source SHA/version, expected/actual,
+  scope/hunk cần sửa, dependency/gate bị chặn và acceptance evidence.
+- Rollback/handoff: feature/connection controls, code/data compatibility,
+  boundaries, next-ready phase và chính xác điều kiện chuyển phase.
+
+Request gửi thanhvuong hoặc backend owner phải nằm trong packet và board này;
+không nhắn ra ngoài bằng email/chat tool khi chưa được giao. Nếu cần owner sửa
+producer, chỉ rõ item/hunk; trong assignment này không trực tiếp sửa nhánh nguồn.
+Không tự chuyển residual của T thành việc Bobby hoặc kết luận lỗi cũ vẫn tồn tại
+mà chưa kiểm current handoff. Producer delivery phải có consumer verification.
+
+Sau mỗi slice báo đủ 7 mục theo CLAUDE §7.4: đang ở phase/bước nào; từng file;
+real +/−; align owner/contract/request; evidence thực; next action; exit gate.
+Stage từng path, kiểm staged list trước commit, chạy normal hook theo root rules;
+không lấy WIP của session khác. Push chỉ branch B theo remote policy khi được
+giao; không tự push source refs, mirror hoặc rewrite lịch sử.
+
+## 15.7. Promotion và tiêu chí đóng assignment
+
+Chỉ đề nghị owner promotion sau khi có C sạch đã kiểm với T_FINAL/R_FINAL,
+native provider thật, full user journey và required compatibility/security gates.
+Trước merge xác minh target không làm stale qualification; sau owner-authorized
+landing mới có post-merge smoke/receipt. Kế hoạch này không chứa lệnh tự động
+merge hoặc push Research. Mọi sửa/rebuild khi cần vẫn chuẩn bị trên B.
+
+Integration receipt cuối ghi: source remotes/refs, T_RECEIVED/T_FINAL,
+R_INITIAL/R_FINAL, merge commits, B_BASE/C, provider/config/capability refs,
+CI/receipts, migration resolution, reuse impact analysis, accepted debt và owner
+decision. Connection chỉ opaque ref; secrets không vào Git/PR/artifacts.
+Metadata promotion ghi receipt riêng, tránh một manifest tự chứa SHA của chính nó.
+
+**Current next action:** P6 is closed by §15.18. Bobby assigned P7 on2026-11-06;
+finish final-source compatibility, mobile390px and exact-candidate qualification
+under §15.19. P7 native/compute allowance remains0 until separately granted.
+
+Changelog 2026-11-04: thêm §15 và top-level pointer theo Bobby; chuyển kiểm nền
+Research lên trước 7 phase provider, giữ quyền ghi duy nhất trên integration.
+
+## 15.8. I0–I2 journal — exact source intake, 2026-11-04
+
+Đây là journal của lần nhận đầu; kết quả retake hiện hành ở §15.9, không xoá
+failed attempts hoặc đổi nhãn chúng thành PASS.
+
+[Source-intake và conflict-resolution packet](./ai_native_loop/integration/I0_I2_SOURCE_INTAKE_2026-11-04.md)
+là chi tiết cùng board này. T_RECEIVED đã fetch/xác minh từ Primus:
+`404d5f0c76e520650be3e11c61f3342eac63b71a`; R_INITIAL lấy từ committed local
+Research `4b8622e50dc84e26886ecfdeb050968a1c245d3e`, chứa origin Research
+`d3d99f26e531c0003415797b932cf2377215a478` và mới hơn 2.185 commit.
+Research có WIP của session khác; không đọc WIP làm nguồn merge, không sửa
+working tree/index/ref đó. Chỉ B nhận T bằng fast-forward và R bằng merge có review.
+
+22 conflict được xử lý từng hunk, giữ AI Native entry/OFF/error-boundary và
+Research V2 navigation/self-access/Compare. Registry kết hợp revision 10, mọi
+incoming screen row/delivery flag giữ nguyên. Canonical fixtures, N29 evidence
+39 inputs, contracts snapshot và live route ledger 437 routes được sinh lại;
+không đổi checker, bật runtime flag hoặc re-record visual baseline.
+
+Python impacted regression đạt 101 tests. Full frontend typecheck lần đầu hết
+heap Node trước khi có diagnostic; retake giới hạn container 4 GiB/heap 3 GiB
+đã PASS. Focused frontend regression có năm assertion FAIL: ba shell digest,
+navigation active-prefix và mục Research đã bị handoff mới ẩn. Không rewrite
+digest/visual baseline để nuốt khác biệt; NAV-I2-05 yêu cầu review có evidence.
+
+Whitespace precondition của normal hook FAIL: 570 finding trên 42 file, gồm
+34 bản ghi audit TXT và tám source/test TS/TSX, tất cả byte-identical với
+R_INITIAL. HOOK-I2-04 giữ nguyên captured evidence và checker; không mở rộng
+attributes/config hoặc bypass hook. Merge đang dừng có kiểm soát tại B:
+HEAD=T_RECEIVED, MERGE_HEAD=R_INITIAL; chưa có merge commit. Packet lưu actual
+normal-hook result và denominator regression cuối; không gọi I2 đã đóng.
+Actual normal `git commit` với identity BobbyAxerol đã bị repository hook từ
+chối, exit 1 tại whitespace guard; full workspace verifier chưa được chạy.
+Focused frontend: 603/608 assertions PASS qua 12 file, năm FAIL như trên.
+
+**I3/P1 chưa mở:** 14 migration-prefix overlaps còn nguyên, không sửa SQL
+immutable hoặc DB ledger; cần kiểm ordering/applied ledger cùng fresh/upgrade
+trên disposable state phù hợp. Trùng numeric prefix chưa tự chứng minh runtime
+failure: runner dùng `pgmigrations` và migration library. Đã xác nhận mọi
+migration từ hai nguồn (171 path T, 152 path R) và protected kernel giữ nguyên byte.
+Handoff T vẫn có 15 scope-guard rows và các owner/visual/topology residual
+cần review riêng. Không gọi source reception là T-CLOSE, combined-runtime PASS
+hoặc native-provider qualification. Cả hai nhánh nguồn và production chỉ đọc.
+
+## 15.9. I0–I3 — approved combined-baseline follow-through, 2026-11-04
+
+Bobby giao thực hiện cả I0–I3 trong cùng lượt; chưa giao P1–P7 hoặc promotion.
+[Combined-baseline packet](./ai_native_loop/integration/I0_I3_COMBINED_BASELINE_2026-11-04.md)
+giữ kết quả thực, source pins, compatibility fixes và giới hạn evidence.
+
+- I0/I1: giữ T `404d5f0c76e520650be3e11c61f3342eac63b71a`,
+  R_INITIAL `4b8622e50dc84e26886ecfdeb050968a1c245d3e`; Research tiến thêm
+  hai commit approval-custody trong lúc test nhưng không tự nhận delta mới.
+- I2: hai navigation suites đạt 33/33, sáu digest cũ giữ nguyên và dùng exact
+  historical R registry làm test input; thêm coverage registry kết hợp. Full
+  frontend typecheck và production build đạt. Harness Control API giữ đúng
+  layout repo để đọc bridge fixtures/compose, không đổi product semantics
+  hoặc nới assertion. N29/EDS-12/snapshot và 36 scope-checker tests đạt.
+- Full frontend: 89.352 PASS, 7 FAIL, 29 skipped và một suite lỗi vùng ghi build.
+  Đã sửa reconciliation ledger thêm bốn A3 route (380 tổng) và V2 nav theo AP-01;
+  retake sáu file đạt 94/94, gồm bundle với build staging riêng. Hai failure
+  golden Account tái hiện y hệt trên R, hai control thiếu disabled reason tái
+  hiện trên T; hai warning async Formula không tái hiện trong retake. Giữ
+  nguyên goldens/guards và producer UI, không gọi full suite đã xanh. Xem
+  [source QA requests](./ai_native_loop/integration/I2_SOURCE_QA_REQUESTS_2026-11-04.md).
+- Helper merge Research-first đã giữ đúng reviewed tree và qua whitespace guard.
+  Real normal-hook commit attempt được dừng trước commit khi full frontend trả
+  findings mới; contracts/generated types đã qua, full backend chưa hoàn tất.
+  Chưa có merge commit: B vẫn HEAD=T_RECEIVED, MERGE_HEAD=R_INITIAL. Recovery
+  tree/index/patch giữ nguyên; không nới hook để commit một baseline chưa đạt.
+- I3: production migration runner áp đủ 185 migration trên DB mới. Khi nâng
+  từ exact 152 migration Research, runner từ chối migration AI 0145 đứng trước
+  Execution 0145 đã áp. Ledger cũ và workspace thử nghiệm nguyên vẹn; SQL từ
+  cả hai nguồn giữ nguyên byte. Đây là blocker migration thật, không được
+  miễn bằng fresh-install/restore PASS.
+- [MIG-I3-01 producer request](./ai_native_loop/integration/MIG_I3_01_TARGET_UPGRADE_REQUEST_2026-11-04.md)
+  ghi exact repro và acceptance: fresh, hai lịch sử nâng cấp, idempotence,
+  preservation, failure/locking và rollback limitation. Backend/platform owner
+  xử lý theo assignment riêng; session integration không tự thiết kế lại
+  migration authority hoặc sửa nhánh nguồn.
+
+Merge source chỉ commit khi normal hooks đạt; các check chưa kết thúc không
+được ghi PASS. I3/B_BASE và provider entry vẫn mở cho tới khi MIG-I3-01 đóng và
+required baseline evidence đạt. Không dùng tên “received/merged” để thay cho
+“qualified/deployed”. Raw source receipts, source branches và shared cells giữ
+nguyên ownership.
+
+
+## 15.10. I3 migration compatibility follow-through — 2026-11-04
+
+Bobby yêu cầu “Tiếp theo nên là gì để vào P1 nhỉ? bạn k làm luôn đi”. Nhận
+assignment xử lý prerequisite trên B, không tiếp tục chờ một request do chính
+session tạo ra. Chuyển MIG-I3-01 sang integration owner cho bản vá có giới hạn:
+giữ 185 SQL nguồn và mọi ledger row cũ, không sửa nhánh T/R hoặc shared DB.
+
+Thiết kế đang kiểm: migration forward 0205 thực thi đúng Up SQL còn thiếu của
+một trong hai full history đã pin, rồi ghi receipt riêng cùng transaction và
+ledger row thật của 0205. Runner chọn catalog từ exact history/receipt dưới
+cùng advisory lock của library; order check vẫn bật. Không ghi giả các tên
+migration cũ, không sửa id/run_on, không rename SQL. Unknown/partial branch
+history hoặc hash lệch bị từ chối. Fresh/combined prefix vẫn đi normal chain.
+Receipt phải chỉ rõ nguồn, digest và danh sách SQL thực sự chạy trong 0205;
+Down tự động không được hỗ trợ. Future forward migration vẫn đi normal runner.
+
+Trước khi nhận: fresh, R→combined, T→combined, rerun, preservation, rollback
+khi DDL lỗi, unknown/partial receipt và concurrency phải có actual evidence.
+Phạm vi follow-through gồm sửa lỗi integration/QA có repro và kiểm lại normal
+hook; không tự đổi golden baseline, domain semantics, provider contract hoặc
+T-CLOSE policy. P1 chỉ vào sau I3 đạt và provider/mode/connection/budget rõ;
+chưa gọi model hoặc dùng credential nếu thiếu các input đó.
+
+**Actual retake:** [I3 history-join packet](./ai_native_loop/integration/I3_HISTORY_JOIN_V1_2026-11-04.md):
+17/17 + build/restore PASS; final-source bốn migration suite **19/19 PASS**, schema
+fresh/R/T bằng nhau (columns, constraints, indexes, functions, triggers, grants).
+Production-function probe fresh 186 và R 152→153 PASS, old rows nguyên vẹn;
+SQL gốc 185/185 giữ SHA. T-UX-I2-01 sửa trên B, guard + helper **10/10 PASS**.
+Normal full hook/merge chưa được ghi PASS. Source Account golden có candidate
+22 case được đối chiếu từng field, 871 case không đổi, đang chờ exact owner
+baseline decision; không sửa golden/guard. [P1 entry handoff](./ai_native_loop/integration/ANPI_P1_ENTRY_HANDOFF_2026-11-04.md)
+chuẩn bị contract/registration/evidence; không tự chọn provider, connection
+hoặc ngân sách. T-CLOSE và source-policy residual vẫn theo ownership cũ.
+
+**Consumer retake:** relative migration directory support is preserved. Native
+ROOT accepts a missing 0152 row only with exact committed join provenance,
+after all existing registered-schema/guard checks; restricted roles receive
+no new SELECT grant. Five suites pass **46/46** on PostgreSQL. The persistence
+ledger records migration-only writes and the additional read-only consumer.
+The earlier normal source-merge attempt was stopped after missing test-cell
+inputs and remains exit 1. Its log is retained; the harness stages five exact
+non-secret inputs for the pending retake. Neither this failure nor the Account
+baseline proposal is recast as a provider test. P1 remains unstarted until
+B_BASE and explicit provider/connection/budget inputs exist.
+
+## 15.11. Owner decisions and provider entry inputs — 2026-11-04
+
+Bobby approved **the exact 22-case Account candidate**. It is applied on B
+only, candidate SHA256 `fcf3df268f42dfbe998ebd685565784d3f9c1393dc35f9f2e7541af30fdc6709`;
+871 cases, gap semantics and visual snapshots are unchanged. The original
+failure and field review remain retained. Unchanged equivalence, real fixture
+HTTP/schema and bundled-server checks pass **200/200 across three files**, no
+skips (`i3-approved-golden-parity.*`); this is not a broad golden refresh.
+
+Historical migration hygiene now validates the entire immutable catalog before
+checking order within its original Research lineage. Unknown collisions,
+changed SQL and missing definitions remain refusals. The first new helper
+test exposed its own incorrect assumption about the existing 0012 N09 triple;
+the corrected scope preserves that reviewed legacy history. See the
+[I3 packet](./ai_native_loop/integration/I3_HISTORY_JOIN_V1_2026-11-04.md)
+for failed receipts and the required corrected retake.
+
+Bobby selected **OpenAI, Anthropic and DeepSeek**, with official API-key and
+account-bound subscription connection goals; keys will be filled privately.
+The [connection research](./ai_native_loop/integration/ANPI_PROVIDER_CONNECTION_RESEARCH_2026-11-04.md)
+records official sources and provider-specific limits. The empty template is
+`deploy/ai-native/provider-connections.env.example`; the private input copy is
+ignored and mode 0600. Neither is installed in a runtime. No subscription
+proxy is assumed to be supported from a provider/account name alone.
+
+After clean B_BASE, qualify one exact connection/model at a time. The three
+API-key transports and each supported account route need distinct capability,
+auth/usage/error mappings and evidence. No native turn runs before credentials,
+model, budget and exact egress/custody are supplied. P1 is not closed by input
+preparation; Research/T, dev/main and production remain unchanged.
+
+I3's full gate exposed two further disposable-cell prerequisites: the real
+Python preview runtime/package and a repository-relative public contract-pack
+mount. No production image, worker, contract or assertion changes. Offline
+retakes pass W3b 8/8 and pack consumers 16/16. The first expanded worker run
+passes 217 tests but exits 2 before restore after this session edited the
+running shell script; retain the failure and rerun from a frozen source export.
+The [I3 packet](./ai_native_loop/integration/I3_HISTORY_JOIN_V1_2026-11-04.md)
+owns the corrected retake and normal-hook result. B_BASE remains unqualified
+until those actual gates pass; input preparation is not P1 completion.
+
+R-QA-I3-03 is a bounded B-only contract reconciliation: T's shared filter
+already emits `SERVICE_UNAVAILABLE` for a generic503, so R's closed Access/
+Pending Recall vocabularies, generated declarations and strict consumer now
+publish that same code. Runtime behavior and permissions are unchanged;
+unknown-code refusal and safe client copy remain. Scoped retakes pass
+producer/readiness16/16, contract110/110 and frontend reader814/814; the normal
+snapshot checks892 files. This transfer does not claim full-suite/T-CLOSE
+qualification and does not write either protected source branch.
+
+The corrected **frozen-source retake passes233/233 across18 files**, no skips,
+application build and both actual PostgreSQL preservation/restore comparisons;
+exit0 in428.27 seconds, invoked script digest unchanged. The earlier217-test
+run still records its shell-edit exit2 and no restore credit. These receipts
+do not replace the final normal merge hook. Research was observed at
+`aca3632500ea0a04bd04c309b178db982396b20f` without receiving that delta;
+R_INITIAL/T_RECEIVED remain the explicit baseline pins.
+
+## 15.12. Qualified B_BASE and owner-approved ANPI-P1 — 2026-11-05
+
+I0–I3 landed as `d238a370e17b66f36bdbb99f15fb684067f74834`, tree
+`a0f0323bbd54ec2501d00bfa5d1e4dc852e4b3ea`, exact parents R_INITIAL
+`4b8622e50dc84e26886ecfdeb050968a1c245d3e` and T_RECEIVED
+`404d5f0c76e520650be3e11c61f3342eac63b71a`. The unchanged normal hook passed
+contracts 1,942/1,942 and backend 14,290 tests (27 skipped, 1 todo, zero failed),
+including real-PG preservation/restore. Final frontend typecheck/build and the
+approved 22-case Account reconciliation passed; full frontend Formula lifecycle
+debt stays disclosed. This closes the old merge-gate dependency, not T-CLOSE
+or promotion. Newer Research commits were observed but not received.
+
+Bobby separately approved ANPI-P1 after requiring phase-by-phase permission.
+The [P1 provider packet](./ai_native_loop/integration/ANPI_P1_PROVIDER_IMPLEMENTATION_2026-11-05.md)
+records the adapter-local contract 1.1.0 decision, exact scope, eight-method
+behavior, three official API-key transports, grant/pricing gates, independent
+review and current evidence. The existing `.v1` schemas and consumer constant
+are preserved. Registration uses only the two pre-agreed additive module hunks;
+all implementation remains in the provider-owned boundary.
+
+The first focused offline retake passed57/57; final strict-wire tests pass
+191 cases /2 inherited skips across5 files, including59/59 P1. The source-plus-P1
+predecessor typecheck passed; the unchanged normal hook must compile and verify
+the exact final tree before source landing. Independent review's five real
+findings have fixes and regression coverage: lazy materializer DI, fresh
+consent/digest fence after credential IO, bigint USD reservations, partial usage
+retention and native block ordering; its targeted16-check retake found no
+remaining blockers within P1. The first normal hook then exposed a real flag-OFF
+regression: the new connection resolver returned a synchronous value to a
+consumer that chains `.catch()`. The unchanged DB suite reproduced missing
+usage receipts; the I3 module comparison passed 5/5 plus restore. The
+provider-owned factory now implements the typed asynchronous resolver contract.
+Updated ON/OFF/wrong-scope regressions pass in the 191-test offline retake;
+the unchanged DB suite passes 5/5, final source build and actual PG restore
+(exit 0, 285.83 seconds). A fresh full normal hook still requires its actual
+receipt before landing. The P1 packet retains failed evidence and retake locations.
+The public environment template remains OFF; the private environment was not
+read or mounted, and no native request/deployment/push/source-branch write
+occurred. Native qualification remains **NOT_RUN**.
+
+Bobby selected Anthropic Claude Haiku, resolved from the official current
+documentation to `claude-haiku-5-5`, and approved **one request / USD 2 maximum**.
+He will populate `ANTHROPIC_API_KEY` in the ignored private environment later;
+that file remains unread. Qualification is confined to the assigned isolated
+P1 workspace/actor and requires real materializer/consent, explicit connection,
+owner/rate provenance and an expiring grant before dispatch. Revalidate model
+access and pricing at qualification time. No missing-key substitute is allowed.
+Account/subscription auth remains separately unavailable; no account-token
+proxy or API-key fallback.
+
+ANPI-CONSUMER-01 records a future profile↔connection selection contract review:
+the existing consumer chooses a connection by auth/billing match, so P1 exposes
+only one unambiguous provider/profile per actor and qualifies transports
+sequentially. This packet neither changes Thanhvuong's consumer nor assigns
+P2–P7. P1 closes only with actual native/evidence/C4 and source-commit gates;
+subsequent phases require Bobby's separate approval.
+
+## 15.13. ANPI-P1 Anthropic native qualification — 2026-11-05
+
+The [P1 packet's native closeout](./ai_native_loop/integration/ANPI_P1_PROVIDER_IMPLEMENTATION_2026-11-05.md#native-closeout--2026-11-05-1259-asiasaigon)
+supersedes §15.12's implementation-time pending state. Qualified implementation
+landed as `ff9dd72b5e3607b778693e20bfa1fe1c3d88d303`, tree
+`9c355f6f04b1267a2ec39756ef0c94b74d06739d`. Normal-hook contracts passed
+1,942 tests; backend passed 14,349 tests (27 skipped, 1 todo, zero failed),
+build and actual PostgreSQL preservation/restore. Source C4 passed.
+
+After Bobby supplied a workspace-scoped Anthropic key, exact-model admission
+returned HTTP 200. One approved `claude-haiku-5-5` inference ran in a dedicated
+P1 actor/workspace/PostgreSQL cell at 05:59 UTC / 12:59 Asia/Saigon. Canonical
+**L1–L4**, actual text streaming and **END_TURN** passed. Missing consent and
+an explicitly revoked local connection refused before dispatch. The final
+usage revision reported **3,117 input / 131 output tokens**; three cumulative
+revisions were persisted with matching facts, without summing them. Cache
+support/outcome and invoice cost remain unknown; L3 is receipt correctness,
+not a cache-hit claim. The full-context authorization reserve was USD
+1.00128000 under the USD 2 ceiling, not an invoice amount.
+
+**C4 PASS:** exact owned containers/network removed, no owned resources
+remaining, root 45.03% free and private receipt secret scan PASS. No shared
+runtime flag, source branch, production service or consumer contract changed.
+The single-use dispatch marker is retained: no repeat inference is authorized
+by the consumed P1 allowance. Prior 401/400 metadata-only refusals remain
+retained and did not consume an inference POST.
+
+Private source receipt: `/tmp/anpi-p1-freeze-pw226i09/checks/P1_SOURCE_CLOSEOUT.json`.
+Native and C4 receipts: `/tmp/anpi-p1-native-12fphkym/checks/NATIVE_CLOSEOUT.json`
+and `P1_NATIVE_C4_CLOSEOUT.json`; canonical checks and real PostgreSQL usage
+receipts remain under its `native/` directory. Evidence is not committed.
+The docs-only reconciliation uses a normal-hook commit and records that
+landing separately. Historical I3 frontend residuals remain disclosed.
+OpenAI/DeepSeek native, subscription routes, production activation and Research
+promotion are not accepted by this result. ANPI-P2–P7 still require their own
+owner assignments; ANPI-CONSUMER-01 remains a future multi-provider selection
+contract review.
+
+
+## 15.14. ANPI-P2 — read-tool continuation (2026-11-05)
+
+Bobby approved P2 and a separate USD3 / maximum-two-request Haiku 5.5 grant.
+Observed: `NATIVE_READ_CONTINUATION_PASS / C4_PASS`. Exactly two POSTs returned
+HTTP 200 SSE; `research.list_runs` read the real fresh workspace's empty page,
+then the gateway committed its result before native continuation ended
+`END_TURN`. Canonical L1–L4 PASS; 6 usage revisions/facts and 2 distinct final
+request receipts persisted. Actual cost and cache outcome remain UNKNOWN;
+USD2.01024000 is the conservative reservation, not an invoice. Both slots are
+consumed and cannot be retried. P1's allowance is unchanged.
+
+Source gate: `NORMAL_HOOK_ENFORCED_AT_LANDING`; native PASS alone does not close
+the phase. The normal-hook commit and final C4 are attested after the
+transaction in `/tmp/anpi-p2-5s9z45ps/checks/normal-commit.result.json` and
+`P2_PHASE_CLOSEOUT.json`, avoiding a self-attested commit SHA. Before a passing
+landing receipt exists, source acceptance remains open.
+
+[Implementation, exact evidence, limitations and exit](ai_native_loop/integration/ANPI_P2_READ_TOOLS_AND_CONTINUATION_2026-11-05.md).
+Focused tests/build: 9 files / 297 PASS / 2 existing skips. Three real-PG
+scripted-transport cells passed positive read, invalid arguments and unavailable
+reader; all were removed. Frozen provider code digest:
+`88bd5eb43321bef8f17461358a9a0727039a2ba5fc3daa3dc64a7601618e4c40`.
+The per-connection read opt-in stays off by default. The gateway retains
+execution/permission/checkpoint ownership; received domain source is unchanged.
+P3–P7 need separate assignments. Durable provider resume, production activation,
+other-provider native acceptance and Research promotion are not claimed.
+
+## 15.15. ANPI-P3 — assigned interaction/lifecycle slice (2026-11-05)
+
+Bobby explicitly assigned P3 after P2 closed at
+`fb6faffacdee3e9645b041d739ad79c049bd0c22`. P2's normal hook completed with
+1,942 contract tests and 14,381 backend tests passing, PostgreSQL restore and
+final C4 passing. The orchestration driver exited 143 before writing its
+result receipt: reconciliation verified the complete successful hook log,
+exact reviewed/landed tree, pinned parent, correct identity and clean tree;
+the receipt does not fabricate a captured git exit 0. See
+`/tmp/anpi-p2-5s9z45ps/checks/P2_PHASE_CLOSEOUT.json`.
+
+P3 used its own approved USD3 / maximum-two-request `claude-haiku-5-5` grant
+with the same workspace-scoped official key. Exactly two native HTTP 200 SSE
+POSTs passed question → real-PG answer commit → continuation END_TURN. One
+consumer cut recovered from the durable sequence without a third POST or
+duplicate card. Canonical L1–L4, six persisted usage revisions/facts and native
+C4 passed. Both P3 slots are consumed; P1/P2 markers remain untouched. Actual
+cost/cache outcome stay UNKNOWN; USD2.01024000 is a reservation, not billing.
+No P4 assignment follows.
+
+Implementation stays in `bridge/provider/**`, its focused tests, deployment
+input template and this §15. Gateway/card persistence, reply CAS/expiry,
+authorization, materializer, catalog and domain operations retain Thanhvuong
+ownership. An optional Anthropic question control tool becomes a
+`CONTEXT_ONLY` interaction, never approval or domain execution. Fresh content
+pull and actor/connection checks remain required before continuation.
+
+Basic durability uses a provider-private, owner-only encrypted local journal:
+events persist before delivery and request reservations before native dispatch.
+Only one process on one host owns it. Resume replays immutable events from
+the durable cursor or continues an undispatched accepted-result safe point;
+an uncertain native request is reconciled, never automatically resent.
+An unclean owner lock fails closed and needs bounded operator reconciliation;
+distributed/failover lease recovery remains P6, not a P3 claim. API keys and
+plaintext native history never enter journal files or receipts.
+
+[P3 scope, evidence matrix and exit](ai_native_loop/integration/ANPI_P3_INTERACTIONS_AND_DURABLE_REPLAY_2026-11-05.md).
+
+Focused source/build passed (10 files, 388 tests, 2 existing skips); the final
+full-source/focused-test typecheck and 36/36 P3 retake passed. Five real-PG
+scripted-transport cells passed positive, expiry, Stop, logout and membership
+loss, including wrong-owner, revision, duplicate and closed-answer checks.
+All were removed. Provider code digest:
+`a3bdf2b067c47dbe5864e9a65a5b8182afb82a1ceb9799a7acb3206b7efc202f`.
+
+Source gate is `NORMAL_HOOK_ENFORCED_AT_LANDING`: a native PASS does not close
+P3. The actual normal-hook commit/log and final C4/phase acceptance are recorded
+separately in `/tmp/anpi-p3-t5t5p7vz/checks/normal-commit.result.json` and
+`P3_PHASE_CLOSEOUT.json`. Acceptance remains open until those receipts pass.
+This avoids embedding an invented/self-attested commit SHA in its own tree.
+
+## 15.16. ANPI-P4 — assigned proposal/review/check slice (2026-11-05)
+
+P3 closed at `c0e30341327efe87f67a7071d3b35a5d72557f07`. Its normal-hook
+process captured exit 0 and landed the exact reviewed tree with Bobby's
+identity; 1,942 contract tests, 14,417 backend tests, PostgreSQL restore and
+final C4 passed. P3's two native slots remain consumed. Final receipt:
+`/tmp/anpi-p3-t5t5p7vz/checks/P3_PHASE_CLOSEOUT.json`.
+
+Bobby separately assigned P4 and approved USD3 / maximum two Haiku 5.5
+requests on the existing workspace-scoped official connection. Implementation
+adds a default-off proposal opt-in inside the provider boundary, consuming
+only the existing `draft.propose_change` tool. The gateway/domain retain
+proposal persistence and digest authority; Apply/Reject/Check candidate remain
+explicit user actions. Native check must use the received parser/gate producer
+on the exact revision, with no source/parser/kernel changes or fake receipts.
+
+Frozen provider code `daf38927…` passed 473 focused tests (three existing
+skips), builds and full source/focused-test typechecks; 22 new P4 tests pass.
+Four actual-PG scripted cases cover positive Apply/check, Reject/resume, stale
+head and invalid arguments. Exactly two real Haiku requests passed canonical
+L1–L4 and persisted proposal/checkpoint/digest bindings before continuation.
+The unchanged Python parser/gates attested the user's exact applied revision.
+Usage is reported; actual cost/cache outcome stay UNKNOWN. The conservative
+USD2.01024000 reservation is below USD3 and is not an invoice.
+
+The unchanged frontend production build/typecheck and five browser checks pass:
+exact diff, Reject without mutation, Apply exact bytes, real native Check and
+receipt after reload. Browser proposal setup is explicitly fixture-labelled;
+API/PG decisions and parser/check are real, with zero provider POSTs and page
+errors. Failed harness/dev-server/build attempts remain in the evidence packet.
+Ten anonymous P4 PG volumes were identified using read-only catalog/ownership
+proof and removed exactly; later browser PGDATA is tmpfs. No broad pruning or
+shared-resource mutation occurred.
+
+Source gate is `NORMAL_HOOK_ENFORCED_AT_LANDING`: final acceptance requires the
+captured normal-hook exit 0, exact landed tree/identity and final C4. Private
+receipts are `/tmp/anpi-p4-x90_er9q/checks/normal-commit.result.json` and
+`P4_PHASE_CLOSEOUT.json`; no invented self-SHA is embedded in the commit.
+P5 was unassigned at that source landing and is now assigned under §15.17.
+[P4 scope, evidence and C4 retention](ai_native_loop/integration/ANPI_P4_PROPOSALS_AND_EXACT_REVISION_CHECK_2026-11-05.md).
+
+## 15.17. ANPI-P5 — assigned experiment/evidence/review slice (2026-11-05)
+
+Bobby assigned P5 after P4 closed at
+`fb11cee18d04b999d63416b7f1e80430b455b500`. P4's normal hook passed with
+1,942 contract tests and 14,439 backend tests (27 skips, one todo); exact tree,
+Bobby identity, clean worktree and final C4 are recorded in
+`/tmp/anpi-p4-x90_er9q/checks/P4_PHASE_CLOSEOUT.json`.
+
+P5 remains on `chore/ai-native-integration-20261104`. No source branch writes,
+push, production/shared-cell activation, engine modification or P6 assignment
+is implied. The public provider contract remains `1.1.0`.
+
+| Step | Work and authority | Exit evidence |
+|---|---|---|
+| P5.1 | Add independent, default-off Anthropic API-key opt-ins for the exact `experiments.prepare` / `PREPARE_EXPERIMENT` and `reviews.submit` / `PROPOSE_CHANGE` tools in the trusted materializer | Exact alias/effect, capability revision, key mode and refusal tests; no compile/approve/dispatch/retry/accept alias |
+| P5.2 | Reuse received experiment compiler, native admission, command lookup, evidence reader and review domain; provision a bounded private cell and immutable source/dependency manifests | Build/types and affected regressions; real-PG identity, plan/approval mismatch, duplicate/unknown and missing-evidence cases |
+| P5.3 | Native DRAFT plan through the gateway, committed receipt before continuation; Check plan on the user path; present the exact READY plan for compute approval | Separate P5 native allowance; plan ID/revision/digest, registered source, dataset/window and resource budget visible before approval |
+| P5.4 | Explicit user approval through the existing service, JIT preflight/admission, canonical QuantBT execution and terminal reconciliation | Actual worker/run/attempt/spec/dataset/engine refs and terminal evidence; HTTP 202 is never completion; no direct run/evidence DB writes |
+| P5.5 | Read real evidence and request REVIEW through the domain; submit proposed findings through the gateway and continue after commit | Exact run/lane/revision references, source-checked values, persisted review and browser/negative evidence; prose remains unverified and decisions unaccepted |
+| P5.6 | Review actual receipts, bounded teardown/C4 and normal-hook source landing | Exact reviewed tree, Bobby identity, normal-hook exit 0 and phase closeout; P6 still requires separate assignment |
+
+Bobby assigned P5, approved the exact current-USER `reviewTurnText` hunk,
+and authorized fixing received implementation in integration. His latest
+replacement ceiling is **17 total native requests / USD17.15**. Exactly **15**
+immutable slots are consumed; **16–17 remain unused**. Conservative reservation
+is **USD15.12288**, not an invoice; actual billed/cache cost remains UNKNOWN.
+Prior allowances are superseded, never reset or summed. Native work is stopped.
+
+The approved [two-run compute packet](ai_native_loop/integration/ANPI_P5_EXACT_COMPUTE_APPROVAL_REQUEST_2026-11-05.md)
+produced the same-spec manual baseline and exact-plan dispatch, sequentially
+without retry, on actual QuantBT 1.1.1. Both are COMPLETED / COMPLETE / sealed.
+Canonical planned run `rrun_c853eb71619fcad18771b9148d6965ee`, revision
+`p13r1_9b7d97c62d834e34d702f1bb4472e30a5a78750565a9c7feaeb0578bcd15fa7e`.
+There is one approval, one command and zero finding acceptances; no extra
+compute was used for diagnosis, rehearsals, native review or browser readout.
+
+Retain earlier failures: reference-only intent, 2048-token truncation, the
+harness's wrongly refused legitimate reread, and malformed-tool attempts.
+Slots 11–12 retain actual owner-only SSE. Slot 12 proves max_tokens/output 4096,
+thinking 2850 and incomplete JSON without content_block_stop. The initial source
+hook was CANCELLED_SUPERSEDED; a later hook failed three S12 fixture assertions
+because punctuation joined a run reference. Neither failed hook landed a commit
+or counted as PASS. Their receipts/logs remain retained.
+
+The final source correction qualifies optional explicit Haiku API-key thinking,
+classifies truncated tool JSON without executable partial input, and retains
+reported thinking usage without double counting. Bridge `anpi-p5.2`, usage
+mapping `anpi-p5.usage.1`, public provider contract `1.1.0`. The current-USER
+instruction keeps the original middle-dot delimiter. Policy, permissions,
+schemas, evidence checks, engine and protected kernel are unchanged.
+
+Source **`b53704565f305db73e4d40a74ba671332a31cf0c`**, tree
+`092714a57ad31673fceb17661c1cb539b4fee162`, landed under the full unchanged normal
+hook: **1,942 contract tests**, **14,490 backend tests** (27 skipped, one todo),
+Bobby author/committer, clean worktree and source-only C4 PASS. Affected tests
+passed 373/three existing skips; build/types, actual SSE replay and focused S12
+retake passed. The 14-check/four-response PG rehearsal is SCRIPTED, not native.
+
+After the 17-request approval, actual user retry kept review ordinal 3 and the
+same task/turn while creating model attempt 4. Slots 13–15 returned HTTP200 SSE:
+read evidence → submit source-checked proposed finding → END_TURN after its
+committed receipt. Native qualification **13/13 PASS**; review
+`rvw_gsjgqlu7h7mnflsg5qsi` is READY, observation
+`obs_qgzmbvzt4coeghubnmgu` stays AGENT/PROPOSED, all five source checks PASS,
+prose UNVERIFIED. There are **41 usage receipts / 41 facts**. No assessment,
+decision, acceptance or new approval/dispatch was created.
+
+Browser on the actual successful native snapshot passed **7 functional checks**
+(readout, exact run/API agreement, reload, rendering, no model/compute/accept
+POST and no page errors). Inspection of the actual 390px PNG also found
+**ANPI-P7-UI-01**: unchanged Layers/Agent widths clip review/composer. Mobile
+responsive acceptance is **NOT_ACCEPTED**, not implied by functional rendering.
+Owner: Bobby integration/frontend; P7 must make actions/composer reachable and
+verify narrow widths plus 1280/1440/1680 before final candidate promotion. No
+frontend source was changed in P5. This is an explicit P7 exit item, not a
+waiver of the final UI gate.
+
+Pre-documentation operational C4 passed: all exact owned P5 containers/networks
+across base/recovery/output-budget roots removed; root 43.41% free; decision
+NO_ACTION_NEEDED, no shared-service restart or broad pruning. Evidence stays
+owner-only through P7. Final closure is conditional on the documentation
+commit's unchanged normal hook and final exact-tree phase-wide C4. Authoritative
+receipts under `/tmp/anpi-p5-ng2kjz_1`:
+
+- `recovery-v1/output-budget-fix/checks/source-commit.result.json`: source landing.
+- `recovery-v1/output-budget-fix/checks/docs-commit.result.json`: exact docs
+  landing, hook exit, tree and identity; an absent/failed receipt keeps P5 open.
+- `checks/P5_PHASE_CLOSEOUT.json`: final PASS and `phase_closed=true` only after
+  both normal landings, native/browser evidence, clean tree and owned cleanup.
+
+[Final review and phase closeout packet](ai_native_loop/integration/ANPI_P5_NATIVE_REVIEW_AND_PHASE_CLOSEOUT_2026-11-06.md)
+is the current evidence index. The [output-budget/SSE packet](ai_native_loop/integration/ANPI_P5_OUTPUT_BUDGET_AND_SSE_RECOVERY_2026-11-06.md)
+and [earlier recovery packet](ai_native_loop/integration/ANPI_P5_NATIVE_REVIEW_RECOVERY_REQUEST_2026-11-05.md)
+retain failure history. Default/shared/production activation remains off;
+OpenAI/DeepSeek remain text-only and native NOT_RUN. No source branch writes,
+push, deploy, engine edit, economic verdict or release claim is authorized.
+P6 was assigned on 2026-11-06 (see §15.18); unused P5 slots are not a P6 allowance.
+
+
+## 15.18. ANPI-P6 — fault/security, real restart/replica and OFF/rollback
+
+Bobby assigned P6 on 2026-11-06. Final source build/313 tests PASS (one existing
+conformance-registration skip); TypeScript PASS. Real PostgreSQL/process gate:
+19 PASS/no skip, including SIGKILL, exact dead-owner recovery, accepted-answer
+restart and two independent capability processes observing shared invalidation
+before TTL despite clock skew. Five actual HTTP gateway hosts pass22/8/8/10/10
+checks for positive/replay, expiry, Stop, session revocation and membership loss.
+Provider wire is SCRIPTED; external native0, compute0, allowance0.
+
+One reproduced defect was fixed: failed invalidation reads used wall-clock text
+as a cache key, permitting reuse within one clock tick after revocation. Each
+failure now has a unique Symbol; the fixed-clock regression is red on the old
+source and green on the final source. New explicit same-host operator recovery
+requires exact owner/journal hashes, verified dead local PID and unknown-outcome
+acknowledgement; it preserves journal bytes and reservations and never runs as
+automatic startup cleanup. Public/schema/financial semantics are unchanged.
+
+Eight real OFF/rollback checks pass on the exact P5 restored snapshot: same
+session remains usable, READY review output is unchanged, and all76 AI Native
+tables retain exact row counts/digests, including41 usage receipts/facts. Two
+private-script rehearsal failures remain preserved; application guards were not
+weakened. This qualifies one-host provider ownership and two independent
+PostgreSQL capability caches; no multi-host provider failover is claimed.
+
+[Full matrix, receipts, failures, operator runbook and boundaries](ai_native_loop/integration/ANPI_P6_FAULTS_SECURITY_AND_RECOVERY_2026-11-06.md).
+Precommit C4 PASS: exact cells removed, root41.91% free, NO_ACTION_NEEDED.
+Private evidence root `/tmp/anpi-p6-25gzevur`, retained owner-only through P7.
+Final closure is conditional on `checks/normal-commit.result.json` exit0/exact
+reviewed tree/identity and `checks/P6_PHASE_CLOSEOUT.json` PASS/phase_closed=true
+after normal hook and phase-wide C4; absent/failed receipts keep P6 open.
+
+P6 closed at `d52181bd24aeb9344450ebb01d35d0acfd769dc7`: normal-hook exit0,
+exact tree/identity and phase-wide C4 PASS/closed in the named final receipt.
+Bobby separately assigned P7 on 2026-11-06: final T/R delta reconciliation,
+mobile390px debt ANPI-P7-UI-01 and exact-candidate native quality/cost/qualification.
+No source branch write, shared runtime change, release/deploy or new native
+allowance is inferred. Reports remain Vietnamese; new evidence prose is English.
+
+
+## 15.19. ANPI-P7 — final source intake, responsive repair and candidate qualification
+
+Bobby approved P7 on 2026-11-06. Work remains on
+`chore/ai-native-integration-20261104`; source Research and Thanhvuong branches,
+their working trees and uncommitted work are read-only. This assignment is not
+production activation, a push, target merge or release approval. P6 is closed by
+its actual landing/C4 receipt; the old conditional wording in §15.18 is historical.
+
+The first prepared intake pinned committed T checkpoint
+`08c339c24c5c1af8ec0073344cd0a022a00e1a99` (15 commits after T_RECEIVED) and
+committed local Research checkpoint
+`2faa8968fddbde59b2e59525e334ba3d83886144` (24 commits after R_INITIAL).
+The two incoming path sets do not intersect. T has one merge conflict in the
+generated contract snapshot: regenerate from combined schemas/types, preserving
+Research contracts, rather than choosing an entire side. The expected R conflict
+is Unified: retain all Research §§1–14 and Bobby's §15. Exact source/merge/tree
+receipts and affected checks are mandatory before calling either intake landed.
+
+T checkpoint still records F84/F85 and lacks a current A4 closing manifest;
+it is not certified T_FINAL. The Research worktree has active uncommitted WIP:
+receive the pinned committed tree only, then verify R_FINAL before freezing C.
+Source scope and visual baseline dispositions remain explicit; source receipt
+is not consumer acceptance. Do not silently turn policy FAIL/NOT_RUN into PASS.
+
+Approved UI repair is ANPI-P7-UI-01: at390px, make Layers, current workspace,
+review cards and composer reachable without three-column clipping. Preserve
+pane state and desktop semantics; compare390/660/1280/1440/1680 with fixture and
+real-API evidence distinguished. Frozen hi-fi inputs remain unchanged. Record
+F84/F85 impact and browser/a11y outcomes instead of hiding them in snapshots.
+
+Native/compute allowance for P7 is currently0. Unused P5 slots are not reusable.
+Prepare rubric/cases, exact-candidate provenance, cost/cache/usage limitations
+and a bounded new allowance request before external calls or new compute.
+[Assignment, intake ledger and remaining gates](ai_native_loop/integration/ANPI_P7_INTAKE_MOBILE_AND_QUALIFICATION_2026-11-06.md).
+Private evidence: `/tmp/anpi-p7-kzguozp2`; P7 is IN_PROGRESS, not closed.
+
+P7 intake correction: received T worker-fence migration205 collides with B's
+immutable history join205. Assign the incoming, not-yet-applied integration
+fence **206**, preserving SQL bytes and existing history/checkers. The normal
+hook on the earlier tree was explicitly stopped after the fresh migration
+refusal; its partial run is not PASS. Fresh/retained-B upgrade and the full
+normal hook must pass on the corrected tree. See the §15.19 packet for digest,
+source-cell limitation, preserved failures and responsive evidence.
+
+Provisional combined UI repair now passes8 browser scenarios at5 widths
+(40 combinations), TypeScript/92 affected tests/build and26 token checks. A
+separate actual-API cell on retained P5 review data passes all5 widths, fresh
+installation/B-snapshot upgrade and77-table read-only integrity; owned C4 PASS.
+These receipts qualify the repaired private product tree only: both normal
+source-intake hooks, clean final C and new native quality/cost remain open.
+
+The first unfiltered frontend regression is retained as FAIL:89,395 PASS,
+5 expected failures,13 skipped and4 failures across89,417 cases. Review fixed
+the obsolete Dock button-count assertion, the missing ADMIN worker-read
+inventory entry and two lazy-KaTeX test timing warnings. The affected3-file
+retake passes61/61 with production modules, console guard and baseline bytes
+unchanged. A second full, unfiltered run must PASS before normal T then R
+hooks resume; no unaffected-case reuse replaces that run. Exact receipts and
+failure dispositions live in the §15.19 packet. The visual comparison remains
+130 PASS/1 inherited Command Center mismatch, reproduced byte-for-byte on
+pre-P7; no re-recording or final visual acceptance is implied. P7 stays open.
+
+Before source landing, a remote recheck found5 more T commits/17 paths at
+`98257712b9813008201386ea132409340d576229`. Preserve the old tested tree and
+owned patches; standard-abort only the uncommitted old merge, then standard
+merge the newer checkpoint into B. Research/source worktrees stay unchanged.
+The new conversation bypass must reveal the compact Agent pane before focus;
+new affected feature/browser/actual-API receipts and an exact impact ledger
+are required. The old full regression remains bound to its old pin. Current
+T checkpoint is98257712; source-final certification and P7 remain open.
+
+The second full frontend run fixed all4 assertion failures but still exited1:
+the fixture-bundle suite needs a writable build-output directory. Keep that
+failed receipt; a focused unchanged3-test retake passes with only64MiB output
+tmpfs. A third full, unfiltered run now tests the98257712 combined candidate
+(89,420 expected cases, including3 added tests), plus new build and strict
+browser/actual-API gates. Normal source commits remain held until these pass.
+No test, console guard or visual baseline was weakened to address the harness.
+
+The newer-source strict browser gate passes40/40. Its first API retake exposed
+a duplicate205 worker SQL left by patch reconstruction; retain the FAIL and
+remove only that redundant copy, preserving206 body/history/checkers. The
+corrected full file census matches4,609 names/hashes with no extras. Frontend
+inputs are unchanged; rerun fresh/upgrade and actual-API checks on the corrected
+tree before normal landing. This is a source assembly repair, not a migration
+policy exception or final P7 acceptance.
+
+Corrected newer-source API/browser retake PASS: fresh/retained-B upgrade,
+five widths,77-table read-only integrity and owned C4,50.53 seconds. Fixture
+browser40/40 and TypeScript/build PASS; full frontend awaits its actual terminal
+receipt. Exact-T scope recheck:1,769 PASS/15 policy FAIL (1,784 rows), keeping
+the source's named owner dispositions open. No native/compute allowance used.
+
+Newer-source unfiltered frontend now PASS:892 files PASS/3 skip;89,405 tests
+PASS,5 expected failures,10 skip/0 failure (89,420 total), exit0/C4 PASS.
+The skip count decreased only because3 formerly beforeAll-blocked bundle cases
+actually ran and passed; all10 declared skips remain unchanged, no case removed
+and all3 new cases PASS. Preserve the strict reconciler's initial stop and the
+earlier failed runs. Normal source hooks may now start after exact receipts,
+127-path stage checks and protected-source preflight; P7 remains open.
+
+P7 unfiltered frontend retake completed with exit0 and the same89,417
+original cases plus3 new cases/10 skips;3 blocked bundle cases now PASS;
+all4 reviewed failures now PASS (5 expected failures
+retained). Actual receipts, not case reuse, now permit normal T then R
+source hooks. Neither source is landed until its normal-hook receipt
+passes. Visual disposition, source-final certification and final-C
+native quality/cost keep P7 open; no paid calls or compute.
+
+P7 normal T hook subsequently exited1 after4902.53seconds: contracts1942PASS,
+backend14441PASS/6FAIL/112SKIP/1TODO; two additional suites were blocked by
+strict disposable-host admission. No source commit landed; R and C stopped.
+The §15.19 packet records the bounded test/harness correction and required
+real-PG/normal-hook retake, preserving SQL/catalog/runtime guards and all failures.
+Bobby approved T PASS → R normal hook → clean C → candidate-bound budget
+packet. The explicit “chưa cấp allowance” means proposed14requests/USD14.15
+is not granted. Correct the earlier private interpretation; retain its rejected
+receipt. Native/compute allowance and actual counters remain0, no key loaded
+or grant installed. Source-policy/visual dispositions, actual native rubric and
+final C4 remain open.
+
+P7 affected real-PG retake and restore drill PASS: Test Files  6 passed (6); Tests  112 passed (112).
+Only the integration-owned history test and private numeric-host
+harness changed; full unchanged normal T/R hooks must still pass.
+Owner approved source sequencing and a C-bound budget packet only.
+Proposed14/USD14.15 is not a native allowance; native/compute0.
+
+P7 owner accepted the exact T98257712/R2faa8968 checkpoints and15 scope
+exceptions; raw1769PASS/15FAIL stays unchanged. Accepted one Command
+Center PNG (1eed3a5e); full131-case compare-only visual retake PASS
+on exact mapped render/test/image inputs, verified against B.
+Source-picker population is Bobby UI debt ANPI-P7-UI-02. Details:
+`ai_native_loop/integration/ANPI_P7_OWNER_SOURCE_AND_VISUAL_DISPOSITIONS_2026-11-06.md`.
+Normal source hooks, clean C, native qualification and phase C4 remain
+actual gates; native allowance0, proposed14/USD14.15 not granted.
+
+
+## 15.20. ANPI-P7 — native qualification and remaining review gate (2026-11-07)
+
+Exact qualification C `88a0960ab4a5fc5ff6d48a29ded58bda2806b987` includes owner-accepted
+T98257712/R2faa8968. Both normal hooks and source C4 passed; source refs stay
+read-only. Prior source-intake notes are historical, not current allowance.
+Bobby initially granted14 Haiku5.5 requests/USD14.15, then approved the Q3-only
+packet replacing the total cap with19/USD19.20 and max6 new requests after13
+consumed. Both approvals prohibit new compute; unused P5 slots are not reused.
+
+Actual18 POSTs: Q1 recovered after a CHILD_TAPE/OOS scope error, Q2 one-line
+proposal PASS, Q3 NOT_QUALIFIED, Q4 native compaction/process-restart PASS.
+54 cumulative usage rows reconcile to18 raw native responses; reserveUSD18.18432,
+official-rate token estimateUSD0.0368595, invoice/cache outcome UNKNOWN.
+No compute, Apply, acceptance, approval or dispatch. Native slice cleanup and
+provider secret scan PASS. No product source changed during qualification.
+
+Q3 first omitted reviews.submit; domain stayed REVIEW_OUTPUT_MISSING. Recovery
+encountered a correct PRIVATE_NOTES denial. My harness wrongly required an
+operation request for that pre-effect DENIED result and blocked continuation.
+That guard was corrected and rehearsed before the approved fresh native case.
+
+Fresh Q3 used5 more requests: three source reads, a typed PRIVATE_NOTES denial,
+then an invalid reviews.submit. Exact canonical parsing reproduces two errors:
+optional motivated_by_observation_id received null instead of being omitted,
+and decision.refs[].ref contained an extra window. Both violate the schema
+actually advertised to the model; there is no demonstrated schema/parser mismatch.
+Domain correctly returned FAILED/TOOL_ARGUMENTS_INVALID before a submit effect.
+My harness still assumed every pre-effect refusal was DENIED and blocked
+continuation of this FAILED validation receipt before POST19. No finding was
+stored; review FAILED_PROVIDER is not READY. This is not evidence of a vendor outage.
+
+A separate analysis-only harness now admits those exact canonical typed
+validation failures without converting them to success. An actual-domain
+offline regression replays the captured invalid arguments, delivers the failure,
+submits scripted valid arguments and reaches READY/source checks PASS/END_TURN.
+This is not native qualification or a guarantee of native model self-correction.
+One approved slot remains; it cannot restart and finish a fresh review chain.
+Stop native work for source/domain analysis, retain all18 slots, and do not
+escalate budget automatically. The packet's historical PROPOSED status is
+superseded by owner-q3-recovery-allowance-approval.json, not edited retroactively.
+At that checkpoint safe validation feedback or concise review instructions
+were source follow-ups requiring candidate change and requalification. The
+subsequent owner-assigned feedback implementation is recorded in §15.21.
+
+The obsolete13-request documentation hook was explicitly STOPPED, not PASS,
+after exact owned teardown and proof that staging remained unchanged while it
+ran. Updated18-request tracking requires a complete normal hook. P7 remains
+open regardless of that commit while positive native Q3 is absent.
+
+Detailed current receipt and limitations:
+`ai_native_loop/integration/ANPI_P7_NATIVE_QUALIFICATION_2026-11-07.md`.
+Private root `/tmp/anpi-p7-kzguozp2/qualification/` contains immutable attempts,
+approval, usage reconciliation, cleanup and concrete source/harness analysis.
+P7 closes only after actual Q3 READY/source checks PASS/post-receipt END_TURN,
+normal tracking commit, final handoff and phase-wide C4. No new phase, push,
+source-branch mutation, runtime enablement or promotion is implied.
+
+## 15.21. ANPI-P7 — owner-assigned safe validation feedback (2026-11-07)
+
+Bobby separately approved handling validation feedback before another native
+qualification, keeping slot19 unused and total allowance19/USD19.20 unchanged.
+This remains P7 on B only. No source-branch mutation, schema or migration
+change, shared runtime activation or protected strategy edit. The preceding18-request documentation hook
+was stopped and its owned resources removed before this patch touched the index.
+Code and current tracking now require one complete normal hook; no stopped
+run is reused as a PASS.
+
+Tool validation now reports bounded public schema paths and error categories
+through the existing FAILED/TOOL_ARGUMENTS_INVALID message_safe. Optional but
+non-null fields are identified as omittable; undeclared fields are refused at
+their public parent path. Submitted values, dynamic record keys, unknown names,
+raw Zod errors and custom messages are never echoed. At most4 diagnostics and
+500 ASCII characters, preserving the no-dispatch statement. Public schemas,
+arguments, permission/flags/subset/egress checks and retryability are unchanged.
+The helper has a generic safe fallback if schema publication is unsupported.
+
+Focused tests:7 files/200PASS/2existingSKIP. They exercise both observed Q3
+errors, omission versus null, input immutability, permission precedence, malicious keys/values, records, custom
+errors, union errors, message bounds and fallback. A real gateway test proves
+FAILED is durably checkpointed before its safe result reaches the bridge and
+invalid arguments never call the executor. Fresh isolated compilation PASS.
+An actual Nest/PostgreSQL offline cell replays the failed native arguments,
+delivers their typed feedback and then a scripted corrected submission; review
+READY, all deterministic source checks PASS, AGENT/PROPOSED findings, prose
+UNVERIFIED and END_TURN after committed receipt. Offline proof is not native
+quality, provider self-correction or qualification of a new clean candidate.
+
+Evidence/actual counts and hashes: private
+`/tmp/anpi-p7-kzguozp2/qualification/validation-feedback-v1/`, especially
+`focused-final-result.json`, `OFFLINE_ACCEPTANCE.json`, `source-delta.json` and
+`feedback-normal.result.json`. Its final commit/identity/tree/resource receipt
+must actually pass before this source slice is accepted. New native0/compute0;
+all18 immutable slots, original failed cases and usage reconciliation preserved.
+No budget escalation or automatic POST19. This source patch invalidates the old
+exact-C native binding for the changed path: pin a clean successor and prepare
+an impact-scoped qualification packet before any new native allowance is used.
+P7 remains open until positive native Q3, required source checks/hook/handoff
+and phase-wide C4 are satisfied. No new phase or promotion is authorized.
+
+## 15.22. ANPI-P7 — exact-C2 native result and citation-delivery gap
+
+C2 `375a45e8dbf3e0ba7a0a4e60823d9d13917af760`, tree
+`a84a5cc6d7fbf1d86e753490740017ddf1bb54c9`, passed its full normal source hook
+and exact identity/runtime/cleanup checks. Bobby then approved the bound C2
+packet: max7 new Q3-only requests, replacement total25/USD25.30, no compute.
+The C2-specific offline case passed seven harness/six source checks; it was
+never substituted for native success.
+
+Actual native slots19–25 all returned HTTP200. The model read existing evidence,
+requested spec, claims and readout; PRIVATE_NOTES remained canonically denied.
+Its first submit failed five null optional observation links. The next native
+submit omitted all five after safe feedback, but retained two `readoutsGetV1`
+refs that violate the actually advertised operation-ID pattern. Canonical
+parser and schema agree. Both submits remained FAILED/nonretryable/no-effect;
+no finding or successful submit receipt. The eighth local send was blocked
+before HTTP by the owner cap, not a provider outage. Total25/25, no slot26,
+automatic retry, new compute or new allowance.
+
+Independent diagnosis found the canonical `aiNativeReadoutGetV1` on the actual
+readout checkpoint card but absent from native tool-result content. Request
+**ANPI-CITATION-01** asks for a bounded citation derived from that validated
+receipt at the gateway/provider boundary, preserving egress, trust, bounds and
+all source checks. No source fix or argument repair is hidden in this receipt.
+Schema-only correction parses; corrected source checks/native continuation are
+NOT_RUN. Review exact source/contract hunk before another candidate or paid case.
+
+All25 original responses reconcile to75 cumulative durable usage rows and25
+deduplicated requests. ReserveUSD25.25600, official-token estimateUSD0.0540219;
+invoice/cache outcome UNKNOWN. New compute/Apply/acceptance/approval/dispatch0.
+Native-slice C4 and key-value scan PASS, exact owned resources absent, journal
+key/cookies removed and root38.2% free, NO_ACTION_NEEDED. Tracking still requires
+the normal hook; phase-wide C4 and P7 remain open while native Q3 is unqualified.
+
+[Actual result, minimal repro, requested hunk/tests and remaining gates](ai_native_loop/integration/ANPI_P7_C2_NATIVE_REVIEW_AND_CITATION_GAP_2026-11-07.md).
+Private immutable evidence is under `/tmp/anpi-p7-kzguozp2/qualification/` in
+`q3-c2-v1/` and `native-q3-c2-owner25-v1/`. Source T/R remain read-only, handoff
+draft only; no promotion, push, activation or next-phase authority is implied.
+
+## 15.23. ANPI-P7 — approved receipt-derived citation delivery
+
+Bobby approved **ANPI-CITATION-01** on 2026-11-07: supply citation from the
+validated receipt, preserving authority/egress/bounds; implement and test offline
+first, with no additional native budget request. Scope remains integration B.
+
+Successful READ_AUTHORIZED output with a validated READ_RECEIPT now contains a
+typed `CITED_READ_RESULT` envelope in the existing opaque bridge-v1 content
+string. Verbatim tool content is accompanied by receipt operation_id/ref/time,
+complete/truncated/continuation only. No inferred mapping, whole-card leak,
+trusted instructions, native argument repair or wire/public-schema widening.
+The full JSON envelope respects the existing 32,768-character bound; invalid or
+oversized cited delivery fails typed instead of claiming complete or no read.
+
+Existing pre-execution policy and result-time consent/egress recheck are
+unchanged. Citation/result commit precedes submission; same/cross-attempt replay
+and native journal restoration preserve the exact receipt without another read.
+Tests and actual captured-C2 PostgreSQL rehearsal are offline-only. Their final
+hash-bound acceptance plus the complete normal source hook, clean identity/tree
+and C4 are required for source acceptance; no running hook is counted as PASS.
+
+Global native25/25 remains exhausted and immutable, with new native0/compute0.
+No slot26, new budget, runtime activation, source-branch write, push or promotion.
+P7 still needs native READY -> source checks PASS -> durable receipt -> END_TURN,
+then normal tracking/handoff and phase C4; offline READY cannot replace that.
+
+[Approved hunk, compatibility, required evidence and rollback](ai_native_loop/integration/ANPI_P7_VALIDATED_READ_CITATIONS_2026-11-07.md).
+Private evidence: `/tmp/anpi-citation-01-B1uxXK/`; preserve earlier failed runs.
+
+## 15.24. ANPI-P7 — owner-approved test-only source-gate recovery
+
+Bobby approved the exact12-file test-only packet on2026-11-07. The original
+tracking hook remains FAIL (14,560 PASS/1 FAIL/27 SKIP/1 TODO); the original
+full test compiler remains FAIL with15 diagnostics. A byte-verified unchanged-C2
+comparison reproduced all15 diagnostics byte-for-byte. These failures are
+retained, never waived or relabeled PASS. Recovery-v1 itself caught one wrong
+test-only type import (TS2459); it stopped before any repository/index writes.
+That raw failure remains at /tmp/anpi-source-gate-recovery-TIK8J4/. The exact
+canonical export in research/contracts.ts is used by the corrected final test.
+
+Recovery-v2 full compiler and21 suites passed, but its cross-loop cell omitted
+frontend dependencies and failed module/JSX resolution before build or delivery.
+That raw FAIL remains at /tmp/anpi-source-gate-recovery-v2-RfMQ9O/. Bobby approved
+the environment-only follow-through on2026-11-08: package/lock metadata are
+byte-matched to the existing frontend/Planning caches, mounted read-only, with
+installed-lock/version/module preflight. No source, lockfile or compiler
+settings changed to bypass those errors; final compiler gates actually rerun.
+
+Eleven test files now bind to existing canonical types/constructor/fixture
+contracts. The twelfth replaces an invalid short-substring assertion on random
+encrypted cursor text with real authenticated encode/decode round-trip and
+plain-coordinate refusal. Both draft-lock assertions and all existing scope,
+tampering, expiry, SQL-count and DB isolation assertions remain in force.
+No runtime change belongs to this12-test repair: +34/-21. No any/ts-ignore,
+strictness/schema/manifest/hook weakening or production cursor change.
+
+Exact private inputs passed full tsc --noEmit, cross-loop tsc and build;21
+suites467 PASS/8 existing SKIP, including all3 affected PostgreSQL specs using
+a real internal disposable DB. The final rebuilt citation replay passed7
+harness/six unchanged domain checks, READY/prose UNVERIFIED and durable-receipt
+END_TURN entirely offline. Scripted response correction is never production
+argument repair or native qualification. Both owned offline cleanups PASS.
+
+The coherent recovery/citation candidate carries the three already-staged
+tracking documents and the previously approved citation hunk: exactly19paths,
+on integration B only. Its own normal hook, BobbyAxerol author/committer, exact
+tree, clean working state, protected refs/kernel and C4 must actually PASS
+before source acceptance. No source/index edits while that hook owns the tree.
+The original T/R branches remain read-only; no push, activation or promotion.
+
+Evidence: /tmp/anpi-source-gate-envfix-cpXTc5/OFFLINE_ACCEPTANCE.json,
+VALIDATION_RESULT.json and recovery-offline-v1/cell-result.json. Final normal
+hook/identity/tree/C4 acceptance requires source-normal.result.json,
+source-C4.json and SOURCE_CLOSEOUT.json in the same private directory.
+
+Native25/25 remains exhausted and immutable; new native0/compute0, no slot26,
+new grant or budget request. P7 is STILL OPEN: actual native READY -> required
+source checks PASS -> durable receipt -> native END_TURN, tracking/handoff and
+whole-phase C4 remain the exit gate. Handoff is draft/native-unqualified.
+
+### Owner-approved citation consumer compatibility —2026-11-08
+
+The preceding19-path normal hook stopped with exit1 after5066.86s: diagnosis
+assertion and scripted draft-page consumers still expected the uncited body.
+Three suites failed, including the real-PG preview. Focused unchanged-source
+retake reproduced25 PASS/2 FAIL/1 SKIP. That interrupted hook remains FAIL;
+no prior commit/C3 or complete backend aggregate is inferred. Owned C4 PASS.
+
+Bobby approved exactly3 additional paths: sourceFromDraftReads and its comment
+in provider-test-adapter/scenarios.ts; the diagnosis assertion in
+test/ai-native-s11-k1.spec.ts; regression coverage in test/ai-native-a3-w3b.spec.ts.
+This is one TEST_ADAPTER implementation hunk plus tests, not an assertion-only
+repair. Existing source pin validation and DB preview test remain unchanged.
+The consumer accepts legacy pages or one bounded cited layer, never recursive;
+source bytes alone yield pins. Citation metadata is not permission or source.
+The diagnosis test asserts the actual receipt citation before inspecting the
+verbatim body; all existing diagnostic checks are retained.24 new cases cover
+source-derived non-template pins, pagination/order, inclusive32768 boundary,
+malformed/failed/oversized/nested output and immutable inputs.
+
+Focused67 PASS/1 existing SKIP. Exact source passed full strict/cross-loop
+typechecks, build, fresh migration and27 real-PG/scenario/replay/citation suites.
+Final rebuilt actual Nest/PG replay passed offline READY/prose UNVERIFIED,
+six source checks and receipt-bound END_TURN, with owned cleanup PASS. This
+does not qualify native Q3. First private admission missed two pending tracking
+copies; it stopped before Docker and was corrected from unchanged index bytes,
+without weakening the hash gate. Raw admission/previous failures are retained.
+
+Receipt root: /tmp/anpi-p7-consumer-repair-nvWnrY; OFFLINE_ACCEPTANCE.json and VALIDATION_RESULT.json.
+The22-path coherent slice preserves the previous19 paths; only these3 new
+consumer paths plus additive notes in the two existing docs are delivered.
+Source acceptance/C3 still requires its own normal hook, BobbyAxerol author AND
+committer, exact tree, clean worktree and source-C4/SOURCE_CLOSEOUT receipts.
+No staging/source edits while hook runs. Native25/25 unchanged; new native0,
+compute0, allowance0, no budget request, source T/R write, push or activation.
+P7 remains OPEN/native-unqualified pending actual READY -> checks PASS ->
+durable receipt -> END_TURN, final handoff and whole-phase C4.
+
+## 15.25. ANPI-P7 — approved review-argument guidance and metadata conversion
+
+C3 source `f3c585ab1c08eb4d46b0a0d4d1c451c8777c7f77`, tree
+`2522b26a578f88bb9e82fedd5a42309c9cd22454`, actually passed its normal hook
+in5198.17s:1942 contract and14601 backend tests PASS,27 SKIP/1 TODO, restore
+preservation, exact BobbyAxerol identities, clean tree and source C4 PASS.
+This establishes C3 source acceptance, not native Q3 qualification.
+
+Bobby separately approved7 native requests and exact scoped Anthropic egress.
+Slots26–32 all returned complete HTTP200/tool_use, never END_TURN. Four
+authorized reads succeeded; PRIVATE_NOTES was correctly denied before effect.
+Both reviews.submit calls failed strict arguments, first required/nullable/scope
+shape, then observation_id:"new:0" instead of same-submission {new_index:0}.
+There was no finding, successful submit receipt, READY or source-check execution.
+The eighth request was blocked before POST/slot33. Preserve the actual failed
+case, immutable32 receipts and31-check independent audit; do not call this one
+missing continuation. Native32/32 is exhausted, cumulative ceiling USD32.40;
+new native0/compute0/allowance0, no new budget request or credential access.
+
+Owner-approved ANPI-REVIEW-ARGS-01 changes exactly three implementation/test
+paths: memory/memory.tools.args.ts descriptions, the new review-guidance
+regressions, and the separately approved json-schema.ts metadata wrapper.
+The real C3 converter dropped .describe(), so the extra7-line wrapper preserves
+trusted root/nested/transparent-wrapper descriptions; its conversion switch is
+unchanged. No validator/bound/union/permission/egress/source-check relaxation,
+model-argument repair, new dependency, prompt-pack or public API change.
+Schema/context bytes and digests change; future native grants must bind the
+clean successor instead of reusing the C3 grant.
+
+Offline evidence:27 new tests; focused6 suites129 PASS; full strict and
+cross-loop typechecks, build and real captured slot31/32 parser replay PASS.
+All37 tool structures/notes/order/effects/egress match accepted C3 after stripping
+only schema description metadata (catalog digest898f332b…); invalid native
+arguments still fail unchanged. Initial mount failure and wrong duplicate-value
+test fixture are retained; the fixture was corrected, not the domain rule.
+
+The first expanded run was277 PASS/1 FAIL/2 SKIP because the base Node image
+lacked Python (actual ENOENT). Environment-only retake uses the repository's
+existing canonical Node22.23.2/Python3.14.10 test image: identical13 suites,
+278 PASS/2 existing SKIP, including real PG and the actual preview worker.
+Passed compilers/build are explicitly reused on unchanged source/dependency
+bytes; no compiler setting or assertion changed for this environment repair.
+Rebuilt actual Nest/PG scripted replay passed9 checks: READY/prose UNVERIFIED,
+six source checks, durable submit receipt then END_TURN. It is OFFLINE ONLY,
+not proof that the model now generates correct arguments. Exact-owned cleanup
+PASS; root28.23% free attaches the below30% observation, above20% floor.
+
+Source delivery remains conditional on its own normal five-path commit hook,
+BobbyAxerol author AND committer, reviewed parent/tree, clean worktree,
+unchanged T/R/kernel/32 receipts and source C4. Do not edit source/index while
+the hook runs; a failure stops without automatic retry. Only terminal receipts
+pin C_GUIDANCE; no successor SHA is claimed by this tracking text.
+P7 stays OPEN pending native READY -> six checks PASS -> durable receipt ->
+native END_TURN, handoff and whole-phase C4. No native, source-branch write,
+push, production activation or promotion is authorized by this source slice.
+
+[Scope, actual evidence, reuse, rollback and remaining gate](ai_native_loop/integration/ANPI_P7_REVIEW_ARGUMENT_GUIDANCE_2026-11-08.md).
+Private root: `/tmp/anpi-p7-guidance-1L0NA1PG/`; final offline authority is
+`envfix-v1/VALIDATION_RESULT.json`, not the preserved initial FAIL. Normal-hook
+source acceptance requires `source-normal.result.json`, `source-C4.json` and
+`SOURCE_CLOSEOUT.json`; the draft pin is `CANDIDATE_GUIDANCE_DRAFT.json`.
+
+## 15.26. ANPI-P7 — actual native Q3 qualification and final handoff
+
+C_GUIDANCE `04c61d2c09a3452657a064b348d398d4c3aebae9`, tree
+`18d9a4848c3546df61e5b1999b009b76645ef004`, actually passed its normal hook
+in4956.36s:1942 contract and14628 backend tests PASS,27 SKIP/1 TODO,
+PostgreSQL restore preservation, both BobbyAxerol identities, clean worktree
+and source C4 PASS. Independent source acceptance26/26 PASS is retained.
+
+Bobby then approved seven new Haiku5.5 requests/USD7.10 additional and the
+exact scoped payload to the official Anthropic Messages API. Replacement
+ceiling39/USD39.50; no new QuantBT compute, automatic case retry or activation.
+The new runner binds4627 source inputs/1044 actual compiled artifacts and all32
+historical immutable slots to C_GUIDANCE, never reusing the exhausted C3 grant.
+No-provider rehearsal9 checks/cleanup PASS;17 invalid grants refused and the
+valid grant admitted before custody. No validator/permission/egress relaxation.
+
+Actual native Q3 used6 requests, slots33–38, and passed9 harness checks:
+READY, all six deterministic source checks PASS, durable successful submit
+receipt and native END_TURN. Independent terminal audit PASS. Total38/39;
+slot39 stays unused. All38 raw responses match retained hashes and deduped
+durable usage audits, including prior failed reviews:726847 input/30654 output
+tokens, no cache benefit claimed. Official-rate estimate USD0.0880117 is NOT
+an invoice; provider invoice remains UNKNOWN. Conservative reservation
+USD38.38912 stays below39.50. No further native/compute/allowance is requested.
+
+Impact review retains Q1 recovered diagnosis with its original quality failure,
+Q2 revision-bound proposal/no Apply and Q4 real compaction/process restart;
+these are prior native outcomes, not newly rerun cases. Current Q3 exercises
+the changed read/citation/validation/review path on the actual candidate.
+Compiled comparison of37 tools shows only observations.propose/reviews.submit
+argument metadata changed by guidance; structures/effects/egress unchanged.
+All4023 render inputs and retained source/frontend/mobile/API/131-case visual
+receipts remain hash-matched. Fresh/restore and backend regressions passed the
+current source hook; the tracking successor must pass its own normal hook.
+
+Accepted T/R checkpoints remain included/read-only, not contributor-final
+certification. The15 source-policy exceptions and one-PNG disposition remain
+explicit; ANPI-P7-UI-02 long-picker population debt stays with Bobby. No claim
+of a1M-token benchmark, multi-host active-active, native OpenAI/DeepSeek or
+subscription-proxy qualification. Reconcile any target delta before promotion.
+
+Phase-wide pre-commit C4 PASS: recorded owned containers/networks/volumes and
+ephemeral journal keys absent, runners active, root27.69% free. Retain the
+below30% observation and owner-only evidence; no broad cache/data/worktree
+pruning. Final whole-phase C4 also includes the tracking hook's exact resources.
+P7 closes only when terminal `P7_PHASE_CLOSEOUT.json` confirms normal commit,
+exact reviewed docs-only tree/parent, BobbyAxerol identities, clean source,
+unchanged qualified runtime/38 receipts, final handoff and whole-phase C4 PASS.
+This text alone does not assert a future commit SHA or mark the phase closed.
+
+[Current native qualification, reuse, debt and rollback handoff](ai_native_loop/integration/ANPI_P7_NATIVE_QUALIFICATION_AND_FINAL_HANDOFF_2026-11-08.md).
+Private evidence: `/tmp/anpi-p7-q3-guidance-oAQ5iSmU/`; actual native audit is
+`INDEPENDENT_NATIVE_AUDIT.json`, all-slot reconciliation `ALL38_USAGE_RECONCILED.json`,
+pre-landing review `FINAL_GATE_REVIEW.json`. No push, target merge or production
+activation is authorized by qualification or final tracking delivery.
+
+## 15.27. A4 B4/B5/B6 — final Thanhvuong source and combined acceptance
+
+Bobby assigned this intake on2026-11-09 after reviewing the actual final
+branch and the supplied A4 report. Work remains on
+`chore/ai-native-integration-20261104`; source branches, protected kernel,
+provider credentials, deployment flags and Research/dev/main stay untouched.
+No paid native or QuantBT allowance is added by the source-integration approval.
+
+Receive full T_FINAL `6770905c1afdd5967ea68b73985cf0eb59341fa7` as the second
+merge parent of B `5c8533b3b718f921412815d5f8ac04b0d308e073`. Its T_FIX handoff
+is `26e148cf38b2861fee8bd379afaea486e7de4fe5`, tested checkout
+`ca431a50b34bc8e6b0b10468b97059bc8e0c26ed`, product
+`84d0ac6ad27469a22dd3b2d5b1cd522f50f077b4`. Preserve every original source
+commit/author and Bobby's provider/mobile patches; normal merge author AND
+committer are BobbyAxerol <vugioan11022002@gmail.com>. Do not squash or reset.
+R_FINAL `2faa8968fddbde59b2e59525e334ba3d83886144` is already included; recheck
+the assigned local Research ref, not an older remote mirror, before landing.
+
+Incoming14 commits change22 paths,+5299/-754, including only four runtime
+frontend files. StartResearch retains both the existing PanelReturn and the
+incoming session loading gates. F88 pending-state mapping and F89 conditional
+ETag polling are consumed without inventing RUN/EVIDENCE invalidation or a
+command ADMITTED→SETTLED transition. Backend/contracts/migrations are unchanged.
+
+Required affected gates: unfiltered full frontend, strict typecheck/build,
+all131 immutable visual comparisons,8×5-width strict responsive/keyboard/axe,
+and actual current-bundle Nest/FastAPI/PG browser read-back on restored P5 data.
+The latter also exercises fresh migration and historical restore/upgrade,
+with provider dispatch off and zero new compute. Native Q3 evidence is reused
+only after verifying original receipts and unchanged backend/tool/contract
+inputs; this is not a new native execution on the merged frontend.
+
+Retain raw15 historical scope FAIL rows and their exact previous owner
+disposition. The incoming manifest adds only four approval-ref annotations,
+not scope permissions. Contributor closing10 counts remain attributed to
+the source report; its host-only raw pack was not attached. The new receipt
+maps all24 residuals, separating existing Bobby F84/F85 repairs from pending
+Research/platform, positive-profile, sizing-custody and legacy-data gates.
+
+Normal hook, exact two-parent/tree/identity checks, clean worktree and C4 are
+enforced at landing by `/tmp/anpi-a4-test-recovery-hEraNTXo/FINAL_SOURCE_CLOSEOUT.json`.
+Only that terminal receipt establishes landed source acceptance; a failed
+gate stops the chain without bypass or automatic retry. Root capacity is
+below30% observation but above20% floor; preserve evidence through review,
+clean only exact-owned cells and never prune shared caches/volumes/worktrees.
+
+[Full source acceptance, evidence,24-row debt reconciliation and feedback to Thanhvuong](ai_native_loop/integration/BOBBY_A4_FINAL_SOURCE_ACCEPTANCE_2026-11-09.md).
+Bobby can receive and maintain the handed-off source from here; no repeat
+Thanhvuong sign-off is required. Prepare a receipt, not an automatic external
+message. Bounded combined qualification is not all-profile product acceptance
+or permission to push/promote/deploy. Prepare one exact follow-up packet for
+the remaining positive-profile/custody/data gates instead of restarting P1–P7.
+
+Manual current390px inspection additionally records ANPI-A4-UI-01: Choose
+Data symbol cards wrap BTCUSDT one character per line despite passing axe
+and page-overflow assertions. No incoming picker/CSS delta; this is separate
+Bobby-owned UI debt, not waived by source acceptance or the prior long-picker
+disposition. Full responsive usability remains open pending a bounded repair.
+
+First full frontend admission stopped on the runner's missing fixture-bff
+dist output mount, not a demonstrated source failure. Retain that raw result;
+the exact output-tmpfs repair passed all3 bundle cases. Require a new full
+unfiltered retake before the one normal merge attempt; no assertion waiver.
+
+The completed retake then failed one unchanged Research test: Search T09 in
+`searchSurface.x2.test.tsx` emitted an update outside React `act`. Preserve its
+raw exit1,891 file PASS/1 FAIL/3 skipped and all earlier collector failures.
+Bobby approved the exact one-helper test-only +4/-1 repair on2026-11-09:
+mount inside the already-imported asynchronous `act` boundary. Assertions,
+console guard, runtime, fixtures and baselines stay unchanged. The recovery
+uses a fresh evidence directory `/tmp/anpi-a4-test-recovery-hEraNTXo`, three
+targeted repetitions, strict TypeScript and one new unfiltered full suite.
+Reuse prior build/visual/browser/native evidence only after proving unchanged
+runtime/dependency inputs. Only a new full PASS permits one normal merge
+attempt, exact parents/tree/identity/clean worktree and C4. The previous
+STOPPED receipts remain immutable; no test/hook retry is automatic and no
+new provider or compute allowance is granted.
+
+## 15.28. A5-R1 — owner-approved consumer source intake (2026-11-12)
+
+Bobby approved A5-R1 only: receive full A5 tip
+`d2e2651aaef901cc1179f31c148cc07723014f16` from
+`primus-origin/feat/ai-native/a4-integrated-acceptance-thanhvuong` into existing
+integration C `f50ffde76530edd6497ac551e969ac7d03cde805`, preserving all14
+incoming commits and their original authors. The report's15-commit count is
+not the actual Git range. Incoming delta44 files,+17270/-108; backend, provider,
+contracts, migrations, protected kernel, hooks and workflows are unchanged.
+The tested C_QA is `9dc29d63b1fff63a7263897d239631a6e803335d`; later T5
+changes only ten dossier files. Merge author AND committer are BobbyAxerol.
+
+Require actual normal-hook success, exact C/T5 parents and frozen tree, both
+identities, clean Git, source preservation and phase-owned C4 before recording
+source acceptance. Run current affected frontend/type/build/fixture checks;
+attribute historical192/192 scenarios to their contributor run, not GitHub CI
+or an all-green closing (its DB lane exits1). Keep the incoming dossier intact.
+Historical P7 native Q3 already passed; stale November7 provider citations do
+not require paid reruns and do not qualify OpenAI/DeepSeek or proxy modes.
+
+All heavy work uses the owner-approved shared build envelope. No native or
+QuantBT allowance, shared DB reset, immutable SQL renumbering, source-branch
+write, Research merge, push, release or activation is authorized. Retain the
+R-09 isolation/migration-ledger, source-picker DOM-bound, restore-guard,
+artifact-provenance and positive-profile/custody/legacy-data gaps for separate
+assigned follow-up. R1 does not imply full product acceptance or start R2.
+
+[Source intake, evidence boundaries, gate profile and rollback](ai_native_loop/integration/BOBBY_A5_R1_SOURCE_INTAKE_2026-11-12.md).
+Private evidence: `/tmp/anpi-a5-r1-9hNJfA`; only terminal successful
+`SOURCE_CLOSEOUT.json` establishes the actual landed commit and final C4.
+
+**F30 approved compatibility repair:** Bobby approved exactly the shared
+`ModuleErrorBoundary.tsx` CSS-preload classifier, `a3gEntry.test.tsx`
+regressions and the F30 browser spec, plus these two intake tracking documents.
+The original mixed-asset case and all assertions remain; explicit JS-only and
+CSS-only recovery cases bring the affected browser profile to50 cases.
+Ordinary render Retry stays local; failed module CSS takes the existing reload
+path. No API, permission or contributor-history change is authorized.
+The old prepared tree `8cefde90c4d761052da5b91e14d26decc0422974` passed full
+frontend but its corrected browser retake failed47/48 on CSS recovery; preserve
+that failure, not a retrospective PASS. The new candidate must rerun focused,
+strict type, build, unfiltered frontend and all50 browser cases before the
+normal hook. Approved packet: `/tmp/anpi-a5-r1-f30-4TO7t8pG/A5_R1_F30_COMPATIBILITY_FIX_REQUEST.md`.
+New frozen-input/gate/normal-commit/Git/C4 evidence:
+`/tmp/anpi-a5-r1-f30-fix-u9fde29O`; source acceptance still requires its actual
+successful `SOURCE_CLOSEOUT.json`. New native/compute/allowance remains zero.
+
+## 15.29. A5-R2 — owner-assigned Research convergence (2026-11-12)
+
+Bobby assigned A5-R2 after accepted A5-R1 merge
+`619e0b6ffaa20f816278d1a1fbd996b20c561e7a`. This is Bobby's continuation,
+not a new reverse handoff to Thanhvuong. Pin Research checkpoint
+`7c3d100000e1801a4389d04c8420caeebc6d6f01`; merge base is the already-received
+`2faa8968fddbde59b2e59525e334ba3d83886144`. The incoming range has102 commits,
+827 files,+88137/-1627 and includes Execution V2 source. Audit later source
+advances without changing or automatically chasing the Research branch.
+
+Resolve on integration only. Preserve both histories, the complete contributor
+dossier, AI Native/provider/mobile and A5-R1 recovery fixes. Review all15
+overlapping paths semantically and mechanically reconcile combined canonical
+ledgers. Do not edit immutable migrations or protected kernel, refresh expected
+images, weaken tests, reset shared DBs or activate source.
+
+Require fresh affected frontend/type/build/browser and worker checks, the
+installed normal hook, both BobbyAxerol identities, exact parents/tree and
+complete ancestry, clean Git and independent C4. Prior PASS receipts keep their
+original candidate/provenance; they are not blanket qualification of this tree.
+Native/compute/new allowance/push/deploy remain0. Full-product profile, custody,
+legacy-data, UI and other-provider gates remain explicit, separately assigned.
+
+[Frozen inputs, conflict checklist, source gate profile and rollback](ai_native_loop/integration/BOBBY_A5_R2_RESEARCH_CONVERGENCE_2026-11-12.md).
+Private evidence: `/tmp/anpi-a5-r2-7vI6fVFe`; only its successful terminal
+`SOURCE_CLOSEOUT.json` establishes source acceptance and the actual landed SHA.
+
+A5-R2 amendment2026-11-12: the first controller/finalizer STOPPED at full
+frontend on tree `56a8dc0bb564a2275b2f596d535095e512953252`:89595 ordinary
+PASS,2 FAIL,5 expected-fail,8 skipped;905 files PASS,2 FAIL,3 skipped.
+No browser/worker/commit/visual/source acceptance ran. Preserve the failure.
+Bobby approved exactly four-file repair per
+`/tmp/anpi-a5-r2-triage-CvJL8Sv6/A5_R2_FAILURE_AND_REPAIR_REQUEST.md`:
+add8 source-evidenced, uncommissioned capability rows (391→399, distinct from
+the456 live-route census), synchronise only the Admin manual-open/Close test,
+and update its [receipt](ai_native_loop/integration/BOBBY_A5_R2_RESEARCH_CONVERGENCE_2026-11-12.md)
+plus this A5-R2 index. Keep all prior ledger rows, assertions/timeouts, runtime,
+immutable migrations, expected images and contributor history unchanged.
+The approved Admin test delta is an explicit exception to the earlier812
+incoming-exclusive exact-blob check; all remaining such blobs stay protected.
+New single-shot attempt `/tmp/anpi-a5-r2-repair-XgKCGfyM` must first pass both
+focused files, then fresh full/type/build, declared browser/worker, normal
+BobbyAxerol commit, visual and independent Git/C4. No old STARTED/STOPPED state
+is restarted or relabelled PASS. Extra generated outputs or runtime hunks need
+specific approval; new native/compute/allowance remains0.
+
+A5-R2 amendment2026-11-13 (Vietnam date): the later same-tree Execution browser
+attempt stopped at1/17 PASS,16 FAIL because shared `stubPortalApi` did not serve
+AI Native availability. The old full frontend/AI browser results do not qualify
+the repaired fixture. Bobby approved the complete ANPI-NIGHT-01 v1 package;
+N1 adds the exact GET synthetic fixture and its regression, then reruns fresh
+impacted checks through normal merge/visual/Git/C4. Old failures remain intact.
+See [N1 receipt](ai_native_loop/integration/night_20261113/N1_SOURCE_CLOSEOUT.md).
+
+## 15.30. ANPI-NIGHT-01 v1 — approved bounded convergence and qualification
+
+Bobby explicitly approved ANPI-NIGHT-01 v1 in this conversation. The original
+packet is preserved byte-for-byte in
+[PLAN.md](ai_native_loop/integration/night_20261113/PLAN.md); its DRAFT header
+is historical, not the current approval state. The actual reply, digest,
+starting pins, identity and zero-cost caps are bound in
+[APPROVAL.json](ai_native_loop/integration/night_20261113/APPROVAL.json).
+
+| Phase | Approved work | Dependency / closeout |
+| --- | --- | --- |
+| N1 | Exact availability fixture, regression and current A5-R2 merge | Fresh gates → normal merge → immutable visual → independent Git/C4 |
+| N2 | Disposable-only fresh/history/restore-authority DB qualification | After N1; real historical failure stays HISTORICAL_GATE_OPEN |
+| N3 | At most50 mounted registered rows, honest window paging, five-width UX | After N1; no runtime authority or server-order change |
+| N4 | Three-provider offline bridge matrix, exact wire/SSE repair allowlist | After N1; OpenAI/DeepSeek text-only, no native qualification claim |
+| N5 | Current candidate read-only real-API checks, residual reconciliation, handoff | Carry N2/N4 blockers; normal tracking/clean successor/phase-wide C4 |
+
+One approval covers these phases and normal commits; do not ask again for an
+already-approved transition. Each phase has one initial run and at most two
+input-changing remediation rounds, with preserved STOPPED receipts. Unknown
+integration/index mutation or failed ownership/teardown/security is a hard
+stop. Outside-allowlist defects require a concrete request, not silent scope
+expansion. No source-branch writes, push, deployment, native requests, canonical
+QuantBT runs or new allowance. Keep original contributor dossier unchanged.
+
+N1 private single-shot evidence: `/tmp/anpi-night-n1-kme8WR6t`.
+N1 landed `5e9183f8dba18c30ad2f720ad16184f4638fad4c`; terminal
+`SOURCE_CLOSEOUT.json` at20:29UTC2026-11-12 independently verifies fresh gates,
+identity/parents/history, clean Git, visual131/131 and C4 (30 owned resources
+absent). Private visual plumbing remediation1/2 preserved the initial STOPPED
+enumeration; no source or PNG was changed for it. See
+[N1 receipt](ai_native_loop/integration/night_20261113/N1_SOURCE_CLOSEOUT.md).
+
+N2 now implements only the new disposable runner and two permitted DB tests;
+[N2 packet](ai_native_loop/integration/night_20261113/N2_DB_COMPATIBILITY.md)
+records actual historic Git pins, full-guard restore, explicit ownership and
+failure dispositions. Private attempt `/tmp/anpi-night-n2-TtrwnRaQ`; DB checks
+are NOT_RUN at preparation. N3/N4/N5 are approved, not yet implemented here.
+Source accepted remains distinct from all-product/release accepted.
+
+N2 final permitted retake `/tmp/anpi-night-n2-JGGl6JhZ` stopped at history:
+strict full backend types PASS; actual Research/contributor upgrades PASS;
+pre-rename original SQL cannot construct its schema (0015 references a table
+created in0028). History2PASS/1FAIL/0skip; R-09 not reproduced. Full restore and
+affected DB NOT_RUN. All five owned resources absent/C4 NO_ACTION_NEEDED.
+Both remediation rounds exhausted; no third retake. Preserve the source and
+explicit BLOCKED disposition through a normal commit without claiming N2 PASS.
+See ANPI-N2-HISTORY-01 in the [N2 packet](ai_native_loop/integration/night_20261113/N2_DB_COMPATIBILITY.md).
+N3/N4 remain independently eligible under the already-approved package; N5
+must retain this blocker. No additional native, compute, allowance or publication.
+
+### N4 offline tested-input receipt — 2026-11-13
+
+[N4 receipt](ai_native_loop/integration/night_20261113/N4_PROVIDER_OFFLINE.md)
+records actual remediation1 OFFLINE_GATES_PASS: both strict types, fresh build,
+117/117 new cases,337 PASS/1 existing allowed skip across14 affected files,
+7/7 new PostgreSQL cases and5/5 existing DB cases. Eleven owned resources absent,
+C4 NO_ACTION_NEEDED. Preserve initial missing-FE-media failure and the real
+two-invalid-terminal OpenAI RED reproduction. Exact runtime wire hunk+4/-2
+rejects invalid event/status pairs; new tests retain all original115 cases and
+unchanged seven DB assertions. No auth/policy/capability/precision expansion.
+
+Normal delivery of the exact three-source-file/tracking slice is independently
+decided by `/tmp/anpi-night-n4-delivery-KqNUE4aZ/SOURCE_CLOSEOUT.json`; this
+tested-input note does not preclaim that future hook/commit. Both identities
+must be BobbyAxerol, exact parent/tree and clean Git/C4 must pass. No N3 hunk
+is included; its six frontend receipts stay input-bound while remaining
+browser/visual/manual gates await the approved host-metadata continuation.
+N5 real-API acceptance remains NOT_RUN. Provider status is OFFLINE_ONLY /
+NATIVE_REQUALIFICATION_REQUIRED; historical native results are not transplanted.
+N2 historical/profile/custody/legacy/product gates remain open. Native/compute/
+newUSD/push/deploy0; no source-branch intake or PNG baseline update.
+
+### N3 bounded picker — automated and main target review, 2026-11-13
+
+[N3 receipt](ai_native_loop/integration/night_20261113/N3_UI_SCALE.md) records
+the approved seven-file slice+605/-123: at most50 mounted rows, truthful
+local/loaded/total/server-page counts and workspace/alpha/first-page fencing.
+Frozen hashes checked before application. Guide01/02 mapping is scoped to
+picker/data access and approved scale refinement, not full HiFi/dock/responsive.
+
+Latest approval call_91d4beb48a5b453fafaccb8067293d0e/0 admits one private PNG
+reader correction and one candidate continuation. Fresh86/86 tiny tests and
+candidate4/4 PASS; baseline4/4 REUSED,165 original artifacts revalidated. Main
+reviewed355 individual original images by ID/hash, unread0. Prior full frontend
+89,635 ordinary PASS, AI51/51, Execution17/17 and immutable visual131/131 REUSED
+after exact relevant-input proof, not rerun. Old failures/V1 misses/V2 policy
+distinctions and all PNGs remain immutable.
+
+N4 actually landed6e0dca6b with normal-hook/BobbyAxerol/clean-Git/C4 PASS. N3
+delivery is independently decided by
+`/tmp/anpi-night-n3-delivery-Vmha9D5c/SOURCE_CLOSEOUT.json`; no future commit is
+preclaimed. Unchanged normal hook, exact parent/tree, both BobbyAxerol identities,
+clean Git and fresh C4 mandatory. No staging edits during hook or automatic retry.
+Browser C4: two containers absent, three shared runners active, unchanged3CPU/
+high6GiB/max8GiB envelope, root free>20%; delivery needs fresh before/after C4.
+
+After terminal N3 success only, approved N5 may proceed. N2 historical,
+dock/full-HiFi/responsive, profile/custody/legacy and native gates remain open.
+Night-local debt index does not replace N5 reconciliation of original24/A5
+register36. Native/provider/compute/newUSD/push/deploy0; no key read/source intake.
+
+### N3 landed and N5 bounded qualification — 2026-11-14
+
+N3 actually landed `aec00e56b1f6e04482f82ce8998a76a8c9538bc1`, parent
+`6e0dca6b9ee13fb57c75831ecfb80c5881fa281b`, tree
+`b03c756d311d535eaaf5e4135a7bc60eeae83910`. Its unchanged hook, both BobbyAxerol
+identities, clean Git and fresh C4 PASS are independently recorded in
+`/tmp/anpi-night-n3-delivery-Vmha9D5c/SOURCE_CLOSEOUT.json`. Earlier pending
+notes above are preserved as preparation history, not current blockers.
+
+[N5 final handoff](ai_native_loop/integration/night_20261113/N5_FINAL_HANDOFF.md)
+records the one owner-approved oracle/TEST-profile retake at
+`/tmp/anpi-night-n5-oracles-SY98CRxf`: nine real browser cases PASS with no
+skip/flaky/retry, five widths390/660/1280/1440/1680, actual source identity,
+cursor201 boundary, session deep-link/reload/Back, foreign refusal and OFF.
+Both snapshots cover156 real tables with equal count/content hashes; network
+write attestation PASS, no jobs/attempts/outbox or compute, exact6 resources
+absent/C4 PASS. Main reviewed11/11 original images; bounded read-target PASS
+does not close dock/full-HiFi/responsive debt. Private guards29/29, actual
+snapshot predicate24/24, real config/factory66 negative cases and fresh strict
+PASS. Prior failed attempts stay STOPPED, not relabelled as successful.
+
+Only the new read-only real-spec and approved tracking change; no runtime,
+migration, deployed profile, permission, PNG, installed hook or source-branch
+change. Private TEST readers are enabled with real UnavailableAnalysisTransport;
+provider/local-runner/dispatch/producer/fixture flags remain OFF. Analysis's
+actual sweep timer is enabled, not patched; zero-work and table equality are
+proved. Backend/frontend builds, full frontend89,635 ordinary PASS/5 expected-
+fail/8 skipped, AI51/Execution17 and immutable visual131 are explicitly REUSED
+after current input comparisons, never rerun or claimed fresh native proof.
+
+N5 reconciles the actual immutable24-row closing-manifest ledger with all36
+A5 register rows, F25/C3 and `(new)` aliases retained, plus five night IDs:
+41 distinct IDs, not41 closed findings. [Debt register](ai_native_loop/integration/night_20261113/DEBT_REGISTER.json)
+keeps producer reports separate from independently verified or missing gates.
+Historical ANPI-N2-HISTORY-01, AR-1 positive WFO/FULL05, AR-2 FULL06/imported
+semantics, custody same-window readback, authentic legacy data, current native
+provider qualification and full UI remain explicit outside-scope blockers.
+
+The N5 source-closeout point is the separately committed packet after the
+unchanged normal hook, exact parent/tree/ancestry/BobbyAxerol identities, clean
+Git and final C4. Terminal authority:
+`/tmp/anpi-night-n5-delivery-Q7pN5R2v/SOURCE_CLOSEOUT.json`; this tested-input
+note does not fabricate a future SHA or hook PASS. No staging changes during
+hook; failure stops without retry. Night scope completion is not whole-product,
+release, production activation or permission to begin new qualification.
+Additional native/compute/USD/push/deploy remain0; old P7 grants are not reused.
+
+### N2 renewed R1 — approved 2026-11-14, qualification pending
+
+Bobby approved ANPI-N2-HISTORY-01/R1 after accepted N5
+`e88f6458f4e5e6053616976cd1581ed78e30d4ab`. The original fixture had selected
+the rename commit itself; use actual parent
+`e18d21f223ea1a25e485801fad30265306b144d6` and its complete29-file hash map,
+not edited/reordered SQL or fake ledger entries. Pin C_N5 plus exact overlays,
+preserve C_N1/T5 and all history. Four test/runner files plus six tracking
+paths; one renewed attempt plus at most two scoped remediations. Admission
+17/17 PASS; DB/restore/affected10 qualification NOT_RUN at preparation.
+[N2 receipt](ai_native_loop/integration/night_20261113/N2_DB_COMPATIBILITY.md)
+keeps request digest and original failures. Require real upgrade, full-guard
+restore/security negatives, normal per-slice hook/commit and Git/C4. No new
+runtime/migration/permission/PNG/branch intake; native/compute/USD/push/deploy0.
+
+### ANPI-ACCEPTANCE-4H-01 v1 — approved 2026-11-16
+
+Bobby approved five bounded stages on integration only: H1 historical/full-
+guard TEST restore and source closeout; H2 AR-1/AR-2 readiness without compute;
+H3 custody/authentic-legacy input readiness; H4 provider offline/native-packet
+readiness without egress; H5 scoped dock/responsive repair only after H1 closes
+and sufficient verification time remains. Execution window starts
+2026-11-16T15:35:13Z and ends 19:35:13Z (22:35:13 to02:35:13 next day UTC+7).
+Exact approved packet: `/tmp/anpi-acceptance-4h-plan-r1lQP4sV/ANPI_ACCEPTANCE_4H_01_V1_REQUEST.md`,
+SHA256 `035f093b7a4bfafb772691f4a69dee20589db135defd8a4f3f541fda34036e50`.
+R1 attempt1 actually STOPPED with historical2/3 and teardown clean; it is not
+still waiting for HMD. H1 retains R1's two remaining input-changing remediation
+rounds. Current correction compares complete keyed old rows plus the exact
+0035 added defaults, with one independent oracle regression rejecting12 data
+corruptions; denominator is3 real histories +1 oracle, not4 real histories.
+No SQL/migrator/hook/security/PNG/other-branch change; native/compute/USD/push/
+deploy additions0. Qualification and source closeout remain pending; private
+live packet root `/tmp/anpi-acceptance-4h-run-I7UcR5q6` holds subsequent evidence.
+
+H1 R1 attempt2 reached strict PASS, history4/4 (3 real histories +1 oracle),
+SEED1/1 and full archive restore; unchanged structural COMPARE failed and
+affected10 was NOT_RUN. Exact7 resources absent/C4 clean. The final remaining
+R1 remediation adjusts only synthetic source-cluster initialization so portal
+is a normal created application owner on both clusters; it does not remove
+ownership/dependency, ACL, role, trigger or content comparisons. Tiny admission
+22/22 PASS; final root `/tmp/anpi-night-n2-H1final_PT8AgktT`, qualification and
+normal source delivery pending. Prior failure remains immutable. H2/H3/H4
+private readiness packets are authored, not positive runtime/native acceptance;
+H5 source repair is still NOT_STARTED and waits for H1 source closeout.
+
+Terminal H1 R1 attempt3 STOPPED at full snapshot COMPARE (exit1), despite
+strict PASS513.15s, history4/4 PASS (3 real upgrades +1 oracle), SEED1/1 and
+matched non-pinned owner topology. The full archive restore executed, but
+restored postcompare negatives, affectedDB10 and normal delivery NOT_RUN.
+Exact7 resources absent/C4 clean, service terminal; R1 remaining attempts0.
+Do not launch a fourth attempt or label source accepted. H1 BLOCKED; H2/H3/H4
+readiness DONE without positive compute/data/native proof; H5 dock audit and
+proposal fallback authored, runtime repair NOT_STARTED. Private final status
+and consolidated new-scope request live under the package root above. No
+source intake, shared DB, migration, hook, validator or baseline waiver.
+
+### ANPI-ACCEPTANCE-12H-01 v1 / H1 R2 — owner-approved continuation
+
+Bobby approved exact R2 forensic packet SHA256
+20880458021e55d533b642c635e8222dfa94115ad54680c345197c0b7d33ef43,
+then extended the same five-stage package and clarified the deadline as
+2026-11-18T10:00:00+07:00 (03:00 UTC). Updated active goal is
+ANPI-ACCEPTANCE-12H-01 v1. Retain all old attempts and caps; do not renew R1.
+R2 allows one forensic qualification plus at most one proven TEST-only setup
+remediation. Add complete private before-assertion snapshots/diagnostics and
+one pure test; unchanged full equality/security oracle. SEED/COMPARE each
+require the original DB case plus pure regression (2), history remains3+1
+and affectedDB10 unchanged. No production/migration/permission/hook change.
+Private approval/progress: /tmp/anpi-acceptance-12h-run-FhqO920S. First R2 root
+/tmp/anpi-night-n2-R2forensic_hp0T2oNX; not yet run at preparation. Only full
+qualification → normal separate BobbyAxerol commit → Git/C4 closes H1 source.
+H2–H4 readiness is not positive acceptance; H5 runtime waits for H1. Native/
+compute/USD/push/deploy0. Auto-approval within scope is not gate lowering.
+
+### H1 R3 — explicitly approved structural-equivalence rule v2
+
+R2 terminal: strict PASS, history4/4, SEED2/2; COMPARE1 PASS/1 FAIL.
+All24 forensic categories retained;18 match,269 table-content hashes match.
+Remaining owner loss and CHECK/ACL representations are documented, not waived.
+Seven owned resources absent/C4 clean; affectedDB10 and delivery NOT_RUN.
+Bobby explicitly approved R3 packet SHA256
+b66fb5111f6d3abfc23160d5eb051d60a502269f238058e595d5693245fe22cb.
+Same ten paths, integration only: TEST restore executor portal; direct
+bootstrap-owner checks; preserve complete raw snapshots and raw equality FAIL;
+separately prove five named CHECK definitions via stable PostgreSQL TEMP
+parse/deparse and one named table's complete effective ACL. All other facts
+remain exact; negative regressions reject changed semantics/authority/data.
+No regex normalization, migration/runtime/hook/permission or dependency edit.
+One new R3 qualification, at most one input-changing remediation; restore
+inventory4 per stage (original DB, pure forensic, pure proof, real-PG proof),
+history3+1, affectedDB10. New root /tmp/anpi-night-n2-R3proof_OD4kRajQ;
+native/auth/compute/USD/push/deploy0. Deadline unchanged03:00UTC18Nov.
+Normal separate N2 BobbyAxerol commit/Git/C4 only after actual PASS/review.
+H5 waits for that source closeout and retains its own caps/separate commit.
+
+R3 attempt1 STOPPED at SEED: strict PASS466.18s, history4/4 PASS17.96s,
+SEED3 PASS/1 FAIL. Main SEED/guard case passed, but the new real-PG negative
+fixture used JavaScript replacement text containing dollar-plus-quote; JS
+expanded the suffix, producing malformed SQL instead of the intended changed
+regex. This is a proven TEST fixture defect, not a PostgreSQL equivalence
+waiver. Six owned resources absent/C4 clean; no COMPARE/affectedDB/commit.
+Original root /tmp/anpi-night-n2-R3proof_OD4kRajQ remains immutable.
+Use the SINGLE approved R3 remediation: literal replacement callback plus a
+pure regression, same predicates/assertions/denominator and unchanged oracle.
+Final new root /tmp/anpi-night-n2-R3final_azLnZa8N; attempt2, no further R3
+remediation or automatic retry. Native/compute/USD/push/deploy0 unchanged.
+
+### H1 R4 — approved compiled-fixture diagnostic and affected-only continuation
+
+Final R3 terminal: strict PASS443.82s, history4/4, SEED4/4, COMPARE4/4;
+affectedDB9 PASS/1 FAIL (replica30s timeout), all8 resources absent/C4 clean.
+Raw representation equality remains FAIL; approved v2 PostgreSQL/complete-ACL
+proof is PASS. No original failure is rewritten. Root R3final_azLnZa8N retained.
+Bobby approved exact R4 packet SHA256
+e0d84b6f360255522d86d73457c336509728e04feb5e33cfc1fb20a34e289468,
+selection call_104fa1a4786341a3802c5af9fe1622ff/0. Only TEST runner/admission
+and the same six tracking paths; replica spec/fixture/runtime/SQL are frozen.
+ONE no-DB diagnostic builds fresh private dist with pinned compiler/image and
+smokes unchanged fixture INIT/READY/CLOSE/CLOSED/exit0 under network none.
+Only diagnostic PASS plus primary review permits ONE affectedDB10 continuation
+in a new internal disposable cell. No retry/remediation or renewed R3 cap.
+Explicitly bound composite receipt may reuse donor strict/history4/SEED4/
+COMPARE4 after full input/dependency/proof/hash review; fresh affected10 must
+retain all original identities/assertions/timeouts and zero skips. Do not
+rerun green identical gates or relabel donor STOPPED. Before execution tiny
+admission34/34 PASS; build/smoke/affected NOT_RUN at preparation. New root
+/tmp/anpi-night-n2-R4_pDsCQX8w. Full composite + primary review → unchanged
+normal hook → separate BobbyAxerol N2 commit → Git/C4. H5 remains separate.
+Deadline10:00 Vietnam18Nov; native/auth/compute/USD/push/deploy0 unchanged.
+
+### H1 R4 mountpoint recovery — actual composite PASS, landing still enforced
+
+2026-11-17: retain original R4 reader STOPPED and successor OCI exit125 before
+compiler entrypoint; consumed markers were not reset. Bobby explicitly
+approved mount recovery packet SHA256
+2f09a8a9e5e71f2b5a5d21dcac1b575a197bb64592d1041fe8072fe0aaa18b33.
+The same two Python TEST paths prepare five exact empty owned nested mount
+destinations in a fresh export/copy and reject conflicts/symlinks/foreign owners.
+No tracked/dependency bytes, RO aliases, fixture, runtime, SQL, assertion,
+timeout, heap/resource/network limits or installed hook were weakened.
+Tiny admission40/40 and private composite/delivery guards15/15 PASS.
+
+Actual new root /tmp/anpi-night-n2-R4mount_son0I82Z: pinned fresh compiler PASS
+283.38s; unchanged network-none fixture INIT/READY/CLOSE/CLOSED/exit0 smoke PASS
+6.77s; original affected DB10/10 PASS(0skip)66.46s, including replica R04.
+Diagnostic/affected single-shot services exit0, Restart=no. Both C4 receipts
+and independent readback confirm exact four containers/internal network absent.
+Full10993-file export, dependency bytes/modes/link targets, command/image/log
+vectors and original test identities reviewed without mismatch.
+
+Versioned composite51db461b8de3747e924236d62f2f203817f828365a493abcadb11082655e4710
+and primary review PASS. It explicitly REUSES final R3 strict/history4/SEED4/
+COMPARE4; fresh compiler/smoke/affected10 are separate, not22 distinct DB cases.
+R3 affected9/10/raw equality FAIL remain FAIL; separately approved v2 PostgreSQL
+CHECK/complete-ACL equivalence PASS is not an erased original failure.
+Update the same six tracking paths only after this actual composite review.
+
+Unchanged normal hook → separate ten-file BobbyAxerol N2 commit → verified
+parentN5/tree/both identities/contributor ancestry/clean Git/final C4 remains
+required at landing. Only successful SOURCE_CLOSEOUT.json in the new root
+establishes the actual SHA; this note does not invent a future commit result.
+H5 runtime writes/own commit start only after that source closeout. H2–H4
+readiness is not positive/native/product acceptance. Authentic backup/original
+R-09, physical-prefix0158 discrepancy, profiles/custody/legacy/native/full UI
+remain separate. Native/auth/compute/USD/push/deploy0; deadline unchanged.
+
+## 15.31. Owner clarification — incremental commits before phase acceptance
+
+2026-11-18: Bobby explicitly requires one commit per independently completed,
+reviewable sub-slice, without waiting for the entire phase or product gates.
+AGENTS.md Commit discipline and CLAUDE.md §§7.1/7.5/9 now distinguish source
+preservation from acceptance. Include actual evidence and open gates in the
+same slice; normal hooks remain mandatory, staging stays frozen during a
+running hook, and Bobby integration author AND committer are BobbyAxerol
+<vugioan11022002@gmail.com>. Preserve other contributors' history.
+
+This rules-only slice changes no runtime, contract, dependency, visual baseline
+or feature flag. It does not close H5 or any profile/custody/legacy/native gate.
+At preparation, integration parent is 96740e4516ae6f67ee796c803e427a02892733a1;
+normal commit is NOT_RUN, not preclaimed. The unstarted H5 editor feasibility
+launcher was cancelled before admission to avoid invalidating its HEAD pin;
+no prototype attempt was consumed. After rules delivery, rebind only against
+a verified rules-only descendant with identical product inputs, then resume
+the same one-attempt scope. Existing raw failures stay failures. No additional
+native/provider requests, QuantBT compute, USD, push or deploy are authorized.
+
+## 15.32. H5-ADOPT-S1 — approved SourceInput foundation, not screen adoption
+
+2026-11-19: Bobby approved the exact nine-path S1 packet, SHA256
+67d3cf54895a2218ecbc902d117f6dfced496adf8bc6eb4a71f987a941adf253.
+Design, consumer inventory and live gate status:
+[H5_SOURCE_INPUT_ADOPTION.md](ai_native_loop/integration/H5_SOURCE_INPUT_ADOPTION.md).
+Baseline9a83d72e989cd19d4911fac1338bad9b4afd8e11. Build a separate input-only
+React/view boundary and pure handler/tests/scoped CSS, pin three reviewed
+dependencies with existing lock versions preserved. SourceEditor/sourceBuffer,
+three production callers and all existing tests remain unchanged/unmounted.
+One qualification plus at most two same-scope remediations; normal incremental
+BobbyAxerol commits, Git and phase-local C4 required. Existing external
+ANPI-CI-READINESS-01 remains OPEN; no service action. At preparation S1 gates
+are NOT_RUN. Maximum S1 closeout FOUNDATION_ONLY; H5/product acceptance OPEN.
+S2 screen/consumer adoption and S3 real product/HiFi/responsive qualification
+require separate approval. Native/compute/USD/push/deploy/screenshots0.
+
+S1 qualification actually PASS2026-11-19T06:25:37Z:69 units (28pure/15React/
+26tokens),strict214.979s,build41.254s,360 old lock entries unchanged plus12
+necessary additions; all exact containers absent/localC4 satisfied. Prior
+admission and two JSX-fixture failures remain preserved in the receipt.
+Normal-hook source commit/Git/finalC4 are pending at staging; actual SHA and
+terminal result belong to the linked adoption note's SOURCE_CLOSEOUT readback,
+not a future SHA invented here. H5 remains OPEN; no screen adoption yet.
+
+## 15.33. H5-ADOPT-S2 — input adoption under whole-product follow-through
+
+2026-11-20 Asia/Saigon: Bobby approved continuing the six-package whole-product
+recommendation. S1 actually landed a00ae8bbb0f89c63de29d47ba168e836dbed1d82;
+normal hook exit0, both BobbyAxerol identities, clean Git and phase-local C4
+are recorded in /tmp/anpi-h5-s1-lX2EpNr9/SOURCE_CLOSEOUT.json. Maximum S1 outcome
+FOUNDATION_ONLY; external CI readiness remains OPEN.
+
+[S2 execution and acceptance boundaries](ai_native_loop/integration/H5_SOURCE_INPUT_INTEGRATION.md)
+split SourceEditor/unit adoption (S2a), browser-consumer compatibility (S2b)
+and real product performance/responsive/HiFi (S3). Preserve raw bytes, CAS,
+actor/draft storage/logout, saving locks and late-head typing. Reset history
+only for intentional external adoption/Reload, never a blind revision key.
+No SourceInput history boundary creates storage, save or permission authority.
+
+S2a actually qualified2026-11-20T04:27:16Z:455/455 units across20 files,
+strict tsc -b exit0(165.898s),build exit0(23.017s),exact owned containers absent
+and phase-local C4 satisfied. Initial228PASS/1FAIL remains retained; the
+explicit compound-widget aria-live oracle adaptation preserves the input's
+polite announcer and exactly one application region. See the linked S2 note
+and /tmp/anpi-h5-s2-r1-psBfSn8B for sealed inputs and actual receipts.
+
+Normal hook/commit/Git/finalC4 are PENDING at this update; only a successful
+SOURCE_CLOSEOUT.json establishes the real delivered SHA. S2b browser-consumer
+compatibility and S3 actual performance/responsive/HiFi remain NOT_RUN.
+Commit this independently completed slice without waiting for product gates.
+No native/compute/USD,target-branch writes,push,deploy or CI service action.
+
+S2a delivery interruption readback2026-11-20:old controller absent, no hook-exit
+witness or commit; partial backend15106PASS/194skip/1todo is not full-hook PASS.
+Exact orphan TEST PostgreSQL/network teardown and local recovery C4 passed.
+Same qualified application bytes resume via one durable Restart=no Bobby job
+and unchanged normal hook; see recovery root in the linked S2 note. No gate
+waiver, source/permission change, automatic retry or extra provider/compute.

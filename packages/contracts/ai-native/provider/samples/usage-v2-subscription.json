@@ -1,0 +1,120 @@
+{
+  "schema_version": "ai_native.provider-sample.v1",
+  "runtime": "FIXTURE",
+  "sample": "usage-v2-subscription",
+  "label": "Usage v2 shape for a subscription-quota profile (NOT_ENABLED in S8): SUBSCRIPTION_QUOTA_NOT_PRICED, never a price.",
+  "responses": {
+    "aiNativeUsageGetV1": {
+      "schema_version": "ai_native.usage_summary.v1",
+      "session_id": "ses_fbvl5ogxzndgxgapaz7x",
+      "availability": "REPORTED",
+      "counters": {
+        "ordinary_input_tokens": 400,
+        "cache_read_input_tokens": 8200,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 198,
+        "input_total_tokens": 8600
+      },
+      "tasks": [
+        {
+          "task_id": "tsk_3jkfvx5x3xkxogu6a2b6",
+          "availability": "REPORTED",
+          "counters": {
+            "ordinary_input_tokens": 400,
+            "cache_read_input_tokens": 8200,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 198,
+            "input_total_tokens": 8600
+          },
+          "attempts": [
+            {
+              "attempt_id": "att_y5zhkvdcbkwxaxl67fec",
+              "turn_id": "trn_m2ayesqkotq6i2wyuyav",
+              "availability": "REPORTED",
+              "final": true,
+              "receipts": 1,
+              "counters": {
+                "ordinary_input_tokens": 400,
+                "cache_read_input_tokens": 8200,
+                "cache_write_input_tokens": 0,
+                "output_tokens": 198,
+                "input_total_tokens": 8600
+              },
+              "provider": {
+                "model_profile_ref": "profile_test_adapter_a",
+                "runtime_label": "TEST_ADAPTER",
+                "selection_source": "ONLY_ADMITTED",
+                "capability_revision": "cap_rev_0001",
+                "bridge_version": "bridge_test_0.1.0"
+              },
+              "facts": {
+                "mapping_version": "usage_mapping_test_v1",
+                "cache_outcome": "WARM_READ",
+                "receipt_availability": "REPORTED"
+              },
+              "cost": {
+                "state": "SUBSCRIPTION_QUOTA_NOT_PRICED",
+                "amount": null,
+                "currency": null,
+                "pricing_ref": null,
+                "pricing_version": null,
+                "reason": "SUBSCRIPTION_QUOTA"
+              }
+            }
+          ],
+          "cost": {
+            "state": "SUBSCRIPTION_QUOTA_NOT_PRICED",
+            "amount": null,
+            "currency": null,
+            "pricing_ref": null,
+            "pricing_version": null,
+            "reason": "SUBSCRIPTION_QUOTA"
+          },
+          "metrics": {
+            "token_cache_read_rate": {
+              "state": "MEASURED",
+              "numerator": 8200,
+              "denominator": 8600
+            },
+            "request_cache_hit_rate": {
+              "state": "MEASURED",
+              "numerator": 1,
+              "denominator": 1
+            },
+            "usage_observability": {
+              "state": "MEASURED",
+              "numerator": 1,
+              "denominator": 1
+            }
+          }
+        }
+      ],
+      "as_of_utc_ms": 1792000000080,
+      "cost": {
+        "state": "SUBSCRIPTION_QUOTA_NOT_PRICED",
+        "amount": null,
+        "currency": null,
+        "pricing_ref": null,
+        "pricing_version": null,
+        "reason": "SUBSCRIPTION_QUOTA"
+      },
+      "metrics": {
+        "token_cache_read_rate": {
+          "state": "MEASURED",
+          "numerator": 8200,
+          "denominator": 8600
+        },
+        "request_cache_hit_rate": {
+          "state": "MEASURED",
+          "numerator": 1,
+          "denominator": 1
+        },
+        "usage_observability": {
+          "state": "MEASURED",
+          "numerator": 1,
+          "denominator": 1
+        }
+      }
+    }
+  }
+}

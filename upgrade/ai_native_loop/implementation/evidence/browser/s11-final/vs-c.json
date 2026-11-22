@@ -1,0 +1,453 @@
+{
+  "label": "PASS · fixture",
+  "lane": "AI Native e2e · fixture · system Chrome · page.route stubs",
+  "rows": [
+    {
+      "key": "vs-c@1280",
+      "journey": "vs-c",
+      "title": "VS-C · 04 batch: unknown → reconcile → same run everywhere → EXPIRED → Review remaining work → re-approve, carried / reused ids unchanged",
+      "width": 1280,
+      "height": 800,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "C1 04 recover: a.w1 OUTCOME_UNKNOWN, nothing resent",
+          "ms": 161,
+          "ok": true
+        },
+        {
+          "step": "C2 automatic reconcile: UNKNOWN then FOUND, never a third after FOUND, never a dispatch",
+          "ms": 10146,
+          "ok": true
+        },
+        {
+          "step": "C3 select a.w1 (snapshot query): header, Results and card read the same run",
+          "ms": 38,
+          "ok": true
+        },
+        {
+          "step": "C4 EXPIRED: not-started nodes blocked, Run the rest disabled APPROVAL_EXPIRED, Review remaining work offered",
+          "ms": 7,
+          "ok": true
+        },
+        {
+          "step": "C5 Review remaining work → one POST remaining-plan → Approve batch; carried keeps its run, reused keep theirs",
+          "ms": 66,
+          "ok": true
+        },
+        {
+          "step": "C6 Approve batch → one POST approvals for the EXECUTE nodes only → Batch approved; ids unchanged, nothing dispatched",
+          "ms": 60,
+          "ok": true
+        }
+      ],
+      "step_count": 6,
+      "settled": [
+        {
+          "state": "04 outcome unknown",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "04 reconciled",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "04 a.w1 selected",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "04 expired",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "04 remaining plan",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "04 batch approved",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 65,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "SAMPLE experiments/batch-recover (experiment) in a list page": 1,
+        "FE_FIXTURE r3Sources([], [])": 1,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE s6Snapshot(SAMPLE batch-*)": 18,
+        "ENGINE session list": 1,
+        "SAMPLE experiments/batch-recover (re-keyed by s6Node / remaining plan)": 13,
+        "SAMPLE experiments/batch-ready|batch-remaining (plan)": 1,
+        "SAMPLE experiments/outcome-unknown|admitted-evidence-pending via s6Read": 6,
+        "BUILT reconcile answer (contract shape of verifyBatch.test.tsx)": 2,
+        "ENGINE event stream": 2,
+        "SAMPLE live/view-selection.stored re-keyed": 1,
+        "SAMPLE experiments/batch-remaining#aiNativeRemainingPlanV1": 1,
+        "BUILT approval receipt on the remaining plan (contract shape of verifyBatch.test.tsx)": 1,
+        "BUILT AiNativeExperimentsErrorSchema": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/commands/cmd_4gkzsqwwa6kppvs64rd3/reconcile 200",
+        "POST /api/v1/quantbt/ai-native/commands/cmd_4gkzsqwwa6kppvs64rd3/reconcile 200",
+        "POST /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/view-contexts/view-03987a19-42c6-49de-ab78-f06c690b9662/selection 200",
+        "POST /api/v1/quantbt/ai-native/experiments/xpt_chxxoszrfelgck4lobub/remaining-plan 201",
+        "POST /api/v1/quantbt/ai-native/experiments/xpt_chxxoszrfelgck4lobub/approvals 202"
+      ],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/quantbt/ai-native/commands/cmd_fwfawnn4hyulxfbgbjrc · BUILT AiNativeExperimentsErrorSchema"
+      ]
+    },
+    {
+      "key": "vs-c@1440",
+      "journey": "vs-c",
+      "title": "VS-C · 04 batch: unknown → reconcile → same run everywhere → EXPIRED → Review remaining work → re-approve, carried / reused ids unchanged",
+      "width": 1440,
+      "height": 900,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "C1 04 recover: a.w1 OUTCOME_UNKNOWN, nothing resent",
+          "ms": 163,
+          "ok": true
+        },
+        {
+          "step": "C2 automatic reconcile: UNKNOWN then FOUND, never a third after FOUND, never a dispatch",
+          "ms": 10151,
+          "ok": true
+        },
+        {
+          "step": "C3 select a.w1 (snapshot query): header, Results and card read the same run",
+          "ms": 38,
+          "ok": true
+        },
+        {
+          "step": "C4 EXPIRED: not-started nodes blocked, Run the rest disabled APPROVAL_EXPIRED, Review remaining work offered",
+          "ms": 6,
+          "ok": true
+        },
+        {
+          "step": "C5 Review remaining work → one POST remaining-plan → Approve batch; carried keeps its run, reused keep theirs",
+          "ms": 65,
+          "ok": true
+        },
+        {
+          "step": "C6 Approve batch → one POST approvals for the EXECUTE nodes only → Batch approved; ids unchanged, nothing dispatched",
+          "ms": 59,
+          "ok": true
+        }
+      ],
+      "step_count": 6,
+      "settled": [
+        {
+          "state": "04 outcome unknown",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "04 reconciled",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "04 a.w1 selected",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "04 expired",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "04 remaining plan",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "04 batch approved",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 65,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "SAMPLE experiments/batch-recover (experiment) in a list page": 1,
+        "FE_FIXTURE r3Sources([], [])": 1,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE s6Snapshot(SAMPLE batch-*)": 18,
+        "ENGINE session list": 1,
+        "SAMPLE experiments/batch-recover (re-keyed by s6Node / remaining plan)": 12,
+        "SAMPLE experiments/batch-ready|batch-remaining (plan)": 1,
+        "SAMPLE experiments/outcome-unknown|admitted-evidence-pending via s6Read": 6,
+        "BUILT reconcile answer (contract shape of verifyBatch.test.tsx)": 2,
+        "ENGINE event stream": 2,
+        "SAMPLE live/view-selection.stored re-keyed": 1,
+        "SAMPLE experiments/batch-remaining#aiNativeRemainingPlanV1": 1,
+        "BUILT approval receipt on the remaining plan (contract shape of verifyBatch.test.tsx)": 1,
+        "BUILT AiNativeExperimentsErrorSchema": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/commands/cmd_4gkzsqwwa6kppvs64rd3/reconcile 200",
+        "POST /api/v1/quantbt/ai-native/commands/cmd_4gkzsqwwa6kppvs64rd3/reconcile 200",
+        "POST /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/view-contexts/view-b6675f8e-dde0-40b0-925b-03bf0a36708f/selection 200",
+        "POST /api/v1/quantbt/ai-native/experiments/xpt_chxxoszrfelgck4lobub/remaining-plan 201",
+        "POST /api/v1/quantbt/ai-native/experiments/xpt_chxxoszrfelgck4lobub/approvals 202"
+      ],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/quantbt/ai-native/commands/cmd_a4zhl66t2xiz2fjteksh · BUILT AiNativeExperimentsErrorSchema"
+      ]
+    },
+    {
+      "key": "vs-c@1680",
+      "journey": "vs-c",
+      "title": "VS-C · 04 batch: unknown → reconcile → same run everywhere → EXPIRED → Review remaining work → re-approve, carried / reused ids unchanged",
+      "width": 1680,
+      "height": 1050,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "C1 04 recover: a.w1 OUTCOME_UNKNOWN, nothing resent",
+          "ms": 162,
+          "ok": true
+        },
+        {
+          "step": "C2 automatic reconcile: UNKNOWN then FOUND, never a third after FOUND, never a dispatch",
+          "ms": 10146,
+          "ok": true
+        },
+        {
+          "step": "C3 select a.w1 (snapshot query): header, Results and card read the same run",
+          "ms": 36,
+          "ok": true
+        },
+        {
+          "step": "C4 EXPIRED: not-started nodes blocked, Run the rest disabled APPROVAL_EXPIRED, Review remaining work offered",
+          "ms": 10,
+          "ok": true
+        },
+        {
+          "step": "C5 Review remaining work → one POST remaining-plan → Approve batch; carried keeps its run, reused keep theirs",
+          "ms": 63,
+          "ok": true
+        },
+        {
+          "step": "C6 Approve batch → one POST approvals for the EXECUTE nodes only → Batch approved; ids unchanged, nothing dispatched",
+          "ms": 59,
+          "ok": true
+        }
+      ],
+      "step_count": 6,
+      "settled": [
+        {
+          "state": "04 outcome unknown",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "04 reconciled",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "04 a.w1 selected",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "04 expired",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "04 remaining plan",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "04 batch approved",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 65,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "SAMPLE experiments/batch-recover (experiment) in a list page": 1,
+        "FE_FIXTURE r3Sources([], [])": 1,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE s6Snapshot(SAMPLE batch-*)": 18,
+        "ENGINE session list": 1,
+        "SAMPLE experiments/batch-recover (re-keyed by s6Node / remaining plan)": 12,
+        "SAMPLE experiments/batch-ready|batch-remaining (plan)": 1,
+        "SAMPLE experiments/outcome-unknown|admitted-evidence-pending via s6Read": 6,
+        "BUILT reconcile answer (contract shape of verifyBatch.test.tsx)": 2,
+        "ENGINE event stream": 2,
+        "SAMPLE live/view-selection.stored re-keyed": 1,
+        "SAMPLE experiments/batch-remaining#aiNativeRemainingPlanV1": 1,
+        "BUILT approval receipt on the remaining plan (contract shape of verifyBatch.test.tsx)": 1,
+        "BUILT AiNativeExperimentsErrorSchema": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/commands/cmd_4gkzsqwwa6kppvs64rd3/reconcile 200",
+        "POST /api/v1/quantbt/ai-native/commands/cmd_4gkzsqwwa6kppvs64rd3/reconcile 200",
+        "POST /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/view-contexts/view-76ba6623-1e58-4142-8c4c-0cfcc0f54969/selection 200",
+        "POST /api/v1/quantbt/ai-native/experiments/xpt_chxxoszrfelgck4lobub/remaining-plan 201",
+        "POST /api/v1/quantbt/ai-native/experiments/xpt_chxxoszrfelgck4lobub/approvals 202"
+      ],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/quantbt/ai-native/commands/cmd_wnhczcj5wpy5i6nndu6q · BUILT AiNativeExperimentsErrorSchema"
+      ]
+    }
+  ]
+}

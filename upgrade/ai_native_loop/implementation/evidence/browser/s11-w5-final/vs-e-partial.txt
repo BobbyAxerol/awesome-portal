@@ -1,0 +1,4 @@
+2026-10-25T07:17:20.718Z vs-e-partial@1440 a11y PASS · fixture steps=4 zod=14/0 unhandled=0
+2026-10-25T07:26:19.443Z vs-e-partial@1280 journey PASS · fixture steps=4 zod=14/0 unhandled=0
+2026-10-25T07:26:19.967Z vs-e-partial@1440 journey PASS · fixture steps=4 zod=14/0 unhandled=0
+2026-10-25T07:26:20.497Z vs-e-partial@1680 journey PASS · fixture steps=4 zod=14/0 unhandled=0

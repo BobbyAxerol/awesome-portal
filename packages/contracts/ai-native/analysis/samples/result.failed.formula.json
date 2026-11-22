@@ -1,0 +1,35 @@
+{
+  "schema_version": "ai_native.analysis_result.v1",
+  "analysis_id": "an_aaaaaaaaaaaaaaaaaaaa",
+  "attempt_id": "ana_aaaaaaaaaaaaaaaaaaaa",
+  "fencing_token": 1,
+  "status": "FAILED",
+  "terminal_reason": "ANALYSIS_FORMULA_INVALID",
+  "artifacts": [],
+  "stdout_tail": "",
+  "stderr_tail": "",
+  "usage": {
+    "elapsed_ms": 3,
+    "cpu_ms": 2,
+    "rss_peak_bytes": 18874368,
+    "io_read_bytes": null,
+    "io_write_bytes": null
+  },
+  "reproducibility": {
+    "worker_package": "ai_native_analysis",
+    "worker_version": "0.1.0",
+    "worker_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+    "job_digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+    "code_digest": "sha256:22604960ec36065d04643cc62ae1de89ffdb3225ae094855d5ac77d57da96a43",
+    "definitions_version": "formula.v1",
+    "seed": 7,
+    "python_version": "3.10.12",
+    "numpy": null
+  },
+  "coverage": null,
+  "episode_set": null,
+  "failure": {
+    "code": "FORMULA_NAME_NOT_ALLOWED",
+    "detail": "The name __import__ is not a declared series, scalar or allowed function."
+  }
+}

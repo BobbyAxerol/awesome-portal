@@ -1,0 +1,101 @@
+{
+  "schema_version": "ai_native.experiment-sample.v1",
+  "sample": "outcome-unknown",
+  "runtime": "FIXTURE",
+  "label": "The run-create call timed out after it was sent: the command is OUTCOME_UNKNOWN, the allowance stays consumed and only a reconcile can link a run (BR-14 lookup unavailable).",
+  "responses": {
+    "aiNativeCommandGetV1": {
+      "command_id": "cmd_sampleprobeaaaaaaaaa",
+      "node_id": "nod_sampleprobeaaaaaaaaa",
+      "approval_id": "apv_sampleprobeaaaaaaaaa",
+      "client_intent_id": "ainl.cmd_sampleprobeaaaaaaaaa",
+      "state": "OUTCOME_UNKNOWN",
+      "seq": 3,
+      "run_id": null,
+      "link_verified": false,
+      "retry_class": "RECONCILE_FIRST",
+      "reason_code": "LOOKUP_UNAVAILABLE_BR14",
+      "retry_after_seconds": null,
+      "next_action_ids": [
+        "commands.reconcile",
+        "navigation.resolve"
+      ],
+      "runtime": "FIXTURE",
+      "updated_at_utc_ms": 1790000160000,
+      "schema_version": "ai_native.command_read.v1",
+      "approval": {
+        "approval_id": "apv_sampleprobeaaaaaaaaa",
+        "experiment_id": "xpt_sampleprobeaaaaaaaaa",
+        "plan_revision_id": "pl_samplereadyaaaaaaaaa",
+        "execution_manifest_digest": "sha256:e31f6a123aa86932f10484b16423bb80fc7ade6fa42d1a679d9e7ffd5ff55da5",
+        "node_ids": [
+          "nod_sampleprobeaaaaaaaaa"
+        ],
+        "actor_user_id": "usr_sample_owner",
+        "session_id": "ses_samplesessionaaaaaaa",
+        "issued_at_utc_ms": 1790000120000,
+        "expires_at_utc_ms": 1790001920000,
+        "effective": "VALID",
+        "consent": {
+          "execute_exact_plan": true,
+          "automatic_new_experiment": false,
+          "new_provider_egress": false
+        },
+        "budget": {
+          "new_runs": 1,
+          "reused_runs": 0,
+          "max_trials": 1,
+          "profile_id": "p17.imported-signal-notional.v1"
+        },
+        "policy_version": "ai_native.approval-policy.v1"
+      },
+      "attempts": [
+        {
+          "attempt_id": "dsa_sampleattemptbaaaaaa",
+          "ordinal": 1,
+          "kind": "SUBMIT",
+          "fencing_token": 1,
+          "preflight_token": "rpft_sample_probe_0001",
+          "sent_at_utc_ms": 1790000120500,
+          "outcome": {
+            "outcome": "OUTCOME_UNKNOWN",
+            "native_status": 503,
+            "native_code": "RESEARCH_RUN_TRANSPORT_UNKNOWN",
+            "native_message": "The run intent is durable but dispatch is waiting for queue capacity; retry with the same intent.",
+            "retry_after_seconds": null,
+            "late": false,
+            "run_id": null,
+            "replayed": null,
+            "upstream": null,
+            "at_utc_ms": 1790000120900
+          }
+        }
+      ],
+      "reconciles": [
+        {
+          "reconcile_id": "rcl_sampleunknownaaaaaaa",
+          "command_id": "cmd_sampleprobeaaaaaaaaa",
+          "method": "COMMAND_LOOKUP",
+          "answer": "UNKNOWN",
+          "created_on_reconcile": false,
+          "attempt_id": null,
+          "run_id": null,
+          "reason_code": "LOOKUP_UNAVAILABLE_BR14",
+          "at_utc_ms": 1790000160000
+        }
+      ],
+      "observation": {
+        "observed_at_utc_ms": 1790000125000,
+        "progress": {
+          "absence": "NOT_BOUND",
+          "reason": "No run is linked to this command."
+        },
+        "evidence": {
+          "state": "UNBOUND",
+          "native": null
+        }
+      },
+      "etag": "\"an-command-2293fed78869dbc6a55232dc77f910b4\""
+    }
+  }
+}

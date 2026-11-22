@@ -6,6 +6,7 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import type {FactoryProvider} from "@nestjs/common";
 import type {Pool} from "pg";
+import * as migrationProvenance from "../src/db/migration-provenance";
 import {afterEach,beforeAll,describe,expect,it,vi} from "vitest";
 import {AppModule,type ControlApiDependencies} from "../src/app.module";
 import type {ControlApiConfig} from "../src/config";
@@ -230,6 +231,36 @@ describe("inert ROOT application factory (schema/ledger TEST_ONLY doubles)",()=>
   }
   const missing=await application();missing.query.mockReset().mockResolvedValueOnce({rows:[{custody:"present",ledger:"present",guard:"present",guarded:true}]}).mockResolvedValueOnce({rows:[]});
   await expect(prepareNativeRootApplication(missing.pool,missing.runtime)).rejects.toBeInstanceOf(NativeRootRuntimeError);expect(call).not.toHaveBeenCalled();
+ });
+ it("accepts a missing historical row only through reviewed join proof after all schema guards",async()=>{
+  const f=await application(),proof=vi.spyOn(migrationProvenance,"migrationAppliedViaReviewedJoin").mockResolvedValue(true),
+   call=vi.spyOn(NativeRootSourceClient.prototype,"call");
+  f.query.mockReset().mockResolvedValueOnce({rows:[{custody:"present",ledger:"present",guard:"present",guarded:true}]}).mockResolvedValueOnce({rows:[]});
+  const prepared=await prepareNativeRootApplication(f.pool,f.runtime);
+  expect(proof).toHaveBeenCalledExactlyOnceWith(f.pool,"1723680000152_execution-native-root-custody");
+  expect(prepared.provider.usesPool(f.pool)).toBe(true);expect(call).not.toHaveBeenCalled();
+  expect(Object.values(f.runtime.transport.tls).every(bytes=>Buffer.isBuffer(bytes)&&bytes.every(byte=>byte===0))).toBe(true);
+ });
+ it("join proof cannot replace a schema guard, accept duplicates or authorize without proof",async()=>{
+  const proof=vi.spyOn(migrationProvenance,"migrationAppliedViaReviewedJoin").mockResolvedValue(true),
+   call=vi.spyOn(NativeRootSourceClient.prototype,"call");
+  for(const change of [{custody:null},{ledger:null},{guard:null},{guarded:false}]){
+   const f=await application();f.query.mockReset().mockResolvedValueOnce({rows:[{custody:"present",ledger:"present",guard:"present",guarded:true,...change}]});
+   await expect(prepareNativeRootApplication(f.pool,f.runtime)).rejects.toBeInstanceOf(NativeRootRuntimeError);
+   expect(proof).not.toHaveBeenCalled();
+  }
+  const duplicate=await application();duplicate.query.mockReset()
+   .mockResolvedValueOnce({rows:[{custody:"present",ledger:"present",guard:"present",guarded:true}]})
+   .mockResolvedValueOnce({rows:[{name:"1723680000152_execution-native-root-custody"},{name:"1723680000152_execution-native-root-custody"}]});
+  await expect(prepareNativeRootApplication(duplicate.pool,duplicate.runtime)).rejects.toBeInstanceOf(NativeRootRuntimeError);
+  expect(proof).not.toHaveBeenCalled();
+  const missing=await application();missing.query.mockReset()
+   .mockResolvedValueOnce({rows:[{custody:"present",ledger:"present",guard:"present",guarded:true}]}).mockResolvedValueOnce({rows:[]});
+  proof.mockResolvedValueOnce(false);
+  await expect(prepareNativeRootApplication(missing.pool,missing.runtime)).rejects.toBeInstanceOf(NativeRootRuntimeError);
+  expect(proof).toHaveBeenCalledExactlyOnceWith(missing.pool,"1723680000152_execution-native-root-custody");
+  expect(Object.values(missing.runtime.transport.tls).every(bytes=>Buffer.isBuffer(bytes)&&bytes.every(byte=>byte===0))).toBe(true);
+  expect(call).not.toHaveBeenCalled();
  });
  it("preserves all independently installed trust surfaces; no CURRENT/READ/financial/STATUS substitution",async()=>{
   const f=await application(),prepared=await prepareNativeRootApplication(f.pool,f.runtime),owner={marker:"TEST_ONLY-original-owner"};

@@ -1,0 +1,348 @@
+{
+  "schema_version": "ai_native.consumer_fixtures.v1",
+  "label": "FIXTURE",
+  "captured_on": "2026-10-25",
+  "authority": "CONSUMER_FIXTURE_INDEX_NOT_PRODUCT_EVIDENCE",
+  "rule": "An AVAILABLE entry names a canonical contracts fixture already in this repository (served verbatim, sha256-pinned, FIXTURE-labelled); nothing is invented or edited. A NOT_PUBLISHED entry names the producer fixture that is missing; its proof says how the absence is checked. Owner of every NOT_PUBLISHED row: Bobby (Q, Research contracts).",
+  "entries": [
+    {
+      "id": "window-analytics",
+      "gaps": [
+        "BR-25",
+        "F5-04"
+      ],
+      "state": "AVAILABLE",
+      "consumer": "FixtureReplayReader WINDOW_ANALYTICS",
+      "operation_id": "researchWindowAnalyticsGetV1",
+      "contract": {
+        "openapi": "research-window-execution.openapi.json",
+        "component": "WindowExecutionPage",
+        "schema_version": "research.window-execution-page.v1",
+        "row_kind": "ANALYTICS"
+      },
+      "source": {
+        "path": "fixtures/research-window-execution.holdout.synthetic.valid.json",
+        "pointer": "",
+        "sha256": "ef2a5effa81ea70d5a5bcb8e0f932e3ded77ec52f8722cb44c9f0656e5331ee2",
+        "synthetic": true,
+        "run_binding": "REBOUND_TO_PINNED_RUN",
+        "bound_run_id": null
+      }
+    },
+    {
+      "id": "window-observations",
+      "gaps": [
+        "BR-25",
+        "F5-04"
+      ],
+      "state": "AVAILABLE",
+      "consumer": "FixtureReplayReader WINDOW_OBSERVATIONS",
+      "operation_id": "researchWindowObservationsGetV1",
+      "contract": {
+        "openapi": "research-window-execution.openapi.json",
+        "component": "WindowExecutionPage",
+        "schema_version": "research.window-execution-page.v1",
+        "row_kind": "OBSERVATION"
+      },
+      "source": {
+        "path": "fixtures/research-window-execution.active-levels.synthetic.valid.json",
+        "pointer": "",
+        "sha256": "a5904047367a6e02ef075a8670550be58cb888f92525a0d420b0c556f1a3ea6d",
+        "synthetic": true,
+        "run_binding": "REBOUND_TO_PINNED_RUN",
+        "bound_run_id": null
+      }
+    },
+    {
+      "id": "release-candidate-pack",
+      "gaps": [
+        "BR-25",
+        "F5-04"
+      ],
+      "state": "AVAILABLE",
+      "consumer": "FixtureReleaseCandidateReader PACK",
+      "operation_id": "researchReleaseCandidatePackGetV1",
+      "contract": {
+        "openapi": "research-release-candidate.openapi.json",
+        "component": "PackResponse",
+        "schema_version": "research.release-candidate-pack.v1",
+        "row_kind": null
+      },
+      "source": {
+        "path": "fixtures/research-release-candidate.consumer.fixtures.json",
+        "pointer": "/pack",
+        "sha256": "6b941676c9b9b92ee0a4fc4e37af7e34512fb4984a492374a19a1307adffc55a",
+        "synthetic": true,
+        "run_binding": "OWN_RUN_ONLY",
+        "bound_run_id": "run-p21-audit",
+        "note": "pack_digest seals the fixture's own run; it is served only for that run id, never re-bound (DX-S10-C1-7)"
+      }
+    },
+    {
+      "id": "historical-search",
+      "gaps": [
+        "BR-25",
+        "F5-04"
+      ],
+      "state": "NOT_PUBLISHED",
+      "consumer": "FixtureSearchReader HISTORICAL",
+      "operation_id": "researchSearchDetailGetV1",
+      "missing": "a whole SearchDetail response",
+      "proof": {
+        "kind": "OPENAPI",
+        "openapi": "research-search.openapi.json",
+        "component": "SearchDetail"
+      }
+    },
+    {
+      "id": "historical-freeze",
+      "gaps": [
+        "BR-25",
+        "F5-04"
+      ],
+      "state": "NOT_PUBLISHED",
+      "consumer": "FixtureFreezeReader HISTORICAL FREEZE",
+      "operation_id": "researchFreezeDetailGetV1",
+      "missing": "a whole FreezeDetail response",
+      "proof": {
+        "kind": "OPENAPI",
+        "openapi": "research-freeze.openapi.json",
+        "component": "FreezeDetail"
+      }
+    },
+    {
+      "id": "what-if-basis",
+      "gaps": [
+        "BR-25",
+        "F5-04",
+        "BR-22"
+      ],
+      "state": "NOT_PUBLISHED",
+      "consumer": "FixtureFreezeReader WHAT_IF_BASIS",
+      "operation_id": "researchCurrentSourceFreezeGetV1",
+      "missing": "a what-if basis body and its published schema (WhatIfBasis is a TypeScript interface only)",
+      "proof": {
+        "kind": "NONE",
+        "reason": "no published schema to scan against (BR-22)"
+      }
+    },
+    {
+      "id": "evidence-series",
+      "gaps": [
+        "BR-25",
+        "F5-04"
+      ],
+      "state": "NOT_PUBLISHED",
+      "consumer": "FixtureSeriesReader",
+      "operation_id": "researchEvidenceSeriesGetV1",
+      "missing": "a whole EvidenceSeries response",
+      "proof": {
+        "kind": "OPENAPI",
+        "openapi": "research-evidence.openapi.json",
+        "component": "EvidenceSeries"
+      }
+    },
+    {
+      "id": "window-native-execution",
+      "gaps": [
+        "BR-25",
+        "F5-04"
+      ],
+      "state": "NOT_PUBLISHED",
+      "consumer": "FixtureReplayReader WINDOW_EXECUTION",
+      "operation_id": "researchNativeExecutionRecordsGetV1",
+      "missing": "a WindowExecutionPage with EXECUTION rows (both window fixtures carry OBSERVATION / ANALYTICS rows only)",
+      "proof": {
+        "kind": "ROW_KIND",
+        "openapi": "research-window-execution.openapi.json",
+        "component": "WindowExecutionPage",
+        "row_kind": "EXECUTION"
+      }
+    },
+    {
+      "id": "window-compare",
+      "gaps": [
+        "BR-25",
+        "F5-04"
+      ],
+      "state": "NOT_PUBLISHED",
+      "consumer": "FixtureReplayReader WINDOW_COMPARE",
+      "operation_id": "researchWindowCompareGetV1",
+      "missing": "a whole WindowCompare response",
+      "proof": {
+        "kind": "OPENAPI",
+        "openapi": "research-window-execution.openapi.json",
+        "component": "WindowCompare"
+      }
+    },
+    {
+      "id": "progress-console",
+      "gaps": [
+        "BR-25",
+        "F5-04"
+      ],
+      "state": "NOT_PUBLISHED",
+      "consumer": "FixtureRunProgressReader CONSOLE",
+      "operation_id": "researchProgressConsoleGetV1",
+      "missing": "a ConsolePage response",
+      "proof": {
+        "kind": "OPENAPI",
+        "openapi": "research-progress.openapi.json",
+        "component": "ConsolePage"
+      }
+    },
+    {
+      "id": "run-sparkline",
+      "gaps": [
+        "BR-25",
+        "F5-04"
+      ],
+      "state": "NOT_PUBLISHED",
+      "consumer": "FixtureRunProgressReader SPARKLINE",
+      "operation_id": "researchRunLibrarySparklineV1",
+      "missing": "a RunSparklineResponse",
+      "proof": {
+        "kind": "OPENAPI",
+        "openapi": "research-run-library.openapi.json",
+        "component": "RunSparklineResponse"
+      }
+    },
+    {
+      "id": "run-library-page",
+      "gaps": [
+        "F5-04"
+      ],
+      "state": "NOT_PUBLISHED",
+      "consumer": "FixtureRunLibraryReader",
+      "operation_id": "researchRunLibraryListV1",
+      "missing": "a RunLibraryResponse page",
+      "proof": {
+        "kind": "OPENAPI",
+        "openapi": "research-run-library.openapi.json",
+        "component": "RunLibraryResponse"
+      }
+    },
+    {
+      "id": "run-requested-spec",
+      "gaps": [
+        "F5-04"
+      ],
+      "state": "NOT_PUBLISHED",
+      "consumer": "FixtureRunSpecReader",
+      "operation_id": "researchRunRequestedSpecGetV1",
+      "missing": "a RunRequestedSpec response",
+      "proof": {
+        "kind": "OPENAPI",
+        "openapi": "research-progress.openapi.json",
+        "component": "RunRequestedSpec"
+      }
+    },
+    {
+      "id": "historical-split",
+      "gaps": [
+        "F5-04"
+      ],
+      "state": "NOT_PUBLISHED",
+      "consumer": "FixtureSplitReader HISTORICAL",
+      "operation_id": "researchSplitDetailGetV1",
+      "missing": "a whole SplitDetail response",
+      "proof": {
+        "kind": "OPENAPI",
+        "openapi": "research-split.openapi.json",
+        "component": "SplitDetail"
+      }
+    },
+    {
+      "id": "current-source-evidence",
+      "gaps": [
+        "F5-04"
+      ],
+      "state": "NOT_PUBLISHED",
+      "consumer": "FixtureEvidenceBundleReader CURRENT_SOURCE",
+      "operation_id": "researchCurrentSourceEvidenceGetV1",
+      "missing": "a whole current-source evidence response (passport)",
+      "proof": {
+        "kind": "ZOD",
+        "schema": "ResearchCurrentSourceEvidenceResponseSchema"
+      }
+    },
+    {
+      "id": "admitting-preflight",
+      "gaps": [
+        "BR-69",
+        "F8-07"
+      ],
+      "state": "NOT_PUBLISHED",
+      "consumer": "FixtureRunAdmission preflight",
+      "operation_id": "researchPreflightCreateV1",
+      "missing": "a ResearchPreflightV1 that admits (may_create_run true, a run_admission, an unexpired token); the published one refuses",
+      "proof": {
+        "kind": "ADMITTING_PREFLIGHT",
+        "schema_version": "research.preflight.v1",
+        "reason": "the component references a parameter schema the test validator cannot resolve; the scan matches the schema_version and may_create_run instead"
+      }
+    },
+    {
+      "id": "run-create-response",
+      "gaps": [
+        "BR-69",
+        "F8-07"
+      ],
+      "state": "NOT_PUBLISHED",
+      "consumer": "FixtureRunAdmission create",
+      "operation_id": "researchRunCreateV1",
+      "missing": "a RunCreateResponse (research-run-create.reproduction.valid.json is a request)",
+      "proof": {
+        "kind": "OPENAPI",
+        "openapi": "research-run-create.openapi.json",
+        "component": "RunCreateResponse"
+      }
+    },
+    {
+      "id": "progress-read",
+      "gaps": [
+        "BR-69",
+        "F8-07"
+      ],
+      "state": "NOT_PUBLISHED",
+      "consumer": "FixtureRunAdmission progress",
+      "operation_id": "researchProgressGetV1",
+      "missing": "a whole ProgressRead (the research-progress.* fixtures are fragments)",
+      "proof": {
+        "kind": "OPENAPI",
+        "openapi": "research-progress.openapi.json",
+        "component": "ProgressRead"
+      }
+    },
+    {
+      "id": "progress-read-completed-sealed",
+      "gaps": [
+        "BR-77"
+      ],
+      "state": "NOT_PUBLISHED",
+      "consumer": "FixtureRunAdmission progress (REUSED)",
+      "operation_id": "researchProgressGetV1",
+      "missing": "a ProgressRead of a COMPLETED run whose evidence is SEALED",
+      "proof": {
+        "kind": "OPENAPI",
+        "openapi": "research-progress.openapi.json",
+        "component": "ProgressRead"
+      }
+    },
+    {
+      "id": "cancel-answer",
+      "gaps": [
+        "BR-77"
+      ],
+      "state": "NOT_PUBLISHED",
+      "consumer": "FixtureRunAdmission cancel",
+      "operation_id": "researchProgressCancelV1",
+      "missing": "a CancelResponse",
+      "proof": {
+        "kind": "OPENAPI",
+        "openapi": "research-progress.openapi.json",
+        "component": "CancelResponse"
+      }
+    }
+  ]
+}

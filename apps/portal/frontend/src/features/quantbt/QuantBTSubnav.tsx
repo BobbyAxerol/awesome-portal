@@ -7,6 +7,8 @@
  */
 import { Link, useLocation } from "react-router-dom";
 
+import { AI_NATIVE_ROOT } from "../ai-native/routes";
+import { aiNativeEntryPath } from "../ai-native/state/returnContext";
 import { QUANTBT_TABS, runTabPath } from "./routes";
 
 const LABELS: Record<(typeof QUANTBT_TABS)[number], string> = {
@@ -35,6 +37,8 @@ export function QuantBTSubnav({ runId }: { runId: string }) {
           </Link>
         );
       })}
+      {/* S12-P29 R5: the route's run rides to 01 as 00 `Discuss a run` hands it; nothing is created until the first Send. */}
+      <Link to={runId ? aiNativeEntryPath("ai_native_start", { run: runId, from: "run_overview_legacy", fromRef: runId }) : AI_NATIVE_ROOT} className="navtab">AI Native</Link>
     </nav>
   );
 }

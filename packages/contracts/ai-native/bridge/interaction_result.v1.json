@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ai-native.example/bridge/v1/interaction_result.v1.json",
+  "title": "ai_native.agent_bridge.interaction_result.v1",
+  "description": "status PROPOSED · BASELINE_RECEIVED 7818d563 (2026-10-22). submit_interaction_result body (V11 §9.3, §10.2). thanhvuong validates actor, CAS on expected_revision and interaction status before forwarding; Bobby only relays it to the model. An answer never becomes an approval to run code or a QuantBT run (effect is CONTEXT_ONLY).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "interaction_id", "task_id", "turn_id", "attempt_id", "expected_revision", "request_key", "actor_context_ref", "response", "effect"],
+  "properties": {
+    "schema_version": {"const": "ai_native.agent_bridge.interaction_result.v1"},
+    "interaction_id": {"$ref": "#/$defs/ref"},
+    "task_id": {"$ref": "#/$defs/ref"},
+    "turn_id": {"$ref": "#/$defs/ref"},
+    "attempt_id": {"$ref": "#/$defs/ref"},
+    "expected_revision": {"type": "integer", "minimum": 1},
+    "request_key": {"$ref": "#/$defs/ref", "description": "interaction_id:expected_revision"},
+    "actor_context_ref": {"$ref": "#/$defs/ref"},
+    "response": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "answers"],
+          "properties": {
+            "kind": {"const": "ANSWERED"},
+            "answers": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["question_id", "option_ids", "free_text"],
+                "properties": {
+                  "question_id": {"$ref": "#/$defs/ref"},
+                  "option_ids": {"type": "array", "items": {"$ref": "#/$defs/ref"}},
+                  "free_text": {"type": ["string", "null"], "maxLength": 4000}
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind"],
+          "properties": {"kind": {"const": "SKIPPED"}}
+        }
+      ]
+    },
+    "effect": {"const": "CONTEXT_ONLY"},
+    "responded_at": {"type": "string", "format": "date-time"}
+  },
+  "$defs": {
+    "ref": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:\\-]{0,199}$"}
+  }
+}

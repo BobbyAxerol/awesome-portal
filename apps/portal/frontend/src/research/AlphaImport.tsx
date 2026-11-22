@@ -49,6 +49,7 @@ import type {
   RegistryEntry,
   SourceResponse,
 } from "./alphaImportClient";
+import { aiNativeEntryPath, ENTRY_LINK_TITLES } from "../features/ai-native/state/returnContext";
 import { lineageHref } from "./LineageLink";
 import { ResearchScopedLineageLink as LineageLink } from "./ResearchScopedLink";
 import { ALPHA_SOURCE_SAMPLE, REQUIRED_FIELDS } from "./alphaImportSample";
@@ -797,6 +798,10 @@ function RegistryChip({
               run →
             </LineageLink>
           ) : null}
+          {/* S12-P29 R3: 06 opens cold; its `ref` is a session id, and this row holds an alpha. */}
+          <LineageLink to={aiNativeEntryPath("ai_native_next", { alpha: entry.alpha_id, from: "alpha_import", fromRef: entry.alpha_id })} action="registry-next-version" title={ENTRY_LINK_TITLES.next_version}>
+            next version →
+          </LineageLink>
         </span>
       </div>
       {canActivate ? (
@@ -1075,6 +1080,9 @@ export function AlphaImport(props: AlphaImportProps) {
     /* The pasted source is never persisted: a step that needs the parsed source or its gate receipt
        is restored only when that receipt is in memory, otherwise the wizard opens at step 1, silently. */
     if (wanted === 1 || (wanted === 2 && parse !== null) || (wanted === 3 && parse !== null && gates !== null)) return wanted;
+    /* A3-G (DX-420): a way back to one alpha's registry (`?alpha=` + `#step=register`, e.g. AI Native's Back to Alpha Import)
+       opens the step that lists it; that step reads no held parse, and its Register button says "Run gates first." */
+    if (wanted === 3 && contextAlpha !== null) return wanted;
     return stepForReceipts(gates, registration);
   });
   useEffect(() => { writeStepHash(view); }, [view]);

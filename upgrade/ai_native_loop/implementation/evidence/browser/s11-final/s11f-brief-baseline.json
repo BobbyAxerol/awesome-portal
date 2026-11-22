@@ -1,0 +1,369 @@
+{
+  "label": "PASS · fixture",
+  "lane": "AI Native e2e · fixture · system Chrome · page.route stubs",
+  "rows": [
+    {
+      "key": "s11f-brief-baseline@1280",
+      "journey": "s11f-brief-baseline",
+      "title": "S11-F1 · 01 Edit brief (save, re-read, moved brief 409 keeps the text) · Context brief / level rows · 05 Compare with baseline (one read, facts only)",
+      "width": 1280,
+      "height": 800,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "F1 01: the brief card reads the server's empty brief; Edit brief is the server's brief.save",
+          "ms": 172,
+          "ok": true
+        },
+        {
+          "step": "F2 Edit brief → question + scope → Save brief (double click) → one POST at seq 0 → revision 1 from the re-read",
+          "ms": 99,
+          "ok": true
+        },
+        {
+          "step": "F3 a revision saved elsewhere → the next save is 409 with revision 2 current; the typed text is kept; the card re-reads",
+          "ms": 108,
+          "ok": true
+        },
+        {
+          "step": "F4 Context: the brief row names revision 2 and its question; the level row names its typed absence",
+          "ms": 58,
+          "ok": true
+        },
+        {
+          "step": "F5 05 Actions → Compare with baseline → one GET for the readout's scope → facts dialog (NOT_COMPARABLE, data and cost model differ, values NOT_COMPUTED)",
+          "ms": 277,
+          "ok": true
+        }
+      ],
+      "step_count": 5,
+      "settled": [
+        {
+          "state": "01 brief empty",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "01 brief saved",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "01 brief context",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "05 compare with baseline",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 26,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 2,
+        "REGISTRY fixtures/registry.public.json": 2,
+        "REGISTRY fixtures/summary.healthy.json": 2,
+        "SHELL access self": 2,
+        "SAMPLE briefs/brief-empty re-keyed (seq, head, history from the held revisions)": 3,
+        "KNOWN 404 catalog-v2 (F6-21)": 1,
+        "ENGINE activity": 2,
+        "ENGINE snapshot + FE_FIXTURE s7Fixture / s7aSnapshot (SAMPLE memory/*)": 2,
+        "ENGINE session list": 2,
+        "CONTRACT research-preflight.dataset-catalog": 1,
+        "REPO e2e/research-foundation/run-library.json": 2,
+        "SAMPLE briefs/brief-two-revisions#aiNativeSessionBriefSaveV1 shape (the held revision)": 1,
+        "SAMPLE briefs/brief-two-revisions (error, current seq re-keyed)": 1,
+        "FE_FIXTURE readFixture(available).exposures": 2,
+        "FE_FIXTURE evidenceHub(HUB_VALUES) (research contract)": 1,
+        "FE_FIXTURE requestedSpec() (research contract)": 1,
+        "SAMPLE memory/profile-retracted-strength via s7Profile": 1,
+        "SAMPLE memory/readout-available (review state per attempt)": 1,
+        "SAMPLE baseline/baseline-probe-not-comparable re-keyed (session, scope, etag)": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/brief/revisions 201",
+        "POST /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/brief/revisions 409"
+      ],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)",
+        "409 POST /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/brief/revisions · SAMPLE briefs/brief-two-revisions (error, current seq re-keyed)"
+      ]
+    },
+    {
+      "key": "s11f-brief-baseline@1440",
+      "journey": "s11f-brief-baseline",
+      "title": "S11-F1 · 01 Edit brief (save, re-read, moved brief 409 keeps the text) · Context brief / level rows · 05 Compare with baseline (one read, facts only)",
+      "width": 1440,
+      "height": 900,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "F1 01: the brief card reads the server's empty brief; Edit brief is the server's brief.save",
+          "ms": 165,
+          "ok": true
+        },
+        {
+          "step": "F2 Edit brief → question + scope → Save brief (double click) → one POST at seq 0 → revision 1 from the re-read",
+          "ms": 97,
+          "ok": true
+        },
+        {
+          "step": "F3 a revision saved elsewhere → the next save is 409 with revision 2 current; the typed text is kept; the card re-reads",
+          "ms": 106,
+          "ok": true
+        },
+        {
+          "step": "F4 Context: the brief row names revision 2 and its question; the level row names its typed absence",
+          "ms": 60,
+          "ok": true
+        },
+        {
+          "step": "F5 05 Actions → Compare with baseline → one GET for the readout's scope → facts dialog (NOT_COMPARABLE, data and cost model differ, values NOT_COMPUTED)",
+          "ms": 257,
+          "ok": true
+        }
+      ],
+      "step_count": 5,
+      "settled": [
+        {
+          "state": "01 brief empty",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "01 brief saved",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "01 brief context",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "05 compare with baseline",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 26,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 2,
+        "REGISTRY fixtures/registry.public.json": 2,
+        "REGISTRY fixtures/summary.healthy.json": 2,
+        "SHELL access self": 2,
+        "SAMPLE briefs/brief-empty re-keyed (seq, head, history from the held revisions)": 3,
+        "KNOWN 404 catalog-v2 (F6-21)": 1,
+        "ENGINE activity": 2,
+        "ENGINE snapshot + FE_FIXTURE s7Fixture / s7aSnapshot (SAMPLE memory/*)": 2,
+        "ENGINE session list": 2,
+        "CONTRACT research-preflight.dataset-catalog": 1,
+        "REPO e2e/research-foundation/run-library.json": 2,
+        "SAMPLE briefs/brief-two-revisions#aiNativeSessionBriefSaveV1 shape (the held revision)": 1,
+        "SAMPLE briefs/brief-two-revisions (error, current seq re-keyed)": 1,
+        "FE_FIXTURE readFixture(available).exposures": 2,
+        "FE_FIXTURE evidenceHub(HUB_VALUES) (research contract)": 1,
+        "FE_FIXTURE requestedSpec() (research contract)": 1,
+        "SAMPLE memory/profile-retracted-strength via s7Profile": 1,
+        "SAMPLE memory/readout-available (review state per attempt)": 1,
+        "SAMPLE baseline/baseline-probe-not-comparable re-keyed (session, scope, etag)": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/brief/revisions 201",
+        "POST /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/brief/revisions 409"
+      ],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)",
+        "409 POST /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/brief/revisions · SAMPLE briefs/brief-two-revisions (error, current seq re-keyed)"
+      ]
+    },
+    {
+      "key": "s11f-brief-baseline@1680",
+      "journey": "s11f-brief-baseline",
+      "title": "S11-F1 · 01 Edit brief (save, re-read, moved brief 409 keeps the text) · Context brief / level rows · 05 Compare with baseline (one read, facts only)",
+      "width": 1680,
+      "height": 1050,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "F1 01: the brief card reads the server's empty brief; Edit brief is the server's brief.save",
+          "ms": 163,
+          "ok": true
+        },
+        {
+          "step": "F2 Edit brief → question + scope → Save brief (double click) → one POST at seq 0 → revision 1 from the re-read",
+          "ms": 95,
+          "ok": true
+        },
+        {
+          "step": "F3 a revision saved elsewhere → the next save is 409 with revision 2 current; the typed text is kept; the card re-reads",
+          "ms": 108,
+          "ok": true
+        },
+        {
+          "step": "F4 Context: the brief row names revision 2 and its question; the level row names its typed absence",
+          "ms": 57,
+          "ok": true
+        },
+        {
+          "step": "F5 05 Actions → Compare with baseline → one GET for the readout's scope → facts dialog (NOT_COMPARABLE, data and cost model differ, values NOT_COMPUTED)",
+          "ms": 261,
+          "ok": true
+        }
+      ],
+      "step_count": 5,
+      "settled": [
+        {
+          "state": "01 brief empty",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "01 brief saved",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "01 brief context",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "05 compare with baseline",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 26,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 2,
+        "REGISTRY fixtures/registry.public.json": 2,
+        "REGISTRY fixtures/summary.healthy.json": 2,
+        "SHELL access self": 2,
+        "SAMPLE briefs/brief-empty re-keyed (seq, head, history from the held revisions)": 3,
+        "KNOWN 404 catalog-v2 (F6-21)": 1,
+        "ENGINE activity": 2,
+        "ENGINE snapshot + FE_FIXTURE s7Fixture / s7aSnapshot (SAMPLE memory/*)": 2,
+        "ENGINE session list": 2,
+        "CONTRACT research-preflight.dataset-catalog": 1,
+        "REPO e2e/research-foundation/run-library.json": 2,
+        "SAMPLE briefs/brief-two-revisions#aiNativeSessionBriefSaveV1 shape (the held revision)": 1,
+        "SAMPLE briefs/brief-two-revisions (error, current seq re-keyed)": 1,
+        "FE_FIXTURE readFixture(available).exposures": 2,
+        "FE_FIXTURE evidenceHub(HUB_VALUES) (research contract)": 1,
+        "FE_FIXTURE requestedSpec() (research contract)": 1,
+        "SAMPLE memory/profile-retracted-strength via s7Profile": 1,
+        "SAMPLE memory/readout-available (review state per attempt)": 1,
+        "SAMPLE baseline/baseline-probe-not-comparable re-keyed (session, scope, etag)": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/brief/revisions 201",
+        "POST /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/brief/revisions 409"
+      ],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)",
+        "409 POST /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/brief/revisions · SAMPLE briefs/brief-two-revisions (error, current seq re-keyed)"
+      ]
+    }
+  ]
+}

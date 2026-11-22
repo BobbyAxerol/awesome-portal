@@ -13511,6 +13511,7 @@
                   "WORKSPACE_PROVISIONING_CONFLICT",
                   "PORTAL_AUTHORITY_UNAVAILABLE",
                   "REQUEST_REJECTED",
+                  "SERVICE_UNAVAILABLE",
                   "PORTAL_READ_STORE_UNAVAILABLE",
                   "INTERNAL_ERROR"
                 ],

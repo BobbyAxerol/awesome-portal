@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ai-native.example/bridge/v1/request.v1.json",
+  "title": "ai_native.agent_bridge.request.v1",
+  "description": "status PROPOSED · BASELINE_RECEIVED 7818d563 (2026-10-22). Consumer proposal of the start_turn / resume_turn envelope (V11 §9.4). Owner P. Actor context is resolved by the backend, never by browser or model JSON. No raw API key, OAuth token, cookie, password or session file is allowed; additionalProperties=false enforces it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "task_id", "turn_id", "attempt_id", "request_key",
+    "actor_context_ref", "connection_ref", "model_profile_ref", "instruction_pack_ref",
+    "context_manifest_ref", "message_bundle_ref", "tool_catalog_ref", "budget_ref", "policy_revision"
+  ],
+  "properties": {
+    "schema_version": {"const": "ai_native.agent_bridge.request.v1"},
+    "task_id": {"$ref": "#/$defs/ref"},
+    "turn_id": {"$ref": "#/$defs/ref"},
+    "attempt_id": {"$ref": "#/$defs/ref"},
+    "request_key": {
+      "description": "Idempotency key = turn_id + ':' + attempt_id (V11 §9.4 example). A resume reuses the same key.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.\\-]{0,199}:[A-Za-z0-9][A-Za-z0-9_.\\-]{0,199}$"
+    },
+    "actor_context_ref": {"$ref": "#/$defs/ref"},
+    "connection_ref": {"$ref": "#/$defs/ref", "description": "Handle to a Bobby-side secret or official account connection. Never the secret itself."},
+    "model_profile_ref": {"$ref": "#/$defs/ref"},
+    "instruction_pack_ref": {"$ref": "#/$defs/ref"},
+    "context_manifest_ref": {"$ref": "#/$defs/ref"},
+    "message_bundle_ref": {"$ref": "#/$defs/ref"},
+    "tool_catalog_ref": {"$ref": "#/$defs/ref"},
+    "budget_ref": {"$ref": "#/$defs/ref"},
+    "policy_revision": {"$ref": "#/$defs/ref"},
+    "context_delivery_plan": {
+      "$ref": "context_delivery_plan.v1.json",
+      "description": "[ĐỀ XUẤT] V11 §9.8 logical extension. Sent only when capabilities.contract.accepts_context_delivery_plan is true."
+    },
+    "resume": {
+      "description": "[ĐỀ XUẤT] Present only on resume_turn after a lost stream (V11 §9.6). Same turn_id, attempt_id and request_key; the bridge replays from after_sequence + 1.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["after_sequence", "reason"],
+      "properties": {
+        "after_sequence": {"type": "integer", "minimum": 0},
+        "reason": {"enum": ["STREAM_LOST", "CONSUMER_RESTART"]}
+      }
+    }
+  },
+  "$defs": {
+    "ref": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:\\-]{0,199}$"}
+  }
+}

@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ai-native.example/provider/v1/pricing_snapshot.v1.json",
+  "title": "ai_native.pricing_snapshot.v1",
+  "description": "status PROPOSED (S8-B1 schema, DX-247, CI-08, Q-22). The pricing snapshot file Bobby configures at AI_NATIVE_PRICING_SNAPSHOT_PATH: prices per million tokens as decimal strings at `scale`; no float, no example price ships. Absent or unreadable means every cost is UNKNOWN PRICING_NOT_CONFIGURED. Mirrors AiNativePricingSnapshotSchema (apps/control-api/src/ai-native/usage/usage-v2.contract.ts).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "pricing_ref",
+    "version",
+    "effective_from_utc_ms",
+    "currency",
+    "scale",
+    "per_million"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "ai_native.pricing_snapshot.v1"
+    },
+    "pricing_ref": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$"
+    },
+    "effective_from_utc_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+    },
+    "scale": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18
+    },
+    "per_million": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "uncached_input",
+        "cache_read",
+        "cache_write_buckets",
+        "cache_write_default",
+        "output"
+      ],
+      "properties": {
+        "uncached_input": {
+          "type": "string",
+          "pattern": "^[0-9]{1,30}(\\.[0-9]{1,18})?$"
+        },
+        "cache_read": {
+          "type": "string",
+          "pattern": "^[0-9]{1,30}(\\.[0-9]{1,18})?$"
+        },
+        "cache_write_buckets": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[0-9]{1,30}(\\.[0-9]{1,18})?$"
+          }
+        },
+        "cache_write_default": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9]{1,30}(\\.[0-9]{1,18})?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "output": {
+          "type": "string",
+          "pattern": "^[0-9]{1,30}(\\.[0-9]{1,18})?$"
+        }
+      }
+    }
+  }
+}

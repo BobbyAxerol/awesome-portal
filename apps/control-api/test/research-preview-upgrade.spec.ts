@@ -18,7 +18,8 @@ const allDir = join(__dirname, "..", "migrations");
 const urlFor = (name: string) => {
   const url = new URL(baseUrl); url.pathname = "/" + name; return url.toString();
 };
-const migrationNames = readdirSync(allDir).filter(name => name.endsWith(".sql")).sort();
+const migrationNames = readdirSync(allDir).filter(name => /\.(sql|js)$/.test(name)).sort();
+const migrationName = (file: string) => file.replace(/\.(sql|js)$/, "");
 const oldNames = migrationNames.filter(name => name < "1723680000070");
 let database: Pool;
 let oldLedger: string;
@@ -79,12 +80,12 @@ describe("P23 Research preview forward upgrade without ledger/data/auth rewrite"
   it("upgrades actual preview 067 through the current migration chain, preserving every historical ledger row and data/auth byte", async () => {
     expect(oldNames.at(-1)).toBe("1723680000067_research-journey-descriptor-v3.sql");
     await runControlApiMigrations(urlFor(databaseName), allDir, () => {});
-    expect(await ledger(oldNames.map(name => name.slice(0,-4)))).toBe(oldLedger);
+    expect(await ledger(oldNames.map(migrationName))).toBe(oldLedger);
     expect(await sentinelDigest()).toBe(sentinels);
     const applied = await database.query<{ name: string }>(`SELECT name FROM pgmigrations ORDER BY name`);
-    expect(applied.rows.map(row => row.name)).toEqual(migrationNames.map(name => name.slice(0, -4)));
+    expect(applied.rows.map(row => row.name)).toEqual(migrationNames.map(migrationName));
     const journey = await database.query(`SELECT revision, content_sha256 FROM research.journey_descriptor_registry ORDER BY revision`);
-    expect(journey.rows.map((row) => Number(row.revision))).toEqual([1, 2, 3, 4, 5]);
+    expect(journey.rows.map((row) => Number(row.revision))).toEqual([1, 2, 3, 4, 5, 6]); // A3 B2: 1723680000198 appends revision 6
     expect(journey.rows[3].content_sha256).toBe(
       "376acce59fa25435aebcf3ce225117d169415b6a1164617e5da11e68a82d5ab8",
     );

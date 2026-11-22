@@ -2,7 +2,7 @@
  * Every document below is a TEST_ONLY-valued fixture marked SOURCE_VERIFIED only so the derivation path is exercised: what the suite proves is
  * the writer's rules (exact decimals, typed absences, stated gaps, bounds, idempotence), not any financial fact. */
 import "reflect-metadata";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import type { Pool, PoolClient } from "pg";
@@ -17,6 +17,7 @@ import { ManagerSeriesRuntime } from "../src/execution-v2/manager-series-runtime
 import { queryManagerSeries } from "../src/execution-v2/manager-series";
 import { managerSeriesPublication } from "../src/execution-v2/manager-series-publication.contract";
 import { productReadFixture, OWN, PEER, PRIVATE } from "./elp2-product-read.fixture";
+import { reviewedResearchMigrationFiles } from "./helpers/reviewed-migration-history";
 
 const DAY = 86_400_000, T0 = 1_800_000_000_000;
 const CFG: ManagerSeriesConfig = { windows: ["30D"], maximum_total_points: 1_000, maximum_history_rows: 1_000 };
@@ -425,8 +426,8 @@ describe("BE-P16 runtime slot: the series writer may refuse, it can never fail t
 describe("BE-P16 migration 147: file hygiene (no PostgreSQL)", () => {
   const dir = resolve(__dirname, "../migrations"), name = "1723680000147_execution-manager-series-observations.sql";
   const sql = readFileSync(resolve(dir, name), "utf8"), [up, down] = sql.split("-- Down Migration");
-  it("is the only migration with its number and strictly after 146", () => {
-    const files = readdirSync(dir).filter(f => f.endsWith(".sql")).sort();
+  it("is unique in the verified Research lineage and directly after its 146", () => {
+    const files = reviewedResearchMigrationFiles(dir);
     expect(files.filter(f => f.startsWith("1723680000147_"))).toEqual([name]);
     expect(files.indexOf(name)).toBe(files.indexOf("1723680000146_execution-f0-apply-attempts.sql") + 1);
   });

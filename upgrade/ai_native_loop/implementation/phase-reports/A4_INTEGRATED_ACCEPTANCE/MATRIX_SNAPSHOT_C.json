@@ -1,0 +1,105 @@
+{
+  "schema_version": "a4-integrated-acceptance.matrix-snapshot.v1",
+  "candidate_sha": "f50ffde76530edd6497ac551e969ac7d03cde805",
+  "generated_at_utc": "2026-11-09T11:40:00Z",
+  "old_manifest": {
+    "path": "upgrade/ai_native_loop/implementation/CLOSING_MANIFEST.json (immutable, closing 10 on T)",
+    "sha256": "f703f2ff4de8e0a1045bdac45f356b886b92cda78b732f4d953176f9a60dd438",
+    "reported_totals_origin": "T closing 10 (ca431a50): specs 192/192 PASS; matrix statuses recorded by the T campaign"
+  },
+  "new_manifest": {
+    "path": "CLOSING_MANIFEST_C.json (this directory)",
+    "sha256": "87a05a0bd1f834712072ff83d8bc9b467a31c9de5c0a3045031323865acbe9a8",
+    "tool": "tools/closing_manifest.py --schema v2 --check PASS",
+    "inputs": "FEATURE_ACTION_TEST_MATRIX.json + QE_T_REGISTER.md as they stand in the C tree; receipts/f50ffde76530 (the C runs of this campaign); run_identity of the no-compute closing"
+  },
+  "caveat": "The matrix block below repeats the statuses written INTO the C tree by the T campaign (232 PASS / 4 NOT_RUN); they are not re-proven here. The campaign's own evidence at C is TEST_RESULTS.json (17 gates) and RESIDUAL_REGISTER.json; the receipts block counts only receipts written on C by this campaign (failed specs write none).",
+  "matrix_as_in_tree": {
+    "rows": 236,
+    "unique_ids": 236,
+    "status": {
+      "PASS": 232,
+      "NOT_RUN": 4
+    },
+    "core": {
+      "rows": 209,
+      "status": {
+        "PASS": 209
+      }
+    },
+    "disposition": {
+      "DECISION_RECORDED": 3,
+      "PROVIDER_PENDING": 1
+    },
+    "core_open_ids": [],
+    "matrix_digest": "35dae0100aab01b6"
+  },
+  "qe_t_as_in_tree": {
+    "rows": 108,
+    "status": {
+      "PASS": 106,
+      "BLOCKED": 1,
+      "NOT_RUN": 1
+    }
+  },
+  "receipts_written_on_c": {
+    "receipts": 356,
+    "by_status": {
+      "PASS": 356
+    },
+    "attempts": 450,
+    "first_attempt_pass": 296,
+    "failed_attempts": 94,
+    "receipts_with_failed_attempts": 60,
+    "skipped_attempt_dirs": 20,
+    "digest": "e3df8ea38cabb5e0"
+  },
+  "campaign_at_c": {
+    "real_e2e_no_compute": {
+      "rows": 118,
+      "PASS": 104,
+      "FAIL": 14,
+      "classification": {
+        "FAIL_PRECONDITION_EXCLUDED_DEPENDENCY": 11,
+        "F-G1-05 read_alpha (R-13)": 3
+      }
+    },
+    "compute_specs_not_run": 69,
+    "a3f_F25_C3": "FAIL (built-in not a registry row on a 0-run cell) → BLOCKED_ON_COMPUTE_ENVELOPE",
+    "ops_fault": {
+      "PASS": [
+        "ops_check",
+        "ops_check.db-pause",
+        "ops_check.db-stop",
+        "leak_scan",
+        "runbook_check"
+      ],
+      "FAIL": [
+        "br110 (F-G4-01, R-15)"
+      ]
+    },
+    "visual_pinned_image": "131/131 PASS",
+    "fixture_lane_mac": "150 tests: 140 PASS, 10 explained (F-G2-01 fixed, F-G2-02 env)",
+    "unit_ai_native": "1374/1374",
+    "lanes_vs_T_baseline": "4 SAME_AS_BASELINE, fe_vitest flaky pair (R-10), control_api_db migration order (R-09)",
+    "residual_register": {
+      "IN_PROGRESS": 1,
+      "BLOCKED": 6,
+      "PARTLY_RUN_NO_COMPUTE": 1,
+      "NOT_RUN": 7,
+      "BLOCKED_ON_COMPUTE_ENVELOPE": 2,
+      "REPAIRED_AT_C_VERIFIED_CONSUMER": 2,
+      "PARTLY_RESOLVED_AT_C": 1,
+      "HALF_CLOSED_HALF_PLATFORM": 1,
+      "PASS_UNDER_ENVELOPE": 1,
+      "NOTHING_TO_CLASSIFY_AT_C": 1,
+      "OPEN": 2,
+      "VERIFIED_CONSUMER_AT_C": 1,
+      "FIXED_PENDING_OWNER_REVIEW": 2,
+      "OPEN_NEW": 1,
+      "NEEDS_DIAGNOSIS": 1,
+      "RESOLVED_IN_HARNESS": 1,
+      "FAIL_AT_C_NEW": 1
+    }
+  }
+}

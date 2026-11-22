@@ -35,8 +35,9 @@ export async function w1w2ReadReceipt(home = DEFAULT_HOME, label = 'w1-w2-read-2
   try {
     await client.call('POST','/api/auth/login',{username:owner.username,credential:owner.password},[201]); authenticated = true;
     const journey = await get('journey',`/api/v1/research/journey?${q}`);
-    assert.equal(journey.descriptor.revision,5);
-    assert.equal(journey.descriptor.content_sha256,'7e408074d63ee35cf3074de84a70d98d5481472df31d38c8a6c3ab91da01c9be');
+    // A3 B2 (DX-443): the served Journey is revision 6 (AI Native Loop cards); revision 5 stays immutable in the registry.
+    assert.equal(journey.descriptor.revision,6);
+    assert.equal(journey.descriptor.content_sha256,'291b1e13edbb9d7b9ca81d54b086e1eade47b16ccc94e2d94c9d3cb1ba6a37ba');
     assert(journey.descriptor.phases.every(phase => !/shipped/i.test(phase.description)
       && phase.cards.every(card => !/shipped/i.test(card.description))));
     const conditional = await fetch(new URL(`/api/v1/research/journey?${q}`,BASE_URL), {
