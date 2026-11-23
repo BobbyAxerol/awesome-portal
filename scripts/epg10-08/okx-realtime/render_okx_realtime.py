@@ -31,6 +31,9 @@ WORKER_CONTAINER = "portal-execution-edge-okx-manager-projection-worker-1"
 DB_URL_DEST = "/run/secrets/projection-database-url"
 DB_URL_SRC = "/home/bobby/secure/portal-edge-okx-projection-20261123/projection-database-url"   # path only, never opened here
 MANIFEST_DEST = "/run/secrets/realtime-manager-activation.json"
+# Manager M0 source incarnation id of the OKX Manager (env TS_PORTAL_MANAGER_S1_SOURCE_ID there). Reproduced as sha256 of S1_DESCRIPTOR in scripts/epg10-08/okx-paper/okx_render.py (s1_source_id()).
+# Worker-only pin: validate_m0_page compares it with snapshot.source_id of account_balances and portfolios.
+OKX_S1_SOURCE_ID = "sha256:ac7c1cd2081f78e3ee7c04772cf7c109d8e5ad271c4f65eef4f63c0e55c5b175"
 MARK = "OWNER_SUPPLIED_REQUIRED"
 GATE_KEYS = ["h2_mtls_sha256", "auth_expiry_sha256", "resume_gap_epoch_sha256", "multi_replica_fanout_sha256", "slow_consumer_sha256",
              "source_loss_recovery_sha256", "terminal_client_sha256", "load_sha256", "rollback_sha256"]
@@ -171,7 +174,8 @@ def render(a):
         we[k] = env[k]
     we.update({"EDGE_MANAGER_PROJECTION_ENABLED": "true", "EDGE_MANAGER_V2_READ_ENABLED": "true", "EDGE_MANAGER_PROJECTION_OWNER_DIGEST": owner,
                "EDGE_PROJECTION_DATABASE_URL_FILE": DB_URL_DEST, "EDGE_MANAGER_EVENT_LEDGER_ENABLED": "false", "EDGE_REALTIME_SSE_ENABLED": "false",
-               "EDGE_ANALYTICS_QUERY_ENABLED": "false"})
+               "EDGE_ANALYTICS_QUERY_ENABLED": "false",
+               "EDGE_MANAGER_PROJECTION_S1_SOURCE_ID": OKX_S1_SOURCE_ID})
     for m in edge["volumes"]:
         if m["target"] in ("/run/manager-release/catalogue.json", "/run/manager-source-pin/pin.json"):
             worker["volumes"].append(m)

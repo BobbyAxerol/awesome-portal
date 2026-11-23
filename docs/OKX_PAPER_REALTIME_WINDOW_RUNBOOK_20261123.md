@@ -2,7 +2,7 @@
 
 Status: rendered offline, NOT applied. Ledger stays OFF (`EDGE_MANAGER_EVENT_LEDGER_ENABLED=false`): the OKX Manager has no events/anchor|tail routes.
 Files (all under `/home/bobby/.local/state/portal-execution-edge/releases/okx-realtime-20261123/`): `render/edge.okx-realtime.compose.json`, `render/edge.rollback.compose.json`,
-`render/worker.okx-projection.compose.json`, `render/worker.rollback.commands.txt`, `realtime-manager-activation.json`, `render/RENDER.sha256` (superseded by `okx-realtime-20261123-r4/`: image 4a843a00... tag `okx-realtime-20261123c` (diagnosable CycleMetadataDrift), manifest with inherited Paper evidence, ACCEPTED by the Rust acceptor), `inspect/` (0600 inspect captures). Renderer: `scripts/epg10-08/okx-realtime/render_okx_realtime.py`.
+`render/worker.okx-projection.compose.json`, `render/worker.rollback.commands.txt`, `realtime-manager-activation.json`, `render/RENDER.sha256` (superseded by `okx-realtime-20261123-r5/`: r4 + worker env EDGE_MANAGER_PROJECTION_S1_SOURCE_ID; image 4a843a00... tag `okx-realtime-20261123c` (diagnosable CycleMetadataDrift), manifest with inherited Paper evidence, ACCEPTED by the Rust acceptor), `inspect/` (0600 inspect captures). Renderer: `scripts/epg10-08/okx-realtime/render_okx_realtime.py`.
 Image `localhost/portal-execution-edge:okx-realtime-20261123` = `sha256:0057a24973375869746e8807e5d7b22e3c45a27ddf3d7aaa9001c1a41faf5372`. DB: `portal_projection_okx` in the existing projection-postgres container (already migrated 29/29 by the coordinator).
 
 ## Before the window (owner-only inputs; without them the manifest is a template the Rust acceptor refuses)
@@ -43,3 +43,8 @@ Nothing to change. It keeps image 167e031a and its own 3-tuple `/run/secrets/rea
 The first image (0057a249) refused every OKX cycle (`CycleMetadataDrift`): `validate_m0_page` hard-coded scope venue BINANCE for public.account_balances (`manager_projection_command.rs`, now `profile.venue()`).
 Fixed image `localhost/portal-execution-edge:okx-realtime-20261123b` = `sha256:4bbd549d7e55019aa760520324975814bd0ef9428d0252ad5c28a613eaafeb33`. The running worker must be recreated with `render/worker.okx-projection.compose.json` of r3 (`up -d --no-deps --pull never --force-recreate`); the worker rollback is still stop + rm.
 Remaining Binance literals in the projection/realtime/analytics path are in `#[cfg(test)]` modules only (checked by grep, file list in the commit message of the fix).
+
+## Update (r5): Manager M0 source pin
+Worker log from image c: `m0 feed=manager.portfolio: source_id snapshot=sha256:ac7c1cd2... expected=none`. The OKX Manager (`/opt/manager-s1/manager_s1.py`) puts `source_id` = its env `TS_PORTAL_MANAGER_S1_SOURCE_ID` into every account_balances/portfolios `source_snapshot` (edge-s1.v1, M0).
+That value is a fixed incarnation id, sha256 of the descriptor in `scripts/epg10-08/okx-paper/okx_render.py` (system_identifier, database, database_oid, reset bundle, source contract, catalogue seal); recomputing it gives exactly `sha256:ac7c1cd2...`. It is constant across restarts and cycles and changes only on a DB reset or a re-rendered Manager.
+`validate_m0_page` (`manager_projection_command.rs`, pin from `EDGE_MANAGER_PROJECTION_S1_SOURCE_ID`, `main.rs:423`) compares it with the snapshot: pinning the Manager's own value is the intended procedure (a changed incarnation then stops the worker). Only the worker reads it; the Edge does not project, so the Edge compose is unchanged.
