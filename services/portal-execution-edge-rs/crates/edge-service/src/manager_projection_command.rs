@@ -1247,7 +1247,7 @@ fn validate_m0_page(
     let scope_matches = match (&snapshot.scope, snapshot.relation.as_str()) {
         (None, "public.portfolios") => true,
         (Some(scope), "public.account_balances") => {
-            scope.mode == profile.environment() && scope.venue == "BINANCE"
+            scope.mode == profile.environment() && scope.venue == profile.venue()
         }
         _ => false,
     };
@@ -1551,6 +1551,39 @@ mod tests {
             .unwrap();
         assert!(validate_m0_page(&shared, portfolio, profile, 0, 1, false, Some(&digest)).is_ok());
         assert!(validate_m0_page(&shared, feed, profile, 0, 1, false, Some(&digest)).is_err());
+    }
+
+    #[test]
+    fn m0_worker_binds_the_scope_venue_to_the_profile() {
+        let feed = FEEDS
+            .iter()
+            .find(|feed| feed.feed_id == "relation.account_balances")
+            .copied()
+            .unwrap();
+        let digest = format!("sha256:{}", "a".repeat(64));
+        let okx = m0_meta("account_balances", "paper", "OKX", "COMPLETE");
+        let binance = m0_meta("account_balances", "paper", "BINANCE", "COMPLETE");
+        let check = |meta: &ManagerMeta, profile: ManagerProjectionProfile| {
+            validate_m0_page(meta, feed, profile, 0, 1, false, Some(&digest))
+        };
+        assert!(check(&okx, ManagerProjectionProfile::PaperOkx).is_ok());
+        assert!(check(&binance, ManagerProjectionProfile::PaperOkx).is_err());
+        assert!(check(&okx, ManagerProjectionProfile::Paper).is_err());
+        for profile in [
+            ManagerProjectionProfile::Paper,
+            ManagerProjectionProfile::Sandbox,
+            ManagerProjectionProfile::Live,
+        ] {
+            let meta = m0_meta(
+                "account_balances",
+                profile.environment(),
+                "BINANCE",
+                "COMPLETE",
+            );
+            assert!(check(&meta, profile).is_ok());
+        }
+        let wrong_mode = m0_meta("account_balances", "live", "OKX", "COMPLETE");
+        assert!(check(&wrong_mode, ManagerProjectionProfile::PaperOkx).is_err());
     }
 
     #[test]
