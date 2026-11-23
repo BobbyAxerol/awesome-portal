@@ -151,7 +151,9 @@ fn validate(
     {
         return Err(ManagerRealtimeActivationError::InvalidIntent);
     }
-    let expected = [
+    // The original release binds exactly the three Binance tuples and stays valid unchanged.
+    // A release that also carries the OKX Paper tuple binds exactly four. Nothing in between.
+    let legacy = [
         ("paper", "PAPER_BINANCE_USDM", "portal-execution-edge-paper"),
         (
             "sandbox",
@@ -160,7 +162,13 @@ fn validate(
         ),
         ("live", "LIVE_BINANCE_USDM", "portal-execution-edge-live"),
     ];
-    if evidence.profiles.len() != expected.len() {
+    let with_okx_paper = [
+        legacy[0],
+        legacy[1],
+        legacy[2],
+        ("paper", "PAPER_OKX_SWAP", "portal-execution-edge-paper-okx"),
+    ];
+    if evidence.profiles.len() != legacy.len() && evidence.profiles.len() != with_okx_paper.len() {
         return Err(ManagerRealtimeActivationError::ProfileSetInvalid);
     }
     let actual = evidence
@@ -174,7 +182,10 @@ fn validate(
             )
         })
         .collect::<BTreeSet<_>>();
-    if actual != expected.into_iter().collect() || evidence.profiles.iter().any(|p| !p.enabled) {
+    if (actual != legacy.into_iter().collect() && actual != with_okx_paper.into_iter().collect())
+        || actual.len() != evidence.profiles.len()
+        || evidence.profiles.iter().any(|p| !p.enabled)
+    {
         return Err(ManagerRealtimeActivationError::ProfileSetInvalid);
     }
     for value in evidence
@@ -341,5 +352,56 @@ mod tests {
             accept_manager_realtime_activation(value),
             Err(ManagerRealtimeActivationError::DigestInvalid)
         ));
+    }
+
+    #[test]
+    fn okx_paper_tuple_is_accepted_only_as_the_exact_four_profile_set() {
+        let okx = ManagerRealtimeProfile {
+            environment: "paper".to_owned(),
+            profile_id: "PAPER_OKX_SWAP".to_owned(),
+            audience: "portal-execution-edge-paper-okx".to_owned(),
+            catalogue_digest: digest('a'),
+            enabled: true,
+        };
+        let mut four = evidence();
+        four.profiles.push(okx.clone());
+        let accepted = accept_manager_realtime_activation(four).unwrap();
+        assert_eq!(
+            accepted
+                .profile("paper", "PAPER_OKX_SWAP")
+                .unwrap()
+                .audience,
+            "portal-execution-edge-paper-okx"
+        );
+        assert!(accepted.profile("paper", "PAPER_BINANCE_USDM").is_ok());
+        assert_eq!(
+            accepted.profile("live", "PAPER_OKX_SWAP"),
+            Err(ManagerRealtimeActivationError::ProfileBindingDenied)
+        );
+
+        // OKX replacing a Binance tuple, OKX alone, a duplicate, a wrong audience and a
+        // disabled OKX entry are all refused.
+        let mut replaced = evidence();
+        replaced.profiles[0] = okx.clone();
+        let mut alone = evidence();
+        alone.profiles = vec![okx.clone()];
+        let mut duplicate = evidence();
+        duplicate.profiles.push(duplicate.profiles[0].clone());
+        let mut audience = evidence();
+        audience.profiles.push(ManagerRealtimeProfile {
+            audience: "portal-execution-edge-paper".to_owned(),
+            ..okx.clone()
+        });
+        let mut disabled = evidence();
+        disabled.profiles.push(ManagerRealtimeProfile {
+            enabled: false,
+            ..okx
+        });
+        for value in [replaced, alone, duplicate, audience, disabled] {
+            assert!(matches!(
+                accept_manager_realtime_activation(value),
+                Err(ManagerRealtimeActivationError::ProfileSetInvalid)
+            ));
+        }
     }
 }
