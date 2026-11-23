@@ -418,4 +418,23 @@ mod tests {
         assert!(accepted.profile("paper", "PAPER_BINANCE_USDM").is_ok());
         println!("ACCEPTED manifest_digest={}", accepted.manifest_digest());
     }
+
+    /// Offline validation of a rendered manifest for any profile:
+    /// `N26_MANIFEST=<path> N26_PROFILE=PAPER_BINANCE_USDM cargo test -p source-qualification -- --ignored rendered_manifest`.
+    #[test]
+    #[ignore = "needs N26_MANIFEST and N26_PROFILE"]
+    fn rendered_manifest_is_accepted_for_the_named_profile() {
+        let path = std::env::var("N26_MANIFEST").expect("N26_MANIFEST");
+        let profile = std::env::var("N26_PROFILE").expect("N26_PROFILE");
+        let evidence: ManagerRealtimeActivationEvidence =
+            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let accepted = accept_manager_realtime_activation(evidence).unwrap();
+        let selected = accepted.profile("paper", &profile).unwrap();
+        println!(
+            "ACCEPTED profile={} catalogue_digest={} manifest_digest={}",
+            selected.profile_id,
+            selected.catalogue_digest,
+            accepted.manifest_digest()
+        );
+    }
 }
