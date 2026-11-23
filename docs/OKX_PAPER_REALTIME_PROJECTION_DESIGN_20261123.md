@@ -65,7 +65,7 @@ Tests added: `okx_paper_tuple_is_accepted_only_as_the_exact_four_profile_set` (s
 - epg10_11_restore needs a restored database with bootstrap rows; it fails the same way on origin/dev 407ea5f9f (empty DB: `generations > 0` assertion), so it is a fixture precondition, not this slice.
 - Migration 0029: verified on scratch Postgres 16 after 0001-0028 with a Binance heartbeat row present (OKX insert refused before, accepted after, unknown id refused, default constraint names matched).
 - Caution: sqlx `migrate!` does not track new migration files; a reused target dir kept a stale binary until src/lib.rs was touched. Build images from a clean target.
-- Whether the OKX Manager catalogue exposes the 12 feeds the projection requires (`feed_count = 12`, 0012:62) and a `venue`/`profile_id` visible marker: not checked.
+- Whether the OKX Manager catalogue exposes the 12 feeds the projection requires (13 feeds: `FEEDS` at `manager-projection/src/lib.rs:247`; the 12 in `0012_manager_projection.sql:62` was widened to 12 or 13 by `0013_manager_query_analytics.sql:8`) and a `venue`/`profile_id` visible marker: not checked.
 - Whether the OKX Manager facade supports the event-log anchor/tail extension: not checked.
 - Analytics/tiles OKX-specific rendering (`analytics/src/tiles.rs` Binance only in tests): not checked.
 - Whether Core needs realtime/ledger/history from these Edge routes or from Core-side mirrors: not checked.
@@ -83,3 +83,40 @@ Total about 20-25 hours, of which 3-4 is a host window.
 - Rebuilt crates: manager-projection, projection-store-pg, source-qualification, and edge-service (depends on all three: edge-service/Cargo.toml:29,37,46), plus their dependents.
 - Size/time: image 100-130 MB. Release build time not measured; a cold debug `--no-run` of edge-service at 1 CPU took 6m27s, so budget 15-25 min for release at --cpus 2.
 - Also: new image digest means EDS-12/N29 ledger re-check, a new N26 manifest, runtime pieces of section 5, and the compose files under `deploy/` (compose.execution-manager-realtime.yaml, compose.execution-edge.yaml) for the OKX instance (not checked whether they need an OKX variant).
+
+## 9. Checklist against the OKX Manager catalogue (names only)
+Feeds (`manager-projection/src/lib.rs:247-355`, `FEEDS`, 13). A complete cycle is refused with `MissingCatalogueFeed` unless every relation below exists in the catalogue
+(`validate_catalogue_for_complete_cycle`, lib.rs:223-236). Named feeds map to relations at lib.rs:195-205 (`ManagerProjectionSource::relation_id`).
+- manager.order -> public.orders (Transactional)
+- manager.fill -> public.fills (Transactional)
+- manager.position -> public.positions_v2 (AccountState)
+- manager.account -> public.accounts (AccountState)
+- manager.reconciliation -> public.reconciliation_findings (AccountState)
+- manager.portfolio -> public.portfolios (Metadata)
+- relation.strategy_deployments -> public.strategy_deployments (Metadata)
+- relation.account_balances -> public.account_balances (AccountState)
+- relation.account_policies -> public.account_policies (Metadata)
+- relation.account_reservations -> public.account_reservations (AccountState)
+- relation.portfolio_allocations -> public.portfolio_allocations (Metadata)
+- relation.risk_profiles -> public.risk_profiles (Metadata)
+- relation.domain_events -> public.domain_events (Transactional)
+Every relation must have a non-empty key (primary key) column list: the stable source key is built from it (lib.rs:421-441). public.command_journal is mapped (lib.rs:204) but is not one of the 13 feeds.
+Profile markers: a relation may declare only these `profile_columns` (lib.rs:173-191); any other declared marker returns `ProfileBindingMismatch`:
+- `profile_id` must equal PAPER_OKX_SWAP; `mode` and `environment` must equal `paper`; `venue` must equal `OKX` (changed by this slice, `ManagerProjectionProfile::venue`).
+- Only visible values are checked: a missing field is not an error (lib.rs:184-190). Hidden markers/fixed context are not scope proof.
+- `catalogue.relation(schema, relation)` is how the Edge looks them up; catalogue digest must be the same across all feeds of a cycle (`validate_feed`, lib.rs:893-905).
+Realtime also needs (`main.rs:4373-4385`): the ACTIVE manager projection epoch's profile_id and catalogue_digest must equal the N26 manifest entry.
+
+## 10. Event ledger: what the Manager must serve
+Edge side: `manager-extension-contract/src/lib.rs`. Operations (fixed paths, no arbitrary path, lib.rs:177-194):
+- GET `/portal/execution/v2/manager/events/anchor?resync=<bool>` (operation_id `managerEventLedgerAnchorV1`)
+- GET `/portal/execution/v2/manager/events/tail?lease_token=<opaque>&cursor=<opaque>&page_rows=<1..1000>` (operation_id `managerEventLedgerTailV1`; max 1000 rows, 8 MiB response, lib.rs:25-26)
+Outer envelope (decode_extension_success_for_profile, lib.rs:355-395): `contract_revision`=`trading-system.portal-execution.event-ledger.v1`, `authority`=`EXECUTION_CELL`, `profile_id`=PAPER_OKX_SWAP,
+`availability`=AVAILABLE, `schema_version`=`trading-system.portal-execution.event-ledger-envelope.v1` (lib.rs:29), `freshness` in FRESH|AGING|DEGRADED|STALE, `completeness` in COMPLETE|PARTIAL|POLL_BOUNDED, `as_of_ms` >= 0, `data` object.
+Anchor `data` (lib.rs:775-811): `operation_id`, `snapshot_semantics`=EVENT_LOG_ANCHOR, `source_epoch`, `epoch` (lease epoch), `lease_token`, `cursor`, `lease_expires_at`, and `snapshot` { `snapshot_semantics`=EVENT_LOG_ANCHOR,
+`records`=[] (must be empty: no backfill), `source_epoch` (equal to the outer one), `watermark_sequence`, `retention_floor` (>=1 and <= watermark+1), `observed_at` }.
+Tail `data` (lib.rs:813-860): `operation_id`, `snapshot_semantics`=EVENT_LOG_ANCHOR, `source_epoch`, `epoch`, `cursor` (next), `retention_floor` (>=1), `as_of`, `events`[] with consecutive `source_sequence` (gap = error).
+Event (lib.rs:863-920): `source_sequence` (>0), `event_id`, `entity`, `entity_id`, `entity_version`, `operation` UPSERT|DELETE, `observed_at`, `record` object with `occurred_at` and none of the keys raw, raw_request, raw_response, credential, secret, payload (lib.rs:1061-1077);
+`supersedes_event_id` required for DELETE and forbidden for UPSERT.
+Edge usage: `manager_event_ledger_command.rs` (anchor at :347-387, admission manifest check :618-635, request through `admitted_extension_execute` :706). The Manager must also have the route allowed by the OKX source proxy location files (not checked).
+This is the Edge contract only; whether the OKX Manager implements these two routes is not checked here.
