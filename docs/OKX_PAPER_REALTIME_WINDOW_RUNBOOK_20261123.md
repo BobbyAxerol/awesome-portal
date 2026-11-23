@@ -2,7 +2,7 @@
 
 Status: rendered offline, NOT applied. Ledger stays OFF (`EDGE_MANAGER_EVENT_LEDGER_ENABLED=false`): the OKX Manager has no events/anchor|tail routes.
 Files (all under `/home/bobby/.local/state/portal-execution-edge/releases/okx-realtime-20261123/`): `render/edge.okx-realtime.compose.json`, `render/edge.rollback.compose.json`,
-`render/worker.okx-projection.compose.json`, `render/worker.rollback.commands.txt`, `realtime-manager-activation.json`, `render/RENDER.sha256` (superseded by `okx-realtime-20261123-r3/`: image 4bbd549d... tag `okx-realtime-20261123b`, manifest with inherited Paper evidence, ACCEPTED by the Rust acceptor), `inspect/` (0600 inspect captures). Renderer: `scripts/epg10-08/okx-realtime/render_okx_realtime.py`.
+`render/worker.okx-projection.compose.json`, `render/worker.rollback.commands.txt`, `realtime-manager-activation.json`, `render/RENDER.sha256` (superseded by `okx-realtime-20261123-r4/`: image 4a843a00... tag `okx-realtime-20261123c` (diagnosable CycleMetadataDrift), manifest with inherited Paper evidence, ACCEPTED by the Rust acceptor), `inspect/` (0600 inspect captures). Renderer: `scripts/epg10-08/okx-realtime/render_okx_realtime.py`.
 Image `localhost/portal-execution-edge:okx-realtime-20261123` = `sha256:0057a24973375869746e8807e5d7b22e3c45a27ddf3d7aaa9001c1a41faf5372`. DB: `portal_projection_okx` in the existing projection-postgres container (already migrated 29/29 by the coordinator).
 
 ## Before the window (owner-only inputs; without them the manifest is a template the Rust acceptor refuses)

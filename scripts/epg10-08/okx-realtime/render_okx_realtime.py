@@ -22,8 +22,8 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 RENDERER_SHA256 = "a6e5e62b9f6fd7c80a4ebb729f730b9634900f9d878ab60d883c0c76b9cc129a"  # render_t3.py on feat/t3-catalogue-4-relations-20261119 @ 5e026d107
-NEW_IMAGE_ID = "sha256:4bbd549d7e55019aa760520324975814bd0ef9428d0252ad5c28a613eaafeb33"
-NEW_IMAGE_REF = "localhost/portal-execution-edge@" + NEW_IMAGE_ID  # tag localhost/portal-execution-edge:okx-realtime-20261123b points at the same id
+NEW_IMAGE_ID = "sha256:4a843a00a022eb7539d4242d724f9d1b38c62187fa9a4e95f392f310d98aa55b"
+NEW_IMAGE_REF = "localhost/portal-execution-edge@" + NEW_IMAGE_ID  # tag localhost/portal-execution-edge:okx-realtime-20261123c points at the same id
 OLD_IMAGE_ID = "sha256:8a968a68aa57fbe16ece0ac14b7a19c7fedb98419d0272b42ce04c744cc875a7"
 OKX = {"environment": "paper", "profile_id": "PAPER_OKX_SWAP", "audience": "portal-execution-edge-paper-okx"}
 EDGE_CONTAINER = "portal-execution-edge-okx-execution-edge-1"
