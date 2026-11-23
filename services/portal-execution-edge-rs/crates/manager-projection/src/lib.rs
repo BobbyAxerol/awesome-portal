@@ -1340,9 +1340,15 @@ mod tests {
         assert_eq!(profile.profile_id(), "PAPER_OKX_SWAP");
         let markers = ["profile_id", "mode", "environment", "venue"].map(str::to_owned);
         let mut fields = BTreeMap::from([
-            ("profile_id".to_owned(), ManagerValue::Text("PAPER_OKX_SWAP".to_owned())),
+            (
+                "profile_id".to_owned(),
+                ManagerValue::Text("PAPER_OKX_SWAP".to_owned()),
+            ),
             ("mode".to_owned(), ManagerValue::Text("paper".to_owned())),
-            ("environment".to_owned(), ManagerValue::Text("paper".to_owned())),
+            (
+                "environment".to_owned(),
+                ManagerValue::Text("paper".to_owned()),
+            ),
             ("venue".to_owned(), ManagerValue::Text("OKX".to_owned())),
         ]);
         assert!(validate_visible_markers(profile, &markers, &fields).is_ok());
@@ -1350,8 +1356,13 @@ mod tests {
         assert!(validate_visible_markers(profile, &markers, &fields).is_err());
         // The Binance profiles keep refusing OKX rows.
         fields.insert("venue".to_owned(), ManagerValue::Text("OKX".to_owned()));
-        fields.insert("profile_id".to_owned(), ManagerValue::Text("PAPER_BINANCE_USDM".to_owned()));
-        assert!(validate_visible_markers(ManagerProjectionProfile::Paper, &markers, &fields).is_err());
+        fields.insert(
+            "profile_id".to_owned(),
+            ManagerValue::Text("PAPER_BINANCE_USDM".to_owned()),
+        );
+        assert!(
+            validate_visible_markers(ManagerProjectionProfile::Paper, &markers, &fields).is_err()
+        );
     }
 
     #[test]
