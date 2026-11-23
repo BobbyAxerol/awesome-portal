@@ -1,6 +1,6 @@
 # PAPER_OKX_SWAP realtime, event ledger and durable projection: design (2026-11-23)
 
-Status: design plus an uncompiled code slice (commit on this branch). Read-only survey of `origin/dev` 407ea5f9f. Paths below are under
+Status: design plus a code slice, tested locally: unit tests of manager-projection (76), source-qualification (28) and projection-store-pg (23), the Postgres-backed integration suites of projection-store-pg against a --rm scratch Postgres 16 (epg10_04 bootstrap/p16, epg10_06 manager incl. an OKX commit/read-back test, epg10_07), and `cargo test -p edge-service --no-run` compiles. Not shadow-certified, no image built. Read-only survey of `origin/dev` 407ea5f9f. Paths below are under
 `services/portal-execution-edge-rs/crates/`. Anything marked "not checked" was not opened.
 
 ## 1. Where the profile set is hard-coded
@@ -61,8 +61,10 @@ Tests added: `okx_paper_tuple_is_accepted_only_as_the_exact_four_profile_set` (s
 - Secrets by name: projection database URL file, realtime activation manifest, event-ledger admission manifest, source client identity, source CA.
 
 ## 6. Unknowns
-- No cargo toolchain 1.85.1 or vendored crates on the host; nothing here was compiled or tested (see Report). rustfmt not run.
-- Migration constraint names and behaviour on a real Postgres: not run.
+- Toolchain: rustup 1.85.1 + crates cache at /home/bobby/.cache/edge-rust-1.85.1 (3.0G), used via qdl-rust-builder:1.82.0-v2.3.2 (the rust-toolchain.toml makes rustup fetch 1.85.1).
+- epg10_11_restore needs a restored database with bootstrap rows; it fails the same way on origin/dev 407ea5f9f (empty DB: `generations > 0` assertion), so it is a fixture precondition, not this slice.
+- Migration 0029: verified on scratch Postgres 16 after 0001-0028 with a Binance heartbeat row present (OKX insert refused before, accepted after, unknown id refused, default constraint names matched).
+- Caution: sqlx `migrate!` does not track new migration files; a reused target dir kept a stale binary until src/lib.rs was touched. Build images from a clean target.
 - Whether the OKX Manager catalogue exposes the 12 feeds the projection requires (`feed_count = 12`, 0012:62) and a `venue`/`profile_id` visible marker: not checked.
 - Whether the OKX Manager facade supports the event-log anchor/tail extension: not checked.
 - Analytics/tiles OKX-specific rendering (`analytics/src/tiles.rs` Binance only in tests): not checked.
@@ -72,3 +74,12 @@ Tests added: `okx_paper_tuple_is_accepted_only_as_the_exact_four_profile_set` (s
 Compile fix + tests of this slice: 3-4 (needs a toolchain with a registry cache). Postgres-backed tests incl. migration: 3. Review fixes: 2. Image build + digests + ledgers: 3-4.
 Runtime preparation (DB, worker, manifests, owner evidence): 6-8. Host window (create DB, start worker, bootstrap epoch, enable flags, SSE and ledger proof, rollback): 3-4.
 Total about 20-25 hours, of which 3-4 is a host window.
+
+## 8. What remains for the image build (not built)
+- Recipe: `deploy/images/execution-edge.Dockerfile` (stage 1 `rust:1.85.1-slim-bookworm`, `cargo build --locked --release --package edge-service`); plans in
+  `docs/EDGE_IMAGE_BUILD_AND_ROLL_PLAN_20261116.md` section 3 (3a repo Dockerfile, 3b capped binary build + overlay) and `docs/OKX_PAPER_EDGE_AUTHORITY_PLAN_20261118.md:51-71`
+  (the 8a968a68 image: `DOCKER_BUILDKIT=0 docker build --pull=false --network none -t localhost/portal-execution-edge:okx-paper-20261118 $CTX`).
+- Tag convention on the host: `localhost/portal-execution-edge:<purpose>-<YYYYMMDD>` (from-running-source-20261116 = 167e031a, okx-paper-20261118 = 8a968a68, 128MB).
+- Rebuilt crates: manager-projection, projection-store-pg, source-qualification, and edge-service (depends on all three: edge-service/Cargo.toml:29,37,46), plus their dependents.
+- Size/time: image 100-130 MB. Release build time not measured; a cold debug `--no-run` of edge-service at 1 CPU took 6m27s, so budget 15-25 min for release at --cpus 2.
+- Also: new image digest means EDS-12/N29 ledger re-check, a new N26 manifest, runtime pieces of section 5, and the compose files under `deploy/` (compose.execution-manager-realtime.yaml, compose.execution-edge.yaml) for the OKX instance (not checked whether they need an OKX variant).
