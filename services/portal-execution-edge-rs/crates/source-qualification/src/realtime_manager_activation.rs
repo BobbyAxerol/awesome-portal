@@ -404,4 +404,18 @@ mod tests {
             ));
         }
     }
+
+    /// Offline validation of a rendered release file: `OKX_N26_MANIFEST=<path> cargo test -p source-qualification -- --ignored`.
+    #[test]
+    #[ignore = "needs OKX_N26_MANIFEST pointing at a rendered manifest"]
+    fn rendered_okx_manifest_is_accepted_and_selects_the_okx_tuple() {
+        let path = std::env::var("OKX_N26_MANIFEST").expect("OKX_N26_MANIFEST");
+        let evidence: ManagerRealtimeActivationEvidence =
+            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let accepted = accept_manager_realtime_activation(evidence).unwrap();
+        let okx = accepted.profile("paper", "PAPER_OKX_SWAP").unwrap();
+        assert_eq!(okx.audience, "portal-execution-edge-paper-okx");
+        assert!(accepted.profile("paper", "PAPER_BINANCE_USDM").is_ok());
+        println!("ACCEPTED manifest_digest={}", accepted.manifest_digest());
+    }
 }

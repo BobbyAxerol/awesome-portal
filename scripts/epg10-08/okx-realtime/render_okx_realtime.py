@@ -99,10 +99,11 @@ def manifest(evidence):
     g = ev.get("gate", {})
     tuples = [("paper", "PAPER_BINANCE_USDM", "portal-execution-edge-paper"), ("sandbox", "SANDBOX_BINANCE_USDM", "portal-execution-edge-sandbox"),
               ("live", "LIVE_BINANCE_USDM", "portal-execution-edge-live"), ("paper", "PAPER_OKX_SWAP", "portal-execution-edge-paper-okx")]
+    inherited = ev.get("profile_catalogue", {})  # Paper manifest digests for the three Binance tuples (not enforced by the OKX Edge)
     live_filler = "sha256:" + sha(b"LIVE_BINANCE_USDM:no-manager-release-on-this-host")
     return {
         "schema_version": "execution.manager-realtime-activation.v2", "delivery_profile": "current_projection", "resource": "execution:manager-realtime",
-        "profiles": [{"environment": e, "profile_id": p, "audience": a, "catalogue_digest": CATALOGUE.get(p, live_filler), "enabled": True} for e, p, a in tuples],
+        "profiles": [{"environment": e, "profile_id": p, "audience": a, "catalogue_digest": CATALOGUE["PAPER_OKX_SWAP"] if p == "PAPER_OKX_SWAP" else inherited.get(p, CATALOGUE.get(p, live_filler)), "enabled": True} for e, p, a in tuples],
         "compatibility": {"projection_schema_version": "portal.execution.manager-projection.v2",
                           "projection_adapter_version": "portal.execution.manager-projection.manager-v2.runtime.v6",
                           "realtime_contract_revision": "execution.realtime.v2", "edge_image_digest": NEW_IMAGE_ID,
