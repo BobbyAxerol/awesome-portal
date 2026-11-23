@@ -69,9 +69,13 @@ struct Fixture {
     epoch: Uuid,
     lease: ManagerProjectionLeaseGrant,
     catalogue: String,
+    profile_id: &'static str,
 }
 impl Fixture {
     async fn new() -> Self {
+        Self::with_profile("PAPER_BINANCE_USDM").await
+    }
+    async fn with_profile(profile_id: &'static str) -> Self {
         assert_eq!(std::env::var("EPG10_TEST_ONLY").as_deref(), Ok("1"));
         let url = std::env::var("TEST_PROJECTION_DATABASE_URL")
             .expect("owned disposable PG required; never skip");
@@ -129,12 +133,13 @@ impl Fixture {
             epoch,
             lease,
             catalogue,
+            profile_id,
         }
     }
     fn cycle(&self, view: &View, step: i64) -> ManagerCycleCommitInput {
         ManagerCycleCommitInput {
             cycle_id: id("unresolved"),
-            profile_id: "PAPER_BINANCE_USDM".to_owned(),
+            profile_id: self.profile_id.to_owned(),
             catalogue_digest: self.catalogue.clone(),
             source_input_digest: hash(&(ADAPTER, &self.catalogue, view)),
             feed_count: 13,
@@ -369,6 +374,39 @@ async fn manager_recurrence_restores_full_snapshot_oracle() {
     assert_ne!(last.cycle_id, first.cycle_id);
     assert_eq!((applied, removed), (1, 0));
     assert_eq!(f.journal_count().await, 130);
+}
+
+#[tokio::test]
+async fn okx_paper_profile_commits_and_reads_back_through_the_store() {
+    let f = Fixture::with_profile("PAPER_OKX_SWAP").await;
+    let a = rows(16);
+    let (cycle, _, applied, removed) = f.commit(&a, 1).await;
+    assert_eq!((applied, removed), (16, 0));
+    assert_eq!(cycle.profile_id, "PAPER_OKX_SWAP");
+    let stored: Vec<String> = sqlx::query_scalar(
+        "SELECT profile_id FROM portal_projection.manager_projection_cycles WHERE epoch_id=$1",
+    )
+    .bind(f.epoch)
+    .fetch_all(&f.pool)
+    .await
+    .unwrap();
+    assert_eq!(stored, vec!["PAPER_OKX_SWAP".to_owned()]);
+    let commits: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM portal_projection.manager_projection_commits WHERE epoch_id=$1 AND profile_id='PAPER_OKX_SWAP'",
+    )
+    .bind(f.epoch)
+    .fetch_one(&f.pool)
+    .await
+    .unwrap();
+    assert!(commits > 0);
+    // assert_oracle inside commit() already read every row back through load_entity.
+    let mut wrong = f.cycle(&a, 2);
+    wrong.profile_id = "PAPER_OKX_USDM".to_owned();
+    assert!(f
+        .store
+        .manager_projection_cycle_id(&f.scope, f.epoch, f.lease.proof(), &wrong)
+        .await
+        .is_err());
 }
 
 #[tokio::test]
@@ -1396,6 +1434,7 @@ async fn source_health_rollback_invalidates_retained_proof_until_full_recovery()
         epoch: next_epoch,
         lease: next_lease,
         catalogue: old.catalogue.clone(),
+        profile_id: old.profile_id,
     };
     let next_attempt = next
         .store
