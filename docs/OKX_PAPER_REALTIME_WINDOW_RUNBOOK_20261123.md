@@ -2,7 +2,7 @@
 
 Status: rendered offline, NOT applied. Ledger stays OFF (`EDGE_MANAGER_EVENT_LEDGER_ENABLED=false`): the OKX Manager has no events/anchor|tail routes.
 Files (all under `/home/bobby/.local/state/portal-execution-edge/releases/okx-realtime-20261123/`): `render/edge.okx-realtime.compose.json`, `render/edge.rollback.compose.json`,
-`render/worker.okx-projection.compose.json`, `render/worker.rollback.commands.txt`, `realtime-manager-activation.json`, `render/RENDER.sha256` (superseded by `okx-realtime-20261123-r2/`: manifest with inherited Paper evidence, ACCEPTED by the Rust acceptor), `inspect/` (0600 inspect captures). Renderer: `scripts/epg10-08/okx-realtime/render_okx_realtime.py`.
+`render/worker.okx-projection.compose.json`, `render/worker.rollback.commands.txt`, `realtime-manager-activation.json`, `render/RENDER.sha256` (superseded by `okx-realtime-20261123-r3/`: image 4bbd549d... tag `okx-realtime-20261123b`, manifest with inherited Paper evidence, ACCEPTED by the Rust acceptor), `inspect/` (0600 inspect captures). Renderer: `scripts/epg10-08/okx-realtime/render_okx_realtime.py`.
 Image `localhost/portal-execution-edge:okx-realtime-20261123` = `sha256:0057a24973375869746e8807e5d7b22e3c45a27ddf3d7aaa9001c1a41faf5372`. DB: `portal_projection_okx` in the existing projection-postgres container (already migrated 29/29 by the coordinator).
 
 ## Before the window (owner-only inputs; without them the manifest is a template the Rust acceptor refuses)
@@ -38,3 +38,8 @@ Projection owner digest (worker identity, non-secret): `sha256:39ce8e171066f51e5
 
 ## Paper Binance Edge
 Nothing to change. It keeps image 167e031a and its own 3-tuple `/run/secrets/realtime-manager-activation.json`; the four-tuple file is bound only into the OKX container (single-file bind). The new image still accepts the exact 3-tuple manifest (tested: `accepts_exact_three_profile_release_and_selects_one_cell`), and the old image would refuse a 4-tuple one.
+
+## Update 2026-11-23 (r3): worker fix
+The first image (0057a249) refused every OKX cycle (`CycleMetadataDrift`): `validate_m0_page` hard-coded scope venue BINANCE for public.account_balances (`manager_projection_command.rs`, now `profile.venue()`).
+Fixed image `localhost/portal-execution-edge:okx-realtime-20261123b` = `sha256:4bbd549d7e55019aa760520324975814bd0ef9428d0252ad5c28a613eaafeb33`. The running worker must be recreated with `render/worker.okx-projection.compose.json` of r3 (`up -d --no-deps --pull never --force-recreate`); the worker rollback is still stop + rm.
+Remaining Binance literals in the projection/realtime/analytics path are in `#[cfg(test)]` modules only (checked by grep, file list in the commit message of the fix).
