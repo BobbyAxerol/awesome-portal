@@ -8,9 +8,9 @@ use execution_contracts::{CanonicalId, SourceAuthority, SourceCompleteness, Sour
 use futures_util::TryStreamExt as _;
 use manager_projection::FEEDS;
 use projection_core::{
-    canonical_digest, semantic_state_digest, ProjectionEntityKey, ProjectionEntityKind,
-    ProjectionObservation, ProjectionOperation, ProjectionScope, ProjectionSnapshot,
-    SnapshotCompleteness, SourceSequenceSemantics,
+    canonical_digest, canonical_digest_of_values, semantic_state_digest, ProjectionEntityKey,
+    ProjectionEntityKind, ProjectionObservation, ProjectionOperation, ProjectionScope,
+    ProjectionSnapshot, SnapshotCompleteness, SourceSequenceSemantics,
 };
 use serde::{Deserialize, Serialize};
 use sqlx::{Postgres, Row, Transaction};
@@ -48,13 +48,11 @@ const REQUIRED_SNAPSHOT_KINDS: [&str; 8] = [
 pub fn manager_snapshot_semantic_digest(
     observations: &[ProjectionObservation],
 ) -> Result<String, StoreError> {
-    canonical_digest(
-        &observations
-            .iter()
-            .map(manager_observation_semantic_value)
-            .collect::<Vec<_>>(),
-    )
-    .map_err(StoreError::from)
+    // Streamed element by element: byte-identical to `canonical_digest` of the collected array, without the
+    // full copy of the kind's observations that `collect` plus `to_value` and `canonicalize` made.
+    Ok(canonical_digest_of_values(
+        observations.iter().map(manager_observation_semantic_value),
+    ))
 }
 
 /// Computes the idempotency identity for one Manager snapshot fact. Transport
