@@ -2290,4 +2290,159 @@ mod tests {
             ));
         }
     }
+
+    fn status_kib(key: &str) -> u64 {
+        std::fs::read_to_string("/proc/self/status")
+            .unwrap()
+            .lines()
+            .find_map(|l| l.strip_prefix(key))
+            .and_then(|v| v.trim().trim_end_matches("kB").trim().parse().ok())
+            .unwrap()
+    }
+
+    /// Worker-side memory probe (no database): `WORKER_PROBE_ROWS=12958 [WORKER_PROBE_BYTES=1100]
+    /// cargo test -p manager-projection worker_memory_phase_probe -- --ignored --nocapture`.
+    /// Models one cycle of the worker: real page decode (200 records per page, decoded then dropped), fact
+    /// build, feed snapshots, the deep clone made by `complete_cycle`, the builder (`build`), and the old and
+    /// candidate caches coexisting. Reports RSS and peak per phase.
+    #[test]
+    #[ignore = "measurement only"]
+    fn worker_memory_phase_probe() {
+        let total: usize = std::env::var("WORKER_PROBE_ROWS").unwrap().parse().unwrap();
+        let bytes: usize = std::env::var("WORKER_PROBE_BYTES").map_or(1100, |v| v.parse().unwrap());
+        let digest = format!("sha256:{}", "a".repeat(64));
+        let envelope = |data: Value| {
+            json!({"contract_version": RUNTIME_CONTRACT_REVISION, "authority": "EXECUTION_CELL",
+                "profile_id": "PAPER_BINANCE_USDM", "catalogue_sha256": digest, "availability": "AVAILABLE",
+                "freshness": "FRESH", "completeness": "COMPLETE", "trace_id": "probe", "as_of": "2026-09-01T00:00:00Z", "data": data})
+        };
+        let columns: Vec<String> = std::iter::once("id".to_owned())
+            .chain((1..=12).map(|n| format!("c{n:02}")))
+            .collect();
+        let relation = |name: &str| {
+            json!({"id": {"schema": "public", "relation": name}, "kind": "TABLE",
+                "safe_columns": columns.iter().enumerate().map(|(i, c)| json!({"name": c, "ordinal": i + 1, "data_type": "text", "nullable": false})).collect::<Vec<_>>(),
+                "secret_cell_excluded_column_count": 0, "key": {"status": "PRIMARY_KEY", "name": null, "columns": ["id"]},
+                "profile_classification": "FIXED_PROFILE_CONTEXT", "profile_columns": [], "query_status": "QUALIFIED_TS_OC_03D1"})
+        };
+        let body = serde_json::to_vec(&envelope(
+            json!({"catalogue_revision": digest, "relation_count": 3,
+            "relations": [relation("probe_events"), relation("probe_orders"), relation("probe_fills")]}),
+        ))
+        .unwrap();
+        let ManagerPayload::Catalogue(cat) =
+            decode_success_for_profile(&ManagerV2Request::catalogue(), &body, "PAPER_BINANCE_USDM")
+                .unwrap()
+        else {
+            panic!()
+        };
+        let catalogue = cat.into_data();
+        let split = [
+            ("probe_events", "domain_events", total * 7193 / 12958),
+            ("probe_orders", "orders", total * 3039 / 12958),
+            ("probe_fills", "fills", total * 2576 / 12958),
+        ];
+        let cell = "x".repeat(bytes / 12);
+        let report = |phase: &str| {
+            println!(
+                "PHASE {phase:<34} VmRSS={:>8}KiB VmHWM={:>8}KiB",
+                status_kib("VmRSS:"),
+                status_kib("VmHWM:")
+            )
+        };
+        report("0 start");
+        let mut by_relation: BTreeMap<&str, Vec<ManagerProjectionFact>> = BTreeMap::new();
+        for (name, target, count) in split {
+            let rel = catalogue.relation("public", name).unwrap();
+            let request =
+                ManagerV2Request::relation_records(rel, None, PageLimit::new(200).unwrap())
+                    .unwrap();
+            let mut made = 0;
+            while made < count {
+                let n = (count - made).min(200);
+                let items: Vec<Value> = (made..made + n).map(|k| {
+                    let mut fields = serde_json::Map::new();
+                    fields.insert("id".into(), json!({"kind": "TEXT", "value": format!("{name}-{k:08}")}));
+                    for c in 1..=12 { fields.insert(format!("c{c:02}"), json!({"kind": "TEXT", "value": format!("{cell}{k}")})); }
+                    json!({"relation": {"schema": "public", "relation": name}, "record_key": format!("{name}-{k}"), "fields": fields})
+                }).collect();
+                let page = serde_json::to_vec(&envelope(json!({"relation": {"schema": "public", "relation": name}, "items": items, "next_cursor": null}))).unwrap();
+                let ManagerPayload::RelationRecords(records) =
+                    decode_success_for_profile(&request, &page, "PAPER_BINANCE_USDM").unwrap()
+                else {
+                    panic!()
+                };
+                for record in records.data().items() {
+                    let fields = serde_json::to_value(record.fields()).unwrap();
+                    let relation_id = format!("public.{target}");
+                    by_relation.entry(target).or_default().push(
+                        ManagerProjectionFact::new(
+                            &relation_id,
+                            record.record_key().as_str().as_bytes(),
+                            fields,
+                        )
+                        .unwrap(),
+                    );
+                }
+                made += n;
+            }
+        }
+        report("1 pages decoded + facts built");
+        let profile = ManagerProjectionProfile::Paper;
+        let mut feeds = Vec::new();
+        for feed in FEEDS.iter() {
+            let relation_name = match feed.feed_id {
+                "relation.domain_events" => "domain_events",
+                "manager.order" => "orders",
+                "manager.fill" => "fills",
+                _ => "",
+            };
+            let mut facts = by_relation.remove(relation_name).unwrap_or_default();
+            if facts.is_empty() {
+                let rel = match feed.source {
+                    ManagerProjectionSource::Relation(r) => r,
+                    ManagerProjectionSource::Named(_) => "public.test_only",
+                };
+                facts.push(
+                    ManagerProjectionFact::new(
+                        rel,
+                        feed.feed_id.as_bytes(),
+                        json!({"id": {"kind": "TEXT", "value": feed.feed_id}}),
+                    )
+                    .unwrap(),
+                );
+            }
+            feeds.push(ManagerFeedSnapshot {
+                feed: *feed,
+                profile,
+                catalogue_digest: digest.clone(),
+                as_of: at(10),
+                source_read_at: at(11),
+                poll_interval_ms: DEFAULT_POLL_INTERVAL_MS,
+                completeness: Completeness::Complete,
+                page_count: 1,
+                source_snapshot: None,
+                facts,
+            });
+        }
+        report("2 feed snapshots (candidate cache)");
+        let old_cache = feeds.clone();
+        report("3 + old cache coexisting (clone)");
+        let cycle = ManagerProjectionCycle {
+            profile,
+            catalogue_digest: digest.clone(),
+            poll_interval_ms: DEFAULT_POLL_INTERVAL_MS,
+            feeds: feeds.clone(),
+        };
+        report("4 + complete_cycle deep clone");
+        let built = cycle.build().unwrap();
+        report("5 + builder output (observations)");
+        println!(
+            "PROBE rows={total} records_in_cycle={} snapshots={}",
+            built.record_count,
+            built.snapshots.len()
+        );
+        drop((old_cache, built, feeds));
+        report("6 after dropping everything");
+    }
 }
