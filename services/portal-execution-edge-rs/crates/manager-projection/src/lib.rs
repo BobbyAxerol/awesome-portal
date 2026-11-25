@@ -55,15 +55,27 @@ pub enum ManagerProjectionProfile {
     Paper,
     Sandbox,
     Live,
+    /// `PAPER_OKX_SWAP`: environment `paper`, venue OKX. Added without changing the three
+    /// Binance variants above.
+    PaperOkx,
 }
 
 impl ManagerProjectionProfile {
     #[must_use]
     pub const fn environment(self) -> &'static str {
         match self {
-            Self::Paper => "paper",
+            Self::Paper | Self::PaperOkx => "paper",
             Self::Sandbox => "sandbox",
             Self::Live => "live",
+        }
+    }
+
+    /// Venue spelling a visible `venue` marker must carry for this profile.
+    #[must_use]
+    pub const fn venue(self) -> &'static str {
+        match self {
+            Self::PaperOkx => "OKX",
+            Self::Paper | Self::Sandbox | Self::Live => "BINANCE",
         }
     }
 
@@ -73,10 +85,11 @@ impl ManagerProjectionProfile {
             Self::Paper => "PAPER_BINANCE_USDM",
             Self::Sandbox => "SANDBOX_BINANCE_USDM",
             Self::Live => "LIVE_BINANCE_USDM",
+            Self::PaperOkx => "PAPER_OKX_SWAP",
         }
     }
 
-    /// Resolves only the three deployment-bound Manager profiles.
+    /// Resolves only the four deployment-bound Manager profiles.
     ///
     /// # Errors
     ///
@@ -86,6 +99,7 @@ impl ManagerProjectionProfile {
             ("paper", "PAPER_BINANCE_USDM") => Ok(Self::Paper),
             ("sandbox", "SANDBOX_BINANCE_USDM") => Ok(Self::Sandbox),
             ("live", "LIVE_BINANCE_USDM") => Ok(Self::Live),
+            ("paper", "PAPER_OKX_SWAP") => Ok(Self::PaperOkx),
             _ => Err(ProjectionMapError::ProfileBindingMismatch),
         }
     }
@@ -165,8 +179,7 @@ fn validate_visible_markers(
         let expected = match marker.as_str() {
             "profile_id" => profile.profile_id(),
             "mode" | "environment" => profile.environment(),
-            // All three existing fixed deployment profiles are BINANCE_USDM.
-            "venue" => "BINANCE",
+            "venue" => profile.venue(),
             _ => return Err(ProjectionMapError::ProfileBindingMismatch),
         };
         if let Some(value) = fields.get(marker) {
@@ -1306,6 +1319,50 @@ mod tests {
             balance_feed.validate_record_relation(&order),
             Err(ProjectionMapError::RelationBindingMismatch)
         ));
+    }
+
+    #[test]
+    fn okx_paper_profile_binds_only_its_own_tuple_and_venue() {
+        assert!(matches!(
+            ManagerProjectionProfile::from_binding("paper", "PAPER_OKX_SWAP"),
+            Ok(ManagerProjectionProfile::PaperOkx)
+        ));
+        for (environment, profile_id) in [
+            ("sandbox", "PAPER_OKX_SWAP"),
+            ("live", "PAPER_OKX_SWAP"),
+            ("paper", "SANDBOX_OKX_SWAP"),
+            ("paper", "PAPER_OKX"),
+        ] {
+            assert!(ManagerProjectionProfile::from_binding(environment, profile_id).is_err());
+        }
+        let profile = ManagerProjectionProfile::PaperOkx;
+        assert_eq!(profile.environment(), "paper");
+        assert_eq!(profile.profile_id(), "PAPER_OKX_SWAP");
+        let markers = ["profile_id", "mode", "environment", "venue"].map(str::to_owned);
+        let mut fields = BTreeMap::from([
+            (
+                "profile_id".to_owned(),
+                ManagerValue::Text("PAPER_OKX_SWAP".to_owned()),
+            ),
+            ("mode".to_owned(), ManagerValue::Text("paper".to_owned())),
+            (
+                "environment".to_owned(),
+                ManagerValue::Text("paper".to_owned()),
+            ),
+            ("venue".to_owned(), ManagerValue::Text("OKX".to_owned())),
+        ]);
+        assert!(validate_visible_markers(profile, &markers, &fields).is_ok());
+        fields.insert("venue".to_owned(), ManagerValue::Text("BINANCE".to_owned()));
+        assert!(validate_visible_markers(profile, &markers, &fields).is_err());
+        // The Binance profiles keep refusing OKX rows.
+        fields.insert("venue".to_owned(), ManagerValue::Text("OKX".to_owned()));
+        fields.insert(
+            "profile_id".to_owned(),
+            ManagerValue::Text("PAPER_BINANCE_USDM".to_owned()),
+        );
+        assert!(
+            validate_visible_markers(ManagerProjectionProfile::Paper, &markers, &fields).is_err()
+        );
     }
 
     #[test]
