@@ -655,6 +655,7 @@ impl PgProjectionStore {
             feed_reads,
             committed_at,
             false,
+            None,
         )
         .await
     }
@@ -685,6 +686,39 @@ impl PgProjectionStore {
             feed_reads,
             committed_at,
             true,
+            None,
+        )
+        .await
+    }
+
+    /// Like [`Self::commit_manager_projection_poll_without_absence_authority`], but a prior entity may be
+    /// absent from the poll when its OWN stored fields are outside the retention window that starts at
+    /// `retention_cutoff` (`manager_projection::outside_retention_window_stored`): it is retired with the
+    /// ordinary tombstone. Any other absence still fails closed with `ManagerProjectionMissingAbsenceAuthority`.
+    /// `None` is exactly the strict method.
+    ///
+    /// # Errors
+    /// As the strict method.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn commit_manager_projection_poll_with_retention_absence(
+        &self,
+        scope: &ProjectionScope,
+        epoch_id: Uuid,
+        proof: ManagerProjectionLeaseProof,
+        input: &ManagerSnapshotCommitInput,
+        feed_reads: &BTreeMap<String, DateTime<Utc>>,
+        committed_at: DateTime<Utc>,
+        retention_cutoff: Option<DateTime<Utc>>,
+    ) -> Result<ManagerSnapshotCommitReceipt, StoreError> {
+        self.commit_manager_projection_snapshot_inner(
+            scope,
+            epoch_id,
+            proof,
+            input,
+            feed_reads,
+            committed_at,
+            true,
+            retention_cutoff,
         )
         .await
     }
@@ -699,6 +733,7 @@ impl PgProjectionStore {
         feed_reads: &BTreeMap<String, DateTime<Utc>>,
         committed_at: DateTime<Utc>,
         reject_unproven_absence: bool,
+        retention_cutoff: Option<DateTime<Utc>>,
     ) -> Result<ManagerSnapshotCommitReceipt, StoreError> {
         validate_snapshot_input(scope, input)?;
         validate_manager_feed_reads(input, feed_reads, committed_at)?;
@@ -724,18 +759,23 @@ impl PgProjectionStore {
             )
             .await?;
         validate_manager_occurrence_tx(&mut transaction, epoch_id, &input.cycle_id).await?;
-        let current =
-            load_manager_current_tx(&mut transaction, epoch_id, input.snapshot.entity_kind).await?;
+        let current = load_manager_current_tx(
+            &mut transaction,
+            epoch_id,
+            input.snapshot.entity_kind,
+            retention_cutoff,
+        )
+        .await?;
         if reject_unproven_absence {
             let observed = validated
                 .observations
                 .iter()
                 .map(|observation| observation.entity.entity_id.as_str())
                 .collect::<BTreeSet<_>>();
-            if current
-                .keys()
-                .any(|entity_id| !observed.contains(entity_id.as_str()))
-            {
+            // An absent prior entity is acceptable only with a retention proof from its own stored fields.
+            if current.iter().any(|(entity_id, prior)| {
+                !observed.contains(entity_id.as_str()) && !prior.retired_by_window
+            }) {
                 return Err(StoreError::ManagerProjectionMissingAbsenceAuthority);
             }
         }
@@ -1496,6 +1536,8 @@ struct ManagerCurrentEntity {
     semantic_digest: String,
     source_feed: Option<String>,
     source_read_at: DateTime<Utc>,
+    /// True only when a retention cutoff was given AND this entity's stored fields are outside it.
+    retired_by_window: bool,
 }
 
 pub(crate) fn validate_manager_feed_observations(
@@ -1604,6 +1646,7 @@ async fn load_manager_current_tx(
     transaction: &mut Transaction<'_, Postgres>,
     epoch_id: Uuid,
     kind: ProjectionEntityKind,
+    retention_cutoff: Option<DateTime<Utc>>,
 ) -> Result<BTreeMap<String, ManagerCurrentEntity>, StoreError> {
     let mut rows = sqlx::query(
         "SELECT * FROM portal_projection.entities WHERE epoch_id=$1 AND entity_kind=$2
@@ -1630,12 +1673,19 @@ async fn load_manager_current_tx(
             .get("source_feed")
             .and_then(serde_json::Value::as_str)
             .map(str::to_owned);
+        let retired_by_window = match (retention_cutoff, source_feed.as_deref()) {
+            (Some(cutoff), Some(feed)) => entity.payload.get("fields").is_some_and(|fields| {
+                manager_projection::outside_retention_window_stored(feed, fields, cutoff)
+            }),
+            _ => false,
+        };
         current.insert(
             entity.entity.entity_id.as_str().to_owned(),
             ManagerCurrentEntity {
                 semantic_digest: digest,
                 source_feed,
                 source_read_at: entity.source_read_at,
+                retired_by_window,
             },
         );
     }

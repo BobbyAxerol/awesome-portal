@@ -258,6 +258,44 @@ pub fn outside_retention_window(
     true
 }
 
+/// The same predicate as [`outside_retention_window`], evaluated on the fields exactly as they are STORED in
+/// a projection entity payload (`payload["fields"]`, each value serialized as `{"kind", "value"}`). The store
+/// uses it as the absence proof: a prior entity may vanish from a poll under a retention window only if its
+/// own stored fields are outside that window. Fails closed for the proof: anything unparsable is "not outside".
+#[must_use]
+pub fn outside_retention_window_stored(
+    feed_id: &str,
+    stored_fields: &Value,
+    cutoff: DateTime<Utc>,
+) -> bool {
+    let Some((_, column, terminal_only)) = WINDOWED_FEEDS.iter().find(|(id, _, _)| *id == feed_id)
+    else {
+        return false;
+    };
+    let typed = |name: &str, kind: &str| -> Option<&Value> {
+        let cell = stored_fields.get(name)?;
+        (cell.get("kind")?.as_str()? == kind)
+            .then(|| cell.get("value"))
+            .flatten()
+    };
+    let Some(at) = typed(column, "TIMESTAMP")
+        .and_then(Value::as_str)
+        .and_then(|text| DateTime::parse_from_rfc3339(text).ok())
+        .map(|at| at.with_timezone(&Utc))
+    else {
+        return false;
+    };
+    if at >= cutoff {
+        return false;
+    }
+    if *terminal_only {
+        return typed("status", "TEXT")
+            .and_then(Value::as_str)
+            .is_some_and(|status| ORDER_TERMINAL_STATUSES.contains(&status));
+    }
+    true
+}
+
 /// Refuse a complete worker cycle unless every feed has a catalogued source.
 /// This does not certify the scope, freshness or completeness of that source.
 ///
@@ -2613,6 +2651,77 @@ mod tests {
                 "kind snapshot id for {:?}",
                 snapshot.entity_kind
             );
+        }
+    }
+
+    #[test]
+    fn stored_field_predicate_equals_the_typed_predicate_on_serialized_fields() {
+        let cutoff = DateTime::parse_from_rfc3339("2026-11-18T00:00:00Z")
+            .unwrap()
+            .with_timezone(&Utc);
+        let times = [
+            "2026-11-17T23:59:59.999999Z",
+            "2026-11-18T00:00:00Z",
+            "2026-11-18T00:00:00.000001Z",
+            "2026-01-01T00:00:00Z",
+        ];
+        let statuses = [
+            None,
+            Some("FILLED"),
+            Some("CANCELED"),
+            Some("REJECTED"),
+            Some("RISK_REJECTED"),
+            Some("EXPIRED"),
+            Some("NEW"),
+            Some("OPEN"),
+            Some("PARTIALLY_FILLED"),
+        ];
+        let feeds = [
+            ("relation.domain_events", "event_ts"),
+            ("manager.fill", "trade_time"),
+            ("manager.order", "updated_at"),
+            ("manager.order", "submitted_at"),
+            ("manager.position", "updated_at"),
+        ];
+        let mut checked = 0;
+        for (feed, column) in feeds {
+            for time in times {
+                for status in statuses {
+                    let mut fields = BTreeMap::from([(
+                        column.to_owned(),
+                        ManagerValue::Timestamp(
+                            DateTime::parse_from_rfc3339(time)
+                                .unwrap()
+                                .with_timezone(&Utc),
+                        ),
+                    )]);
+                    if let Some(status) = status {
+                        fields.insert("status".to_owned(), ManagerValue::Text(status.to_owned()));
+                    }
+                    let stored = serde_json::to_value(&fields).unwrap();
+                    assert_eq!(
+                        outside_retention_window_stored(feed, &stored, cutoff),
+                        outside_retention_window(feed, &fields, cutoff),
+                        "{feed} {column} {time} {status:?}"
+                    );
+                    checked += 1;
+                }
+            }
+        }
+        assert_eq!(checked, 5 * 4 * 9);
+        // unparsable or wrongly typed stored values are never "outside"
+        for stored in [
+            json!({}),
+            json!({"event_ts": {"kind": "TEXT", "value": "2026-01-01T00:00:00Z"}}),
+            json!({"event_ts": {"kind": "TIMESTAMP", "value": "not a time"}}),
+            json!({"event_ts": {"kind": "TIMESTAMP", "value": null}}),
+            json!("event_ts"),
+        ] {
+            assert!(!outside_retention_window_stored(
+                "relation.domain_events",
+                &stored,
+                cutoff
+            ));
         }
     }
 }
