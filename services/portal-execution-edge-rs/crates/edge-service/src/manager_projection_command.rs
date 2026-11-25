@@ -477,8 +477,9 @@ async fn run_once_mode(
                 },
             )
             .await?;
-        let cycle = cycle.bind_durable_cycle_id(occurrence)?;
-        commit_cycle(&store, &scope, epoch.epoch_id, lease.proof(), &cycle).await?;
+        let mut cycle = cycle.bind_durable_cycle_id(occurrence)?;
+        let snapshot_count = cycle.snapshots.len();
+        commit_cycle(&store, &scope, epoch.epoch_id, lease.proof(), &mut cycle).await?;
         let committed_at = cycle_started.elapsed();
         let cycle_receipt = store
             .commit_manager_projection_cycle_with_source_health(
@@ -547,7 +548,7 @@ async fn run_once_mode(
                 cycle_id: cycle.cycle_id.as_str().to_owned(),
                 catalogue_digest,
                 feed_count: cycle.feed_count,
-                snapshot_count: cycle.snapshots.len(),
+                snapshot_count,
                 record_count: cycle.record_count,
                 state_digest: cycle_receipt.state_digest,
                 activated,
@@ -1517,44 +1518,90 @@ fn valid_page_shape(
         )
 }
 
+/// The per-kind commit inputs of a built cycle, produced lazily. Each kind snapshot is MOVED out of the cycle
+/// into its commit input (no clone) and the input is dropped by the caller right after that kind committed, so
+/// the cycle holds one kind's observations less after every commit instead of all kinds until the cycle ends,
+/// and the clone that doubled the committing kind is gone. Order, content and digests are exactly those of the
+/// former `for snapshot in &cycle.snapshots` loop with `snapshot.clone()`.
+struct SnapshotCommitInputs {
+    cycle_id: execution_contracts::CanonicalId,
+    profile_id: String,
+    catalogue_digest: String,
+    snapshot_poll_intervals: BTreeMap<projection_core::ProjectionEntityKind, i64>,
+    snapshot_source_read_ats: BTreeMap<projection_core::ProjectionEntityKind, DateTime<Utc>>,
+    remaining: std::vec::IntoIter<projection_core::ProjectionSnapshot>,
+}
+
+impl SnapshotCommitInputs {
+    /// Takes the snapshots out of the cycle; the cycle keeps its identity and metadata.
+    fn drain(cycle: &mut BuiltProjectionCycle) -> Self {
+        Self {
+            cycle_id: cycle.cycle_id.clone(),
+            profile_id: cycle.profile.profile_id().to_owned(),
+            catalogue_digest: cycle.catalogue_digest.clone(),
+            snapshot_poll_intervals: cycle.snapshot_poll_intervals.clone(),
+            snapshot_source_read_ats: cycle.snapshot_source_read_ats.clone(),
+            remaining: std::mem::take(&mut cycle.snapshots).into_iter(),
+        }
+    }
+
+    fn remaining(&self) -> usize {
+        self.remaining.len()
+    }
+}
+
+impl Iterator for SnapshotCommitInputs {
+    type Item = Result<ManagerSnapshotCommitInput, ManagerProjectionCommandError>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        let snapshot = self.remaining.next()?;
+        Some((|| {
+            let poll_interval_ms = *self
+                .snapshot_poll_intervals
+                .get(&snapshot.entity_kind)
+                .ok_or(ManagerProjectionCommandError::InvalidPollInterval)?;
+            let source_read_at = *self
+                .snapshot_source_read_ats
+                .get(&snapshot.entity_kind)
+                .ok_or(ManagerProjectionCommandError::ProjectionCacheIncomplete)?;
+            Ok(ManagerSnapshotCommitInput {
+                cycle_id: self.cycle_id.clone(),
+                profile_id: self.profile_id.clone(),
+                catalogue_digest: self.catalogue_digest.clone(),
+                source_input_digest: manager_snapshot_semantic_digest(&snapshot.observations)?,
+                source_read_at,
+                poll_interval_ms,
+                snapshot,
+            })
+        })())
+    }
+}
+
 async fn commit_cycle(
     store: &PgProjectionStore,
     scope: &projection_core::ProjectionScope,
     epoch_id: Uuid,
     proof: projection_store_pg::ManagerProjectionLeaseProof,
-    cycle: &BuiltProjectionCycle,
+    cycle: &mut BuiltProjectionCycle,
 ) -> Result<(), ManagerProjectionCommandError> {
     // A run owns one freshly acquired UUID lease and commits exactly one cycle
     // sequentially. This internal proof is never shared with Portal callers.
     // After interruption a new run acquires a new fenced lease and can replace
     // partial state with its complete current view; no pending-cycle lockout.
-    for snapshot in &cycle.snapshots {
-        let poll_interval_ms = *cycle
-            .snapshot_poll_intervals
-            .get(&snapshot.entity_kind)
-            .ok_or(ManagerProjectionCommandError::InvalidPollInterval)?;
-        let source_read_at = *cycle
-            .snapshot_source_read_ats
-            .get(&snapshot.entity_kind)
-            .ok_or(ManagerProjectionCommandError::ProjectionCacheIncomplete)?;
+    let feed_source_read_ats = cycle.feed_source_read_ats.clone();
+    for input in SnapshotCommitInputs::drain(cycle) {
+        let input = input?;
         store
             .commit_manager_projection_poll_without_absence_authority(
                 scope,
                 epoch_id,
                 proof,
-                &ManagerSnapshotCommitInput {
-                    cycle_id: cycle.cycle_id.clone(),
-                    profile_id: cycle.profile.profile_id().to_owned(),
-                    catalogue_digest: cycle.catalogue_digest.clone(),
-                    source_input_digest: manager_snapshot_semantic_digest(&snapshot.observations)?,
-                    source_read_at,
-                    poll_interval_ms,
-                    snapshot: snapshot.clone(),
-                },
-                &cycle.feed_source_read_ats,
+                &input,
+                &feed_source_read_ats,
                 Utc::now(),
             )
             .await?;
+        // `input` (this kind's observations) is dropped here, before the next kind is processed.
     }
     Ok(())
 }
@@ -2941,5 +2988,174 @@ mod tests {
                 assert_eq!(actual.observations, expected.observations);
             }
         }
+    }
+
+    /// A built cycle with `rows` wide records spread like the live OKX epoch (events, orders, fills, rest).
+    fn wide_built_cycle(rows: usize) -> BuiltProjectionCycle {
+        use manager_projection::{ManagerProjectionCycle, ManagerProjectionSource};
+        let digest = format!("sha256:{}", "a".repeat(64));
+        let profile = ManagerProjectionProfile::PaperOkx;
+        let feeds = FEEDS
+            .iter()
+            .map(|feed| {
+                let relation = match feed.source {
+                    ManagerProjectionSource::Relation(relation) => relation,
+                    ManagerProjectionSource::Named(_) => "public.test_only",
+                };
+                let count = match feed.feed_id {
+                    "relation.domain_events" => rows * 7193 / 12958,
+                    "manager.order" => rows * 3039 / 12958,
+                    "manager.fill" => rows * 2576 / 12958,
+                    _ => 3,
+                };
+                let facts = (0..count.max(1))
+                    .map(|n| {
+                        let mut fields = serde_json::Map::new();
+                        for c in 0..29 {
+                            fields.insert(
+                                format!("col_{c:02}"),
+                                serde_json::json!({"kind": "TEXT", "value": format!("{}-{n}-{c}-{}", feed.feed_id, "x".repeat(36))}),
+                            );
+                        }
+                        ManagerProjectionFact::new(
+                            relation,
+                            format!("{}-{n}", feed.feed_id).as_bytes(),
+                            serde_json::Value::Object(fields),
+                        )
+                        .unwrap()
+                    })
+                    .collect::<Vec<_>>();
+                let mut snapshot = empty_feed_snapshot(*feed, profile, &digest, at(2), 2_000);
+                snapshot.facts = Arc::new(facts);
+                snapshot
+            })
+            .collect();
+        ManagerProjectionCycle {
+            profile,
+            catalogue_digest: digest,
+            poll_interval_ms: 2_000,
+            feeds,
+        }
+        .build()
+        .unwrap()
+    }
+
+    #[test]
+    fn snapshot_commit_inputs_equal_the_cloned_inputs_and_release_each_kind_after_its_commit() {
+        let mut cycle = wide_built_cycle(400);
+        // legacy inputs: the former loop over `&cycle.snapshots` with `snapshot.clone()`
+        let legacy: Vec<String> = cycle
+            .snapshots
+            .iter()
+            .map(|snapshot| {
+                let input = ManagerSnapshotCommitInput {
+                    cycle_id: cycle.cycle_id.clone(),
+                    profile_id: cycle.profile.profile_id().to_owned(),
+                    catalogue_digest: cycle.catalogue_digest.clone(),
+                    source_input_digest: manager_snapshot_semantic_digest(&snapshot.observations)
+                        .unwrap(),
+                    source_read_at: cycle.snapshot_source_read_ats[&snapshot.entity_kind],
+                    poll_interval_ms: cycle.snapshot_poll_intervals[&snapshot.entity_kind],
+                    snapshot: snapshot.clone(),
+                };
+                format!("{input:?}")
+            })
+            .collect();
+        let total = legacy.len();
+        assert_eq!(total, 8);
+        let (cycle_id, record_count, state_digest) = (
+            cycle.cycle_id.clone(),
+            cycle.record_count,
+            cycle.state_input_digest.clone(),
+        );
+        let mut inputs = SnapshotCommitInputs::drain(&mut cycle);
+        // the cycle keeps its identity and metadata but no longer holds any snapshot
+        assert!(cycle.snapshots.is_empty());
+        assert_eq!(
+            (
+                &cycle.cycle_id,
+                cycle.record_count,
+                &cycle.state_input_digest
+            ),
+            (&cycle_id, record_count, &state_digest)
+        );
+        let mut produced = Vec::new();
+        while let Some(input) = inputs.next() {
+            produced.push(format!("{:?}", input.unwrap()));
+            // each kind is released as it is consumed: one fewer kept after every input
+            assert_eq!(inputs.remaining(), total - produced.len());
+        }
+        assert_eq!(produced, legacy);
+    }
+
+    /// Residency probe: `COMMIT_PROBE_ROWS=12958 COMMIT_PROBE_MODE=clone|move cargo test -p edge-service
+    /// commit_residency_probe -- --ignored --nocapture`. Models the commit loop of one cycle: the store step
+    /// is modelled as serialising every observation payload (what binding it as jsonb costs), the store's
+    /// own internal copies are NOT included (they need Postgres).
+    #[test]
+    #[ignore = "measurement only"]
+    fn commit_residency_probe() {
+        fn status_kib(key: &str) -> u64 {
+            std::fs::read_to_string("/proc/self/status")
+                .unwrap()
+                .lines()
+                .find_map(|l| l.strip_prefix(key))
+                .and_then(|v| v.trim().trim_end_matches("kB").trim().parse().ok())
+                .unwrap()
+        }
+        let rows: usize = std::env::var("COMMIT_PROBE_ROWS").unwrap().parse().unwrap();
+        let mode = std::env::var("COMMIT_PROBE_MODE").unwrap();
+        let report = |phase: &str| {
+            println!(
+                "PHASE {phase:<36} VmRSS={:>8}KiB VmHWM={:>8}KiB",
+                status_kib("VmRSS:"),
+                status_kib("VmHWM:")
+            )
+        };
+        let model_store = |input: &ManagerSnapshotCommitInput| -> usize {
+            input
+                .snapshot
+                .observations
+                .iter()
+                .map(|o| serde_json::to_vec(&o.payload).unwrap().len())
+                .sum()
+        };
+        report("0 start");
+        let mut cycle = wide_built_cycle(rows);
+        report("1 cycle built (all kinds resident)");
+        let mut bytes = 0;
+        if mode == "clone" {
+            for (n, snapshot) in cycle.snapshots.iter().enumerate() {
+                let input = ManagerSnapshotCommitInput {
+                    cycle_id: cycle.cycle_id.clone(),
+                    profile_id: cycle.profile.profile_id().to_owned(),
+                    catalogue_digest: cycle.catalogue_digest.clone(),
+                    source_input_digest: manager_snapshot_semantic_digest(&snapshot.observations)
+                        .unwrap(),
+                    source_read_at: cycle.snapshot_source_read_ats[&snapshot.entity_kind],
+                    poll_interval_ms: cycle.snapshot_poll_intervals[&snapshot.entity_kind],
+                    snapshot: snapshot.clone(),
+                };
+                bytes += model_store(&input);
+                if n == 0 {
+                    report("2 first kind committed (clone)");
+                }
+            }
+        } else {
+            let mut inputs = SnapshotCommitInputs::drain(&mut cycle);
+            let mut n = 0;
+            while let Some(input) = inputs.next() {
+                let input = input.unwrap();
+                bytes += model_store(&input);
+                n += 1;
+                if n == 1 {
+                    report("2 first kind committed (move)");
+                }
+            }
+        }
+        report("3 all kinds committed");
+        println!("PROBE rows={rows} mode={mode} modelled_bytes={bytes}");
+        drop(cycle);
+        report("4 cycle dropped");
     }
 }
