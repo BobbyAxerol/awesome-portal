@@ -423,7 +423,7 @@ async fn lease_same_owner_reclaims_other_owner_busy_expired_taken_and_stale_writ
         .unwrap()
     {
         ManagerProjectionLeaseAcquireOutcome::AlreadyHeld(grant) => {
-            assert_eq!(grant.proof().fencing_token, old.fencing_token)
+            assert_eq!(grant.proof().fencing_token, old.fencing_token);
         }
         ManagerProjectionLeaseAcquireOutcome::Acquired(_) => {
             panic!("same lease id must be AlreadyHeld")
@@ -511,7 +511,7 @@ async fn state_digest_over_digest_columns_equals_digest_over_full_entities() {
     // fully loaded entities (load_entity, payload included): byte-identical digests on the same data.
     let f = Fixture::new().await;
     let mut view = rows(64);
-    for (_, payload) in view.iter_mut() {
+    for payload in view.values_mut() {
         payload["note"] = json!("x".repeat(4096));
     }
     let (_, receipt, applied, _) = f.commit(&view, 1).await;
@@ -520,6 +520,137 @@ async fn state_digest_over_digest_columns_equals_digest_over_full_entities() {
     let (_, again, applied, _) = f.commit(&view, 2).await;
     assert_eq!(applied, 0);
     assert_eq!(again.state_digest, receipt.state_digest);
+}
+
+fn order_row(updated_at: &str, status: &str) -> Value {
+    json!({
+        "change_label": "PORTAL_PROJECTION_DELTA",
+        "source_feed": "manager.order",
+        "source_relation": "public.orders",
+        "fields": {
+            "updated_at": {"kind": "TIMESTAMP", "value": updated_at},
+            "status": {"kind": "TEXT", "value": status},
+        },
+    })
+}
+
+/// One poll of every kind; the Order kind goes through the retention-absence method with `cutoff`.
+async fn retention_poll(
+    f: &Fixture,
+    view: &View,
+    step: i64,
+    cutoff: Option<DateTime<Utc>>,
+) -> Result<(usize, usize, String), StoreError> {
+    let cycle = f.resolve(view, step).await;
+    let (mut applied, mut removed) = (0, 0);
+    for kind in KINDS {
+        let input = f.snapshot(view, &cycle, kind);
+        let committed_at = cycle.source_read_at + TimeDelta::milliseconds(100);
+        let receipt = if kind == ProjectionEntityKind::Order {
+            f.store
+                .commit_manager_projection_poll_with_retention_absence(
+                    &f.scope,
+                    f.epoch,
+                    f.lease.proof(),
+                    &input,
+                    &BTreeMap::new(),
+                    committed_at,
+                    cutoff,
+                )
+                .await?
+        } else {
+            f.store
+                .commit_manager_projection_snapshot(
+                    &f.scope,
+                    f.epoch,
+                    f.lease.proof(),
+                    &input,
+                    committed_at,
+                )
+                .await?
+        };
+        if !receipt.already_durable {
+            applied += receipt.applied_count;
+            removed += receipt.removed_count;
+        }
+    }
+    let sealed = f.seal(&cycle).await;
+    Ok((applied, removed, sealed.state_digest))
+}
+
+#[tokio::test]
+async fn retention_window_retires_only_entities_whose_stored_fields_are_outside_it() {
+    let f = Fixture::new().await;
+    let cutoff = DateTime::parse_from_rfc3339("2026-11-18T00:00:00Z")
+        .unwrap()
+        .with_timezone(&Utc);
+    let (old, recent) = ("2026-11-01T00:00:00Z", "2026-11-24T00:00:00Z");
+    let full: View = BTreeMap::from([
+        ("TEST_ONLY.order.0000".to_owned(), order_row(old, "FILLED")),
+        (
+            "TEST_ONLY.order.0001".to_owned(),
+            order_row(old, "CANCELED"),
+        ),
+        (
+            "TEST_ONLY.order.0002".to_owned(),
+            order_row(recent, "FILLED"),
+        ),
+        ("TEST_ONLY.order.0003".to_owned(), order_row(old, "NEW")),
+    ]);
+    let (_, first, _, _) = f.commit(&full, 1).await;
+    let before = f.xmin().await;
+    let journal_before = f.journal_count().await;
+    let omit = |keys: &[&str]| -> View {
+        let mut view = full.clone();
+        for key in keys {
+            view.remove(*key);
+        }
+        view
+    };
+    let missing = |result: Result<(usize, usize, String), StoreError>| {
+        matches!(
+            result,
+            Err(StoreError::ManagerProjectionMissingAbsenceAuthority)
+        )
+    };
+    // (b) an entity INSIDE the window that vanishes stays unproven, (d) an old order that is not terminal too,
+    // (c) without a cutoff the behaviour is the strict one even for an old terminal order.
+    assert!(missing(
+        retention_poll(&f, &omit(&["TEST_ONLY.order.0002"]), 2, Some(cutoff)).await
+    ));
+    assert!(missing(
+        retention_poll(&f, &omit(&["TEST_ONLY.order.0003"]), 2, Some(cutoff)).await
+    ));
+    assert!(missing(
+        retention_poll(&f, &omit(&["TEST_ONLY.order.0000"]), 2, None).await
+    ));
+    assert!(missing(
+        retention_poll(
+            &f,
+            &omit(&["TEST_ONLY.order.0000", "TEST_ONLY.order.0002"]),
+            2,
+            Some(cutoff)
+        )
+        .await
+    ));
+    assert_eq!(f.xmin().await, before);
+    assert_eq!(f.journal_count().await, journal_before);
+    f.assert_oracle(&full, &first.state_digest).await;
+    // (a) the two old terminal orders leave the window: retired by the ordinary tombstone
+    let retained = omit(&["TEST_ONLY.order.0000", "TEST_ONLY.order.0001"]);
+    let (applied, removed, digest) = retention_poll(&f, &retained, 3, Some(cutoff))
+        .await
+        .unwrap();
+    assert_eq!((applied, removed), (0, 2));
+    assert_eq!(f.journal_count().await, journal_before + 2);
+    f.assert_oracle(&retained, &digest).await;
+    // repeating the same poll is a no-op with the same state digest (deterministic, replayable)
+    let (applied, removed, again) = retention_poll(&f, &retained, 4, Some(cutoff))
+        .await
+        .unwrap();
+    assert_eq!((applied, removed), (0, 0));
+    assert_eq!(again, digest);
+    assert_eq!(f.journal_count().await, journal_before + 2);
 }
 
 #[tokio::test]

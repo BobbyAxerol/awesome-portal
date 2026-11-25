@@ -220,8 +220,8 @@ impl ManagerProjectionSource {
 
 /// Retention window of the accumulating feeds (owner decision 2026-11-25): rows older than the window are
 /// not projected (full history stays in the source tables and in the live relation reads). Per feed, the
-/// source column that carries the row time (OKX relation catalogue: domain_events.event_ts, fills.trade_time,
-/// orders.updated_at) and, for orders, the terminal statuses that may leave the window: an order whose status
+/// source column that carries the row time (OKX relation catalogue: `domain_events.event_ts`, `fills.trade_time`,
+/// `orders.updated_at`) and, for orders, the terminal statuses that may leave the window: an order whose status
 /// is not known to be terminal is always kept, so a resting order is never dropped for being quiet.
 pub const ORDER_TERMINAL_STATUSES: [&str; 5] =
     ["FILLED", "CANCELED", "REJECTED", "RISK_REJECTED", "EXPIRED"];
@@ -254,6 +254,44 @@ pub fn outside_retention_window(
     if *terminal_only {
         return matches!(fields.get("status"), Some(ManagerValue::Text(status))
             if ORDER_TERMINAL_STATUSES.contains(&status.as_str()));
+    }
+    true
+}
+
+/// The same predicate as [`outside_retention_window`], evaluated on the fields exactly as they are STORED in
+/// a projection entity payload (`payload["fields"]`, each value serialized as `{"kind", "value"}`). The store
+/// uses it as the absence proof: a prior entity may vanish from a poll under a retention window only if its
+/// own stored fields are outside that window. Fails closed for the proof: anything unparsable is "not outside".
+#[must_use]
+pub fn outside_retention_window_stored(
+    feed_id: &str,
+    stored_fields: &Value,
+    cutoff: DateTime<Utc>,
+) -> bool {
+    let Some((_, column, terminal_only)) = WINDOWED_FEEDS.iter().find(|(id, _, _)| *id == feed_id)
+    else {
+        return false;
+    };
+    let typed = |name: &str, kind: &str| -> Option<&Value> {
+        let cell = stored_fields.get(name)?;
+        (cell.get("kind")?.as_str()? == kind)
+            .then(|| cell.get("value"))
+            .flatten()
+    };
+    let Some(at) = typed(column, "TIMESTAMP")
+        .and_then(Value::as_str)
+        .and_then(|text| DateTime::parse_from_rfc3339(text).ok())
+        .map(|at| at.with_timezone(&Utc))
+    else {
+        return false;
+    };
+    if at >= cutoff {
+        return false;
+    }
+    if *terminal_only {
+        return typed("status", "TEXT")
+            .and_then(Value::as_str)
+            .is_some_and(|status| ORDER_TERMINAL_STATUSES.contains(&status));
     }
     true
 }
@@ -2350,6 +2388,7 @@ mod tests {
     /// candidate caches coexisting. Reports RSS and peak per phase.
     #[test]
     #[ignore = "measurement only"]
+    #[allow(clippy::too_many_lines)]
     fn worker_memory_phase_probe() {
         let total: usize = std::env::var("WORKER_PROBE_ROWS").unwrap().parse().unwrap();
         let bytes: usize = std::env::var("WORKER_PROBE_BYTES").map_or(1100, |v| v.parse().unwrap());
@@ -2391,7 +2430,7 @@ mod tests {
                 "PHASE {phase:<34} VmRSS={:>8}KiB VmHWM={:>8}KiB",
                 status_kib("VmRSS:"),
                 status_kib("VmHWM:")
-            )
+            );
         };
         report("0 start");
         let mut by_relation: BTreeMap<&str, Vec<ManagerProjectionFact>> = BTreeMap::new();
@@ -2433,7 +2472,7 @@ mod tests {
         report("1 pages decoded + facts built");
         let profile = ManagerProjectionProfile::Paper;
         let mut feeds = Vec::new();
-        for feed in FEEDS.iter() {
+        for feed in &FEEDS {
             let relation_name = match feed.feed_id {
                 "relation.domain_events" => "domain_events",
                 "manager.order" => "orders",
@@ -2511,6 +2550,7 @@ mod tests {
     }
 
     #[test]
+    #[allow(clippy::too_many_lines)]
     fn streamed_cycle_digests_are_byte_identical_to_the_legacy_canonical_digests() {
         let digest = format!("sha256:{}", "a".repeat(64));
         let profile = ManagerProjectionProfile::Paper;
@@ -2613,6 +2653,77 @@ mod tests {
                 "kind snapshot id for {:?}",
                 snapshot.entity_kind
             );
+        }
+    }
+
+    #[test]
+    fn stored_field_predicate_equals_the_typed_predicate_on_serialized_fields() {
+        let cutoff = DateTime::parse_from_rfc3339("2026-11-18T00:00:00Z")
+            .unwrap()
+            .with_timezone(&Utc);
+        let times = [
+            "2026-11-17T23:59:59.999999Z",
+            "2026-11-18T00:00:00Z",
+            "2026-11-18T00:00:00.000001Z",
+            "2026-01-01T00:00:00Z",
+        ];
+        let statuses = [
+            None,
+            Some("FILLED"),
+            Some("CANCELED"),
+            Some("REJECTED"),
+            Some("RISK_REJECTED"),
+            Some("EXPIRED"),
+            Some("NEW"),
+            Some("OPEN"),
+            Some("PARTIALLY_FILLED"),
+        ];
+        let feeds = [
+            ("relation.domain_events", "event_ts"),
+            ("manager.fill", "trade_time"),
+            ("manager.order", "updated_at"),
+            ("manager.order", "submitted_at"),
+            ("manager.position", "updated_at"),
+        ];
+        let mut checked = 0;
+        for (feed, column) in feeds {
+            for time in times {
+                for status in statuses {
+                    let mut fields = BTreeMap::from([(
+                        column.to_owned(),
+                        ManagerValue::Timestamp(
+                            DateTime::parse_from_rfc3339(time)
+                                .unwrap()
+                                .with_timezone(&Utc),
+                        ),
+                    )]);
+                    if let Some(status) = status {
+                        fields.insert("status".to_owned(), ManagerValue::Text(status.to_owned()));
+                    }
+                    let stored = serde_json::to_value(&fields).unwrap();
+                    assert_eq!(
+                        outside_retention_window_stored(feed, &stored, cutoff),
+                        outside_retention_window(feed, &fields, cutoff),
+                        "{feed} {column} {time} {status:?}"
+                    );
+                    checked += 1;
+                }
+            }
+        }
+        assert_eq!(checked, 5 * 4 * 9);
+        // unparsable or wrongly typed stored values are never "outside"
+        for stored in [
+            json!({}),
+            json!({"event_ts": {"kind": "TEXT", "value": "2026-01-01T00:00:00Z"}}),
+            json!({"event_ts": {"kind": "TIMESTAMP", "value": "not a time"}}),
+            json!({"event_ts": {"kind": "TIMESTAMP", "value": null}}),
+            json!("event_ts"),
+        ] {
+            assert!(!outside_retention_window_stored(
+                "relation.domain_events",
+                &stored,
+                cutoff
+            ));
         }
     }
 }

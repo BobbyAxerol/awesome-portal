@@ -1711,7 +1711,7 @@ mod tests {
             vec![serde_json::json!(null)],
             vec![
                 serde_json::json!({"b": 1, "a": {"z": [3, 2, {"y": "Việt 😀", "x": 1.5}], "c": null}}),
-                serde_json::json!({"quote\"": "line\nbreak", "n": -0.0, "big": 18446744073709551615u64}),
+                serde_json::json!({"quote\"": "line\nbreak", "n": -0.0, "big": 18_446_744_073_709_551_615_u64}),
                 serde_json::json!([[], {}, "", false]),
             ],
         ];

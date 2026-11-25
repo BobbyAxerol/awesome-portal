@@ -325,6 +325,10 @@ async fn run_once_mode(
         Option<(Uuid, projection_store_pg::ManagerProjectionLeaseProof)>,
     > = std::sync::Mutex::new(None);
     let cycle_started = std::time::Instant::now();
+    // One retention cutoff for the whole cycle: it is both the filter of every feed read and the absence proof
+    // handed to the store, so a row that left the window is retired and nothing else may vanish.
+    let cycle_retention_cutoff =
+        retention_cutoff(config.manager_projection_retention_days, Utc::now());
     let outcome: Result<ProjectionCycleAttempt, ManagerProjectionCommandError> = async {
         let source_ca = read_nonempty_bytes(&config.source_ca_file)?;
         let identity_path = config
@@ -395,6 +399,7 @@ async fn run_once_mode(
             config.manager_projection_class_intervals,
             materialization_budget.as_mut(),
             &mut load_stats,
+            cycle_retention_cutoff,
         )
         .await?;
         let loaded_at = cycle_started.elapsed();
@@ -479,7 +484,15 @@ async fn run_once_mode(
             .await?;
         let mut cycle = cycle.bind_durable_cycle_id(occurrence)?;
         let snapshot_count = cycle.snapshots.len();
-        commit_cycle(&store, &scope, epoch.epoch_id, lease.proof(), &mut cycle).await?;
+        commit_cycle(
+            &store,
+            &scope,
+            epoch.epoch_id,
+            lease.proof(),
+            &mut cycle,
+            cycle_retention_cutoff,
+        )
+        .await?;
         let committed_at = cycle_started.elapsed();
         let cycle_receipt = store
             .commit_manager_projection_cycle_with_source_health(
@@ -1025,6 +1038,7 @@ async fn load_feeds(
     class_intervals: ManagerProjectionClassIntervals,
     mut materialization_budget: Option<&mut ManagerFactJsonBudget>,
     stats: &mut CycleLoadStats,
+    window_cutoff: Option<DateTime<Utc>>,
 ) -> Result<Vec<ManagerFeedSnapshot>, ManagerProjectionCommandError> {
     if classes.is_empty() {
         return Err(ManagerProjectionCommandError::NoFeedClassesRequested);
@@ -1049,6 +1063,7 @@ async fn load_feeds(
             remaining,
             materialization_budget.as_deref_mut(),
             stats,
+            window_cutoff,
         )
         .await?;
         record_count = record_count
@@ -1060,7 +1075,7 @@ async fn load_feeds(
     Ok(feeds)
 }
 
-#[allow(clippy::too_many_arguments)] // Feed collection shares the exact cycle bindings above.
+#[allow(clippy::too_many_arguments, clippy::too_many_lines)] // Feed collection shares the exact cycle bindings above.
 async fn load_feed(
     store: &PgProjectionStore,
     config: &EdgeConfig,
@@ -1074,6 +1089,7 @@ async fn load_feed(
     remaining_cycle_records: usize,
     mut materialization_budget: Option<&mut ManagerFactJsonBudget>,
     stats: &mut CycleLoadStats,
+    window_cutoff: Option<DateTime<Utc>>,
 ) -> Result<ManagerFeedSnapshot, ManagerProjectionCommandError> {
     let mut cursor: Option<OpaqueCursor> = None;
     let mut seen_cursors = BTreeSet::new();
@@ -1082,7 +1098,6 @@ async fn load_feed(
     let mut keys = ManagerFeedKeyGuard::default();
     let mut previous_meta: Option<ManagerMeta> = None;
     let mut oldest_page_boundary: Option<(DateTime<Utc>, DateTime<Utc>)> = None;
-    let window_cutoff = retention_cutoff(config.manager_projection_retention_days, Utc::now());
     loop {
         page_count += 1;
         check_feed_bounds(
@@ -1545,6 +1560,7 @@ impl SnapshotCommitInputs {
         }
     }
 
+    #[cfg(test)]
     fn remaining(&self) -> usize {
         self.remaining.len()
     }
@@ -1583,6 +1599,7 @@ async fn commit_cycle(
     epoch_id: Uuid,
     proof: projection_store_pg::ManagerProjectionLeaseProof,
     cycle: &mut BuiltProjectionCycle,
+    retention_cutoff: Option<DateTime<Utc>>,
 ) -> Result<(), ManagerProjectionCommandError> {
     // A run owns one freshly acquired UUID lease and commits exactly one cycle
     // sequentially. This internal proof is never shared with Portal callers.
@@ -1592,13 +1609,14 @@ async fn commit_cycle(
     for input in SnapshotCommitInputs::drain(cycle) {
         let input = input?;
         store
-            .commit_manager_projection_poll_without_absence_authority(
+            .commit_manager_projection_poll_with_retention_absence(
                 scope,
                 epoch_id,
                 proof,
                 &input,
                 &feed_source_read_ats,
                 Utc::now(),
+                retention_cutoff,
             )
             .await?;
         // `input` (this kind's observations) is dropped here, before the next kind is processed.
@@ -3145,7 +3163,7 @@ mod tests {
                 "PHASE {phase:<36} VmRSS={:>8}KiB VmHWM={:>8}KiB",
                 status_kib("VmRSS:"),
                 status_kib("VmHWM:")
-            )
+            );
         };
         let model_store = |input: &ManagerSnapshotCommitInput| -> usize {
             input
@@ -3179,6 +3197,7 @@ mod tests {
         } else {
             let mut inputs = SnapshotCommitInputs::drain(&mut cycle);
             let mut n = 0;
+            #[allow(clippy::while_let_on_iterator)]
             while let Some(input) = inputs.next() {
                 let input = input.unwrap();
                 bytes += model_store(&input);
