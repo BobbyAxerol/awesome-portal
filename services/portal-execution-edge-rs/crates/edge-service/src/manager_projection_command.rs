@@ -152,13 +152,30 @@ impl ManagerProjectionFeedCache {
                 || snapshot.profile != profile
                 || snapshot.catalogue_digest != catalogue_digest
             {
-                return Err(ManagerProjectionCommandError::CycleMetadataDrift);
+                return Err(drift(format!(
+                    "refresh feed={} known_feed={} profile_match={} catalogue_match={}",
+                    snapshot.feed.feed_id,
+                    FEEDS.contains(&snapshot.feed),
+                    snapshot.profile == profile,
+                    snapshot.catalogue_digest == catalogue_digest
+                )));
             }
             if let Some(previous) = next.feeds.get(snapshot.feed.feed_id) {
                 match (&previous.source_snapshot, &snapshot.source_snapshot) {
                     (Some(old), Some(new)) if new.follows(old) => {}
                     (None, None) => {}
-                    _ => return Err(ManagerProjectionCommandError::CycleMetadataDrift),
+                    (old, new) => {
+                        return Err(drift(format!(
+                            "refresh feed={} source_snapshot old_present={} new_present={} follows={}",
+                            snapshot.feed.feed_id,
+                            old.is_some(),
+                            new.is_some(),
+                            match (old, new) {
+                                (Some(old), Some(new)) => new.follows(old).to_string(),
+                                _ => "n/a".to_owned(),
+                            }
+                        )));
+                    }
                 }
             }
             next.feeds.insert(snapshot.feed.feed_id, Arc::new(snapshot));
@@ -303,6 +320,11 @@ async fn run_once_mode(
     let source_attempt = store
         .begin_manager_source_attempt(&scope, Duration::from_millis(grace_ms))
         .await?;
+    // The lease of this cycle, kept outside the cycle future so an error path can release it (a lease left
+    // held by a failed cycle would otherwise block the next cycle until its TTL expires).
+    let held_lease: std::sync::Mutex<
+        Option<(Uuid, projection_store_pg::ManagerProjectionLeaseProof)>,
+    > = std::sync::Mutex::new(None);
     let outcome: Result<ProjectionCycleAttempt, ManagerProjectionCommandError> = async {
         let source_ca = read_nonempty_bytes(&config.source_ca_file)?;
         let identity_path = config
@@ -431,6 +453,9 @@ async fn run_once_mode(
             ManagerProjectionLeaseAcquireOutcome::Acquired(grant)
             | ManagerProjectionLeaseAcquireOutcome::AlreadyHeld(grant) => grant,
         };
+        if let Ok(mut held) = held_lease.lock() {
+            *held = Some((epoch.epoch_id, lease.proof()));
+        }
         let occurrence = store
             .manager_projection_cycle_id(
                 &scope,
@@ -486,6 +511,10 @@ async fn run_once_mode(
             } else {
                 (false, None)
             };
+        // Taken before the release: after this point the error path must not release a second time.
+        if let Ok(mut held) = held_lease.lock() {
+            held.take();
+        }
         store
             .release_manager_projection_lease(&scope, epoch.epoch_id, lease.proof())
             .await?;
@@ -512,6 +541,16 @@ async fn run_once_mode(
     }
     .await;
     if outcome.is_err() {
+        let pending = held_lease.lock().ok().and_then(|mut held| held.take());
+        if let Some((epoch_id, proof)) = pending {
+            // Best effort: the lease may already be expired or replaced, which is fine.
+            if let Err(error) = store
+                .release_manager_projection_lease(&scope, epoch_id, proof)
+                .await
+            {
+                warn!(error = %error, "N24 could not release the lease of a failed cycle");
+            }
+        }
         match store
             .record_manager_source_failure_for_active_scope(&source_attempt)
             .await
@@ -905,7 +944,11 @@ async fn load_catalogue(
             let digest = envelope.meta().catalogue_sha256().as_str().to_owned();
             let catalogue = envelope.into_data();
             if catalogue.catalogue_revision().as_str() != digest {
-                return Err(ManagerProjectionCommandError::CycleMetadataDrift);
+                return Err(drift(format!(
+                    "catalogue revision {} != meta catalogue_sha256 {}",
+                    catalogue.catalogue_revision().as_str(),
+                    digest
+                )));
             }
             Ok((catalogue, digest))
         }
@@ -934,7 +977,11 @@ async fn load_and_validate_capabilities(
         ManagerRead::Available(ManagerPayload::Capabilities(envelope)) => {
             require_complete_source(envelope.meta())?;
             if envelope.meta().catalogue_sha256().as_str() != catalogue_digest {
-                return Err(ManagerProjectionCommandError::CycleMetadataDrift);
+                return Err(drift(format!(
+                    "capabilities meta catalogue_sha256 {} != catalogue {}",
+                    envelope.meta().catalogue_sha256().as_str(),
+                    catalogue_digest
+                )));
             }
             authority.validate_capabilities(envelope.data())?;
             Ok(())
@@ -1087,8 +1134,8 @@ async fn load_feed(
             // The last page proves completeness, not that earlier pages were
             // observed at its later timestamp. Use conservative feed-wide
             // boundaries without claiming a transactional source snapshot.
-            let (oldest_as_of, oldest_read_at) =
-                oldest_page_boundary.ok_or(ManagerProjectionCommandError::CycleMetadataDrift)?;
+            let (oldest_as_of, oldest_read_at) = oldest_page_boundary
+                .ok_or_else(|| drift("final page without any accumulated page boundary"))?;
             let mut snapshot = ManagerFeedSnapshot::from_manager_meta(
                 feed,
                 profile,
@@ -1128,7 +1175,9 @@ fn accumulate_page_boundary(
     // Validate each pair before taking minima: otherwise one valid older
     // page could hide a different page whose source time is in the future.
     if as_of > source_read_at {
-        return Err(ManagerProjectionCommandError::CycleMetadataDrift);
+        return Err(drift(format!(
+            "page as_of {as_of} is after source_read_at {source_read_at}"
+        )));
     }
     *boundary = Some(match *boundary {
         Some((oldest_as_of, oldest_read_at)) => {
@@ -1223,6 +1272,12 @@ fn page_result(
     }
 }
 
+/// Drift error with a static-site description built only from non-secret facts
+/// (relation/profile/venue identifiers, digests, counts, timestamps; never payloads).
+fn drift(detail: impl Into<String>) -> ManagerProjectionCommandError {
+    ManagerProjectionCommandError::CycleMetadataDrift(detail.into())
+}
+
 #[allow(clippy::too_many_arguments)] // All immutable request bindings are checked together.
 fn validate_m0_page(
     meta: &ManagerMeta,
@@ -1239,7 +1294,10 @@ fn validate_m0_page(
     );
     let Some(snapshot) = meta.source_snapshot() else {
         return if expected_source.is_some() && is_m0 {
-            Err(ManagerProjectionCommandError::CycleMetadataDrift)
+            Err(drift(format!(
+                "m0 relation {} page has no source_snapshot but a source pin is expected",
+                feed.source.relation_id()
+            )))
         } else {
             Ok(())
         };
@@ -1247,20 +1305,55 @@ fn validate_m0_page(
     let scope_matches = match (&snapshot.scope, snapshot.relation.as_str()) {
         (None, "public.portfolios") => true,
         (Some(scope), "public.account_balances") => {
-            scope.mode == profile.environment() && scope.venue == "BINANCE"
+            scope.mode == profile.environment() && scope.venue == profile.venue()
         }
         _ => false,
     };
-    if snapshot.relation != feed.source.relation_id()
-        || expected_source != Some(snapshot.source_id.as_str())
-        || !scope_matches
-        || snapshot.status != "COMPLETE"
-        || snapshot.reason.is_some()
-        || snapshot.total_in_scope != count as u64
-        || page_count != 1
-        || has_next
-    {
-        return Err(ManagerProjectionCommandError::CycleMetadataDrift);
+    let mut failed: Vec<String> = Vec::new();
+    if snapshot.relation != feed.source.relation_id() {
+        failed.push(format!(
+            "relation snapshot={} feed={}",
+            snapshot.relation,
+            feed.source.relation_id()
+        ));
+    }
+    if expected_source != Some(snapshot.source_id.as_str()) {
+        failed.push(format!(
+            "source_id snapshot={} expected={}",
+            snapshot.source_id,
+            expected_source.unwrap_or("none")
+        ));
+    }
+    if !scope_matches {
+        failed.push(format!(
+            "scope snapshot={:?} expected_mode={} expected_venue={} relation={}",
+            snapshot.scope.as_ref().map(|s| (&s.mode, &s.venue)),
+            profile.environment(),
+            profile.venue(),
+            snapshot.relation
+        ));
+    }
+    if snapshot.status != "COMPLETE" || snapshot.reason.is_some() {
+        failed.push(format!(
+            "status={} reason={:?}",
+            snapshot.status, snapshot.reason
+        ));
+    }
+    if snapshot.total_in_scope != count as u64 {
+        failed.push(format!(
+            "total_in_scope={} records={count}",
+            snapshot.total_in_scope
+        ));
+    }
+    if page_count != 1 || has_next {
+        failed.push(format!("page_count={page_count} has_next={has_next}"));
+    }
+    if !failed.is_empty() {
+        return Err(drift(format!(
+            "m0 feed={}: {}",
+            feed.feed_id,
+            failed.join("; ")
+        )));
     }
     Ok(())
 }
@@ -1286,7 +1379,20 @@ fn validate_page_meta(
                 || previous.catalogue_sha256() != current.catalogue_sha256()
         })
     {
-        return Err(ManagerProjectionCommandError::CycleMetadataDrift);
+        return Err(drift(format!(
+            "page meta profile_id={} expected={}; catalogue_sha256={} revision={}; as_of={} completeness={:?} has_next={has_next} previous_as_of={:?}; previous_profile_or_catalogue_differs={}",
+            current.profile_id(),
+            profile.profile_id(),
+            current.catalogue_sha256().as_str(),
+            catalogue.catalogue_revision().as_str(),
+            current.as_of(),
+            current.completeness(),
+            previous.map(ManagerMeta::as_of),
+            previous.is_some_and(|previous| {
+                previous.profile_id() != current.profile_id()
+                    || previous.catalogue_sha256() != current.catalogue_sha256()
+            })
+        )));
     }
     Ok(())
 }
@@ -1309,7 +1415,10 @@ fn require_complete_source(meta: &ManagerMeta) -> Result<(), ManagerProjectionCo
     if meta.completeness() == Completeness::Complete {
         Ok(())
     } else {
-        Err(ManagerProjectionCommandError::CycleMetadataDrift)
+        Err(drift(format!(
+            "catalogue/capabilities completeness={:?} (Complete required)",
+            meta.completeness()
+        )))
     }
 }
 
@@ -1423,8 +1532,8 @@ pub enum ManagerProjectionCommandError {
     UnsafeRetryDelay,
     #[error("N24 Manager source returned an unexpected payload")]
     UnexpectedPayload,
-    #[error("N24 Manager page metadata drifted within a cycle")]
-    CycleMetadataDrift,
+    #[error("N24 Manager page metadata drifted within a cycle: {0}")]
+    CycleMetadataDrift(String),
     #[error("N24 Manager catalogue no longer contains a record relation")]
     CatalogueDrift,
     #[error("N24 Manager pagination exceeded the bounded page limit")]
@@ -1551,6 +1660,45 @@ mod tests {
             .unwrap();
         assert!(validate_m0_page(&shared, portfolio, profile, 0, 1, false, Some(&digest)).is_ok());
         assert!(validate_m0_page(&shared, feed, profile, 0, 1, false, Some(&digest)).is_err());
+    }
+
+    #[test]
+    fn m0_worker_binds_the_scope_venue_to_the_profile() {
+        let feed = FEEDS
+            .iter()
+            .find(|feed| feed.feed_id == "relation.account_balances")
+            .copied()
+            .unwrap();
+        let digest = format!("sha256:{}", "a".repeat(64));
+        let okx = m0_meta("account_balances", "paper", "OKX", "COMPLETE");
+        let binance = m0_meta("account_balances", "paper", "BINANCE", "COMPLETE");
+        let check = |meta: &ManagerMeta, profile: ManagerProjectionProfile| {
+            validate_m0_page(meta, feed, profile, 0, 1, false, Some(&digest))
+        };
+        assert!(check(&okx, ManagerProjectionProfile::PaperOkx).is_ok());
+        assert!(check(&binance, ManagerProjectionProfile::PaperOkx).is_err());
+        assert!(check(&okx, ManagerProjectionProfile::Paper).is_err());
+        for profile in [
+            ManagerProjectionProfile::Paper,
+            ManagerProjectionProfile::Sandbox,
+            ManagerProjectionProfile::Live,
+        ] {
+            let meta = m0_meta(
+                "account_balances",
+                profile.environment(),
+                "BINANCE",
+                "COMPLETE",
+            );
+            assert!(check(&meta, profile).is_ok());
+        }
+        let text = check(&binance, ManagerProjectionProfile::PaperOkx)
+            .unwrap_err()
+            .to_string();
+        assert!(text.contains("drifted within a cycle: m0 feed=relation.account_balances"));
+        assert!(text.contains("expected_venue=OKX") && text.contains("scope snapshot="));
+        assert!(!text.contains("total_in_scope") && !text.contains("page_count"));
+        let wrong_mode = m0_meta("account_balances", "live", "OKX", "COMPLETE");
+        assert!(check(&wrong_mode, ManagerProjectionProfile::PaperOkx).is_err());
     }
 
     #[test]
@@ -1889,7 +2037,7 @@ mod tests {
         assert_eq!(boundary, Some((at(1), at(3))));
         assert!(matches!(
             accumulate_page_boundary(&mut boundary, at(4), at(2)),
-            Err(ManagerProjectionCommandError::CycleMetadataDrift)
+            Err(ManagerProjectionCommandError::CycleMetadataDrift(_))
         ));
         assert_eq!(boundary, Some((at(1), at(3))));
     }
@@ -2012,7 +2160,7 @@ mod tests {
         assert!(require_complete_source(fresh_final.meta()).is_ok());
         assert!(matches!(
             require_complete_source(fresh_partial.meta()),
-            Err(ManagerProjectionCommandError::CycleMetadataDrift)
+            Err(ManagerProjectionCommandError::CycleMetadataDrift(_))
         ));
         assert!(matches!(
             require_complete_source(stale_final.meta()),
@@ -2533,7 +2681,7 @@ mod tests {
         for invalid in [wrong_profile, wrong_catalogue, unknown_feed] {
             assert!(matches!(
                 baseline.with_refreshed(profile, &digest, vec![changed.clone(), invalid]),
-                Err(ManagerProjectionCommandError::CycleMetadataDrift)
+                Err(ManagerProjectionCommandError::CycleMetadataDrift(_))
             ));
             for feed in FEEDS {
                 assert!(Arc::ptr_eq(

@@ -410,6 +410,119 @@ async fn okx_paper_profile_commits_and_reads_back_through_the_store() {
 }
 
 #[tokio::test]
+async fn lease_same_owner_reclaims_other_owner_busy_expired_taken_and_stale_writer_refused() {
+    let f = Fixture::new().await;
+    let owner = hash(&"TEST_ONLY.owner");
+    let ttl = Duration::from_secs(300);
+    let old = f.lease.proof();
+    // same lease id again: idempotent AlreadyHeld, same fence
+    match f
+        .store
+        .acquire_manager_projection_lease(&f.scope, f.epoch, old.lease_id, &owner, ttl)
+        .await
+        .unwrap()
+    {
+        ManagerProjectionLeaseAcquireOutcome::AlreadyHeld(grant) => {
+            assert_eq!(grant.proof().fencing_token, old.fencing_token)
+        }
+        ManagerProjectionLeaseAcquireOutcome::Acquired(_) => {
+            panic!("same lease id must be AlreadyHeld")
+        }
+    }
+    // another owner is busy
+    assert!(matches!(
+        f.store
+            .acquire_manager_projection_lease(
+                &f.scope,
+                f.epoch,
+                Uuid::now_v7(),
+                &hash(&"TEST_ONLY.other"),
+                ttl
+            )
+            .await,
+        Err(StoreError::ManagerProjectionLeaseBusy)
+    ));
+    // same owner, new lease id (restarted process): reclaims with a higher fence
+    let reclaimed = match f
+        .store
+        .acquire_manager_projection_lease(&f.scope, f.epoch, Uuid::now_v7(), &owner, ttl)
+        .await
+        .unwrap()
+    {
+        ManagerProjectionLeaseAcquireOutcome::Acquired(grant) => grant,
+        ManagerProjectionLeaseAcquireOutcome::AlreadyHeld(_) => {
+            panic!("a new lease id is a new grant")
+        }
+    };
+    assert_eq!(reclaimed.proof().fencing_token, old.fencing_token + 1);
+    assert_ne!(reclaimed.proof().lease_id, old.lease_id);
+    // the old incarnation is a stale writer now
+    assert!(matches!(
+        f.store
+            .release_manager_projection_lease(&f.scope, f.epoch, old)
+            .await,
+        Err(StoreError::ManagerProjectionLeaseLost)
+    ));
+    let view = rows(2);
+    let mut stale_cycle = f.cycle(&view, 1);
+    stale_cycle.cycle_id = id("unresolved");
+    assert!(f
+        .store
+        .manager_projection_cycle_id(&f.scope, f.epoch, old, &stale_cycle)
+        .await
+        .is_err());
+    // release, then a different owner takes the expired lease with a still higher fence; releasing twice is refused
+    f.store
+        .release_manager_projection_lease(&f.scope, f.epoch, reclaimed.proof())
+        .await
+        .unwrap();
+    assert!(matches!(
+        f.store
+            .release_manager_projection_lease(&f.scope, f.epoch, reclaimed.proof())
+            .await,
+        Err(StoreError::ManagerProjectionLeaseLost)
+    ));
+    let taken = match f
+        .store
+        .acquire_manager_projection_lease(
+            &f.scope,
+            f.epoch,
+            Uuid::now_v7(),
+            &hash(&"TEST_ONLY.other"),
+            ttl,
+        )
+        .await
+        .unwrap()
+    {
+        ManagerProjectionLeaseAcquireOutcome::Acquired(grant) => grant,
+        ManagerProjectionLeaseAcquireOutcome::AlreadyHeld(_) => {
+            panic!("expired lease must be taken")
+        }
+    };
+    assert_eq!(
+        taken.proof().fencing_token,
+        reclaimed.proof().fencing_token + 1
+    );
+}
+
+#[tokio::test]
+async fn state_digest_over_digest_columns_equals_digest_over_full_entities() {
+    // commit() seals with the digest-column loader and then asserts the receipt against an oracle built from
+    // fully loaded entities (load_entity, payload included): byte-identical digests on the same data.
+    let f = Fixture::new().await;
+    let mut view = rows(64);
+    for (_, payload) in view.iter_mut() {
+        payload["note"] = json!("x".repeat(4096));
+    }
+    let (_, receipt, applied, _) = f.commit(&view, 1).await;
+    assert_eq!(applied, 64);
+    assert!(receipt.state_digest.starts_with("sha256:"));
+    let (_, again, applied, _) = f.commit(&view, 2).await;
+    assert_eq!(applied, 0);
+    assert_eq!(again.state_digest, receipt.state_digest);
+}
+
+#[tokio::test]
 async fn manager_changed_key_cost_is_bounded_and_unchanged_is_noop() {
     let f = Fixture::new().await;
     let mut view = rows(128);
@@ -2860,4 +2973,33 @@ async fn manager_empty_fast_account_feed_deletes_without_borrowing_slow_policy_c
     assert_eq!(semantic_state_digest(&[kept]).unwrap(), sealed.state_digest);
     assert_eq!(f.xmin().await.get(policy), before.get(policy));
     assert_eq!(f.journal_count().await, 3);
+}
+
+fn hwm_kib() -> u64 {
+    std::fs::read_to_string("/proc/self/status")
+        .unwrap()
+        .lines()
+        .find_map(|l| l.strip_prefix("VmHWM:"))
+        .and_then(|v| v.trim().trim_end_matches("kB").trim().parse().ok())
+        .unwrap()
+}
+
+/// Peak-RSS probe: `RSS_PROBE_ROWS=13000 cargo test ... rss_probe -- --ignored --nocapture`.
+#[tokio::test]
+#[ignore = "measurement only"]
+async fn rss_probe() {
+    let n: usize = std::env::var("RSS_PROBE_ROWS").unwrap().parse().unwrap();
+    let f = Fixture::new().await;
+    let mut view = rows(n);
+    for (i, (_, payload)) in view.iter_mut().enumerate() {
+        payload["note"] = json!(format!("{i:0>1000}")); // ~1 KiB per record, like the OKX epoch (14 MB / 12.9k)
+    }
+    let before = hwm_kib();
+    let cycle = f.resolve(&view, 1).await;
+    f.commit_snapshots(&view, &cycle).await;
+    let _ = f.seal(&cycle).await;
+    println!(
+        "RSS_PROBE rows={n} VmHWM_before={before}KiB VmHWM_after={}KiB",
+        hwm_kib()
+    );
 }

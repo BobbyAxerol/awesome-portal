@@ -1178,7 +1178,7 @@ async fn verify_quality_rejection_preserves_projection(
             )),
             5 | 7 => assert!(matches!(
                 failed,
-                Err(ManagerProjectionCommandError::CycleMetadataDrift)
+                Err(ManagerProjectionCommandError::CycleMetadataDrift(_))
             )),
             _ => unreachable!(),
         }
