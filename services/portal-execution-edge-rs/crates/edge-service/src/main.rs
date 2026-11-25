@@ -1726,12 +1726,39 @@ fn manager_projection_authorize(
         .current_source_map
         .screen(screen_id)
         .map_err(|error| current_source_mapping_error(&error))?;
-    if claims.profile_id.as_deref() != Some(binding.manager_profile_id.as_str())
-        || state.manager_v2_profile_id.as_deref() != Some(binding.manager_profile_id.as_str())
-    {
+    let accepted = accepted_projection_profile(
+        &state.environment,
+        binding.manager_profile_id.as_str(),
+        state.manager_v2_profile_id.as_deref(),
+    )
+    .ok_or_else(|| StatusCode::FORBIDDEN.into_response())?;
+    if claims.profile_id.as_deref() != Some(accepted) {
         return Err(StatusCode::FORBIDDEN.into_response());
     }
     Ok(())
+}
+
+/// Manager profiles, besides the compiled current-source binding of the environment, that may read the
+/// Portal-owned projection (N25 query-analytics). Exact `(environment, profile)` tuples only, never a prefix.
+const EXTRA_PROJECTION_PROFILES: [(&str, &str); 1] = [("paper", "PAPER_OKX_SWAP")];
+
+/// The profile a projection read is authorised for: the Edge's own bound profile, and only when it is the
+/// compiled binding of the environment or an exact allow-listed tuple for that environment.
+fn accepted_projection_profile<'a>(
+    environment: &str,
+    binding_profile: &'a str,
+    bound_profile: Option<&'a str>,
+) -> Option<&'a str> {
+    let bound = bound_profile?;
+    if bound == binding_profile
+        || EXTRA_PROJECTION_PROFILES
+            .iter()
+            .any(|(env, profile)| *env == environment && *profile == bound)
+    {
+        Some(bound)
+    } else {
+        None
+    }
 }
 
 fn current_execution_profile(environment: &str) -> Option<ExecutionProfile> {
@@ -5996,6 +6023,89 @@ mod tests {
             panic!("projection authorization must remain profile-bound");
         };
         assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    }
+
+    #[test]
+    fn accepted_projection_profile_is_an_exact_allow_list() {
+        let binance = "PAPER_BINANCE_USDM";
+        let okx = "PAPER_OKX_SWAP";
+        assert_eq!(
+            accepted_projection_profile("paper", binance, Some(binance)),
+            Some(binance)
+        );
+        assert_eq!(
+            accepted_projection_profile("paper", binance, Some(okx)),
+            Some(okx)
+        );
+        for (environment, bound) in [
+            ("paper", "PAPER_OKX"),
+            ("paper", "PAPER_OKX_SWAP "),
+            ("paper", "paper_okx_swap"),
+            ("paper", "SANDBOX_BINANCE_USDM"),
+            ("paper", "PAPER_DNSE_VNM"),
+            ("sandbox", okx),
+            ("live", okx),
+        ] {
+            let binding = match environment {
+                "sandbox" => "SANDBOX_BINANCE_USDM",
+                "live" => "LIVE_BINANCE_USDM",
+                _ => binance,
+            };
+            assert_eq!(
+                accepted_projection_profile(environment, binding, Some(bound)),
+                None
+            );
+        }
+        assert_eq!(accepted_projection_profile("paper", binance, None), None);
+        assert_eq!(
+            accepted_projection_profile(
+                "sandbox",
+                "SANDBOX_BINANCE_USDM",
+                Some("SANDBOX_BINANCE_USDM")
+            ),
+            Some("SANDBOX_BINANCE_USDM")
+        );
+        assert_eq!(
+            accepted_projection_profile("live", "LIVE_BINANCE_USDM", Some("LIVE_BINANCE_USDM")),
+            Some("LIVE_BINANCE_USDM")
+        );
+    }
+
+    #[tokio::test]
+    async fn manager_projection_gate_binds_claims_to_the_edge_profile_for_okx_and_binance() {
+        let signer = delegation_test_signer();
+        let screen_id = "EXECUTION_ALPHA_360_SCREEN";
+        let resource = format!("{CURRENT_SOURCE_RESOURCE_PREFIX}{screen_id}:read");
+        for (edge_profile, claim_profile, allowed) in [
+            ("PAPER_OKX_SWAP", "PAPER_OKX_SWAP", true),
+            ("PAPER_BINANCE_USDM", "PAPER_BINANCE_USDM", true),
+            ("PAPER_BINANCE_USDM", "PAPER_OKX_SWAP", false),
+            ("PAPER_OKX_SWAP", "PAPER_BINANCE_USDM", false),
+            ("PAPER_OKX_SWAP", "PAPER_UNKNOWN_SWAP", false),
+            ("PAPER_UNKNOWN_SWAP", "PAPER_UNKNOWN_SWAP", false),
+            ("PAPER_OKX_SWAP", "SANDBOX_BINANCE_USDM", false),
+        ] {
+            let verifier = DelegationVerifier::from_jwks_json(
+                &signer.jwks,
+                "portal-control-api",
+                "portal-execution-edge-paper",
+                60,
+                3,
+            )
+            .unwrap();
+            let mut state = disabled_manager_state(verifier);
+            state.manager_v2_profile_id = Some(edge_profile.to_owned());
+            let mut claims = manager_claims(Utc::now().timestamp(), &resource);
+            claims.profile_id = Some(claim_profile.to_owned());
+            let token = signed_manager_claims(&signer, &claims);
+            let mut headers = HeaderMap::new();
+            headers.insert(AUTHORIZATION, format!("Bearer {token}").parse().unwrap());
+            assert_eq!(
+                manager_projection_authorize(&state, &headers, screen_id).is_ok(),
+                allowed,
+                "edge={edge_profile} claims={claim_profile}"
+            );
+        }
     }
 
     #[tokio::test]
