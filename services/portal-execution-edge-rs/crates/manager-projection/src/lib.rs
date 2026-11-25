@@ -215,6 +215,46 @@ impl ManagerProjectionSource {
     }
 }
 
+/// Retention window of the accumulating feeds (owner decision 2026-11-25): rows older than the window are
+/// not projected (full history stays in the source tables and in the live relation reads). Per feed, the
+/// source column that carries the row time (OKX relation catalogue: domain_events.event_ts, fills.trade_time,
+/// orders.updated_at) and, for orders, the terminal statuses that may leave the window: an order whose status
+/// is not known to be terminal is always kept, so a resting order is never dropped for being quiet.
+pub const ORDER_TERMINAL_STATUSES: [&str; 5] =
+    ["FILLED", "CANCELED", "REJECTED", "RISK_REJECTED", "EXPIRED"];
+
+/// The windowed feeds: `(feed_id, time column, terminal-status gate)`.
+const WINDOWED_FEEDS: [(&str, &str, bool); 3] = [
+    ("relation.domain_events", "event_ts", false),
+    ("manager.fill", "trade_time", false),
+    ("manager.order", "updated_at", true),
+];
+
+/// True when `fields` of a record of `feed_id` fall outside the window that starts at `cutoff`.
+/// Fails open: a missing or non-timestamp time column, or an unknown feed, is never outside the window.
+#[must_use]
+pub fn outside_retention_window(
+    feed_id: &str,
+    fields: &BTreeMap<String, ManagerValue>,
+    cutoff: DateTime<Utc>,
+) -> bool {
+    let Some((_, column, terminal_only)) = WINDOWED_FEEDS.iter().find(|(id, _, _)| *id == feed_id)
+    else {
+        return false;
+    };
+    let Some(ManagerValue::Timestamp(at)) = fields.get(*column) else {
+        return false;
+    };
+    if *at >= cutoff {
+        return false;
+    }
+    if *terminal_only {
+        return matches!(fields.get("status"), Some(ManagerValue::Text(status))
+            if ORDER_TERMINAL_STATUSES.contains(&status.as_str()));
+    }
+    true
+}
+
 /// Refuse a complete worker cycle unless every feed has a catalogued source.
 /// This does not certify the scope, freshness or completeness of that source.
 ///
@@ -2167,5 +2207,87 @@ mod tests {
             built.snapshot_source_read_ats[&ProjectionEntityKind::Account],
             at(11)
         );
+    }
+
+    #[test]
+    fn retention_window_drops_old_rows_with_exact_boundary_and_fails_open() {
+        let cutoff = DateTime::parse_from_rfc3339("2026-11-18T00:00:00Z")
+            .unwrap()
+            .with_timezone(&Utc);
+        let at = |text: &str| {
+            ManagerValue::Timestamp(
+                DateTime::parse_from_rfc3339(text)
+                    .unwrap()
+                    .with_timezone(&Utc),
+            )
+        };
+        let fields = |column: &str, time: &str, status: Option<&str>| {
+            let mut map = BTreeMap::from([(column.to_owned(), at(time))]);
+            if let Some(status) = status {
+                map.insert("status".to_owned(), ManagerValue::Text(status.to_owned()));
+            }
+            map
+        };
+        assert!(outside_retention_window(
+            "relation.domain_events",
+            &fields("event_ts", "2026-11-17T23:59:59Z", None),
+            cutoff
+        ));
+        assert!(!outside_retention_window(
+            "relation.domain_events",
+            &fields("event_ts", "2026-11-18T00:00:00Z", None),
+            cutoff
+        ));
+        assert!(outside_retention_window(
+            "manager.fill",
+            &fields("trade_time", "2026-11-01T00:00:00Z", None),
+            cutoff
+        ));
+        assert!(!outside_retention_window(
+            "manager.fill",
+            &fields("trade_time", "2026-11-19T00:00:00Z", None),
+            cutoff
+        ));
+        let old = "2026-11-01T00:00:00Z";
+        for status in ORDER_TERMINAL_STATUSES {
+            assert!(outside_retention_window(
+                "manager.order",
+                &fields("updated_at", old, Some(status)),
+                cutoff
+            ));
+        }
+        for status in ["NEW", "OPEN", "PARTIALLY_FILLED", "SUBMITTED", "anything"] {
+            assert!(!outside_retention_window(
+                "manager.order",
+                &fields("updated_at", old, Some(status)),
+                cutoff
+            ));
+        }
+        assert!(!outside_retention_window(
+            "manager.order",
+            &fields("updated_at", old, None),
+            cutoff
+        ));
+        // fail open: wrong column, non-timestamp value, feeds without a window
+        assert!(!outside_retention_window(
+            "manager.fill",
+            &fields("event_ts", old, None),
+            cutoff
+        ));
+        let text = BTreeMap::from([("trade_time".to_owned(), ManagerValue::Text(old.to_owned()))]);
+        assert!(!outside_retention_window("manager.fill", &text, cutoff));
+        for feed in [
+            "manager.position",
+            "manager.account",
+            "relation.account_balances",
+            "manager.portfolio",
+            "relation.risk_profiles",
+        ] {
+            assert!(!outside_retention_window(
+                feed,
+                &fields("updated_at", old, Some("FILLED")),
+                cutoff
+            ));
+        }
     }
 }

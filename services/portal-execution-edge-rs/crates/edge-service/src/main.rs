@@ -231,6 +231,8 @@ struct EdgeConfig {
     /// Opt-in source-fact JSON bounds; not allocator/RSS or SQL working-set limits.
     manager_projection_materialization_limits: Option<ManagerMaterializationLimits>,
     manager_projection_s1_source_id: Option<String>,
+    /// Recent window of the accumulating projection feeds in days; 0 = off (full history).
+    manager_projection_retention_days: u32,
     manager_event_ledger_enabled: RuntimeGate,
     manager_event_ledger_reanchor_authorized: RuntimeGate,
     manager_event_ledger_admission_file: Option<PathBuf>,
@@ -427,6 +429,13 @@ impl EdgeConfig {
         {
             return Err(ConfigError::Invalid("EDGE_MANAGER_PROJECTION_S1_SOURCE_ID"));
         }
+        let manager_projection_retention_days = u32::try_from(bounded_usize(
+            "EDGE_MANAGER_PROJECTION_RETENTION_DAYS",
+            7,
+            0,
+            3_650,
+        )?)
+        .map_err(|_| ConfigError::Invalid("EDGE_MANAGER_PROJECTION_RETENTION_DAYS"))?;
         let manager_event_ledger_enabled =
             RuntimeGate::from(strict_boolean("EDGE_MANAGER_EVENT_LEDGER_ENABLED", false)?);
         if manager_event_ledger_enabled.is_enabled() && !manager_v2_read_enabled.is_enabled() {
@@ -508,6 +517,7 @@ impl EdgeConfig {
             manager_projection_class_intervals,
             manager_projection_materialization_limits,
             manager_projection_s1_source_id,
+            manager_projection_retention_days,
             manager_event_ledger_enabled,
             manager_event_ledger_reanchor_authorized,
             manager_event_ledger_admission_file,

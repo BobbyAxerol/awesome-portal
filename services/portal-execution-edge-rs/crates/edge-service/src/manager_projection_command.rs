@@ -886,6 +886,7 @@ pub async fn run_forever(config: &EdgeConfig) -> Result<(), ManagerProjectionCom
                     cycle_id = report.cycle_id,
                     record_count = report.record_count,
                     activated = report.activated,
+                    retention_days = config.manager_projection_retention_days,
                     classes = ?refreshed_classes,
                     "N24 Manager projection cadence cycle committed"
                 );
@@ -1058,6 +1059,7 @@ async fn load_feed(
     let mut keys = ManagerFeedKeyGuard::default();
     let mut previous_meta: Option<ManagerMeta> = None;
     let mut oldest_page_boundary: Option<(DateTime<Utc>, DateTime<Utc>)> = None;
+    let window_cutoff = retention_cutoff(config.manager_projection_retention_days, Utc::now());
     loop {
         page_count += 1;
         if page_count > MAXIMUM_FEED_PAGES {
@@ -1101,6 +1103,9 @@ async fn load_feed(
             config.manager_projection_s1_source_id.as_deref(),
         )?;
         accumulate_page_boundary(&mut oldest_page_boundary, meta.as_of(), source_read_at)?;
+        // Recent window: rows outside it are dropped page by page, before anything is accumulated, so the
+        // worker holds only the window (the pages are still all read: the Manager has no time filter).
+        let records = apply_retention_window(records, feed, window_cutoff);
         let next_count = facts
             .len()
             .checked_add(records.len())
@@ -1270,6 +1275,27 @@ fn page_result(
         (_, ManagerRead::Unavailable(_)) => Err(ManagerProjectionCommandError::SourceUnavailable),
         _ => Err(ManagerProjectionCommandError::UnexpectedPayload),
     }
+}
+
+/// Start of the retention window, or `None` when it is off (0 days).
+fn retention_cutoff(days: u32, now: DateTime<Utc>) -> Option<DateTime<Utc>> {
+    (days > 0).then(|| now - chrono::TimeDelta::days(i64::from(days)))
+}
+
+fn apply_retention_window(
+    records: Vec<ManagerRecord>,
+    feed: ManagerProjectionFeed,
+    cutoff: Option<DateTime<Utc>>,
+) -> Vec<ManagerRecord> {
+    let Some(cutoff) = cutoff else {
+        return records;
+    };
+    records
+        .into_iter()
+        .filter(|record| {
+            !manager_projection::outside_retention_window(feed.feed_id, record.fields(), cutoff)
+        })
+        .collect()
 }
 
 /// Drift error with a static-site description built only from non-secret facts
@@ -1699,6 +1725,24 @@ mod tests {
         assert!(!text.contains("total_in_scope") && !text.contains("page_count"));
         let wrong_mode = m0_meta("account_balances", "live", "OKX", "COMPLETE");
         assert!(check(&wrong_mode, ManagerProjectionProfile::PaperOkx).is_err());
+    }
+
+    #[test]
+    fn retention_cutoff_is_off_at_zero_days_and_exact_otherwise() {
+        let now = Utc.with_ymd_and_hms(2026, 11, 25, 12, 0, 0).unwrap();
+        assert_eq!(retention_cutoff(0, now), None);
+        assert_eq!(
+            retention_cutoff(7, now),
+            Some(Utc.with_ymd_and_hms(2026, 11, 18, 12, 0, 0).unwrap())
+        );
+        let feed = FEEDS
+            .iter()
+            .find(|feed| feed.feed_id == "relation.domain_events")
+            .copied()
+            .unwrap();
+        // window off: the page is returned untouched
+        assert!(apply_retention_window(Vec::new(), feed, None).is_empty());
+        assert!(apply_retention_window(Vec::new(), feed, retention_cutoff(7, now)).is_empty());
     }
 
     #[test]
