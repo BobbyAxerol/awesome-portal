@@ -1056,6 +1056,23 @@ pub fn canonical_digest<T: Serialize>(value: &T) -> Result<String, ProjectionErr
     Ok(canonical_value_digest(&value))
 }
 
+/// Digest of a JSON array, byte-identical to `canonical_digest(&Vec<Value>)` of the same items, computed
+/// element by element: only one canonicalised element is alive at a time instead of the whole array
+/// (`to_value`, `canonicalize_json` and `to_string` each make a full copy in `canonical_digest`).
+#[must_use]
+pub fn canonical_digest_of_values<I: IntoIterator<Item = Value>>(items: I) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(b"[");
+    for (index, item) in items.into_iter().enumerate() {
+        if index > 0 {
+            hasher.update(b",");
+        }
+        hasher.update(canonicalize_json(&item).to_string().as_bytes());
+    }
+    hasher.update(b"]");
+    format!("sha256:{}", hex::encode(hasher.finalize()))
+}
+
 #[must_use]
 pub fn canonical_value_digest(value: &Value) -> String {
     let canonical = canonicalize_json(value);
@@ -1684,6 +1701,25 @@ mod tests {
             .unwrap();
             assert_eq!(result.state, FreshnessState::Unknown);
             assert_eq!(result.age_seconds, None);
+        }
+    }
+
+    #[test]
+    fn streamed_array_digest_equals_canonical_digest_of_the_same_values() {
+        let cases: Vec<Vec<Value>> = vec![
+            vec![],
+            vec![serde_json::json!(null)],
+            vec![
+                serde_json::json!({"b": 1, "a": {"z": [3, 2, {"y": "Việt 😀", "x": 1.5}], "c": null}}),
+                serde_json::json!({"quote\"": "line\nbreak", "n": -0.0, "big": 18446744073709551615u64}),
+                serde_json::json!([[], {}, "", false]),
+            ],
+        ];
+        for values in cases {
+            assert_eq!(
+                canonical_digest_of_values(values.iter().cloned()),
+                canonical_digest(&values).unwrap()
+            );
         }
     }
 }
