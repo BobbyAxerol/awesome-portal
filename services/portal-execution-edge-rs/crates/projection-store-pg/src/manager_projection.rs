@@ -1759,7 +1759,10 @@ async fn seal_manager_projection_cycle_tx(
     {
         return Err(StoreError::ManagerProjectionCycleIncomplete);
     }
-    let entities = load_entities_tx(transaction, epoch_id).await?;
+    // Digest columns only for the whole epoch (the payload jsonb is the bulk of the bytes); the payload-bearing
+    // rows are decoded one entity kind at a time and only for the source-input check, so peak memory is the
+    // largest kind, not the whole epoch.
+    let entities = load_digest_entities_tx(transaction, epoch_id).await?;
     if input.cycle_id.as_str().starts_with(OCCURRENCE_PREFIX)
         && entities.len() != input.record_count
     {
@@ -1768,9 +1771,9 @@ async fn seal_manager_projection_cycle_tx(
     if input.cycle_id.as_str().starts_with(OCCURRENCE_PREFIX) {
         for row in &rows {
             let kind: String = row.try_get("entity_kind")?;
-            let values: Vec<_> = entities
+            let values: Vec<_> = load_entities_of_kind_tx(transaction, epoch_id, &kind)
+                .await?
                 .iter()
-                .filter(|entity| entity.entity.kind.as_str() == kind)
                 .map(manager_projected_semantic_value)
                 .collect();
             if canonical_digest(&values)? != row.try_get::<String, _>("source_input_digest")? {
@@ -2094,19 +2097,18 @@ async fn load_digest_entities_tx(
     Ok(entities)
 }
 
-async fn load_entities_tx(
+async fn load_entities_of_kind_tx(
     transaction: &mut Transaction<'_, Postgres>,
     epoch_id: Uuid,
+    kind: &str,
 ) -> Result<Vec<projection_core::ProjectedEntity>, StoreError> {
     let mut rows = sqlx::query(
         "SELECT * FROM portal_projection.entities
-         WHERE epoch_id=$1 ORDER BY entity_kind,entity_id LIMIT 80001",
+         WHERE epoch_id=$1 AND entity_kind=$2 ORDER BY entity_id LIMIT 80001",
     )
     .bind(epoch_id)
+    .bind(kind)
     .fetch(&mut **transaction);
-    // The existing epoch digest needs decoded entities, not a second retained
-    // population of payload-bearing SQL rows. This vector is still bounded
-    // by record count; streaming is not a bound on its payload bytes or RSS.
     let mut entities = Vec::new();
     while let Some(row) = rows.try_next().await? {
         if entities.len() == MAXIMUM_MANAGER_RECORDS {

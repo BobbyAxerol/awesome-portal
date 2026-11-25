@@ -2974,3 +2974,32 @@ async fn manager_empty_fast_account_feed_deletes_without_borrowing_slow_policy_c
     assert_eq!(f.xmin().await.get(policy), before.get(policy));
     assert_eq!(f.journal_count().await, 3);
 }
+
+fn hwm_kib() -> u64 {
+    std::fs::read_to_string("/proc/self/status")
+        .unwrap()
+        .lines()
+        .find_map(|l| l.strip_prefix("VmHWM:"))
+        .and_then(|v| v.trim().trim_end_matches("kB").trim().parse().ok())
+        .unwrap()
+}
+
+/// Peak-RSS probe: `RSS_PROBE_ROWS=13000 cargo test ... rss_probe -- --ignored --nocapture`.
+#[tokio::test]
+#[ignore = "measurement only"]
+async fn rss_probe() {
+    let n: usize = std::env::var("RSS_PROBE_ROWS").unwrap().parse().unwrap();
+    let f = Fixture::new().await;
+    let mut view = rows(n);
+    for (i, (_, payload)) in view.iter_mut().enumerate() {
+        payload["note"] = json!(format!("{i:0>1000}")); // ~1 KiB per record, like the OKX epoch (14 MB / 12.9k)
+    }
+    let before = hwm_kib();
+    let cycle = f.resolve(&view, 1).await;
+    f.commit_snapshots(&view, &cycle).await;
+    let _ = f.seal(&cycle).await;
+    println!(
+        "RSS_PROBE rows={n} VmHWM_before={before}KiB VmHWM_after={}KiB",
+        hwm_kib()
+    );
+}
