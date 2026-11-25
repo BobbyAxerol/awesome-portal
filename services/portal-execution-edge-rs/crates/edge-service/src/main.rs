@@ -233,6 +233,8 @@ struct EdgeConfig {
     manager_projection_s1_source_id: Option<String>,
     /// Recent window of the accumulating projection feeds in days; 0 = off (full history).
     manager_projection_retention_days: u32,
+    /// Ceiling on SOURCE pages read per feed and cycle (200 rows per page); 1..=1000, default 400.
+    manager_projection_maximum_feed_pages: usize,
     manager_event_ledger_enabled: RuntimeGate,
     manager_event_ledger_reanchor_authorized: RuntimeGate,
     manager_event_ledger_admission_file: Option<PathBuf>,
@@ -436,6 +438,8 @@ impl EdgeConfig {
             3_650,
         )?)
         .map_err(|_| ConfigError::Invalid("EDGE_MANAGER_PROJECTION_RETENTION_DAYS"))?;
+        let manager_projection_maximum_feed_pages =
+            bounded_usize("EDGE_MANAGER_PROJECTION_MAXIMUM_FEED_PAGES", 400, 1, 1_000)?;
         let manager_event_ledger_enabled =
             RuntimeGate::from(strict_boolean("EDGE_MANAGER_EVENT_LEDGER_ENABLED", false)?);
         if manager_event_ledger_enabled.is_enabled() && !manager_v2_read_enabled.is_enabled() {
@@ -518,6 +522,7 @@ impl EdgeConfig {
             manager_projection_materialization_limits,
             manager_projection_s1_source_id,
             manager_projection_retention_days,
+            manager_projection_maximum_feed_pages,
             manager_event_ledger_enabled,
             manager_event_ledger_reanchor_authorized,
             manager_event_ledger_admission_file,

@@ -16,8 +16,7 @@ use manager_projection::{
     ManagerFeedKeyGuard, ManagerFeedSnapshot, ManagerMaterializationError,
     ManagerMaterializationLimits, ManagerProjectionCycle, ManagerProjectionFact,
     ManagerProjectionFeed, ManagerProjectionProfile, ManagerProjectionSource, ProjectionMapError,
-    FEEDS, MANAGER_PROJECTION_ADAPTER_VERSION, MAXIMUM_CYCLE_RECORDS, MAXIMUM_FEED_PAGES,
-    MAXIMUM_FEED_RECORDS,
+    FEEDS, MANAGER_PROJECTION_ADAPTER_VERSION, MAXIMUM_CYCLE_RECORDS, MAXIMUM_FEED_RECORDS,
 };
 use manager_v2_client::{ManagerV2Client, ManagerV2ClientConfig, ManagerV2ClientError};
 use manager_v2_contract::{
@@ -325,6 +324,7 @@ async fn run_once_mode(
     let held_lease: std::sync::Mutex<
         Option<(Uuid, projection_store_pg::ManagerProjectionLeaseProof)>,
     > = std::sync::Mutex::new(None);
+    let cycle_started = std::time::Instant::now();
     let outcome: Result<ProjectionCycleAttempt, ManagerProjectionCommandError> = async {
         let source_ca = read_nonempty_bytes(&config.source_ca_file)?;
         let identity_path = config
@@ -382,6 +382,7 @@ async fn run_once_mode(
                 )
             })
             .transpose()?;
+        let mut load_stats = CycleLoadStats::default();
         let refreshed_feeds = load_feeds(
             &store,
             config,
@@ -393,8 +394,10 @@ async fn run_once_mode(
             &refreshed_classes,
             config.manager_projection_class_intervals,
             materialization_budget.as_mut(),
+            &mut load_stats,
         )
         .await?;
+        let loaded_at = cycle_started.elapsed();
         // Only install the updated cache after the complete candidate has passed
         // projection persistence/lease validation. A failure leaves the last
         // complete state intact and cannot publish a partial class as truth.
@@ -410,6 +413,7 @@ async fn run_once_mode(
                 config.manager_projection_class_intervals.fastest(),
             )?
             .build()?;
+        let built_at = cycle_started.elapsed();
         let feed_observations: BTreeMap<_, _> = candidate_cache
             .feeds
             .iter()
@@ -475,6 +479,7 @@ async fn run_once_mode(
             .await?;
         let cycle = cycle.bind_durable_cycle_id(occurrence)?;
         commit_cycle(&store, &scope, epoch.epoch_id, lease.proof(), &cycle).await?;
+        let committed_at = cycle_started.elapsed();
         let cycle_receipt = store
             .commit_manager_projection_cycle_with_source_health(
                 &scope,
@@ -511,6 +516,20 @@ async fn run_once_mode(
             } else {
                 (false, None)
             };
+        let sealed_at = cycle_started.elapsed();
+        info!(
+            retention_days = config.manager_projection_retention_days,
+            maximum_feed_pages = config.manager_projection_maximum_feed_pages,
+            pages_read = load_stats.pages,
+            rows_read = load_stats.rows_read,
+            rows_retained = load_stats.rows_retained,
+            records_in_cycle = cycle.record_count,
+            load_ms = loaded_at.as_millis(),
+            build_ms = (built_at - loaded_at).as_millis(),
+            commit_ms = (committed_at - built_at).as_millis(),
+            seal_ms = (sealed_at - committed_at).as_millis(),
+            "N24 Manager projection cycle phases"
+        );
         // Taken before the release: after this point the error path must not release a second time.
         if let Ok(mut held) = held_lease.lock() {
             held.take();
@@ -1004,6 +1023,7 @@ async fn load_feeds(
     classes: &[FeedClass],
     class_intervals: ManagerProjectionClassIntervals,
     mut materialization_budget: Option<&mut ManagerFactJsonBudget>,
+    stats: &mut CycleLoadStats,
 ) -> Result<Vec<ManagerFeedSnapshot>, ManagerProjectionCommandError> {
     if classes.is_empty() {
         return Err(ManagerProjectionCommandError::NoFeedClassesRequested);
@@ -1027,6 +1047,7 @@ async fn load_feeds(
                 .map_err(|_| ManagerProjectionCommandError::InvalidPollInterval)?,
             remaining,
             materialization_budget.as_deref_mut(),
+            stats,
         )
         .await?;
         record_count = record_count
@@ -1051,6 +1072,7 @@ async fn load_feed(
     poll_interval_ms: i64,
     remaining_cycle_records: usize,
     mut materialization_budget: Option<&mut ManagerFactJsonBudget>,
+    stats: &mut CycleLoadStats,
 ) -> Result<ManagerFeedSnapshot, ManagerProjectionCommandError> {
     let mut cursor: Option<OpaqueCursor> = None;
     let mut seen_cursors = BTreeSet::new();
@@ -1062,9 +1084,13 @@ async fn load_feed(
     let window_cutoff = retention_cutoff(config.manager_projection_retention_days, Utc::now());
     loop {
         page_count += 1;
-        if page_count > MAXIMUM_FEED_PAGES {
-            return Err(ManagerProjectionCommandError::PageBoundExceeded);
-        }
+        check_feed_bounds(
+            page_count,
+            config.manager_projection_maximum_feed_pages,
+            0,
+            usize::MAX,
+        )?;
+        stats.pages += 1;
         let request = match feed.source {
             ManagerProjectionSource::Named(kind) => authority.projection_request(
                 catalogue,
@@ -1105,17 +1131,19 @@ async fn load_feed(
         accumulate_page_boundary(&mut oldest_page_boundary, meta.as_of(), source_read_at)?;
         // Recent window: rows outside it are dropped page by page, before anything is accumulated, so the
         // worker holds only the window (the pages are still all read: the Manager has no time filter).
+        stats.rows_read += records.len();
         let records = apply_retention_window(records, feed, window_cutoff);
+        stats.rows_retained += records.len();
         let next_count = facts
             .len()
             .checked_add(records.len())
             .ok_or(ManagerProjectionCommandError::FeedBoundExceeded)?;
-        if next_count > MAXIMUM_FEED_RECORDS {
-            return Err(ManagerProjectionCommandError::FeedBoundExceeded);
-        }
-        if next_count > remaining_cycle_records {
-            return Err(ManagerProjectionCommandError::CycleBoundExceeded);
-        }
+        check_feed_bounds(
+            page_count,
+            config.manager_projection_maximum_feed_pages,
+            next_count,
+            remaining_cycle_records,
+        )?;
         for record in &records {
             // Named pages can decode any relation in the catalogue; the TS
             // feed contract binds each projection to one backing relation.
@@ -1275,6 +1303,34 @@ fn page_result(
         (_, ManagerRead::Unavailable(_)) => Err(ManagerProjectionCommandError::SourceUnavailable),
         _ => Err(ManagerProjectionCommandError::UnexpectedPayload),
     }
+}
+
+/// Counts of one cycle's source reads, logged once per cycle so growth is visible without a debugger.
+#[derive(Debug, Default, Clone, Copy)]
+struct CycleLoadStats {
+    pages: usize,
+    rows_read: usize,
+    rows_retained: usize,
+}
+
+/// The per-page bounds of one feed: the page ceiling counts SOURCE pages read, the feed and cycle caps count
+/// RETAINED rows (rows outside the retention window are not counted).
+fn check_feed_bounds(
+    page_count: usize,
+    maximum_pages: usize,
+    retained_total: usize,
+    remaining_cycle_records: usize,
+) -> Result<(), ManagerProjectionCommandError> {
+    if page_count > maximum_pages {
+        return Err(ManagerProjectionCommandError::PageBoundExceeded);
+    }
+    if retained_total > MAXIMUM_FEED_RECORDS {
+        return Err(ManagerProjectionCommandError::FeedBoundExceeded);
+    }
+    if retained_total > remaining_cycle_records {
+        return Err(ManagerProjectionCommandError::CycleBoundExceeded);
+    }
+    Ok(())
 }
 
 /// Start of the retention window, or `None` when it is off (0 days).
@@ -1725,6 +1781,65 @@ mod tests {
         assert!(!text.contains("total_in_scope") && !text.contains("page_count"));
         let wrong_mode = m0_meta("account_balances", "live", "OKX", "COMPLETE");
         assert!(check(&wrong_mode, ManagerProjectionProfile::PaperOkx).is_err());
+    }
+
+    #[test]
+    fn page_cap_counts_source_pages_and_the_row_caps_count_retained_rows() {
+        let now = Utc.with_ymd_and_hms(2026, 11, 25, 12, 0, 0).unwrap();
+        let cutoff = retention_cutoff(7, now).unwrap();
+        // 25,000 source rows of one feed in 125 pages of 200: 20,000 events older than the window, 5,000 recent.
+        let row = |n: usize| {
+            let recent = n >= 20_000;
+            let at = if recent {
+                now - chrono::TimeDelta::hours(1)
+            } else {
+                now - chrono::TimeDelta::days(30)
+            };
+            std::collections::BTreeMap::from([(
+                "event_ts".to_owned(),
+                manager_v2_contract::ManagerValue::Timestamp(at),
+            )])
+        };
+        let run = |window: Option<DateTime<Utc>>,
+                   maximum_pages: usize|
+         -> Result<usize, ManagerProjectionCommandError> {
+            let mut retained = 0_usize;
+            for page in 0..125 {
+                check_feed_bounds(page + 1, maximum_pages, 0, usize::MAX)?;
+                let kept = (page * 200..(page + 1) * 200)
+                    .filter(|n| {
+                        window.is_none_or(|cutoff| {
+                            !manager_projection::outside_retention_window(
+                                "relation.domain_events",
+                                &row(*n),
+                                cutoff,
+                            )
+                        })
+                    })
+                    .count();
+                retained += kept;
+                check_feed_bounds(page + 1, maximum_pages, retained, MAXIMUM_CYCLE_RECORDS)?;
+            }
+            Ok(retained)
+        };
+        // window drops the 20,000 old rows: only 5,000 retained, 125 pages are read under a 400-page ceiling
+        assert_eq!(run(Some(cutoff), 400).unwrap(), 5_000);
+        // no window: 25,000 retained rows exceed the 20,000 feed cap (typed)
+        assert!(matches!(
+            run(None, 400),
+            Err(ManagerProjectionCommandError::FeedBoundExceeded)
+        ));
+        // page ceiling lower than the pages needed (the old fixed 100): typed PageBoundExceeded even with the window
+        assert!(matches!(
+            run(Some(cutoff), 100),
+            Err(ManagerProjectionCommandError::PageBoundExceeded)
+        ));
+        // the cycle cap counts retained rows too
+        assert!(matches!(
+            check_feed_bounds(1, 400, 10_000, 9_999),
+            Err(ManagerProjectionCommandError::CycleBoundExceeded)
+        ));
+        assert!(check_feed_bounds(400, 400, MAXIMUM_FEED_RECORDS, MAXIMUM_CYCLE_RECORDS).is_ok());
     }
 
     #[test]
@@ -2276,7 +2391,7 @@ mod tests {
             poll_interval_ms,
             completeness: Completeness::Complete,
             page_count: 1,
-            facts: Vec::new(),
+            facts: Arc::new(Vec::new()),
             source_snapshot: None,
         }
     }
@@ -2317,7 +2432,7 @@ mod tests {
                     ManagerProjectionSource::Relation(relation) => relation,
                     ManagerProjectionSource::Named(_) => "public.test_only",
                 };
-                snapshot.facts.push(
+                Arc::make_mut(&mut snapshot.facts).push(
                     ManagerProjectionFact::new(
                         relation,
                         feed.feed_id.as_bytes(),
@@ -2430,7 +2545,7 @@ mod tests {
         assert_eq!(budget.retained_baseline, baseline_bytes);
         assert_eq!(budget.shared_siblings, baseline_bytes - refreshed_bytes);
         for snapshot in &refreshed {
-            for fact in &snapshot.facts {
+            for fact in snapshot.facts.iter() {
                 budget
                     .admit_fact(fact.logical_json_bytes().unwrap())
                     .unwrap();
@@ -2495,7 +2610,7 @@ mod tests {
                 .materialization_budget(profile, &digest, &[FeedClass::Transactional], limits)
                 .unwrap();
             for snapshot in &refreshed {
-                for fact in &snapshot.facts {
+                for fact in snapshot.facts.iter() {
                     budget
                         .admit_fact(fact.logical_json_bytes().unwrap())
                         .unwrap();
@@ -2762,7 +2877,7 @@ mod tests {
                 )
                 .unwrap()
             };
-            owned_feeds[0].facts = vec![fact("OPEN")];
+            owned_feeds[0].facts = Arc::new(vec![fact("OPEN")]);
             let baseline = ManagerProjectionFeedCache::default()
                 .with_refreshed(profile, &digest, owned_feeds.clone())
                 .unwrap();
@@ -2771,7 +2886,7 @@ mod tests {
                 .unwrap()
                 .build()
                 .unwrap();
-            owned_feeds[0].facts = vec![fact("FILLED")];
+            owned_feeds[0].facts = Arc::new(vec![fact("FILLED")]);
             owned_feeds[0].source_read_at = at(20);
             owned_feeds[0].poll_interval_ms = 1_000;
             let next = baseline

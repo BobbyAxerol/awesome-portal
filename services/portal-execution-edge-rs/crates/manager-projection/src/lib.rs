@@ -11,6 +11,7 @@
 use std::{
     cmp::Ordering,
     collections::{BTreeMap, BTreeSet},
+    sync::Arc,
 };
 
 use chrono::{DateTime, Utc};
@@ -20,8 +21,8 @@ use manager_v2_contract::{
     ManagerValue, ProjectionKind,
 };
 use projection_core::{
-    canonical_digest, ProjectionEntityKey, ProjectionEntityKind, ProjectionObservation,
-    ProjectionSnapshot, SnapshotCompleteness, SourceSequenceSemantics,
+    canonical_digest, canonical_digest_of_values, ProjectionEntityKey, ProjectionEntityKind,
+    ProjectionObservation, ProjectionSnapshot, SnapshotCompleteness, SourceSequenceSemantics,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -46,7 +47,9 @@ pub const PORTAL_PROJECTION_DELTA: &str = "PORTAL_PROJECTION_DELTA";
 pub const DEFAULT_POLL_INTERVAL_MS: i64 = 2_000;
 pub const MAXIMUM_FEED_RECORDS: usize = 20_000;
 pub const MAXIMUM_CYCLE_RECORDS: usize = 80_000;
-pub const MAXIMUM_FEED_PAGES: usize = 100;
+/// Absolute ceiling of source pages per feed (200 rows each); the worker's configured limit
+/// (`EDGE_MANAGER_PROJECTION_MAXIMUM_FEED_PAGES`, default 400) is validated against it.
+pub const MAXIMUM_FEED_PAGES: usize = 1_000;
 
 /// Exact Manager profile bound by deployment configuration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -555,7 +558,8 @@ pub struct ManagerFeedSnapshot {
     pub poll_interval_ms: i64,
     pub completeness: Completeness,
     pub page_count: usize,
-    pub facts: Vec<ManagerProjectionFact>,
+    /// Shared: cloning a feed snapshot (cache coexistence, `complete_cycle`) does not copy the facts.
+    pub facts: Arc<Vec<ManagerProjectionFact>>,
     pub source_snapshot: Option<manager_v2_contract::s1::SourceSnapshot>,
 }
 
@@ -605,7 +609,7 @@ impl ManagerFeedSnapshot {
             poll_interval_ms,
             completeness: meta.completeness(),
             page_count,
-            facts,
+            facts: Arc::new(facts),
             source_snapshot: meta.source_snapshot().cloned(),
         })
     }
@@ -734,7 +738,9 @@ impl ManagerProjectionCycle {
             .iter()
             .map(|feed| (feed.entity_kind, Vec::new()))
             .collect();
-        let mut input_facts = Vec::new();
+        // Light index of the state-input elements: the payloads are not copied here, the element is built
+        // (and dropped) only while it is hashed.
+        let mut input_index: Vec<StateInputRef> = Vec::new();
         for feed in self.feeds {
             validate_feed(&feed, self.profile, &self.catalogue_digest)?;
             if !seen_feeds.insert(feed.feed.feed_id) {
@@ -764,7 +770,7 @@ impl ManagerProjectionCycle {
             source_read_at = Some(source_read_at.map_or(feed.source_read_at, |current| {
                 current.min(feed.source_read_at)
             }));
-            for fact in feed.facts {
+            for fact in feed.facts.iter() {
                 let entity_id = CanonicalId::parse(format!(
                     "{}:{}",
                     feed.feed.feed_id, fact.source_key_digest
@@ -775,33 +781,33 @@ impl ManagerProjectionCycle {
                     "source_relation": fact.relation_id,
                     "fields": fact.fields,
                 });
-                input_facts.push(json!({
-                    "feed": feed.feed.feed_id,
-                    "entity_id": entity_id,
-                    "poll_interval_ms": feed.poll_interval_ms,
-                    "payload": payload,
-                }));
-                observations.entry(feed.feed.entity_kind).or_default().push(
-                    ProjectionObservation {
-                        ingestion_id: CanonicalId::parse("pending")?,
-                        entity: ProjectionEntityKey {
-                            kind: feed.feed.entity_kind,
-                            entity_id,
-                        },
-                        source_authority: SourceAuthority::Execution,
-                        as_of: Some(feed.as_of),
-                        source_read_at: feed.source_read_at,
-                        source_cursor: None,
-                        source_sequence: None,
-                        source_sequence_semantics: SourceSequenceSemantics::PerEntityContiguous,
-                        operation: projection_core::ProjectionOperation::Upsert,
-                        source_completeness: SourceCompleteness::PollBounded,
-                        poll_interval_ms: Some(feed.poll_interval_ms),
-                        adapter_version: MANAGER_PROJECTION_ADAPTER_VERSION.to_owned(),
-                        capability_snapshot_id: self.catalogue_digest.clone(),
-                        payload,
+                let slot = observations.entry(feed.feed.entity_kind).or_default();
+                input_index.push(StateInputRef {
+                    feed_id: feed.feed.feed_id,
+                    entity_id: entity_id.clone(),
+                    poll_interval_ms: feed.poll_interval_ms,
+                    kind: feed.feed.entity_kind,
+                    index: slot.len(),
+                });
+                slot.push(ProjectionObservation {
+                    ingestion_id: CanonicalId::parse("pending")?,
+                    entity: ProjectionEntityKey {
+                        kind: feed.feed.entity_kind,
+                        entity_id,
                     },
-                );
+                    source_authority: SourceAuthority::Execution,
+                    as_of: Some(feed.as_of),
+                    source_read_at: feed.source_read_at,
+                    source_cursor: None,
+                    source_sequence: None,
+                    source_sequence_semantics: SourceSequenceSemantics::PerEntityContiguous,
+                    operation: projection_core::ProjectionOperation::Upsert,
+                    source_completeness: SourceCompleteness::PollBounded,
+                    poll_interval_ms: Some(feed.poll_interval_ms),
+                    adapter_version: MANAGER_PROJECTION_ADAPTER_VERSION.to_owned(),
+                    capability_snapshot_id: self.catalogue_digest.clone(),
+                    payload,
+                });
             }
         }
         if seen_feeds != FEEDS.iter().map(|feed| feed.feed_id).collect() {
@@ -819,8 +825,32 @@ impl ManagerProjectionCycle {
                 observation.poll_interval_ms = Some(poll_interval_ms);
             }
         }
-        input_facts.sort_by(compare_state_input_facts);
-        let state_input_digest = canonical_digest(&input_facts)?;
+        let state_input_element = |input: &StateInputRef| {
+            json!({
+                "feed": input.feed_id,
+                "entity_id": &input.entity_id,
+                "poll_interval_ms": input.poll_interval_ms,
+                "payload": &observations[&input.kind][input.index].payload,
+            })
+        };
+        input_index.sort_by(|left, right| {
+            let safe = |id: &str| {
+                id.bytes()
+                    .all(|byte| (b'#'..=b'~').contains(&byte) && byte != b'\\')
+            };
+            if safe(left.entity_id.as_str()) && safe(right.entity_id.as_str()) {
+                let ordering = left.entity_id.as_str().cmp(right.entity_id.as_str());
+                if ordering != Ordering::Equal {
+                    return ordering;
+                }
+            }
+            state_input_element(left)
+                .to_string()
+                .cmp(&state_input_element(right).to_string())
+        });
+        let state_input_digest =
+            canonical_digest_of_values(input_index.iter().map(&state_input_element));
+        drop(input_index);
         let source_read_at = source_read_at.ok_or(ProjectionMapError::MissingFeed)?;
         let cycle_id = CanonicalId::parse(format!(
             "n24-cycle-{}",
@@ -829,23 +859,19 @@ impl ManagerProjectionCycle {
         let mut snapshots = Vec::new();
         for (kind, mut kind_observations) in observations {
             kind_observations.sort_by(|left, right| left.entity.cmp(&right.entity));
-            let kind_input_digest = canonical_digest(
-                &kind_observations
-                    .iter()
-                    .map(|observation| {
-                        json!({
-                            "entity": &observation.entity,
-                            "operation": observation.operation,
-                            "source_authority": observation.source_authority,
-                            "source_completeness": observation.source_completeness,
-                            "poll_interval_ms": observation.poll_interval_ms,
-                            "adapter_version": &observation.adapter_version,
-                            "capability_snapshot_id": &observation.capability_snapshot_id,
-                            "payload": &observation.payload,
-                        })
+            let kind_input_digest =
+                canonical_digest_of_values(kind_observations.iter().map(|observation| {
+                    json!({
+                        "entity": &observation.entity,
+                        "operation": observation.operation,
+                        "source_authority": observation.source_authority,
+                        "source_completeness": observation.source_completeness,
+                        "poll_interval_ms": observation.poll_interval_ms,
+                        "adapter_version": &observation.adapter_version,
+                        "capability_snapshot_id": &observation.capability_snapshot_id,
+                        "payload": &observation.payload,
                     })
-                    .collect::<Vec<_>>(),
-            )?;
+                }));
             for observation in &mut kind_observations {
                 let observation_digest = canonical_digest(&json!({
                     "entity": &observation.entity,
@@ -900,11 +926,24 @@ impl ManagerProjectionCycle {
     }
 }
 
+/// One state-input element without its payload. The legacy order is the lexical order of the complete
+/// serialized element; ordinary elements begin with a safe ASCII `entity_id` (the first key of the sorted
+/// object), so distinct such ids decide that order without serializing a payload. Ids with other bytes, and
+/// equal ids, fall back to comparing the serialized elements, exactly as before.
+struct StateInputRef {
+    feed_id: &'static str,
+    entity_id: CanonicalId,
+    poll_interval_ms: i64,
+    kind: ProjectionEntityKind,
+    index: usize,
+}
+
 // The legacy order is the lexical order of complete serialized JSON values.
 // Ordinary facts begin with a safe ASCII entity_id, so distinct such IDs
 // decide that same order without serializing either payload. The closing JSON
 // quote sorts before every allowed byte, preserving prefix ordering. Do not
 // assume map order, ASCII IDs, or uniqueness for the fallback cases.
+#[cfg(test)]
 fn leading_unescaped_entity_id(value: &Value) -> Option<&str> {
     let object = value.as_object()?;
     if object.keys().next()?.as_str() != "entity_id" {
@@ -917,6 +956,7 @@ fn leading_unescaped_entity_id(value: &Value) -> Option<&str> {
         .then_some(entity_id)
 }
 
+#[cfg(test)]
 fn compare_state_input_facts(left: &Value, right: &Value) -> Ordering {
     if let (Some(left_id), Some(right_id)) = (
         leading_unescaped_entity_id(left),
@@ -1231,12 +1271,12 @@ mod tests {
                         completeness: Completeness::Complete,
                         page_count: 1,
                         source_snapshot: None,
-                        facts: vec![ManagerProjectionFact::new(
+                        facts: Arc::new(vec![ManagerProjectionFact::new(
                             relation,
                             feed.feed_id.as_bytes(),
                             json!({"id": {"kind": "TEXT", "value": feed.feed_id}}),
                         )
-                        .unwrap()],
+                        .unwrap()]),
                     }
                 })
                 .collect(),
@@ -1670,10 +1710,10 @@ mod tests {
             })
             .sum::<usize>();
         assert_eq!(source.fact_json_bytes(), Ok(expected));
-        source.feeds[0].facts.clear();
+        Arc::make_mut(&mut source.feeds[0].facts).clear();
         assert_eq!(source.feeds[0].fact_json_bytes(), Ok(0));
         for feed in &mut source.feeds {
-            feed.facts.clear();
+            Arc::make_mut(&mut feed.facts).clear();
         }
         assert_eq!(source.fact_json_bytes(), Ok(0));
     }
@@ -1686,11 +1726,13 @@ mod tests {
         let mut legacy = cycle(ManagerProjectionProfile::Paper);
         let mut bounded = legacy.clone();
         legacy.feeds[0].facts =
-            vec![ManagerProjectionFact::from_record(&record, relation).unwrap()];
-        bounded.feeds[0].facts =
-            vec![
-                ManagerProjectionFact::from_record_with_limits(&record, relation, &limits).unwrap(),
-            ];
+            Arc::new(vec![
+                ManagerProjectionFact::from_record(&record, relation).unwrap()
+            ]);
+        bounded.feeds[0].facts = Arc::new(vec![ManagerProjectionFact::from_record_with_limits(
+            &record, relation, &limits,
+        )
+        .unwrap()]);
         assert_eq!(legacy.fact_json_bytes(), bounded.fact_json_bytes());
         let legacy = legacy.build().unwrap();
         let bounded = bounded.build().unwrap();
@@ -1884,7 +1926,7 @@ mod tests {
     fn empty_live_cycle_still_emits_all_complete_snapshots() {
         let mut source = cycle(ManagerProjectionProfile::Live);
         for feed in &mut source.feeds {
-            feed.facts.clear();
+            Arc::make_mut(&mut feed.facts).clear();
         }
         let built = source.build().unwrap();
         assert_eq!(built.feed_count, FEEDS.len());
@@ -1945,7 +1987,8 @@ mod tests {
         ));
 
         let mut relation_drift = cycle(ManagerProjectionProfile::Live);
-        relation_drift.feeds[6].facts[0].relation_id = "public.orders".to_owned();
+        Arc::make_mut(&mut relation_drift.feeds[6].facts)[0].relation_id =
+            "public.orders".to_owned();
         assert!(matches!(
             relation_drift.build(),
             Err(ProjectionMapError::RelationBindingMismatch)
@@ -2155,7 +2198,7 @@ mod tests {
             .find(|feed| feed.feed.entity_kind == ProjectionEntityKind::Order)
             .unwrap();
         order.source_read_at = at(13);
-        order.facts[0].fields["corrected"] = json!(true);
+        Arc::make_mut(&mut order.facts)[0].fields["corrected"] = json!(true);
         let first = first
             .build()
             .unwrap()
@@ -2195,7 +2238,7 @@ mod tests {
             .iter_mut()
             .find(|feed| feed.feed.feed_id == "relation.account_balances")
             .unwrap();
-        balances.facts.clear();
+        Arc::make_mut(&mut balances.facts).clear();
         balances.source_read_at = at(23);
         let built = input.build().unwrap();
         assert_eq!(built.feed_source_read_ats.len(), FEEDS.len());
@@ -2422,7 +2465,7 @@ mod tests {
                 completeness: Completeness::Complete,
                 page_count: 1,
                 source_snapshot: None,
-                facts,
+                facts: Arc::new(facts),
             });
         }
         report("2 feed snapshots (candidate cache)");
@@ -2444,5 +2487,132 @@ mod tests {
         );
         drop((old_cache, built, feeds));
         report("6 after dropping everything");
+    }
+
+    /// Orders-like row of 29 columns (the widest live shape) with nested and non-ASCII values.
+    fn wide_fields(n: usize, relation: &str) -> Value {
+        let mut map = serde_json::Map::new();
+        for c in 0..29 {
+            let value = match c % 5 {
+                0 => {
+                    json!({"kind": "TEXT", "value": format!("{relation}-{n}-{c} Việt 😀 \"q\" \\")})
+                }
+                1 => json!({"kind": "DECIMAL", "value": format!("{n}.{c:018}")}),
+                2 => json!({"kind": "INTEGER", "value": n * 31 + c}),
+                3 => json!({"kind": "NULL", "value": null}),
+                _ => json!({"kind": "TIMESTAMP", "value": "2026-11-25T01:02:03.456789Z"}),
+            };
+            map.insert(
+                format!("col_{c:02}_{}", if c % 2 == 0 { "z" } else { "a" }),
+                value,
+            );
+        }
+        Value::Object(map)
+    }
+
+    #[test]
+    fn streamed_cycle_digests_are_byte_identical_to_the_legacy_canonical_digests() {
+        let digest = format!("sha256:{}", "a".repeat(64));
+        let profile = ManagerProjectionProfile::Paper;
+        let feeds: Vec<ManagerFeedSnapshot> = FEEDS
+            .iter()
+            .enumerate()
+            .map(|(index, feed)| {
+                let relation = match feed.source {
+                    ManagerProjectionSource::Relation(relation) => relation,
+                    ManagerProjectionSource::Named(_) => "public.test_only",
+                };
+                let count = if feed.feed_id == "relation.domain_events" {
+                    700
+                } else {
+                    40 + index * 7
+                };
+                let facts = (0..count)
+                    .map(|n| {
+                        ManagerProjectionFact::new(
+                            relation,
+                            format!("{}-{n}", feed.feed_id).as_bytes(),
+                            wide_fields(n, relation),
+                        )
+                        .unwrap()
+                    })
+                    .collect::<Vec<_>>();
+                ManagerFeedSnapshot {
+                    feed: *feed,
+                    profile,
+                    catalogue_digest: digest.clone(),
+                    as_of: at(10),
+                    source_read_at: at(11),
+                    poll_interval_ms: DEFAULT_POLL_INTERVAL_MS
+                        + i64::try_from(index).unwrap() * 250,
+                    completeness: Completeness::Complete,
+                    page_count: 1,
+                    source_snapshot: None,
+                    facts: Arc::new(facts),
+                }
+            })
+            .collect();
+        // Legacy algorithm, kept here as the oracle: full Vec of elements, sorted, canonical_digest.
+        let mut legacy_input = Vec::new();
+        for feed in &feeds {
+            for fact in feed.facts.iter() {
+                let entity_id = format!("{}:{}", feed.feed.feed_id, fact.source_key_digest);
+                legacy_input.push(json!({
+                    "feed": feed.feed.feed_id,
+                    "entity_id": entity_id,
+                    "poll_interval_ms": feed.poll_interval_ms,
+                    "payload": json!({
+                        "change_label": PORTAL_PROJECTION_DELTA,
+                        "source_feed": feed.feed.feed_id,
+                        "source_relation": fact.relation_id,
+                        "fields": fact.fields,
+                    }),
+                }));
+            }
+        }
+        legacy_input.sort_by(compare_state_input_facts);
+        let legacy_state = canonical_digest(&legacy_input).unwrap();
+        let built = ManagerProjectionCycle {
+            profile,
+            catalogue_digest: digest,
+            poll_interval_ms: DEFAULT_POLL_INTERVAL_MS,
+            feeds,
+        }
+        .build()
+        .unwrap();
+        assert_eq!(built.state_input_digest, legacy_state);
+        assert!(built
+            .cycle_id
+            .as_str()
+            .ends_with(legacy_state.trim_start_matches("sha256:")));
+        for snapshot in &built.snapshots {
+            let legacy_kind = canonical_digest(
+                &snapshot
+                    .observations
+                    .iter()
+                    .map(|observation| {
+                        json!({
+                            "entity": &observation.entity,
+                            "operation": observation.operation,
+                            "source_authority": observation.source_authority,
+                            "source_completeness": observation.source_completeness,
+                            "poll_interval_ms": observation.poll_interval_ms,
+                            "adapter_version": &observation.adapter_version,
+                            "capability_snapshot_id": &observation.capability_snapshot_id,
+                            "payload": &observation.payload,
+                        })
+                    })
+                    .collect::<Vec<_>>(),
+            )
+            .unwrap();
+            assert!(
+                snapshot
+                    .snapshot_id
+                    .as_str()
+                    .ends_with(legacy_kind.trim_start_matches("sha256:")),
+                "kind snapshot id for {:?}",
+                snapshot.entity_kind
+            );
+        }
     }
 }
