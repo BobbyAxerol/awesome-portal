@@ -203,7 +203,9 @@ impl PgProjectionStore {
         if let Some(row) = &latest {
             if row.try_get::<String, _>("source_input_digest")? == input.source_input_digest
                 && row.try_get::<String, _>("state_digest")?
-                    == semantic_state_digest(&load_entities_tx(&mut transaction, epoch_id).await?)?
+                    == semantic_state_digest(
+                        &load_digest_entities_tx(&mut transaction, epoch_id).await?,
+                    )?
             {
                 if row.try_get::<String, _>("profile_id")? != input.profile_id
                     || row.try_get::<String, _>("catalogue_digest")? != input.catalogue_digest
@@ -398,15 +400,41 @@ impl PgProjectionStore {
             let persisted_fence = required_fence(row.try_get("fencing_token")?)?;
             if persisted_expiry > now {
                 if row.try_get::<Uuid, _>("epoch_id")? != epoch_id
-                    || row.try_get::<Uuid, _>("lease_id")? != lease_id
                     || row.try_get::<String, _>("owner_digest")? != owner_digest
                 {
                     return Err(StoreError::ManagerProjectionLeaseBusy);
                 }
-                (
-                    lease_grant(scope, epoch_id, lease_id, persisted_fence, persisted_expiry),
-                    true,
-                )
+                if row.try_get::<Uuid, _>("lease_id")? == lease_id {
+                    (
+                        lease_grant(scope, epoch_id, lease_id, persisted_fence, persisted_expiry),
+                        true,
+                    )
+                } else {
+                    // Same owner identity and epoch with a different lease id: a restarted process
+                    // reclaiming the lease of its own dead incarnation. The fencing token is bumped so the
+                    // old incarnation's proof is refused from now on.
+                    let fence = persisted_fence
+                        .checked_add(1)
+                        .ok_or(StoreError::NumericOverflow)?;
+                    sqlx::query(
+                        "UPDATE portal_projection.manager_projection_leases
+                         SET lease_id=$4,fencing_token=$5,acquired_at=$6,renewed_at=$6,expires_at=$7,updated_at=$6
+                         WHERE workspace_id=$1 AND environment=$2 AND source_scope_id=$3",
+                    )
+                    .bind(scope.workspace_id.as_str())
+                    .bind(&scope.environment)
+                    .bind(MANAGER_PROJECTION_SOURCE_SCOPE)
+                    .bind(lease_id)
+                    .bind(i64_from_u64(fence)?)
+                    .bind(now)
+                    .bind(expires_at)
+                    .execute(&mut *transaction)
+                    .await?;
+                    (
+                        lease_grant(scope, epoch_id, lease_id, fence, expires_at),
+                        false,
+                    )
+                }
             } else {
                 let fence = persisted_fence
                     .checked_add(1)
@@ -862,8 +890,8 @@ impl PgProjectionStore {
                 }
             }
         }
-        let entities = load_entities_tx(&mut transaction, epoch_id).await?;
-        let state_digest = semantic_state_digest(&entities)?;
+        let state_digest =
+            semantic_state_digest(&load_digest_entities_tx(&mut transaction, epoch_id).await?)?;
         sqlx::query(
             "INSERT INTO portal_projection.snapshots
              (epoch_id,snapshot_id,entity_kind,completeness,expected_count,applied_count,
@@ -1258,8 +1286,9 @@ impl PgProjectionStore {
         if blockers != 0 {
             return Err(StoreError::EpochHasUnresolvedBlockers);
         }
-        let entities = load_entities_tx(&mut transaction, candidate_epoch_id).await?;
-        let actual = semantic_state_digest(&entities)?;
+        let actual = semantic_state_digest(
+            &load_digest_entities_tx(&mut transaction, candidate_epoch_id).await?,
+        )?;
         if actual != expected_state_digest {
             return Err(StoreError::ParityMismatch);
         }
@@ -1677,7 +1706,9 @@ async fn reuse_manager_projection_cycle_tx(
         return Err(StoreError::ManagerProjectionCommitCollision);
     }
     let state_digest: String = row.try_get("state_digest")?;
-    if state_digest != semantic_state_digest(&load_entities_tx(transaction, epoch_id).await?)? {
+    if state_digest
+        != semantic_state_digest(&load_digest_entities_tx(transaction, epoch_id).await?)?
+    {
         return Err(StoreError::ManagerProjectionSnapshotRejected);
     }
     upsert_manager_projection_heartbeat_tx(
@@ -2034,6 +2065,33 @@ fn tombstone_observation(
             "tombstone": true,
         }),
     })
+}
+
+/// Entities for the semantic state digest only. `semantic_state_digest` reads the payload DIGEST column and
+/// never the payload, so the jsonb payload is not fetched (it is the bulk of the bytes); the digest is
+/// byte-identical to the one over fully loaded entities (test `light_entities_digest_equals_full_entities_digest`).
+async fn load_digest_entities_tx(
+    transaction: &mut Transaction<'_, Postgres>,
+    epoch_id: Uuid,
+) -> Result<Vec<projection_core::ProjectedEntity>, StoreError> {
+    let mut rows = sqlx::query(
+        "SELECT epoch_id,projection_sequence,entity_kind,entity_id,source_authority,as_of,source_read_at,
+                projected_at,source_event_ts,source_created_at,source_event_id,source_sequence,
+                source_sequence_semantics,source_completeness,poll_interval_ms,adapter_version,
+                capability_snapshot_id,payload_digest,'null'::jsonb AS payload
+         FROM portal_projection.entities
+         WHERE epoch_id=$1 ORDER BY entity_kind,entity_id LIMIT 80001",
+    )
+    .bind(epoch_id)
+    .fetch(&mut **transaction);
+    let mut entities = Vec::new();
+    while let Some(row) = rows.try_next().await? {
+        if entities.len() == MAXIMUM_MANAGER_RECORDS {
+            return Err(StoreError::InvalidManagerProjectionSnapshot);
+        }
+        entities.push(super::row_to_entity(&row)?);
+    }
+    Ok(entities)
 }
 
 async fn load_entities_tx(

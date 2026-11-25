@@ -320,6 +320,11 @@ async fn run_once_mode(
     let source_attempt = store
         .begin_manager_source_attempt(&scope, Duration::from_millis(grace_ms))
         .await?;
+    // The lease of this cycle, kept outside the cycle future so an error path can release it (a lease left
+    // held by a failed cycle would otherwise block the next cycle until its TTL expires).
+    let held_lease: std::sync::Mutex<
+        Option<(Uuid, projection_store_pg::ManagerProjectionLeaseProof)>,
+    > = std::sync::Mutex::new(None);
     let outcome: Result<ProjectionCycleAttempt, ManagerProjectionCommandError> = async {
         let source_ca = read_nonempty_bytes(&config.source_ca_file)?;
         let identity_path = config
@@ -448,6 +453,9 @@ async fn run_once_mode(
             ManagerProjectionLeaseAcquireOutcome::Acquired(grant)
             | ManagerProjectionLeaseAcquireOutcome::AlreadyHeld(grant) => grant,
         };
+        if let Ok(mut held) = held_lease.lock() {
+            *held = Some((epoch.epoch_id, lease.proof()));
+        }
         let occurrence = store
             .manager_projection_cycle_id(
                 &scope,
@@ -503,6 +511,10 @@ async fn run_once_mode(
             } else {
                 (false, None)
             };
+        // Taken before the release: after this point the error path must not release a second time.
+        if let Ok(mut held) = held_lease.lock() {
+            held.take();
+        }
         store
             .release_manager_projection_lease(&scope, epoch.epoch_id, lease.proof())
             .await?;
@@ -529,6 +541,16 @@ async fn run_once_mode(
     }
     .await;
     if outcome.is_err() {
+        let pending = held_lease.lock().ok().and_then(|mut held| held.take());
+        if let Some((epoch_id, proof)) = pending {
+            // Best effort: the lease may already be expired or replaced, which is fine.
+            if let Err(error) = store
+                .release_manager_projection_lease(&scope, epoch_id, proof)
+                .await
+            {
+                warn!(error = %error, "N24 could not release the lease of a failed cycle");
+            }
+        }
         match store
             .record_manager_source_failure_for_active_scope(&source_attempt)
             .await
