@@ -3088,6 +3088,41 @@ mod tests {
         assert_eq!(produced, legacy);
     }
 
+    #[test]
+    fn streamed_snapshot_semantic_digest_equals_the_legacy_canonical_digest() {
+        let cycle = wide_built_cycle(600);
+        assert!(!cycle.snapshots.is_empty());
+        for snapshot in &cycle.snapshots {
+            let legacy = projection_core::canonical_digest(
+                &snapshot
+                    .observations
+                    .iter()
+                    .map(|observation| {
+                        serde_json::json!({
+                            "entity": &observation.entity,
+                            "operation": observation.operation,
+                            "source_authority": observation.source_authority,
+                            "source_completeness": observation.source_completeness,
+                            "poll_interval_ms": observation.poll_interval_ms,
+                            "adapter_version": &observation.adapter_version,
+                            "capability_snapshot_id": &observation.capability_snapshot_id,
+                            "payload": &observation.payload,
+                        })
+                    })
+                    .collect::<Vec<_>>(),
+            )
+            .unwrap();
+            assert_eq!(
+                manager_snapshot_semantic_digest(&snapshot.observations).unwrap(),
+                legacy
+            );
+        }
+        assert_eq!(
+            manager_snapshot_semantic_digest(&[]).unwrap(),
+            projection_core::canonical_digest(&Vec::<serde_json::Value>::new()).unwrap()
+        );
+    }
+
     /// Residency probe: `COMMIT_PROBE_ROWS=12958 COMMIT_PROBE_MODE=clone|move cargo test -p edge-service
     /// commit_residency_probe -- --ignored --nocapture`. Models the commit loop of one cycle: the store step
     /// is modelled as serialising every observation payload (what binding it as jsonb costs), the store's
