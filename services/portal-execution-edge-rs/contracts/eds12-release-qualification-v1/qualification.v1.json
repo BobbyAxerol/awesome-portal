@@ -155,7 +155,7 @@
     {
       "id": "manager_projection",
       "file": "services/portal-execution-edge-rs/crates/manager-projection/src/lib.rs",
-      "sha256": "sha256:c8c1a47d3ccfc704ba5277d0c8b521dc0187757cca48b95ad9ae4673c9e6453c"
+      "sha256": "sha256:39de461073d1677af23f2b7c14c0231f70c2fd805251381507679903bf5fca46"
     },
     {
       "id": "frontend_execution_route",
