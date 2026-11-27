@@ -127,21 +127,6 @@ const CELLS: readonly Cell[] = [
     },
   },
   {
-    slug: "na-why-open",
-    group: "NaWhy open",
-    route: "/administration/users",
-    root: '[data-screen="users-v2"]',
-    widths: TWO,
-    shot: "viewport",
-    act: async (page) => {
-      // The gap line's reason disclosure (one "Not available: ..." line per panel): the button, not the plain words.
-      const button = page.locator('[data-screen="users-v2"] button[aria-label^="Why not available"]').first();
-      await button.click();
-      await expect(button).toHaveAttribute("aria-expanded", "true");
-      await expect(page.locator('[data-screen="users-v2"] .exec-blk-why-body').first()).toBeVisible();
-    },
-  },
-  {
     slug: "scoped-slice-page-2",
     group: "Pager page 2",
     route: `${SLICE_URL}&fixture=chain`,

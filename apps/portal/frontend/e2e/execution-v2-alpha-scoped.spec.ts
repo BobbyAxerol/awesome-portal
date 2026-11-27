@@ -102,25 +102,23 @@ for (const [label, width] of WIDTHS) {
     await expect(banner).toContainText(ALPHA_V2_WORKSPACE);
     await expect(banner).toContainText("TEST_ONLY-policy-live-4");
     // What the body does not publish reads Not published: <label> (the id is the data-gap), never a literal and never a figure.
-    // The header's gaps are ONE "Not available:" line (UX audit A); each id and reason is behind its disclosure button, not printed per fact.
+    // The header's gaps are ONE neutral "No data:" line (owner directive 2026-11-27); each id and reason is in its tooltip and accessible name, not printed per fact.
     const meta = page.locator(".exec-alp2-meta");
-    const gaps = page.getByTestId("not-available-line").filter({ hasText: "Not available: Name" });
+    const gaps = page.getByTestId("not-available-line").filter({ hasText: "No data: Name" });
     // The alpha's lifecycle record (stubV2Reads) publishes the run and the evidence linkage, so only the names and the owner stay gaps.
-    await expect(gaps).toContainText("Not available: Name, Version, Owner");
-    await gaps.getByRole("button", { name: "Why not available: Name, Version, Owner" }).click();
-    await expect(gaps.locator(".exec-blk-why-row", { hasText: /^Name:/ })).toContainText("Not published: alpha and portfolio names on a deployment");
-    await expect(gaps.locator(".exec-blk-why-row", { hasText: /^Version:/ })).toContainText("Not published: alpha and portfolio names on a deployment");
-    await expect(gaps.locator(".exec-blk-why-row", { hasText: /^Owner:/ })).toContainText("Not published: creator, ladder, SLA and needs-you");
+    await expect(gaps).toContainText("No data: Name, Version, Owner");
+    await expect(gaps).toHaveAttribute("title", /Name: Not published: alpha and portfolio names on a deployment/);
+    await expect(gaps).toHaveAttribute("title", /Version: Not published: alpha and portfolio names on a deployment/);
+    await expect(gaps).toHaveAttribute("title", /Owner: Not published: creator, ladder, SLA and needs-you/);
     // The request ids travel in the line's data-gap, not in the words.
     await expect(gaps).toHaveAttribute("data-gap", /\bFE-066\b/);
     await expect(gaps).toHaveAttribute("data-gap", /\bFE-030\b/);
     await expect(gaps).not.toContainText("FE-066");
     await expect(meta).toContainText("Core");
     const facts = page.getByLabel("Current facts");
-    // A compact gap says "Not available"; the words and the request id are behind its disclosure (the id in data-gap).
+    // A compact gap is a muted dash; the words are in its tooltip and accessible name, the request id in data-gap.
     await expect(facts.locator('[data-gap~="FE-005"]').first()).toBeAttached();
-    await facts.getByRole("button", { name: "Not available, reason" }).first().click();
-    await expect(facts).toContainText("Not published: windowed totals and concentration");
+    await expect(facts.locator('[data-gap~="FE-005"]').first()).toHaveAttribute("title", /windowed totals and concentration/);
     await expect(facts).not.toContainText("FE-005");
     // Screenshots are for review only and are never compared.
     const shots = process.env.UXM07_SHOT_DIR;
@@ -162,7 +160,7 @@ test("BFF_DOUBLE · scoped alpha @1280: Deployments and Orders & Fills tell the 
   const live = deployments.getByRole("row").filter({ hasText: "dep_live_01" });
   await expect(live).toContainText("Live book");
   await expect(live).toContainText("Core");
-  await expect(live.locator("td[data-l='Net PnL, current']")).toHaveText("Not available"); // BE-P15: the Live book states no snapshot relation, with its reason behind the mark
+  await expect(live.locator("td[data-l='Net PnL, current']")).toHaveText("\u2014"); // BE-P15: the Live book states no snapshot relation, with its reason behind the mark
   await expect(live.locator("td[data-l='Allocated, current'] .exec-blk-num")).toHaveAttribute("data-full", "40000.00");
 
   await tab(page, "Orders & Fills").click();

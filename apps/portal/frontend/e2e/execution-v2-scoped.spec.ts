@@ -25,7 +25,7 @@ const WIDTHS = [
 ] as const;
 
 /** What a revoked scope must leave nowhere on the page: the ids and the amount (shown rounded; the exact string sits in data-full and title) of the published example. */
-const SCOPED_TEXT = [SCOPED_WORKSPACE, SCOPED_PORTFOLIO_ID, SCOPED_ALPHA_ID, "100.1235"];
+const SCOPED_TEXT = [SCOPED_WORKSPACE, SCOPED_PORTFOLIO_ID, SCOPED_ALPHA_ID, "100.12"];
 const EXACT_AMOUNT = "100.1234567890123456789";
 
 async function openLane(page: Page, width: number, clock: "fixed" | "install" = "fixed"): Promise<ScopedBff> {
@@ -328,7 +328,7 @@ test("FIXTURE_LAB / BFF_DOUBLE · slice @1280: after a revoke, a linked screen o
   await settle(page);
   const text = await bodyText(page);
   // The linked screen may name the portfolio in its own URL; what must not be there is anything the slice's read carried.
-  expect(await residue(page, ["100.1235", "TEST_ONLY Alpha"])).toEqual([]);
+  expect(await residue(page, ["100.12", "TEST_ONLY Alpha"])).toEqual([]);
   expect(text, "the linked screen says the Portal refused it").toContain("Your access to this scope was withdrawn.");
   // Plain reasons: the sentence is the words, the machine code stays in data-code.
   expect(await page.locator('[data-code*="ACCESS_DENIED"]').count(), "the machine code is kept in data-code").toBeGreaterThan(0);

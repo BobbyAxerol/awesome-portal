@@ -115,7 +115,7 @@ export function PanelState({
     >
       <span className="exec-state-title">{title}</span>
       {line ? <span className={neutral ? "exec-state-reason sr-only" : "exec-state-reason"} title={codes !== null ? codes.join(", ") : neutral ? line : undefined}>{line}</span> : null}
-      {codes !== null ? <details className={neutral ? "exec-state-code sr-only" : "exec-state-code"}><summary>Details</summary><code>{soonLine}</code></details> : null}
+      {codes !== null ? (neutral ? <span className="exec-state-code sr-only"><code>{soonLine}</code></span> : <details className="exec-state-code"><summary>Details</summary><code>{soonLine}</code></details>) : null}
       {lastGood ? <div className="exec-state-lastgood">{lastGood}</div> : null}
       {actions}
     </div>
