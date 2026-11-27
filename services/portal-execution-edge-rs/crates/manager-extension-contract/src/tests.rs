@@ -419,3 +419,45 @@ fn real_producer_sample_round_trips_byte_for_byte() {
         "Edge compact bytes must equal the producer bytes"
     );
 }
+
+/// Optional real-path check (not run in CI): `PUBLICATION_FACADE_DIR` points at
+/// the exact HTTP bodies a real TS facade answered (`facade_response_200.json`
+/// and the three `facade_response_503_*.json`). The 200 body must decode and be
+/// relayed with identical compact bytes; every 503 must decode as a typed
+/// unavailable with the TS reason code.
+#[test]
+#[ignore = "needs PUBLICATION_FACADE_DIR"]
+fn real_facade_responses_decode_and_relay_byte_for_byte() {
+    let dir = std::path::PathBuf::from(std::env::var("PUBLICATION_FACADE_DIR").expect("dir"));
+    let raw = std::fs::read(dir.join("facade_response_200.json")).expect("200 body");
+    let request = ManagerExtensionRequest::publication();
+    let ManagerExtensionRead::Publication(read) =
+        decode_extension_success_for_profile(&request, &raw, PUBLICATION_PROFILE).expect("200")
+    else {
+        panic!("expected a publication read");
+    };
+    assert_eq!(
+        serde_json::to_vec(&read.into_wire()).unwrap(),
+        raw,
+        "Edge compact bytes must equal the facade bytes"
+    );
+    for (file, reason) in [
+        (
+            "facade_response_503_size_bound.json",
+            "PUBLICATION_SIZE_BOUND",
+        ),
+        (
+            "facade_response_503_not_qualified.json",
+            "PUBLICATION_NOT_QUALIFIED",
+        ),
+        (
+            "facade_response_503_source_route_absent.json",
+            "PUBLICATION_SOURCE_ROUTE_ABSENT",
+        ),
+    ] {
+        let body = std::fs::read(dir.join(file)).expect("503 body");
+        let unavailable = decode_extension_unavailable_for_profile(&body, PUBLICATION_PROFILE)
+            .unwrap_or_else(|error| panic!("{file}: {error}"));
+        assert_eq!(unavailable.reason_code, reason, "{file}");
+    }
+}
