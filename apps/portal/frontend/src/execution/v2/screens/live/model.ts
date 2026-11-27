@@ -466,11 +466,11 @@ function continuityV1(live: LiveFullOperations): ContinuityModel {
   const lastUpdate = whenText((live.panels.internal ?? live.panels.broker)?.envelope.asOf ?? null);
   const stateWord = c?.state ?? null;
   const flagOf = (): { kind: FlagKind; label: string } => {
-    if (stateWord === null) return { kind: "na", label: "Not available" };
+    if (stateWord === null) return { kind: "na", label: "\u2014" };
     switch (stateWord) {
       case "CONTIGUOUS": return { kind: "ok", label: "Continuous" };
       case "GAP": return { kind: "partial", label: "Gap" };
-      case "UNAVAILABLE": return { kind: "na", label: "Not available" };
+      case "UNAVAILABLE": return { kind: "na", label: "\u2014" };
       default: return { kind: "unknown", label: humanize(stateWord) };
     }
   };
@@ -615,7 +615,7 @@ function rowsPanelV1(live: LiveFullOperations, key: "positions" | "orders", coll
   if (collection === null) return { kind: "none" };
   // The reader emptied a BROKER-authored collection while suppression is on; say why, in the same words as a suppressed KPI.
   if (live.withheldRows.includes(key)) {
-    return { kind: "withheld", text: mismatch ? "Hidden while the figures disagree." : "Not available · broker state not available" };
+    return { kind: "withheld", text: mismatch ? "Hidden while the figures disagree." : "\u2014 · broker state not available" };
   }
   const envelope = collection.envelope;
   if (envelope.suppressed) return { kind: "withheld", text: "Withheld by the server." };
@@ -632,7 +632,7 @@ function rowsPanelV1(live: LiveFullOperations, key: "positions" | "orders", coll
       : { kind: "typed-orders", rows: (typed as TypedRows<TypedOrderRow>).rows, reasons, caption, line };
   }
   const table = publishedRowsOf(collection);
-  if (table === null) return { kind: "withheld", text: envelope.panelState === "terminal" ? "Not available · the source read failed" : "Not available · source unavailable" };
+  if (table === null) return { kind: "withheld", text: envelope.panelState === "terminal" ? "\u2014 · the source read failed" : "\u2014 · source unavailable" };
   const line = envelope.panelState === "partial"
     ? "Partial."
     : envelope.panelState === "stale"
@@ -898,7 +898,7 @@ export function liveModelV2(v2: LiveSourceOperationsV2): LiveModel {
     v1Rows: null,
     panelWarnings: [],
     continuity: {
-      flag: { kind: "na", label: "Not available" },
+      flag: { kind: "na", label: "\u2014" },
       rows: [
         { key: "state", label: "State", value: na("This read does not assert update continuity") },
         { key: "window", label: "Gap window", value: np("FE-072", "Gap window") },

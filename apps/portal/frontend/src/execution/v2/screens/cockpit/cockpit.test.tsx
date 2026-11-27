@@ -863,13 +863,12 @@ describe("decision rail", () => {
     expect(rail().querySelectorAll('.exec-ck-cells i[data-filled="true"]')).toHaveLength(0);
   });
 
-  it("ladder, call and receipt ref are one 'Not available' line (FE-030 behind its disclosure); the receipt is a preview", async () => {
+  it("ladder, call and receipt ref are one '—' line (FE-030 behind its disclosure); the receipt is a preview", async () => {
     await mount(standardPort(), "/execution/approvals?sel=apr_a");
     const receipt = within(rail()).getByRole("region", { name: "Receipt" });
     for (const label of ["Ladder", "Call", "Receipt ref"]) expect(within(receipt).queryByRole("rowheader", { name: label }), label).toBeNull();
     const line = within(receipt).getByTestId("not-available-line");
-    expect(line.textContent).toContain("Not available: Ladder, Call, Receipt ref");
-    expect(line.hasAttribute("title")).toBe(false);
+    expect(line.textContent).toContain("No data: Ladder, Call, Receipt ref");
     expect(whyText(line)).toContain("Receipt ref: Not published: creator, ladder, SLA and needs-you");
     // The hi-fi's preview rows: nothing chosen, the request and its title, the signed-in person, what an approval would count as, what changes.
     expect(within(receipt).getByRole("heading", { name: "Preview · not recorded" })).toBeTruthy();

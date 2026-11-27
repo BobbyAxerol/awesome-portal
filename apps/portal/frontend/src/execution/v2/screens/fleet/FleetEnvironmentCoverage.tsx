@@ -29,7 +29,7 @@ export function FleetEnvironmentCoverage({ coverage, noteHost = null }: { covera
             <li key={view.environment} className="exec-fleet-envitem" data-environment={view.environment} data-availability={view.availability}>
               <span className="exec-fleet-env-name">{view.label}</span>
               {view.availability === "UNAVAILABLE"
-                ? <NaWhy className="exec-fleet-np" text="Not available" reason={view.reasons.join(" · ")} />
+                ? <NaWhy className="exec-fleet-np" reason={view.reasons.join(" · ")} />
                 : <span className="exec-fleet-env-count" data-testid={`env-count-${view.environment}`}>{view.countText}</span>}
               {view.availability === "INCLUDED" && view.state ? <Flag kind={view.state.kind} label={view.state.label} size="sm" /> : null}
               {view.availability === "INCLUDED" && view.reasons.length > 0

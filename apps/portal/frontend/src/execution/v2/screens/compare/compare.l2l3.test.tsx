@@ -98,7 +98,7 @@ describe("L2 · scale", () => {
     const { api, calls } = makeApi(serve(many(500)));
     const { container } = mount(api, `?in=pf_scale_00001,pf_scale_00002`);
     await loaded();
-    await waitFor(() => expect(container.textContent).toContain("Not available"));
+    await waitFor(() => expect(container.textContent).toContain("—"));
     expect(calls.filter((c) => c === "GET /portfolios")).toHaveLength(1);
     expect(calls.filter((c) => c.startsWith("GET /manager/series"))).toHaveLength(1);
     expect(calls).toHaveLength(2);
@@ -344,7 +344,7 @@ describe("L3 · partial and stale statuses stay visible", () => {
     mount(makeApi(serve(body)).api, "?in=pf_scale_00000,pf_scale_00001");
     await loaded();
     expect(screen.getAllByTestId("partition").length).toBeGreaterThan(0);
-    expect(document.body.textContent).not.toMatch(/—|–|N\/A|NaN|undefined|null/);
+    expect(document.body.textContent).not.toMatch(/N\/A|NaN|undefined|null/);
   });
 
   it("a stale list in an error refresh keeps the last list and shows the failure, not a fresh one", async () => {

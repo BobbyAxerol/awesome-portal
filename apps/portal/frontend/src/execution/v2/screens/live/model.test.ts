@@ -110,7 +110,7 @@ describe("L1 · the V1 state matrix", () => {
     expect(m.ladder.map((r) => r.title)).toEqual(["Halt", "Reduce", "Emergency close"]);
   });
 
-  it("a null gap is not a no-gap: continuity says it could not tell, the gap rule is Not available", () => {
+  it("a null gap is not a no-gap: continuity says it could not tell, the gap rule is —", () => {
     const m = model(populatedV1({ gap: null }));
     const state = m.continuity.rows.find((r) => r.key === "state")!;
     expect(state.value).toMatchObject({ t: "na" });
@@ -238,7 +238,7 @@ describe("L1 · the V1 state matrix", () => {
   });
 
   it("V1 rows: the dark body holds none (the panels are unavailable); a V2 body has no V1 rows at all", () => {
-    expect(model(v1Raw()).v1Rows).toEqual({ positions: { kind: "withheld", text: "Not available · source unavailable" }, orders: { kind: "withheld", text: "Not available · source unavailable" } });
+    expect(model(v1Raw()).v1Rows).toEqual({ positions: { kind: "withheld", text: "— · source unavailable" }, orders: { kind: "withheld", text: "— · source unavailable" } });
     expect(liveModelV2(v2Of(v2Populated())).v1Rows).toBeNull();
     const noCollection = v1Raw();
     delete noCollection.positions;
@@ -267,10 +267,10 @@ describe("L1 · the V1 state matrix", () => {
     expect(line("stale")).toBe("Stale.");
     expect(line("ready")).toBeNull();
     expect(line("empty")).toBeNull();
-    expect(line("unavailable")).toBe("Not available · source unavailable");
-    expect(line("error")).toBe("Not available · the source read failed");
+    expect(line("unavailable")).toBe("— · source unavailable");
+    expect(line("error")).toBe("— · the source read failed");
     expect(line("suppressed")).toBe("Withheld by the server.");
-    expect(line("fine")).toBe("Not available · source unavailable");
+    expect(line("fine")).toBe("— · source unavailable");
   });
 
   it("V1 rows: a BROKER collection is stripped while broker figures are hidden, and named; visible, it is drawn", () => {
@@ -278,7 +278,7 @@ describe("L1 · the V1 state matrix", () => {
     expect(hidden.v1Rows!.positions).toEqual({ kind: "withheld", text: "Hidden while the figures disagree." });
     expect(hidden.v1Rows!.orders).toEqual({ kind: "withheld", text: "Hidden while the figures disagree." });
     const unverified = liveModelV1(v1Of(withV1Rows(populatedV1({ state: "UNAVAILABLE", visible: false }), "BROKER")));
-    expect(unverified.v1Rows!.positions).toEqual({ kind: "withheld", text: "Not available · broker state not available" });
+    expect(unverified.v1Rows!.positions).toEqual({ kind: "withheld", text: "— · broker state not available" });
     expect(liveModelV1(v1Of(withV1Rows(populatedV1(), "BROKER"))).v1Rows!.positions.kind).toBe("table");
     // An EXECUTION collection is the Portal's own and is never withheld by broker suppression.
     expect(liveModelV1(v1Of(withV1Rows(populatedV1({ state: "MISMATCH", visible: false }), "EXECUTION"))).v1Rows!.positions.kind).toBe("table");
@@ -349,7 +349,7 @@ describe("links", () => {
 /* ═════════════════════════ L1 · the Triad ═════════════════════════ */
 
 describe("the Triad rows", () => {
-  it("publishes no figure today: four labelled rows with every cell absent (prints Not available), never a zero", () => {
+  it("publishes no figure today: four labelled rows with every cell absent (prints —), never a zero", () => {
     const rows = buildTriadRows(null, true);
     expect(rows.map((r) => r.label)).toEqual(["Equity", "Gross exposure", "Positions", "Open orders"]);
     for (const row of rows) {

@@ -39,7 +39,7 @@ export function ExactNumber({ value, kind = "price", dp, unit, reason, className
   if (value === null || value === undefined || value === "") return <AbsentValue reason={reason} className={className} />;
   const { display, full } = displayNumber(value, kind, dp);
   return (
-    <span className={className ? `exec-num ${className}` : "exec-num"} data-exact={full} data-kind={kind} title={full}>
+    <span className={className ? `exec-xnum ${className}` : "exec-xnum"} data-exact={full} data-kind={kind} title={full}>
       {display}
       {unit === undefined ? null : <> {unit}</>}
     </span>

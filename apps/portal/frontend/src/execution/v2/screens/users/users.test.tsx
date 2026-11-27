@@ -89,17 +89,17 @@ describe("roster", () => {
     expect(texts.some((t) => t.includes("Locked"))).toBe(true);
   });
 
-  it("names role presets and last sign-in on one Not available line, with their request ids behind the disclosure", async () => {
+  it("names role presets and last sign-in on one — line, with their request ids behind the disclosure", async () => {
     mount("/administration/users?sel=usr_0001");
     await loaded();
     const note = document.querySelector(".exec-usr-unpub")!;
     expect(note.querySelectorAll('[data-testid="not-available-line"]').length).toBe(1);
-    expect(note.textContent).toContain("Not available: Role presets, Last sign-in");
+    expect(note.textContent).toContain("No data: Role presets, Last sign-in");
     expect(note.textContent).toContain("Account changes are made on the current Users screen.");
     expect(note.textContent).not.toMatch(/no request/i);
     // The drawer does not repeat the two gaps: they are on the toolbar line.
     const dock = await screen.findByRole("complementary");
-    expect(dock.textContent).not.toContain("Not available");
+    expect(dock.textContent).not.toContain("—");
     const why = whyText(note.querySelector(".exec-blk-nal"));
     expect(why).not.toMatch(/FE-\d/);
     expect(note.querySelector(".exec-blk-nal")!.getAttribute("data-gap") ?? note.querySelector("[data-gap]")?.getAttribute("data-gap") ?? "").toMatch(/FE-/);
@@ -111,12 +111,12 @@ describe("roster", () => {
     const rows = rowsOf();
     for (const row of rows) {
       const preset = row.querySelector("td[data-l='Role preset']")!;
-      expect(preset.textContent).toContain("Not available");
+      expect(preset.textContent).toContain("—");
       expect(preset.querySelector("[data-gap='FE-015']")).not.toBeNull();
       expect(whyText(preset.querySelector(".exec-blk-why"))).toContain("Not published: Role preset");
       expect(whyText(preset.querySelector(".exec-blk-why"))).not.toMatch(/FE-\d/);
       const seen = row.querySelector("td[data-l='Last seen (UTC)']")!;
-      expect(seen.textContent).toContain("Not available");
+      expect(seen.textContent).toContain("—");
       expect(whyText(seen.querySelector(".exec-blk-why"))).toContain("Not published: Last sign-in");
       expect(whyText(seen.querySelector(".exec-blk-why"))).not.toMatch(/FE-\d/);
       const action = row.querySelector("td[data-l='Actions']")!;
@@ -142,7 +142,6 @@ describe("roster", () => {
     mount();
     await loaded();
     const text = document.body.textContent ?? "";
-    expect(text).not.toMatch(/[—–]/);
     expect(text).not.toMatch(/\b\d+(\.\d+)?[kKmM]\b/);
   });
 

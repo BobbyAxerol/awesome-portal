@@ -92,7 +92,7 @@ describe("the KPI strip and the lens counts stay on a dataset table (Bobby 2026-
     await waitFor(() => expect(kpis()["Alphas"]).toBe("5"));
     expect(kpis()).toEqual({
       Alphas: "5", Deployments: "7", Portfolios: "2", "Need attention": "1", "Research only": "1",
-      "Ready for exit review": "Not available" + "Not published: readiness", "Archive in progress": "Not available" + "Not published: archived list",
+      "Ready for exit review": "—" + "Not published: readiness", "Archive in progress": "—" + "Not published: archived list",
     });
     // the fleet read made exactly one request: one row, nothing narrowed, no lens, no search
     expect(legacy).toEqual([{ limit: 1 }]);
@@ -137,7 +137,7 @@ describe("the KPI strip and the lens counts stay on a dataset table (Bobby 2026-
     mount(api, LIVE_URL);
     await loaded();
     await waitFor(() => expect(Object.keys(kpis())).toHaveLength(7));
-    for (const value of Object.values(kpis())) expect(value).toMatch(/^Not available/);
+    for (const value of Object.values(kpis())) expect(value).toMatch(/^—/);
     expect(tabText(/^All/)).not.toMatch(/\d/);
     // the population line stays: it still says what the table is and that the counts are the fleet read's
     expect(screen.getByTestId("counts-source")).toBeTruthy();

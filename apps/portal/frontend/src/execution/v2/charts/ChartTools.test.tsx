@@ -22,7 +22,7 @@ describe("chartTableModel · the same published points", () => {
     expect(m.total).toBe(4);
     expect([0, 1, 2, 3].map((i) => m.timeAt(i))).toEqual([...pts].reverse().map((p) => p.t));
     expect([0, 1, 2, 3].map((i) => m.cellsAt(i)[0])).toEqual([
-      { text: "123,456,789.1235 USDT", exact: "123456789.1234567891" },
+      { text: "123,456,789.12 USDT", exact: "123456789.1234567891" },
       { text: "1,020.75 USDT", exact: "1020.75" },
       { text: "No published value", exact: null },
       { text: "1,000.00 USDT", exact: "1000.00" },

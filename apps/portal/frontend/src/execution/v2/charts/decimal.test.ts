@@ -36,7 +36,7 @@ describe("showDecimal", () => {
   it("renders through formatExact: money 2 dp floor, grouping, no abbreviation", () => {
     expect(showDecimal("1020.75")).toBe("1,020.75");
     expect(showDecimal("1000000")).toBe("1,000,000.00");
-    expect(showDecimal("123456789.1234567891")).toBe("123,456,789.1235");
+    expect(showDecimal("123456789.1234567891")).toBe("123,456,789.12");
   });
   it("signs only a non-zero positive, and never signs a value that prints as zero", () => {
     expect(showDecimal("12.5", { signed: true })).toBe("+12.50");
@@ -44,7 +44,7 @@ describe("showDecimal", () => {
     expect(showDecimal("0.00", { signed: true })).toBe("0.00");
   });
   it("appends the percent sign for pct and a currency when given", () => {
-    expect(showDecimal("-12.3456", { unit: "pct" })).toBe("-12.3456%");
+    expect(showDecimal("-12.3456", { unit: "pct" })).toBe("-12.35%");
     expect(showDecimal("4332.5", { currency: "USDT" })).toBe("4,332.50 USDT");
   });
   it("returns an unreadable input verbatim rather than inventing a number", () => {

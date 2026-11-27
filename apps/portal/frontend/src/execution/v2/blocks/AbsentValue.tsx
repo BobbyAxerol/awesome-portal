@@ -16,7 +16,7 @@ export function AbsentValue({ reason, className, gap }: AbsentValueProps) {
   const name = reason ? `Not available: ${reason}` : "Not available";
   return (
     <span className={className ? `exec-absent ${className}` : "exec-absent"} data-gap={gap} role="img" aria-label={name} title={reason ?? undefined}>
-      {"—"}
+      {"\u2014"}
     </span>
   );
 }

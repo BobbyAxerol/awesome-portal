@@ -519,7 +519,7 @@ export function rollbackItems(view: CanaryView): readonly RollbackItem[] {
   const brokerStatus: RollbackStatus =
     broker.state === "dot"
       ? { kind: "flag", flag: broker.tone === "ok" ? "ok" : broker.tone === "warn" ? "stale" : "na", label: broker.text.split(" · ")[0] ?? broker.text }
-      : { kind: "flag", flag: "na", label: "Not available" };
+      : { kind: "flag", flag: "na", label: "\u2014" };
   const brokerAt = view.broker !== null && view.broker.state !== "unavailable" ? timeOf(view.broker.asOfMs) : null;
   return [
     { key: "flatten", label: "Flatten plan prepared", note: "", status: { kind: "not-published" }, checked: null, checkedReason: null, checkedWord: "Checked" },
@@ -561,7 +561,7 @@ export function rollbackHead(view: CanaryView): { kind: "not-published" } | { ki
     case "unavailable":
     case "denied":
     case "terminal":
-      return { kind: "flag", flag: "na", label: "Not available" };
+      return { kind: "flag", flag: "na", label: "\u2014" };
     default:
       if (view.rollbackReady === true) {
         return rollbackContradicted(view) ? { kind: "flag", flag: "partial", label: "Not confirmed" } : { kind: "flag", flag: "ok", label: "Ready" };
@@ -583,7 +583,7 @@ export interface GuardRow {
 }
 
 function blocks(group: { brokerSyncBlocks: boolean } | null): GuardCell {
-  if (group === null) return { flag: "na", label: "Not available" };
+  if (group === null) return { flag: "na", label: "\u2014" };
   return group.brokerSyncBlocks ? { flag: "attention", label: "Blocked" } : { flag: "ok", label: "Allowed" };
 }
 
@@ -592,7 +592,7 @@ export function guardRows(view: CanaryView): readonly GuardRow[] {
   const now: GuardCell =
     chip.state === "dot"
       ? { flag: chip.tone === "ok" ? "ok" : chip.tone === "warn" ? "stale" : "na", label: chip.text.split(" · ")[0] ?? chip.text }
-      : { flag: "na", label: "Not available" };
+      : { flag: "na", label: "\u2014" };
   return [{ condition: "Broker snapshot is stale", scaleUp: blocks(view.scaleUp), protective: blocks(view.protective), now }];
 }
 

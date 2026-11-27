@@ -122,14 +122,14 @@ describe("the All lens reads the dataset in ALL mode when it is offered", () => 
     expect(cell(paper, "PNL Amount")).toContain("11.5");
     expect(cell(paper, "Alloc")).toContain("1,000");
     expect(cell(live, "PNL Amount")).toContain("Real-funded · USDT");
-    expect(cell(live, "PNL Amount")).toContain("900.125");
+    expect(cell(live, "PNL Amount")).toContain("900.13");
     expect(cell(live, "PNL Amount")).not.toContain("Paper");
     expect(cell(sandbox, "PNL Amount")).toContain("Sandbox · USDT");
     expect(cell(sandbox, "PNL Amount")).toContain("3.25");
     // a true zero is printed as zero; an alpha with no allocation says so, it is not a 0
     const zero = rowOf("Alpha l-2")[0]!;
     expect(cell(zero, "PNL Amount")).toMatch(/Real-funded · USDT\s*0/);
-    expect(cell(zero, "Alloc")).toContain("Not available");
+    expect(cell(zero, "Alloc")).toContain("—");
     // no figure on the screen is a sum over environments or over the one currency
     const text = document.body.textContent ?? "";
     for (const sum of ["908.375", "911.625", "21,500", "21500", "20,500", "1,500"]) expect(text).not.toContain(sum);
@@ -155,7 +155,7 @@ describe("the All lens reads the dataset in ALL mode when it is offered", () => 
     expect(screen.queryByTestId("env-count-live")).toBeNull();
     const live = strip.querySelector("[data-environment='live']") as HTMLElement;
     expect(live.getAttribute("data-availability")).toBe("UNAVAILABLE");
-    fireEvent.click(within(live).getByRole("button", { name: "Not available, reason" }));
+    fireEvent.click(within(live).getByRole("button", { name: "—, reason" }));
     expect(live.textContent).toContain("The source publication for this environment is not qualified yet.");
     expect(live.textContent).toContain("PUBLICATION_NOT_QUALIFIED");
     const paper = strip.querySelector("[data-environment='paper']") as HTMLElement;

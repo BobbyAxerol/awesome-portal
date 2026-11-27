@@ -19,7 +19,7 @@ describe("readDecimal", () => {
     ["0.00", "0.00"],
     ["12", "12.00"],
     ["-12.5", "-12.50"],
-    ["1234567.891", "1,234,567.891"],
+    ["1234567.891", "1,234,567.89"],
     ["0.5", "0.50"],
   ])("reads the exact string %s and displays %s", (input, display) => {
     const read = readDecimal(input, money);
@@ -33,7 +33,7 @@ describe("readDecimal", () => {
     const read = readDecimal(text, money);
     if (read === null) throw new Error("rejected a long exact decimal");
     expect(read.full).toBe(text);
-    expect(read.display).toBe("12,345,678,901,234,567,890.1235");
+    expect(read.display).toBe("12,345,678,901,234,567,890.12");
     expect(read.display).not.toMatch(/[kKmMbB]/);
   });
 

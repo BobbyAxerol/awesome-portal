@@ -93,13 +93,13 @@ describe("(you) and the inline reason", () => {
 });
 
 describe("role preset stays a typed gap", () => {
-  it("every Role preset cell says Not available with its request id, with and without the alias", async () => {
+  it("every Role preset cell says — with its request id, with and without the alias", async () => {
     setUsersDoubleSessionUser(ME);
     mount();
     await screen.findByRole("table", { name: "Accounts" });
     for (const row of rowsOf()) {
       const cell = row.querySelector("td[data-l='Role preset']")!;
-      expect(cell.textContent).toContain("Not available");
+      expect(cell.textContent).toContain("—");
       expect(cell.querySelector("[data-gap='FE-015']")).not.toBeNull();
     }
   });

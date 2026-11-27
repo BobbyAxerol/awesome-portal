@@ -209,7 +209,7 @@ describe("the Envelope tab: the server's rows, ratio, verdict", () => {
     expect(gauges[2]).toBeNull();
     expect(gauges[3]).toBe("Open orders (max): 50.00% used");
     expect(whyText(used("Used")[2]!.querySelector("[data-gap]")!)).toContain("DAILY_LOSS_WINDOW_NOT_PUBLISHED");
-    expect(used("Used")[2]!.textContent).toBe("Not available");
+    expect(used("Used")[2]!.textContent).toBe("—");
     expect(used("Consumed")[0]!.textContent).toContain("250.00");
     const panel = table.closest("section")!;
     expect(panel.textContent).not.toContain("Envelope verdict");
@@ -245,8 +245,8 @@ describe("rollback checks and the trial calendar", () => {
     mount(published());
     await ready();
     const trial = screen.getByRole("group", { name: "Trial schedule" });
-    // The day is not stated: it is one `Not available` line (FE-071 in its title), not a sentence.
-    expect(trial.textContent).toContain("Not available: Trial day");
+    // The day is not stated: it is one `—` line (FE-071 in its title), not a sentence.
+    expect(trial.textContent).toContain("No data: Trial day");
     expect(whyText(trial.querySelector(".exec-blk-gaps")!)).toContain("Trial day: Not published: canary envelope compliance, rollback checks and trial calendar");
     expect(trial.textContent).toContain("Started 12 Oct 08:00Z");
     expect(trial.textContent).toContain("Exit review opens 26 Oct 08:00Z");
@@ -254,7 +254,7 @@ describe("rollback checks and the trial calendar", () => {
     expect(trial.textContent).not.toContain("Not published");
   });
 
-  it("the Rollback panel shows the broker check Ready with its date and the three others as ONE `Not available` line with their reasons in its title", async () => {
+  it("the Rollback panel shows the broker check Ready with its date and the three others as ONE `—` line with their reasons in its title", async () => {
     mount(published());
     await ready();
     const panel = screen.getByRole("heading", { name: "Rollback readiness" }).closest("section")!;
@@ -263,7 +263,7 @@ describe("rollback checks and the trial calendar", () => {
     expect(items[0]!.textContent).toContain("Last update 12 Oct 07:59Z");
     expect(items[0]!.textContent).toContain("Ready");
     const gap = panel.querySelector(".exec-blk-gaps")!;
-    expect(gap.textContent).toBe("Not available: Flatten plan prepared, Paper twin running, Last rollback drill");
+    expect(gap.textContent).toBe("No data: Flatten plan prepared, Paper twin running, Last rollback drill");
     expect(whyText(gap)).toContain("FLATTEN_PLAN_NOT_RECORDED");
     expect(whyText(gap)).toContain("ROLLBACK_DRILL_NOT_RECORDED");
   });
@@ -283,7 +283,7 @@ describe("Positions & orders: typed rows when AVAILABLE", () => {
     // Leverage and Ack latency: no row fills them, so no column of empty cells; each is said once under its table, the reason in the title.
     expect(first.querySelector('td[data-l="Leverage"]')).toBeNull();
     const positionsGap = positions.closest("section")!.querySelector(".exec-blk-gaps")!;
-    expect(positionsGap.textContent).toBe("Not available: Leverage");
+    expect(positionsGap.textContent).toBe("No data: Leverage");
     expect(whyText(positionsGap)).toContain("POSITION_LEVERAGE_NOT_IN_SOURCE_RELATION");
     const orders = screen.getByRole("table", { name: "Canary open orders" });
     const order = Array.from(orders.querySelectorAll("tbody tr"))[0]!;
@@ -338,10 +338,10 @@ describe("series and identity", () => {
     expect(panel.querySelector("svg")).not.toBeNull();
     expect(within(panel).getByRole("button", { name: "Expand Deployment series" })).toBeTruthy();
     expect(within(panel).getByRole("button", { name: "Table, Deployment series" })).toBeTruthy();
-    // The methodology is the chart block's title, not a printed caption; Paper and Backtest are one `Not available` line.
+    // The methodology is the chart block's title, not a printed caption; Paper and Backtest are one `—` line.
     expect(panel.querySelector("div[title]")!.getAttribute("title")).toBe("Methodology portal.net-pnl.TEST_ONLY.v1");
     expect(panel.textContent).not.toContain("Methodology");
-    expect(panel.querySelector(".exec-blk-gaps")!.textContent).toBe("Not available: Paper and Backtest series");
+    expect(panel.querySelector(".exec-blk-gaps")!.textContent).toBe("No data: Paper and Backtest series");
     expect(whyText(panel.querySelector(".exec-blk-gaps")!)).toContain("Not published: evidence, baseline and run linkage");
   });
 

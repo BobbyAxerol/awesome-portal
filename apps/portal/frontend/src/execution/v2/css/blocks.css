@@ -756,7 +756,7 @@ button.exec-blk-spine-btn:hover {
 }
 
 /* Shared number and absence cells (owner directive 2026-11-27). A figure is shown at its kind's scale and never wraps or ellipsises. */
-.exec-num {
+.exec-xnum {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   text-align: right;

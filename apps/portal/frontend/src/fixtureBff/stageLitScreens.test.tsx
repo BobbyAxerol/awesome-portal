@@ -117,8 +117,8 @@ describe("Canary (dep_canary_01): the design's elements are data", () => {
     expect(text()).toContain("61.00% of approved");
     expect(text()).toContain("-38.60");
     expect(text()).toContain("5,112.40");
-    // No "Not available" line for the figures: every one is published.
-    expect(text()).not.toMatch(/Not available:[^.]*Capital consumed/);
+    // No "—" line for the figures: every one is published.
+    expect(text()).not.toMatch(/No data:[^.]*Capital consumed/);
   });
 
   it("envelope: limit, approved, consumed and the used bar per cap; the verdict; the duration row says what it does not have", async () => {
@@ -131,7 +131,7 @@ describe("Canary (dep_canary_01): the design's elements are data", () => {
     expect(cells("Used").slice(0, 4)).toEqual(["76.40% used", "61.00% used", "15.44% used", "5.00% used"]);
     expect(text()).toContain("Within envelope");
     // Duration: no published limit (a request is posted), and no ratio: the published day and duration, never a bar from a division of ours.
-    expect(cells("Limit")[4]).toContain("Not available");
+    expect(cells("Limit")[4]).toContain("—");
     expect(cells("Used")[4]).toBe("Day 6 of 14");
   });
 
@@ -150,7 +150,7 @@ describe("Canary (dep_canary_01): the design's elements are data", () => {
     await canary("dep_canary_01");
     expect(text()).toContain("32 points, none reduced");
     expect(text()).toContain("+111.50 USDT");
-    expect(text()).toMatch(/Not available:\s*Paper and Backtest series/);
+    expect(text()).toMatch(/No data:\s*Paper and Backtest series/);
   });
 
   it("the four decisions stay closed and say so", async () => {
@@ -184,7 +184,7 @@ describe("Canary states a deployment id reaches", () => {
 
   it("_dark: the published dark body, typed absences, no figure", async () => {
     await canary("dep_canary_01_dark");
-    expect(text()).toMatch(/Not available:\s*Capital consumed/);
+    expect(text()).toMatch(/No data:\s*Capital consumed/);
     await ticks(0);
   });
 });
@@ -217,8 +217,8 @@ describe("Live (dep_live_01): the design's elements are data", () => {
 
   it("leverage and ack latency stay typed (no published place for them)", async () => {
     await live("dep_live_01");
-    expect(text()).toMatch(/Not available:\s*Leverage/);
-    expect(text()).toMatch(/Not available:\s*Ack latency/);
+    expect(text()).toMatch(/No data:\s*Leverage/);
+    expect(text()).toMatch(/No data:\s*Ack latency/);
   });
 });
 
@@ -259,7 +259,7 @@ describe("Live: the states the audit could not reach", () => {
   it("_dark: typed absences only, no chart frame and no row", async () => {
     await live("dep_live_01_dark");
     expect(text()).toContain("Source not qualified.");
-    expect(text()).toMatch(/Not available:/);
+    expect(text()).toMatch(/No data:/);
     await ticks(0);
   });
 });
@@ -288,7 +288,7 @@ describe("Sandbox (dep_sandbox_01)", () => {
 
   it("_dark: no figure, typed absences", async () => {
     await sandbox("dep_sandbox_01_dark");
-    expect(text()).toMatch(/Not available/);
+    expect(text()).toMatch(/—/);
     await ticks(0);
   });
 });

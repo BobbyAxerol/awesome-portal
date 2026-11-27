@@ -17,6 +17,13 @@ export function whyButton(scope: Element | null): HTMLButtonElement {
  * line) and closes it again if it was closed, so a test can go on asserting what the page prints while nobody asks.
  */
 export function whyText(scope: Element | null): string {
+  if (scope === null) throw new Error("no element to open");
+  // Owner directive 2026-11-27: an absence is a dash or a neutral line with its reason in the tooltip (`title`), not behind a button.
+  const hasButton = scope.matches("button[aria-expanded]") || scope.querySelector("button[aria-expanded]") !== null;
+  if (!hasButton) {
+    const holder = scope.hasAttribute("title") ? scope : scope.querySelector("[title]");
+    return holder?.getAttribute("title") ?? "";
+  }
   const button = whyButton(scope);
   const wasOpen = button.getAttribute("aria-expanded") === "true";
   if (!wasOpen) fireEvent.click(button);

@@ -113,8 +113,8 @@ function columns(withActor: boolean): CardsColumn<EventFeedRow>[] {
     { key: "outcome", label: "Outcome", render: (r) => r.outcome },
   ];
   if (withActor) {
-    base.push({ key: "actor", label: "Actor", render: (r) => r.actor ?? "Not available" });
-    base.push({ key: "receipt", label: "Receipt", render: (r) => r.receipt ?? "Not available" });
+    base.push({ key: "actor", label: "Actor", render: (r) => r.actor ?? "\u2014" });
+    base.push({ key: "receipt", label: "Receipt", render: (r) => r.receipt ?? "\u2014" });
   }
   return base;
 }

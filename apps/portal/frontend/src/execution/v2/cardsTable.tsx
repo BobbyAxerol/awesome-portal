@@ -22,6 +22,7 @@
 import { Fragment, type KeyboardEvent, type ReactNode } from "react";
 
 import "./css/cards.css";
+import { AbsentValue } from "./blocks/AbsentValue";
 import { useKeyboardScroll } from "./useKeyboardScroll";
 
 export interface CardsColumn<Row> {
@@ -145,7 +146,7 @@ export function CardsTable<Row>({ columns, rows, rowKey, label, selectedKey, onR
                   return (
                     <td key={c.key} data-l={c.label} data-numeric={c.numeric ? "true" : undefined}>
                       <span className="exec-cards-v">
-                        {present(content) ? content : <span className="exec-cards-na">Not available</span>}
+                        {present(content) ? content : <AbsentValue className="exec-cards-na" />}
                       </span>
                     </td>
                   );

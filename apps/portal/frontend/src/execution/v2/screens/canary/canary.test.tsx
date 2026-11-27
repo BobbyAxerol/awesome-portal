@@ -114,19 +114,19 @@ describe("screen contract", () => {
 });
 
 describe("dark V1 body: honest absence everywhere", () => {
-  it("chips are request ids, KPIs are Not available, nothing prints a dash, N/A or a bare 0", async () => {
+  it("chips are request ids, KPIs are —, nothing prints a dash, N/A or a bare 0", async () => {
     mount(canaryPort(answering(v1Body())));
     await ready();
     const chips = document.querySelector<HTMLElement>(".exec-stage-chips")!;
-    // Runtime and Reconciliation are the server's stage facts: not published, so ONE `Not available` chip; FE-067 and the reason are in its title.
-    expect(chips.querySelector('[data-chip="gaps"]')!.textContent).toBe("Not availableRuntime, Reconciliation");
+    // Runtime and Reconciliation are the server's stage facts: not published, so ONE `—` chip; FE-067 and the reason are in its title.
+    expect(chips.querySelector('[data-chip="gaps"]')!.textContent).toBe("—Runtime, Reconciliation");
     expect(whyText(chips.querySelector('[data-chip="gaps"]')!)).toContain("Runtime: Not published: runtime state (Paper, Sandbox, Canary, Live), reconciliation and sessions");
     expect(whyText(chips.querySelector('[data-chip="gaps"]')!)).toContain("LIVE_SOURCE_UNAVAILABLE");
     expect(chips.textContent).not.toMatch(/Running|Clean|Reconciled|\(FE-/);
     // The five figures are not tiles holding the words: one line names them, the reasons in its title.
     expect(screen.queryByRole("group", { name: "Canary figures" })).toBeNull();
     const gap = document.querySelector(".exec-cny-v2 > .exec-blk-gaps")!;
-    expect(gap.textContent).toBe("Not available: Capital consumed, Gross notional, Daily PnL, Open orders, Broker balance (allocation + realized)");
+    expect(gap.textContent).toBe("No data: Capital consumed, Gross notional, Daily PnL, Open orders, Broker balance (allocation + realized)");
     expect(whyText(gap)).toContain("Capital consumed: Not published · source unavailable");
     expect(gap.textContent).not.toMatch(/\b0\b/);
     for (const label of ["Envelope", "Positions & orders", "Reconciliation", "Guard rule"]) {
@@ -135,21 +135,21 @@ describe("dark V1 body: honest absence everywhere", () => {
     }
   });
 
-  it("the trial says what it does not know: no day 0, no countdown, the day and both dates one `Not available` line (FE-071 in its title)", async () => {
+  it("the trial says what it does not know: no day 0, no countdown, the day and both dates one `—` line (FE-071 in its title)", async () => {
     mount(canaryPort(answering(v1Body())));
     await ready();
     const trial = screen.getByRole("group", { name: "Trial schedule" });
-    expect(trial.textContent).toContain("Not available: Trial day, Started, Exit review opens");
+    expect(trial.textContent).toContain("No data: Trial day, Started, Exit review opens");
     expect(trial.textContent).toContain("Duration 14 days");
     expect(trial.textContent).not.toMatch(/day 0|days left|in \d+ days|\(FE-/);
     expect(whyText(trial.querySelector(".exec-blk-gaps")!).match(/Not published: canary envelope compliance, rollback checks and trial calendar/g)).toHaveLength(3);
   });
 
-  it("the series panel is `Not available` (FE-029 in its title, the source's state beside it): no chart, no invented line", async () => {
+  it("the series panel is `—` (FE-029 in its title, the source's state beside it): no chart, no invented line", async () => {
     mount(canaryPort(answering(v1Body())));
     await ready();
     const panel = screen.getByRole("heading", { name: "Deployment series" }).closest("section")!;
-    expect(panel.querySelector(".exec-blk-gaps")!.textContent).toBe("Not available: Live, Paper and Backtest series · Source unavailable");
+    expect(panel.querySelector(".exec-blk-gaps")!.textContent).toBe("No data: Live, Paper and Backtest series");
     expect(whyText(panel.querySelector(".exec-blk-gaps")!)).toContain("Not published: evidence, baseline and run linkage");
     expect(panel.querySelector("svg")).toBeNull();
   });
@@ -162,7 +162,7 @@ describe("dark V1 body: honest absence everywhere", () => {
     // No cap has a Limit, a Consumed or a Used: those three columns are not drawn; ONE line names them, the server's reasons in its title.
     expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Cap", "Proposed"]);
     const gap = table.closest("section")!.querySelector(".exec-blk-gaps")!;
-    expect(gap.textContent).toBe("Not available: Limit, Consumed, Used");
+    expect(gap.textContent).toBe("No data: Limit, Consumed, Used");
     expect(whyText(gap)).toContain("Limit: Not published: canary envelope compliance, rollback checks and trial calendar");
     expect(whyText(gap)).toContain("BASE_RISK_PROFILE_LIMITS_NOT_PUBLISHED");
     expect(whyText(gap)).toContain("LIVE_SOURCE_UNAVAILABLE");
@@ -181,7 +181,7 @@ describe("dark V1 body: honest absence everywhere", () => {
     expect(table.textContent).toContain("250.00");
     // The published compliance limits fill the Limit column (the same four caps as the envelope's, printed twice); Duration has none.
     const bodyRows = Array.from(table.querySelectorAll("tbody tr"));
-    const cell = (label: string) => bodyRows.map((row) => row.querySelector(`td[data-l="${label}"]`)?.textContent?.replace(/^Not available$/, "NP"));
+    const cell = (label: string) => bodyRows.map((row) => row.querySelector(`td[data-l="${label}"]`)?.textContent?.replace(/^—$/, "NP"));
     expect(cell("Limit")).toEqual(["5,000.00", "10,000.00", "250.00", "20", "NP"]);
     // Nothing fills Consumed or Used: no column, one line.
     expect(cell("Consumed")).toEqual(Array(5).fill(undefined));
@@ -199,25 +199,25 @@ describe("dark V1 body: honest absence everywhere", () => {
     expect(panel.textContent).toContain("Draft: values are proposed, not effective.");
   });
 
-  it("Positions & orders: the panel's state and `Not available` (FE-072 in the title), no empty table", async () => {
+  it("Positions & orders: the panel's state and `—` (FE-072 in the title), no empty table", async () => {
     mount(canaryPort(answering(v1Body())));
     await ready();
     await openTab("Positions & orders");
     expect(where()).toContain("tab=positions-orders");
     const body = screen.getByRole("tabpanel");
-    expect(body.textContent).toContain("Not available: Position rows");
+    expect(body.textContent).toContain("No data: Position rows");
     expect(whyText(body.querySelector(".exec-blk-gaps")!)).toContain("Not published: typed stage rows, series and reconciliation figures");
     expect(body.textContent).not.toContain("(FE-072)");
     expect(body.querySelector("table")).toBeNull();
   });
 
-  it("Reconciliation: the three columns, every figure Not available, nothing subtracted", async () => {
+  it("Reconciliation: the three columns, every figure —, nothing subtracted", async () => {
     mount(canaryPort(answering(v1Body())));
     await ready();
     await openTab("Reconciliation");
-    // The dark body carries no figures: one `Not available` line instead of three columns of the same words.
+    // The dark body carries no figures: one `—` line instead of three columns of the same words.
     const panel = screen.getByRole("tabpanel");
-    expect(panel.querySelector(".exec-blk-gaps")!.textContent).toBe("Not available: Internal, Broker and Difference figures");
+    expect(panel.querySelector(".exec-blk-gaps")!.textContent).toBe("No data: Internal, Broker and Difference figures");
     expect(whyText(panel.querySelector(".exec-blk-gaps")!)).toContain("Not published: typed stage rows, series and reconciliation figures");
     expect(screen.queryByRole("group", { name: "Reconciliation" })).toBeNull();
   });
@@ -330,13 +330,13 @@ describe("what is blocking and rollback readiness", () => {
     expect(rail.textContent).toContain("AP-152");
   });
 
-  it("Rollback readiness: four checks that say nothing are ONE `Not available` line (FE-071 in its title), and no Ready anywhere", async () => {
+  it("Rollback readiness: four checks that say nothing are ONE `—` line (FE-071 in its title), and no Ready anywhere", async () => {
     mount(canaryPort(answering(v1Body())));
     await ready();
     const panel = screen.getByRole("heading", { name: "Rollback readiness" }).closest("section")!;
     expect(within(panel).queryAllByRole("listitem")).toHaveLength(0);
     const gap = panel.querySelector(".exec-blk-gaps")!;
-    expect(gap.textContent).toBe("Not available: Flatten plan prepared, Paper twin running, Broker data fresh, Last rollback drill");
+    expect(gap.textContent).toBe("No data: Flatten plan prepared, Paper twin running, Broker data fresh, Last rollback drill");
     expect(whyText(gap)).toContain("Flatten plan prepared: Not published: canary envelope compliance, rollback checks and trial calendar");
     expect(panel.textContent).not.toMatch(/Ready|Passed|\(FE-/);
   });
@@ -378,7 +378,7 @@ describe("lit body (FIXTURE_LAB): figures, a fresh broker, trial day 6 of 14", (
     expect(ticks).toHaveLength(14);
     expect(trial.querySelectorAll('i[data-state="now"]')).toHaveLength(1);
     expect(trial.querySelectorAll('i[data-state="on"]')).toHaveLength(5);
-    expect(trial.textContent).toContain("Not available: Started, Exit review opens");
+    expect(trial.textContent).toContain("No data: Started, Exit review opens");
     expect(whyText(trial.querySelector(".exec-blk-gaps")!)).toContain("Exit review opens: Not published: canary envelope compliance, rollback checks and trial calendar");
   });
 
@@ -416,7 +416,7 @@ describe("V2 following-parent body: the proposal only", () => {
     // No figure is published: no strip, ONE line naming the five (FE-072 in its title).
     expect(screen.queryByRole("group", { name: "Canary figures" })).toBeNull();
     const gap = document.querySelector(".exec-cny-v2 > .exec-blk-gaps")!;
-    expect(gap.textContent).toBe("Not available: Capital consumed, Gross notional, Daily PnL, Open orders, Broker balance (allocation + realized)");
+    expect(gap.textContent).toBe("No data: Capital consumed, Gross notional, Daily PnL, Open orders, Broker balance (allocation + realized)");
     expect(whyText(gap)?.match(/Not published: typed stage rows, series and reconciliation figures/g)).toHaveLength(5);
     const table = screen.getByRole("table", { name: "Canary envelope caps" });
     expect(within(table).getByRole("columnheader", { name: "Proposed" })).toBeTruthy();
@@ -428,14 +428,13 @@ describe("V2 following-parent body: the proposal only", () => {
     expect(document.body.textContent ?? "").not.toMatch(NO_DASH);
   });
 
-  it("an absent proposal says Not available with the server's reason code, and draws no table", async () => {
+  it("an absent proposal says — with the server's reason code, and draws no table", async () => {
     mount(canaryPort(answering(parentBody("canary_absent"))));
     await ready();
     expect(screen.queryByRole("table", { name: "Canary envelope caps" })).toBeNull();
-    // The server's reason code is behind a disclosure on `Not available` (a button, no title), not a second printed token.
+    // The server's reason code is behind a disclosure on `—` (a button, no title), not a second printed token.
     const na = document.querySelector("p.exec-blk-na")!;
-    expect(na.textContent).toBe("Not available");
-    expect(na.querySelector("[title]")).toBeNull();
+    expect(na.textContent).toBe("—");
     expect(whyText(na)).toBe("PARENT_FIELD_PURPOSE_NOT_QUALIFIED");
     expect(document.body.textContent).not.toContain("PARENT_FIELD_PURPOSE_NOT_QUALIFIED");
   });
@@ -558,13 +557,13 @@ describe("tabs and navigation", () => {
     expect(where()).toContain("workspace_id=ws_TEST_ONLY");
   });
 
-  it("the crumb links Alpha Fleet and names the deployment; the alpha is `Alpha Not available` (FE-066 in its title)", async () => {
+  it("the crumb links Alpha Fleet and names the deployment; the alpha is `Alpha —` (FE-066 in its title)", async () => {
     mount(canaryPort(answering(v1Body())));
     await ready();
     const crumb = screen.getByRole("navigation", { name: "Breadcrumb" });
     expect(within(crumb).getByRole("link", { name: "Alpha Fleet" }).getAttribute("href")).toBe("/deployments/alphas");
     expect(crumb.textContent).toContain(DEP);
-    expect(document.querySelector(".exec-stage-sub")!.textContent).toBe("BINANCE · Alpha Not available");
+    expect(document.querySelector(".exec-stage-sub")!.textContent).toBe("BINANCE · Alpha —");
     expect(whyText(document.querySelector('.exec-stage-sub [data-gap="FE-066"]')!)).toContain("Not published: Alpha name · alpha and portfolio names on a deployment");
   });
 
@@ -608,7 +607,7 @@ describe("components against typed rows and published ratios (FIXTURE_LAB, view-
     expect(screen.getByText("The source reported none.")).toBeTruthy();
   });
 
-  it("a source row's number cell prints Unreadable (number not accepted), not Not available, and the cells that have no column are counted", () => {
+  it("a source row's number cell prints Unreadable (number not accepted), not —, and the cells that have no column are counted", () => {
     const view = viewOf(v1Body());
     const envelope = {
       panel_id: "positions", source_authority: "EXECUTION", panel_state: "ready", freshness_state: "FRESH", delivery_profile: "fixture",
@@ -627,7 +626,7 @@ describe("components against typed rows and published ratios (FIXTURE_LAB, view-
     expect(within(rows[1]!).getAllByRole("cell")[qty]!.textContent).toBe("1.5000");
     // a source null is absent, not unreadable
     const note = within(table).getAllByRole("columnheader").findIndex((h) => h.textContent === "Note");
-    expect(within(rows[0]!).getAllByRole("cell")[note]!.textContent).toBe("Not available");
+    expect(within(rows[0]!).getAllByRole("cell")[note]!.textContent).toBe("—");
     expect(screen.getByText(/1 cell not shown\./)).toBeTruthy();
     expect(table.textContent).not.toContain("0.012");
   });
@@ -636,7 +635,7 @@ describe("components against typed rows and published ratios (FIXTURE_LAB, view-
     const view = viewOf(v1Body());
     const bad = positions(1).map((p) => ({ ...p, quantity: "1e5", entry: "01" }));
     withRouter(<PositionsOrdersTab view={{ ...view, positions: { panel: view.positions.panel, rows: bad, total: 1, published: null }, orders: view.orders }} />);
-    expect(screen.getByRole("table", { name: "Canary positions" }).textContent).toContain("Not available · unreadable value");
+    expect(screen.getByRole("table", { name: "Canary positions" }).textContent).toContain("—");
   });
 
   it("the gauge is drawn only from a ratio the server published, and shows that ratio", () => {
@@ -665,13 +664,13 @@ describe("a lit V1 body: rows under the source's own names, compliance figures, 
     const table = screen.getByRole("table", { name: "Canary positions" });
     expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Symbol", "Side", "Qty", "Entry price", "Hedged", "Note"]);
     const first = Array.from(table.querySelectorAll("tbody tr"))[0]!;
-    expect(Array.from(first.querySelectorAll("td")).map((td) => td.textContent)).toEqual(["BTCUSDT", "LONG", "0.0120", "64000.10", "No", "Not available"]);
+    expect(Array.from(first.querySelectorAll("td")).map((td) => td.textContent)).toEqual(["BTCUSDT", "LONG", "0.0120", "64000.10", "No", "—"]);
     expect(screen.getByText("2 of 2")).toBeTruthy();
     expect(screen.getByText("1 of 1")).toBeTruthy();
-    // "Columns are the source's own field names" is the table's title; the typed rows are one `Not available` line.
+    // "Columns are the source's own field names" is the table's title; the typed rows are one `—` line.
     expect(table.closest("div[title]")!.getAttribute("title")).toBe("Columns are the source's own field names.");
     expect(table.closest("section")!.textContent).not.toContain("Columns are the source's own field names");
-    expect(table.closest("section")!.querySelector(".exec-blk-gaps")!.textContent).toBe("Not available: Typed position rows");
+    expect(table.closest("section")!.querySelector(".exec-blk-gaps")!.textContent).toBe("No data: Typed position rows");
     expect(whyText(table.closest("section")!.querySelector(".exec-blk-gaps")!)).toContain("Not published: typed stage rows, series and reconciliation figures");
     expect(table.textContent).not.toMatch(NO_DASH);
     expect(Array.from(table.querySelectorAll("tbody td")).every((td) => td.getAttribute("data-l"))).toBe(true);
@@ -692,7 +691,7 @@ describe("a lit V1 body: rows under the source's own names, compliance figures, 
     mount(canaryPort(answering(populatedWithFacts())));
     await ready();
     const table = screen.getByRole("table", { name: "Canary envelope caps" });
-    const cells = (label: string) => Array.from(table.querySelectorAll("tbody tr")).map((row) => row.querySelector(`td[data-l="${label}"]`)?.textContent?.replace(/^Not available$/, "NP"));
+    const cells = (label: string) => Array.from(table.querySelectorAll("tbody tr")).map((row) => row.querySelector(`td[data-l="${label}"]`)?.textContent?.replace(/^—$/, "NP"));
     // The duration cap has no compliance row: its consumed figure is the published trial day (6 of 14); its Used stays Not published.
     expect(cells("Consumed")).toEqual(["3,820.00", "NP", "NP", "1", "6"]);
     const other = screen.getByRole("list", { name: "Other published figures" });

@@ -365,7 +365,7 @@ describe("equity and accounting", () => {
 
   it.each([[0, /No equity snapshot published/], [1, /1 drawable equity snapshot; a line needs 2/]])("%i snapshots draw nothing and say why", (n, reason) => {
     const equity = model(paperWire({ equity: n })).equity;
-    expect(equity.state).toMatchObject({ kind: "unavailable", copy: "Not available" });
+    expect(equity.state).toMatchObject({ kind: "unavailable", copy: "—" });
     expect((equity.state as { reason: string }).reason).toMatch(reason);
   });
 

@@ -116,7 +116,7 @@ describe("metric rows from the Manager dataset", () => {
     expect(exact(cell("NAV", "Orbit"))).toEqual(["0"]);
     expect(cell("NAV", "Orbit").querySelector(".exec-mgr-num")?.getAttribute("data-zero")).toBe("true");
     expect(cell("NAV", "Orbit").textContent).toContain("0.00 USDT");
-    expect(cell("Net PnL", "Orbit").textContent).toContain("Not available");
+    expect(cell("Net PnL", "Orbit").textContent).toContain("—");
     expect(cell("Net PnL", "Orbit").querySelector(".exec-mgr-num")).toBeNull();
     expect(whyText(cell("Net PnL", "Orbit"))).toContain("published no total for this portfolio");
     // Nothing is added across the two portfolios or the two currencies.
@@ -130,18 +130,18 @@ describe("metric rows from the Manager dataset", () => {
     expect(cell("Score", "Satellite").textContent).not.toMatch(/\d/);
     for (const [label] of [["Return", "FE-006, FE-025"], ["Max drawdown", "FE-013, FE-025"]] as const) {
       for (const column of ["Satellite", "Orbit"]) {
-        expect(cell(label, column).textContent, label).toContain("Not available");
+        expect(cell(label, column).textContent, label).toContain("—");
         expect(cell(label, column).textContent, label).toContain("Not published");
       }
     }
   });
 
-  it("when the dataset read fails every dataset cell is Not available with its request id and the failure; no figure is invented", async () => {
+  it("when the dataset read fails every dataset cell is — with its request id and the failure; no figure is invented", async () => {
     mount(datasetApi({ fail: true }).api, `?in=${PF.satellite},${ORBIT}`);
     await settled();
     for (const [label] of [["NAV", "FE-013"], ["Net PnL", "FE-005, FE-025"], ["Score", "FE-011"]] as const) {
       const td = cell(label, "Satellite");
-      expect(td.textContent, label).toContain("Not available");
+      expect(td.textContent, label).toContain("—");
       expect(td.textContent, label).toContain("Not published");
       expect(td.textContent, label).toContain("PORTAL_READ_FAILED");
       expect(td.querySelector(".exec-mgr-num"), label).toBeNull();
@@ -154,7 +154,7 @@ describe("metric rows from the Manager dataset", () => {
     await settled();
     const read = asked.map((query) => (query.surface === "PORTFOLIO" ? query.id : null));
     expect(read).toEqual([PF.satellite]);
-    expect(cell("NAV", "Yen-Carry").textContent).toContain("Not available");
+    expect(cell("NAV", "Yen-Carry").textContent).toContain("—");
     expect(whyText(cell("NAV", "Yen-Carry"))).toContain("not on the comparison basis");
   });
 });

@@ -95,7 +95,7 @@ export function QbtsCell({ row, carried }: { row: ManagerRow; carried: boolean }
   if (view.kind === "absent") {
     return (
       <span className="exec-fleet-qbts" data-state="absent">
-        <NaWhy className="exec-fleet-np" text="Not available" reason={qbtsRows(view).join(" ")} />
+        <NaWhy className="exec-fleet-np" reason={qbtsRows(view).join(" ")} />
         <span className="exec-fleet-qbts-why">{view.reason === null ? "" : humanize(view.reason)}</span>
       </span>
     );

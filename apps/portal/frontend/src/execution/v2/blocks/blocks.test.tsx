@@ -52,7 +52,7 @@ const at = (ms: number): UtcEpochMs => {
   if (t === null) throw new Error("bad instant");
   return t;
 };
-const DASHES = /[—–]|\bN\/A\b|\bNaN\b/;
+const DASHES = /\bN\/A\b|\bNaN\b/;
 
 /** A request's label in running words, as the gap titles print it (first letter lower-case unless an acronym). */
 const words = (label: string): string => (/^[A-Z][a-z]/.test(label) ? label.charAt(0).toLowerCase() + label.slice(1) : label);
@@ -99,29 +99,30 @@ describe("CompactGaps and GapLine (stage screens)", () => {
         <NotPublished id="FE-071" titleReason="SOME_CODE">Used ratio</NotPublished>
       </CompactGaps>,
     );
-    expect(inside.container.textContent).toBe("Not available");
+    expect(inside.container.textContent).toBe("—");
     const gap = inside.container.querySelector("[data-gap]")!;
     expect(gap.getAttribute("title")).toBeNull();
     expect(whyText(gap)).toBe(`Not published: Used ratio · ${words(FE_REQUEST_LABEL["FE-071"])} · SOME_CODE`);
   });
 
-  it("GapLine is one line of the missing facts with every id and reason in its disclosure, and nothing for an empty list", () => {
+  it("GapLine is one neutral line naming the facts with no data; every id and reason is in its tooltip and accessible name (owner directive 2026-11-27), and nothing for an empty list", () => {
     const { container } = render(
       <GapLine items={[{ label: "Limit", id: "FE-071" }, { label: "Latency", reason: "CODE_X" }]} because="Source unavailable" />,
     );
     const line = container.querySelector(".exec-blk-gaps")!;
-    expect(line.textContent).toBe("Not available: Limit, Latency · Source unavailable");
-    expect(line.getAttribute("title")).toBeNull();
+    expect(line.textContent).toBe("No data: Limit, Latency");
     const title = whyText(line);
     expect(title).toContain(`Limit: Not published: ${words(FE_REQUEST_LABEL["FE-071"])}`);
     expect(title).toContain("Latency: Not published · CODE_X");
+    expect(line.getAttribute("aria-label")).toContain("Source unavailable");
+    expect(line.querySelector("button")).toBeNull();
     cleanup();
     expect(render(<GapLine items={[]} />).container.textContent).toBe("");
   });
 });
 
 describe("GapWhy · the reason is reachable by keyboard and touch, not only by hover (RV-06)", () => {
-  const line = () => render(<GapLine items={[{ label: "Limit", id: "FE-071", reason: "CODE_X" }]} />);
+  const line = () => render(<GapWhy name="Why not available: Limit" rows={[`Limit: Not published: ${words(FE_REQUEST_LABEL["FE-071"])} · CODE_X`]} />);
 
   it("is one real button with a name, closed by default: aria-expanded=false, no aria-controls, no reason in the page", () => {
     line();
@@ -164,7 +165,7 @@ describe("GapWhy · the reason is reachable by keyboard and touch, not only by h
     const outer = vi.fn();
     render(
       <div onKeyDown={(e) => outer(e.key)}>
-        <GapLine items={[{ label: "Limit", id: "FE-071" }]} />
+        <GapWhy name="Why not available: Limit" rows={["Limit: Not published"]} />
       </div>,
     );
     const button = screen.getByRole("button", { name: "Why not available: Limit" });
@@ -186,7 +187,7 @@ describe("GapWhy · the reason is reachable by keyboard and touch, not only by h
       </CompactGaps>,
     );
     const button = screen.getByRole("button", { name: "Not available: Used ratio, reason" });
-    expect(button.textContent).toBe("Not available");
+    expect(button.textContent).toBe("—");
     expect(document.body.textContent).not.toContain("SOME_CODE");
     fireEvent.click(button);
     expect(button.getAttribute("aria-expanded")).toBe("true");
@@ -196,8 +197,8 @@ describe("GapWhy · the reason is reachable by keyboard and touch, not only by h
   it("two lines are two independent disclosures with distinct bodies", () => {
     render(
       <>
-        <GapLine items={[{ label: "Limit", id: "FE-071" }]} />
-        <GapLine items={[{ label: "Latency", reason: "CODE_X" }]} />
+        <GapWhy name="Why not available: Limit" rows={["Limit: Not published"]} />
+        <GapWhy name="Why not available: Latency" rows={["Latency: Not published · CODE_X"]} />
       </>,
     );
     const [a, b] = screen.getAllByRole("button");
@@ -221,7 +222,7 @@ describe("Kpi", () => {
       </KpiStrip>,
     );
     const values = [...document.querySelectorAll(".exec-blk-kpi-value")].map((v) => v.textContent);
-    expect(values).toEqual(["Not published: typed stage rows, series and reconciliation figures", "Not published", "Not published", "Not published: runtime state (Paper, Sandbox, Canary, Live), reconciliation and sessions"]);
+    expect(values).toEqual(["—Not published: typed stage rows, series and reconciliation figures", "—Not published", "—Not published", "—Not published: runtime state (Paper, Sandbox, Canary, Live), reconciliation and sessions"]);
     const tips = [...document.querySelectorAll(".exec-blk-kpi-value .exec-blk-np")].map((n) => n.getAttribute("title"));
     expect(tips[1]).toBe("Not published: typed stage rows, series and reconciliation figures");
     // Every term keeps its own label, so a distinct gap is never merged.
@@ -236,9 +237,9 @@ describe("Kpi", () => {
       </KpiStrip>
     );
     const { rerender } = render(view(true));
-    expect([...document.querySelectorAll(".exec-blk-kpi-value")].map((v) => v.textContent)).toEqual(["Not published: typed stage rows, series and reconciliation figures", "Not published"]);
+    expect([...document.querySelectorAll(".exec-blk-kpi-value")].map((v) => v.textContent)).toEqual(["—Not published: typed stage rows, series and reconciliation figures", "—Not published"]);
     rerender(view(false));
-    expect([...document.querySelectorAll(".exec-blk-kpi-value")].map((v) => v.textContent)).toEqual(["Not published: typed stage rows, series and reconciliation figures"]);
+    expect([...document.querySelectorAll(".exec-blk-kpi-value")].map((v) => v.textContent)).toEqual(["—Not published: typed stage rows, series and reconciliation figures"]);
   });
 
   it("a Kpi outside any strip or panel prints its id", () => {
@@ -248,7 +249,7 @@ describe("Kpi", () => {
         <Kpi label="B" notPublished="FE-072" />
       </dl>,
     );
-    expect([...document.querySelectorAll(".exec-blk-kpi-value")].map((v) => v.textContent)).toEqual(["Not published: typed stage rows, series and reconciliation figures", "Not published: typed stage rows, series and reconciliation figures"]);
+    expect([...document.querySelectorAll(".exec-blk-kpi-value")].map((v) => v.textContent)).toEqual(["—Not published: typed stage rows, series and reconciliation figures", "—Not published: typed stage rows, series and reconciliation figures"]);
   });
 
   it("keeps a 29-digit decimal exact: float digits never appear, the original rides on title", () => {
@@ -284,7 +285,7 @@ describe("Kpi", () => {
       </KpiStrip>,
     );
     expect(screen.getByText("Alphas").nextElementSibling?.querySelector(".exec-blk-kpi-value")?.textContent).toBe("5");
-    expect(screen.getByText("Portfolios").nextElementSibling?.textContent).toBe("Not available");
+    expect(screen.getByText("Portfolios").nextElementSibling?.textContent).toBe("—");
   });
 
   it("keeps a Not published id in one unbreakable span", () => {
@@ -749,26 +750,29 @@ describe("Triad", () => {
   });
 });
 
-describe("NaWhy and NotAvailableLine · the reason is in the DOM behind a button, never only in a title (RV-06)", () => {
-  it("NaWhy with a reason: the cell still says `Not available`, the button opens the reason, no title anywhere", () => {
+describe("NaWhy and NotAvailableLine · an absence is a dash or a neutral line, the reason in the tooltip and accessible name (owner directive 2026-11-27)", () => {
+  it("NaWhy with a reason: the cell is a muted dash; the reason is the tooltip and the accessible name, no button, no visible sentence", () => {
     render(<NaWhy reason="Flat: no entry price" />);
-    const button = screen.getByRole("button", { name: "Not available, reason" });
-    expect(button.textContent).toBe("Not available");
-    expect(document.querySelectorAll("[title]")).toHaveLength(0);
+    const cell = screen.getByRole("img", { name: "Not available: Flat: no entry price" });
+    expect(cell.textContent).toBe("\u2014");
+    expect(cell.getAttribute("title")).toBe("Flat: no entry price");
+    expect(screen.queryByRole("button")).toBeNull();
     expect(document.body.textContent).not.toContain("Flat: no entry price");
-    expect(button.tabIndex).toBe(0);
-    expect(whyText(button)).toBe("Flat: no entry price");
-    fireEvent.click(button);
-    expect(document.getElementById(button.getAttribute("aria-controls")!)!.textContent).toContain(GAP_NEXT);
+    expect(whyText(cell)).toBe("Flat: no entry price");
   });
 
-  it("NaWhy without a reason is the plain words: nothing to open, no button", () => {
+  it("NaWhy without a reason is the plain dash: nothing to open, no button", () => {
     render(<NaWhy reason={null} />);
     expect(screen.queryByRole("button")).toBeNull();
-    expect(document.body.textContent).toBe("Not available");
+    expect(document.body.textContent).toBe("\u2014");
   });
 
-  it("NotAvailableLine: the visible part is the labels; per-fact id and reason sit behind one disclosure; no title", () => {
+  it("NaWhy with explicit words keeps them (the few places where the words are the content) and the reason behind its disclosure", () => {
+    render(<NaWhy text="No fill" reason="Nothing traded" />);
+    expect(screen.getByRole("button", { name: "No fill, reason" }).textContent).toBe("No fill");
+  });
+
+  it("NotAvailableLine: a neutral 'No data' line naming the facts; each id and reason is in the tooltip and the accessible name, never visible", () => {
     render(
       <NotAvailableLine
         facts={[
@@ -778,13 +782,13 @@ describe("NaWhy and NotAvailableLine · the reason is in the DOM behind a button
       />,
     );
     const line = screen.getByTestId("not-available-line");
-    expect(line.hasAttribute("title")).toBe(false);
-    expect(document.querySelectorAll("[title]")).toHaveLength(0);
-    expect(line.textContent).toContain("Not available: Fees, Funding");
+    expect(line.textContent).toBe("No data: Fees, Funding");
     expect(line.textContent).not.toContain("WINDOW_NOT_OFFERED");
+    expect(line.querySelector("button")).toBeNull();
     const text = whyText(line);
     expect(text).toContain(`Fees: Not published: ${words(FE_REQUEST_LABEL["FE-025"])} · WINDOW_NOT_OFFERED`);
     expect(text).toContain("Funding: Counted separately");
+    expect(line.getAttribute("aria-label")).toContain("WINDOW_NOT_OFFERED");
   });
 });
 

@@ -244,7 +244,7 @@ describe("rollback readiness", () => {
 
   it("stale broker is a stale flag; dark broker is not available with no date (a body without the server's items)", () => {
     expect(rollbackItems(viewOf(populatedV1({ brokerFreshness: "STALE" })))[2].status).toEqual({ kind: "flag", flag: "stale", label: "Stale" });
-    expect(rollbackItems(viewOf(legacyV1Body()))[2]).toMatchObject({ status: { kind: "flag", flag: "na", label: "Not available" }, checked: null });
+    expect(rollbackItems(viewOf(legacyV1Body()))[2]).toMatchObject({ status: { kind: "flag", flag: "na", label: "—" }, checked: null });
   });
 
   it("the dark body's four items are the server's Not published: canary envelope compliance, rollback checks and trial calendar facts, each with its own reason", () => {
@@ -260,7 +260,7 @@ describe("rollback readiness", () => {
 
   it("the head says Ready only for the server's boolean true on a ready panel with nothing against it", () => {
     // Dark published body: the panel is unavailable, so that is what the head says, whatever `ready` is.
-    expect(rollbackHead(viewOf(v1Body()))).toEqual({ kind: "flag", flag: "na", label: "Not available" });
+    expect(rollbackHead(viewOf(v1Body()))).toEqual({ kind: "flag", flag: "na", label: "—" });
     expect(rollbackHead(viewOf(parentBody()))).toEqual({ kind: "not-published" });
     // A reported panel with no `ready` boolean says nothing about readiness.
     const silent = populatedWithFacts();
@@ -289,7 +289,7 @@ describe("rollback readiness", () => {
     staleItself.rollback_readiness.envelope.freshness_state = "STALE";
     expect(rollbackHead(viewOf(staleItself))).toEqual({ kind: "flag", flag: "partial", label: "Not confirmed" });
     // The panel's own state speaks first: a partial, stale or withheld panel is that, whatever `ready` says.
-    for (const [state, label] of [["partial", "Partial"], ["stale", "Stale"], ["suppressed", "Withheld"], ["unavailable", "Not available"]] as const) {
+    for (const [state, label] of [["partial", "Partial"], ["stale", "Stale"], ["suppressed", "Withheld"], ["unavailable", "—"]] as const) {
       const body = populatedWithFacts();
       body.rollback_readiness.envelope.panel_state = state;
       expect(rollbackHead(viewOf(body)), state).toMatchObject({ kind: "flag", label });
@@ -321,13 +321,13 @@ describe("guard rule: the asymmetry from the two groups' own flags", () => {
     expect(guardSentence(viewOf(v1Body()))).toContain("blocks scale-up and does not block protective actions");
   });
 
-  it("an unreadable flag blocks (fail closed); a missing policy is Not available", () => {
+  it("an unreadable flag blocks (fail closed); a missing policy is —", () => {
     const body = v1Body();
     delete body.command_policy.protective.broker_sync_blocks;
     const view = viewOf(body);
     expect(view.protective).toEqual({ brokerSyncBlocks: true });
     expect(guardSentence(view)).toContain("blocks every action");
-    expect(guardRows(viewOf(parentBody()))[0].scaleUp).toEqual({ flag: "na", label: "Not available" });
+    expect(guardRows(viewOf(parentBody()))[0].scaleUp).toEqual({ flag: "na", label: "—" });
     expect(guardSentence(viewOf(parentBody()))).toBe("The guard rule for this deployment was not published.");
   });
 });

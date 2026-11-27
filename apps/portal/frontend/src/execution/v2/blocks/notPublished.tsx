@@ -315,11 +315,11 @@ export function GapLine({ items, because }: { items: readonly GapItem[]; because
   if (items.length === 0) return null;
   const labels = items.map((item) => item.label).join(", ");
   const rows = items.map((item) => `${item.label}: ${item.id ? gapTitle(item.id, null, item.reason) : `${NOT_PUBLISHED}${item.reason ? ` · ${item.reason}` : ""}`}`);
+  // Owner directive 2026-11-27: a neutral line (what has no data), the reasons only in the tooltip and for assistive tech.
   return (
-    <p className="exec-blk-gaps" data-gap={items.flatMap((item) => (item.id ? [item.id] : [])).join(" ") || undefined}>
-      <span className="exec-blk-gaps-lead">Not available:</span> {labels}
-      {because ? <span className="exec-blk-gaps-why"> · {because}</span> : null}
-      <GapWhy name={`Why not available: ${labels}`} rows={rows} />
+    <p className="exec-blk-gaps" data-gap={items.flatMap((item) => (item.id ? [item.id] : [])).join(" ") || undefined} title={rows.join("\n")}
+      role="note" aria-label={`Not available: ${rows.join("; ")}${because ? ` · ${because}` : ""}`}>
+      <span className="exec-blk-gaps-lead">No data:</span> {labels}
     </p>
   );
 }
@@ -343,7 +343,7 @@ export function NotPublished({ id, reasonCode, titleReason, children, compact = 
       <GapWhy
         className="exec-blk-na"
         gap={id}
-        text="Not available"
+        text={"\u2014"}
         name={typeof children === "string" && children ? `Not available: ${children}, reason` : "Not available, reason"}
         rows={[gapTitle(id, typeof children === "string" ? children : null, [titleReason, reasonCode].filter(Boolean).join(" · ") || null)]}
       />
@@ -362,7 +362,7 @@ export function NotPublished({ id, reasonCode, titleReason, children, compact = 
   if (!first) {
     return (
       <span className="exec-blk-np" data-gap={id} data-repeat="true" title={`${words}${why}${code}`}>
-        <span className="exec-blk-np-word">{NOT_PUBLISHED}</span>
+        <span className="exec-blk-np-word" aria-hidden="true">{"\u2014"}</span><span className="exec-blk-sr">{NOT_PUBLISHED}</span>
         {children ? <> {children}</> : null}
         {reasonCode ? <span className="exec-blk-sr"><span className="exec-blk-np-reason">{reasonCode}</span></span> : null}
       </span>
@@ -372,14 +372,14 @@ export function NotPublished({ id, reasonCode, titleReason, children, compact = 
     return (
       <span className="exec-blk-np" data-gap={id} data-compact="true" title={`${words}${why}${code}`}>
         <span className="exec-blk-sr">{words} </span>
-        <span className="exec-blk-np-short">{children ?? NOT_PUBLISHED}</span>
+        <span className="exec-blk-np-short">{children ?? "\u2014"}</span>
         {reasonCode ? <span className="exec-blk-sr"><span className="exec-blk-np-reason">{reasonCode}</span></span> : null}
       </span>
     );
   }
   return (
     <span className="exec-blk-np" data-gap={id} title={`${words}${why}${code}`}>
-      <span className="exec-blk-np-word">{NOT_PUBLISHED}</span>
+      <span className="exec-blk-np-word" aria-hidden="true">{"\u2014"}</span><span className="exec-blk-sr">{NOT_PUBLISHED}</span>
       {hidden}
       {children ? <> {children}</> : null}
     </span>

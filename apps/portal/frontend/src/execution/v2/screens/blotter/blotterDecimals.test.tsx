@@ -67,7 +67,7 @@ describe("blotter cells", () => {
 });
 
 describe("a long decimal is displayed at its kind's scale and the exact value stays on the element", () => {
-  const cells = (container: HTMLElement) => [...container.querySelectorAll("span.exec-num")];
+  const cells = (container: HTMLElement) => [...container.querySelectorAll("span.exec-xnum")];
 
   it("price and fee: at most 8 decimals, trailing zeros trimmed, thousands grouped; title and data-exact carry the exact string", () => {
     const { container } = render(<>

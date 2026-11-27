@@ -252,7 +252,7 @@ export function lifecycleFlagOf(lifecycle: string | null): { kind: FlagKind; lab
 /** A group key as a label: a stage is its word, no value is the typed "no single stage"; other fields print their text. */
 export function groupLabel(group: ManagerGroup): string {
   return group.key.map((part) => {
-    if (part.value === null) return part.field === "current_stage" ? "No single stage" : "Not available";
+    if (part.value === null) return part.field === "current_stage" ? "No single stage" : "\u2014";
     if (part.field === "current_stage" || part.field === "stage_presence") return stageLabel(part.value);
     return part.field === "health" ? healthView(part.value).label : part.value;
   }).join(", ");
@@ -312,7 +312,7 @@ export interface CoverageView {
 export function coverageViewOf(entry: ManagerEnvironmentCoverage): CoverageView {
   const label = ENVIRONMENT_LABEL[entry.environment];
   if (entry.availability === "UNAVAILABLE") {
-    return { environment: entry.environment, label, availability: "UNAVAILABLE", countText: null, state: { kind: "unknown", label: "Not available" },
+    return { environment: entry.environment, label, availability: "UNAVAILABLE", countText: null, state: { kind: "unknown", label: "\u2014" },
       reasons: [COVERAGE_REASON_TEXT[entry.reasonCode], entry.reasonCode], reasonCode: entry.reasonCode, asOfMs: null };
   }
   const { completeness, freshness } = entry.quality;

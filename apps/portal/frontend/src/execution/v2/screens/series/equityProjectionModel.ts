@@ -65,7 +65,7 @@ export function projectionChart(p: EquityProjection): ProjectionChart {
   const asOf = p.inputAsOf === null ? NaN : Date.parse(p.inputAsOf);
   return {
     points,
-    drawdown: p.isEmpty ? { kind: "absent", copy: "Not available" } : { kind: "series", points: dd },
+    drawdown: p.isEmpty ? { kind: "absent", copy: "\u2014" } : { kind: "series", points: dd },
     band,
     currency: p.currency,
     intervalMs: p.intervalSeconds * 1000,

@@ -289,7 +289,7 @@ export function fleetKpis(summary: AlphaFleetSummary | null, failure: CountsRead
 export interface LensCount { text: string | null; approximate: boolean }
 
 /** What a tab prints when the summary does not carry that stage: never a guessed zero (Rules 3.3). */
-export const COUNT_NOT_AVAILABLE = "Not available";
+export const COUNT_NOT_AVAILABLE = "\u2014";
 
 /**
  * Tab counts from the summary, which covers every authorized alpha whatever

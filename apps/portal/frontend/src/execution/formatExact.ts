@@ -5,10 +5,11 @@
  * - the input is the server's exact decimal string; it is NEVER mutated —
  *   `full` always carries the original for hover/copy;
  * - display precision is a per-unit class, not a per-call whim:
- *     money  → class floor 2 dp (USDT-class display scale), cap 8;
+ *     money  → exactly 2 dp (rescue to 8 for a non-zero value 2 dp would print as 0.00);
+ *     price/fee → up to 8 dp trimmed (rescue to 12);
  *     qty    → class floor 0, cap = the instrument step precision when the
  *              caller knows it (`dp`), else the value's own scale (cap 8);
- *     pct    → class floor 2, cap 4;
+ *     pct    → 2 dp;
  *     ratio  → class floor 2, cap 4;
  *     count  → integers, no fraction;
  * - trailing zeros are trimmed down to the class floor, never below;
@@ -35,17 +36,13 @@ const DECIMAL = /^-?\d+(\.\d+)?$/;
 
 const CLASS: Readonly<Record<ExactUnit, { floor: number; cap: number; rescue?: number }>> = {
   /*
-   * Money shows at most four decimals — owner, 2026-09-08, after a Fleet column
-   * read `123.19605`, `89.3469`, `4,332.5415` and `28,579.6057488` one under
-   * the other. Cents and sub-cent fees survive four places; a seven-digit tail
-   * is noise that costs the column its alignment.
+   * Money shows exactly two decimals, thousands grouped (owner directive 2026-11-27, the research-portal standard:
+   * 41,120.80 USDT, 152,871.05, +980.40). The exact string stays in `full` (title, `data-exact`, copy).
    *
-   * `rescue` is the exception that keeps it honest: a value small enough that
-   * four places would round it to zero keeps its own scale instead, up to
-   * eight. Printing 0.0000 for a real 0.00001234 would be the null-renders-as
-   * -zero failure this surface bans everywhere else.
+   * `rescue` keeps it honest: a non-zero value that two places would print as 0.00 keeps its own scale instead, up to eight.
+   * Printing 0.00 for a real 0.00001234 would be the null-renders-as-zero failure this surface bans everywhere else.
    */
-  money: { floor: 2, cap: 4, rescue: 8 },
+  money: { floor: 2, cap: 2, rescue: 8 },
   qty: { floor: 0, cap: 8 },
   /*
    * Price and fee (owner directive, 2026-11-27): a figure in a table never outgrows its column, so the DISPLAY is at most eight
@@ -54,7 +51,7 @@ const CLASS: Readonly<Record<ExactUnit, { floor: number; cap: number; rescue?: n
    */
   price: { floor: 0, cap: 8, rescue: 12 },
   fee: { floor: 0, cap: 8, rescue: 12 },
-  pct: { floor: 2, cap: 4 },
+  pct: { floor: 2, cap: 2 },
   ratio: { floor: 2, cap: 4 },
   count: { floor: 0, cap: 0 },
 };
