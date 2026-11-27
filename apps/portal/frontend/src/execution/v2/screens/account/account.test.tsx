@@ -106,6 +106,8 @@ afterEach(() => {
 const bindingsTable = () => screen.getByRole("table", { name: "Bindings" });
 const bodyRows = (table: HTMLElement) => within(table).getAllByRole("row").slice(1);
 const cell = (row: HTMLElement, label: string) => row.querySelector(`td[data-l='${label}']`)?.textContent ?? "";
+/** The list's cell with its tooltips and accessible names: an absent figure is a dash and its reason lives there, never in a visible sentence. */
+const lcell = (row: HTMLElement, label: string) => seen(row.querySelector(`td[data-l='${label}']`));
 const loadedList = async () => screen.findByRole("table", { name: "Bindings" }, SLOW);
 
 /* ═══ Accounts list ═══════════════════════════════════════════════════════ */
@@ -141,9 +143,10 @@ describe("Accounts list", () => {
     // The sparse default publishes no wallet balance: physical equity and the check are typed absences with their reason.
     await waitFor(() => expect(cell(rows[0]!, "Σ Virtual · Headroom")).toContain("197,500.00"), SLOW);
     expect(cell(rows[0]!, "Σ Virtual · Headroom")).toContain("Headroom 13,880.25");
-    expect(cell(rows[0]!, "Physical equity")).toContain(DASH);
-    expect(cell(rows[0]!, "Physical equity")).toContain("Venue report not published");
-    expect(cell(rows[0]!, "Check")).toContain("Not available");
+    expect(cell(rows[0]!, "Physical equity")).toBe(DASH);
+    expect(lcell(rows[0]!, "Physical equity")).toContain("venue report is not published");
+    expect(cell(rows[0]!, "Check")).toBe(DASH);
+    expect(lcell(rows[0]!, "Check")).toContain("Not available");
     expect(cell(rows[0]!, "Account")).toContain("3 sleeves");
     expect(container.textContent).not.toMatch(/\u2013|N\/A/);
     for (const td of Array.from(container.querySelectorAll("td"))) expect(td.textContent?.trim()).not.toMatch(/^(-|\u2013|0)$/);
@@ -169,8 +172,8 @@ describe("Accounts list", () => {
     expect(cell(rows[0]!, "Σ Virtual · Headroom")).toContain("197,500.00");
     expect(cell(rows[0]!, "Σ Virtual · Headroom")).toContain("Headroom 216,510.40");
     // The expired-credential binding has no broker report: its check stays a typed absence.
-    await waitFor(() => expect(cell(rows[2]!, "Check")).toContain("Not available"), SLOW);
-    expect(cell(rows[2]!, "Physical equity")).toContain("Venue report not published");
+    await waitFor(() => expect(lcell(rows[2]!, "Check")).toContain("Not available"), SLOW);
+    expect(lcell(rows[2]!, "Physical equity")).toContain("venue report is not published");
   });
 
   it("shows the server's counts and the environment it answered", async () => {
@@ -232,8 +235,9 @@ describe("Accounts list", () => {
     mount("/deployments/accounts?env=sandbox");
     const rows = bodyRows(await loadedList());
     expect(cell(rows[0]!, "State")).toContain("Suspended");
-    expect(cell(rows[0]!, "Credential")).toContain("Not published");
-    expect(rows[0]!.querySelector("td[data-l='Credential'] .exec-flag")?.getAttribute("data-k")).toBe("unknown");
+    expect(cell(rows[0]!, "Credential")).toBe(DASH);
+    expect(lcell(rows[0]!, "Credential")).toContain("no credential state");
+    expect(rows[0]!.querySelector("td[data-l='Credential'] .exec-flag")).toBeNull();
   });
 
   it("pages by keyset: Load more appends, never repeats, and stops when the source does", async () => {

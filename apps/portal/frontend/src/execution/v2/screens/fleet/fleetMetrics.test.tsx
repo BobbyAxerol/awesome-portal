@@ -489,8 +489,11 @@ describe("guide 8.2 / 8.3 · groups, density, selection, KPIs", () => {
     await loaded();
     await waitFor(() => expect(document.querySelectorAll(".exec-blk-kpi").length).toBe(7));
     const tile = (label: string) => [...document.querySelectorAll(".exec-blk-kpi")].find((k) => k.querySelector("dt")?.textContent === label)?.textContent ?? "";
-    expect(tile("Ready for exit review")).toContain("Not published: readiness");
-    expect(tile("Archive in progress")).toContain("Not published: archived list");
+    const tileSeen = (label: string) => seen([...document.querySelectorAll(".exec-blk-kpi")].find((k) => k.querySelector("dt")?.textContent === label));
+    // The tile prints a dash; the request that publishes it is in the tooltip and the accessible name only.
+    expect(tile("Ready for exit review")).toBe("Ready for exit review—");
+    expect(tileSeen("Ready for exit review")).toContain("Not published: readiness");
+    expect(tileSeen("Archive in progress")).toContain("Not published: archived list");
     expect(tile("Ready for exit review")).not.toMatch(/\b0\b/);
   });
 });

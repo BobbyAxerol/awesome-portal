@@ -508,7 +508,7 @@ function OperationsInner({
               </div>
             ) : null}
           </div>
-          <p id={mineReasonId} className="exec-ops-reason">Mine: <QuietIds text={MINE_REASON} /></p>
+          <p id={mineReasonId} className="exec-ops-reason exec-blk-sr">Mine: <QuietIds text={MINE_REASON} /></p>
 
           <div id="exec-ops-panel" role="tabpanel" aria-labelledby={`exec-ops-tab-${view}`}>
             {view === "exceptions" ? (
@@ -725,7 +725,7 @@ function OperationsInner({
             <dd className="exec-blk-kpi-body">
               {/* A state word, not a figure: body role, not the 24px KPI numeral (OP-9). */}
               <span className="exec-blk-kpi-value"><span className="exec-ops-kpi-word">{humanize(ready.queue.readTruth.state)}</span></span>
-              {ready.queue.readTruth.reasonCode ? <span className="exec-blk-kpi-note">{ready.queue.readTruth.reasonCode}</span> : null}
+              {ready.queue.readTruth.reasonCode ? <span className="exec-blk-kpi-note exec-ops-code" title={ready.queue.readTruth.reasonCode}>{ready.queue.readTruth.reasonCode}</span> : null}
             </dd>
           </div>
         </KpiStrip>

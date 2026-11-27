@@ -115,7 +115,8 @@ describe("header", () => {
   it("says Not available for an owner or base currency the resource did not publish", async () => {
     mount(makeApi().api, "", PF.empty);
     await ready();
-    expect(document.body.textContent).toContain("Owner: Not available");
+    expect(seen(document.body)).toContain("Owner: ");
+    expect(seen(document.body)).toContain("published no owner");
   });
 });
 
@@ -176,9 +177,9 @@ describe("Overview", () => {
     expect(buttons.every((b) => b.disabled && b.title.includes("Not published"))).toBe(true);
     // Both are disclosures (a button that opens the reason, `aria-expanded`), not commands.
     const words = screen.queryAllByRole("button", { name: /Export|Report pack/ });
-    expect(words).toHaveLength(2);
+    expect(words).toHaveLength(1); // Export; the report pack is a dash with its reason in the tooltip
     expect(words.every((b) => b.getAttribute("aria-expanded") === "false" && !(b as HTMLButtonElement).disabled)).toBe(true);
-    expect(screen.getByTestId("report-pack").textContent).toContain("Report pack: not available yet");
+    expect(seen(screen.getByTestId("report-pack"))).toContain("Report pack: not available yet");
   });
 
   it("asks the chart for a width from the window it is drawn in", async () => {

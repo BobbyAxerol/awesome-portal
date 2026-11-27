@@ -30,6 +30,8 @@ export interface CardsColumn<Row> {
   /** Header text, and the label printed on the card. */
   label: string;
   numeric?: boolean;
+  /** Every row of this column is absent: the head is muted and the column narrow (the cells are dashes, nothing else). */
+  quiet?: boolean;
   /** Makes the header a sort control for this key (needs `onSort` on the table). */
   sortKey?: string;
   /** Why this header does not sort right now (its title when it is not a sort control). */
@@ -104,6 +106,7 @@ export function CardsTable<Row>({ columns, rows, rowKey, label, selectedKey, onR
                   key={c.key}
                   scope="col"
                   data-numeric={c.numeric ? "true" : undefined}
+                  data-quiet={c.quiet ? "true" : undefined}
                   aria-sort={active === "asc" ? "ascending" : active === "desc" ? "descending" : undefined}
                   data-sortable={sortable ? "true" : undefined}
                   title={!sortable ? c.sortOffReason : undefined}
@@ -144,7 +147,7 @@ export function CardsTable<Row>({ columns, rows, rowKey, label, selectedKey, onR
                 {columns.map((c) => {
                   const content = c.render(row);
                   return (
-                    <td key={c.key} data-l={c.label} data-numeric={c.numeric ? "true" : undefined}>
+                    <td key={c.key} data-l={c.label} data-numeric={c.numeric ? "true" : undefined} data-quiet={c.quiet ? "true" : undefined}>
                       <span className="exec-cards-v">
                         {present(content) ? content : <AbsentValue className="exec-cards-na" />}
                       </span>

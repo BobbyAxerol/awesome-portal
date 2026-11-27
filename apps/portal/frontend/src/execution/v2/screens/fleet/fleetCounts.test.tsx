@@ -92,7 +92,7 @@ describe("the KPI strip and the lens counts stay on a dataset table (Bobby 2026-
     await waitFor(() => expect(kpis()["Alphas"]).toBe("5"));
     expect(kpis()).toEqual({
       Alphas: "5", Deployments: "7", Portfolios: "2", "Need attention": "1", "Research only": "1",
-      "Ready for exit review": "—" + "Not published: readiness", "Archive in progress": "—" + "Not published: archived list",
+      "Ready for exit review": "—", "Archive in progress": "—",
     });
     // the fleet read made exactly one request: one row, nothing narrowed, no lens, no search
     expect(legacy).toEqual([{ limit: 1 }]);

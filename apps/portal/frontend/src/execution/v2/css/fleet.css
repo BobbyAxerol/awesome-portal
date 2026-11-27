@@ -766,7 +766,7 @@ a.exec-fleet-open {
 
 /* A long list of portfolios wraps inside its cell: it was one 400px nowrap line that pushed Stage, Health and Deployments off a 1024px screen. */
 .exec-fleet-v2 .exec-cards tbody td[data-l="Portfolios"] {
-  min-width: 12rem;
+  min-width: 6rem;
   max-width: 22rem;
   white-space: normal;
 }
@@ -785,4 +785,57 @@ a.exec-fleet-open {
   .exec-fleet-v2 .exec-cards tbody td[data-l="Health"] .exec-flag {
     white-space: nowrap;
   }
+}
+
+/* Table at desktop widths: every research column fits the content column (1128px at 1440) without a sideways scroll. Words wrap inside
+ * their cell (names, owners, portfolios, health); figures stay on one line, never cut. The padding tightens from 12px to 8px. */
+@media (min-width: 661px) {
+  .exec-fleet-table thead th,
+  .exec-fleet-table tbody td {
+    padding-inline: 6px;
+  }
+  .exec-fleet-table tbody td:not([data-numeric="true"]) {
+    white-space: normal;
+  }
+  .exec-fleet-table .exec-fleet-name,
+  .exec-fleet-table td[data-l="Owner"],
+  .exec-fleet-table .exec-fleet-reasons {
+    overflow-wrap: anywhere;
+  }
+  /* A chip may wrap between words ("NEEDS / ATTENTION"), never inside one. */
+  .exec-fleet-table td .exec-flag {
+    white-space: normal;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+  /* Health: the chips stack one under the other, each on one line; the reason line is one line with the full text in its title. */
+  .exec-fleet-table td[data-l="Health"] .exec-fleet-stageline {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+  /* The reason line is read, not drawn (its full text stays in the tooltip and for assistive technology): two chips are the whole health cell. */
+  .exec-fleet-table .exec-fleet-reasons {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .exec-fleet-table .exec-fleet-alpha {
+    flex-wrap: wrap;
+    column-gap: var(--space-2);
+  }
+  .exec-fleet-table .exec-fleet-equity {
+    flex-direction: row;
+    align-items: baseline;
+    flex-wrap: wrap;
+    min-width: 0;
+    gap: 0 var(--space-1);
+  }
+  /* Floors so a wrapping column never collapses to a sliver while the room is shared out. */
+  .exec-fleet-table td[data-l="Alpha"] { min-width: 170px; }
+  .exec-fleet-table td[data-l="Owner"] { min-width: 64px; }
 }

@@ -209,7 +209,16 @@ a.exec-ov-what-title {
   color: var(--ink-faint);
 }
 .exec-ov-item .exec-ov-link {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  /* An action label can carry a whole binding id ("PLACE · paper:OKX:acct@v1@paper@okx@..."): it wraps inside the row, never widens the page. */
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+.exec-ov-item-what,
+.exec-ov-what-title,
+.exec-ov-sub {
+  overflow-wrap: anywhere;
 }
 .exec-ov-item[data-sla="OVERDUE"] .exec-ov-item-sla {
   color: var(--bad);
@@ -266,6 +275,10 @@ a.exec-ov-what-title {
 }
 
 /* lists, fleet cells */
+.exec-ov-list li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .exec-ov-list,
 .exec-ov-cells {
   display: flex;

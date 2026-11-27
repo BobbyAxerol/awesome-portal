@@ -154,6 +154,25 @@
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
+/* A column whose every row is absent (`quiet`): a muted head and a narrow, centred dash. The column set stays; only its voice drops. */
+@media (min-width: 661px) {
+  .exec-cards th[data-quiet="true"],
+  .exec-cards td[data-quiet="true"],
+  .exec-cards th[data-quiet="true"][data-numeric="true"],
+  .exec-cards td[data-quiet="true"][data-numeric="true"] {
+    width: 1%;
+    padding-inline: var(--space-1);
+    text-align: center;
+  }
+  .exec-cards th[data-quiet="true"]:not([data-sortable="true"]) {
+    white-space: nowrap;
+  }
+  .exec-cards th[data-quiet="true"] {
+    color: var(--ink-faint);
+    opacity: 0.7;
+    letter-spacing: 0.02em;
+  }
+}
 .exec-cards-na {
   font: var(--exec-font-meta);
   color: var(--ink-faint);

@@ -21,6 +21,11 @@ export function Na({ why }: { why?: string }) {
   return <NaWhy reason={why} text={NOT_AVAILABLE} className="exec-acct-na" />;
 }
 
+/** A cell of the bindings list with no figure: the shared dash, its reason only in the tooltip and the accessible name. */
+export function Dash({ why }: { why?: string }) {
+  return <AbsentValue reason={why} className="exec-acct-na" />;
+}
+
 /** A figure the source has not published: the shared dash; the fact, the request that closes it and any note are in the tooltip only. */
 export function Np({ fact, children }: { fact: UnpublishedFact; children?: ReactNode }) {
   const note = typeof children === "string" ? ` \u00b7 ${children}` : "";
@@ -78,11 +83,15 @@ export function Fact({ label, children }: { label: string; children: ReactNode }
 
 export function CredentialFlag({ word, size = "sm" }: { word: string | null | undefined; size?: "sm" | "md" }) {
   const view = credentialView(word);
+  if (view.kind === "unknown" && (!word || view.label === "Not published")) {
+    return <AbsentValue reason="The source published no credential state for this binding." />;
+  }
   return <Flag kind={view.kind} label={view.label} size={size} />;
 }
 
 export function StateFlag({ word, size = "sm" }: { word: string | null | undefined; size?: "sm" | "md" }) {
   const view = stateView(word);
+  if (!word) return <AbsentValue reason="The source published no state for this binding." />;
   return <Flag kind={view.kind} label={view.label} size={size} />;
 }
 

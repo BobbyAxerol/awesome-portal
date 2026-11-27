@@ -230,6 +230,9 @@ export function PortfolioTable({ rows, hidden, routes, search, selected, onToggl
     const label = c.windowed && windowLabel ? `${c.label} \u00b7 ${windowLabel}` : c.label;
     return [{ id: c.id, label, reasons }];
   });
+  // Such a column stays in the set (the research register has it) but drops its voice: muted head, narrow centred dash.
+  const quiet = new Set<string>(allAbsent.map((col) => col.id));
+  const shown = columns.map((column) => (quiet.has(column.key) ? { ...column, quiet: true } : column));
   return (
     <>
       {allAbsent.length > 0 ? (
@@ -245,7 +248,7 @@ export function PortfolioTable({ rows, hidden, routes, search, selected, onToggl
       <CardsTable
         label="Portfolios"
         className="exec-pf-reg"
-        columns={columns}
+        columns={shown}
         rows={rows}
         rowKey={(row) => row.key}
         empty={empty}

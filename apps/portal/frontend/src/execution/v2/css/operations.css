@@ -731,3 +731,22 @@ a.exec-ops-next-link {
   font: var(--exec-font-body);
   color: var(--ink-soft);
 }
+
+/* A published reason code or id is one long word: it wraps inside its box instead of widening the page (390px); the exact text is its title. */
+.exec-ops-code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The absent measures of an Operations panel are dashes in the tiles and rows; this line is read by assistive technology (and is the tooltip), not drawn. */
+.exec-blk-nal.exec-ops-na-line {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}

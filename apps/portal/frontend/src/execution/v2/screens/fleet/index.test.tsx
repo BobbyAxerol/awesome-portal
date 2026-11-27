@@ -10,6 +10,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SLOW, SLOW_TEST } from "../../waitsTestUtil";
+import { seen } from "../../testkit/absent";
 
 import { alphaFleet } from "../../../../../e2e/bffDouble";
 import type { AlphaFleetQuery, ExecutionApi } from "../../../api/ports";
@@ -127,7 +128,7 @@ describe("identity table", () => {
     const getAlphaFleet = vi.fn(async () => ({ ok: false as const, status: "unavailable" as const, reason: "WORKSPACE_NOT_FOUND" }));
     mount({ getAlphaFleet } as unknown as ExecutionApi);
     const strip = await screen.findByRole("group", { name: "Fleet counts" }, SLOW);
-    const tile = within(strip).getByText("Alphas").parentElement!.textContent ?? "";
+    const tile = seen(within(strip).getByText("Alphas").parentElement);
     expect(tile).toContain("—");
     expect(tile).toContain("Not read (unavailable): Workspace not found");
   });
@@ -156,7 +157,7 @@ describe("identity table", () => {
         "Alpha", "Owner", "Portfolios", "Stage", "In stage", "QBTS", "Allocation", "Net PnL", "MDD", "Winrate", "Equity 30D", "Health", "Deployments",
       ]);
     }
-    expect(table().className).toBe("exec-cards");
+    expect(table().className).toBe("exec-cards exec-fleet-table");
   });
 
   it("states readiness and compare as not published once, not on every row", async () => {
