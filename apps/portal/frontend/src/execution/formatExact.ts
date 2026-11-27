@@ -22,7 +22,7 @@
  * float ever touches the value.
  */
 
-export type ExactUnit = "money" | "qty" | "pct" | "ratio" | "count";
+export type ExactUnit = "money" | "qty" | "price" | "fee" | "pct" | "ratio" | "count";
 
 export interface ExactDisplay {
   /** Grouped, class-scaled display string. */
@@ -47,6 +47,13 @@ const CLASS: Readonly<Record<ExactUnit, { floor: number; cap: number; rescue?: n
    */
   money: { floor: 2, cap: 4, rescue: 8 },
   qty: { floor: 0, cap: 8 },
+  /*
+   * Price and fee (owner directive, 2026-11-27): a figure in a table never outgrows its column, so the DISPLAY is at most eight
+   * decimals, trailing zeros trimmed, thousands grouped. The exact string stays in `full` (title, `data-exact`, copy) so nothing is
+   * lost. A non-zero value that eight places would print as zero keeps its own scale up to twelve (never 0 for a real number).
+   */
+  price: { floor: 0, cap: 8, rescue: 12 },
+  fee: { floor: 0, cap: 8, rescue: 12 },
   pct: { floor: 2, cap: 4 },
   ratio: { floor: 2, cap: 4 },
   count: { floor: 0, cap: 0 },

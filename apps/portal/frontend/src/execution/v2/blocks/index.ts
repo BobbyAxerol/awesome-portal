@@ -33,6 +33,10 @@ export {
   notPublishedText,
 } from "./notPublished";
 export type { FeId, GapItem, GapWhyProps, NaWhyProps, NotPublishedId, NotPublishedProps, UnpublishedFact } from "./notPublished";
+export { ExactNumber, displayNumber } from "./ExactNumber";
+export type { ExactNumberProps } from "./ExactNumber";
+export { AbsentValue } from "./AbsentValue";
+export type { AbsentValueProps } from "./AbsentValue";
 export { NotAvailableLine, unavailableTitle } from "./NotAvailableLine";
 export type { NotAvailableLineProps, UnavailableFact } from "./NotAvailableLine";
 export { CodeName } from "./CodeName";

@@ -754,3 +754,14 @@ button.exec-blk-spine-btn:hover {
   color: var(--ink-soft);
   overflow-wrap: anywhere;
 }
+
+/* Shared number and absence cells (owner directive 2026-11-27). A figure is shown at its kind's scale and never wraps or ellipsises. */
+.exec-num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: right;
+}
+.exec-absent {
+  color: var(--ink-faint);
+  white-space: nowrap;
+}

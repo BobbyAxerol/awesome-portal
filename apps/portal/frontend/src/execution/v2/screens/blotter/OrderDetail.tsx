@@ -15,18 +15,24 @@ import { Flag } from "../../Flag";
 import { withContext } from "../../urlState";
 import type { FlagKind } from "../../flagKinds";
 import { ClosedFlag } from "./ClosedFlag";
-import { humanize, trimExact, shortUtc, statusView, type BlotterFill, type BlotterLeg, type BlotterOrder, type Exact } from "./blotterModel";
+import { AbsentValue, ExactNumber } from "../../blocks";
+import type { ExactUnit } from "../../../formatExact";
+import { humanize, shortUtc, statusView, type BlotterFill, type BlotterLeg, type BlotterOrder, type Exact } from "./blotterModel";
 
 export type FunnelRead =
   | { phase: "loading" }
   | { phase: "ready"; funnel: OrderFunnel }
   | { phase: "error"; status: Exclude<PanelStatus, "ok" | "loading">; reason: string };
 
-/** An exact field as text: the digits as published, or the honest reason there are none. */
-export function ExactText({ value, absent = "Not available" }: { value: Exact; absent?: string }) {
-  if (value.kind === "value") return <span className="exec-blt2-num" title={value.text}>{trimExact(value.text)}</span>;
-  if (value.kind === "unreadable") return <span className="exec-blt2-na">Not available · unreadable value</span>;
-  return <span className="exec-blt2-na">{absent}</span>;
+/**
+ * An exact field in a cell: DISPLAYED at its kind's scale (price/fee up to 8 decimals trimmed, quantity its own scale up to 8; see
+ * `ExactNumber`), with the exact published digits in the title and `data-exact` for hover and copy. An absence is a muted dash with
+ * the reason in the tooltip; `absent` words it only where the words are the content ("At market", "No trigger").
+ */
+export function ExactText({ value, absent, kind = "price" }: { value: Exact; absent?: string; kind?: ExactUnit }) {
+  if (value.kind === "value") return <ExactNumber value={value.text} kind={kind} className="exec-blt2-num" />;
+  if (value.kind === "unreadable") return <AbsentValue reason="The source published a value this screen cannot read." />;
+  return absent === undefined ? <AbsentValue reason="The source published no value." /> : <span className="exec-blt2-na">{absent}</span>;
 }
 
 const STAGE_LABEL: Readonly<Record<string, string>> = {
@@ -133,7 +139,7 @@ export function OrderDetail({
                   <td>{leg.role ? humanize(leg.role) : leg.legId}</td>
                   <td data-numeric="true"><ExactText value={leg.triggerPrice} absent="At market" /></td>
                   <td data-numeric="true"><ExactText value={leg.price} absent="At market" /></td>
-                  <td data-numeric="true"><ExactText value={leg.quantity} /></td>
+                  <td data-numeric="true"><ExactText value={leg.quantity} kind="qty" /></td>
                   <td>{/^CANCELL?ED$/i.test(leg.state ?? "") ? <ClosedFlag label={humanize(leg.state!)} /> : <Flag kind={legKind(leg.state)} label={leg.state ? humanize(leg.state) : "State not stated"} size="sm" />}</td>
                 </tr>
               ))}

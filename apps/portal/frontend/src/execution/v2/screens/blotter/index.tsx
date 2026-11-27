@@ -40,7 +40,7 @@ import type { ExecutionApi } from "../../../api/ports";
 import type { ConditionalGroupRead } from "../../../derivedReads";
 import { PanelSkeleton, PanelState } from "../../../components/states";
 import { useProfileRealtime } from "../../../profileRealtime";
-import { GapWhy, NaWhy } from "../../blocks";
+import { AbsentValue, GapWhy, NaWhy, displayNumber } from "../../blocks";
 import { CardsTable } from "../../cardsTable";
 import { Flag } from "../../Flag";
 import { useMediaQuery } from "../../useMediaQuery";
@@ -50,7 +50,7 @@ import { ClosedFlag } from "./ClosedFlag";
 import { ExactText, OrderDetail, type FunnelRead } from "./OrderDetail";
 import {
   CHIPS, COLUMNS, DEFAULT_COLUMNS, GROUP_CAP, MID_HIDDEN, MID_QUERY, NOT_IN_READ, NARROW_PAGE_LIMIT, NO_SCOPE, PAGE_LIMIT, applyScope, blotterCsv, blotterCsvName, blotterQuery, chipCounts, filtersKey, isStageRefusal, serverScopeActive, unchippedStatusCounts,
-  fillsFor, trimExact, humanize, isBucket, pageFunnel, legsFor, scopeActive, shortUtc, statusView, type BlotterOrder, type ColumnId, type Scope, type ServerFilters,
+  fillsFor, humanize, isBucket, pageFunnel, legsFor, scopeActive, shortUtc, statusView, type BlotterOrder, type ColumnId, type Scope, type ServerFilters,
 } from "./blotterModel";
 import { useBlotterRead } from "./useBlotterRead";
 
@@ -345,9 +345,9 @@ export default function BlotterScreen({ api, accessHref, chartHref: chartHrefPro
 
   const cell = (order: BlotterOrder, id: ColumnId) => {
     switch (id) {
-      case "time": return order.submittedAt ? <span className="exec-blt2-num" title={order.submittedAt}>{shortUtc(order.submittedAt)}</span> : <span className="exec-blt2-na">Not available</span>;
-      case "alpha": return order.alphaId ?? <span className="exec-blt2-na">Not available</span>;
-      case "account": return order.accountId ?? <span className="exec-blt2-na">Not available</span>;
+      case "time": return order.submittedAt ? <span className="exec-blt2-num" title={order.submittedAt}>{shortUtc(order.submittedAt)}</span> : <AbsentValue />;
+      case "alpha": return order.alphaId ?? <AbsentValue />;
+      case "account": return order.accountId ?? <AbsentValue />;
       case "deployment": return order.deploymentId !== null
         ? (
           <span className="exec-blt2-two">
@@ -357,37 +357,37 @@ export default function BlotterScreen({ api, accessHref, chartHref: chartHrefPro
         )
         : <NaWhy reason="The orders read carries no deployment id." className="exec-blt2-na" />;
       case "avg": return order.averageFillPrice.kind === "absent"
-        ? (noFill(order) ? <span className="exec-blt2-na" title="Nothing has traded on this order">No fill</span> : <NaWhy reason={order.fillsBasis?.note ?? "The orders read publishes no average fill price."} className="exec-blt2-na" />)
+        ? (noFill(order) ? <AbsentValue reason="Nothing has traded on this order" /> : <NaWhy reason={order.fillsBasis?.note ?? "The orders read publishes no average fill price."} className="exec-blt2-na" />)
         : <span title={order.fillsBasis?.kind === "derived" ? `Volume-weighted over the order's fills, cut (not rounded) at 18 places. ${order.fillsBasis.note}` : undefined}><ExactText value={order.averageFillPrice} /></span>;
       case "fee": return order.fee.kind === "absent"
-        ? (noFill(order) ? <span className="exec-blt2-na" title="Nothing has traded on this order">No fill</span> : <NaWhy reason={order.fillsBasis?.kind === "derived" ? "The fills of this order carry fees in more than one currency, or an unreadable fee; none is summed." : (order.fillsBasis?.note ?? "The orders read publishes no fee for this order.")} className="exec-blt2-na" />)
+        ? (noFill(order) ? <AbsentValue reason="Nothing has traded on this order" /> : <NaWhy reason={order.fillsBasis?.kind === "derived" ? "The fills of this order carry fees in more than one currency, or an unreadable fee; none is summed." : (order.fillsBasis?.note ?? "The orders read publishes no fee for this order.")} className="exec-blt2-na" />)
         : (
           <span className="exec-blt2-two exec-blt2-fee" title={order.fillsBasis?.kind === "derived" ? order.fillsBasis.note : undefined}>
-            {/* Lossless like the prices: every significant digit, no trailing zeros; the exact published text is the title (and the CSV). */}
-            <ExactText value={order.fee} />
+            {/* Displayed at the fee scale (up to 8 decimals, trimmed); the exact published text is the title and data-exact (and the CSV). */}
+            <ExactText value={order.fee} kind="fee" />
             {order.feeCurrency ? <span className="exec-blt2-na"> {order.feeCurrency}</span> : null}
           </span>
         );
-      case "venue": return order.venue ?? <span className="exec-blt2-na">Not available</span>;
-      case "symbol": return order.symbol ?? <span className="exec-blt2-na">Not available</span>;
+      case "venue": return order.venue ?? <AbsentValue />;
+      case "symbol": return order.symbol ?? <AbsentValue />;
       // Side over type on every row, so every row is two lines tall like the deployment and fee cells (QA2 R4-12: no alternating heights).
       case "side": return <span className="exec-blt2-two"><span>{order.side ? humanize(order.side) : "Side not stated"}</span> <span className="exec-blt2-na">{order.orderType ? humanize(order.orderType) : ""}</span></span>;
-      case "tif": return order.timeInForce ?? <span className="exec-blt2-na">Not available</span>;
+      case "tif": return order.timeInForce ?? <AbsentValue />;
       case "price": return <ExactText value={order.price} absent="At market" />;
-      case "trigger": return <ExactText value={order.triggerPrice} absent="No trigger" />;
+      case "trigger": return <ExactText value={order.triggerPrice} />;
       case "fillqty": return (
-        <span className="exec-blt2-fq"><ExactText value={order.filledQuantity} absent={order.fillsBasis?.kind === "partial" ? "Partial read" : "Not published"} /> <span className="exec-blt2-na">/</span> <ExactText value={order.quantity} /></span>
+        <span className="exec-blt2-fq"><ExactText value={order.filledQuantity} kind="qty" /> <span className="exec-blt2-na">/</span> <ExactText value={order.quantity} kind="qty" /></span>
       );
-      case "qty": return <ExactText value={order.quantity} />;
+      case "qty": return <ExactText value={order.quantity} kind="qty" />;
       case "filled": return order.filledQuantity.kind === "absent" && order.fillsBasis !== undefined
         ? <NaWhy reason={order.fillsBasis.note} className="exec-blt2-na" />
-        : <ExactText value={order.filledQuantity} absent="Not published for this order" />;
-      case "client": return order.clientOrderId ? <span className="exec-blt2-id">{order.clientOrderId}</span> : <span className="exec-blt2-na">Not available</span>;
-      case "venueOrder": return order.venueOrderId ? <span className="exec-blt2-id">{order.venueOrderId}</span> : <span className="exec-blt2-na">Not sent</span>;
-      case "session": return order.sessionId ? <span className="exec-blt2-id">{order.sessionId}</span> : <span className="exec-blt2-na">Not available</span>;
-      case "risk": return order.riskGrantId ? <span className="exec-blt2-id">{order.riskGrantId}</span> : <span className="exec-blt2-na">Not available</span>;
-      case "intent": return order.intent ? humanize(order.intent) : <span className="exec-blt2-na">Not available</span>;
-      case "updated": return order.updatedAt ? <span className="exec-blt2-num" title={order.updatedAt}>{shortUtc(order.updatedAt)}</span> : <span className="exec-blt2-na">Not available</span>;
+        : <ExactText value={order.filledQuantity} kind="qty" />;
+      case "client": return order.clientOrderId ? <span className="exec-blt2-id">{order.clientOrderId}</span> : <AbsentValue />;
+      case "venueOrder": return order.venueOrderId ? <span className="exec-blt2-id">{order.venueOrderId}</span> : <AbsentValue reason="Not sent to the venue" />;
+      case "session": return order.sessionId ? <span className="exec-blt2-id">{order.sessionId}</span> : <AbsentValue />;
+      case "risk": return order.riskGrantId ? <span className="exec-blt2-id">{order.riskGrantId}</span> : <AbsentValue />;
+      case "intent": return order.intent ? humanize(order.intent) : <AbsentValue />;
+      case "updated": return order.updatedAt ? <span className="exec-blt2-num" title={order.updatedAt}>{shortUtc(order.updatedAt)}</span> : <AbsentValue />;
       case "status": {
         const view = statusView(order.status);
         return view.closed ? <ClosedFlag label={view.label} /> : <Flag kind={view.kind} label={view.label} size="sm" />;
@@ -732,8 +732,8 @@ export default function BlotterScreen({ api, accessHref, chartHref: chartHrefPro
                 <tr key={stage.name}>
                   <td>{stage.name}</td>
                   <td><Flag kind={stage.state === "OBSERVED" ? "ok" : stage.state === "PARTIAL" ? "partial" : "na"} label={stage.state === "MISSING" ? "Not observed" : humanize(stage.state)} size="sm" /></td>
-                  <td data-numeric="true">{stage.eventCount !== null ? stage.eventCount : <span className="exec-blt2-na">Not available</span>}</td>
-                  <td data-numeric="true">{stage.events[0]?.quantity ? <span className="exec-blt2-num">{trimExact(stage.events[0].quantity)}</span> : <span className="exec-blt2-na">No quantity at this hop</span>}</td>
+                  <td data-numeric="true">{stage.eventCount !== null ? stage.eventCount : <AbsentValue />}</td>
+                  <td data-numeric="true">{stage.events[0]?.quantity ? <span className="exec-blt2-num">{displayNumber(stage.events[0].quantity, "qty").display}</span> : <span className="exec-blt2-na">No quantity at this hop</span>}</td>
                 </tr>
               ))}
             </tbody>
@@ -752,12 +752,12 @@ export default function BlotterScreen({ api, accessHref, chartHref: chartHrefPro
             selectedKey={groupRead.phase !== "idle" ? groupRead.groupId : null}
             columns={[
               { key: "group", label: "Group", render: (group) => <span className="exec-blt2-ordercell"><button type="button" className="exec-blt2-x" aria-pressed={groupRead.phase !== "idle" && groupRead.groupId === group.groupId} aria-label={`Read structure of group ${group.groupId}`} onClick={() => pickGroup(group.groupId)}>Read</button> <span className="exec-blt2-id">{group.groupId}</span></span> },
-              { key: "symbol", label: "Symbol", render: (group) => group.symbol ?? <span className="exec-blt2-na">Not available</span> },
+              { key: "symbol", label: "Symbol", render: (group) => group.symbol ?? <AbsentValue /> },
               { key: "type", label: "Type", render: (group) => (group.contingencyType ? (/^[A-Z]{3}$/.test(group.contingencyType) ? group.contingencyType : humanize(group.contingencyType)) : <span className="exec-blt2-na">Not stated</span>) },
               { key: "state", label: "State", render: (group) => (group.state ? humanize(group.state) : <span className="exec-blt2-na">Not stated</span>) },
-              { key: "target", label: "Target", numeric: true, render: (group) => <ExactText value={group.targetQuantity} /> },
-              { key: "filled", label: "Filled", numeric: true, render: (group) => <ExactText value={group.filledQuantity} /> },
-              { key: "opened", label: "Opened (UTC)", render: (group) => (group.createdAt ? <span title={group.createdAt}>{shortUtc(group.createdAt)}</span> : <span className="exec-blt2-na">Not available</span>) },
+              { key: "target", label: "Target", numeric: true, render: (group) => <ExactText value={group.targetQuantity} kind="qty" /> },
+              { key: "filled", label: "Filled", numeric: true, render: (group) => <ExactText value={group.filledQuantity} kind="qty" /> },
+              { key: "opened", label: "Opened (UTC)", render: (group) => (group.createdAt ? <span title={group.createdAt}>{shortUtc(group.createdAt)}</span> : <AbsentValue />) },
             ]}
           />
         )}
@@ -798,8 +798,8 @@ export default function BlotterScreen({ api, accessHref, chartHref: chartHrefPro
                 { key: "command", label: "Command", render: (row) => <span className="exec-blt2-id">{row.commandId}</span> },
                 { key: "kind", label: "Kind", render: (row) => (row.commandKind ? humanize(row.commandKind) : <span className="exec-blt2-na">Not stated</span>) },
                 { key: "state", label: "State", render: (row) => (row.state ? humanize(row.state) : <span className="exec-blt2-na">Not stated</span>) },
-                { key: "alpha", label: "Alpha", render: (row) => row.alphaId ?? <span className="exec-blt2-na">Not available</span> },
-                { key: "accepted", label: "Accepted (UTC)", render: (row) => (row.acceptedAt ? <span title={row.acceptedAt}>{shortUtc(row.acceptedAt)}</span> : <span className="exec-blt2-na">Not available</span>) },
+                { key: "alpha", label: "Alpha", render: (row) => row.alphaId ?? <AbsentValue /> },
+                { key: "accepted", label: "Accepted (UTC)", render: (row) => (row.acceptedAt ? <span title={row.acceptedAt}>{shortUtc(row.acceptedAt)}</span> : <AbsentValue />) },
                 { key: "terminal", label: "Terminal (UTC)", render: (row) => (row.terminalAt ? <span title={row.terminalAt}>{shortUtc(row.terminalAt)}</span> : <span className="exec-blt2-na">Not terminal</span>) },
               ]}
             />
