@@ -3,6 +3,7 @@
  * Contributors Portfolios tab and its bars, the first-eight cut with Show all, and the digest frame. Lane BFF_DOUBLE; the dataset is the
  * published canonical fixture judged by the real reader, served through `withDataset`.
  */
+import { seen } from "../../testkit/absent";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -179,7 +180,7 @@ describe("Since your last visit: the frame", () => {
     await loaded();
     const digest = screen.getByRole("region", { name: "Since your last visit" });
     expect(digest.textContent).toContain("No baseline");
-    expect(digest.textContent).toContain("Not published");
+    expect(seen(digest)).toContain("Not published");
     const frame = digest.querySelector("ul[aria-label='What the digest will list']")!;
     expect(frame.querySelectorAll("li")).toHaveLength(3);
     expect(frame.querySelectorAll(".exec-ov-digest-line")).toHaveLength(3);

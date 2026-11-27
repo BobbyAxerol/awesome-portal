@@ -45,7 +45,7 @@ import { streamGate } from "../../../commandCenter";
 import { canonicalHref } from "../../../links";
 import { PanelSkeleton, PanelState } from "../../../components/states";
 import type { SseFactory } from "../../../sse";
-import { NaWhy, GapWhy, SectionPanel, gapTitle, notPublishedText } from "../../blocks";
+import { AbsentValue, NaWhy, GapWhy, SectionPanel, gapTitle, notPublishedText } from "../../blocks";
 import { CardsTable, type CardsColumn } from "../../cardsTable";
 import { Flag } from "../../Flag";
 import type { FlagKind } from "../../flagKinds";
@@ -126,7 +126,7 @@ function ObservedLines({ view }: { view: ObservedCellView }) {
   return (
     <>
       {view.lines.map((line) => line.kind === "absent" ? (
-        <span key={line.key} style={{ display: "block" }}><span className="exec-ov-na">Not available</span><GapWhy name="Why the Observed figure is not available" rows={[line.code]} next={null} /></span>
+        <span key={line.key} style={{ display: "block" }}><AbsentValue className="exec-ov-na" reason={line.code} /></span>
       ) : (
         <span key={line.key} style={{ display: "block" }}>
           <span className="exec-ov-num" title={`${line.exact} ${line.currency}`}><FigureUnit text={observedText(line)} /></span>
@@ -141,8 +141,8 @@ function ObservedLines({ view }: { view: ObservedCellView }) {
 /** `Not published`, the request ids in the tooltip only (never in the text). Blocks' table does not carry these composites yet. */
 function Gap({ ids, children }: { ids: string; children?: string }) {
   return (
-    <span className="exec-blk-np" title={ids}>
-      <GapWhy className="exec-blk-np-word" gap={ids} text="Not published" name="Not published, reason" rows={[gapTitle(ids)]} />
+    <span className="exec-blk-np" data-gap={ids}>
+      <AbsentValue reason={gapTitle(ids)} gap={ids} />
       {children ? <> {children}</> : null}
     </span>
   );
@@ -181,11 +181,11 @@ function SeriesCell({ label, read, window, gapIds, observed = null, cumulative =
     return <Cell label={label}><Gap ids={gapIds} /></Cell>;
   }
   if (entry.state === "UNAVAILABLE") {
-    return <Cell label={label} note={<><span>Series unavailable</span><GapWhy name="Why the series is unavailable" rows={[`${UNAVAILABLE_SENTENCE[entry.reasonCode]} (${entry.reasonCode})`]} next={null} /></>}><span className="exec-ov-na">Not available</span></Cell>;
+    return <Cell label={label}><AbsentValue className="exec-ov-na" reason={`${UNAVAILABLE_SENTENCE[entry.reasonCode]} (${entry.reasonCode})`} /></Cell>;
   }
   if (!isDescribed(entry)) return null;
   const last = latestPoint(entry);
-  if (last === null) return <Cell label={label} note={<span title={`Methodology ${entry.methodologyRef}, window ${window}`}>Window {window}</span>}><span className="exec-ov-na">No points in this window</span></Cell>;
+  if (last === null) return <Cell label={label} note={<span title={`Methodology ${entry.methodologyRef}, window ${window}`}>Window {window}</span>}><AbsentValue className="exec-ov-na" reason="No points in this window" /></Cell>;
   const shown = seriesValueText(entry, last.exact);
   return (
     <Cell label={label} note={<span title={`Latest published point, ${formatInstant(last.tsMs)} · methodology ${entry.methodologyRef} · window ${window}`}>As of {formatInstant(last.tsMs)}</span>}>
@@ -247,7 +247,7 @@ function Cell({ label, children, note }: { label: string; children: ReactNode; n
 
 /** `signed` is for a P&L column only: allocation and exposure are sizes, and a green size reads as a gain. */
 function MoneyCell({ value, signed = false }: { value: CurrencyFact["allocation"]; signed?: boolean }) {
-  if (value === null) return <span className="exec-ov-na">Not available</span>;
+  if (value === null) return <AbsentValue className="exec-ov-na" />;
   return <span className="exec-ov-num" title={value.full} data-tone={signed && value.tone !== "neutral" ? value.tone : undefined}>{value.display}</span>;
 }
 
@@ -517,21 +517,21 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
         ) : observedCell(observedBody, "DRAWDOWN") !== null ? (
           <ObservedCell label="Drawdown" view={observedCell(observedBody, "DRAWDOWN") as ObservedCellView} />
         ) : (
-          <Cell label="Drawdown" note="Needs a NAV series"><Gap ids="FE-013, FE-025" /></Cell>
+          <Cell label="Drawdown"><Gap ids="FE-013, FE-025" /></Cell>
         )}
         <Cell label="Open incidents" note={<Link className="exec-ov-link" to={ctx("/execution/operations")} title="Incidents in the ranked list">Operations</Link>}>
-          {incidents.value === null ? <span className="exec-ov-na">Not available</span> : <KpiCount text={incidents.atLeast ? (incidents.value === 0 ? "None seen" : `at least ${incidents.value}`) : String(incidents.value)} />}
+          {incidents.value === null ? <AbsentValue className="exec-ov-na" /> : <KpiCount text={incidents.atLeast ? (incidents.value === 0 ? "None seen" : `at least ${incidents.value}`) : String(incidents.value)} />}
         </Cell>
         <Cell
           label="Needs attention"
-          note={reads.operations.phase === "loading" ? "Awaiting acknowledgement: reading" : unacknowledged === null ? "Awaiting acknowledgement: not available" : <>Awaiting acknowledgement: <b className="exec-ov-num">{unacknowledged}</b></>}
+          note={reads.operations.phase === "loading" ? "Awaiting acknowledgement: reading" : unacknowledged === null ? <>Awaiting acknowledgement: <AbsentValue className="exec-ov-na" /></> : <>Awaiting acknowledgement: <b className="exec-ov-num">{unacknowledged}</b></>}
         >
-          {attention.text === null ? <span className="exec-ov-na">Not available</span> : <KpiCount text={attention.text} />}
+          {attention.text === null ? <AbsentValue className="exec-ov-na" /> : <KpiCount text={attention.text} />}
         </Cell>
       </dl>
 
       <div className="exec-ov-grid2 exec-ov-top">
-        <SectionPanel title="Performance" lead={<MeasureSeg serves={serves} selected={metric} onSelect={setMeasure} />} aside={<span className="exec-ov-markers"><GapWhy className="exec-blk-np-word" gap={FE_CAPITAL_EVENTS} text="Capital markers: Not published" name="Capital markers: Not published, reason" rows={[gapTitle(FE_CAPITAL_EVENTS, null, "NO_FUND_CAPITAL_EVENTS"), "No fund-level capital event list is published, so no added or returned marker is drawn. The ledger is per portfolio."]} next={null} /></span>}>
+        <SectionPanel title="Performance" lead={<MeasureSeg serves={serves} selected={metric} onSelect={setMeasure} />} aside={<span className="exec-ov-markers"><>Capital markers: <AbsentValue gap={FE_CAPITAL_EVENTS} reason={[gapTitle(FE_CAPITAL_EVENTS, null, "NO_FUND_CAPITAL_EVENTS"), "No fund-level capital event list is published, so no added or returned marker is drawn. The ledger is per portfolio."].join(" \u00b7 ")} /></></span>}>
           <ManagerSeriesPanel
             label={metric === "NAV" ? "Fund performance" : `Fund ${metric === "NET_PNL" ? "Net PnL" : "Return"}`}
             read={measureRead}
@@ -625,7 +625,7 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
                 <>
                   <p className="exec-ov-cells-cap" id="exec-ov-cap-alphas" title="Count of alphas, from the Fleet summary. An alpha in two stages is counted in each. Alphas and deployments are different units from different reads, so the rows are not expected to match.">Alphas by stage</p>
                   <ul className="exec-ov-cells" aria-labelledby="exec-ov-cap-alphas">
-                    {stages.map((s) => <li key={s.stage}><span className="exec-ov-cell-label">{s.label}</span>{s.count === null ? <span className="exec-ov-na">Not available</span> : <span className="exec-ov-kpi">{s.count}</span>}</li>)}
+                    {stages.map((s) => <li key={s.stage}><span className="exec-ov-cell-label">{s.label}</span>{s.count === null ? <AbsentValue className="exec-ov-na" /> : <span className="exec-ov-kpi">{s.count}</span>}</li>)}
                   </ul>
                 </>
               ) : null}
@@ -636,7 +636,7 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
                     {cells.map((c) => (
                       <li key={c.label}>
                         <span className="exec-ov-cell-label">{c.label}</span>
-                        {c.value === null ? <span className="exec-ov-na">Not available</span> : c.href && serverTo(c.href) !== null ? <Link className="exec-ov-kpi exec-ov-link" to={serverTo(c.href)!}>{c.value}</Link> : <span className="exec-ov-kpi">{c.value}</span>}
+                        {c.value === null ? <AbsentValue className="exec-ov-na" /> : c.href && serverTo(c.href) !== null ? <Link className="exec-ov-kpi exec-ov-link" to={serverTo(c.href)!}>{c.value}</Link> : <span className="exec-ov-kpi">{c.value}</span>}
                       </li>
                     ))}
                   </ul>
@@ -649,7 +649,7 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
                     {issues.map((c) => (
                       <li key={c.label}>
                         <span className="exec-ov-cell-label">{c.label}</span>
-                        {c.value === null ? <span className="exec-ov-na">Not available</span> : c.href && serverTo(c.href) !== null ? <Link className="exec-ov-kpi exec-ov-link" to={serverTo(c.href)!}>{c.value}</Link> : <span className="exec-ov-kpi">{c.value}</span>}
+                        {c.value === null ? <AbsentValue className="exec-ov-na" /> : c.href && serverTo(c.href) !== null ? <Link className="exec-ov-kpi exec-ov-link" to={serverTo(c.href)!}>{c.value}</Link> : <span className="exec-ov-kpi">{c.value}</span>}
                       </li>
                     ))}
                   </ul>

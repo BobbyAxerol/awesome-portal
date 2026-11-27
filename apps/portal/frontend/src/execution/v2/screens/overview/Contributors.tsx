@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
-import { GapWhy, gapTitle } from "../../blocks";
+import { AbsentValue, GapWhy, gapTitle } from "../../blocks";
 import { useKeyboardScroll } from "../../useKeyboardScroll";
 import { plainReason } from "../../plainReason";
 import { MetricValue } from "../manager/MetricValue";
@@ -47,8 +47,8 @@ function Absence({ code, reason }: { code: string; reason: string }) {
   return (
     <>
       <p className="exec-ov-na">
-        <span className="exec-blk-np" title={FE_CONTRIBUTORS}>
-          <GapWhy className="exec-blk-np-word" gap={FE_CONTRIBUTORS} text="Not published" name="Not published, reason" rows={[gapTitle(FE_CONTRIBUTORS, null, code), reason]} />
+        <span className="exec-blk-np" data-gap={FE_CONTRIBUTORS}>
+          <AbsentValue reason={["Not published", gapTitle(FE_CONTRIBUTORS, null, code), reason].join(" \u00b7 ")} gap={FE_CONTRIBUTORS} />
         </span>
       </p>
       <p className="exec-ov-note" data-contributors-absence={code} title={plain.codes.length > 0 ? plain.codes.join(", ") : undefined}>Per-alpha contribution over a window is not shown: {plain.text}</p>

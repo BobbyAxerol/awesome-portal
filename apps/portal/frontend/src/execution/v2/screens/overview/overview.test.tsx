@@ -17,6 +17,7 @@ import { newSeriesDouble, wrapFetch, type SeriesDoubleState } from "../series/se
 import OverviewScreen, { OVERVIEW_SCREEN_KEY } from "./index";
 import { whyText } from "../../gapWhyTestUtil";
 import { sessionOf } from "../alpha/testApi";
+import { DASH, seen } from "../../testkit/absent";
 
 // RK-1 (DEBT-UXM07-005): the screen reads no session capability. Every test here runs under a session that holds no menu token
 // (what a real session carries); if the screen narrows from it again, the fund-wide assertions below fail.
@@ -68,7 +69,7 @@ const loaded = async () => {
 const kpis = () => screen.getByLabelText("Fund figures");
 const kpi = (label: string) => [...kpis().querySelectorAll(".exec-blk-kpi")].find((n) => n.querySelector("dt")?.textContent === label) as HTMLElement;
 const panel = (title: string) => screen.getByRole("region", { name: title });
-const MONEY_GAP = "Not published";
+const MONEY_GAP = DASH;
 
 describe("BUSY", () => {
   it("is the overview flag's screen", () => {
@@ -87,7 +88,7 @@ describe("BUSY", () => {
     for (const [label, _id] of Object.entries(ids)) {
       const tile = kpi(label);
       expect(tile, label).toBeDefined();
-      expect(tile!.querySelector(".exec-blk-kpi-value")?.textContent, label).toBe("Not published");
+      expect(tile!.querySelector(".exec-blk-kpi-value")?.textContent, label).toBe(DASH);
       expect((tile!.querySelector(".exec-blk-kpi-value")?.textContent ?? "").replace(/\(FE-[^)]*\)/, "")).not.toMatch(/\d/);
     }
     expect(screen.queryByTestId("not-available-line")).toBeNull();
@@ -101,10 +102,10 @@ describe("BUSY", () => {
     const capital = screen.getByRole("table", { name: "Capital" });
     const rows = [...capital.querySelectorAll("tr")].map((tr) => tr.textContent);
     expect(rows).toEqual([
-      "Initial fundsNot published", "Added fundsNot published", "ReturnedNot published", "NAVNot published", "BudgetNot published",
+      "Initial funds—", "Added funds—", "Returned—", "NAV—", "Budget—",
     ]);
-    expect(panel("Since your last visit").textContent).toContain("Not published");
-    expect(panel("Contributors").textContent).toContain("Not published");
+    expect(seen(panel("Since your last visit"))).toContain("Not published");
+    expect(seen(panel("Contributors"))).toContain("Not published");
   });
 
   it("lists the ranked triage in the server's order with rank, kind, deadline and a canonical link", async () => {
@@ -155,7 +156,7 @@ describe("BUSY", () => {
     mount();
     await loaded();
     const stages = within(panel("Fleet by stage")).getByRole("list", { name: /^Alphas by stage/ });
-    expect(within(stages).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Paper1", "Sandbox1", "CanaryNot available", "Live1"]);
+    expect(within(stages).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Paper1", "Sandbox1", "Canary—", "Live1"]);
     const cells = within(panel("Fleet by stage")).getByRole("list", { name: /^Deployments by state/ });
     expect(within(cells).getAllByRole("listitem").map((li) => li.textContent)).toContain("Live42");
     // Each row names its unit; broker-sync and findings are issues, not deployments.
@@ -200,7 +201,7 @@ describe("BUSY", () => {
     mount();
     await loaded();
     const text = document.body.textContent ?? "";
-    expect(text).not.toMatch(/[—–]/);
+    expect(text).not.toMatch(/–/);
     expect(text).not.toMatch(/NaN|undefined|\[object/);
     expect(text).not.toMatch(/\b\d+(\.\d+)?[kKmM]\b/);
   });
@@ -253,8 +254,8 @@ describe("the other snapshots", () => {
     setOverviewDoubleVariants({ commandCenter: "feed-unavailable" });
     mount();
     await loaded();
-    expect(kpi("Open incidents").querySelector(".exec-blk-kpi-value")?.textContent).toBe("Not available");
-    expect(kpi("Needs attention").querySelector(".exec-blk-kpi-value")?.textContent).toBe("Not available");
+    expect(kpi("Open incidents").querySelector(".exec-blk-kpi-value")?.textContent).toBe(DASH);
+    expect(kpi("Needs attention").querySelector(".exec-blk-kpi-value")?.textContent).toBe(DASH);
     expect(screen.getByText("The triage sources did not answer.")).toBeTruthy();
     expect(screen.getByText("Degraded")).toBeTruthy();
   });
@@ -289,7 +290,7 @@ describe("what the fleet read does not carry", () => {
     setOverviewDoubleVariants({ operations: "legacy" });
     mount();
     await loaded();
-    await waitFor(() => expect(kpi("Needs attention").textContent).toContain("Awaiting acknowledgement: not available"));
+    await waitFor(() => expect(kpi("Needs attention").textContent).toContain("Awaiting acknowledgement: —"));
   });
 });
 
@@ -401,7 +402,7 @@ describe("the stream gate", () => {
     await waitFor(() => expect(document.querySelector(".exec-ov-stream")?.getAttribute("data-stream")).toBe("live"));
     expect(screen.getAllByRole("row").length).toBe(before);
     expect(kpi("Needs attention").textContent).toBe(needs);
-    expect(panel("Since your last visit").textContent).toContain("Not published");
+    expect(seen(panel("Since your last visit"))).toContain("Not published");
   });
 
   async function publishedStream() {
@@ -591,7 +592,7 @@ describe("the fund NAV series (FE-013, BE-P4 manager series)", () => {
     expect(capitalNav.textContent).not.toContain("Not published");
     expect(capitalNav.querySelector(".exec-ov-num")?.getAttribute("title")).toBe(last!.getAttribute("title"));
     // Net PnL and Return ask the same port (their tiles read the published series); Drawdown has no series metric and stays unpublished.
-    expect(kpi("Drawdown")!.querySelector(".exec-blk-kpi-value")?.textContent).toMatch(/^Not published/);
+    expect(seen(kpi("Drawdown")!.querySelector(".exec-blk-kpi-value"))).toContain("Not published");
     for (const label of ["Net PnL", "Return"]) expect(kpi(label), label).toBeDefined();
   });
 
@@ -600,7 +601,7 @@ describe("the fund NAV series (FE-013, BE-P4 manager series)", () => {
     await waitFor(() => expect(performance().querySelector("[data-testid='series-empty']")).not.toBeNull());
     expect(performance().querySelector("[data-testid='series-empty']")!.textContent).toBe("No points in this window");
     expect(performance().querySelector("svg")).toBeNull();
-    expect(navCell()).toBe("No points in this window");
+    expect(navCell()).toBe(DASH);
     expect(kpi("NAV").querySelector(".exec-blk-kpi-note span")!.getAttribute("title")).toContain("Methodology TEST_ONLY:nav-twr.v1");
     expect(kpi("NAV").textContent).not.toMatch(/\b0(\.0+)?\b/);
   });
@@ -621,8 +622,8 @@ describe("the fund NAV series (FE-013, BE-P4 manager series)", () => {
     expect(performance().textContent).not.toContain("ALL_HISTORY_WINDOW_NOT_PUBLISHED");
     expect(performance().textContent).toContain("All history is not a published window");
     expect(performance().textContent).toContain("Not available");
-    expect(whyText(kpi("NAV").querySelector(".exec-blk-kpi-note"))).toContain("ALL_HISTORY_WINDOW_NOT_PUBLISHED");
-    expect(navCell()).toBe("Not available");
+    expect(seen(kpi("NAV"))).toContain("ALL_HISTORY_WINDOW_NOT_PUBLISHED");
+    expect(navCell()).toBe(DASH);
   });
 
   it.each(["status:400", "status:404", "status:503", "garbage"] as const)("a failed series read (%s) is a typed 'Not available', never a flat line, and the rest of the page stands", async (variant) => {

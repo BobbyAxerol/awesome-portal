@@ -15,6 +15,7 @@ import { loadCanonical } from "../../testkit/loadCanonical";
 import { newSeriesDouble, wrapFetch } from "../series/seriesDouble.testbase";
 import { sessionOf } from "../alpha/testApi";
 import OverviewScreen from "./index";
+import { DASH } from "../../testkit/absent";
 
 const session = vi.hoisted(() => ({ current: null as unknown }));
 vi.mock("../../../../auth/session", () => ({ useSession: () => session.current }));
@@ -66,7 +67,7 @@ describe("observed OFF (the default build)", () => {
     expect(off.getObservedOverview).not.toHaveBeenCalled();
     expect(tilesHtml()).toBe(htmlUnset);
     expect(document.body.textContent).not.toContain(LABEL);
-    expect(value("NAV")).toBe("Not published");
+    expect(value("NAV")).toBe(DASH);
   });
 });
 
@@ -84,7 +85,7 @@ describe("observed ON", () => {
     expect(note("Net PnL")).toContain("Cumulative, source-reported");
     expect(note("Net PnL")).not.toMatch(/Window|7D|30D|90D/);
     for (const label of ["Return", "Drawdown"]) {
-      expect(value(label)).toContain("Not available");
+      expect(value(label)).toContain("—");
       expect(value(label)).not.toMatch(/\d/);
       expect(note(label)).toContain(LABEL);
     }
@@ -105,7 +106,7 @@ describe("observed ON", () => {
     mount(api, true);
     await loaded();
     await waitFor(() => expect(note("NAV")).toContain(LABEL));
-    for (const label of ["NAV", "Net PnL", "Return", "Drawdown"]) { expect(value(label)).toContain("Not available"); expect(value(label)).not.toMatch(/\d/); }
+    for (const label of ["NAV", "Net PnL", "Return", "Drawdown"]) { expect(value(label)).toContain("—"); expect(value(label)).not.toMatch(/\d/); }
   });
 
   it.each([
@@ -119,8 +120,8 @@ describe("observed ON", () => {
     mount(api, true);
     await loaded();
     await waitFor(() => expect(getObservedOverview).toHaveBeenCalled());
-    expect(value("NAV")).toBe("Not published");
-    expect(value("Net PnL")).toBe("Not published");
+    expect(value("NAV")).toBe(DASH);
+    expect(value("Net PnL")).toBe(DASH);
     expect(document.body.textContent).not.toContain(LABEL);
     expect(document.body.textContent).not.toMatch(/EXECUTION_OBSERVED|EXECUTION_READ_ACCESS|SCOPED/);
   });
@@ -129,14 +130,14 @@ describe("observed ON", () => {
     const { api } = withObserved({ ok: false, status: "unavailable", reason: "The Core Observed overview response could not be read." });
     mount(api, true);
     await loaded();
-    expect(value("NAV")).toBe("Not published");
+    expect(value("NAV")).toBe(DASH);
     expect(document.body.textContent).not.toContain("could not be read");
   });
 
   it("a port without the method asks nothing and shows today's page", async () => {
     mount({ ...httpApi(), withReadSignal: undefined, getObservedOverview: undefined } as unknown as ExecutionApi, true);
     await loaded();
-    expect(value("NAV")).toBe("Not published");
+    expect(value("NAV")).toBe(DASH);
   });
 });
 
@@ -161,7 +162,7 @@ describe("observed ON: money formatting is the qualified cells' formatter", () =
     await loaded();
     await waitFor(() => expect(value("NAV")).toContain("20,000.00"));
     expect(value("NAV")).toBe("20,000.00USD");
-    expect(value("Return")).toContain("Not available");
+    expect(value("Return")).toContain("—");
   });
 });
 

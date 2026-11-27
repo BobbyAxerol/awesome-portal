@@ -16,6 +16,7 @@ import { whyText } from "../../gapWhyTestUtil";
 import { datasetFor, withDataset } from "../portfolios/datasetFixtures.testbase";
 import OverviewScreen from "./index";
 import { contributorsView } from "./contributorsModel";
+import { seen } from "../../testkit/absent";
 
 const session = vi.hoisted(() => ({ current: null as unknown }));
 vi.mock("../../../../auth/session", () => ({ useSession: () => session.current }));
@@ -90,7 +91,7 @@ describe("Contributors: the server's alpha groups", () => {
       ["alpha_zeta", "Paper · USDT", "3", "+100.25 USDT"],
       ["Paper · EUR", "", "-12.50 EUR"],
       ["alpha_alpha", "Real-funded · USDT", "1", "0.00 USDT"],
-      ["alpha_mid", "Paper · USDT", "2", "Not available"],
+      ["alpha_mid", "Paper · USDT", "2", "—"],
     ]);
   });
 
@@ -115,8 +116,8 @@ describe("Contributors: the server's alpha groups", () => {
     const missing = rows[3]!;
     expect(missing.querySelector("[data-zero]")).toBeNull();
     expect(missing.textContent).not.toMatch(/0\.00/);
-    expect(missing.textContent).toContain("Not available");
-    expect(whyText(missing.querySelector("[data-gap], .exec-blk-why") ?? missing)).toContain("SOURCE_FACTS_NOT_PUBLISHED");
+    expect(seen(missing)).toContain("—");
+    expect(seen(missing)).toContain("SOURCE_FACTS_NOT_PUBLISHED");
   });
 
   it("states the population: groups listed, the authorized filtered count, the scope, the environment and the window", async () => {
@@ -156,7 +157,7 @@ describe("Contributors: the server's alpha groups", () => {
     expect([...panel().querySelectorAll("thead th")].map((th) => th.textContent)).toEqual(["Alpha", "Partition", "Rows", "Amount", "Return"]);
     const returns = [...panel().querySelectorAll("tbody tr")].map((tr) => tr.lastElementChild?.textContent);
     expect(returns[0]).toContain("1.5");
-    expect(returns.slice(1).every((t) => t?.includes("Not available"))).toBe(true);
+    expect(returns.slice(1).every((t) => t?.includes("—"))).toBe(true);
     expect(panel().textContent).toContain("Not published by the groups: Score");
   });
 });
@@ -165,8 +166,7 @@ describe("Contributors: typed absence", () => {
   const absent = async (code: string) => {
     await settled();
     expect(panel().querySelector("table")).toBeNull();
-    expect(panel().textContent).toContain("Not published");
-    expect(panel().querySelector("[data-contributors-absence]")?.getAttribute("data-contributors-absence")).toBe(code);
+    await waitFor(() => expect(panel().querySelector("[data-contributors-absence]")?.getAttribute("data-contributors-absence")).toBe(code));
     expect(panel().textContent).not.toMatch(/(^|\s)0(\.0+)?\s/);
   };
 
@@ -193,7 +193,7 @@ describe("Contributors: typed absence", () => {
     cleanup();
     mount(withDataset(httpApi(), (query) => datasetFor("FUND", "unused", (body: Body) => { body.groups = []; if (query.groupBy) limitOne(body, 0); })));
     await settled();
-    expect(panel().textContent).toContain("No alpha is in this population.");
+    await waitFor(() => expect(panel().textContent).toContain("No alpha is in this population."));
     expect(panel().textContent).not.toContain("Not published");
   });
 
@@ -214,7 +214,7 @@ describe("Since your last visit", () => {
     mount(withDataset(httpApi(), grouped()));
     await settled();
     const digest = screen.getByRole("region", { name: "Since your last visit" });
-    expect(digest.textContent).toContain("Not published");
+    expect(seen(digest)).toContain("Not published");
     expect(digest.textContent).toContain("No comparison baseline is published yet.");
     // The frame of the hi-fi digest is drawn (three kinds of line, hatched placeholders) but no digest line is: nothing is listed.
     const frame = digest.querySelector("ul[aria-label='What the digest will list']")!;

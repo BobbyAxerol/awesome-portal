@@ -131,7 +131,7 @@ describe("the fund series is served (source published)", () => {
     expect(asked).toEqual({ environment: "paper", metric: "DRAWDOWN", subjects: [{ subject_type: "FUND" }], window: "30D", partition: null });
     expect(performance().querySelector("[data-testid='drawdown-pane']")!.textContent).not.toContain("Not published");
     expect(performance().querySelectorAll("[data-testid='flow-pin']")).toHaveLength(0);
-    expect(performance().textContent).toContain("Capital markers: Not published");
+    expect(performance().textContent).toContain("Capital markers: —");
   });
 
   it("a refresh the port then refuses is a typed 'Not available', never a flat line, and the switch goes off with the series", async () => {

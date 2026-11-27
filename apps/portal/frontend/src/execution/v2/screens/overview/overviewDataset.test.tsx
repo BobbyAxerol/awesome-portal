@@ -17,6 +17,7 @@ import { sessionOf } from "../alpha/testApi";
 import { whyText } from "../../gapWhyTestUtil";
 import { datasetFor, withDataset } from "../portfolios/datasetFixtures.testbase";
 import OverviewScreen from "./index";
+import { DASH, seen } from "../../testkit/absent";
 
 const session = vi.hoisted(() => ({ current: null as unknown }));
 vi.mock("../../../../auth/session", () => ({ useSession: () => session.current }));
@@ -64,10 +65,10 @@ describe("Overview from the FUND dataset", () => {
     const allocated = lines(row("Allocated"));
     expect(allocated.slice(0, 2)).toEqual(["Real-funded · USDT1,500.50 USDT", "Paper · USDT0.00 USDT"]);
     expect(row("Allocated").querySelector("[data-zero='true']")?.getAttribute("title")).toMatch(/^0 · /);
-    expect(allocated[2]).toContain("Not available");
-    expect(whyText(row("Allocated").querySelectorAll(".exec-part-line")[2]!)).toContain("SOURCE_FACTS_NOT_PUBLISHED");
-    for (const label of ["Initial funds", "Added funds", "Returned", "Budget"]) expect(row(label).textContent, label).toBe(`${label}Not published`);
-    expect(row("NAV").textContent).toBe("NAVNot published");
+    expect(allocated[2]).toContain("—");
+    expect(seen(row("Allocated").querySelectorAll(".exec-part-line")[2]!)).toContain("SOURCE_FACTS_NOT_PUBLISHED");
+    for (const label of ["Initial funds", "Added funds", "Returned", "Budget"]) expect(row(label).textContent, label).toBe(`${label}—`);
+    expect(row("NAV").textContent).toBe("NAV—");
     expect(asked[0]).toMatchObject({ surface: "FUND", environment: "paper", window: "30D" });
   });
 
@@ -99,8 +100,8 @@ describe("Overview from the FUND dataset", () => {
     await waitFor(() => expect(kpi("Net PnL").querySelector(".exec-part")).not.toBeNull());
     expect(lines(kpi("Net PnL"))).toEqual(["Real-funded · USDT0.00 USDT", "Paper · USDT+100.25 USDT", "Paper · EUR-12.50 EUR"]);
     expect(kpi("Net PnL").textContent).toContain("Window 30D");
-    expect(kpi("Return").querySelector(".exec-blk-kpi-value")?.textContent).toBe("Not published");
-    expect(kpi("Drawdown").querySelector(".exec-blk-kpi-value")?.textContent).toBe("Not published");
+    expect(kpi("Return").querySelector(".exec-blk-kpi-value")?.textContent).toBe(DASH);
+    expect(kpi("Drawdown").querySelector(".exec-blk-kpi-value")?.textContent).toBe(DASH);
   });
 
   it("a partition added by the contract is its own line, never folded into another (same currency, other domain)", async () => {
@@ -120,7 +121,7 @@ describe("Overview from the FUND dataset", () => {
     mount(withDataset(httpApi(), () => datasetFor("FUND", "unused")));
     await loaded();
     await waitFor(() => expect(document.querySelector(".exec-part")).not.toBeNull());
-    expect(kpi("Net PnL").querySelector(".exec-blk-kpi-value")?.textContent).toBe("Not published");
+    expect(kpi("Net PnL").querySelector(".exec-blk-kpi-value")?.textContent).toBe(DASH);
   });
 
   it("a dataset that is not served leaves the Capital panel exactly as before", async () => {
@@ -128,7 +129,7 @@ describe("Overview from the FUND dataset", () => {
     await loaded();
     const table = screen.getByRole("table", { name: "Capital" });
     expect([...table.querySelectorAll("tr")].map((tr) => tr.textContent)).toEqual([
-      "Initial fundsNot published", "Added fundsNot published", "ReturnedNot published", "NAVNot published", "BudgetNot published",
+      "Initial funds—", "Added funds—", "Returned—", "NAV—", "Budget—",
     ]);
     expect(document.querySelector(".exec-part")).toBeNull();
   });
