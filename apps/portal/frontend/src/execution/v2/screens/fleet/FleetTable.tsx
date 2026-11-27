@@ -13,6 +13,7 @@ import { JourneySpine, NaWhy, SPINE_STAGE_IDS, type SpineStageId } from "../../b
 import { showDecimal } from "../../charts/decimal";
 import { CardsTable, type CardsColumn } from "../../cardsTable";
 import { Flag } from "../../Flag";
+import type { FlagKind } from "../../flagKinds";
 import { FE_STAGE_ENTRY } from "./fleetDatasetModel";
 import { MONEY_COLUMN_WHY, MONEY_FIGURE_BASIS, humanize, notPublished, type FleetColumnKey, type FleetMoney, type FleetRow } from "./fleetModel";
 
@@ -85,12 +86,18 @@ function StageCell({ row }: { row: FleetRow }) {
   );
 }
 
-function HealthCell({ row }: { row: FleetRow }) {
+/** The freshness of the read this row came from (one read, one freshness): the same word the page prints for the whole table. */
+export interface RowFreshness { kind: FlagKind; label: string }
+
+function HealthCell({ row, freshness }: { row: FleetRow; freshness?: RowFreshness | null }) {
   const shown = row.attention.slice(0, MAX_REASONS);
   const hidden = row.attention.length - shown.length;
   return (
     <span className="exec-fleet-stagecell">
-      <Flag kind={row.health.kind} label={row.health.label} size="sm" />
+      <span className="exec-fleet-stageline">
+        <Flag kind={row.health.kind} label={row.health.label} size="sm" />
+        {freshness ? <Flag kind={freshness.kind} label={freshness.label} size="sm" /> : null}
+      </span>
       {shown.length > 0 ? (
         <span className="exec-fleet-reasons" title={row.attention.map((r) => r.code).join(", ")}>
           {shown.map((r) => r.label).join(", ")}
@@ -121,9 +128,11 @@ export interface FleetTableProps {
   empty?: ReactNode;
   /** Columns the reader switched off in the Columns menu; Alpha is always shown. */
   hidden?: ReadonlySet<FleetColumnKey>;
+  /** The read's freshness, drawn beside Health on every row; null while the read has not stated one. */
+  freshness?: RowFreshness | null;
 }
 
-export function FleetTable({ rows, selectedKey, onOpen, empty, hidden }: FleetTableProps) {
+export function FleetTable({ rows, selectedKey, onOpen, empty, hidden, freshness }: FleetTableProps) {
   const all: readonly (CardsColumn<FleetRow> & { key: "alpha" | FleetColumnKey })[] = [
     { key: "alpha", label: "Alpha", render: (row) => <AlphaCell row={row} /> },
     { key: "owner", label: "Owner", render: (row) => row.owner },
@@ -154,7 +163,7 @@ export function FleetTable({ rows, selectedKey, onOpen, empty, hidden }: FleetTa
         />
       ),
     },
-    { key: "health", label: "Health", render: (row) => <HealthCell row={row} /> },
+    { key: "health", label: "Health", render: (row) => <HealthCell row={row} freshness={freshness} /> },
     { key: "deployments", label: "Deployments", render: (row) => <DeploymentsCell row={row} /> },
   ];
   const columns = all.filter((column) => column.key === "alpha" || !hidden?.has(column.key));

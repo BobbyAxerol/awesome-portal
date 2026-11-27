@@ -2,7 +2,7 @@
  * Alpha Fleet parity with the research portal, on the fleet-read (list) lens, from data the read already carries. Each block is one
  * parity item; nothing here invents a figure: where the read carries nothing, the cell or chip says "Not published" or is absent.
  */
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SLOW } from "../../waitsTestUtil";
@@ -41,7 +41,8 @@ describe("(1) Portfolio filter beside Health", () => {
     const { api } = makeApi();
     mount(api);
     await ready();
-    expect(screen.getAllByText("Portfolio").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Portfolio: all").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Health: all").length).toBeGreaterThan(0);
   });
 
   it("narrows the loaded rows to the chosen portfolio, says so in the count line, and never asks the server for it", async () => {
@@ -51,7 +52,6 @@ describe("(1) Portfolio filter beside Health", () => {
     const shown = rows();
     expect(shown.length).toBeGreaterThan(0);
     for (const row of shown) expect(cell(row, "Portfolios")).toContain("Main");
-    await waitFor(() => expect(screen.getByRole("status", { name: "" , hidden: true }) ).toBeTruthy()).catch(() => undefined);
     expect(screen.getByText(/The server has no portfolio filter, so this one narrows the loaded rows/)).toBeTruthy();
     for (const [query] of getAlphaFleet.mock.calls) expect(JSON.stringify(query)).not.toContain("portfolio");
   });
@@ -98,5 +98,17 @@ describe("(3) In stage column", () => {
       expect(text).toContain("Not published");
       expect(text).not.toMatch(/\d+ days?/);
     }
+  });
+});
+
+describe("(4) FRESH / STALE chip beside Health", () => {
+  it("every row carries the read's own freshness word beside its health, the same one the page prints", async () => {
+    const { api } = makeApi();
+    mount(api);
+    await ready();
+    const words = rows().map((row) => cell(row, "Health"));
+    for (const text of words) expect(text).toMatch(/Fresh|Stale|Unknown|Aging/);
+    // One read, one freshness: no row can say Fresh while another says Stale.
+    expect(new Set(rows().map((row) => /Stale/.test(cell(row, "Health")))).size).toBe(1);
   });
 });

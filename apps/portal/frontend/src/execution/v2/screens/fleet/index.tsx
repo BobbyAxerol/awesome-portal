@@ -1100,6 +1100,7 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
                   <FleetTable
                     rows={visible}
                     hidden={hiddenColumns}
+                    freshness={fresh}
                     selectedKey={selection}
                     onOpen={(row) => select(row.alphaId)}
                     empty={emptyBlock}
