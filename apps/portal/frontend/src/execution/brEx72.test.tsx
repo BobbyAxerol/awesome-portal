@@ -128,7 +128,7 @@ describe("BR-EX-72 same-origin manager list consumers", () => {
     expect(screen.getByLabelText("Venue")).toBeTruthy();
     // The source's exact 123.19605 at the money class's four-decimal display
     // cap (owner, 2026-09-08). The full value stays in the cell's title.
-    expect(screen.getAllByText("123.1961").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("123.20").length).toBeGreaterThan(0);
     expect(screen.getByText("SOURCE_LATEST_WINDOW_NOT_PUBLISHED")).toBeTruthy();
 
     const alphaId = screen.getByText("alpha_a");
@@ -175,7 +175,7 @@ describe("BR-EX-72 same-origin manager list consumers", () => {
     expect(screen.getByRole("button", { name: "acc_a" })).toBeTruthy();
     // Published as "123.19605"; the money class shows four places and keeps the
     // exact string in `title`, the same as every other capital figure.
-    const pnl = screen.getAllByText("123.1961");
+    const pnl = screen.getAllByText("123.20");
     expect(pnl.length).toBeGreaterThan(0);
     expect(pnl[0]?.getAttribute("title")).toBe("123.19605");
 

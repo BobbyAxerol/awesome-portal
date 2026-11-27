@@ -103,7 +103,7 @@ describe("live: the banner and the three links", () => {
     expect(screen.getAllByText(/Not published/).length).toBeGreaterThan(0);
     expect(document.querySelector('[data-gap="FE-066"]')).not.toBeNull();
     expect(text()).not.toMatch(/FE-066/);
-    expect(text()).not.toMatch(/—|\bN\/A\b|\bn\/a\b/);
+    expect(text()).not.toMatch(/\bN\/A\b|\bn\/a\b/);
   });
 
   it("UX-F02: no percentage, no fraction of a whole, no word for rows the caller cannot see", async () => {

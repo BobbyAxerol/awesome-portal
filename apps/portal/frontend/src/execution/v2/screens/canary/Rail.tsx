@@ -136,7 +136,7 @@ export function RollbackPanel({ view }: { view: CanaryView }) {
     .filter(silent)
     .map((item) => ({ label: item.label, id: FE.envelope, reason: [item.status.kind === "not-published" ? item.status.reasonCode : null, item.checkedReason].filter(Boolean).join(" · ") || null }));
   return (
-    <SectionPanel level={2} title={ended === null ? "Rollback readiness" : "Last rollback checks"} aside={ended !== null ? <Flag kind="neutral" label="Historical" size="sm" /> : head.kind === "flag" && !(head.label === "Not available" && spoken.length === 0) ? <Flag kind={head.flag} label={head.label} size="sm" /> : undefined}>
+    <SectionPanel level={2} title={ended === null ? "Rollback readiness" : "Last rollback checks"} aside={ended !== null ? <Flag kind="neutral" label="Historical" size="sm" /> : head.kind === "flag" && !(head.label === "\u2014" && spoken.length === 0) ? <Flag kind={head.flag} label={head.label} size="sm" /> : undefined}>
       {ended !== null ? <p className="exec-cny-dec-opens" data-testid="rollback-historical">These checks were taken before the trial ended ({ended}); they say nothing about now.</p> : null}
       {spoken.length > 0 ? (
         <ul className="exec-cny-rb" aria-label="Rollback readiness checks">

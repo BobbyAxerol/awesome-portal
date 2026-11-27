@@ -115,7 +115,7 @@ export function FleetDatasetDrawer({ rowKey, row, loading, mode, onClose }: Flee
           <dl className="exec-fleet-facts">
             {row.environment !== undefined ? <Fact label="Environment"><span className="exec-fleet-env-tag" data-environment={row.environment}>{ENVIRONMENT_LABEL[row.environment]}</span></Fact> : null}
             <Fact label="Alpha id"><span className="exec-fleet-mono">{row.alphaId}</span></Fact>
-            <Fact label="Owner">{row.ownerUserId ?? <span className="exec-fleet-na">Not available</span>}</Fact>
+            <Fact label="Owner">{row.ownerUserId ?? <span className="exec-fleet-na">{"\u2014"}</span>}</Fact>
             <Fact label="Portfolio">{row.portfolioId}</Fact>
             <Fact label="Current stage">
               {stage.kind === "single" ? stage.label : <NaWhy className="exec-fleet-np" text={stage.label} reason={stage.reason} />}
@@ -124,7 +124,7 @@ export function FleetDatasetDrawer({ rowKey, row, loading, mode, onClose }: Flee
             <Fact label="In stage">
               {inStage.published ? <span title={inStage.detail}>{inStage.text}</span> : <NaWhy className="exec-fleet-np" text={inStage.text} reason={inStage.detail} />}
             </Fact>
-            <Fact label="Source">{row.sourceState === null ? <span className="exec-fleet-na">Not available</span> : humanize(row.sourceState)}</Fact>
+            <Fact label="Source">{row.sourceState === null ? <span className="exec-fleet-na">{"\u2014"}</span> : humanize(row.sourceState)}</Fact>
           </dl>
         </section>
       </div>

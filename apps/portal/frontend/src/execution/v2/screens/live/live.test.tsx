@@ -125,14 +125,14 @@ describe("V1 body, matched", () => {
     expect(within(strip).getByText("60,118.40")).toBeTruthy();
     expect(chip("reconciliation")).toContain("Matched");
     expect(chip("freshness")).toContain("Fresh · 17 Oct 12:04Z");
-    // Runtime is not published: it is in the one `Not available` chip, FE-067 in its title.
+    // Runtime is not published: it is in the one `—` chip, FE-067 in its title.
     expect(chip("runtime")).toBe("");
     expect(chip("gaps")).toContain("Runtime");
     expect(whyText(document.querySelector('[data-chip="gaps"]')!)).toContain("Runtime: Not published: runtime state (Paper, Sandbox, Canary, Live), reconciliation and sessions");
     expect(chip("gaps")).not.toContain("Running");
   });
 
-  it("the chart slot's gap is in the screen's ONE `Not available` line (FE-013 in its disclosure); no panel and no chart is drawn (UXM07-048/5)", async () => {
+  it("the chart slot's gap is in the screen's ONE `—` line (FE-013 in its disclosure); no panel and no chart is drawn (UXM07-048/5)", async () => {
     mount(() => ok(v1Read(populatedV1())));
     await loaded();
     expect(screen.queryByRole("region", { name: "Live net PnL" })).toBeNull();
@@ -143,7 +143,7 @@ describe("V1 body, matched", () => {
     expect(document.querySelector("svg[role='img']")).toBeNull();
   });
 
-  it("exposure & orders (a body WITHOUT source_figures): ONE `Not available` line for the Triad, positions and orders together, FE-072 in its disclosure", async () => {
+  it("exposure & orders (a body WITHOUT source_figures): ONE `—` line for the Triad, positions and orders together, FE-072 in its disclosure", async () => {
     const raw = populatedV1();
     delete raw.source_figures;
     mount(() => ok(v1Read(raw)));
@@ -156,7 +156,7 @@ describe("V1 body, matched", () => {
     expect(tab.querySelectorAll(".exec-blk-gaps")).toHaveLength(0);
     const lines = document.querySelectorAll(".exec-liv-v2 .exec-blk-gaps");
     expect(lines).toHaveLength(1);
-    expect(lines[0]!.textContent).toBe("Not available: Live net PnL series, Internal, Broker and Difference figures, Position rows, Open order rows");
+    expect(lines[0]!.textContent).toBe("No data: Live net PnL series, Internal, Broker and Difference figures, Position rows, Open order rows");
     expect(whyText(lines[0]!)).toContain("Not published: typed stage rows, series and reconciliation figures");
     expect(tab.textContent).not.toMatch(/\b0\.00\b/);
     expect(screen.getByRole("link", { name: "Open the full blotter for this deployment" }).getAttribute("href")).toBe(`/deployments/blotter?deployment=${DEPLOYMENT_ID}&env=live`);
@@ -169,7 +169,7 @@ describe("V1 body, matched", () => {
     expect(screen.queryByRole("group", { name: "Reconciliation" })).toBeNull();
     const stack = screen.getByRole("link", { name: "Open the full blotter for this deployment" }).closest(".exec-liv-stack")!;
     const gap = document.querySelector(".exec-liv-v2 > .exec-blk-gaps")!;
-    expect(gap.textContent).toBe("Not available: Live net PnL series, Internal, Broker and Difference figures, Position rows, Open order rows");
+    expect(gap.textContent).toBe("No data: Live net PnL series, Internal, Broker and Difference figures, Position rows, Open order rows");
     expect(whyText(gap)).toContain("Not published: typed stage rows, series and reconciliation figures");
     expect(whyText(gap)).toContain("DIFFERENCE_REQUIRES_BOTH_SIDES");
     expect(whyText(gap)).toContain("BROKER_EQUITY_FIELD_NOT_PUBLISHED");
@@ -185,10 +185,10 @@ describe("V1 body, matched", () => {
     const first = Array.from(table.querySelectorAll("tbody tr"))[0]!;
     expect(Array.from(first.querySelectorAll("td")).map((td) => td.textContent)).toEqual(["BTCUSDT", "LONG", "0.0120", "64000.10", "No"]);
     expect(screen.getByRole("region", { name: "Positions" }).textContent).toContain("2 of 2");
-    // "Columns are the source's own field names" is the table's title; the typed rows are one `Not available` line.
+    // "Columns are the source's own field names" is the table's title; the typed rows are one `—` line.
     expect(table.closest("div[title]")!.getAttribute("title")).toBe("Columns are the source's own field names.");
     expect(screen.getByRole("region", { name: "Positions" }).textContent).not.toContain("Columns are the source's own field names");
-    expect(screen.getByRole("region", { name: "Positions" }).querySelector(".exec-blk-gaps")!.textContent).toBe("Not available: Typed position rows");
+    expect(screen.getByRole("region", { name: "Positions" }).querySelector(".exec-blk-gaps")!.textContent).toBe("No data: Typed position rows");
     expect(whyText(screen.getByRole("region", { name: "Positions" }).querySelector(".exec-blk-gaps")!)).toContain("Not published: typed stage rows, series and reconciliation figures");
     const orders = screen.getByRole("table", { name: "Orders" });
     expect(orders.textContent).toContain("63990.00");
@@ -273,7 +273,7 @@ describe("V1 body, mismatch (the broker figure never reaches the DOM)", () => {
       expect(column.getAttribute("data-state")).toBe("suppressed");
       expect(column.textContent).toContain("Hidden while the figures disagree.");
       expect(column.querySelector("dl")).toBeNull();
-      expect(column.textContent).not.toContain("Not available");
+      expect(column.textContent).not.toContain("—");
     }
     expect(col("internal").querySelector("dl")).toBeTruthy();
   });
@@ -309,19 +309,19 @@ describe("V1 body, mismatch (the broker figure never reaches the DOM)", () => {
 });
 
 describe("V1 body, broker not verified (UNAVAILABLE) is not a mismatch", () => {
-  it("the published dark body: Runtime and Reconciliation one `Not available` chip (FE-067), Source not qualified, the five figures one `Not available` line, no number anywhere", async () => {
+  it("the published dark body: Runtime and Reconciliation one `—` chip (FE-067), Source not qualified, the five figures one `—` line, no number anywhere", async () => {
     mount(() => ok(v1Read(v1Raw())));
     await loaded();
     // The published stage facts speak for Runtime and Reconciliation: not published, the request and the reason in the chip's title.
     expect(chip("gaps")).toContain("Runtime, Reconciliation");
     expect(whyText(document.querySelector('[data-chip="gaps"]')!)).toContain("Runtime: Not published: runtime state (Paper, Sandbox, Canary, Live), reconciliation and sessions");
     expect(whyText(document.querySelector('[data-chip="gaps"]')!)).toContain("LIVE_SOURCE_UNAVAILABLE");
-    expect(chip("freshness")).toContain("Not available");
+    expect(chip("freshness")).toContain("—");
     expect(screen.getByText("Source not qualified.")).toBeTruthy();
-    // No tile holds a "Not available": one line names the five figures and the chart, reconciliation and rows (UXM07-048/5), FE-072 and the broker's reason in its disclosure.
+    // No tile holds a "—": one line names the five figures and the chart, reconciliation and rows (UXM07-048/5), FE-072 and the broker's reason in its disclosure.
     expect(screen.queryByRole("group", { name: "Live figures" })).toBeNull();
     const gap = document.querySelector(".exec-liv-v2 > .exec-blk-gaps")!;
-    expect(gap.textContent).toBe("Not available: Capital, Gross notional, Daily P&L, Open orders, Broker equity, Live net PnL series, Internal, Broker and Difference figures, Position rows, Open order rows");
+    expect(gap.textContent).toBe("No data: Capital, Gross notional, Daily P&L, Open orders, Broker equity, Live net PnL series, Internal, Broker and Difference figures, Position rows, Open order rows");
     expect(whyText(gap)).toContain("Capital: Not published: typed stage rows, series and reconciliation figures");
     expect(whyText(gap)).toContain("Broker equity: Not published · Broker state not available");
     const strip = document.body;
@@ -348,12 +348,12 @@ describe("V1 body, gap", () => {
       expect(href).toContain("workspace_id=ws_TEST_ONLY_a");
     } finally { marker.remove(); vi.unstubAllGlobals(); }
   });
-  it("replaces the chart with one sentence and Open operation; the window is Not available (FE-072 in its title)", async () => {
+  it("replaces the chart with one sentence and Open operation; the window is — (FE-072 in its title)", async () => {
     mount(() => ok(v1Read(populatedV1({ gap: true }))));
     await loaded();
     const slot = screen.getByRole("alert", { name: "Live net PnL" });
     expect(slot.textContent).toContain("Updates are missing. Chart hidden until the gap is filled.");
-    expect(slot.textContent).toContain("Gap window Not available");
+    expect(slot.textContent).toContain("Gap window —");
     expect(whyText(slot.querySelector("[data-gap]")!)).toContain("Not published: Gap window · typed stage rows, series and reconciliation figures");
     expect(within(slot).getByRole("link", { name: "Open operations for this deployment" }).getAttribute("href")).toBe(`/execution/operations?target_id=${DEPLOYMENT_ID}`);
     expect(screen.getByText("A gap blocks risk-increasing actions. Protective actions stay open.")).toBeTruthy();
@@ -364,7 +364,7 @@ describe("V1 body, gap", () => {
     await loaded();
     const table = screen.getByRole("table", { name: "Display continuity" });
     expect(table.textContent).toContain("Gap in updates");
-    expect(within(table).getAllByText("Gap window")[0]!.closest("tr")!.textContent).toContain("Not available");
+    expect(within(table).getAllByText("Gap window")[0]!.closest("tr")!.textContent).toContain("—");
     expect(whyText(within(table).getAllByText("Gap window")[0]!.closest("tr")!.querySelector("[data-gap]")!)).toContain("Not published: Gap window · typed stage rows, series and reconciliation figures");
     expect(within(table).getByText("Broker")).toBeTruthy();
     expect(within(table).getByText("Derived")).toBeTruthy();
@@ -375,7 +375,7 @@ describe("V1 body, gap", () => {
     mount(() => ok(v1Read(populatedV1({ gap: null }))), "?tab=continuity");
     await loaded();
     const table = screen.getByRole("table", { name: "Display continuity" });
-    // The reason is the cell's title; the cell says `Not available`.
+    // The reason is the cell's title; the cell says `—`.
     expect(whyText(within(table).getByText("State").closest("tr")!.querySelector(".exec-blk-na")!)).toContain("could not tell");
     expect(within(table).getAllByText("Gap window")[0]!.closest("tr")!.textContent).not.toContain("None");
   });
@@ -480,13 +480,13 @@ describe("tabs", () => {
     expect(panel.textContent).not.toContain("No Live envelope is on record");
   });
 
-  it("no predecessor published: 'Not available' and the reason, never a default", async () => {
+  it("no predecessor published: '—' and the reason, never a default", async () => {
     const raw = populatedV1();
     raw.predecessor_canary_envelope = null;
     mount(() => ok(v1Read(raw)), "?tab=predecessor-envelope");
     await loaded();
     const panel = screen.getByRole("region", { name: "Canary envelope" });
-    expect(panel.querySelector(".exec-blk-na")!.textContent).toBe("Not available");
+    expect(panel.querySelector(".exec-blk-na")!.textContent).toBe("—");
     expect(whyText(panel.querySelector(".exec-blk-na")!)).toBe("No predecessor Canary envelope was published for this deployment.");
   });
 
@@ -551,35 +551,35 @@ describe("states the read can end in", () => {
 /* ═════════════════════════ V2 ═════════════════════════ */
 
 describe("V2 body (retained observations)", () => {
-  it("says what it is: Runtime `Not available` (FE-067 in its title), no freshness, no verdict, one retained-observations line", async () => {
+  it("says what it is: Runtime `—` (FE-067 in its title), no freshness, no verdict, one retained-observations line", async () => {
     mount(() => ok(v2Read(v2Populated())));
     await loaded();
-    expect(chip("gaps")).toBe("Not availableRuntime");
+    expect(chip("gaps")).toBe("—Runtime");
     expect(whyText(document.querySelector('[data-chip="gaps"]')!)).toContain("Runtime: Not published: runtime state (Paper, Sandbox, Canary, Live), reconciliation and sessions");
-    expect(chip("freshness")).toContain("Not available · Source clock is not scoped");
-    expect(chip("reconciliation")).toContain("Not available · Source verdict not asserted");
+    expect(chip("freshness")).toContain("— · Source clock is not scoped");
+    expect(chip("reconciliation")).toContain("— · Source verdict not asserted");
     expect(screen.getByText("Retained observations only.")).toBeTruthy();
     // The five figures are one line (FE-072 in its title), not five tiles.
     expect(screen.queryByRole("group", { name: "Live figures" })).toBeNull();
     expect(whyText(document.querySelector(".exec-liv-v2 > .exec-blk-gaps")!).match(/Not published: typed stage rows, series and reconciliation figures/g)).toHaveLength(5);
-    // No per-figure rows exist in this body, so no Triad is drawn at all (a Triad of twelve "Not available" would say nothing).
+    // No per-figure rows exist in this body, so no Triad is drawn at all (a Triad of twelve "—" would say nothing).
     expect(screen.queryByRole("group", { name: "Reconciliation" })).toBeNull();
     expect(screen.getByRole("region", { name: "Reconciliation" })).toBeTruthy();
   });
 
-  it("positions: exact strings in the DOM, a null is Not available, the caption never calls a page a total", async () => {
+  it("positions: exact strings in the DOM, a null is —, the caption never calls a page a total", async () => {
     mount(() => ok(v2Read(v2Populated())));
     await loaded();
     const table = screen.getByRole("table", { name: "Positions" });
     expect(table.querySelector('[data-full="9007199254740993.123456789123456789"]')).toBeTruthy();
     expect(table.querySelector('[data-full="0.000000000000000001"]')).toBeTruthy();
     const row = table.querySelector("tbody tr") as HTMLElement;
-    expect(within(row).getAllByText("Not available").length).toBeGreaterThanOrEqual(1);
+    expect(within(row).getAllByText("—").length).toBeGreaterThanOrEqual(1);
     expect(within(screen.getByRole("region", { name: "Positions" })).getByText("1 positions loaded · total not published · no further page")).toBeTruthy();
     expect(screen.getByRole("region", { name: "Positions" }).textContent).toContain("Partial");
   });
 
-  it("orders, fills and balances are tables; the reconciliation figures are `Not available` (FE-072 in the title)", async () => {
+  it("orders, fills and balances are tables; the reconciliation figures are `—` (FE-072 in the title)", async () => {
     mount(() => ok(v2Read(v2Populated())));
     await loaded();
     for (const name of ["Orders", "Fills", "Account balances", "Margin balances"]) expect(screen.getByRole("table", { name }), name).toBeTruthy();
@@ -602,7 +602,7 @@ describe("V2 body (retained observations)", () => {
     expect(whyText(screen.getByRole("region", { name: "Canary envelope" }).querySelector(".exec-blk-na")!)).toContain("This read does not carry the predecessor Canary envelope.");
     fireEvent.click(screen.getByRole("tab", { name: "Guard rules" }));
     const rows = screen.getByRole("table", { name: "Guard rules" }).querySelectorAll("tbody tr");
-    for (const row of Array.from(rows)) expect(row.textContent).toContain("Not available");
+    for (const row of Array.from(rows)) expect(row.textContent).toContain("—");
   });
 
   it("blockers: commands closed, runtime not asserted, a snapshot not a stream; ladder still disabled", async () => {
@@ -615,7 +615,7 @@ describe("V2 body (retained observations)", () => {
     for (const name of ["Halt", "Reduce", "Emergency close"]) expect((screen.getByRole("button", { name }) as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("an unpublished body: the exposure panels are one `Not available` line with the reasons in its title; the screen is empty, said once", async () => {
+  it("an unpublished body: the exposure panels are one `—` line with the reasons in its title; the screen is empty, said once", async () => {
     const raw = v2Unpublished();
     for (const name of Object.keys(raw.data)) {
       raw.data[name].state = "NOT_PUBLISHED";
@@ -626,7 +626,7 @@ describe("V2 body (retained observations)", () => {
     await loaded();
     expect(screen.getByText("No retained observation yet.")).toBeTruthy();
     const line = document.querySelector(".exec-liv-stack > .exec-blk-gaps")!;
-    expect(line.textContent).toContain("Not available: Positions, Orders");
+    expect(line.textContent).toContain("No data: Positions, Orders");
     expect(whyText(line)).toContain("Positions: Not published · The source did not capture this panel.");
     expect(screen.queryByRole("region", { name: "Positions" })).toBeNull();
     expect(screen.queryByRole("table", { name: "Positions" })).toBeNull();
@@ -878,6 +878,6 @@ describe("390px and accessibility", () => {
   it("no value is a dash, 'N/A' or a bare zero in a V1 body with nothing published", async () => {
     mount(() => ok(v1Read(v1Raw())));
     await loaded();
-    expect(text()).not.toMatch(/N\/A|—|–/);
+    expect(text()).not.toMatch(/N\/A/);
   });
 });

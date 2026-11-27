@@ -65,7 +65,7 @@ function Card({ row, lane, selected, href, onOpen, sharedGap }: { row: FleetRow;
         <span className="exec-fleet-version">{row.version}</span>
       </Link>
       <span className="exec-fleet-card-owner">
-        {row.owner ? `Owner ${row.owner}` : <span className="exec-fleet-none">Owner Not available</span>}
+        {row.owner ? `Owner ${row.owner}` : <span className="exec-fleet-none">Owner {"\u2014"}</span>}
         {row.portfolios.length > 0 ? ` · ${row.portfolios.join(", ")}` : ""}
       </span>
       {others.length > 0 ? <span className="exec-fleet-also">also in {others.join(", ")}</span> : null}

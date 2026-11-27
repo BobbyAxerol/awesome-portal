@@ -212,7 +212,7 @@ const ORDER_COLUMNS = (reasons: Readonly<Record<string, string>>): readonly Card
  */
 export function v1RowsGap(rows: V1RowsPanel, what: string): GapItem | null {
   if (rows.kind === "typed-positions" || rows.kind === "typed-orders" || rows.kind === "table") return null;
-  const gapReason = rows.kind === "withheld" && rows.text.startsWith("Not available · ") ? rows.text.slice("Not available · ".length) : null;
+  const gapReason = rows.kind === "withheld" && rows.text.startsWith("\u2014 · ") ? rows.text.slice("\u2014 · ".length) : null;
   if (rows.kind === "withheld" && gapReason === null) return null;
   return { label: what, id: "FE-072", reason: gapReason };
 }
@@ -243,7 +243,7 @@ export function V1RowsSection({ title, aside, rows, what }: { title: string; asi
   }
   if (rows.kind !== "table") {
     // Withheld on purpose ("Hidden while the figures disagree") is its own claim and keeps its words; a plain gap is `Not available` and the reason goes in the title.
-    const gapReason = rows.kind === "withheld" && rows.text.startsWith("Not available · ") ? rows.text.slice("Not available · ".length) : null;
+    const gapReason = rows.kind === "withheld" && rows.text.startsWith("\u2014 · ") ? rows.text.slice("\u2014 · ".length) : null;
     return (
       <SectionPanel level={2} title={title} aside={aside}>
         {rows.kind === "withheld" && gapReason === null ? <p className="exec-liv-line"><span className="exec-blk-na">{rows.text}</span></p> : null}

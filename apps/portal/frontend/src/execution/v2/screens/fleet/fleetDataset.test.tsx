@@ -122,7 +122,7 @@ describe("not published: today's screen, exactly", () => {
       expect(legacy.length).toBeGreaterThanOrEqual(1);
       expect(isLegacyTable()).toBe(true);
       expect(screen.queryByRole("group", { name: "Source" })).toBeNull();
-      // The control set: Group by is not drawn as a disabled select (the gap is one word on the "Not available:" line), Health is a plain select, Sort has the fleet words.
+      // The control set: Group by is not drawn as a disabled select (the gap is one word on the "No data:" line), Health is a plain select, Sort has the fleet words.
       expect(screen.queryByRole("combobox", { name: "Group by" })).toBeNull();
       expect(document.querySelector(".exec-fleet-unpub")?.textContent).toContain("Group by");
       expect(screen.getByRole("combobox", { name: "Health" })).toBeTruthy();
@@ -237,8 +237,8 @@ describe("dataset mode: rows, current stage, days in stage", () => {
     expect(cells.filter((text) => /^(-|–|—|N\/A|0)?$/.test(text))).toEqual([]);
     expect(container.textContent).not.toMatch(/—|–|N\/A/);
     const rows = dataRows();
-    expect(cell(rows[0]!, "Owner")).toBe("Not available");
-    expect(cell(rows[0]!, "Health")).toBe("Not available");
+    expect(cell(rows[0]!, "Owner")).toBe("—");
+    expect(cell(rows[0]!, "Health")).toBe("—");
   });
 
   it("prints the contract's scope sentences: stage rule, groups over the whole result, statements before the table filters", async () => {
@@ -265,7 +265,7 @@ describe("dataset mode: rows, current stage, days in stage", () => {
     await loaded();
     const rows = dataRows();
     expect(rows.map((row) => cell(row, "Current stage"))).toEqual(["Live", "No single stagein Canary, Live"]);
-    expect(cell(rows[0]!, "Health")).toBe("Not available");
+    expect(cell(rows[0]!, "Health")).toBe("—");
     expect(screen.getByText(/Quality|The dataset is partial and stale/i)).toBeTruthy();
     // The fixture's time is the epoch (an unset field): it never prints as "As of 1970-01-01"; the reason codes sit in the title, not in the sentence.
     expect(document.body.textContent).not.toMatch(/1970/);
@@ -289,7 +289,7 @@ describe("dataset mode: rows, current stage, days in stage", () => {
     const rows = dataRows();
     const parts = (row: HTMLElement, label: string) => [...row.querySelectorAll(`td[data-l='${label}'] .exec-fleet-part`)].map((part) => part.textContent);
     const exact = (row: HTMLElement) => [...row.querySelectorAll("td[data-l='PNL Amount'] .exec-mgr-num")].map((node) => (node.getAttribute("title") ?? "").split(" · ")[0]);
-    // Row 1: one USDT partition. A TRUE ZERO is a value (not a dash, not "Not available"); the published unrealized key is not a column.
+    // Row 1: one USDT partition. A TRUE ZERO is a value (not a dash, not "—"); the published unrealized key is not a column.
     expect(parts(rows[0]!, "PNL Amount")).toEqual(["Paper · USDT0.00 USDT"]);
     expect(exact(rows[0]!)).toEqual(["0"]);
     expect(rows[0]!.querySelector("td[data-l='PNL Amount'] .exec-mgr-num")?.getAttribute("data-zero")).toBe("true");
@@ -298,8 +298,8 @@ describe("dataset mode: rows, current stage, days in stage", () => {
     expect(exact(rows[1]!)).toEqual(["0", "-12.5"]);
     expect(cell(rows[1]!, "PNL Amount")).not.toMatch(/-12\.5\d*\s*USDT|\+|MIXED/);
     // Allocation: the fixture carries the key in query_options but no partition publishes it: a typed absence per partition, not 0.
-    expect(parts(rows[0]!, "Alloc")).toEqual(["Paper · USDTNot available"]);
-    expect(parts(rows[1]!, "Alloc")).toEqual(["Paper · USDTNot available", "Paper · EURNot available"]);
+    expect(parts(rows[0]!, "Alloc")).toEqual(["Paper · USDT—"]);
+    expect(parts(rows[1]!, "Alloc")).toEqual(["Paper · USDT—", "Paper · EUR—"]);
     expect(cell(rows[0]!, "Alloc")).not.toMatch(/\b0\b/);
     // Equity: the dataset does not carry equity_30d_end_value: Not published with its request id, not a figure.
     expect(cell(rows[0]!, "Equity 30D")).toBe("Not published: equity");
@@ -384,7 +384,7 @@ describe("dataset mode: Map (tile size = published allocation of ONE partition, 
     expect(tiles()).toHaveLength(1);
     expect(tiles()[0]!.textContent).toContain("40.00 EUR");
     expect(within(map).getByTestId("map-undrawn").textContent).toContain("Not drawn, no allocation figure in Paper · EUR");
-    expect(within(map).getByTestId("map-undrawn").textContent).toContain("Not available");
+    expect(within(map).getByTestId("map-undrawn").textContent).toContain("—");
     expect(whyText(within(map).getByTestId("map-undrawn"))).toContain("no economic partition matching");
     // Nothing is added across the two partitions.
     expect(map.textContent).not.toMatch(/1290|1250|total/i);
@@ -875,7 +875,7 @@ describe("Owner and Health choices are the authorized population, or they say th
     const { api, state, legacy } = harness({ live: wide() });
     mount(api, "/execution/fleet?tab=archived");
     expect(await screen.findByText("Archived alphas")).toBeTruthy();
-    expect(screen.getByText("Not available")).toBeTruthy();
+    expect(screen.getByText("—")).toBeTruthy();
     expect(state.calls).toEqual([]);
     expect(legacy).toEqual([]);
   });

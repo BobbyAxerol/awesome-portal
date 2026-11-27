@@ -68,7 +68,7 @@ export function CapGauge({ ratio, label, fe = "FE-071", reasonCode, showText = t
   if (percent === null || shown === null) {
     return (
       <span className="exec-gauge-wrap" data-state="unreadable">
-        <span className="exec-blk-na">{ratio === null ? UNREADABLE_COPY : `${NO_VALUE_COPY} · unreadable value`}</span>
+        <span className="exec-blk-na">{UNREADABLE_COPY}</span>
       </span>
     );
   }

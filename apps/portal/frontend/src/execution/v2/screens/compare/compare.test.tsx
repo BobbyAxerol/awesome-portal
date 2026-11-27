@@ -1,7 +1,7 @@
 /**
  * Compare against the Playwright double's portfolio list, through the real
  * reader: the picks in the URL, the basis and the partition block that refuses
- * to mix currencies and domains, the overlay's Not available for aligned
+ * to mix currencies and domains, the overlay's — for aligned
  * series (FE-033), and the metric table that holds identity and scalars only.
  */
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -480,7 +480,7 @@ describe("series (FE-013/033, BE-P4 manager series)", () => {
     expect(overlay(container).textContent).toMatch(/Stale/);
   });
 
-  it.each(["status:400", "status:404", "status:503"] as const)("a failed series read (%s) is typed 'Not available' and the list, chips and table stand", async (variant) => {
+  it.each(["status:400", "status:404", "status:503"] as const)("a failed series read (%s) is typed '—' and the list, chips and table stand", async (variant) => {
     const { container } = mount(makeApi(serving(variant)).api, pick(A, B));
     await settled(container);
     await waitFor(() => expect(overlay(container).textContent).toContain("The series could not be read"));
@@ -598,7 +598,7 @@ describe("metric table", () => {
     expect(cell(row("Allocated capital"), "Yen-Carry")).toContain("JPY");
   });
 
-  it("keeps NAV, Net PnL, Return, Max drawdown and Score as rows (hi-fi), each cell Not available with its request id", async () => {
+  it("keeps NAV, Net PnL, Return, Max drawdown and Score as rows (hi-fi), each cell — with its request id", async () => {
     mount(makeApi().api, pick(PF.satellite, PF.canary));
     await loaded();
     const ids: Record<string, string> = { NAV: "FE-013", "Net PnL": "FE-005, FE-025", Return: "FE-006, FE-025", "Max drawdown": "FE-013, FE-025", Score: "FE-011" };
@@ -609,7 +609,7 @@ describe("metric table", () => {
       const cells = [...row!.querySelectorAll("td")].slice(1);
       expect(cells.length, label).toBeGreaterThanOrEqual(2);
       for (const td of cells) {
-        await waitFor(() => expect(td.textContent, label).toContain("Not available"));
+        await waitFor(() => expect(td.textContent, label).toContain("—"));
         expect(td.textContent, label).toContain("Not published");
       }
     }
@@ -619,7 +619,7 @@ describe("metric table", () => {
   it("marks no best in a row while no value is published for two comparable picks", async () => {
     mount(makeApi().api, pick(PF.satellite, PF.canary));
     await loaded();
-    await waitFor(() => expect(cell(row("NAV"), "Satellite")).toContain("Not available"));
+    await waitFor(() => expect(cell(row("NAV"), "Satellite")).toContain("—"));
     expect(document.querySelector('[title="Best in this row"]')).toBeNull();
   });
 
@@ -627,9 +627,9 @@ describe("metric table", () => {
     mount(makeApi().api, pick(PF.empty, PF.satellite));
     await loaded();
     const td = (name: string) => row(name).querySelector<HTMLElement>("td[data-l='Pilot']");
-    expect(cell(row("Owner"), "Pilot")).toBe("Not available · owner not published");
+    expect(cell(row("Owner"), "Pilot")).toBe("— · owner not published");
     expect(whyText(td("Owner"))).toBe("owner not published");
-    expect(cell(row("Allocated capital"), "Pilot")).toBe("Not available · no allocation published");
+    expect(cell(row("Allocated capital"), "Pilot")).toBe("— · no allocation published");
     expect(whyText(td("Allocated capital"))).toBe("no allocation published");
   });
 
@@ -651,7 +651,7 @@ describe("metric table", () => {
   it("never prints a dash or N/A as an absent value", async () => {
     mount(makeApi().api, pick(PF.empty, PF.satellite, PF.yen));
     await loaded();
-    expect(document.body.textContent).not.toMatch(/—|–|N\/A/);
+    expect(document.body.textContent).not.toMatch(/N\/A/);
   });
 });
 

@@ -90,7 +90,7 @@ describe("identity table", () => {
     expect(cell(rows[3]!, "Deployments")).toContain("2 deployments");
     expect(cell(rows[3]!, "Deployments")).toContain("Finding open");
     expect(cell(rows[4]!, "Deployments")).toContain("None deployed");
-    expect(cell(rows[4]!, "Owner")).toBe("Not available");
+    expect(cell(rows[4]!, "Owner")).toBe("—");
   });
 
   it("prints counts only in the KPI strip and no money anywhere", async () => {
@@ -104,14 +104,14 @@ describe("identity table", () => {
     expect(tile("Portfolios")).toContain("2");
     expect(tile("Need attention")).toContain("1");
     expect(tile("Research only")).toContain("1");
-    // The hi-fi money columns are kept. A row whose register carries no figure says Not available; a row that carries one prints it
+    // The hi-fi money columns are kept. A row whose register carries no figure says —; a row that carries one prints it
     // under the honest label (Source-reported, not TS-qualified), and the strip itself still holds counts only.
     for (const label of ["Allocation", "Net PnL", "Equity"]) {
       const cells = [...container.querySelectorAll(`td[data-l="${label}"]`)];
       expect(cells.length, label).toBeGreaterThan(0);
       for (const td of cells) {
         const text = td.textContent ?? "";
-        expect(text, label).toMatch(/^Not available|not TS-qualified/);
+        expect(text, label).toMatch(/^—|not TS-qualified/);
         if (/USDT|EUR/.test(text)) expect(text, label).toContain("Source-reported, not TS-qualified");
       }
     }
@@ -119,12 +119,12 @@ describe("identity table", () => {
     expect(container.querySelector("svg, canvas")).toBeNull();
   });
 
-  it("names the typed cause on the count tiles when the read failed (D12), instead of a bare Not available", async () => {
+  it("names the typed cause on the count tiles when the read failed (D12), instead of a bare —", async () => {
     const getAlphaFleet = vi.fn(async () => ({ ok: false as const, status: "unavailable" as const, reason: "WORKSPACE_NOT_FOUND" }));
     mount({ getAlphaFleet } as unknown as ExecutionApi);
     const strip = await screen.findByRole("group", { name: "Fleet counts" }, SLOW);
     const tile = within(strip).getByText("Alphas").parentElement!.textContent ?? "";
-    expect(tile).toContain("Not available");
+    expect(tile).toContain("—");
     expect(tile).toContain("Not read (unavailable): Workspace not found");
   });
 
@@ -182,7 +182,7 @@ describe("identity table", () => {
   it("a deep link to Map explains itself and offers the Table; it asks nothing", async () => {
     const { api, getAlphaFleet } = makeApi();
     mount(api, "/execution/fleet?view=map");
-    // The Map segment is gone (the gap is one word on the "Not available:" line); the deep link still names itself once.
+    // The Map segment is gone (the gap is one word on the "No data:" line); the deep link still names itself once.
     expect(screen.getAllByText("Map").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("Not published: map").length).toBeGreaterThan(0);
     expect(getAlphaFleet).not.toHaveBeenCalled();
@@ -778,11 +778,11 @@ describe("drawer", () => {
     expect(within(drawer).getByRole("link", { name: "Open Alpha 360" }).getAttribute("href")).toBe("/deployments/alphas/alpha_zzz?from=fleet");
   });
 
-  it("a row with no owner says Not available in the drawer", async () => {
+  it("a row with no owner says — in the drawer", async () => {
     const { api } = makeApi();
     mount(api, "/execution/fleet?sel=alpha_e");
     const drawer = await screen.findByRole("complementary", { name: "Idea E" });
-    await waitFor(() => expect(within(drawer).getByText("Not available")).toBeTruthy(), SLOW);
+    await waitFor(() => expect(within(drawer).getByText("—")).toBeTruthy(), SLOW);
     expect(within(drawer).getByText("No deployment. This alpha is in research.")).toBeTruthy();
     expect(within(drawer).getByText("Not published: readiness")).toBeTruthy();
   });
@@ -810,8 +810,8 @@ describe("states", () => {
     mount(api);
     expect(await screen.findByText("Nothing to show")).toBeTruthy();
     expect(screen.getByText("The fleet read published no alphas.")).toBeTruthy();
-    // stage_counts is empty here: a stage the summary does not list is Not available, not a guessed 0 (D4).
-    expect(screen.getByRole("tab", { name: /^Paper/ }).textContent).toBe("PaperNot available");
+    // stage_counts is empty here: a stage the summary does not list is —, not a guessed 0 (D4).
+    expect(screen.getByRole("tab", { name: /^Paper/ }).textContent).toBe("Paper—");
   });
 
   it("partial is flagged and never green", async () => {
@@ -995,7 +995,7 @@ describe("board view", () => {
     expect(card("Momentum C").textContent).toContain("Needs attention");
     expect(card("Momentum C").textContent).toContain("Deployment attention, Reconciliation open");
     // A missing owner is a statement, not a blank or a dash.
-    expect(card("Idea E").textContent).toContain("Owner Not available");
+    expect(card("Idea E").textContent).toContain("Owner —");
     // No days, no readiness fraction.
     expect(document.querySelector(".exec-fleet-board")!.textContent).not.toMatch(/\d+\s*\/\s*7|\bdays?\b/i);
     // Research has no lifecycle node, so no spine is drawn for it.
@@ -1057,7 +1057,7 @@ describe("board view", () => {
     expect(screen.queryByRole("group", { name: "Alpha fleet board" })).toBeNull();
   });
 
-  it("a stage with no loaded rows is an empty column with its published count, or Not available when none is stated", async () => {
+  it("a stage with no loaded rows is an empty column with its published count, or — when none is stated", async () => {
     // Only PAPER and SANDBOX rows exist; the summary states Canary as 0 and says nothing about Live.
     const { api } = makeApi((params) => {
       const body = structuredClone(alphaFleet(params).body) as Record<string, any>;
@@ -1073,7 +1073,7 @@ describe("board view", () => {
     expect(lane("Canary").textContent).toContain("0 loaded");
     expect(lane("Canary").textContent).toContain("In your scope: 0");
     expect(lane("Canary").textContent).toContain("No loaded alpha is in this stage.");
-    expect(lane("Live").textContent).toContain("In your scope: Not available");
+    expect(lane("Live").textContent).toContain("In your scope: —");
     expect(lane("Live").textContent).not.toContain("In your scope: 0");
     expect(laneNames("Paper")).toEqual(["Carry A", "Grid D"]);
   });

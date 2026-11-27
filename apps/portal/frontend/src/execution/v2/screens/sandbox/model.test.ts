@@ -113,7 +113,7 @@ describe("the five facts", () => {
     expect(kpiCells(v1({ progress: { passed: 5, total: 7, eligible: false, blockerCodes: [], evidenceSetHash: null } }))[0]).toMatchObject({ value: "5 / 7", basis: undefined });
   });
 
-  it("a count that was not published is Not available with why, not 0 / 7", () => {
+  it("a count that was not published is — with why, not 0 / 7", () => {
     const c = cell(kpiCells(v1({ progress: { passed: null, total: null, eligible: false, blockerCodes: [], evidenceSetHash: null } })), "steps");
     expect(c.value).toBeUndefined();
     expect(c.absent).toBeTruthy();
@@ -137,7 +137,7 @@ describe("the five facts", () => {
     expect(cell(kpiCells(list([finding("a", null, "resolved")])), "critical")).toMatchObject({ value: "0" });
   });
 
-  it("zero findings against sources that did not report is Not available, not 0; against a reporting source it is 0", () => {
+  it("zero findings against sources that did not report is —, not 0; against a reporting source it is 0", () => {
     const none = { findings: { total: 0, returned: 0, truncated: false, rows: [] } };
     expect(cell(kpiCells(v1(none)), "findings")).toMatchObject({ absent: "Sources did not report" });
     expect(cell(kpiCells(v1(none)), "critical")).toMatchObject({ absent: "Sources did not report" });
@@ -216,7 +216,7 @@ describe("the three chips never invent a state", () => {
     expect(chipsOf(v1({ runtimeState: "RUNNING" })).runtime).toEqual({ state: "dot", tone: "mute", text: "Running" });
   });
 
-  it("freshness: the worst state the server published, with its as-of; dark panels are Not available", () => {
+  it("freshness: the worst state the server published, with its as-of; dark panels are —", () => {
     expect(chipsOf(v1()).freshness).toMatchObject({ state: "not-available" });
     expect(chipsOf(v2()).freshness).toMatchObject({ state: "not-available", reason: "No source panel in this response" });
     const ok = chipsOf(v1({ panels: [panel("internal", { state: "ok", freshness: "OK", asOf: utc(12, 4) }), panel("broker", { freshness: "UNKNOWN" })] })).freshness;

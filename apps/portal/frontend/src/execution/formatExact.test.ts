@@ -17,15 +17,15 @@ describe("formatExact display authority (P4-B / F8)", () => {
     expect(formatExact("30000.500000", "money").display).toBe("30,000.50");
     expect(formatExact("1.5000", "qty").display).toBe("1.5");
     expect(formatExact("7", "qty").display).toBe("7");
-    expect(formatExact("0.1230", "pct").display).toBe("0.123");
+    expect(formatExact("0.1230", "pct").display).toBe("0.12");
     expect(formatExact("0.1", "pct").display).toBe("0.10");
   });
 
   it("never abbreviates and returns non-decimals verbatim", () => {
-    // Grouped, never k/M. Four decimals is the money class's display cap
-    // (owner, 2026-09-08); the exact original stays in `full`.
+    // Grouped, never k/M. Two decimals is the money class's display scale
+    // (owner, 2026-11-27, the research-portal standard); the exact original stays in `full`.
     const big = formatExact("123456789.987654321", "money");
-    expect(big.display).toBe("123,456,789.9877");
+    expect(big.display).toBe("123,456,789.99");
     expect(big.full).toBe("123456789.987654321");
     expect(formatExact("not published", "money")).toEqual({ display: "not published", full: "not published" });
   });
@@ -34,7 +34,7 @@ describe("formatExact display authority (P4-B / F8)", () => {
     // A fee of 0.00001234 is a real figure. Four places would print 0.0000,
     // which is the null-renders-as-zero failure this surface bans.
     expect(formatExact("0.00001234", "money").display).toBe("0.00001234");
-    expect(formatExact("0.0595", "money").display).toBe("0.0595");
+    expect(formatExact("0.0595", "money").display).toBe("0.06");
     // A value that really is zero still reads as zero.
     expect(formatExact("0", "money").display).toBe("0.00");
     // The rescue reaches eight places and no further: below that the display

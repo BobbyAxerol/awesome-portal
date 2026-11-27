@@ -72,7 +72,7 @@ function Card({ row, lane, selected, href, onOpen, metricKeys, showEnvironment }
         {showEnvironment && row.environment !== undefined ? <> <span className="exec-fleet-env-tag" data-environment={row.environment}>{ENVIRONMENT_LABEL[row.environment]}</span></> : null}
       </Link>
       <span className="exec-fleet-card-owner">
-        {row.ownerUserId === null ? <span className="exec-fleet-none">Owner Not available</span> : `Owner ${row.ownerUserId}`}
+        {row.ownerUserId === null ? <span className="exec-fleet-none">Owner {"\u2014"}</span> : `Owner ${row.ownerUserId}`}
         {` · ${row.portfolioId}`}
         {row.children.length > 1 ? ` · ${row.children.length} deployments` : ""}
       </span>
@@ -82,7 +82,7 @@ function Card({ row, lane, selected, href, onOpen, metricKeys, showEnvironment }
         <span className="exec-fleet-card-fig"><span className="exec-fleet-card-figlabel">QBTS</span><QbtsCell row={row} carried={carried} /></span>
       </span>
       <span className="exec-fleet-card-health">
-        {health ? <Flag kind={health.kind} label={health.label} size="sm" /> : <NaWhy className="exec-fleet-np" text="Health Not available" reason="The dataset published no health for this row." />}
+        {health ? <Flag kind={health.kind} label={health.label} size="sm" /> : <NaWhy className="exec-fleet-np" reason="The dataset published no health for this row." />}
         {inStage !== null && inStage.published ? <span className="exec-fleet-card-instage" title={inStage.detail}>{inStage.text} in stage</span> : null}
       </span>
       {current ? <JourneySpine variant="mini" current={current} label={`${row.name ?? row.alphaId} lifecycle`} /> : null}

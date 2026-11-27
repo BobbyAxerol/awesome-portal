@@ -67,23 +67,23 @@ describe("VN market calendar", () => {
     expect(text()).not.toMatch(/Aging|Paused/);
   });
 
-  it("the producer's dark calendar: `Not available` in the header and ONE line in the panel, with (FE-070) and N28_VENUE_CALENDAR_NOT_ACTIVE in the titles", async () => {
+  it("the producer's dark calendar: `—` in the header and ONE line in the panel, with (FE-070) and N28_VENUE_CALENDAR_NOT_ACTIVE in the titles", async () => {
     await mount(vnm(dark()));
     const head = document.querySelector(".exec-wb-sub")!;
     const gap = head.querySelector('[data-gap="FE-070"]')!;
-    expect(gap.textContent).toBe("Not available");
+    expect(gap.textContent).toBe("—");
     expect(whyText(gap)).toContain("Not published: VN market session calendar");
     expect(whyText(gap)).toContain("N28_VENUE_CALENDAR_NOT_ACTIVE");
     const panel = screen.getByRole("heading", { name: "VN market sessions" }).closest("section")!;
     const line = panel.querySelector(".exec-blk-gaps")!;
-    expect(line.textContent).toBe("Not available: Open now, Time zone, Windows, Breaks, Holidays");
+    expect(line.textContent).toBe("No data: Open now, Time zone, Windows, Breaks, Holidays");
     expect(whyText(line)).toContain("N28_VENUE_CALENDAR_NOT_ACTIVE");
     expect(panel.querySelector("table")).toBeNull();
   });
 
-  it("a profile without the calendar says Not available (FE-070 in the title) without a reason and draws no sessions panel", async () => {
+  it("a profile without the calendar says — (FE-070 in the title) without a reason and draws no sessions panel", async () => {
     await mount(vnm(undefined));
-    expect(document.querySelector(".exec-wb-sub")!.textContent).toContain("VN market calendar: Not available");
+    expect(document.querySelector(".exec-wb-sub")!.textContent).toContain("VN market calendar: —");
     expect(whyText(document.querySelector('.exec-wb-sub [data-gap="FE-070"]')!)).toBe("Not published: VN market session calendar");
     expect(screen.queryByRole("heading", { name: "VN market sessions" })).toBeNull();
   });
@@ -98,7 +98,7 @@ describe("VN market calendar", () => {
     const c = calendar();
     mutate(c);
     await mount(vnm(c));
-    expect(document.querySelector(".exec-wb-sub")!.textContent).toContain("VN market calendar: Not available");
+    expect(document.querySelector(".exec-wb-sub")!.textContent).toContain("VN market calendar: —");
     expect(screen.queryByRole("heading", { name: "VN market sessions" })).toBeNull();
     expect(text()).not.toContain("ATO");
   });

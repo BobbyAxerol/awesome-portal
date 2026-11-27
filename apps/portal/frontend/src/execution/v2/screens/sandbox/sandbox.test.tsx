@@ -123,13 +123,13 @@ describe("the V2 following-parent body", () => {
     expect(header.getAttribute("data-frame")).toBe("left");
     expect(header.textContent).not.toContain("Real capital at risk");
     // Runtime: nothing published (the sealed V2 body carries no stage facts), so no green "Running".
-    // Chips that say nothing are ONE `Not available` chip (FE-067 / FE-072 in its title); freshness keeps its own reason.
+    // Chips that say nothing are ONE `—` chip (FE-067 / FE-072 in its title); freshness keeps its own reason.
     expect(chip("runtime")).toBeNull();
-    expect(chip("gaps").textContent).toBe("Not availableRuntime, Reconciliation");
+    expect(chip("gaps").textContent).toBe("—Runtime, Reconciliation");
     expect(whyText(chip("gaps"))).toContain("Runtime: Not published: runtime state (Paper, Sandbox, Canary, Live), reconciliation and sessions");
     expect(whyText(chip("gaps"))).toContain("Reconciliation: Not published: typed stage rows, series and reconciliation figures");
     expect(chip("gaps").textContent).not.toMatch(/Running|Halted/);
-    expect(chip("freshness").textContent).toContain("Not available");
+    expect(chip("freshness").textContent).toContain("—");
     const spine = within(header as HTMLElement).getByRole("list", { name: "Lifecycle" });
     const current = within(spine).getAllByRole("listitem").filter((n) => n.getAttribute("aria-current") === "step");
     expect(current).toHaveLength(1);
@@ -157,11 +157,11 @@ describe("the V2 following-parent body", () => {
     expect(within(crumb).getAllByRole("link").map((a) => a.textContent)).toEqual(["Alpha Fleet", "pf_TEST_ONLY_parent"]);
   });
 
-  it("every fact the body does not carry is ONE `Not available` line (the request ids in its title), and none is a number", async () => {
+  it("every fact the body does not carry is ONE `—` line (the request ids in its title), and none is a number", async () => {
     mount(fakeApi());
     await ready();
     const gaps = document.querySelector(".exec-sbx-body > .exec-blk-gaps")!;
-    expect(gaps.textContent).toBe("Not available: Steps passed, Open findings, Critical open, Promotion plans, Gate");
+    expect(gaps.textContent).toBe("No data: Steps passed, Open findings, Critical open, Promotion plans, Gate");
     expect(whyText(gaps)).toContain("Steps passed: Not published: gate criteria");
     expect(whyText(gaps)).toContain("Open findings: Not published: typed stage rows, series and reconciliation figures");
     expect(whyText(gaps)).toContain("Gate: Not published: gate criteria");
@@ -185,9 +185,9 @@ describe("the V2 following-parent body", () => {
     expect(cells[4]!.textContent).toContain("No evidence recorded");
     // Stale is its own word, not a failure.
     expect(within(cells[2]!).getByText("Stale")).toBeTruthy();
-    // The explanation of a step is not in a V2 body: one `Not available` line under the grid, the request in its title.
+    // The explanation of a step is not in a V2 body: one `—` line under the grid, the request in its title.
     const gap = screen.getByText("Step explanations", { exact: false }).closest(".exec-blk-gaps")!;
-    expect(gap.textContent).toBe("Not available: Step explanations");
+    expect(gap.textContent).toBe("No data: Step explanations");
     expect(whyText(gap)).toContain("Not published: gate criteria");
     expect(cells[0]!.querySelector(".exec-sbx-step-why")).toBeNull();
     // Lineage: the R1 and R2 approvals link to their reviews.
@@ -207,11 +207,11 @@ describe("the V2 following-parent body", () => {
     expect(document.querySelector(".exec-sbx-body > .exec-blk-gaps")).toBeTruthy();
   });
 
-  it("Findings, Promotion plans and Timeline are `Not available` (FE-072 in the title), never an empty table", async () => {
+  it("Findings, Promotion plans and Timeline are `—` (FE-072 in the title), never an empty table", async () => {
     mount(fakeApi());
     await ready();
     const gapOf = (heading: string) => screen.getByRole("heading", { name: heading }).closest("section")!.querySelector(".exec-blk-gaps")!;
-    expect(gapOf("Governance findings").textContent).toBe("Not available: Reconciliation findings");
+    expect(gapOf("Governance findings").textContent).toBe("No data: Reconciliation findings");
     expect(whyText(gapOf("Governance findings"))).toContain("Not published: typed stage rows, series and reconciliation figures");
     expect(screen.queryByRole("table")).toBeNull();
     fireEvent.click(tabs().getByRole("tab", { name: "Promotion plans" }));
@@ -228,14 +228,14 @@ describe("the V1 certification body", () => {
     await ready();
     expect(kpi("Steps passed").textContent).toContain("0 / 7");
     expect(kpi("Gate").textContent).toContain("Blocked");
-    // Zero findings against sources that reported nothing is an absence of evidence: the counts are Not available, not 0.
-    // The two counts the sources did not report are one `Not available` line, the reason in its title; they are not tiles holding a 0.
+    // Zero findings against sources that reported nothing is an absence of evidence: the counts are —, not 0.
+    // The two counts the sources did not report are one `—` line, the reason in its title; they are not tiles holding a 0.
     expect(screen.queryByText("Open findings", { selector: "dt" })).toBeNull();
     const gaps = document.querySelector(".exec-sbx-body > .exec-blk-gaps")!;
-    expect(gaps.textContent).toBe("Not available: Open findings, Critical open");
+    expect(gaps.textContent).toBe("No data: Open findings, Critical open");
     expect(whyText(gaps)).toContain("Open findings: Not published · Sources did not report");
     expect(whyText(gaps)).toContain("Critical open: Not published · Sources did not report");
-    expect(chip("freshness").textContent).toContain("Not available");
+    expect(chip("freshness").textContent).toContain("—");
     // Zero findings against sources that reported nothing is NOT a clean result: the server's own stage fact says Not published, with why (in the title).
     expect(chip("gaps").textContent).toContain("Reconciliation");
     expect(whyText(chip("gaps"))).toContain("SANDBOX_SOURCE_UNAVAILABLE");
@@ -243,7 +243,7 @@ describe("the V1 certification body", () => {
     expect(screen.getByText(/Source panels did not report/)).toBeTruthy();
     // The dark body carries `source_figures`, every cell the server's `Not published: typed stage rows, series and reconciliation figures`: ONE line instead of fifteen cells, the reason in its title.
     expect(screen.queryByRole("group", { name: "Reconciliation" })).toBeNull();
-    const figures = Array.from(document.querySelectorAll(".exec-blk-gaps")).find((n) => n.textContent === "Not available: Internal, Broker and Difference figures")!;
+    const figures = Array.from(document.querySelectorAll(".exec-blk-gaps")).find((n) => n.textContent === "No data: Internal, Broker and Difference figures")!;
     expect(whyText(figures)).toContain("Not published: typed stage rows, series and reconciliation figures");
     expect(document.body.textContent).not.toMatch(/\b0\.00\b/);
     expect(screen.getByRole("list", { name: "Source panels" }).textContent).toContain("Execution · Unavailable");
@@ -347,9 +347,9 @@ describe("the V1 certification body", () => {
     expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Finding", "Severity", "Opened", "Status"]);
     expect(rows[0]!.querySelector('td[data-l="Opened"]')!.textContent).toBe("17 Oct 12:02Z");
     expect(rows[1]!.querySelector('td[data-l="Opened"]')!.textContent).toBe("17 Oct 11:15Z");
-    // Both rows carry `resolved_at: null`: open. Nothing in the row is `Not available`.
+    // Both rows carry `resolved_at: null`: open. Nothing in the row is `—`.
     expect(rows[0]!.querySelector('td[data-l="Status"]')!.textContent).toContain("Open");
-    expect(within(rows[0]!).queryByText("Not available")).toBeNull();
+    expect(within(rows[0]!).queryByText("—")).toBeNull();
     expect(kpi("Open findings").textContent).toContain("2");
     expect(kpi("Critical open").textContent).toBe("Critical open0");
     expect(screen.getByRole("heading", { name: "Governance findings" }).closest("section")!.textContent).toContain("2 recorded");
@@ -411,14 +411,14 @@ describe("the V1 certification body", () => {
     expect(screen.getByRole("heading", { name: "Timeline" }).closest("section")!.textContent).toContain("Showing 250 of 260");
   });
 
-  it("a finding row that does not say whether it is resolved is Not available, never Open; the counts then say so", async () => {
+  it("a finding row that does not say whether it is resolved is —, never Open; the counts then say so", async () => {
     const body = v1Rich();
     delete body.findings.rows[0].resolved_at;
     delete body.findings.rows[0].blocking;
     mount(fakeApi({ read: okRead(body) }));
     await ready();
     const rows = within(screen.getByRole("table", { name: "Reconciliation findings" })).getAllByRole("row").slice(1);
-    expect(rows[0]!.querySelector('td[data-l="Status"]')!.textContent).toContain("Not available");
+    expect(rows[0]!.querySelector('td[data-l="Status"]')!.textContent).toContain("—");
     expect(rows[1]!.querySelector('td[data-l="Status"]')!.textContent).toContain("Open");
     // An unreadable blocking bit is not waved through as "not blocking".
     expect(rows[0]!.textContent).toContain("Blocking not stated");
@@ -427,7 +427,7 @@ describe("the V1 certification body", () => {
     expect(whyText(document.querySelector(".exec-sbx-body > .exec-blk-gaps")!)).toContain("Open findings: Not published · Which are open was not published · 2 recorded");
   });
 
-  it("Promotion plans: id, target, time, status; Envelope and Author, which no plan fills, are one `Not available` line (FE-072 in its title)", async () => {
+  it("Promotion plans: id, target, time, status; Envelope and Author, which no plan fills, are one `—` line (FE-072 in its title)", async () => {
     mount(fakeApi({ read: okRead(v1Rich()) }), `${ENTRY}?tab=promotion-plans`);
     await ready();
     const table = screen.getByRole("table", { name: "Promotion plans" });
@@ -439,7 +439,7 @@ describe("the V1 certification body", () => {
     expect(within(row).getByText("1 blocker")).toBeTruthy();
     expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Plan", "Target", "Created (UTC)", "Status", "Blockers"]);
     const gap = screen.getByRole("heading", { name: "Promotion plans" }).closest("section")!.querySelector(".exec-blk-gaps")!;
-    expect(gap.textContent).toBe("Not available: Envelope, Author");
+    expect(gap.textContent).toBe("No data: Envelope, Author");
     expect(whyText(gap)).toContain("Not published: typed stage rows, series and reconciliation figures");
     expect(screen.queryByText(/A plan records a refusal to promote/)).toBeNull();
     expect(kpi("Promotion plans").textContent).toContain("1");
@@ -481,7 +481,7 @@ describe("the V1 certification body", () => {
     expect(chip("freshness").textContent).toContain("Stale · 17 Oct 11:40Z");
   });
 
-  it("a withheld Broker panel hides the Broker and Difference columns, and not as Not available", async () => {
+  it("a withheld Broker panel hides the Broker and Difference columns, and not as —", async () => {
     const body = v1Body();
     body.source_panels[1].panel_state = "suppressed";
     mount(fakeApi({ read: okRead(body) }));
@@ -710,7 +710,7 @@ describe("layout at 390px", () => {
   });
 });
 
-describe("G2: a panel that says only 'Not available' also says what is missing and who to ask", () => {
+describe("G2: a panel that says only '—' also says what is missing and who to ask", () => {
   it("a V2 body: Reconciliation and Exit review each carry one sentence naming ONE cause", async () => {
     mount(fakeApi({ read: okRead(v2Body()) }));
     await ready();

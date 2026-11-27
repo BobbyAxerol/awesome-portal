@@ -154,7 +154,7 @@ describe("guide 8.1 · the columns", () => {
     expect(rowOf("a-1").querySelector("td[data-l='Winrate'] .exec-mgr-num")?.getAttribute("title")).toContain("58.25");
     // a row that publishes neither says so (the typed absence), never 0 and never a dash
     for (const label of ["MDD", "Winrate"]) {
-      expect(cell(rowOf("a-2"), label), label).toContain("Not available");
+      expect(cell(rowOf("a-2"), label), label).toContain("—");
       expect(cell(rowOf("a-2"), label), label).not.toMatch(/\d%/);
     }
   });
@@ -172,7 +172,7 @@ describe("guide 8.1 · the columns", () => {
     expect(provisional).toContain("Fair");
     expect(provisional).toContain("Provisional");
     const insufficient = rowOf("a-3");
-    expect(cell(insufficient, "QBTS")).toContain("Not available");
+    expect(cell(insufficient, "QBTS")).toContain("—");
     expect(cell(insufficient, "QBTS")).not.toMatch(/\b0\b/);
     const zero = rowOf("a-4");
     expect(cell(zero, "QBTS")).toContain("0");
@@ -193,7 +193,7 @@ describe("guide 8.1 · the columns", () => {
     expect(text).toContain("Components: P 70, R 60, B 65.");
     expect(text).toContain("provisional");
     expect(text).toContain("Policy: FIXTURE_LAB.");
-    fireEvent.click(within(rowOf("a-3").querySelector("td[data-l='QBTS']") as HTMLElement).getByRole("button", { name: "Not available, reason" }));
+    fireEvent.click(within(rowOf("a-3").querySelector("td[data-l='QBTS']") as HTMLElement).getByRole("button", { name: "—, reason" }));
     expect(rowOf("a-3").textContent).toContain("INSUFFICIENT_EVIDENCE");
   });
 
@@ -412,7 +412,7 @@ describe("guide 8.2 · filters are the server's", () => {
     await loaded();
     const names = [...within(toolbar()).queryAllByRole("combobox"), ...within(metrics()).queryAllByRole("combobox")].map((box) => box.getAttribute("aria-label") ?? box.textContent);
     expect(names.join("|")).not.toMatch(/account|regime|window/i);
-    expect(screen.getByText(/Not available:.*Window/s)).toBeTruthy();
+    expect(screen.getByText(/No data:.*Window/s)).toBeTruthy();
   });
 
   it("the choices of Portfolio, Venue and Source are the rows loaded so far, and say so", async () => {
@@ -567,7 +567,7 @@ describe("Codex review: honest partitions, evidence and sparklines", () => {
     await loaded();
     expect(cell(rowOf("e-1"), "Score coverage")).toBe("Insufficient");
     expect(cell(rowOf("e-2"), "Score coverage")).toBe("Evidence not published");
-    fireEvent.click(within(rowOf("e-2").querySelector("td[data-l='QBTS']") as HTMLElement).getByRole("button", { name: "Not available, reason" }));
+    fireEvent.click(within(rowOf("e-2").querySelector("td[data-l='QBTS']") as HTMLElement).getByRole("button", { name: "—, reason" }));
     expect(rowOf("e-2").textContent).toContain("MIXED_ECONOMIC_DOMAINS");
     expect(rowOf("e-2").textContent).not.toMatch(/insufficient/i);
   });

@@ -85,8 +85,8 @@ describe("screen contract", () => {
     const h1 = await ready();
     expect(h1.textContent).toContain("Paper");
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
-    // No identity keys in this profile: the alpha is `Alpha Not available` (FE-066 in the title), no alpha id is shown, and the strategy id is NOT linked as an alpha.
-    expect(text()).toContain("Alpha Not available");
+    // No identity keys in this profile: the alpha is `Alpha —` (FE-066 in the title), no alpha id is shown, and the strategy id is NOT linked as an alpha.
+    expect(text()).toContain("Alpha —");
     expect(text()).not.toContain("(FE-066)");
     expect(whyText(document.querySelector('.exec-wb-sub [data-gap="FE-066"]')!)).toContain("Not published: Alpha name · alpha and portfolio names on a deployment");
     expect(screen.queryByRole("link", { name: STRATEGY })).toBeNull();
@@ -132,19 +132,19 @@ describe("screen contract", () => {
     const m = mount({ entry: `/deployments/paper/${DEP}/vn-market`, props: { variant: "vnm" } });
     await ready();
     expect(m.calls).toContain(`profile:${DEP}:vnm`);
-    expect(text()).toContain("VN market calendar: Not available");
+    expect(text()).toContain("VN market calendar: —");
     expect(whyText(document.querySelector('.exec-wb-sub [data-gap="FE-070"]')!)).toContain("Not published: VN market session calendar");
     expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("VN market");
   });
 });
 
 describe("the three chips never invent a state (D13a)", () => {
-  it("Runtime and Reconciliation are one `Not available` chip (FE-067 in its title); the source flag rides in that title, no green Running", async () => {
+  it("Runtime and Reconciliation are one `—` chip (FE-067 in its title); the source flag rides in that title, no green Running", async () => {
     mount();
     await ready();
     expect(chip("runtime")).toBeNull();
     expect(chip("reconciliation")).toBeNull();
-    expect(chip("gaps").textContent).toBe("Not availableRuntime, Reconciliation");
+    expect(chip("gaps").textContent).toBe("—Runtime, Reconciliation");
     expect(text()).not.toContain("(FE-067)");
     expect(whyText(chip("gaps"))).toContain("Runtime: Not published: runtime state (Paper, Sandbox, Canary, Live), reconciliation and sessions");
     expect(whyText(chip("gaps"))).toContain("Source flag: active");
@@ -179,12 +179,12 @@ describe("the three chips never invent a state (D13a)", () => {
     expect(text()).not.toMatch(/Stale \d+\s?m|\d+ min/);
   });
 
-  it("no published freshness is Not available, not Fresh", async () => {
+  it("no published freshness is —, not Fresh", async () => {
     const wire = paperWire();
     delete wire.freshness;
     mount({ profile: { ok: true, value: envelopeOf(wire) } });
     await ready();
-    expect(chip("freshness").textContent).toContain("Not available · No freshness published");
+    expect(chip("freshness").textContent).toContain("— · No freshness published");
     expect(chip("freshness").textContent).not.toContain("Fresh");
   });
 
@@ -336,7 +336,7 @@ describe("Overview", () => {
     expect(screen.getByRole("button", { name: "Table, Paper equity vs approved band" })).toBeTruthy();
     // One line for the three unpublished facts; each request id is in its title.
     const gaps = screen.getByRole("heading", { name: "Equity vs approved band" }).closest("section")!.querySelector(".exec-blk-gaps")!;
-    expect(gaps.textContent).toBe("Not available: Drawdown, Approved band, Window");
+    expect(gaps.textContent).toBe("No data: Drawdown, Approved band, Window");
     for (const label of ["NAV and drawdown", "evidence, baseline and run linkage", "window"]) expect(whyText(gaps)).toContain(`Not published: ${label}`);
     expect(text()).not.toContain("snapshots published");
   });
@@ -362,7 +362,7 @@ describe("Overview", () => {
     expect(panel.textContent).not.toContain("SOURCE_RETENTION_SHORT");
     // The three unpublished criteria are one line; the request ids are in its title.
     const gaps = panel.querySelector(".exec-blk-gaps")!;
-    expect(gaps.textContent).toBe("Not available: Drift vs approved band, Fills reconcile, Cost drift");
+    expect(gaps.textContent).toBe("No data: Drift vs approved band, Fills reconcile, Cost drift");
     expect(panel.textContent).not.toContain("FE-0");
     // UXM07-048/4: the policy reads as a display name; stage code and version sit behind the disclosure
     expect(panel.textContent).toContain("Policy Paper observation");
@@ -390,7 +390,7 @@ describe("Overview", () => {
     expect(prov.textContent).not.toContain("9c1e04b7a2f1ffff");
   });
 
-  it("Accounting: published money, Funding Not available and Counted separately, cash as two figures", async () => {
+  it("Accounting: published money, Funding — and Counted separately, cash as two figures", async () => {
     mount();
     await ready();
     const panel = screen.getByRole("heading", { name: "Accounting" }).closest("section")!;
@@ -398,7 +398,7 @@ describe("Overview", () => {
     expect(row(/^Equity/)).toContain("101,800.00");
     expect(row(/Net PnL/)).toContain("+1,800.00");
     expect(row(/Fees/)).toContain("12.40");
-    expect(row(/Funding/)).toContain("Not available");
+    expect(row(/Funding/)).toContain("—");
     expect(whyText(within(panel).getByRole("row", { name: /Funding/ }).querySelector(".exec-blk-na")!)).toBe("Counted separately");
     expect(row(/Funding/)).not.toContain("Counted separately");
     expect(row(/Cash free/)).toContain("91,200.00 · 10,600.00");
@@ -415,7 +415,7 @@ describe("Overview", () => {
     expect(funding.querySelector("th")!.getAttribute("title")).toBe("Counted separately");
   });
 
-  it("Execution quality: five counts as published, Partial flag, latency Not available with the source's own reason", async () => {
+  it("Execution quality: five counts as published, Partial flag, latency — with the source's own reason", async () => {
     mount();
     await ready();
     const panel = (await screen.findByRole("heading", { name: "Execution quality" })).closest("section")!;
@@ -425,9 +425,9 @@ describe("Overview", () => {
       expect(kpis.getByText(label).closest("div")!.textContent, label).toContain(value);
     }
     expect(panel.textContent).toContain("Of 2 submitted");
-    // Latency is one `Not available: Latency` line; the source's own reason code is its title.
+    // Latency is one `No data: Latency` line; the source's own reason code is its title.
     const gap = panel.querySelector(".exec-blk-gaps")!;
-    expect(gap.textContent).toBe("Not available: Latency");
+    expect(gap.textContent).toBe("No data: Latency");
     expect(panel.textContent).not.toContain("BROKER_TIMESTAMPS_NOT_PUBLISHED");
     expect(whyText(gap)).toContain("BROKER_TIMESTAMPS_NOT_PUBLISHED");
     expect(within(panel).getByText("Partial")).toBeTruthy();
@@ -472,7 +472,7 @@ describe("Orders, Fills, Positions, Sessions", () => {
     expect(screen.getByTestId("Orders-cap").textContent).toBe("4 orders");
   });
 
-  it("Orders: a submitted time and a type column appear only when the profile states them; a row without a type says Not available", async () => {
+  it("Orders: a submitted time and a type column appear only when the profile states them; a row without a type says —", async () => {
     const wire = paperWire({ orders: 2 });
     wire.data.orders[0].order_type = "STOP_MARKET";
     mount({ profile: { ok: true, value: envelopeOf(wire) } });
@@ -482,7 +482,7 @@ describe("Orders, Fills, Positions, Sessions", () => {
     expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Submitted (UTC)", "Client order", "Type", "Side", "Quantity", "Price", "State", "Blotter"]);
     const rows = within(table).getAllByRole("row").slice(1);
     // Newest first: ord 1 states no type, ord 0 states one; the instant is the order's own, in UTC.
-    expect(rows[0].querySelector("td[data-l='Type']")!.textContent).toBe("Not available");
+    expect(rows[0].querySelector("td[data-l='Type']")!.textContent).toBe("—");
     expect(rows[1].querySelector("td[data-l='Type']")!.textContent).toBe("Stop market");
     expect(rows[1].querySelector("td[data-l='Submitted (UTC)'] time")!.getAttribute("datetime")).toBe("2026-10-16T14:00:00.000Z");
     cleanup();
@@ -504,14 +504,14 @@ describe("Orders, Fills, Positions, Sessions", () => {
     expect(text()).not.toContain("BRAND_NEW_STATE");
   });
 
-  it("Orders: a price the source did not publish is Not available, not 0", async () => {
+  it("Orders: a price the source did not publish is —, not 0", async () => {
     const wire = paperWire({ orders: 1 });
     delete wire.data.orders[0].price;
     mount({ profile: { ok: true, value: envelopeOf(wire) } });
     await ready();
     await openTab("Orders");
     const row = within(screen.getByRole("table", { name: "Orders" })).getAllByRole("row")[1];
-    expect(within(row).getAllByText("Not available").length).toBeGreaterThan(0);
+    expect(within(row).getAllByText("—").length).toBeGreaterThan(0);
     expect(row.textContent).not.toMatch(/\b0(\.0+)?\b(?!\.\d)/);
   });
 
@@ -526,9 +526,9 @@ describe("Orders, Fills, Positions, Sessions", () => {
     mount({ profile: { ok: true, value: envelopeOf(wire) } });
     await ready();
     await openTab("Orders");
-    // A missing branch is `Not available` (the sentence is its title); a published empty one is `No orders`.
+    // A missing branch is `—` (the sentence is its title); a published empty one is `No orders`.
     const wrap = document.querySelector('[data-table="Orders"]')!;
-    expect(wrap.textContent).toBe("Not available");
+    expect(wrap.textContent).toBe("—");
     expect(whyText(wrap.querySelector(".exec-blk-na")!)).toBe("The profile carries no orders branch for this deployment.");
   });
 
@@ -554,7 +554,7 @@ describe("Orders, Fills, Positions, Sessions", () => {
     const table = screen.getByRole("table", { name: "Fills" });
     expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["When (UTC)", "Client order", "Quantity", "Price", "Fee", "Liquidity"]);
     const rows = within(table).getAllByRole("row").slice(1);
-    expect(rows[0].querySelector("td[data-l='Liquidity']")!.textContent).toBe("Not available");
+    expect(rows[0].querySelector("td[data-l='Liquidity']")!.textContent).toBe("—");
     expect(rows[1].querySelector("td[data-l='Liquidity']")!.textContent).toBe("Maker");
     cleanup();
     mount({ profile: { ok: true, value: envelopeOf(paperWire({ fills: 2 })) } });
@@ -572,7 +572,7 @@ describe("Orders, Fills, Positions, Sessions", () => {
     expect(within(table).getAllByRole("row")[1].textContent).toContain("BTCUSDT");
     expect(within(table).getAllByRole("row")[1].textContent).toContain("+9.54");
     const gap = document.querySelector(".exec-wb-sides .exec-blk-gaps, .exec-blk-gaps")!;
-    expect(gap.textContent).toBe("Not available: Long, Short, Gross by instrument");
+    expect(gap.textContent).toBe("No data: Long, Short, Gross by instrument");
     expect(whyText(gap)).toContain("Not published");
   });
 
@@ -585,7 +585,7 @@ describe("Orders, Fills, Positions, Sessions", () => {
     const flatRow = within(screen.getByRole("table", { name: "Positions" })).getAllByRole("row").find((r) => r.textContent?.includes("SOLUSDT"))!;
     const cells = within(flatRow).getAllByRole("cell").map((c) => c.textContent);
     expect(cells[2]).toBe("0");
-    expect(cells[3]).toBe("Not available");
+    expect(cells[3]).toBe("—");
     expect(whyText(within(flatRow).getAllByRole("cell")[3]!.querySelector(".exec-blk-na")!)).toBe("Flat: no entry price");
     expect(cells[3]).not.toContain("0.00");
     expect(cells[4]).toContain("152.30");
@@ -597,7 +597,7 @@ describe("Orders, Fills, Positions, Sessions", () => {
     await openTab("Sessions");
     expect(screen.queryByRole("table", { name: /Sessions/ })?.getAttribute("aria-label")).not.toBe("Sessions rows");
     const panel = screen.getByRole("heading", { name: "Sessions" }).closest("section")!;
-    expect(panel.querySelector(".exec-blk-gaps")!.textContent).toBe("Not available: Session rows");
+    expect(panel.querySelector(".exec-blk-gaps")!.textContent).toBe("No data: Session rows");
     // The request and the reason the server gave ride in the title.
     expect(whyText(panel.querySelector(".exec-blk-gaps")!)).toContain("Not published: runtime state (Paper, Sandbox, Canary, Live), reconciliation and sessions");
     expect(whyText(panel.querySelector(".exec-blk-gaps")!)).toContain("PAPER_WORKBENCH_RELATION_NOT_BOUND_TO_SCREEN");
@@ -616,7 +616,7 @@ describe("Orders, Fills, Positions, Sessions", () => {
     const table = screen.getByRole("table", { name: "Sessions" });
     const rows = Array.from(table.querySelectorAll("tbody tr"));
     expect(rows.map((r) => r.querySelector('td[data-l="Session"]')!.textContent)).toEqual(["session_TEST_ONLY_2", "session_TEST_ONLY_1"]);
-    expect(rows[0]!.querySelector('td[data-l="Ended"]')!.textContent).toBe("Not available");
+    expect(rows[0]!.querySelector('td[data-l="Ended"]')!.textContent).toBe("—");
     expect(whyText(rows[0]!.querySelector('td[data-l="Ended"] .exec-blk-na')!)).toBe("No completion time");
     expect(rows[0]!.querySelector('td[data-l="State"]')!.textContent).toBe("Running");
     expect(rows[1]!.querySelector('td[data-l="State"]')!.textContent).toBe("Completed");
@@ -632,7 +632,7 @@ describe("Orders, Fills, Positions, Sessions", () => {
     expect(Array.from(first.querySelectorAll("td")).map((td) => td.textContent)).toEqual(["BTCUSDT", "0.91", "0.52", "1.43", "2"]);
     expect(Array.from(table.querySelectorAll("tbody tr"))[1]!.querySelector('td[data-l="Short"]')!.textContent).toBe("0");
     expect(text()).toContain("Not counted: 1 flat, 1 closed.");
-    const notional = Array.from(document.querySelectorAll(".exec-blk-gaps")).find((n) => n.textContent === "Not available: Notional by side")!;
+    const notional = Array.from(document.querySelectorAll(".exec-blk-gaps")).find((n) => n.textContent === "No data: Notional by side")!;
     expect(whyText(notional)).toContain("Not published");
     expect(text()).not.toContain("Long, Short, Gross by instrument");
     cleanup();
@@ -644,7 +644,7 @@ describe("Orders, Fills, Positions, Sessions", () => {
     mount({ profile: { ok: true, value: envelopeOf(paperWire({ sides: "unavailable" })) } });
     await ready();
     await openTab("Positions");
-    expect(text()).toContain("Not available: Long, Short, Gross by instrument");
+    expect(text()).toContain("No data: Long, Short, Gross by instrument");
     expect(screen.queryByRole("table", { name: "Long, Short and Gross by instrument" })).toBeNull();
   });
 
@@ -832,7 +832,7 @@ describe("states of the profile read (L1 matrix: outcome x quality x role)", () 
       expect(screen.queryByRole("complementary", { name: "Deployment summary" })).toBeNull();
       expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
       expect(Boolean(screen.queryByRole("link", { name: "My access" }))).toBe(picks.profile === "denied");
-      expect(chip("runtime").textContent).toContain("Not available · The profile was not read");
+      expect(chip("runtime").textContent).toContain("— · The profile was not read");
       expect(text()).not.toMatch(/FE-067/);
     } else {
       await screen.findByRole("tablist", { name: "Paper deployment sections" });
@@ -970,7 +970,7 @@ describe("nq: the source is not qualified (hi-fi state)", () => {
     const quality = (await screen.findByRole("heading", { name: "Execution quality" })).closest("section")!;
     expect(quality.textContent).toContain("Source not qualified.");
     const accounting = screen.getByRole("heading", { name: "Accounting" }).closest("section")!;
-    expect(within(accounting).getAllByText("Not available").length).toBeGreaterThanOrEqual(4);
+    expect(within(accounting).getAllByText("—").length).toBeGreaterThanOrEqual(4);
     expect(accounting.textContent).not.toMatch(/101,800|1,800|12\.40/);
     await openTab("Orders");
     expect(whyText(document.querySelector('[data-table="Orders"] .exec-blk-na'))).toBe("The profile carries no orders branch for this deployment.");

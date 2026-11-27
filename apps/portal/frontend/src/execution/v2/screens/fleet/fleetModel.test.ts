@@ -190,13 +190,13 @@ describe("lenses and stages", () => {
     expect(counts.archived.text).toBeNull();
   });
 
-  it("a stage the summary does not list is Not available, never a zero (D4)", () => {
+  it("a stage the summary does not list is —, never a zero (D4)", () => {
     const summary = { ...envelope.summary!, alphaCount: 9, stageCounts: { LIVE: 3 } };
     const counts = lensCounts(summary);
-    expect(counts.paper).toEqual({ text: "Not available", approximate: false });
-    expect(counts.sandbox.text).toBe("Not available");
+    expect(counts.paper).toEqual({ text: "—", approximate: false });
+    expect(counts.sandbox.text).toBe("—");
     // Real-funded needs Canary and Live both; with Canary missing the sum would be a guess.
-    expect(counts.real.text).toBe("Not available");
+    expect(counts.real.text).toBe("—");
     expect(counts.all.text).toBe("9");
     // A stage the summary does list as 0 is a published zero and prints 0.
     expect(lensCounts({ ...summary, stageCounts: { PAPER: 0, SANDBOX: 0, CANARY: 0, LIVE: 0 } }).paper.text).toBe("0");
@@ -257,9 +257,9 @@ describe("boardColumns", () => {
     expect(new Set(Object.values(cols).flat()).size).toBe(3);
   });
 
-  it("prints the summary's count for a stage, and Not available (never 0) when it states none or there is no summary", () => {
+  it("prints the summary's count for a stage, and — (never 0) when it states none or there is no summary", () => {
     const withSummary = boardColumns([], summaryOf({ PAPER: 2, CANARY: 0 }));
-    expect(withSummary.map((c) => c.published)).toEqual(["2", "Not available", "0", "Not available"]);
+    expect(withSummary.map((c) => c.published)).toEqual(["2", "—", "0", "—"]);
     expect(boardColumns([], null).every((c) => c.published === COUNT_NOT_AVAILABLE)).toBe(true);
   });
 

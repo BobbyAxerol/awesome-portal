@@ -100,6 +100,9 @@ export function PanelState({
   // every other state shows plain words and keeps the code in `data-code`, a tooltip and the server's exact words in a closed "Details" disclosure.
   const plain = title === "Soon" || !soonLine ? null : plainReason(soonLine);
   const line = plain === null ? soonLine : plain.text;
+  // Owner directive 2026-11-27: an empty, partial, stale or unavailable panel shows the neutral title only; the reason (which may name a
+  // system) stays in the tooltip and as visually hidden text. `denied`, `terminal` and "Soon" keep their sentence: it tells the reader what to do.
+  const neutral = title !== "Soon" && (status === "empty" || status === "partial" || status === "stale" || status === "unavailable" || status === "insufficient_data");
   const codes = plain !== null && plain.codes.length > 0 ? plain.codes : null;
 
   return (
@@ -111,8 +114,8 @@ export function PanelState({
       data-code={codes === null ? undefined : codes.join(" ")}
     >
       <span className="exec-state-title">{title}</span>
-      {line ? <span className="exec-state-reason" title={codes === null ? undefined : codes.join(", ")}>{line}</span> : null}
-      {codes !== null ? <details className="exec-state-code"><summary>Details</summary><code>{soonLine}</code></details> : null}
+      {line ? <span className={neutral ? "exec-state-reason sr-only" : "exec-state-reason"} title={codes !== null ? codes.join(", ") : neutral ? line : undefined}>{line}</span> : null}
+      {codes !== null ? <details className={neutral ? "exec-state-code sr-only" : "exec-state-code"}><summary>Details</summary><code>{soonLine}</code></details> : null}
       {lastGood ? <div className="exec-state-lastgood">{lastGood}</div> : null}
       {actions}
     </div>

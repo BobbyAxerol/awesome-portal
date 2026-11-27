@@ -15,7 +15,7 @@
  * L3  negative payloads: never a throw, never a leak, unknown words never `ok`.
  *     Where the reader is looser than the published schema the gap is counted
  *     and printed. D1 to D3 were fixed in F5b and are ordinary tests; D4 (a stage missing from
- *     stage_counts) is answered on the FE side: a missing stage prints Not available.
+ *     stage_counts) is answered on the FE side: a missing stage prints —.
  */
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
@@ -368,7 +368,7 @@ describe("L1 · matrix B · row states", () => {
       if (!stage.includes(STAGE_WORD[r.stage]!)) problems.push(`${r.alpha_label}: stage`);
       const healthCell = cell(tr, "Health");
       if (!healthCell.includes(HEALTH_FLAG[r.health]![1])) problems.push(`${r.alpha_label}: health`);
-      if (cell(tr, "Owner") !== (r.owner ?? "Not available")) problems.push(`${r.alpha_label}: owner cell "${cell(tr, "Owner")}"`);
+      if (cell(tr, "Owner") !== (r.owner ?? "—")) problems.push(`${r.alpha_label}: owner cell "${cell(tr, "Owner")}"`);
       const deployments = cell(tr, "Deployments");
       if (r.deployments.length === 0 ? !deployments.includes("None deployed") : !deployments.includes(`${r.deployments.length === 1 ? "1 deployment" : `${r.deployments.length} deployments`}`)) problems.push(`${r.alpha_label}: deployments "${deployments}"`);
       if (r.attention_reasons.length > 2 && !healthCell.includes("and 1 more")) problems.push(`${r.alpha_label}: hidden reasons not counted`);
@@ -669,16 +669,16 @@ describe("documented defects", () => {
    * stage absent from stage_counts printed as `0`. Whether the source omits
    * zero stages or omits unpublished ones is not stated in the schema, so `0`
    * may be an invented zero (Rules 3.3). Fixed on the FE side: a missing stage
-   * prints "Not available". The question stays with Codex; if absence means 0
+   * prints "—". The question stays with Codex; if absence means 0
    * this expectation relaxes.
    */
-  it("D4: a stage missing from stage_counts is Not available, not 0", () => {
+  it("D4: a stage missing from stage_counts is —, not 0", () => {
     const env = structuredClone(canonical);
     env.summary.stage_counts = { PAPER: 1 };
     const counts = lensCounts(readAlphaFleet(env)!.summary!);
     expect(counts.paper.text).toBe("1");
-    expect(counts.sandbox.text).toBe("Not available");
-    expect(counts.real.text).toBe("Not available");
+    expect(counts.sandbox.text).toBe("—");
+    expect(counts.real.text).toBe("—");
   });
 });
 

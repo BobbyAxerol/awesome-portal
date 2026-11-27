@@ -40,7 +40,7 @@ describe("comparable portfolios (Satellite and a generated USDT book, Real-funde
     mount("?in=pf_TEST_ONLY_satellite,pf_scale_006");
     await waitFor(() => expect(rowOf("Net PnL").textContent).toMatch(/\d/), { timeout: 4000 });
     for (const label of ["NAV", "Net PnL", "Return", "Max drawdown"]) {
-      await waitFor(() => expect(rowOf(label).textContent).not.toMatch(/Loading|Not available/), { timeout: 4000 });
+      await waitFor(() => expect(rowOf(label).textContent).not.toMatch(/Loading|—/), { timeout: 4000 });
     }
     // Score is the register's published portfolio score (value and band) or the typed absence, never a number invented here.
     await waitFor(() => expect(rowOf("Score").textContent).not.toMatch(/Loading/), { timeout: 4000 });
@@ -89,7 +89,7 @@ describe("pairs that cannot share a basis", () => {
 });
 
 describe("the Alphas tab with a pick that runs nowhere in this book", () => {
-  it("names the idle pick once, instead of a column of bare Not available (QA1 CA-01); a pair that both run here has figures in both columns", async () => {
+  it("names the idle pick once, instead of a column of bare — (QA1 CA-01); a pair that both run here has figures in both columns", async () => {
     mount("?kind=alpha&in=alpha_scale_001,alpha_scale_002");
     const note = await screen.findByTestId("alpha-idle", {}, { timeout: 4000 });
     expect(note.textContent).toMatch(/no deployment in this book/);

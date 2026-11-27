@@ -91,7 +91,7 @@ export function FleetDrawer({ alphaId, row, loading, mode, onClose }: FleetDrawe
           <h3 className="exec-fleet-h">Identity</h3>
           <dl className="exec-fleet-facts">
             <Fact label="Alpha id"><span className="exec-fleet-mono">{row.alphaId}</span></Fact>
-            <Fact label="Owner">{row.owner ?? <span className="exec-fleet-na">Not available</span>}</Fact>
+            <Fact label="Owner">{row.owner ?? <span className="exec-fleet-na">{"\u2014"}</span>}</Fact>
             <Fact label="Highest stage">{row.stage}</Fact>
             <Fact label="Stages">{row.stageCodes.map((s) => s.charAt(0) + s.slice(1).toLowerCase()).join(", ")}</Fact>
             <Fact label="Updated">{formatInstant(row.updatedAt)}</Fact>

@@ -27,7 +27,7 @@ describe("EquityPanel · readout from the published string", () => {
     const pts = series(["123456789.1234567891", "123456789.4000000000"]);
     render(<EquityPanel label="Equity" points={pts} signed />);
     expect(screen.getByTestId("readout-value").textContent).toBe("+123,456,789.40");
-    expect(screen.getByTestId("readout-change").textContent).toBe("+0.2765");
+    expect(screen.getByTestId("readout-change").textContent).toBe("+0.28");
   });
 
   it("derives the change by exact subtraction, not float subtraction", () => {

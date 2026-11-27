@@ -13,7 +13,7 @@ import { formatAsOf } from "../../boundary";
 import { NaWhy } from "../../blocks/notPublished";
 import type { Figure } from "./model";
 
-export const NOT_AVAILABLE = "Not available";
+export const NOT_AVAILABLE = "\u2014";
 
 export function Na({ why, visible = false }: { why?: string | null; visible?: boolean }) {
   return (

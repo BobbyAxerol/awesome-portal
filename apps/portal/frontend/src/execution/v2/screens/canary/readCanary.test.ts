@@ -222,7 +222,7 @@ describe("V1 body: what the shared reader used to drop (FIXTURE_LAB; the V1 sche
     const body = populatedWithFacts();
     body.positions.rows = [{ symbol: "BTCUSDT", qty: 0.012, deep: { a: 1 }, list: [1] }];
     const only = fromBody(body).positions.published!;
-    // The number, the object and the array were PRESENT: their columns stay, marked lost, never converted and never "Not available".
+    // The number, the object and the array were PRESENT: their columns stay, marked lost, never converted and never "—".
     expect(only.columns.map((c) => c.key)).toEqual(["symbol", "qty", "deep", "list"]);
     expect(only.rows[0]!.cells).toEqual(["BTCUSDT", null, null, null]);
     expect(only.rows[0]!.lost).toEqual([null, "number", "unreadable", "unreadable"]);

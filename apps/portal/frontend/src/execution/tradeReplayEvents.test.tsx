@@ -120,7 +120,7 @@ describe("replay builders — every figure is the server's", () => {
     expect(log.map((r) => r.event)).toEqual(["REJECT", "CANCEL", "TRIGGER", "FILL", "ACK", "FILL"]);
     const exit = log.find((r) => r.event === "FILL" && r.ref === "1900")!;
     expect(exit.eventTone).toBe("good");
-    expect(exit.note).toContain("TP exit · realized 131.2088");
+    expect(exit.note).toContain("TP exit · realized 131.21");
     expect(exit.fee).toBe("0.112 · taker");
     const reject = log.find((r) => r.ref === "40000")!;
     expect(reject.eventTone).toBe("bad");
@@ -143,7 +143,7 @@ describe("TradeReplayEvents panel", () => {
     expect(recorder.state.data.every((d) => typeof d === "object" && d !== null && !("open" in d))).toBe(true);
     const scene = primitive().scene;
     expect(scene.markers.map((m) => [m.side, m.role, m.pointsUp, m.hollow])).toEqual([["LONG", "ENTRY", true, false], ["LONG", "EXIT", false, true]]);
-    expect(scene.markers[1]!.label).toBe("+131.2088");
+    expect(scene.markers[1]!.label).toBe("+131.21");
     expect(scene.legs.map((l) => [l.role, l.level])).toEqual([["SL", 1845.01], ["TP", 1889.62]]);
     expect(scene.trips).toHaveLength(1);
     expect(scene.rejects.map((r) => r.id)).toEqual(["reject:40000"]);

@@ -149,7 +149,7 @@ describe("balances: the shared physical account is shown on the binding only", (
     const allocation = [...b2.querySelectorAll("td")].find((td) => td.getAttribute("data-l") === "Allocation")!;
     // EUR allocation is an explicit null: an absence with the row's reason. USD allocation is a published "0": a value.
     expect(allocation.querySelectorAll('[data-full="0"]')).toHaveLength(1);
-    expect(allocation.querySelector(".exec-blk-na")?.textContent).toContain("Not available");
+    expect(allocation.querySelector(".exec-blk-na")?.textContent).toContain("—");
     expect(allocation.textContent).toContain("EUR");
     // B1 states EUR too; a currency a total does not state has no cell at all (B2 states no GBP, nobody invents one).
     expect(allocation.textContent).not.toContain("GBP");

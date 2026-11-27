@@ -7,7 +7,7 @@
  */
 import type { ReactNode } from "react";
 
-import { GapWhy, NOT_PUBLISHED, gapTitle, type NotPublishedId } from "./notPublished";
+import { NOT_PUBLISHED, gapTitle, type NotPublishedId } from "./notPublished";
 import "../css/blocks.css";
 
 export interface UnavailableFact {
@@ -41,17 +41,14 @@ export function unavailableTitle(facts: readonly UnavailableFact[]): string {
 
 export function NotAvailableLine({ facts, className, note }: NotAvailableLineProps) {
   if (facts.length === 0) return null;
+  const rows = unavailableRows(facts);
+  // Owner directive 2026-11-27: a neutral line naming what has no data; the request ids and reasons stay in the tooltip, the
+  // accessible text and `data-gap`, never as visible words ("Not published", system names).
   return (
-    <p className={className ? `exec-blk-nal ${className}` : "exec-blk-nal"} data-testid="not-available-line" data-gap={facts.flatMap((fact) => (fact.id ? [fact.id] : [])).join(" ") || undefined}>
-      <span className="exec-blk-np-word">Not available:</span> {facts.map((fact) => fact.label).join(", ")}
+    <p className={className ? `exec-blk-nal ${className}` : "exec-blk-nal"} data-testid="not-available-line" data-gap={facts.flatMap((fact) => (fact.id ? [fact.id] : [])).join(" ") || undefined} title={rows.join("\n")}
+      role="note" aria-label={`Not available: ${rows.join("; ")}`}>
+      <span className="exec-blk-np-word">No data:</span> {facts.map((fact) => fact.label).join(", ")}
       {note ? <> {note}</> : null}
-      <GapWhy name={`Why not available: ${facts.map((fact) => fact.label).join(", ")}`} rows={unavailableRows(facts)} />
-      {/* The visible words already name every fact, so this adds only what they leave out (the ones with a request id are not published) and never repeats a label: the accessible name used to read "Not available: Name, Version (Not published: Name, Not published: Version)". */}
-      {facts.some((fact) => fact.id) ? (
-        <span className="exec-blk-sr">
-          {facts.every((fact) => fact.id) ? ` (${NOT_PUBLISHED.toLowerCase()})` : ` (some ${NOT_PUBLISHED.toLowerCase()})`}
-        </span>
-      ) : null}
     </p>
   );
 }

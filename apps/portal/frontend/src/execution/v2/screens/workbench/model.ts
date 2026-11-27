@@ -495,7 +495,7 @@ export function readEquity(envelope: ProfileEnvelope, page: PageState): EquityMo
   if (drawable < 2) {
     state = {
       kind: "unavailable",
-      copy: "Not available",
+      copy: "\u2014",
       reason: page.nq !== null
         ? "Source not qualified."
         : rows.length === 0

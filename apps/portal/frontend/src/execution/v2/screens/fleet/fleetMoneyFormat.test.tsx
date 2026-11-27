@@ -29,8 +29,8 @@ describe("fleet-read money is formatted, never raw", () => {
     const c = cells({});
     // before: "20000 USDT", "123.19605 USDT", "20123.19605 USDT" (the source decimals, verbatim)
     expect(c.numbers("Allocation").map((n) => n.textContent)).toEqual(["20,000.00 USDT"]);
-    expect(c.numbers("Net PnL").map((n) => n.textContent)).toEqual(["+123.1961 USDT"]);
-    expect(c.numbers("Equity").map((n) => n.textContent)).toEqual(["20,123.1961 USDT"]);
+    expect(c.numbers("Net PnL").map((n) => n.textContent)).toEqual(["+123.20 USDT"]);
+    expect(c.numbers("Equity").map((n) => n.textContent)).toEqual(["20,123.20 USDT"]);
     // the exact published string is still on the title, and the honest label is still there
     expect(c.numbers("Net PnL")[0]!.getAttribute("title")).toContain("123.19605 USDT");
     expect(c.numbers("Equity")[0]!.getAttribute("title")).toContain("20123.19605 USDT");
@@ -43,7 +43,7 @@ describe("fleet-read money is formatted, never raw", () => {
       positionPnl: [{ currency: "USDT", realized: "-1234.56789012", unrealized: "0", net: "-1234.56789012" }],
       balances: [{ currency: "USDT", total: "0.12345678", free: "0.12345678", locked: "0" }],
     });
-    expect(c.numbers("Net PnL").map((n) => n.textContent)).toEqual(["-1,234.5679 USDT"]);
+    expect(c.numbers("Net PnL").map((n) => n.textContent)).toEqual(["-1,234.57 USDT"]);
     expect(c.numbers("Net PnL")[0]!.getAttribute("title")).toContain("-1234.56789012 USDT");
     expect(c.numbers("Equity").map((n) => n.textContent)).toEqual(["0.1235 USDT"]);
     expect(c.numbers("Equity")[0]!.getAttribute("title")).toContain("0.12345678 USDT");
@@ -55,16 +55,16 @@ describe("fleet-read money is formatted, never raw", () => {
     expect(c.numbers("Allocation").map((n) => n.textContent)).toEqual(["1,000.50 USDT", "2.25 EUR"]);
   });
 
-  it("a null or absent figure stays Not available, never a formatted 0", () => {
+  it("a null or absent figure stays —, never a formatted 0", () => {
     const none = cells({ allocations: [], balances: [], positionPnl: [] });
     for (const label of ["Allocation", "Net PnL", "Equity"]) {
-      expect(none.text(label), label).toMatch(/^Not available/);
+      expect(none.text(label), label).toMatch(/^—/);
       expect(none.numbers(label), label).toHaveLength(0);
     }
     const marked = cells({
       metricsAvailability: { ...item.metricsAvailability, current_position_pnl: { state: "UNAVAILABLE", reasonCode: "SOURCE_LATEST_WINDOW_NOT_PUBLISHED" } },
     });
-    expect(marked.text("Net PnL")).toMatch(/^Not available/);
+    expect(marked.text("Net PnL")).toMatch(/^—/);
     expect(marked.numbers("Net PnL")).toHaveLength(0);
   });
 });

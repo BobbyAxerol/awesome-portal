@@ -60,7 +60,7 @@ describe("the Last seen column", () => {
     mount();
     await screen.findByRole("table", { name: "Accounts" });
     for (const r of rowsOf()) {
-      expect(cell(r, "Last seen (UTC)")).toContain("Not available");
+      expect(cell(r, "Last seen (UTC)")).toContain("—");
       expect(cell(r, "Last seen (UTC)")).not.toMatch(/\d{1,2} \w{3}/);
     }
   });
@@ -73,7 +73,7 @@ describe("the Last seen column", () => {
     expect(texts.every((t) => !t.includes("Never signed in"))).toBe(true);
     expect(texts.some((t) => /\b\d{1,2} Aug\b/.test(t) || t.includes("2026"))).toBe(true);
     // The INVITED accounts and every seventh one are omitted by the double, and read as unknown.
-    const unknown = texts.filter((t) => t.includes("Not available"));
+    const unknown = texts.filter((t) => t.includes("—"));
     expect(unknown.length).toBeGreaterThan(0);
     expect(unknown.length).toBeLessThan(texts.length / 2);
   });
@@ -91,7 +91,7 @@ describe("the Last seen column", () => {
     try {
       mount();
       await screen.findByRole("table", { name: "Accounts" });
-      for (const r of rowsOf()) expect(cell(r, "Last seen (UTC)")).toContain("Not available");
+      for (const r of rowsOf()) expect(cell(r, "Last seen (UTC)")).toContain("—");
       expect(document.body.textContent).not.toContain("Never signed in");
     } finally {
       globalThis.fetch = original;
@@ -110,6 +110,6 @@ describe("the Last seen column", () => {
     setUsersDoubleLastSignIn(true);
     mount();
     await screen.findByRole("table", { name: "Accounts" });
-    for (const r of rowsOf()) expect(cell(r, "Role preset")).toContain("Not available");
+    for (const r of rowsOf()) expect(cell(r, "Role preset")).toContain("—");
   });
 });

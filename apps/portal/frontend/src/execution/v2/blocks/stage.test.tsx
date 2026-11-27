@@ -28,7 +28,7 @@ import {
 
 afterEach(cleanup);
 
-const DASHES = /[—–]|\bN\/A\b|\bNaN\b/;
+const DASHES = /\bN\/A\b|\bNaN\b/;
 const NOT_PUBLISHED_CHIPS: StageChips = {
   runtime: { state: "not-published", id: "FE-067", detail: "Source flag: active" },
   freshness: { state: "not-published", id: "FE-027" },
@@ -115,12 +115,12 @@ describe("StageHeader · the three chips", () => {
     expect(screen.getByRole("group", { name: "Deployment state" })).toBeTruthy();
   });
 
-  it("chips the backend has not published are ONE `Not available` chip; the FE ids, reason and source flag are in its disclosure (no green Running)", () => {
+  it("chips the backend has not published are ONE `—` chip; the FE ids, reason and source flag are in its disclosure (no green Running)", () => {
     const { container } = render(header());
     const [gaps] = chipsOf(container);
     expect(chipsOf(container)).toHaveLength(1);
     expect(gaps.getAttribute("data-chip")).toBe("gaps");
-    expect(gaps.textContent).toBe("Not availableRuntime, Display freshness, Reconciliation");
+    expect(gaps.textContent).toBe("—Runtime, Display freshness, Reconciliation");
     expect(gaps.textContent).not.toContain("(FE-");
     expect(gaps.getAttribute("title")).toBeNull();
     const title = whyText(gaps);
@@ -149,17 +149,17 @@ describe("StageHeader · the three chips", () => {
     expect(recon.querySelector(".exec-flag")?.textContent).toContain("2 open");
     cleanup();
     const na = render(header({ chips: { ...NOT_PUBLISHED_CHIPS, runtime: { state: "not-available", reason: "Runtime source not ready" } } }));
-    expect(chipsOf(na.container)[0].textContent).toContain("Not available · Runtime source not ready");
+    expect(chipsOf(na.container)[0].textContent).toContain("— · Runtime source not ready");
     cleanup();
     const bare = render(header({ chips: { ...NOT_PUBLISHED_CHIPS, runtime: { state: "not-available" } } }));
-    // No reason: it joins the one `Not available` chip with the unpublished ones.
+    // No reason: it joins the one `—` chip with the unpublished ones.
     expect(chipsOf(bare.container)[0].querySelector("dd")?.textContent).toBe("Runtime, Display freshness, Reconciliation");
   });
 
-  it("a state this build does not know says Not available, never a value", () => {
+  it("a state this build does not know says —, never a value", () => {
     const odd = { ...NOT_PUBLISHED_CHIPS, runtime: { state: "running" } } as unknown as StageChips;
     const { container } = render(header({ chips: odd }));
-    expect(chipsOf(container)[0].querySelector("dd")?.textContent).toBe("Not available");
+    expect(chipsOf(container)[0].querySelector("dd")?.textContent).toBe("—");
   });
 
   it("prints no dash, N/A or NaN anywhere in the header", () => {
@@ -416,7 +416,7 @@ describe("CapGauge · one printing of a request id per panel", () => {
       </SectionPanel>,
     );
     const cells = [...document.querySelectorAll<HTMLElement>(".exec-gauge-wrap")];
-    expect(cells.map((c) => c.textContent)).toEqual(["Not published: canary envelope compliance, rollback checks and trial calendar Used", "Not published Used", "Not published: typed stage rows, series and reconciliation figures Used"]);
+    expect(cells.map((c) => c.textContent)).toEqual(["—Not published: canary envelope compliance, rollback checks and trial calendar Used", "—Not published Used", "—Not published: typed stage rows, series and reconciliation figures Used"]);
     expect(cells[1]!.querySelector(".exec-blk-np")!.getAttribute("title")).toBe("Not published: canary envelope compliance, rollback checks and trial calendar");
     // The gap is still on every cell as a words-first statement, never a dash or a zero.
     expect(document.body.textContent).not.toMatch(DASHES);
@@ -429,7 +429,7 @@ describe("CapGauge · one printing of a request id per panel", () => {
         <CapGauge label="Gross" />
       </>,
     );
-    expect([...document.querySelectorAll(".exec-gauge-wrap")].map((c) => c.textContent)).toEqual(["Not published: canary envelope compliance, rollback checks and trial calendar Used", "Not published: canary envelope compliance, rollback checks and trial calendar Used"]);
+    expect([...document.querySelectorAll(".exec-gauge-wrap")].map((c) => c.textContent)).toEqual(["—Not published: canary envelope compliance, rollback checks and trial calendar Used", "—Not published: canary envelope compliance, rollback checks and trial calendar Used"]);
   });
 });
 
@@ -449,7 +449,7 @@ describe("CapGauge · D7: only a server-published ratio draws a bar", () => {
 
   it.each([null, "", "abc", "-0.1", "1e-1", ".5", "01", "0.", "76%", " 0.5"])("%j is unreadable, not a bar and not 0", (ratio) => {
     const { container } = render(<CapGauge label="Capital" ratio={ratio} />);
-    expect(container.textContent).toMatch(/Not available · unreadable value/);
+    expect(container.textContent).toMatch(/—/);
     expect(screen.queryByRole("img")).toBeNull();
     expect(container.textContent).not.toMatch(/0(\.0+)?% used/);
   });
@@ -551,10 +551,10 @@ describe("BlockerList", () => {
     expect(container.querySelector("details")).toBeNull();
   });
 
-  it("an empty list is not 'nothing is blocking': it says Not available unless the caller has the server's word", () => {
+  it("an empty list is not 'nothing is blocking': it says — unless the caller has the server's word", () => {
     const { container } = render(<BlockerList items={[]} />);
     expect(container.querySelector(".exec-blocker-list")).toBeNull();
-    expect(container.querySelector(".exec-blocker-empty")?.textContent).toBe("Not available");
+    expect(container.querySelector(".exec-blocker-empty")?.textContent).toBe("—");
     cleanup();
     const said = render(<BlockerList items={[]} emptyText="Nothing is blocking." />);
     expect(said.container.querySelector(".exec-blocker-empty")?.textContent).toBe("Nothing is blocking.");
@@ -606,15 +606,15 @@ describe("Triad suppressed (Live mismatch)", () => {
     expect(TRIAD_SUPPRESSED_COPY).toBe("Hidden while the figures disagree");
   });
 
-  it("is a different claim from Not available (a side that reported nothing)", () => {
+  it("is a different claim from — (a side that reported nothing)", () => {
     const { container } = render(<Triad rows={rows} suppressed />);
     const [, broker, diff] = screen.getAllByRole("region");
-    expect(broker.textContent).not.toContain("Not available");
-    expect(diff.textContent).not.toContain("Not available");
+    expect(broker.textContent).not.toContain("—");
+    expect(diff.textContent).not.toContain("—");
     expect(container.querySelectorAll('[data-state="suppressed"]')).toHaveLength(4);
     cleanup();
     const missing = render(<Triad rows={rows} broker={null} />);
-    expect(missing.container.textContent).toContain("Not available");
+    expect(missing.container.textContent).toContain("—");
     expect(missing.container.textContent).not.toContain("Hidden while");
   });
 

@@ -6,7 +6,7 @@
  * - the identity crumb: the Alpha is linked ONLY when `alpha_id` is published, the portfolio shows its published NAME (the v2
  *   body carries no portfolio id, so it is printed, not linked); every reason code is behind a disclosure, never a sentence;
  * - the Reconciliation chip: `Open findings` only for the OPEN_FINDINGS verdict, WITHOUT a count; nothing else is a statement
- *   (the reader refuses `NO_OPEN_FINDINGS` and every count); the Runtime chip stays Not available with the server's reason;
+ *   (the reader refuses `NO_OPEN_FINDINGS` and every count); the Runtime chip stays — with the server's reason;
  * - a body without the members (the default request) draws exactly what it drew before.
  */
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -81,7 +81,7 @@ describe("the screen", () => {
     expect(text(chip("reconciliation")!)).toContain("Open findings");
     expect(text(chip("reconciliation")!)).not.toMatch(/\d/);
     expect(chip("runtime")).toBeNull();
-    expect(text(gaps())).toBe("Not availableRuntime");
+    expect(text(gaps())).toBe("—Runtime");
     const why = whyButton(gaps());
     expect(why.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(why);
@@ -89,12 +89,12 @@ describe("the screen", () => {
     expect(document.getElementById(why.getAttribute("aria-controls")!)!.textContent).toContain("RUNTIME_STATE_FIELD_NOT_IN_READ_VOCABULARY");
     fireEvent.click(why);
     expect(why.getAttribute("aria-expanded")).toBe("false");
-    expect(text(gaps())).toBe("Not availableRuntime");
+    expect(text(gaps())).toBe("—Runtime");
     // The wording that would claim more than the population proves never appears.
     expect(document.body.textContent).not.toMatch(/No open findings|Reconciled|Clean|Running/);
   });
 
-  it("hidden: no Alpha link, no portfolio crumb, Not available; the reason codes are in the disclosure and not in the text", async () => {
+  it("hidden: no Alpha link, no portfolio crumb, —; the reason codes are in the disclosure and not in the text", async () => {
     mount(canonical().with_members_hidden);
     await loaded();
     expect(document.querySelector('a[href^="/deployments/alphas/"]:not([href="/deployments/alphas"])')).toBeNull();
@@ -113,7 +113,7 @@ describe("the screen", () => {
     expect(screen.queryByText(/AUTHORIZED_POPULATION_ONLY|ALPHA_IDENTITY_NOT_AUTHORIZED|PORTFOLIO_NAME_NOT_AUTHORIZED/)).toBeNull();
   });
 
-  it("without the members the header is what it was: no Alpha crumb, Not available · Source verdict not asserted", async () => {
+  it("without the members the header is what it was: no Alpha crumb, — · Source verdict not asserted", async () => {
     mount(canonical().populated);
     await loaded();
     expect(document.querySelector('a[href^="/deployments/alphas/"]:not([href="/deployments/alphas"])')).toBeNull();

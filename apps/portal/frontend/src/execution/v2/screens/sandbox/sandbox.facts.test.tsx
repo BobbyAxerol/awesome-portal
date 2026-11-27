@@ -124,7 +124,7 @@ describe("Reconciliation: the server's figures", () => {
     expect(row("broker", "Positions").querySelector("dd")!.textContent).toBe("2");
     expect(row("difference", "Open orders").querySelector("dd")!.textContent).toBe("1");
     const gap = row("broker", "Equity").querySelector("[data-gap]")!;
-    expect(gap.textContent).toBe("Not available");
+    expect(gap.textContent).toBe("—");
     expect(whyText(gap)).toContain("BROKER_EQUITY_FIELD_NOT_PUBLISHED");
     expect(screen.getByText(/The Difference is the server's and is never worked out here\./)).toBeTruthy();
   });
@@ -150,7 +150,7 @@ describe("findings and plans", () => {
     expect(screen.getByRole("tabpanel").textContent).not.toContain("Typed plan fields");
   });
 
-  it("a plan without the members says Not available per cell (FE-072 in the title); a NOT_PUBLISHED envelope carries its reason", async () => {
+  it("a plan without the members says — per cell (FE-072 in the title); a NOT_PUBLISHED envelope carries its reason", async () => {
     const body = published();
     delete body.promotion_plans[1].author;
     delete body.promotion_plans[1].envelope;
@@ -159,12 +159,12 @@ describe("findings and plans", () => {
     await ready();
     await openTab("Promotion plans");
     const rowsOf = Array.from(screen.getByRole("table", { name: "Promotion plans" }).querySelectorAll("tbody tr"));
-    // No plan has an envelope, so that column is not drawn: it is one `Not available` line with the server's reason in its title.
+    // No plan has an envelope, so that column is not drawn: it is one `—` line with the server's reason in its title.
     expect(rowsOf[0]!.querySelector('td[data-l="Envelope"]')).toBeNull();
     // Closed, the page names no request id; each disclosure holds its own.
     expect(screen.getByRole("tabpanel").textContent).not.toContain("(FE-072)");
     expect(whyText(screen.getByRole("tabpanel").querySelector(".exec-blk-gaps")!)).toContain("ENVELOPE_LOOKUP_NOT_AVAILABLE");
-    expect(rowsOf[1]!.querySelector('td[data-l="Author"]')!.textContent).toBe("Not available");
+    expect(rowsOf[1]!.querySelector('td[data-l="Author"]')!.textContent).toBe("—");
     expect(whyText(rowsOf[1]!.querySelector('td[data-l="Author"] [data-gap]')!)).toContain("Not published: typed stage rows, series and reconciliation figures");
     // Columns that still have a value stay; no note explaining the gaps is printed.
     expect(screen.getByRole("tabpanel").textContent).not.toContain("Typed plan fields");
