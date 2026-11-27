@@ -9,6 +9,7 @@
  * value (D9, review2/04). The ids are the open requests in
  * FRONTEND_BACKEND_SYNC.md.
  */
+import { AbsentValue } from "./AbsentValue";
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import "../css/blocks.css";
@@ -276,9 +277,9 @@ export function GapWhy({ name, text, rows, gap, className, next = GAP_NEXT }: Ga
 }
 
 export interface NaWhyProps {
-  /** The reason the source gave (or the approved sentence for this absence). Empty = nothing to disclose, the plain words only. */
+  /** The reason the source gave (or the approved sentence for this absence). Tooltip and accessible name only. */
   reason?: string | null;
-  /** The visible words. Default `Not available`. */
+  /** Visible words, ONLY when a screen deliberately words the absence (a real sentence such as "No fill"). Default: a muted dash. */
   text?: string;
   /** `data-gap` / class passthrough for placement. */
   className?: string;
@@ -286,11 +287,12 @@ export interface NaWhyProps {
 }
 
 /**
- * `Not available` with its reason behind a disclosure (RV-06). With no reason it is the plain word (nothing to open); with one
- * it is a `GapWhy` button whose text is still `Not available`, so the cell reads the same and the reason is reachable by
- * keyboard and touch instead of a `title` on a non-focusable span.
+ * An absent value in a cell (owner directive, 2026-11-27): a muted dash the width of a figure, with the reason in the tooltip and
+ * the accessible name only (`AbsentValue`). No "Not available" sentence is printed. A caller that passes `text` keeps its own
+ * visible words (and the reason behind a disclosure), for the few places where the words ARE the content ("No fill").
  */
-export function NaWhy({ reason, text = "Not available", className = "exec-blk-na", gap }: NaWhyProps) {
+export function NaWhy({ reason, text, className = "exec-blk-na", gap }: NaWhyProps) {
+  if (text === undefined) return <AbsentValue reason={reason} className={className} gap={gap} />;
   if (!reason) return <span className={className} data-gap={gap}>{text}</span>;
   return <GapWhy className={className} gap={gap} text={text} name={`${text}, reason`} rows={[reason]} />;
 }

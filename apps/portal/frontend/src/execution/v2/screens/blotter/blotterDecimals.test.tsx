@@ -48,9 +48,12 @@ describe("blotter cells", () => {
     expect(cells.map((c) => c.getAttribute("title"))).toEqual(["2.000000000000000000", "58312.900000000000000000"]);
   });
 
-  it("a stated absent or unreadable value still takes the Not available path, never 0", () => {
+  it("a stated absent or unreadable value is a muted dash with its reason in the tooltip, never 0", () => {
     const { container } = render(<><ExactText value={readExact(null)} /><ExactText value={readExact("0E-18")} /></>);
-    expect(container.textContent).toBe("Not availableNot available · unreadable value");
+    expect(container.textContent).toBe("\u2014\u2014");
+    expect([...container.querySelectorAll(".exec-absent")].map((d) => d.getAttribute("aria-label"))).toEqual([
+      "Not available: The source published no value.", "Not available: The source published a value this screen cannot read.",
+    ]);
   });
 
   it("the CSV keeps the raw source values byte for byte", () => {
@@ -60,5 +63,35 @@ describe("blotter cells", () => {
     };
     const csv = blotterCsv([row], COLUMNS.filter((c) => ["order", "price", "qty"].includes(c.id)));
     expect(csv).toBe("Order,Price,Quantity\r\no1,58312.900000000000000000,2.000000000000000000\r\n");
+  });
+});
+
+describe("a long decimal is displayed at its kind's scale and the exact value stays on the element", () => {
+  const cells = (container: HTMLElement) => [...container.querySelectorAll("span.exec-num")];
+
+  it("price and fee: at most 8 decimals, trailing zeros trimmed, thousands grouped; title and data-exact carry the exact string", () => {
+    const { container } = render(<>
+      <ExactText value={readExact("60890.123456789012345")} kind="price" />
+      <ExactText value={readExact("0.000058400123456")} kind="fee" />
+      <ExactText value={readExact("0.012721000")} kind="fee" />
+    </>);
+    expect(cells(container).map((c) => c.textContent)).toEqual(["60,890.12345679", "0.0000584", "0.012721"]);
+    expect(cells(container).map((c) => c.getAttribute("data-exact"))).toEqual(["60890.123456789012345", "0.000058400123456", "0.012721000"]);
+    expect(cells(container).map((c) => c.getAttribute("title"))).toEqual(["60890.123456789012345", "0.000058400123456", "0.012721000"]);
+  });
+
+  it("a real value that eight places would print as zero keeps its own scale, never 0", () => {
+    const { container } = render(<ExactText value={readExact("0.000000001234")} kind="fee" />);
+    expect(cells(container)[0]!.textContent).toBe("0.000000001234");
+  });
+
+  it("an absence is a muted dash with the reason in the tooltip and the accessible name, never a sentence or a zero", () => {
+    const { container } = render(<><ExactText value={readExact(null)} /><ExactText value={readExact("0E-18")} /></>);
+    const dashes = [...container.querySelectorAll(".exec-absent")];
+    expect(dashes.map((d) => d.textContent)).toEqual(["\u2014", "\u2014"]);
+    expect(dashes.map((d) => d.getAttribute("aria-label"))).toEqual([
+      "Not available: The source published no value.", "Not available: The source published a value this screen cannot read.",
+    ]);
+    expect(container.textContent).not.toMatch(/Not available|Not published|\b0\b/);
   });
 });

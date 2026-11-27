@@ -128,8 +128,9 @@ describe("exact numbers", () => {
     expect(rows.some((r) => cellOf(r, "Price") === "At market")).toBe(true);
     const text = table().textContent ?? "";
     expect(text).not.toMatch(/\b\d+(\.\d+)?\s?[kKmMbB]\b/);
-    expect(text).not.toMatch(/[—–]/);
+    // A cell with no value is a muted dash (the reason is in its tooltip), never a sentence and never a zero.
     expect(text).not.toContain("…");
+    expect(text).not.toMatch(/Not available|Not published/);
   });
 
   it("holds the full string on the title, for copy", async () => {

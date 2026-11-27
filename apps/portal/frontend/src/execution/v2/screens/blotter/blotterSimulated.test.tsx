@@ -98,7 +98,7 @@ describe("simulated order rows", () => {
 });
 
 describe("the screen", () => {
-  it("prints deployment over venue, average price, fee with currency, and No fill for an idle order", async () => {
+  it("prints deployment over venue, average price, fee with currency, and a dash for an idle order", async () => {
     render(<MemoryRouter initialEntries={["/execution/blotter"]}><BlotterScreen api={httpApi()} /></MemoryRouter>);
     const table = await screen.findByRole("table", { name: "Orders" });
     const rows = within(table).getAllByRole("row").slice(1).filter((r) => !r.classList.contains("exec-blt2-kid"));
@@ -107,8 +107,10 @@ describe("the screen", () => {
     expect(cell(rows[0]!, "Avg price")).toMatch(/\d/);
     expect(cell(rows[0]!, "Fee")).toMatch(/USDT$/);
     const idle = rows.find((r) => /Accepted|Canceled|Submitted/.test(cell(r, "Status")))!;
-    expect(cell(idle, "Avg price")).toBe("No fill");
-    expect(cell(idle, "Fee")).toBe("No fill");
+    // An idle order has nothing to average or charge: a muted dash, with the reason in its tooltip and accessible name.
+    expect(cell(idle, "Avg price")).toBe("\u2014");
+    expect(cell(idle, "Fee")).toBe("\u2014");
+    expect(idle.querySelector("td[data-l='Fee'] [aria-label]")?.getAttribute("aria-label")).toBe("Not available: Nothing has traded on this order");
     // Nothing is abbreviated or ellipsised.
     expect(table.textContent).not.toMatch(/…|\.\.\./);
   });
