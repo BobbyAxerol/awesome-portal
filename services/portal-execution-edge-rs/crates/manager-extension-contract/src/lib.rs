@@ -24,6 +24,20 @@ pub const MARKET_CONTEXT_LATEST_MAXIMUM_RESPONSE_BYTES: usize = 1_048_576;
 pub const MARKET_CONTEXT_CANDLES_MAXIMUM_RESPONSE_BYTES: usize = 8_388_608;
 pub const EVENT_LEDGER_MAXIMUM_RESPONSE_BYTES: usize = 8_388_608;
 pub const EVENT_LEDGER_MAXIMUM_PAGE_ROWS: u16 = 1_000;
+/// Contract revision of the fixed Manager publication operation.  The TS
+/// facade states it in the `x-manager-contract` response header and in the
+/// envelope; Core's decoder pins the same value.
+pub const MANAGER_PUBLICATION_CONTRACT_REVISION: &str =
+    "trading-system.portal-execution.manager-publication.v1";
+/// Wire cap of one publication response (the envelope included).  Core accepts
+/// 786,432 B to 1 MiB; the document itself is capped lower, see below.
+pub const MANAGER_PUBLICATION_MAXIMUM_RESPONSE_BYTES: usize = 1_048_576;
+/// Hard cap of the compact `data` object (the TS page: `{document, page}`),
+/// the TS producer's v1 single-page bound (768 KiB).
+pub const MANAGER_PUBLICATION_MAXIMUM_DATA_BYTES: usize = 786_432;
+const PUBLICATION_ENVELOPE_SCHEMA: &str =
+    "trading-system.portal-execution.manager-publication-envelope.v1";
+const PUBLICATION_DOCUMENT_SCHEMA: &str = "trading-system.manager-publication.v1";
 
 const MARKET_SCHEMA_VERSION: &str = "trading-system.portal-execution.market-context-envelope.v1";
 const EVENT_SCHEMA_VERSION: &str = "trading-system.portal-execution.event-ledger-envelope.v1";
@@ -58,9 +72,17 @@ pub enum ManagerExtensionRequest {
         cursor: String,
         page_rows: u16,
     },
+    /// The fixed Manager publication read: no argument, one page (v1).
+    Publication,
 }
 
 impl ManagerExtensionRequest {
+    /// Builds the fixed, argument-free Manager publication operation.
+    #[must_use]
+    pub const fn publication() -> Self {
+        Self::Publication
+    }
+
     /// Builds the fixed latest-observation operation.
     ///
     /// # Errors
@@ -190,6 +212,10 @@ impl ManagerExtensionRequest {
                     ("page_rows", page_rows.to_string()),
                 ],
             },
+            Self::Publication => ExtensionRequestBlueprint {
+                path: "/portal/execution/v2/manager/publication",
+                query: Vec::new(),
+            },
         }
     }
 
@@ -223,9 +249,10 @@ impl ManagerExtensionRequest {
                     ),
                 ],
             },
-            Self::MarketLatest { .. } | Self::EventAnchor { .. } | Self::EventTail { .. } => {
-                self.blueprint()
-            }
+            Self::MarketLatest { .. }
+            | Self::EventAnchor { .. }
+            | Self::EventTail { .. }
+            | Self::Publication => self.blueprint(),
         }
     }
 
@@ -236,6 +263,7 @@ impl ManagerExtensionRequest {
                 MARKET_CONTEXT_CONTRACT_REVISION
             }
             Self::EventAnchor { .. } | Self::EventTail { .. } => EVENT_LEDGER_CONTRACT_REVISION,
+            Self::Publication => MANAGER_PUBLICATION_CONTRACT_REVISION,
         }
     }
 
@@ -247,6 +275,7 @@ impl ManagerExtensionRequest {
             Self::EventAnchor { .. } | Self::EventTail { .. } => {
                 EVENT_LEDGER_MAXIMUM_RESPONSE_BYTES
             }
+            Self::Publication => MANAGER_PUBLICATION_MAXIMUM_RESPONSE_BYTES,
         }
     }
 }
@@ -277,7 +306,27 @@ pub enum ManagerExtensionRead {
     Market(MarketContextEnvelope),
     EventAnchor(EventAnchor),
     EventTail(EventTail),
+    Publication(PublicationEnvelope),
     Unavailable(ManagerExtensionUnavailable),
+}
+
+/// A validated publication envelope.  The TS document under `data` is carried
+/// as the parsed value; the Edge neither recomputes nor rewrites it.
+#[derive(Debug, Clone)]
+pub struct PublicationEnvelope {
+    wire: Value,
+}
+
+impl PublicationEnvelope {
+    #[must_use]
+    pub fn wire(&self) -> &Value {
+        &self.wire
+    }
+
+    #[must_use]
+    pub fn into_wire(self) -> Value {
+        self.wire
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -375,6 +424,7 @@ pub fn decode_extension_success_for_profile(
         ManagerExtensionRequest::EventAnchor { .. } | ManagerExtensionRequest::EventTail { .. } => {
             EVENT_SCHEMA_VERSION
         }
+        ManagerExtensionRequest::Publication => PUBLICATION_ENVELOPE_SCHEMA,
     };
     if text(object, "schema_version", 160)? != expected_schema
         || !matches!(
@@ -404,7 +454,95 @@ pub fn decode_extension_success_for_profile(
         ManagerExtensionRequest::EventTail { .. } => {
             Ok(ManagerExtensionRead::EventTail(decode_event_tail(data)?))
         }
+        ManagerExtensionRequest::Publication => {
+            validate_publication(object, data, expected_profile_id)?;
+            Ok(ManagerExtensionRead::Publication(PublicationEnvelope {
+                wire: value,
+            }))
+        }
     }
+}
+
+const PUBLICATION_ENVELOPE_KEYS: [&str; 10] = [
+    "contract_revision",
+    "authority",
+    "profile_id",
+    "availability",
+    "catalogue_sha256",
+    "schema_version",
+    "freshness",
+    "completeness",
+    "as_of_ms",
+    "data",
+];
+
+fn is_sha256_prefixed(value: &str) -> bool {
+    value.strip_prefix("sha256:").is_some_and(|hex| {
+        hex.len() == 64
+            && hex
+                .bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+    })
+}
+
+/// Validates the publication envelope and the shell of the TS document.  It
+/// pins identity, single-page shape, digest equality and the byte cap; it does
+/// not recompute census, facts or digests (Core's adapter does).
+fn validate_publication(
+    envelope: &Map<String, Value>,
+    data: &Value,
+    expected_profile_id: &str,
+) -> Result<(), ExtensionContractError> {
+    let invalid = ExtensionContractError::InvalidPublication;
+    if envelope.len() != PUBLICATION_ENVELOPE_KEYS.len()
+        || PUBLICATION_ENVELOPE_KEYS
+            .iter()
+            .any(|key| !envelope.contains_key(*key))
+    {
+        return Err(invalid);
+    }
+    let catalogue = text(envelope, "catalogue_sha256", 71)?;
+    if !is_sha256_prefixed(&catalogue) {
+        return Err(invalid);
+    }
+    let data = object(data)?;
+    if data.len() != 2 {
+        return Err(invalid);
+    }
+    let document = object(object_value(data, "document")?)?;
+    let page = object(object_value(data, "page")?)?;
+    // Compact size of `data` is the producer's page body bound.
+    let compact = serde_json::to_vec(&Value::Object(data.clone()))
+        .map_err(|_| ExtensionContractError::InvalidJson)?;
+    if compact.len() > MANAGER_PUBLICATION_MAXIMUM_DATA_BYTES {
+        return Err(ExtensionContractError::PublicationTooLarge);
+    }
+    let seals = object(object_value(document, "seals")?)?;
+    let cut = object(object_value(document, "cut")?)?;
+    let quality = object(object_value(document, "quality")?)?;
+    if text(document, "schema_version", 160)? != PUBLICATION_DOCUMENT_SCHEMA
+        || text(document, "profile_id", 128)? != expected_profile_id
+        || text(seals, "catalogue_sha256", 64)? != catalogue["sha256:".len()..]
+        || utc_ms(cut.get("as_of_ms"))? != utc_ms(envelope.get("as_of_ms"))?
+        || text(quality, "freshness", 32)? != text(envelope, "freshness", 32)?
+        || text(quality, "completeness", 32)? != text(envelope, "completeness", 32)?
+    {
+        return Err(invalid);
+    }
+    let page_digest = text(page, "page_digest", 71)?;
+    let document_digest = text(page, "document_digest", 71)?;
+    let revision = text(page, "publication_revision", 71)?;
+    if page.get("page_index").and_then(Value::as_u64) != Some(0)
+        || page.get("page_count").and_then(Value::as_u64) != Some(1)
+        || !is_sha256_prefixed(&page_digest)
+        || page_digest != document_digest
+        || document_digest != revision
+        || !object(object_value(page, "cut_token")?)
+            .is_ok_and(|token| token.contains_key("source_set_digest"))
+    {
+        return Err(invalid);
+    }
+    Ok(())
 }
 
 /// Decodes a Manager-style 503 without treating it as a successful empty
@@ -476,7 +614,9 @@ pub fn adapt_data_layer_market_response_for_profile(
             &value,
             received_at,
         )?,
-        ManagerExtensionRequest::EventAnchor { .. } | ManagerExtensionRequest::EventTail { .. } => {
+        ManagerExtensionRequest::EventAnchor { .. }
+        | ManagerExtensionRequest::EventTail { .. }
+        | ManagerExtensionRequest::Publication => {
             return Err(ExtensionContractError::InvalidMarketData);
         }
     };
@@ -1123,6 +1263,10 @@ pub enum ExtensionContractError {
     InvalidTimestamp,
     #[error("Manager extension unavailable response is invalid")]
     InvalidUnavailable,
+    #[error("Manager publication envelope or document shell is invalid")]
+    InvalidPublication,
+    #[error("Manager publication data is above the single-page byte bound")]
+    PublicationTooLarge,
 }
 
 #[cfg(test)]

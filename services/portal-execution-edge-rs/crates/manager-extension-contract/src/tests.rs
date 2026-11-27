@@ -229,3 +229,193 @@ fn data_layer_adapter_rejects_profile_venue_and_non_decimal_drift() {
     )
     .is_err());
 }
+
+const PUBLICATION_PROFILE: &str = "PAPER_OKX_SWAP";
+
+fn publication_envelope() -> Value {
+    let digest = format!("sha256:{}", "d".repeat(64));
+    serde_json::json!({
+        "contract_revision": MANAGER_PUBLICATION_CONTRACT_REVISION,
+        "authority": "EXECUTION_CELL",
+        "profile_id": PUBLICATION_PROFILE,
+        "availability": "AVAILABLE",
+        "catalogue_sha256": format!("sha256:{}", "a".repeat(64)),
+        "schema_version": "trading-system.portal-execution.manager-publication-envelope.v1",
+        "freshness": "FRESH",
+        "completeness": "COMPLETE",
+        "as_of_ms": 1_795_680_900_000_i64,
+        "data": {
+            "document": {
+                "schema_version": "trading-system.manager-publication.v1",
+                "profile_id": PUBLICATION_PROFILE,
+                "seals": {
+                    "catalogue_sha256": "a".repeat(64),
+                    "profile_sha256": "b".repeat(64),
+                    "field_policy_sha256": "c".repeat(64)
+                },
+                "cut": {"as_of_ms": 1_795_680_900_000_i64},
+                "quality": {"completeness": "COMPLETE", "freshness": "FRESH", "reasons": []},
+                "census": {"tuples": []},
+                "facts": []
+            },
+            "page": {
+                "page_index": 0,
+                "page_count": 1,
+                "page_digest": digest,
+                "document_digest": digest,
+                "publication_revision": digest,
+                "cut_token": {"as_of_ms": 1_795_680_900_000_i64, "source_set_digest": digest}
+            }
+        }
+    })
+}
+
+fn decode_publication(value: &Value) -> Result<ManagerExtensionRead, ExtensionContractError> {
+    decode_extension_success_for_profile(
+        &ManagerExtensionRequest::publication(),
+        value.to_string().as_bytes(),
+        PUBLICATION_PROFILE,
+    )
+}
+
+#[test]
+fn publication_is_a_fixed_argument_free_operation() {
+    let request = ManagerExtensionRequest::publication();
+    let blueprint = request.blueprint();
+    assert_eq!(blueprint.path(), "/portal/execution/v2/manager/publication");
+    assert!(blueprint.query().is_empty());
+    assert_eq!(
+        request.expected_contract_revision(),
+        "trading-system.portal-execution.manager-publication.v1"
+    );
+    assert_eq!(request.maximum_response_bytes(), 1_048_576);
+    assert_eq!(request.data_layer_blueprint(), request.blueprint());
+}
+
+#[test]
+fn publication_envelope_is_relayed_unchanged_when_exact() {
+    let envelope = publication_envelope();
+    let ManagerExtensionRead::Publication(read) = decode_publication(&envelope).unwrap() else {
+        panic!("expected a publication read");
+    };
+    assert_eq!(read.wire(), &envelope);
+    // Compact bytes of the relayed value equal the input compact bytes (Core's byte check).
+    assert_eq!(
+        serde_json::to_vec(&read.into_wire()).unwrap(),
+        serde_json::to_vec(&envelope).unwrap()
+    );
+}
+
+#[test]
+fn publication_refuses_identity_shape_digest_and_binding_drift() {
+    type Mutation = fn(&mut Value);
+    let cases: [(&str, Mutation); 14] = [
+        ("foreign profile", |v| {
+            v["profile_id"] = "PAPER_BINANCE_USDM".into();
+        }),
+        ("document profile", |v| {
+            v["data"]["document"]["profile_id"] = "PAPER_BINANCE_USDM".into();
+        }),
+        ("extra envelope key", |v| v["extra"] = "x".into()),
+        ("missing catalogue", |v| {
+            v.as_object_mut().unwrap().remove("catalogue_sha256");
+        }),
+        ("unprefixed catalogue", |v| {
+            v["catalogue_sha256"] = "a".repeat(64).into();
+        }),
+        ("uppercase catalogue", |v| {
+            v["catalogue_sha256"] = format!("sha256:{}", "A".repeat(64)).into();
+        }),
+        ("seal mismatch", |v| {
+            v["data"]["document"]["seals"]["catalogue_sha256"] = "e".repeat(64).into();
+        }),
+        ("as_of mismatch", |v| v["as_of_ms"] = 1_i64.into()),
+        ("freshness mismatch", |v| v["freshness"] = "STALE".into()),
+        ("completeness mismatch", |v| {
+            v["completeness"] = "PARTIAL".into();
+        }),
+        ("two pages", |v| v["data"]["page"]["page_count"] = 2.into()),
+        ("digest mismatch", |v| {
+            v["data"]["page"]["page_digest"] = format!("sha256:{}", "e".repeat(64)).into();
+        }),
+        ("extra data key", |v| v["data"]["precomputed"] = Value::Null),
+        ("wrong document schema", |v| {
+            v["data"]["document"]["schema_version"] = "other".into();
+        }),
+    ];
+    for (name, mutate) in cases {
+        let mut value = publication_envelope();
+        mutate(&mut value);
+        assert!(
+            decode_publication(&value).is_err(),
+            "{name} must be refused"
+        );
+    }
+}
+
+#[test]
+fn publication_above_the_single_page_cap_is_a_typed_error() {
+    let mut value = publication_envelope();
+    value["data"]["document"]["facts"] = Value::Array(vec![Value::String(
+        "x".repeat(MANAGER_PUBLICATION_MAXIMUM_DATA_BYTES),
+    )]);
+    assert_eq!(
+        decode_publication(&value).unwrap_err(),
+        ExtensionContractError::PublicationTooLarge
+    );
+    // Exactly at the cap is accepted: data compact bytes == cap.
+    let mut value = publication_envelope();
+    let baseline = serde_json::to_vec(&value["data"]).unwrap().len();
+    let filler = MANAGER_PUBLICATION_MAXIMUM_DATA_BYTES - baseline - 2;
+    value["data"]["document"]["facts"] = Value::Array(vec![Value::String("x".repeat(filler))]);
+    assert_eq!(
+        serde_json::to_vec(&value["data"]).unwrap().len(),
+        MANAGER_PUBLICATION_MAXIMUM_DATA_BYTES
+    );
+    assert!(decode_publication(&value).is_ok());
+}
+
+#[test]
+fn publication_duplicate_keys_are_refused() {
+    let raw = publication_envelope().to_string().replacen(
+        "\"profile_id\":",
+        "\"profile_id\":\"FOREIGN\",\"profile_id\":",
+        1,
+    );
+    assert!(matches!(
+        decode_extension_success_for_profile(
+            &ManagerExtensionRequest::publication(),
+            raw.as_bytes(),
+            PUBLICATION_PROFILE
+        ),
+        Err(ExtensionContractError::InvalidJson)
+    ));
+}
+
+/// Optional real-path check (not run in CI): `PUBLICATION_SAMPLE_PATH` points
+/// at a TS producer page (`{document, page}`, canonical bytes). The test wraps
+/// it in the envelope, decodes it, and proves the relayed compact bytes equal
+/// the original data bytes.
+#[test]
+#[ignore = "needs PUBLICATION_SAMPLE_PATH"]
+fn real_producer_sample_round_trips_byte_for_byte() {
+    let path = std::env::var("PUBLICATION_SAMPLE_PATH").expect("PUBLICATION_SAMPLE_PATH");
+    let raw = std::fs::read(path).expect("sample");
+    let page: Value = serde_json::from_slice(&raw).expect("sample json");
+    let mut envelope = publication_envelope();
+    let seals = page["document"]["seals"]["catalogue_sha256"]
+        .as_str()
+        .expect("seal")
+        .to_owned();
+    envelope["catalogue_sha256"] = format!("sha256:{seals}").into();
+    envelope["as_of_ms"] = page["document"]["cut"]["as_of_ms"].clone();
+    envelope["data"] = page;
+    let ManagerExtensionRead::Publication(read) = decode_publication(&envelope).unwrap() else {
+        panic!("expected a publication read");
+    };
+    let relayed = serde_json::to_vec(&read.wire()["data"]).unwrap();
+    assert_eq!(
+        relayed, raw,
+        "Edge compact bytes must equal the producer bytes"
+    );
+}

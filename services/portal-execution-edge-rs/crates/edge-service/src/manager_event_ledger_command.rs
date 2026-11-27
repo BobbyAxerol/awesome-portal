@@ -752,7 +752,8 @@ fn unexpected_extension_read(read: &ManagerExtensionRead) -> ManagerEventLedgerC
         ManagerExtensionRead::Unavailable(_) => ManagerEventLedgerCommandError::SourceUnavailable,
         ManagerExtensionRead::Market(_)
         | ManagerExtensionRead::EventAnchor(_)
-        | ManagerExtensionRead::EventTail(_) => {
+        | ManagerExtensionRead::EventTail(_)
+        | ManagerExtensionRead::Publication(_) => {
             ManagerEventLedgerCommandError::UnexpectedExtensionPayload
         }
     }
