@@ -21,6 +21,7 @@ import OperationsV2 from "./index";
 import { auditEventsOf, incidentsOf, nextActionOf, openExceptionsOf } from "./opsViews";
 import { readOpsUrl, writeOpsUrl } from "./opsUrl";
 import { whyText } from "../../gapWhyTestUtil";
+import { seen } from "../../testkit/absent";
 
 afterEach(() => cleanup());
 
@@ -149,7 +150,7 @@ describe("Operations with the lane's rows", () => {
     const intent = within(dock).getByRole("region", { name: "Intent" });
     const receipt = within(dock).getByRole("region", { name: "Receipt" });
     const display = within(dock).getByRole("region", { name: "Display" });
-    expect(whyText(intent)).toContain("Not published: command preview (the Preview only intent axis)");
+    expect(seen(intent)).toContain("Not published: command preview (the Preview only intent axis)");
     expect(within(receipt).getByText("Unknown outcome")).toBeTruthy();
     expect(within(receipt).getByText("Awaiting receipt")).toBeTruthy();
     expect(receipt.textContent).toContain("Read at");

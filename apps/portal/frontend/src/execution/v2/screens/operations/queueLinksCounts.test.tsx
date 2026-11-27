@@ -227,8 +227,7 @@ describe("FE-042 incident links in the queue row", () => {
         "Account acc_TEST_ONLY_operational",
         "Open incident inc_TEST_ONLY_links_1, linked to operation op_TEST_ONLY_links_b",
         "Incident not attested, reason",
-        // The Display cell carries its own reason disclosure (Intent is said once above the table).
-        "Not available, reason",
+        // The absent Display cell is not a tab stop: the dash carries its reason in the tooltip.
         "Check original request",
       ]);
       expect(row.getAttribute("tabindex")).toBe("0");
@@ -517,7 +516,7 @@ describe("honesty across the whole screen", () => {
       mount(queueBody(edit));
       await table();
       const text = document.body.textContent ?? "";
-      expect(text).not.toMatch(/[—–]/);
+      expect(text).not.toMatch(/\u2013/);
       expect(text).not.toContain("N/A");
       expect(text).not.toMatch(/\bno incidents?\b/i);
     }

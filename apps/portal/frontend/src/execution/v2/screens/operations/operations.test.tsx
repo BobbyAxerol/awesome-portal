@@ -18,6 +18,7 @@ import OperationsV2, { MINE_REASON, PAGE_LIMIT, queryFor, ROW_CAP, type Operatio
 import { receiptOutcome, triageOutcome } from "./outcome";
 import type { UtcEpochMs } from "../../../screenDataContract";
 import { whyText } from "../../gapWhyTestUtil";
+import { DASH, seen } from "../../testkit/absent";
 
 afterEach(() => {
   cleanup();
@@ -121,8 +122,8 @@ describe("loaded queue", () => {
     expect(within(row).getByRole("button", { name: "Review" })).toBeTruthy();
     // Display has no source on this read: the cell says Not available with the request id behind its disclosure.
     const display = row.querySelector("td[data-l='Display']");
-    expect(display?.textContent).toContain("Not available");
-    expect(whyText(display ?? null)).toContain("Not published: receipt state and amounts");
+    expect(display?.textContent).toContain(DASH);
+    expect(seen(display ?? null)).toContain("Not published: receipt state and amounts");
     // Intent has no published field at all: one line above the table says so, not a placeholder per row.
     expect(row.querySelector("td[data-l='Intent']")).toBeNull();
     expect(document.querySelector(".exec-ops-na-line")?.textContent ?? "").toContain("Intent");
@@ -133,22 +134,22 @@ describe("loaded queue", () => {
     mount(api);
     await table();
     const text = document.body.textContent ?? "";
-    expect(text).not.toMatch(/[—–]/);
+    expect(text).not.toMatch(/\u2013/);
     expect(text).not.toContain("N/A");
-    const reasons = [...document.querySelectorAll("td[data-l='Display'], .exec-ops-na-line")].map((cell) => whyText(cell)).join("\n");
+    const reasons = [...document.querySelectorAll("td[data-l='Display'], .exec-ops-na-line")].map((cell) => (cell.matches(".exec-ops-na-line") ? whyText(cell) : seen(cell))).join("\n");
     expect(reasons).toContain("Not published: command preview (the Preview only intent axis)");
     expect(reasons).toContain("Not published: receipt state and amounts");
     fireEvent.click(screen.getByRole("tab", { name: "Audit" }));
-    expect(document.body.textContent).toContain("Not published: audit source: who did what");
+    expect(seen(document.body)).toContain("Not published: audit source: who did what");
     fireEvent.click(screen.getByRole("tab", { name: "Exceptions" }));
-    expect(document.body.textContent).toContain("Not published: event feed");
+    expect(seen(document.body)).toContain("Not published: event feed");
   });
 
   it("source health is a Not published panel with the integration state", async () => {
     const { api } = fakeApi();
     mount(api);
     await table();
-    expect(document.querySelector("details")?.textContent).toContain("Not published: audit source: who did what");
+    expect(seen(document.querySelector("details"))).toContain("Not published: audit source: who did what");
     expect(document.querySelector("details")?.textContent).toContain("unavailable");
   });
 });
@@ -173,7 +174,7 @@ describe("Source health summary (OP-7)", () => {
       "Real-funded Binance USDM◐Partial",
     ]);
     // The journal sentence stays: it is about the journal, not the profiles.
-    expect(document.querySelector("details")?.textContent).toContain("Not published: audit source: who did what");
+    expect(seen(document.querySelector("details"))).toContain("Not published: audit source: who did what");
   });
 
   it("counts only PARTIAL profiles as partial and names every other non-available state in its own words", async () => {
@@ -263,10 +264,10 @@ describe("Mine, Acknowledge, Resolve are disabled with a reason", () => {
     expect(whyText(gaps)).toContain("Who acknowledged or resolved it: Not published: audit source: who did what");
     // Intent and Display are their own sections, each with its own typed reason (they are not one merged line any more).
     const intent = within(dock).getByRole("region", { name: "Intent" });
-    expect(whyText(intent)).toContain("Not published: command preview (the Preview only intent axis)");
+    expect(seen(intent)).toContain("Not published: command preview (the Preview only intent axis)");
     const display = within(dock).getByRole("region", { name: "Display" });
-    expect(whyText(display)).toContain("Not published: receipt state and amounts");
-    expect(dock.textContent).not.toMatch(/[—–]/);
+    expect(seen(display)).toContain("Not published: receipt state and amounts");
+    expect(dock.textContent).not.toMatch(/\u2013/);
     fireEvent.click(within(dock).getByText("Close"));
     expect(screen.queryByRole("complementary")).toBeNull();
     expect(screen.getByTestId("where").textContent).not.toContain("sel=");

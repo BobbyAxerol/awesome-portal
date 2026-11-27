@@ -9,7 +9,7 @@
 import type { ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
-import { GapWhy, NOT_PUBLISHED, gapTitle, notPublishedText } from "../../blocks";
+import { AbsentValue, gapTitle, notPublishedText } from "../../blocks";
 import "../../css/blocks.css";
 import { withContext } from "../../urlState";
 
@@ -58,14 +58,13 @@ export interface NotPublishedProps {
   children?: ReactNode;
 }
 
-/** Inline: "Not published (FE-021)" plus what it means. */
+/** A gap: the shared dash; the request, what it means and the published reason code live in the tooltip and the accessible name only. */
 export function NotPublished({ id, reasonCode, children }: NotPublishedProps) {
+  const tip = [gapTitle(id, null, reasonCode), notPublishedText(id)].join(" \u00b7 ");
   return (
     <span className="exec-ops-np" data-gap={id}>
-      <GapWhy className="exec-ops-np-word" gap={id} text={NOT_PUBLISHED} name="Not published, reason" rows={[gapTitle(id, null, reasonCode)]} />
-      <span className="exec-blk-sr">{notPublishedText(id).slice(NOT_PUBLISHED.length)}</span>
+      <AbsentValue reason={tip} gap={id} />
       {children ? <> {children}</> : null}
-      {reasonCode ? <span className="exec-blk-sr"><span className="exec-ops-np-reason">{reasonCode}</span></span> : null}
     </span>
   );
 }

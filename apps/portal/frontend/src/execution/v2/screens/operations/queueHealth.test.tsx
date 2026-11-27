@@ -15,6 +15,7 @@ import type { ExecutionApi, Result } from "../../../api/ports";
 import { readOperationalQueueV2, type OperationalQueueReadV2 } from "../../readers/operationalQueue";
 import { loadCanonical } from "../../testkit/loadCanonical";
 import OperationsV2 from "./index";
+import { DASH } from "../../testkit/absent";
 
 afterEach(() => cleanup());
 
@@ -115,7 +116,7 @@ describe("the Receipt and Display columns", () => {
     await table();
     const rows = dataRows();
     const cells = rows.map((r) => cell(r, "Display"));
-    expect(cells.filter((c) => c.includes("Not published") || c.includes("Not available"))).toHaveLength(2);
+    expect(cells.filter((c) => c.includes(DASH))).toHaveLength(2);
     expect(cells.filter((c) => c.includes("Current"))).toHaveLength(1);
     for (const r of rows.slice(0, 2)) expect(cell(r, "Receipt")).not.toContain("Delivery:");
   });
