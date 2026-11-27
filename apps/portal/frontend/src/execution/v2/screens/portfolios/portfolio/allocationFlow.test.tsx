@@ -55,7 +55,7 @@ describe("Overview: the Capital panel", () => {
     const text = (label: string) => [...table.querySelectorAll("tr")].find((tr) => tr.querySelector("th")?.textContent === label)!.textContent ?? "";
     expect(text("Initial funds")).toContain("20,000.00");
     expect(text("Net external flows")).toContain("19,750.00");
-    expect(text("Net PnL")).toContain("-295.025");
+    expect(text("Net PnL")).toContain("-295.03");
     expect(text("Approved")).toContain("18,000.00");
     expect(text("Allocated")).toContain("14,580.00");
     expect(text("Recalling")).toContain("360.00");
@@ -76,8 +76,8 @@ describe("Overview: the Capital panel", () => {
   it("the Concentration card stacks the alpha shares the server publishes; the HHI is its own figure", async () => {
     mount(served());
     await ready();
-    const stack = await screen.findByRole("img", { name: /strat_btc 61\.724%, strat_eth 38\.276%/ });
-    expect(stack.getAttribute("aria-label")).toContain("strat_btc 61.724%");
+    const stack = await screen.findByRole("img", { name: /strat_btc 61\.72%, strat_eth 38\.28%/ });
+    expect(stack.getAttribute("aria-label")).toContain("strat_btc 61.72%");
     expect(stack.querySelectorAll(".exec-cap-seg")).toHaveLength(2);
     expect((stack.querySelectorAll(".exec-cap-seg")[0] as HTMLElement).style.width).toBe("61.724%");
   });

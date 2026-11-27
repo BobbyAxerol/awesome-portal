@@ -13,7 +13,7 @@ import { Fragment, type ReactNode } from "react";
 import type { CurrencyValue } from "../../../api/profileRead";
 import { readDecimal } from "../../boundary";
 import { ticketFree } from "../../ticketText";
-import { AbsentValue, gapTitle } from "../../blocks";
+import { AbsentValue, ExactNumber, gapTitle } from "../../blocks";
 import type { FlagKind } from "../../flagKinds";
 import type { Unpublished } from "./fe";
 
@@ -58,7 +58,7 @@ export function Money({ value, currency, signed = false, absent, omitCurrency = 
   return (
     <span className="exec-pf-money">
       <span className="exec-pf-num" data-full={decimal.full} data-tone={signed && decimal.tone !== "neutral" ? decimal.tone : undefined} title={omitCurrency && currency ? `${decimal.full} ${currency}` : decimal.full}>
-        {decimal.display}
+        <ExactNumber value={String(value)} kind="money" />
       </span>
       {currency && !omitCurrency ? <small className="exec-pf-unit"> {currency}</small> : null}
     </span>
