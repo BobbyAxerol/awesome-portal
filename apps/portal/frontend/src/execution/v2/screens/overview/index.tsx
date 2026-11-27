@@ -45,7 +45,7 @@ import { streamGate } from "../../../commandCenter";
 import { canonicalHref } from "../../../links";
 import { PanelSkeleton, PanelState } from "../../../components/states";
 import type { SseFactory } from "../../../sse";
-import { AbsentValue, NaWhy, GapWhy, SectionPanel, gapTitle, notPublishedText } from "../../blocks";
+import { AbsentValue, ExactNumber, NaWhy, GapWhy, SectionPanel, gapTitle, notPublishedText } from "../../blocks";
 import { CardsTable, type CardsColumn } from "../../cardsTable";
 import { Flag } from "../../Flag";
 import type { FlagKind } from "../../flagKinds";
@@ -248,7 +248,7 @@ function Cell({ label, children, note }: { label: string; children: ReactNode; n
 /** `signed` is for a P&L column only: allocation and exposure are sizes, and a green size reads as a gain. */
 function MoneyCell({ value, signed = false }: { value: CurrencyFact["allocation"]; signed?: boolean }) {
   if (value === null) return <AbsentValue className="exec-ov-na" />;
-  return <span className="exec-ov-num" title={value.full} data-tone={signed && value.tone !== "neutral" ? value.tone : undefined}>{value.display}</span>;
+  return <span className="exec-ov-num" data-tone={signed && value.tone !== "neutral" ? value.tone : undefined}><ExactNumber value={value.full} kind="money" /></span>;
 }
 
 const ENV_WORD: Readonly<Record<string, string>> = { live: "Real-funded", paper: "Paper", sandbox: "Sandbox" };

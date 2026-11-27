@@ -150,7 +150,7 @@ describe("observed ON: money formatting is the qualified cells' formatter", () =
     mount(api, true);
     await loaded();
     await waitFor(() => expect(value("NAV")).toContain("779"));
-    expect(value("NAV")).toBe("779,218.4042USD");
+    expect(value("NAV")).toBe("779,218.40USD");
     expect(value("NAV")).not.toContain("404229");
     expect(kpi("NAV").querySelector(".exec-ov-unit")?.textContent).toBe("USD");
     expect(value("Net PnL")).toMatch(/^-781\.\d{2,4}USD$/);

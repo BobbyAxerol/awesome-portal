@@ -141,8 +141,9 @@ describe("BUSY", () => {
     expect(rows.map((r) => r.querySelector("td[data-l='Currency']")?.textContent)).toEqual(["USD", "USDT"]);
     const usdt = rows[1]!;
     expect(usdt.querySelector("td[data-l='Allocation'] .exec-ov-num")?.textContent).toBe("150,000.50");
-    expect(usdt.querySelector("td[data-l='Allocation'] .exec-ov-num")?.getAttribute("title")).toBe("150000.50");
-    expect(usdt.querySelector("td[data-l='Exposure']")?.textContent).toBe("84,210.125");
+    expect(usdt.querySelector("td[data-l='Allocation'] .exec-xnum")?.getAttribute("data-exact") ?? usdt.querySelector("td[data-l='Allocation'] .exec-ov-num")?.getAttribute("title")).toBe("150000.50");
+    expect(usdt.querySelector("td[data-l='Exposure']")?.textContent).toBe("84,210.13");
+    expect(usdt.querySelector("td[data-l='Exposure'] .exec-xnum")?.getAttribute("data-exact")).toBe("84210.1250");
     const usd = rows[0]!;
     expect(usd.querySelector("td[data-l='Open-position PnL, net']")?.textContent).toBe("0.00001234");
     // Only the signed P&L column carries a sign colour; a green size would read as a gain.
