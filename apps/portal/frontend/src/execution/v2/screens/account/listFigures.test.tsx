@@ -14,7 +14,7 @@ import { SLOW } from "../../waitsTestUtil";
 import { V2_ROLE_PRESETS } from "../../shell/roleNav";
 import { loadCanonical } from "../../testkit/loadCanonical";
 import AccountScreen from "./index";
-import { DASH } from "../../testkit/absent";
+import { DASH, seen } from "../../testkit/absent";
 
 const session = vi.hoisted(() => ({ current: null as unknown }));
 vi.mock("../../../../auth/session", () => ({ useSession: () => session.current }));
@@ -67,6 +67,8 @@ afterEach(() => {
 const table = () => screen.getByRole("table", { name: "Bindings" });
 const rowsOf = () => within(table()).getAllByRole("row").slice(1);
 const cell = (row: HTMLElement, label: string) => row.querySelector(`td[data-l='${label}']`)?.textContent ?? "";
+/** The cell with its tooltips and accessible names: an absent figure is a dash and its reason lives there. */
+const lcell = (row: HTMLElement, label: string) => seen(row.querySelector(`td[data-l='${label}']`));
 const loaded = async () => screen.findByRole("table", { name: "Bindings" }, SLOW);
 const rowFor = (id: string) => rowsOf().find((row) => cell(row, "Binding · Venue").includes(id))!;
 const tabs = () => screen.getAllByRole("tab").map((tab) => tab.textContent ?? "");
@@ -97,7 +99,7 @@ describe("rows that carry published figures", () => {
     expect(cell(row, "Physical equity")).toContain(DASH);
     expect(cell(row, "Physical equity")).not.toMatch(/\d/);
     expect(cell(row, "Σ Virtual · Headroom")).toContain("1,200.50");
-    expect(cell(row, "Check")).toContain("Not available");
+    expect(lcell(row, "Check")).toContain("Not available");
     expect(cell(row, "Account")).toContain("0 sleeves"); // a counted zero, published as 0
   });
 
@@ -110,12 +112,12 @@ describe("rows that carry published figures", () => {
     expect(physical).toContain("5,000.10");
     expect(physical).toContain("7,000.00");
     expect(physical).not.toContain("12,000.10");
-    const virtual = cell(row, "Σ Virtual · Headroom");
+    const virtual = lcell(row, "Σ Virtual · Headroom");
     expect(virtual).toContain("2,500.00");
-    expect(virtual).toContain("No virtual sum in this currency"); // USDC has equity and no virtual entry
+    expect(virtual).toContain("No virtual sum in this currency"); // USDC has equity and no virtual entry (a dash; the reason is its tooltip)
     expect(virtual).toContain("Partial coverage");
     // Each currency is checked on its own: USDT within, USDC not available.
-    const check = cell(row, "Check");
+    const check = lcell(row, "Check");
     expect(check).toContain("Within physical");
     expect(check).toContain("Not available");
   });
@@ -125,8 +127,8 @@ describe("rows that carry published figures", () => {
     mount();
     await loaded();
     const legacy = rowFor("gate_legacy@GATE");
-    await waitFor(() => expect(cell(legacy, "Physical equity")).toContain("Account read failed"), SLOW);
-    expect(cell(legacy, "Check")).toContain("Not available");
+    await waitFor(() => expect(lcell(legacy, "Physical equity")).toContain("account read failed"), SLOW);
+    expect(lcell(legacy, "Check")).toContain("Not available");
   });
 
   it("a row whose producer published only some figure keys is read per row, not shown half and half", async () => {

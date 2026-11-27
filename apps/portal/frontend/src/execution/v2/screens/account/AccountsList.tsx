@@ -28,7 +28,7 @@ import { Flag } from "../../Flag";
 import { withOrigin } from "../../backTo";
 import { ENV_LABEL, serializeUrlParams, useExecUrlState, withContext, type ExecEnv } from "../../urlState";
 import { BindingDrawer } from "./BindingDrawer";
-import { StateFlag, CredentialFlag, Na, Updated, Value } from "./parts";
+import { StateFlag, CredentialFlag, Dash, Updated, Value } from "./parts";
 import { factKey, useBindingPages, useRowFacts } from "./reads";
 import {
   ACCESS_PATH, CREDENTIAL_FILTERS, ENV_TABS, ROW_CAP, ROW_FACTS_CAP, accountHref, checkOf, freshnessFlag, humanize, inScope, matchesCredential,
@@ -229,7 +229,7 @@ export function AccountsList({ api, binding = null, capabilities }: AccountsList
       numeric: true,
       render: (row) => {
         const state = factsOf(row);
-        if (state === "beyond") return <Na why={beyond} />;
+        if (state === "beyond") return <Dash why={beyond} />;
         if (state.phase === "loading") return <span className="exec-acct-sub">Loading</span>;
         return linesOf(state.facts, (line) => {
           // No sentence in the cell: an absent figure is the dash, the reason is in its tooltip.
@@ -238,7 +238,7 @@ export function AccountsList({ api, binding = null, capabilities }: AccountsList
             : line.physical !== null && line.physical.kind === "absent" ? "The venue report is not published." : null;
           return (
             <>
-              {gap !== null ? <Na why={gap} /> : <Value metric={line.physical} suffix={line.currency ?? undefined} />}
+              {gap !== null ? <Dash why={gap} /> : <Value metric={line.physical} suffix={line.currency ?? undefined} />}
               {line.partial === true ? <span className="exec-acct-sub">Partial coverage</span> : null}
             </>
           );
@@ -251,7 +251,7 @@ export function AccountsList({ api, binding = null, capabilities }: AccountsList
       numeric: true,
       render: (row) => {
         const state = factsOf(row);
-        if (state === "beyond") return <Na why={beyond} />;
+        if (state === "beyond") return <Dash why={beyond} />;
         if (state.phase === "loading") return <span className="exec-acct-sub">Loading</span>;
         return linesOf(state.facts, ({ virtual, headroom, currency, partial }) => {
           const gap = virtual === undefined
@@ -259,7 +259,7 @@ export function AccountsList({ api, binding = null, capabilities }: AccountsList
             : virtual !== null && virtual.kind === "absent" ? "The source reported no virtual sum." : null;
           return (
             <>
-              {gap !== null ? <Na why={gap} /> : <Value metric={virtual} suffix={currency ?? undefined} />}
+              {gap !== null ? <Dash why={gap} /> : <Value metric={virtual} suffix={currency ?? undefined} />}
               {gap === null ? <span className="exec-acct-sub">Headroom <Value metric={headroom} /></span> : null}
               {partial === true ? <span className="exec-acct-sub">Partial coverage</span> : null}
             </>
@@ -272,13 +272,13 @@ export function AccountsList({ api, binding = null, capabilities }: AccountsList
       label: "Check",
       render: (row) => {
         const state = factsOf(row);
-        if (state === "beyond") return <Na why={beyond} />;
+        if (state === "beyond") return <Dash why={beyond} />;
         if (state.phase === "loading") return <span className="exec-acct-sub">Loading</span>;
         const flagOf = (line: ListRowFacts) => {
           const word = checkOf(line.physical, line.virtual);
           if (word.kind === "within") return <Flag kind="ok" label="Within physical" size="sm" />;
           if (word.kind === "exceeded") return <Flag kind="attention" label="Exceeded" size="sm" />;
-          return <Na why={line.physical === undefined && line.physicalWhy !== undefined ? line.physicalWhy : word.reason} />;
+          return <Dash why={line.physical === undefined && line.physicalWhy !== undefined ? line.physicalWhy : word.reason} />;
         };
         // One currency: the flag as before. Several: each line names its currency, and no line speaks for another.
         if (state.facts.more === undefined) return flagOf(state.facts);

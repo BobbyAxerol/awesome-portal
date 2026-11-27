@@ -17,7 +17,12 @@ import "../../css/account.css";
 export const NOT_AVAILABLE = "Not available";
 
 export function Na({ why }: { why?: string }) {
-  // The shared dash; the reason is in its tooltip and accessible name, never in a visible sentence.
+  // The reason sits behind a disclosure (RV-06), never only in a hover; the visible word is enough to decide.
+  return <NaWhy reason={why} text={NOT_AVAILABLE} className="exec-acct-na" />;
+}
+
+/** A cell of the bindings list with no figure: the shared dash, its reason only in the tooltip and the accessible name. */
+export function Dash({ why }: { why?: string }) {
   return <AbsentValue reason={why} className="exec-acct-na" />;
 }
 
