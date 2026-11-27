@@ -835,7 +835,17 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
             ) : (
               <MultiPick name="Portfolio" complete={false} options={mergeSeen(seenFacets.portfolio, portfolios).map((value) => ({ value, label: value }))} selected={portfolios} onChange={(next) => setMany({ portfolio: serializeHealths(next) })} />
             );
-            const metricFilters = archived || !datasetMode ? null : (
+            // The research layout's facet row, present when the Manager dataset is not: disabled controls whose reason is in their tooltip, so the
+            // page has its full shape and nothing pretends to filter.
+            const MANAGER_FACET_WHY = "Needs the Manager dataset, which is not published to this read yet.";
+            const listFacets = archived || datasetMode ? null : (
+              <div className="exec-fleet-tool2" role="group" aria-label="Metric filters" data-testid="list-facets">
+                {["Venue: all", "Source: all", "Ranges", "Compare selected", "Export"].map((label) => (
+                  <button key={label} type="button" className="exec-fleet-select" disabled title={MANAGER_FACET_WHY} aria-label={`${label.replace(": all", "")}, not available`}>{label}</button>
+                ))}
+              </div>
+            );
+            const metricFilters = archived || !datasetMode ? listFacets : (
             <div className="exec-fleet-tool2" role="group" aria-label="Metric filters">
               <MultiPick name="Venue" complete={false} options={mergeSeen(seenFacets.venue, venues).map((value) => ({ value, label: value }))} selected={venues} onChange={(next) => setMany({ venue: serializeHealths(next) })} />
               <MultiPick name="Source" complete={false} options={mergeSeen(seenFacets.source, sources).map((value) => ({ value, label: humanize(value) }))} selected={sources} onChange={(next) => setMany({ source: serializeHealths(next) })} />

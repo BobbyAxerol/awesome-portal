@@ -17,7 +17,7 @@ import { CardsTable, type CardsColumn } from "../../cardsTable";
 import { Flag } from "../../Flag";
 import type { FlagKind } from "../../flagKinds";
 import { FE_STAGE_ENTRY } from "./fleetDatasetModel";
-import { MONEY_COLUMN_WHY, MONEY_FIGURE_BASIS, humanize, notPublished, type FleetColumnKey, type FleetMoney, type FleetRow } from "./fleetModel";
+import { MANAGER_COLUMN_WHY, MONEY_COLUMN_WHY, MONEY_FIGURE_BASIS, humanize, notPublished, type FleetColumnKey, type FleetMoney, type FleetRow } from "./fleetModel";
 
 import "../../css/fleet.css";
 import "./fleetMetrics.css";
@@ -28,9 +28,16 @@ export function NotPublishedText({ fact }: { fact: { fe: string; what: string } 
   return <span className="exec-fleet-np">{notPublished(fact)}</span>;
 }
 
-/** A money cell the register does not give this table. The visible word is "Not available"; the reason is behind its disclosure (RV-06). */
+/**
+ * An absent figure: a muted dash on screen, the reason only in the tooltip and the accessible name (design standard of the fixture look:
+ * a cell never explains itself in words). This is the one place the Fleet table draws absence, so the shared absence primitive swaps in here.
+ */
+export function Dash({ why }: { why: string }) {
+  return <span className="exec-fleet-np exec-fleet-dash" role="img" aria-label={`Not available. ${why}`} title={why}>{"\u2013"}</span>;
+}
+
 function MoneyGap({ why }: { why: string }) {
-  return <NaWhy reason={why} className="exec-fleet-np" />;
+  return <Dash why={why} />;
 }
 
 /**
@@ -50,21 +57,29 @@ function MoneyCell({ money, basis, gap, signed = false }: { money: FleetMoney; b
         <span
           key={line.currency}
           className="exec-fleet-name exec-mgr-num"
-          title={[`${line.value} ${line.currency}`, ...(line.detail ?? []).map((d) => `${d.label} ${moneyText(d.value, line.currency, false)}`)].join(" · ")}
+          title={[`${line.value} ${line.currency}`, ...(line.detail ?? []).map((d) => `${d.label} ${moneyText(d.value, line.currency, false)}`), basis].join(" · ")}
         >
           {moneyText(line.value, line.currency, signed)}
         </span>
       ))}
-      <span className="exec-fleet-version">{basis}</span>
     </span>
   );
+}
+
+/** The economic domain of the alpha's current stage, in the tabs' own words (Canary and Live are Real-funded). No stage, no tag. */
+function domainOf(stageCode: string): { id: string; label: string } | null {
+  const code = stageCode.toUpperCase();
+  return code === "LIVE" || code === "CANARY" ? { id: "real", label: "Real-funded" } : code === "PAPER" ? { id: "paper", label: "Paper" } : code === "SANDBOX" ? { id: "sandbox", label: "Sandbox" } : null;
 }
 
 function AlphaCell({ row }: { row: FleetRow }) {
   return (
     <span className="exec-fleet-alpha">
       <span className="exec-fleet-name">{row.label}</span>
-      <span className="exec-fleet-version">{row.version}</span>
+      <span className="exec-fleet-version">
+        {row.version}
+        {domainOf(row.stageCode) ? <span className="exec-fleet-domaintag" data-domain={domainOf(row.stageCode)!.id}> {"\u25a0"} {domainOf(row.stageCode)!.label}</span> : null}
+      </span>
     </span>
   );
 }
@@ -127,7 +142,7 @@ function DeploymentsCell({ row }: { row: FleetRow }) {
 /** The 30-day equity line of one row: drawn only from a published series, otherwise a typed "Not published" with the reason; nothing while no read was made. */
 function SparkCell({ spark }: { spark: EquitySpark | undefined }) {
   if (spark === undefined) return null;
-  if (spark.kind === "absent") return <NaWhy reason={`The 30-day equity series is not published for this row (${spark.reason}).`} text="Not published" className="exec-fleet-np" />;
+  if (spark.kind === "absent") return <Dash why={`The 30-day equity series is not published for this row (${spark.reason}).`} />;
   return (
     <span className="exec-fleet-spark" title={`30-day equity, daily closes of the ${spark.environment} book (Portal history mirror); other books are never drawn into it`}>
       <Spark values={spark.values} unit="money" label={`Equity, 30 days, ${spark.environment}`} width={64} height={16} />
@@ -151,11 +166,11 @@ export interface FleetTableProps {
 export function FleetTable({ rows, selectedKey, onOpen, empty, hidden, freshness, sparks = null }: FleetTableProps) {
   const all: readonly (CardsColumn<FleetRow> & { key: "alpha" | FleetColumnKey })[] = [
     { key: "alpha", label: "Alpha", render: (row) => <AlphaCell row={row} /> },
-    { key: "owner", label: "Owner", render: (row) => row.owner },
+    { key: "owner", label: "Owner", render: (row) => (row.owner === null || row.owner === "Not available" ? <Dash why="The read published no owner for this alpha." /> : row.owner) },
     {
       key: "portfolios",
       label: "Portfolios",
-      render: (row) => (row.portfolios.length > 0 ? row.portfolios.join(", ") : <span className="exec-fleet-none">None attached</span>),
+      render: (row) => (row.portfolios.length > 0 ? row.portfolios.join(", ") : <Dash why="No portfolio is attached to this alpha." />),
     },
     { key: "stage", label: "Stage", render: (row) => <StageCell row={row} /> },
     {
@@ -163,13 +178,16 @@ export function FleetTable({ rows, selectedKey, onOpen, empty, hidden, freshness
       label: "In stage",
       // The fleet read carries no stage entry time (only the alpha's last update), so days in stage is not stated here: never derived from
       // `updated_at`. The Manager dataset publishes it (FE-027).
-      render: () => <NaWhy reason={`${notPublished(FE_STAGE_ENTRY)}. The fleet read carries no stage entry time (STAGE_ENTRY_TIME_NOT_PUBLISHED); days in stage is never worked out from the last update.`} text="Not published" className="exec-fleet-np" />,
+      render: () => <Dash why={`${notPublished(FE_STAGE_ENTRY)}. The fleet read carries no stage entry time (STAGE_ENTRY_TIME_NOT_PUBLISHED); days in stage is never worked out from the last update.`} />,
     },
+    { key: "qbts", label: "QBTS", render: () => <Dash why={MANAGER_COLUMN_WHY.qbts} /> },
     { key: "allocation", label: "Allocation", numeric: true, render: (row) => <MoneyCell money={row.allocation} basis={MONEY_FIGURE_BASIS.allocation} gap={MONEY_COLUMN_WHY.allocation} /> },
     { key: "pnl", label: "Net PnL", numeric: true, render: (row) => <MoneyCell money={row.netPnl} basis={MONEY_FIGURE_BASIS.pnl} gap={MONEY_COLUMN_WHY.pnl} signed /> },
+    { key: "mdd", label: "MDD", numeric: true, render: () => <Dash why={MANAGER_COLUMN_WHY.mdd} /> },
+    { key: "winrate", label: "Winrate", numeric: true, render: () => <Dash why={MANAGER_COLUMN_WHY.winrate} /> },
     {
       key: "equity",
-      label: "Equity",
+      label: "Equity 30D",
       // No equity figure is published; a balance is shown only as a balance, with the equity series' own reason kept in the disclosure.
       render: (row) => (
         <span className="exec-fleet-equity">

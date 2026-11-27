@@ -87,14 +87,15 @@ describe("(2) domain legend and per-domain chips", () => {
 });
 
 describe("(3) In stage column", () => {
-  it("is a column, and every cell says Not published with its reason: the fleet read carries no stage entry time", async () => {
+  it("is a column, and every cell is the dash with its reason in the tooltip: the fleet read carries no stage entry time", async () => {
     const { api } = makeApi();
     mount(api);
     await ready();
     expect(within(table()).getAllByRole("columnheader").map((h) => h.textContent)).toContain("In stage");
     for (const row of rows()) {
       const text = cell(row, "In stage");
-      expect(text).toContain("Not published");
+      expect(text).toBe("\u2013");
+      expect(row.querySelector("td[data-l='In stage'] .exec-fleet-dash")?.getAttribute("title")).toContain("no stage entry time");
       expect(text).not.toMatch(/\d+ days?/);
     }
   });
@@ -114,9 +115,9 @@ describe("(4) FRESH / STALE chip beside Health", () => {
 
 describe("(5) Equity 30D sparkline", () => {
   const alphaIds = (): string[] => readAlphaFleet(alphaFleet(new URLSearchParams()).body)!.page.rows.map((row) => row.alphaId);
-  const spark = (row: HTMLElement) => row.querySelector("td[data-l='Equity'] .exec-fleet-spark");
+  const spark = (row: HTMLElement) => row.querySelector("td[data-l='Equity 30D'] .exec-fleet-spark");
 
-  it("draws a line only for an alpha with a published series in exactly one environment; the other rows say Not published", async () => {
+  it("draws a line only for an alpha with a published series in exactly one environment; the other rows show the dash", async () => {
     const [first] = alphaIds();
     const getEquitySparklines = vi.fn(async (environment?: string) =>
       ({ ok: true as const, value: environment === "paper" ? { [first!]: [100, 101, 103, 102] } : {} }));
@@ -125,7 +126,7 @@ describe("(5) Equity 30D sparkline", () => {
     await ready();
     await waitFor(() => expect(spark(rows()[0]!)).not.toBeNull(), SLOW);
     expect(rows().slice(1).every((row) => spark(row) === null)).toBe(true);
-    expect(cell(rows()[1]!, "Equity")).toContain("Not published");
+    expect(rows()[1]!.querySelector("td[data-l='Equity 30D'] .exec-fleet-dash")).not.toBeNull();
     // Every environment is read apart; nothing is merged.
     expect(getEquitySparklines.mock.calls.map(([environment]) => environment).sort()).toEqual(["live", "paper", "sandbox"]);
   });
@@ -139,7 +140,7 @@ describe("(5) Equity 30D sparkline", () => {
     const { api } = makeApi({ getEquitySparklines });
     mount(api);
     await ready();
-    await waitFor(() => expect(cell(rows()[0]!, "Equity")).toContain("Not published"), SLOW);
+    await waitFor(() => expect(rows()[0]!.querySelector("td[data-l='Equity 30D'] .exec-fleet-dash")).not.toBeNull(), SLOW);
     expect(rows().every((row) => spark(row) === null)).toBe(true);
   });
 
@@ -148,5 +149,23 @@ describe("(5) Equity 30D sparkline", () => {
     mount(api);
     await ready();
     expect(rows().every((row) => spark(row) === null)).toBe(true);
+  });
+});
+
+describe("research layout: Manager columns and facets are present without the Manager dataset", () => {
+  it("has QBTS, MDD and Winrate columns whose cells are the dash, and the facet row as disabled controls", async () => {
+    const { api } = makeApi();
+    mount(api);
+    await ready();
+    const headers = within(table()).getAllByRole("columnheader").map((h) => h.textContent);
+    for (const name of ["Alpha", "Portfolios", "Stage", "In stage", "QBTS", "Allocation", "Net PnL", "MDD", "Winrate", "Equity 30D", "Health"]) expect(headers).toContain(name);
+    for (const row of rows()) for (const label of ["QBTS", "MDD", "Winrate"]) {
+      const dash = row.querySelector(`td[data-l='${label}'] .exec-fleet-dash`);
+      expect(dash?.textContent, label).toBe("–");
+      expect(dash?.getAttribute("title")).toContain("Manager dataset");
+    }
+    const facets = within(screen.getByTestId("list-facets")).getAllByRole("button");
+    expect(facets).toHaveLength(5);
+    for (const facet of facets) expect((facet as HTMLButtonElement).disabled).toBe(true);
   });
 });

@@ -90,7 +90,7 @@ describe("identity table", () => {
     expect(cell(rows[3]!, "Deployments")).toContain("2 deployments");
     expect(cell(rows[3]!, "Deployments")).toContain("Finding open");
     expect(cell(rows[4]!, "Deployments")).toContain("None deployed");
-    expect(cell(rows[4]!, "Owner")).toBe("Not available");
+    expect(cell(rows[4]!, "Owner")).toBe("\u2013");
   });
 
   it("prints counts only in the KPI strip and no money anywhere", async () => {
@@ -106,13 +106,17 @@ describe("identity table", () => {
     expect(tile("Research only")).toContain("1");
     // The hi-fi money columns are kept. A row whose register carries no figure says Not available; a row that carries one prints it
     // under the honest label (Source-reported, not TS-qualified), and the strip itself still holds counts only.
-    for (const label of ["Allocation", "Net PnL", "Equity"]) {
+    for (const label of ["Allocation", "Net PnL", "Equity 30D"]) {
       const cells = [...container.querySelectorAll(`td[data-l="${label}"]`)];
       expect(cells.length, label).toBeGreaterThan(0);
       for (const td of cells) {
         const text = td.textContent ?? "";
-        expect(text, label).toMatch(/^Not available|not TS-qualified/);
-        if (/USDT|EUR/.test(text)) expect(text, label).toContain("Source-reported, not TS-qualified");
+        // An absent figure is the dash; a figure carries its honest basis in its tooltip (never as a line of words inside the cell).
+        expect(text, label).toMatch(/^\u2013|USDT|EUR/);
+        if (/USDT|EUR/.test(text)) {
+          expect(td.querySelector("[title*='Source-reported, not TS-qualified']"), label).not.toBeNull();
+          expect(text, label).not.toContain("Source-reported");
+        }
       }
     }
     expect(within(strip).queryByText(/USDT/)).toBeNull();
@@ -128,13 +132,19 @@ describe("identity table", () => {
     expect(tile).toContain("Not read (unavailable): Workspace not found");
   });
 
-  it("never renders a dash, N/A or a bare zero for an absent value", async () => {
+  it("draws an absent value as the one muted dash (reason in its tooltip), never N/A, a bare zero or a hyphen", async () => {
     const { api } = makeApi();
     const { container } = mount(api);
     await loaded();
     const cells = [...container.querySelectorAll("td")].map((td) => (td.textContent ?? "").trim());
-    expect(cells.filter((t) => /^(-|–|—|N\/A|0)?$/.test(t))).toEqual([]);
-    expect(container.textContent).not.toMatch(/—|–|N\/A/);
+    expect(cells.filter((t) => /^(-|—|N\/A|0)?$/.test(t))).toEqual([]);
+    expect(container.textContent).not.toMatch(/—|N\/A/);
+    const dashes = [...container.querySelectorAll(".exec-fleet-dash")];
+    expect(dashes.length).toBeGreaterThan(0);
+    for (const dash of dashes) {
+      expect(dash.textContent).toBe("\u2013");
+      expect(dash.getAttribute("title")?.length ?? 0).toBeGreaterThan(0);
+    }
   });
 
   it("marks every cell with its column label, so the same markup stacks as cards at 660px and below", async () => {
@@ -143,7 +153,7 @@ describe("identity table", () => {
     await loaded();
     for (const row of within(table()).getAllByRole("row").slice(1)) {
       expect([...row.querySelectorAll("td")].map((td) => td.getAttribute("data-l"))).toEqual([
-        "Alpha", "Owner", "Portfolios", "Stage", "In stage", "Allocation", "Net PnL", "Equity", "Health", "Deployments",
+        "Alpha", "Owner", "Portfolios", "Stage", "In stage", "QBTS", "Allocation", "Net PnL", "MDD", "Winrate", "Equity 30D", "Health", "Deployments",
       ]);
     }
     expect(table().className).toBe("exec-cards");
@@ -156,7 +166,7 @@ describe("identity table", () => {
     for (const row of within(table()).getAllByRole("row").slice(1)) {
       expect(row.querySelector("td[data-l='Readiness']")).toBeNull();
       // The only buttons in a row are the reason disclosures of the three kept money columns.
-      expect(row.querySelector("td:not([data-l='Allocation']):not([data-l='Net PnL']):not([data-l='Equity']):not([data-l='In stage']) button")).toBeNull();
+      expect(row.querySelector("td:not([data-l='Allocation']):not([data-l='Net PnL']):not([data-l='Equity 30D']):not([data-l='In stage']) button")).toBeNull();
     }
     expect(document.body.textContent).toContain("Readiness");
     // One line names Compare and Window; the toolbar draws no dead button for them (UX audit A).
@@ -477,7 +487,7 @@ describe("Columns menu (FL-7)", () => {
     await loaded();
     fireEvent.click(screen.getByRole("button", { name: /Columns/ }));
     const menu = screen.getByRole("group", { name: "Columns" });
-    for (const name of ["Owner", "Portfolios", "Stage", "In stage", "Allocation", "Net PnL", "Equity", "Health", "Deployments"]) {
+    for (const name of ["Owner", "Portfolios", "Stage", "In stage", "QBTS", "Allocation", "Net PnL", "MDD", "Winrate", "Equity 30D", "Health", "Deployments"]) {
       expect((within(menu).getByRole("checkbox", { name: new RegExp(`^${name}`) }) as HTMLInputElement).checked, name).toBe(true);
     }
     for (const [name, fe] of [["Readiness", "readiness"]] as const) {
@@ -491,10 +501,10 @@ describe("Columns menu (FL-7)", () => {
     const { api } = makeApi();
     mount(api);
     await loaded();
-    expect(headers()).toEqual(["Alpha", "Owner", "Portfolios", "Stage", "In stage", "Allocation", "Net PnL", "Equity", "Health", "Deployments"]);
+    expect(headers()).toEqual(["Alpha", "Owner", "Portfolios", "Stage", "In stage", "QBTS", "Allocation", "Net PnL", "MDD", "Winrate", "Equity 30D", "Health", "Deployments"]);
     fireEvent.click(screen.getByRole("button", { name: /Columns/ }));
     fireEvent.click(within(screen.getByRole("group", { name: "Columns" })).getByRole("checkbox", { name: /^Owner/ }));
-    expect(headers()).toEqual(["Alpha", "Portfolios", "Stage", "In stage", "Allocation", "Net PnL", "Equity", "Health", "Deployments"]);
+    expect(headers()).toEqual(["Alpha", "Portfolios", "Stage", "In stage", "QBTS", "Allocation", "Net PnL", "MDD", "Winrate", "Equity 30D", "Health", "Deployments"]);
     expect(search().get("hide")).toBe("owner");
     fireEvent.click(within(screen.getByRole("group", { name: "Columns" })).getByRole("checkbox", { name: /^Owner/ }));
     expect(headers()).toContain("Owner");
@@ -505,7 +515,7 @@ describe("Columns menu (FL-7)", () => {
     const { api } = makeApi();
     mount(api, "/execution/fleet?hide=stage,alpha,bogus");
     await loaded();
-    expect(headers()).toEqual(["Alpha", "Owner", "Portfolios", "In stage", "Allocation", "Net PnL", "Equity", "Health", "Deployments"]);
+    expect(headers()).toEqual(["Alpha", "Owner", "Portfolios", "In stage", "QBTS", "Allocation", "Net PnL", "MDD", "Winrate", "Equity 30D", "Health", "Deployments"]);
   });
 
   it("Esc closes the menu and returns focus to its button", async () => {

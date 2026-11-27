@@ -384,9 +384,12 @@ export const FLEET_COLUMNS = [
   { key: "portfolios", label: "Portfolios" },
   { key: "stage", label: "Stage" },
   { key: "instage", label: "In stage" },
+  { key: "qbts", label: "QBTS" },
   { key: "allocation", label: "Allocation" },
   { key: "pnl", label: "Net PnL" },
-  { key: "equity", label: "Equity" },
+  { key: "mdd", label: "MDD" },
+  { key: "winrate", label: "Winrate" },
+  { key: "equity", label: "Equity 30D" },
   { key: "health", label: "Health" },
   { key: "deployments", label: "Deployments" },
 ] as const;
@@ -399,6 +402,12 @@ export const MONEY_COLUMN_WHY = {
   allocation: "The register publishes allocation per alpha as one list per currency but does not say whether that list spans Real-funded and Simulated books, so no figure is printed until the contract says (backend question BQ-FLEET-ALLOC).",
   pnl: `${NOT_PUBLISHED}: windowed Net PnL needs the window.`,
   equity: `${NOT_PUBLISHED}: the equity series is not published.`,
+} as const;
+/** Columns of the research layout whose figures only the TS-qualified Manager dataset publishes: present, a dash, the reason in the tooltip. */
+export const MANAGER_COLUMN_WHY = {
+  qbts: "The QBTS score comes from the Manager dataset, which is not published to this read yet.",
+  mdd: "Maximum drawdown comes from the Manager dataset, which is not published to this read yet.",
+  winrate: "Win rate comes from the Manager dataset, which is not published to this read yet.",
 } as const;
 /** The honest label under a fleet-read money figure: it is the register's own number, not a Manager-dataset (TS-qualified) one. */
 export const SOURCE_REPORTED = "Source-reported, not TS-qualified";
