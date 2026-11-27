@@ -155,9 +155,26 @@ describe("EdgeManagerReadClient.publication() over TLS1.3/mTLS", () => {
     }
   });
 
-  it("401/403 empty bodies are typed refusals", async () => {
-    const lane = await endpoint((_r, res) => { res.writeHead(403, { "content-length": "0", connection: "close" }); res.end(); });
-    expect(await client(lane.origin).publication()).toEqual({ kind: "EDGE_REFUSED", status: 403, code: "EDGE_FORBIDDEN" });
+  it("401/403 empty bodies are typed refusals; any other empty body fails closed", async () => {
+    const empty = (status: number) => endpoint((_r, res) => { res.writeHead(status, { "content-length": "0", connection: "close" }); res.end(); });
+    expect(await client((await empty(401)).origin).publication()).toEqual({ kind: "EDGE_REFUSED", status: 401, code: "EDGE_UNAUTHENTICATED" });
+    expect(await client((await empty(403)).origin).publication()).toEqual({ kind: "EDGE_REFUSED", status: 403, code: "EDGE_FORBIDDEN" });
+    for (const status of [200, 404, 500, 502, 503]) await expect(client((await empty(status)).origin).publication()).rejects.toBeInstanceOf(EdgeManagerReadError);
+  });
+
+  it("source DB identity mismatch (502) and extension read disabled (503) are typed refusals; database names never surface", async () => {
+    const mismatch = { error: { code: "MANAGER_V2_SOURCE_DB_IDENTITY_MISMATCH", message: "TEST_ONLY", reason: "TEST_ONLY", pinned_database_name: "pinned_db", observed_database_name: "observed_db" } };
+    const lane = await endpoint((_r, res) => send(res, 502, mismatch));
+    const out = await client(lane.origin).publication();
+    expect(out).toEqual({ kind: "EDGE_PROBLEM", status: 502, code: "MANAGER_V2_SOURCE_DB_IDENTITY_MISMATCH" });
+    expect(JSON.stringify(out)).not.toMatch(/pinned_db|observed_db/);
+    const off = await endpoint((_r, res) => send(res, 503, { error: { code: "MANAGER_EXTENSION_READ_DISABLED", message: "TEST_ONLY" } }));
+    expect(await client(off.origin).publication()).toEqual({ kind: "EDGE_PROBLEM", status: 503, code: "MANAGER_EXTENSION_READ_DISABLED" });
+    // detail fields belong to the mismatch code only; a wrong status still fails closed
+    for (const [status, body] of [[503, mismatch], [502, { error: { code: "MANAGER_EXTENSION_READ_DISABLED", message: "x" } }],
+      [503, { error: { code: "MANAGER_EXTENSION_READ_DISABLED", message: "x", pinned_database_name: "pinned_db" } }]] as const) {
+      const bad = await endpoint((_r, res) => send(res, status, body)); await unverified(client(bad.origin).publication());
+    }
   });
 
   it("byte cap: default 786_432, configurable only inside [786_432, 1 MiB]; an oversize body is refused before reading", async () => {

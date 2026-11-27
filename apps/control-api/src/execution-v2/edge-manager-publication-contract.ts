@@ -37,6 +37,8 @@ export const EDGE_MANAGER_PUBLICATION_PROBLEM_STATUS = Object.freeze({
   MANAGER_V2_RESPONSE_SERIALIZATION_FAILED: 502,
   MANAGER_EXTENSION_UNEXPECTED_PAYLOAD: 502,
   MANAGER_V2_SOURCE_UNAVAILABLE: 503,
+  MANAGER_V2_SOURCE_DB_IDENTITY_MISMATCH: 502,
+  MANAGER_EXTENSION_READ_DISABLED: 503,
   N21_SHARED_CONCURRENCY_EXHAUSTED: 503,
   N21_SHARED_RATE_BUDGET_EXHAUSTED: 503,
   N21_SHARED_ADMISSION_UNAVAILABLE: 503,
@@ -59,7 +61,12 @@ export const edgeManagerPublicationProblemSchema = z.object({
   error: z.object({
     code: z.enum(Object.keys(EDGE_MANAGER_PUBLICATION_PROBLEM_STATUS) as [EdgeManagerPublicationProblemCode, ...EdgeManagerPublicationProblemCode[]]),
     message: z.string().min(1).max(512),
-  }).strict(),
+    // MANAGER_V2_SOURCE_DB_IDENTITY_MISMATCH only (main.rs:2805-2814). Parsed to stay strict, never surfaced: database names do not leave the decoder.
+    reason: z.string().min(1).max(512).optional(),
+    pinned_database_name: z.string().min(1).max(256).optional(),
+    observed_database_name: z.string().min(1).max(256).optional(),
+  }).strict().refine(e => e.code === "MANAGER_V2_SOURCE_DB_IDENTITY_MISMATCH" ||
+    (e.reason === undefined && e.pinned_database_name === undefined && e.observed_database_name === undefined), "UNEXPECTED_DETAIL"),
 }).strict();
 export const edgeManagerPublicationUnavailableSchema = z.object({
   authority: z.literal("EXECUTION_CELL"), profile_id: profileId, availability: z.literal("UNAVAILABLE"),
