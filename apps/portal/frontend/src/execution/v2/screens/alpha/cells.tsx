@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
 import type { ExactUnit } from "../../../formatExact";
 import { readUtcEpochMs } from "../../../screenDataContract";
 import { formatAsOf, readDecimal } from "../../boundary";
-import { AbsentValue } from "../../blocks";
+import { AbsentValue, ExactNumber } from "../../blocks";
 
 export const NOT_AVAILABLE = "Not available";
 
@@ -40,7 +40,7 @@ export function Dec({ value, unit = "money", dp, currency, signed = false, why }
     <span className="exec-blk-metric">
       <span className="exec-blk-num" data-tone={signed && decimal.tone !== "neutral" ? decimal.tone : undefined} data-full={decimal.full} title={decimal.full}>
         {plus}
-        {decimal.display}
+        <ExactNumber value={value} kind={unit} dp={dp} />
       </span>
       {currency ? <small className="exec-blk-unit"> {currency}</small> : null}
     </span>

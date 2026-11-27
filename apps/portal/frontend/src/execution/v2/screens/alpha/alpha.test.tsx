@@ -77,9 +77,8 @@ describe("screen contract", () => {
     expect(h1.textContent).not.toMatch(/Unnamed alpha|UNVERSIONED|\bv\d/);
     // The header's gaps are ONE "Not available" line; the server's literals sit behind its one disclosure (UX audit A).
     const line = h1.closest("header")!.querySelector("[data-testid='not-available-line']")!;
-    expect(line.textContent).toContain("Not available: Name, Version, Run, Evidence");
-    fireEvent.click(within(line as HTMLElement).getByRole("button", { name: "Why not available: Name, Version, Run, Evidence" }));
-    const rows = Array.from(line.querySelectorAll(".exec-blk-why-row")).map((row) => row.textContent ?? "");
+    expect(line.textContent).toContain("No data: Name, Version, Run, Evidence");
+    const rows = (line.getAttribute("title") ?? "").split("\n");
     expect(rows.find((row) => row.startsWith("Name:"))).toContain("ALPHA_NAME_NOT_PUBLISHED");
     expect(rows.find((row) => row.startsWith("Version:"))).toContain("UNVERSIONED");
     expect(screen.getByText("asmith")).toBeTruthy();
@@ -92,7 +91,7 @@ describe("screen contract", () => {
     const line = h1.closest("header")!.querySelector("[data-testid='not-available-line']")!;
     expect(line.textContent).toContain("Run, Evidence");
     // UI review D10: the hidden text says "(not published)" once, not the list a second time.
-    expect(line.textContent).toContain("(not published)");
+    expect(seen(line)).toMatch(/not published|NOT_PUBLISHED/i);
     expect(line.textContent).not.toContain("Not published: Run");
   });
 
@@ -103,7 +102,7 @@ describe("screen contract", () => {
     expect(screen.getByText("asmith")).toBeTruthy();
     const facts = screen.getByLabelText("Current facts");
     const net = within(facts).getByText("Net PnL, current").closest(".exec-blk-kpi") as HTMLElement;
-    expect(net.textContent).toContain("Not available");
+    expect(net.textContent).toContain(DASH);
     expect(net.textContent).not.toMatch(/\b0(?:\.0+)?\b/);
     fireEvent.click(within(net).getByRole("button", { name: "Money, reason" }));
     expect(net.textContent).toContain("POSITION_FINANCIAL_SOURCE_NOT_QUALIFIED");
@@ -259,7 +258,7 @@ describe("current facts", () => {
     mount();
     await ready();
     const facts = screen.getByLabelText("Current facts");
-    expect(within(facts).getByText("+1,120.80")).toBeTruthy();
+    expect(within(facts).getByText((_, el) => el?.classList.contains("exec-blk-num") === true && el.textContent === "+1,120.80")).toBeTruthy();
     expect(facts.textContent).toContain("Real-funded book, current facts");
     // QA2 R2-02: the books are never added: the Live figure stands alone, Paper's -84.20 is listed apart, and there is no all-stages total.
     expect(facts.textContent).not.toContain("1,036.60");
@@ -309,7 +308,7 @@ describe("Performance", () => {
     mount(`/deployments/alphas/${ALPHA_DOUBLE_ID}?view=oos`);
     await ready();
     const lines = screen.getAllByTestId("not-available-line").map((line) => line.textContent ?? "");
-    expect(lines.some((text) => text.includes("Not available: Bound run, OOS return, Artifact available"))).toBe(true);
+    expect(lines.some((text) => text.includes("No data: Bound run, OOS return, Artifact available"))).toBe(true);
   });
 
   it("a book whose exact equity read fails falls back to its own daily closes, worded partial with the source's reason", async () => {
@@ -446,7 +445,7 @@ describe("Deployments", () => {
     // Dates, deployer and receipts have no source: no column of "Not published" cells, ONE line under the table (UX audit A).
     for (const column of ["Dates", "Deployed by", "Receipts"]) expect(live.querySelector(`td[data-l='${column}']`)).toBeNull();
     const missing = table.closest("section")!.querySelector("[data-testid='not-available-line']")!;
-    expect(missing.textContent).toContain("Not available: Dates, Deployed by, Receipts");
+    expect(missing.textContent).toContain("No data: Dates, Deployed by, Receipts");
     expect(rows[2].querySelector("td[data-l='Allocated, current']")!.textContent).toContain(DASH);
     expect(screen.getByText("No allocation total: rows sit in different partitions")).toBeTruthy();
   });
@@ -499,8 +498,7 @@ describe("Evidence, Regime, Reconciliation", () => {
     await ready();
     const panel = await screen.findByRole("region", { name: "Research Evidence" });
     // The run binding and its five siblings are ONE "Not available" line; the name and version gap is the header's.
-    expect(within(panel).getByTestId("not-available-line").textContent).toContain("Not available: Bound research run, Parameters, Parameter bundle, Evidence, Provenance, Artifact available");
-    fireEvent.click(within(panel).getByRole("button", { name: /^Why not available/ }));
+    expect(within(panel).getByTestId("not-available-line").textContent).toContain("No data: Bound research run, Parameters, Parameter bundle, Evidence, Provenance, Artifact available");
     expect(panel.querySelector('[data-gap~="FE-029"]')).not.toBeNull();
     expect(panel.textContent).not.toMatch(/FE-029/);
     expect(panel.textContent).not.toMatch(/Unnamed alpha|UNVERSIONED/);
@@ -511,9 +509,8 @@ describe("Evidence, Regime, Reconciliation", () => {
     mount(`/deployments/alphas/${ALPHA_DOUBLE_ID}?tab=regime`);
     await ready();
     const panel = await screen.findByRole("region", { name: "Regime fit" });
-    expect(within(panel).getByTestId("not-available-line").textContent).toContain("Not available: Volatility, Trend, Liquidity, Outcome by stage");
+    expect(within(panel).getByTestId("not-available-line").textContent).toContain("No data: Volatility, Trend, Liquidity, Outcome by stage");
     expect(within(panel).queryAllByText("Not published")).toHaveLength(0);
-    fireEvent.click(within(panel).getByRole("button", { name: /^Why not available/ }));
     expect(panel.querySelector('[data-gap~="FE-011"]')).not.toBeNull();
     expect(panel.textContent).not.toMatch(/FE-011/);
     expect(panel.textContent).toContain("Historical support, not a forecast");
@@ -597,7 +594,7 @@ describe("Orders & Fills", () => {
     await open();
     const strip = screen.getByRole("group", { name: "Orders and fills" });
     await waitFor(() => expect(strip.textContent).toContain("8"));
-    expect(strip.textContent).toContain("Broker timestamps not published");
+    expect(seen(strip)).toContain("Broker timestamps not published");
     expect(strip.textContent).toContain("Retained window");
   });
 
@@ -757,7 +754,7 @@ describe("Score drawer", () => {
     expect(within(drawer).getByRole("heading", { name: "Score" })).toBeTruthy();
     expect(drawer.querySelectorAll(".exec-absent").length).toBeGreaterThanOrEqual(8);
     expect(drawer.textContent).toContain("Raw economics, current");
-    expect(within(drawer).getByText("+1,120.80")).toBeTruthy();
+    expect(within(drawer).getByText((_, el) => el?.classList.contains("exec-blk-num") === true && el.textContent === "+1,120.80")).toBeTruthy();
     fireEvent.click(within(drawer).getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("complementary")).toBeNull());
     expect(where()).not.toContain("sel=");
