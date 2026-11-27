@@ -51,7 +51,7 @@ function Absence({ code, reason }: { code: string; reason: string }) {
           <AbsentValue reason={["Not published", gapTitle(FE_CONTRIBUTORS, null, code), reason].join(" \u00b7 ")} gap={FE_CONTRIBUTORS} />
         </span>
       </p>
-      <p className="exec-ov-note exec-blk-sr" data-contributors-absence={code} title={plain.codes.length > 0 ? plain.codes.join(", ") : undefined}>Per-alpha contribution over a window is not shown: {plain.text}</p>
+      <p className="exec-ov-note" data-contributors-absence={code} title={plain.codes.length > 0 ? plain.codes.join(", ") : undefined}>Per-alpha contribution over a window is not shown: {plain.text}</p>
     </>
   );
 }

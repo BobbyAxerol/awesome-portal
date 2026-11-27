@@ -28,9 +28,8 @@ export function ChartUnavailable({ label, copy, reason, height = 200 }: ChartUna
   const name = plain ? `${label}: ${copy}. ${plain.text}` : `${label}: ${copy}`;
   return (
     <div className="exec-c2-na" role="img" aria-label={name} style={{ minHeight: height }} data-testid="chart-unavailable" data-code={plain !== null && plain.codes.length > 0 ? plain.codes.join(" ") : undefined}>
-      {/* A bare "Not available" is the shared dash; its reason is the accessible name and the tooltip, not a sentence. */}
-      <span className="exec-c2-na-copy" title={copy === "Not available" ? plain?.text : undefined}>{copy === "Not available" ? "\u2014" : copy}</span>
-      {plain && copy !== "Not available" ? <span className="exec-c2-na-reason" title={plain.codes.length > 0 ? plain.codes.join(", ") : undefined}>{plain.text}</span> : null}
+      <span className="exec-c2-na-copy">{copy}</span>
+      {plain ? <span className="exec-c2-na-reason" title={plain.codes.length > 0 ? plain.codes.join(", ") : undefined}>{plain.text}</span> : null}
     </div>
   );
 }
