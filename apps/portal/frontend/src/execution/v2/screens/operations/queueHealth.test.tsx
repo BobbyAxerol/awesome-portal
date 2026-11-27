@@ -15,7 +15,7 @@ import type { ExecutionApi, Result } from "../../../api/ports";
 import { readOperationalQueueV2, type OperationalQueueReadV2 } from "../../readers/operationalQueue";
 import { loadCanonical } from "../../testkit/loadCanonical";
 import OperationsV2 from "./index";
-import { DASH } from "../../testkit/absent";
+import { DASH, seen } from "../../testkit/absent";
 
 afterEach(() => cleanup());
 
@@ -50,7 +50,7 @@ describe("the health strip", () => {
     expect(kpi("Display catching up").textContent).toContain("0");
     expect(kpi("Display catching up").textContent).not.toContain("at least");
     // The owning source did not report exceptions: a typed gap with its request id, never 0.
-    expect(kpi("Open exceptions").textContent).toContain("Not published");
+    expect(seen(kpi("Open exceptions"))).toContain("Not published");
     expect(kpi("Open exceptions").textContent).not.toMatch(/\b0\b/);
   });
 
@@ -67,7 +67,7 @@ describe("the health strip", () => {
       expect(kpi(label).textContent).toContain("Not published");
       expect(kpi(label).textContent).not.toMatch(/\b0\b/);
     }
-    expect(kpi("Display catching up").textContent).toContain("The queue read publishes no projection display state.");
+    expect(seen(kpi("Display catching up"))).toContain("The queue read publishes no projection display state.");
   });
 
   it("does not recount from the loaded rows: the number stays the server's when the page holds fewer rows", async () => {

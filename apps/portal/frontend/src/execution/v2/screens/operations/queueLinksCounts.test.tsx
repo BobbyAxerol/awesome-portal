@@ -21,6 +21,7 @@ import { readOperationalQueueV2, type OperationalQueueReadV2 } from "../../reade
 import { loadCanonical } from "../../testkit/loadCanonical";
 import OperationsV2, { ROW_CAP } from "./index";
 import { whyText } from "../../gapWhyTestUtil";
+import { DASH, seen } from "../../testkit/absent";
 
 afterEach(() => {
   cleanup();
@@ -358,7 +359,7 @@ describe("FE-043 counts by status", () => {
     for (const name of ["Triage", "Verification", "Source status", "Severity"]) expect(screen.queryByRole("group", { name: `${name} counts` }), name).toBeNull();
     const region = screen.getByRole("region", { name: "Counts by status" });
     const line = within(region).getByTestId("not-available-line");
-    expect(line.textContent).toContain("Not available: Triage, Verification, Source status, Severity counts");
+    expect(line.textContent).toContain("No data: Triage, Verification, Source status, Severity counts");
     expect(whyText(line)).toContain("Triage: Not published: status counts over the whole query");
     expect(region.querySelectorAll("li")).toHaveLength(0);
     // There is no snapshot claim without counts.
@@ -476,11 +477,11 @@ describe("Operations health tiles (design: Unknown outcomes, Pending receipts, D
     expect(cell("Pending receipts").textContent).toContain("Not published");
     expect(cell("Pending receipts").textContent).toContain("receipt state and amounts");
     expect(cell("Pending receipts").textContent).not.toContain("FE-032");
-    expect(cell("Display catching up").textContent).toContain("Not available");
-    expect(cell("Display catching up").textContent).toContain("publishes no projection display state");
-    expect(cell("Open exceptions").textContent).toContain("event feed");
+    expect(cell("Display catching up").textContent).toContain(DASH);
+    expect(seen(cell("Display catching up"))).toContain("publishes no projection display state");
+    expect(seen(cell("Open exceptions"))).toContain("event feed");
     expect(cell("Open exceptions").textContent).not.toContain("FE-031");
-    expect(health().textContent).not.toMatch(/[—–]|N\/A/);
+    expect(health().textContent).not.toMatch(/\u2013|N\/A/);
   });
 
   it("a published zero is a value, not an absence", async () => {
@@ -499,8 +500,8 @@ describe("Operations health tiles (design: Unknown outcomes, Pending receipts, D
     }));
     await table();
     const unknown = cell("Unknown outcomes");
-    expect(unknown.textContent).toContain("Not available");
-    expect(unknown.textContent).toContain("status counts");
+    expect(unknown.textContent).toContain(DASH);
+    expect(seen(unknown)).toContain("status counts");
     expect(unknown.textContent).not.toContain("FE-043");
     expect(unknown.querySelector(".exec-blk-kpi-value")?.textContent).not.toMatch(/^\d/);
   });

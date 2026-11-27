@@ -167,7 +167,7 @@ describe("root content", () => {
       const section = within(drawer).getByRole("region", { name });
       expect(within(section).getByRole("heading", { name })).toBeTruthy();
       const line = within(section).getByTestId("not-available-line");
-      expect(line.textContent).toContain(`Not available: ${name}`);
+      expect(line.textContent).toContain(`No data: ${name}`);
       const why = whyText(line);
       expect(why, name).toContain(`${name}: Not published: event feed`);
       expect(why, name).toContain("ORIGINAL_INCIDENT_TARGET_NOT_ATTESTED");

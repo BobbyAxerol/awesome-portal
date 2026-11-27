@@ -259,7 +259,7 @@ describe("Mine, Acknowledge, Resolve are disabled with a reason", () => {
       expect(why?.textContent).toMatch(/^Not published: per-row eligibility and the reason a control is off/);
     }
     const gaps = within(dock).getByTestId("not-available-line");
-    expect(gaps.textContent).toContain("Not available: Amounts, Who acknowledged or resolved it");
+    expect(gaps.textContent).toContain("No data: Amounts, Who acknowledged or resolved it");
     expect(whyText(gaps)).toContain("Amounts: Not published: receipt state and amounts");
     expect(whyText(gaps)).toContain("Who acknowledged or resolved it: Not published: audit source: who did what");
     // Intent and Display are their own sections, each with its own typed reason (they are not one merged line any more).
