@@ -383,6 +383,7 @@ export const FLEET_COLUMNS = [
   { key: "owner", label: "Owner" },
   { key: "portfolios", label: "Portfolios" },
   { key: "stage", label: "Stage" },
+  { key: "instage", label: "In stage" },
   { key: "allocation", label: "Allocation" },
   { key: "pnl", label: "Net PnL" },
   { key: "equity", label: "Equity" },

@@ -86,3 +86,17 @@ describe("(2) domain legend and per-domain chips", () => {
     for (const node of screen.getAllByTestId(/^domain-count-/)) expect(node.textContent).not.toMatch(/^0\b/);
   });
 });
+
+describe("(3) In stage column", () => {
+  it("is a column, and every cell says Not published with its reason: the fleet read carries no stage entry time", async () => {
+    const { api } = makeApi();
+    mount(api);
+    await ready();
+    expect(within(table()).getAllByRole("columnheader").map((h) => h.textContent)).toContain("In stage");
+    for (const row of rows()) {
+      const text = cell(row, "In stage");
+      expect(text).toContain("Not published");
+      expect(text).not.toMatch(/\d+ days?/);
+    }
+  });
+});

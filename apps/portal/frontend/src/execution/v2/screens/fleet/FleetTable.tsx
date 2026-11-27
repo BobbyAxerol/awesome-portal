@@ -13,6 +13,7 @@ import { JourneySpine, NaWhy, SPINE_STAGE_IDS, type SpineStageId } from "../../b
 import { showDecimal } from "../../charts/decimal";
 import { CardsTable, type CardsColumn } from "../../cardsTable";
 import { Flag } from "../../Flag";
+import { FE_STAGE_ENTRY } from "./fleetDatasetModel";
 import { MONEY_COLUMN_WHY, MONEY_FIGURE_BASIS, humanize, notPublished, type FleetColumnKey, type FleetMoney, type FleetRow } from "./fleetModel";
 
 import "../../css/fleet.css";
@@ -132,6 +133,13 @@ export function FleetTable({ rows, selectedKey, onOpen, empty, hidden }: FleetTa
       render: (row) => (row.portfolios.length > 0 ? row.portfolios.join(", ") : <span className="exec-fleet-none">None attached</span>),
     },
     { key: "stage", label: "Stage", render: (row) => <StageCell row={row} /> },
+    {
+      key: "instage",
+      label: "In stage",
+      // The fleet read carries no stage entry time (only the alpha's last update), so days in stage is not stated here: never derived from
+      // `updated_at`. The Manager dataset publishes it (FE-027).
+      render: () => <NaWhy reason={`${notPublished(FE_STAGE_ENTRY)}. The fleet read carries no stage entry time (STAGE_ENTRY_TIME_NOT_PUBLISHED); days in stage is never worked out from the last update.`} text="Not published" className="exec-fleet-np" />,
+    },
     { key: "allocation", label: "Allocation", numeric: true, render: (row) => <MoneyCell money={row.allocation} basis={MONEY_FIGURE_BASIS.allocation} gap={MONEY_COLUMN_WHY.allocation} /> },
     { key: "pnl", label: "Net PnL", numeric: true, render: (row) => <MoneyCell money={row.netPnl} basis={MONEY_FIGURE_BASIS.pnl} gap={MONEY_COLUMN_WHY.pnl} signed /> },
     {
