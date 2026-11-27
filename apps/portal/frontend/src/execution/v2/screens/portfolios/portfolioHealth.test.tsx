@@ -8,6 +8,7 @@ import { loadCanonical } from "../../testkit/loadCanonical";
 import { toRows } from "./listModel";
 import { PortfolioTable } from "./PortfolioTable";
 import { DEFAULT_ROUTES } from "./routes";
+import { seen } from "../../testkit/absent";
 
 afterEach(cleanup);
 
@@ -54,7 +55,7 @@ describe("the Health column", () => {
     expect(rollup[0]!.getAttribute("title")).toMatch(/1 healthy, 1 attention, 0 degraded, 0 halted .* lifecycle Active/);
     const absent = screen.getAllByTestId("health-absent");
     expect(absent).toHaveLength(1);
-    expect(absent[0]!.textContent).toContain("DEPLOYMENT_HEALTH_NOT_PUBLISHED");
+    expect(seen(absent[0]!)).toContain("DEPLOYMENT_HEALTH_NOT_PUBLISHED");
   });
   it("a list without health keeps the lifecycle flag and no roll-up marks", () => {
     render(

@@ -14,6 +14,7 @@ import { absentMetric, moneyMetric, partition } from "../../../readers/managerDa
 import { datasetFor, withDataset } from "../datasetFixtures.testbase";
 import { makeApi } from "../harness.fixtures";
 import PortfolioScreen from "./index";
+import { seen } from "../../../testkit/absent";
 
 afterEach(cleanup);
 
@@ -84,7 +85,7 @@ describe("Portfolio score tile", () => {
   it("with no served dataset the tile keeps Not published and the line names Score", async () => {
     mount360(withDataset(makeApi().api, null));
     await screen.findByRole("tablist", { name: "Portfolio sections" }, { timeout: 5000 });
-    await waitFor(() => expect(tile("Portfolio score").textContent).toContain("Not published"));
+    await waitFor(() => expect(seen(tile("Portfolio score"))).toContain("Not published"));
     expect(screen.getByTestId("not-available-line").textContent).toContain("Score");
   });
 });
@@ -110,7 +111,7 @@ describe("Contributors", () => {
     expect(row("alpha_trend").textContent).toMatch(/\+3\.2/);
     expect(row("alpha_trend").textContent).toContain("88.1");
     expect(row("alpha_grid").textContent).toContain("-40.00 USDT");
-    expect(row("alpha_grid").textContent).toContain("Not available");
+    expect(seen(row("alpha_grid"))).toContain("Not available");
     expect(row("alpha_flat").textContent).toContain("0.00 USDT");
     expect(row("alpha_flat").querySelector("[data-zero='true']")).not.toBeNull();
   });

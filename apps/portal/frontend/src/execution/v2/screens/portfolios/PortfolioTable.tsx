@@ -233,7 +233,7 @@ export function PortfolioTable({ rows, hidden, routes, search, selected, onToggl
   return (
     <>
       {allAbsent.length > 0 ? (
-        <p className="exec-pf-note exec-pf-colnotes" data-testid="column-absence">
+        <p className="exec-blk-sr" data-testid="column-absence">
           <span className="exec-pf-colnotes-lead">Not published for any portfolio shown:</span> {allAbsent.map((col) => col.label).join(", ")}
           <GapWhy
             name="Why these columns have no figure"
@@ -335,7 +335,7 @@ function cell(id: ColumnId, row: PortfolioRow, figures: PortfolioFigures | null)
     case "allocations":
       return String(row.allocationCount);
     case "allocated":
-      if (row.unallocated) return <span className="exec-pf-np" title="The source publishes no figure for capital that no portfolio holds">Not published</span>;
+      if (row.unallocated) return <Absent reason="The source publishes no figure for capital that no portfolio holds" />;
       return (
         <span className="exec-pf-alloc">
           <MoneyList entries={row.allocated} empty={<Absent reason="no allocation published" />} omitUnit={row.baseCurrency} />

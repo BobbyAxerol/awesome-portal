@@ -13,40 +13,30 @@ import { Fragment, type ReactNode } from "react";
 import type { CurrencyValue } from "../../../api/profileRead";
 import { readDecimal } from "../../boundary";
 import { ticketFree } from "../../ticketText";
-import { GapWhy, NaWhy, gapTitle } from "../../blocks";
+import { AbsentValue, gapTitle } from "../../blocks";
 import type { FlagKind } from "../../flagKinds";
-import { NOT_PUBLISHED_WORD, type Unpublished } from "./fe";
+import type { Unpublished } from "./fe";
 
 import "../../css/portfolios.css";
 
+/** The one absent figure of these screens: the shared muted dash; the fact and its reason live in the tooltip and the accessible name only. */
 export function Np({ fact, children }: { fact: Unpublished; children?: ReactNode }) {
   return (
-    <span className="exec-pf-np" title={fact.fe}>
-      <GapWhy gap={fact.fe} text={NOT_PUBLISHED_WORD} name="Not published, reason" rows={[gapTitle(fact.fe, fact.what)]} />
+    <span className="exec-pf-np" data-gap={fact.fe}>
+      <AbsentValue reason={ticketFree(gapTitle(fact.fe, fact.what))} gap={fact.fe} />
       {children ? <> {children}</> : null}
     </span>
   );
 }
 
-/** A value the source did not send. It is a statement, never an empty cell. */
-export function Absent({ reason, what }: { reason?: string; /** The fact that is missing: it names the disclosure, the visible word stays the short `Not published` (G1: a column that repeats a phrase per cell crowds the figures). */ what?: string }) {
-  // The reason sits behind a disclosure (RV-06) and stays in hidden text for assistive tech and copy; the visible word is "Not available",
-  // or "Not published" when the cell names the fact (the fact and the full reason are in the disclosure and the title, never dropped).
-  if (what !== undefined) {
-    const why = reason ? ticketFree(reason) : null;
-    const rows = [why === `Not published: ${what}` ? `${what}: Not published` : `${what}: ${why !== null && why.startsWith("Not published") ? why : `Not published${why ? ` \u00b7 ${why}` : ""}`}`];
-    return (
-      <span className="exec-pf-na" data-absent={what} title={rows[0]}>
-        <GapWhy className="" text="Not published" name={`Not published: ${what}, reason`} rows={rows} />
-        {/* The fact and the reason stay in hidden text for assistive tech and copy, as before; only the visible words got shorter. */}
-        <span className="exec-blk-sr"> {rows[0]}</span>
-      </span>
-    );
-  }
+/** A value the source did not send. It is a statement, never an empty cell: a dash, with the fact and the reason in the tooltip. */
+export function Absent({ reason, what }: { reason?: string; /** The fact that is missing; it prefixes the tooltip. */ what?: string }) {
+  const why = reason ? ticketFree(reason) : null;
+  // The fact and its reason, in the tooltip and the accessible name only: "<fact>: Not published \u00b7 <reason>".
+  const tip = what !== undefined ? `${what}: ${why !== null && why.startsWith("Not published") ? why : `Not published${why ? ` \u00b7 ${why}` : ""}`}` : why;
   return (
-    <span className="exec-pf-na">
-      <NaWhy reason={reason} className="" />
-      {reason ? <span className="exec-blk-sr"> · {ticketFree(reason)}</span> : null}
+    <span className="exec-pf-na" data-absent={what}>
+      <AbsentValue reason={tip} />
     </span>
   );
 }

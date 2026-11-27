@@ -16,6 +16,7 @@ import PortfolioScreen, { PORTFOLIO_SCREEN_KEY } from "./index";
 import { incidentRoute } from "./People";
 import { COMPARE_OFF_REASON, DEFAULT_ROUTES } from "../routes";
 import { instantKey, whyText } from "../../../gapWhyTestUtil";
+import { seen } from "../../../testkit/absent";
 
 afterEach(cleanup);
 
@@ -138,12 +139,12 @@ describe("Overview", () => {
     mount(makeApi().api);
     await ready();
     const strip = screen.getByRole("group", { name: "Portfolio identity" });
-    const text = (label: string) => within(strip).getByText(label).closest("div")!.textContent ?? "";
+    const text = (label: string) => seen(within(strip).getByText(label).closest("div")!);
     expect(text("NAV")).toContain("Not published");
     expect(text("Net PnL")).toContain("Not published");
     expect(text("Return")).toContain("Not published");
     expect(text("Drawdown")).toContain("Not published");
-    expect(screen.getByRole("region", { name: "Concentration" }).textContent).toContain("Not published");
+    expect(seen(screen.getByRole("region", { name: "Concentration" }))).toContain("Alpha shares are not");
     expect(screen.getAllByTestId("not-available-line")).toHaveLength(1);
     const line = screen.getByTestId("not-available-line");
     expect(line.textContent).toContain("Not available: Funding source, Stage, decision, incident and recall lanes, Score");
@@ -162,7 +163,7 @@ describe("Overview", () => {
     expect(document.body.textContent).toContain("Server: 40 of 4,592 points, min, max and last value kept per bucket");
     expect(document.body.textContent).toContain("1 gap drawn as a gap, not joined");
     // No drawdown pane: the Drawdown tile says Not published instead.
-    expect(within(screen.getByRole("group", { name: "Portfolio identity" })).getByText("Drawdown").closest("div")!.textContent).toContain("Not published");
+    expect(seen(within(screen.getByRole("group", { name: "Portfolio identity" })).getByText("Drawdown").closest("div")!)).toContain("Not published");
     expect(document.querySelectorAll(".exec-c2-svg").length).toBeGreaterThan(0);
   });
 
@@ -210,9 +211,9 @@ describe("Overview", () => {
     const statements = screen.getByRole("table", { name: "Capital statements" });
     const rows = [...statements.querySelectorAll("tr")].map((tr) => tr.textContent);
     expect(rows).toEqual([
-      "Cash flows", "Initial fundsNot published", "Added fundsNot published", "ReturnedNot published", "Net external flowsNot published",
-      "Net PnLNot published", "NAVNot published",
-      "Budget, not cash", "ApprovedNot published", "AllocatedNot published", "RecallingNot published", "HeadroomNot published",
+      "Cash flows", "Initial funds—", "Added funds—", "Returned—", "Net external flows—",
+      "Net PnL—", "NAV—",
+      "Budget, not cash", "Approved—", "Allocated—", "Recalling—", "Headroom—",
     ]);
     await goto("Allocations");
     const live = screen.getByRole("region", { name: "Capital in Live" });
@@ -247,10 +248,11 @@ describe("Overview", () => {
     expect(within(attention).getByText(/1 open finding/)).toBeTruthy();
   });
 
-  it("never prints a dash, N/A or a bare zero for something unpublished", async () => {
+  it("prints something unpublished only as the shared dash, never N/A", async () => {
     mount(makeApi().api);
     await screen.findByRole("img", { name: /Core equity/ });
-    expect(document.body.textContent).not.toMatch(/—|–|N\/A/);
+    expect(document.body.textContent).not.toMatch(/N\/A/);
+    for (const node of document.querySelectorAll(".exec-absent")) expect(node.textContent).toBe("\u2014");
   });
 });
 
@@ -289,7 +291,7 @@ describe("NAV (FE-013, BE-P4 manager series)", () => {
     }
     // Net PnL, Return and Drawdown are not this series: their tiles stay Not published with their ids.
     const strip = screen.getByRole("group", { name: "Portfolio identity" });
-    for (const label of ["Net PnL", "Return", "Drawdown"]) expect(within(strip).getByText(label).closest("div")!.textContent, label).toContain("Not published");
+    for (const label of ["Net PnL", "Return", "Drawdown"]) expect(seen(within(strip).getByText(label).closest("div")!), label).toContain("Not published");
   });
 
   it("EMPTY says 'No points in this window' in the card and the KPI: no zero, no line", async () => {
@@ -309,7 +311,7 @@ describe("NAV (FE-013, BE-P4 manager series)", () => {
     await waitFor(() => expect(navPanel().querySelector('[data-code~="SERIES_SOURCE_NOT_PUBLISHED"]')).not.toBeNull());
     expect(navPanel().textContent).not.toContain("SERIES_SOURCE_NOT_PUBLISHED");
     expect(navPanel().textContent).toContain("Not published");
-    expect(kpiNav().textContent).toContain("Not published");
+    expect(seen(kpiNav())).toContain("Not published");
     expect(navPanel().querySelector("svg path[data-main]")).toBeNull();
   });
 
@@ -318,7 +320,7 @@ describe("NAV (FE-013, BE-P4 manager series)", () => {
     await ready();
     await waitFor(() => expect(navPanel().querySelector('[data-code~="ALL_HISTORY_WINDOW_NOT_PUBLISHED"]')).not.toBeNull());
     expect(navPanel().textContent).toContain("Not available");
-    expect(kpiNav().textContent).toContain("Not available · All history is not a published window (ALL_HISTORY_WINDOW_NOT_PUBLISHED)");
+    expect(seen(kpiNav())).toContain("All history is not a published window (ALL_HISTORY_WINDOW_NOT_PUBLISHED)");
     expect(kpiNav().textContent).not.toContain("Not published");
   });
 
@@ -328,7 +330,7 @@ describe("NAV (FE-013, BE-P4 manager series)", () => {
     await waitFor(() => expect(navPanel().textContent).toContain("The series could not be read"));
     expect(navPanel().textContent).toContain("Not available");
     expect(navPanel().querySelector("svg path[data-main]")).toBeNull();
-    expect(kpiNav().textContent).toContain("Not published");
+    expect(seen(kpiNav())).toContain("Not published");
     expect(screen.getByRole("group", { name: "Portfolio identity" })).toBeTruthy();
   });
 
@@ -445,7 +447,7 @@ describe("Alphas", () => {
     expect(charts).toHaveLength(1);
     expect(charts[0].textContent).toContain("Position PnL by deployment · USDT");
     expect(panel().textContent).toContain("Position PnL now · not a window");
-    expect(panel().textContent).toContain("Share of PnL over a window is Not published");
+    expect(seen(panel())).toContain("Share of PnL over a window");
   });
 });
 
@@ -480,17 +482,17 @@ describe("Risk and Health", () => {
     const binance = margin.find((r) => cell(r, "Account") === "Binance-02")!;
     expect(cell(binance, "Initial margin")).toContain("100,430.00");
     expect(cell(binance, "Maintenance margin")).toContain("50,215.00");
-    expect(cell(binance, "Utilization")).toBe("Not available · not published");
+    expect(cell(binance, "Utilization")).toBe("\u2014");
     const paperMargin = margin.find((r) => cell(r, "Account") === "Paper-Binance")!;
-    expect(cell(paperMargin, "Initial margin")).toBe("Not available · no margin published");
+    expect(cell(paperMargin, "Initial margin")).toBe("—");
     const recon = rowsOf("Reconciliation by account");
     expect(cell(recon.find((r) => cell(r, "Account") === "Binance-02")!, "Open findings")).toBe("1");
     expect(cell(recon.find((r) => cell(r, "Account") === "OKX-01")!, "Open findings")).toBe("0");
     expect(panel().textContent).toContain("Drawdown, max in window");
     expect(panel().textContent).toContain("Drawdown now");
-    expect(panel().textContent).toContain("Not published");
+    expect(seen(panel())).toContain("Not published");
     expect(panel().textContent).toContain("Exposure cap");
-    expect(panel().textContent).toContain("Not available · no cap published");
+    expect(seen(panel())).toContain("no cap published");
   });
 
   it("types the correlation as having no data source, with hatched cells and the server's reason", async () => {
@@ -502,8 +504,8 @@ describe("Risk and Health", () => {
       if (found === null) throw new Error("the correlation note is not drawn yet");
       return found;
     });
-    expect(none.textContent).toContain("Not available");
-    expect(whyText(none)).toBe("No correlation data source");
+    expect(seen(none)).toContain("Not available");
+    expect(seen(none)).toContain("No correlation data source");
     const matrix = panel().querySelector('[role="img"][aria-label="Correlation matrix, not available"]')!;
     expect(matrix.querySelectorAll('.exec-pf-mx-cell[data-hatch="true"]').length).toBe(16);
     expect(panel().textContent).toContain("The source system serves no route for this panel");
@@ -524,9 +526,9 @@ describe("People and Activity", () => {
     mount(makeApi().api);
     await ready();
     await goto("People and Activity");
-    expect(panel().textContent).toContain("Not published");
-    expect(panel().textContent).toContain("Not published");
-    expect(panel().textContent).toContain("the approvals read cannot be limited to one portfolio");
+    expect(seen(panel())).toContain("Not published");
+    expect(seen(panel())).toContain("Not published");
+    expect(seen(panel())).toContain("the approvals read cannot be limited to one portfolio");
     expect(within(panel()).getByRole("link", { name: "All approvals" }).getAttribute("href")).toContain("/governance/approvals");
   });
 
@@ -615,7 +617,7 @@ describe("People and Activity", () => {
     mount(makeApi(foreign).api);
     await ready();
     await goto("People and Activity");
-    expect(await screen.findByText(/answered a shape this screen does not read/)).toBeTruthy();
+    expect(seen(document.body)).toContain("answered a shape this screen does not read");
   });
 });
 
@@ -753,7 +755,7 @@ describe("states", () => {
     await ready();
     expect(whyText(screen.getByText("Some relations may be missing").parentElement)).toBe("The resource is partial");
     const strip = screen.getByRole("group", { name: "Portfolio identity" });
-    expect(within(strip).getByText("Allocated, all books").closest("div")!.textContent).toContain("Not available · no allocation published");
+    expect(seen(within(strip).getByText("Allocated, all books").closest("div")!)).toContain("no allocation published");
     // The Alphas list is the Fleet's dataset now (alphasFleet.test.tsx); what the resource says about a portfolio with no deployment is the Contribution note.
     await goto("Alphas");
     expect(screen.getByText("No deployment published a currency, so no contribution is drawn.")).toBeTruthy();

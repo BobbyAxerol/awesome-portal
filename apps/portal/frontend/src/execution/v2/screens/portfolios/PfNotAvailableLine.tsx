@@ -7,8 +7,9 @@ import { GapWhy, unavailableTitle, type UnavailableFact } from "../../blocks";
 export function PfNotAvailableLine({ facts, className }: { facts: readonly UnavailableFact[]; className?: string }) {
   if (facts.length === 0) return null;
   const names = facts.map((fact) => fact.label).join(", ");
+  // Neutral screen (owner directive 2026-11-27): the list of unavailable measures is read by assistive technology, not drawn as a sentence.
   return (
-    <p className={className ? `exec-blk-nal ${className}` : "exec-blk-nal"} data-testid="not-available-line">
+    <p className={`exec-blk-sr ${className ?? ""}`.trim()} data-testid="not-available-line">
       <span className="exec-blk-np-word">Not available:</span> {names}
       <GapWhy name={`Why not available: ${names}`} rows={unavailableTitle(facts).split("\n")} />
     </p>

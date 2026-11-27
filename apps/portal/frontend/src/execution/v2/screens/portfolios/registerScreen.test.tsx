@@ -14,6 +14,7 @@ import { absentMetric, moneyMetric, partition } from "../../readers/managerDatas
 import { applyGroupQueryToDataset, datasetFor, withDataset } from "./datasetFixtures.testbase";
 import { makeApi } from "./harness.fixtures";
 import PortfolioListScreen from "./index";
+import { seen } from "../../testkit/absent";
 
 afterEach(cleanup);
 
@@ -51,6 +52,7 @@ const table = () => screen.getByRole("table", { name: "Portfolios" });
 const rows = () => within(table()).getAllByRole("row").slice(1);
 const names = () => rows().map((row) => row.querySelector(".exec-pf-title")?.textContent ?? "");
 const cellOf = (name: string, label: string) => (rows().find((row) => row.querySelector(".exec-pf-title")?.textContent === name)!.querySelector(`td[data-l^='${label}']`)?.textContent ?? "");
+const cellSeen = (name: string, label: string) => seen(rows().find((row) => row.querySelector(".exec-pf-title")?.textContent === name)!.querySelector(`td[data-l^='${label}']`));
 /** The server's group query (WP-K) is a second read: let it land inside act before the next assertion or the end of the test. */
 const flush = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
 const ready = async (api: ExecutionApi, entry = "/deployments/portfolios?env=paper") => {
@@ -113,8 +115,8 @@ describe("Portfolio score column", () => {
     const yen = cellOf("Yen-Carry", "Portfolio score");
     expect(yen).toContain("0.00");
     expect(yen).toContain("Weak");
-    expect(cellOf("Pilot", "Portfolio score")).toContain("No paper figures are published for this portfolio");
-    expect(cellOf("Unallocated", "Portfolio score")).toContain("Score: Not published");
+    expect(cellSeen("Pilot", "Portfolio score")).toContain("No paper figures are published for this portfolio");
+    expect(cellSeen("Unallocated", "Portfolio score")).toContain("Not published");
     // The exact string rides the title; the page computes nothing.
     expect(table().querySelector(".exec-pf-score-val[title^='82.8 ']")).not.toBeNull();
     expect(document.body.textContent).not.toMatch(/NaN|undefined/);
@@ -240,7 +242,7 @@ describe("filters: ranges, missing score, chips", () => {
     expect(within(menu).queryByRole("checkbox", { name: /Score missing/ })).toBeNull();
     expect(within(menu).getByRole("textbox", { name: "Return minimum" })).toBeTruthy();
     // The column keeps its honest Not published, and the one-line absence returns.
-    expect(cellOf("Core", "Portfolio score")).toContain("Not published");
+    expect(cellOf("Core", "Portfolio score")).toBe("\u2014");
     expect(screen.getByTestId("not-available-line").textContent).toContain("Score");
   });
 });

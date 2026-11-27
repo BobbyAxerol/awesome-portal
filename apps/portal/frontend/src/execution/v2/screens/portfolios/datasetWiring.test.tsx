@@ -20,6 +20,7 @@ import { datasetFor, withDataset } from "./datasetFixtures.testbase";
 import { makeApi } from "./harness.fixtures";
 import PortfolioListScreen from "./index";
 import PortfolioScreen from "./portfolio";
+import { seen } from "../../testkit/absent";
 
 afterEach(cleanup);
 
@@ -53,9 +54,9 @@ describe("Portfolios list: Net PnL column from the FLEET dataset grouped by port
     const table = await screen.findByRole("table", { name: "Portfolios" }, { timeout: 5000 });
     await waitFor(() => expect(table.querySelector("td[data-l^='Net PnL'] .exec-pf-na")).not.toBeNull());
     const row = [...table.querySelectorAll("tbody tr")].find((tr) => tr.textContent?.includes(PF.core)) as HTMLElement;
-    expect(row.querySelector("td[data-l^='Net PnL']")?.textContent).toContain("No paper figures are published for this portfolio");
+    expect(seen(row.querySelector("td[data-l^='Net PnL']"))).toContain("No paper figures are published for this portfolio");
     for (const label of ["NAV", "Return", "Drawdown", "Concentration"]) {
-      expect(row.querySelector(`td[data-l^='${label}']`)?.textContent, label).toContain("No paper figures are published for this portfolio");
+      expect(seen(row.querySelector(`td[data-l^='${label}']`)), label).toContain("No paper figures are published for this portfolio");
     }
   });
 
@@ -65,7 +66,7 @@ describe("Portfolios list: Net PnL column from the FLEET dataset grouped by port
     await waitFor(() => expect(table.querySelector("td[data-l^='Net PnL'] .exec-part")).not.toBeNull());
     const row = [...table.querySelectorAll("tbody tr")].find((tr) => tr.textContent?.includes(PF.core)) as HTMLElement;
     for (const [label, _id] of [["NAV", "FE-013"], ["Return", "FE-006, FE-025"], ["Drawdown", "FE-013, FE-025"], ["Concentration", "FE-005"]] as const) {
-      expect(row.querySelector(`td[data-l^='${label}']`)?.textContent, label).toContain("Not published");
+      expect(seen(row.querySelector(`td[data-l^='${label}']`)), label).toContain("Not published");
     }
   });
 
@@ -93,7 +94,7 @@ describe("Portfolios list: Net PnL column from the FLEET dataset grouped by port
     const table = await screen.findByRole("table", { name: "Portfolios" }, { timeout: 5000 });
     await settle();
     const row = [...table.querySelectorAll("tbody tr")].find((tr) => tr.textContent?.includes(PF.core)) as HTMLElement;
-    expect(row.querySelector("td[data-l^='Net PnL']")?.textContent).toContain("Not published");
+    expect(seen(row.querySelector("td[data-l^='Net PnL']"))).toContain("Not published");
   });
 });
 
@@ -107,8 +108,8 @@ describe("Portfolio 360: KPI and Capital panel from the PORTFOLIO dataset", () =
     await waitFor(() => expect(strip.querySelector(".exec-part")).not.toBeNull());
     expect(lines(tile("Net PnL"))).toEqual(["Paper · USDT+100.25 USDT", "Paper · EUR-12.50 EUR", "Real-funded · USDT0.00 USDT"]);
     expect(tile("Net PnL").textContent).toContain("Window 90D");
-    for (const [label, _id] of [["Return", "FE-006, FE-025"], ["Drawdown", "FE-013, FE-025"]] as const) expect(tile(label).textContent, label).toContain("Not published");
-    expect(screen.getByRole("region", { name: "Concentration" }).textContent).toContain("Not published");
+    for (const [label, _id] of [["Return", "FE-006, FE-025"], ["Drawdown", "FE-013, FE-025"]] as const) expect(seen(tile(label)), label).toContain("Not published");
+    expect(seen(screen.getByRole("region", { name: "Concentration" }))).toContain("Not published");
     expect(asked[0]).toMatchObject({ surface: "PORTFOLIO", id: PF.core, environment: "live", window: "90D", groupBy: ["portfolio_id"] });
   });
 
@@ -128,10 +129,10 @@ describe("Portfolio 360: KPI and Capital panel from the PORTFOLIO dataset", () =
     expect(row("Allocated").querySelector("[data-zero='true']")?.getAttribute("title")).toMatch(/^0 · /);
     // Typed absence: the state word and the published reason code, no figure.
     expect(allocated[2]).toContain("Paper · EUR");
-    expect(allocated[2]).toContain("Not available");
-    expect(whyText(row("Allocated").querySelectorAll(".exec-part-line")[2]!)).toContain("SOURCE_FACTS_NOT_PUBLISHED");
+    expect(allocated[2]).toContain("\u2014");
+    expect(seen(row("Allocated").querySelectorAll(".exec-part-line")[2]!)).toContain("SOURCE_FACTS_NOT_PUBLISHED");
     for (const label of ["Initial funds", "Added funds", "Returned", "Net external flows", "Approved", "Recalling", "Headroom"]) {
-      expect(row(label).textContent, label).toContain("Not published");
+      expect(seen(row(label)), label).toContain("Not published");
     }
   });
 
@@ -144,7 +145,7 @@ describe("Portfolio 360: KPI and Capital panel from the PORTFOLIO dataset", () =
     // Every statement row keeps its own id (FE-017); the NAV row is the NAV series' own gap (FE-013); the two group heads are not rows of facts.
     const factRows = [...table.querySelectorAll("tr")].filter((tr) => !tr.classList.contains("exec-pf-grp"));
     expect(factRows.length).toBeGreaterThan(8);
-    expect(factRows.every((tr) => /Not published/.test(tr.textContent ?? ""))).toBe(true);
-    expect(screen.getByLabelText("Portfolio identity").textContent).toContain("Not published");
+    expect(factRows.every((tr) => /Not published/.test(seen(tr) ?? ""))).toBe(true);
+    expect(seen(screen.getByLabelText("Portfolio identity"))).toContain("Not published");
   });
 });

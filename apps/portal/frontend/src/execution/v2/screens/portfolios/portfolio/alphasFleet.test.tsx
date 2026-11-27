@@ -16,6 +16,7 @@ import { newDatasetDouble, wrapDatasetFetch, type DatasetDoubleState, type Doubl
 import { SLOW, SLOW_TEST } from "../../../waitsTestUtil";
 import { makeApi } from "../harness.fixtures";
 import PortfolioScreen from "./index";
+import { seen } from "../../../testkit/absent";
 
 afterEach(() => {
   cleanup();
@@ -127,7 +128,7 @@ describe("Portfolio 360 Alphas tab is the Alpha Fleet table", () => {
     const panel = screen.getByRole("tabpanel");
     expect(panel.querySelectorAll("figure.exec-divbars")).toHaveLength(1);
     expect(panel.textContent).toContain("Position PnL by deployment · USDT");
-    expect(panel.textContent).toContain("Share of PnL over a window is Not published");
+    expect(seen(panel)).toContain("Share of PnL over a window");
     const open = within(panel).getByRole("link", { name: "Open in Alpha Fleet" }).getAttribute("href")!;
     expect(new URL(open, "http://x").searchParams.get("portfolio")).toBe(PF.core);
   });

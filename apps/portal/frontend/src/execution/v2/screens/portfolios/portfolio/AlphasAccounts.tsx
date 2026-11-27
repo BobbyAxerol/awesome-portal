@@ -48,7 +48,7 @@ export function AlphasTab({ ctx }: { ctx: TabCtx }) {
                 unit="money"
               />
             ))}
-            <p className="exec-pf-note">Share of PnL over a window is <Np fact={PF_FE.share} />. Each currency is its own chart. The chart reads the portfolio resource's per-deployment position PnL; the list beside it is the Alpha Fleet's dataset.</p>
+            <p className="exec-pf-note">Share of PnL over a window: <Np fact={PF_FE.share} />. Each currency is its own chart. The chart reads the portfolio resource's per-deployment position PnL; the list beside it is the Alpha Fleet's dataset.</p>
           </div>
         )}
       </SectionPanel>

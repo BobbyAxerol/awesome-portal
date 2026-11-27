@@ -32,7 +32,7 @@ import { Link, useSearchParams } from "react-router-dom";
 
 import type { ExecutionApi } from "../../../api/ports";
 import { PanelState } from "../../../components/states";
-import { GapWhy, type UnavailableFact } from "../../blocks";
+import { AbsentValue, GapWhy, type UnavailableFact } from "../../blocks";
 import { PfNotAvailableLine } from "./PfNotAvailableLine";
 import { Flag } from "../../Flag";
 import { holds, V2_NAV_TOKEN } from "../../shell/roleNav";
@@ -478,7 +478,7 @@ export default function PortfolioListScreen({ api, capabilities, routes = DEFAUL
           ) : (
             <div className="exec-pf-total" role="group" aria-label="Scope statement" data-testid="scope-total-absent">
               <span className="exec-pf-dim">Total NAV, filtered set</span>
-              <span className="exec-pf-np">Not published: the Manager dataset carries no NAV statement for this environment, and nothing is added from the rows above.</span>
+              <AbsentValue reason="The Manager dataset carries no NAV statement for this environment, and nothing is added from the rows above." />
             </div>
           )}
 

@@ -280,10 +280,10 @@ describe("L1 · matrix B · row states", () => {
       const tr = dom.find((r) => r.querySelector(".exec-pf-title")?.textContent === it.name)!;
       if (tr === undefined) { problems.push(`${it.name}: row missing`); return; }
       const money = cellOf(tr, "Allocated capital");
-      if (it.allocated_by_currency.length === 0 && money !== "Not available · no allocation published") problems.push(`${it.name}: empty allocation says "${money}"`);
+      if (it.allocated_by_currency.length === 0 && money !== "\u2014") problems.push(`${it.name}: empty allocation says "${money}"`);
       // A figure in the row's own base currency prints bare (the identity cell names the base); any other currency keeps its unit.
       for (const entry of it.allocated_by_currency as Draft[]) if (entry.currency !== it.base_currency && !money.includes(entry.currency)) problems.push(`${it.name}: ${entry.currency} missing`);
-      if (cellOf(tr, "Manager") !== (it.owner ?? "Not available · owner not published")) problems.push(`${it.name}: owner "${cellOf(tr, "Manager")}"`);
+      if (cellOf(tr, "Manager") !== (it.owner ?? "\u2014")) problems.push(`${it.name}: owner "${cellOf(tr, "Manager")}"`);
       if (domainOf(it.environments) === "mixed" && it.allocated_by_currency.length > 0 && !money.includes("books together")) problems.push(`${it.name}: mixed flag missing`);
       if (it.state !== "ACTIVE" && cellOf(tr, "Health").includes("Active")) problems.push(`${it.name}: ${it.state} drawn as Active`);
       if (cellOf(tr, "Allocations") !== String(it.allocation_count)) problems.push(`${it.name}: count`);
@@ -291,7 +291,7 @@ describe("L1 · matrix B · row states", () => {
     expect(problems).toEqual([]);
     const exact = new Set([...container.querySelectorAll(".exec-pf-num")].map((n) => n.getAttribute("data-full")));
     expect(exact.has("12345678901234567890.123456789")).toBe(true);
-    expect(container.textContent).not.toMatch(/N\/A|—|–/);
+    expect(container.textContent).not.toMatch(/N\/A/);
   });
 });
 

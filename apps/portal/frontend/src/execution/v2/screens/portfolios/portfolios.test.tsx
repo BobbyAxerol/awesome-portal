@@ -16,6 +16,7 @@ import { V2_NAV_TOKEN } from "../../shell/roleNav";
 import { makeApi, type Override } from "./harness.fixtures";
 import PortfolioListScreen, { PORTFOLIOS_SCREEN_KEY } from "./index";
 import { COMPARE_OFF_REASON, DEFAULT_ROUTES } from "./routes";
+import { DASH, reasonOf } from "../../testkit/absent";
 import { whyText } from "../../gapWhyTestUtil";
 
 afterEach(cleanup);
@@ -55,7 +56,8 @@ describe("register", () => {
     expect(cell(core, "Manager")).toBe("M. Tran");
     expect(cell(core, "Allocations")).toBe("5");
     // Alphas / Dep.: the alpha count comes from the dataset group (not served here), the deployment count from the read.
-    expect(cell(core, "Alphas / Dep.")).toBe("Not available · alpha count not published / 5");
+    expect(cell(core, "Alphas / Dep.")).toBe(`${DASH} / 5`);
+    expect(reasonOf(bodyRows().find((r) => r.textContent?.includes("Core"))!.querySelector("td[data-l='Alphas / Dep.']"))).toBe("alpha count not published");
     expect(cell(core, "Domain")).toContain("Real-funded and Simulated");
     expect(cell(core, "Domain")).toContain("paper, live");
     expect(cell(core, "Health")).toContain("Active");
@@ -90,10 +92,10 @@ describe("register", () => {
     mount(makeApi().api, "/deployments/portfolios?hide=none");
     await loaded();
     const pilot = bodyRows().find((r) => r.textContent?.includes("Pilot"))!;
-    expect(cell(pilot, "Allocated capital")).toBe("Not available · no allocation published");
-    expect(whyText(pilot.querySelector("td[data-l='Allocated capital']"))).toBe("no allocation published");
-    expect(cell(pilot, "Manager")).toBe("Not available · owner not published");
-    expect(whyText(pilot.querySelector("td[data-l='Manager']"))).toBe("owner not published");
+    expect(cell(pilot, "Allocated capital")).toBe(DASH);
+    expect(reasonOf(pilot.querySelector("td[data-l='Allocated capital']"))).toBe("no allocation published");
+    expect(cell(pilot, "Manager")).toBe(DASH);
+    expect(reasonOf(pilot.querySelector("td[data-l='Manager']"))).toBe("owner not published");
     expect(cell(pilot, "Allocations")).toBe("0");
   });
 
@@ -107,8 +109,8 @@ describe("register", () => {
       for (const [label, _id] of Object.entries(ids)) {
         const td = row.querySelector(`td[data-l="${label}"], td[data-l^="${label} \u00b7 "]`);
         expect(td, label).not.toBeNull();
-        expect(td?.textContent, label).toContain("Not published");
-        expect(td?.textContent, label).toContain("Not published");
+        expect(td?.textContent?.trim(), label).toBe(DASH);
+        expect(reasonOf(td ?? null), label).toBeTruthy();
       }
     }
     const line = screen.getByTestId("not-available-line");
@@ -125,8 +127,8 @@ describe("register", () => {
     const box = una.querySelector("input[type=checkbox]") as HTMLInputElement;
     expect(box.disabled).toBe(true);
     expect(box.title).toContain("nothing to compare");
-    expect(cell(una, "Allocated capital")).toBe("Not published");
-    expect(cell(una, "Domain")).toContain("Not available");
+    expect(cell(una, "Allocated capital")).toBe(DASH);
+    expect(cell(una, "Domain")).toBe(DASH);
     expect(cell(una, "Health")).toContain("Unknown");
   });
 
@@ -171,14 +173,15 @@ describe("register", () => {
     expect(table().className).toContain("exec-cards");
   });
 
-  it("never renders a dash, N/A or a bare zero as an absent value", async () => {
+  it("renders an absent value only as the shared dash (reason in its tooltip), never N/A, a hyphen or a bare zero", async () => {
     mount(makeApi().api);
     const { container } = { container: document.body };
     await loaded();
-    expect(container.textContent).not.toMatch(/—|–|N\/A/);
+    expect(container.textContent).not.toMatch(/N\/A/);
     // Every cell says something, except the select column, whose content is a checkbox.
     const cells = [...document.querySelectorAll("td")].filter((td) => td.querySelector("input") === null).map((td) => (td.textContent ?? "").trim());
     expect(cells.filter((t) => /^-?$/.test(t))).toEqual([]);
+    for (const node of document.querySelectorAll(".exec-absent")) expect(node.textContent).toBe(DASH);
   });
 });
 
@@ -229,13 +232,13 @@ describe("header, banners and footer", () => {
     mount(makeApi().api);
     await loaded();
     const total = screen.getByTestId("scope-total-absent");
-    expect(total.textContent).toMatch(/Total NAV, filtered set.*Not published.*nothing is added from the rows above/);
-    expect(total.textContent).not.toMatch(/\d/);
-    // G1: the cell prints the short word; the fact and the reason ride the disclosure (aria name) and the hidden text.
+    expect(total.textContent).toBe(`Total NAV, filtered set${DASH}`);
+    expect(reasonOf(total)).toContain("nothing is added from the rows above");
+    // The cell is the dash; the fact and the reason ride the tooltip and the accessible name.
     for (const row of bodyRows()) {
-      expect(row.querySelector("td[data-l='NAV'] .exec-blk-why-btn")?.textContent).toBe("Not published");
-      expect(row.querySelector("td[data-l='NAV'] .exec-blk-why-btn")?.getAttribute("aria-label")).toBe("Not published: NAV, reason");
-      expect(cell(row, "NAV")).toContain("NAV: Not published");
+      const td = row.querySelector("td[data-l='NAV']");
+      expect(td?.textContent?.trim()).toBe(DASH);
+      expect(reasonOf(td ?? null)).toContain("NAV");
     }
   });
 
@@ -243,13 +246,13 @@ describe("header, banners and footer", () => {
     mount(makeApi().api);
     await loaded();
     const note = screen.getByTestId("column-absence");
-    expect(note.textContent).toContain("Not published for any portfolio shown:");
+    expect(note.className).toContain("exec-blk-sr");
     expect(note.textContent).toContain("NAV");
-    // Nothing in a cell is a dash or a zero, and no cell prints more than the short word.
+    // A cell is the dash and nothing more; its reason is in the tooltip.
     for (const row of bodyRows()) {
-      const buttons = [...row.querySelectorAll("td[data-l^='NAV'] .exec-blk-why-btn, td[data-l^='Concentration'] .exec-blk-why-btn")];
-      expect(buttons.length).toBeGreaterThan(0);
-      for (const button of buttons) expect(button.textContent).toBe("Not published");
+      const dashes = [...row.querySelectorAll("td[data-l^='NAV'] .exec-absent, td[data-l^='Concentration'] .exec-absent")];
+      expect(dashes.length).toBeGreaterThan(0);
+      for (const node of dashes) { expect(node.textContent).toBe(DASH); expect(node.getAttribute("title")).toBeTruthy(); }
     }
     fireEvent.click(within(note).getByRole("button", { name: "Why these columns have no figure" }));
     expect(note.textContent).toContain("NAV:");
