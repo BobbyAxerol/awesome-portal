@@ -261,6 +261,8 @@ const EnvSchema = z.object({
   /** Core-observed lane (never TS-qualified): /api/v1/execution/observed/*. Default OFF; see observed-read.contract.ts. */
   FEATURE_EXECUTION_OBSERVED_READ: z.enum(["true", "false"]).default("false"),
   FEATURE_EXECUTION_SHADOW_QUERY: z.enum(["true", "false"]).default("false"),
+  /** S6 (source-dark): Core reads the Edge-carried TS Manager publication. Default OFF; nothing in app.module consumes it yet. */
+  FEATURE_EXECUTION_MANAGER_PUBLICATION_READ: z.enum(["true", "false"]).default("false"),
   FEATURE_EXECUTION_PAPER_WORKBENCH_SHADOW: z.enum(["true", "false"]).default("false"),
   FEATURE_EXECUTION_COMMAND_CENTER_SNAPSHOT: z.enum(["true", "false"]).default("false"),
   FEATURE_EXECUTION_LOCAL_R0_TASKS: z.enum(["true", "false"]).default("false"),

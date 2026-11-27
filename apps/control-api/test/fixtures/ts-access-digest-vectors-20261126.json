@@ -1,0 +1,129 @@
+{
+  "schema": "ts.access-digest-vectors.v1",
+  "written_utc": "2026-11-26",
+  "producer": "trading-system services/portal_execution_owner/publication/canonical.py access_digest",
+  "rule": "sha256: + hex(sha256(UTF-8(JSON.stringify(canonical(value))))) where canonical sorts object keys by JavaScript string order (UTF-16 code units) and keeps array order (Portal access-digest.ts at 0e499ea0e, blob 1e68b216)",
+  "pinned_core": {
+    "repo": "awesome-portal",
+    "commit": "0e499ea0e130a5742f64bd8ff49fffea5aed5fde",
+    "file": "apps/control-api/src/execution-v2/access-digest.ts"
+  },
+  "vectors": [
+    {
+      "name": "simple_tuples",
+      "note": "two census tuples, published order",
+      "value": [
+        {
+          "alpha_id": "alpha@v1@crossec-ema-pfl-v1",
+          "alpha_version_id": "portal-v7",
+          "portfolio_id": "b202-v203-paper-crossec-v1",
+          "deployment_id": "dep@v1@4f867c3e8d854e389d9568d65f2f9fda",
+          "account_id": "acct@v1@paper@okx@crossec-ema-pfl-v1@4f867c3e8d854e389d9568d65f2f9fda"
+        },
+        {
+          "alpha_id": "alpha@v1@v220-w60-ma1",
+          "alpha_version_id": "portal-v3",
+          "portfolio_id": "pm-v220-acceptance-paper",
+          "deployment_id": "dep@v1@c655baa751b04edbb2a4354cfda174fc",
+          "account_id": "acct@v1@paper@okx@v220-w60-ma1@c655baa751b04edbb2a4354cfda174fc"
+        }
+      ],
+      "ts_canonical_json": "[{\"account_id\":\"acct@v1@paper@okx@crossec-ema-pfl-v1@4f867c3e8d854e389d9568d65f2f9fda\",\"alpha_id\":\"alpha@v1@crossec-ema-pfl-v1\",\"alpha_version_id\":\"portal-v7\",\"deployment_id\":\"dep@v1@4f867c3e8d854e389d9568d65f2f9fda\",\"portfolio_id\":\"b202-v203-paper-crossec-v1\"},{\"account_id\":\"acct@v1@paper@okx@v220-w60-ma1@c655baa751b04edbb2a4354cfda174fc\",\"alpha_id\":\"alpha@v1@v220-w60-ma1\",\"alpha_version_id\":\"portal-v3\",\"deployment_id\":\"dep@v1@c655baa751b04edbb2a4354cfda174fc\",\"portfolio_id\":\"pm-v220-acceptance-paper\"}]",
+      "ts_digest": "sha256:648cba422c3b71d7c2222abdf0e354dea705c246a02177755770e6b45d32b180",
+      "core_digest": null
+    },
+    {
+      "name": "resources_with_binding",
+      "note": "a resources list with every lineage kind incl. BINDING (accessDigest over a generic array of objects)",
+      "value": [
+        {
+          "kind": "ACCOUNT",
+          "id": "acct@v1@paper@okx@crossec-ema-pfl-v1@4f867c3e8d854e389d9568d65f2f9fda"
+        },
+        {
+          "kind": "ALPHA",
+          "id": "alpha@v1@crossec-ema-pfl-v1"
+        },
+        {
+          "kind": "ALPHA_VERSION",
+          "id": "ts-unpinned:4f867c3e8d854e389d9568d65f2f9fda"
+        },
+        {
+          "kind": "BINDING",
+          "id": "va@v1@paper@okx@crossec-ema-pfl-v1@4f867c3e8d854e389d9568d65f2f9fda"
+        },
+        {
+          "kind": "DEPLOYMENT",
+          "id": "dep@v1@4f867c3e8d854e389d9568d65f2f9fda"
+        },
+        {
+          "kind": "PORTFOLIO",
+          "id": "b202-v203-paper-crossec-v1"
+        }
+      ],
+      "ts_canonical_json": "[{\"id\":\"acct@v1@paper@okx@crossec-ema-pfl-v1@4f867c3e8d854e389d9568d65f2f9fda\",\"kind\":\"ACCOUNT\"},{\"id\":\"alpha@v1@crossec-ema-pfl-v1\",\"kind\":\"ALPHA\"},{\"id\":\"ts-unpinned:4f867c3e8d854e389d9568d65f2f9fda\",\"kind\":\"ALPHA_VERSION\"},{\"id\":\"va@v1@paper@okx@crossec-ema-pfl-v1@4f867c3e8d854e389d9568d65f2f9fda\",\"kind\":\"BINDING\"},{\"id\":\"dep@v1@4f867c3e8d854e389d9568d65f2f9fda\",\"kind\":\"DEPLOYMENT\"},{\"id\":\"b202-v203-paper-crossec-v1\",\"kind\":\"PORTFOLIO\"}]",
+      "ts_digest": "sha256:5ba5820567c5a3d5f02d04a20c0ec5fb7fd0a0a8d5d582775867473903033a8b",
+      "core_digest": null
+    },
+    {
+      "name": "ts_unpinned_tuple",
+      "note": "alpha_version_id = ts-unpinned:<instance_token>",
+      "value": [
+        {
+          "alpha_id": "alpha@v1@crossec-ema-pfl-v1",
+          "alpha_version_id": "ts-unpinned:4f867c3e8d854e389d9568d65f2f9fda",
+          "portfolio_id": "b202-v203-paper-crossec-v1",
+          "deployment_id": "dep@v1@4f867c3e8d854e389d9568d65f2f9fda",
+          "account_id": "acct@v1@paper@okx@crossec-ema-pfl-v1@4f867c3e8d854e389d9568d65f2f9fda"
+        }
+      ],
+      "ts_canonical_json": "[{\"account_id\":\"acct@v1@paper@okx@crossec-ema-pfl-v1@4f867c3e8d854e389d9568d65f2f9fda\",\"alpha_id\":\"alpha@v1@crossec-ema-pfl-v1\",\"alpha_version_id\":\"ts-unpinned:4f867c3e8d854e389d9568d65f2f9fda\",\"deployment_id\":\"dep@v1@4f867c3e8d854e389d9568d65f2f9fda\",\"portfolio_id\":\"b202-v203-paper-crossec-v1\"}]",
+      "ts_digest": "sha256:acfa8f01fddf7ab292ca3b4b8dea935c7f2e6ac6c38852d39cb52655f8fa7e43",
+      "core_digest": null
+    },
+    {
+      "name": "key_order_independent",
+      "note": "same tuple as ts_unpinned_tuple with keys in reverse order: the digest must equal ts_unpinned_tuple",
+      "value": [
+        {
+          "account_id": "acct@v1@paper@okx@crossec-ema-pfl-v1@4f867c3e8d854e389d9568d65f2f9fda",
+          "deployment_id": "dep@v1@4f867c3e8d854e389d9568d65f2f9fda",
+          "portfolio_id": "b202-v203-paper-crossec-v1",
+          "alpha_version_id": "ts-unpinned:4f867c3e8d854e389d9568d65f2f9fda",
+          "alpha_id": "alpha@v1@crossec-ema-pfl-v1"
+        }
+      ],
+      "ts_canonical_json": "[{\"account_id\":\"acct@v1@paper@okx@crossec-ema-pfl-v1@4f867c3e8d854e389d9568d65f2f9fda\",\"alpha_id\":\"alpha@v1@crossec-ema-pfl-v1\",\"alpha_version_id\":\"ts-unpinned:4f867c3e8d854e389d9568d65f2f9fda\",\"deployment_id\":\"dep@v1@4f867c3e8d854e389d9568d65f2f9fda\",\"portfolio_id\":\"b202-v203-paper-crossec-v1\"}]",
+      "ts_digest": "sha256:acfa8f01fddf7ab292ca3b4b8dea935c7f2e6ac6c38852d39cb52655f8fa7e43",
+      "core_digest": null
+    },
+    {
+      "name": "unicode_and_utf16_key_order",
+      "note": "non-ASCII values (Latin, CJK, non-BMP emoji) and keys whose UTF-16 order differs from code-point order (U+1F600 sorts before U+FF61 in JavaScript)",
+      "value": [
+        {
+          "alpha_id": "alpha-é-日本-😀",
+          "alpha_version_id": "v-é",
+          "portfolio_id": "pf-日本",
+          "deployment_id": "dep-😀",
+          "account_id": "acct- sep"
+        },
+        {
+          "😀": 1,
+          "｡": 2,
+          "a": [
+            3,
+            1,
+            {
+              "b": null,
+              "A": true
+            }
+          ]
+        }
+      ],
+      "ts_canonical_json": "[{\"account_id\":\"acct- sep\",\"alpha_id\":\"alpha-é-日本-😀\",\"alpha_version_id\":\"v-é\",\"deployment_id\":\"dep-😀\",\"portfolio_id\":\"pf-日本\"},{\"a\":[3,1,{\"A\":true,\"b\":null}],\"😀\":1,\"｡\":2}]",
+      "ts_digest": "sha256:e8afbed579a7e61cbb107836ceb97e6a0a0a4b4c5182a404fb61287f7e0c9d11",
+      "core_digest": null
+    }
+  ]
+}
