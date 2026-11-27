@@ -4,6 +4,7 @@
  * (`current_nav`) and the portfolio group total (`net_pnl`) set per partition. Exact strings, a true zero, partitions kept apart, a
  * currency off the basis not drawn, the Score as policy words only, and every other cell a typed absence.
  */
+import { seen } from "../../testkit/absent";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it } from "vitest";
@@ -131,7 +132,7 @@ describe("metric rows from the Manager dataset", () => {
     for (const [label] of [["Return", "FE-006, FE-025"], ["Max drawdown", "FE-013, FE-025"]] as const) {
       for (const column of ["Satellite", "Orbit"]) {
         expect(cell(label, column).textContent, label).toContain("—");
-        expect(cell(label, column).textContent, label).toContain("Not published");
+        expect(seen(cell(label, column)), label).toContain("Not published");
       }
     }
   });
@@ -142,8 +143,8 @@ describe("metric rows from the Manager dataset", () => {
     for (const [label] of [["NAV", "FE-013"], ["Net PnL", "FE-005, FE-025"], ["Score", "FE-011"]] as const) {
       const td = cell(label, "Satellite");
       expect(td.textContent, label).toContain("—");
-      expect(td.textContent, label).toContain("Not published");
-      expect(td.textContent, label).toContain("PORTAL_READ_FAILED");
+      expect(seen(td), label).toContain("Not published");
+      expect(seen(td), label).toContain("PORTAL_READ_FAILED");
       expect(td.querySelector(".exec-mgr-num"), label).toBeNull();
     }
   });

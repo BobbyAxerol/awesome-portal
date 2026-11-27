@@ -128,7 +128,7 @@ describe("identity table", () => {
     mount({ getAlphaFleet } as unknown as ExecutionApi);
     const strip = await screen.findByRole("group", { name: "Fleet counts" }, SLOW);
     const tile = within(strip).getByText("Alphas").parentElement!.textContent ?? "";
-    expect(tile).toContain("Not available");
+    expect(tile).toContain("—");
     expect(tile).toContain("Not read (unavailable): Workspace not found");
   });
 
@@ -792,7 +792,7 @@ describe("drawer", () => {
     const { api } = makeApi();
     mount(api, "/execution/fleet?sel=alpha_e");
     const drawer = await screen.findByRole("complementary", { name: "Idea E" });
-    await waitFor(() => expect(within(drawer).getByText("Not available")).toBeTruthy(), SLOW);
+    await waitFor(() => expect(within(drawer).getAllByText("—").length).toBeGreaterThan(0), SLOW);
     expect(within(drawer).getByText("No deployment. This alpha is in research.")).toBeTruthy();
     expect(within(drawer).getByText("Not published: readiness")).toBeTruthy();
   });
@@ -821,7 +821,7 @@ describe("states", () => {
     expect(await screen.findByText("Nothing to show")).toBeTruthy();
     expect(screen.getByText("The fleet read published no alphas.")).toBeTruthy();
     // stage_counts is empty here: a stage the summary does not list is Not available, not a guessed 0 (D4).
-    expect(screen.getByRole("tab", { name: /^Paper/ }).textContent).toBe("PaperNot available");
+    expect(screen.getByRole("tab", { name: /^Paper/ }).textContent).toBe("Paper—");
   });
 
   it("partial is flagged and never green", async () => {
@@ -1005,7 +1005,7 @@ describe("board view", () => {
     expect(card("Momentum C").textContent).toContain("Needs attention");
     expect(card("Momentum C").textContent).toContain("Deployment attention, Reconciliation open");
     // A missing owner is a statement, not a blank or a dash.
-    expect(card("Idea E").textContent).toContain("Owner Not available");
+    expect(card("Idea E").textContent).toContain("Owner —");
     // No days, no readiness fraction.
     expect(document.querySelector(".exec-fleet-board")!.textContent).not.toMatch(/\d+\s*\/\s*7|\bdays?\b/i);
     // Research has no lifecycle node, so no spine is drawn for it.
@@ -1083,7 +1083,7 @@ describe("board view", () => {
     expect(lane("Canary").textContent).toContain("0 loaded");
     expect(lane("Canary").textContent).toContain("In your scope: 0");
     expect(lane("Canary").textContent).toContain("No loaded alpha is in this stage.");
-    expect(lane("Live").textContent).toContain("In your scope: Not available");
+    expect(lane("Live").textContent).toContain("In your scope: —");
     expect(lane("Live").textContent).not.toContain("In your scope: 0");
     expect(laneNames("Paper")).toEqual(["Carry A", "Grid D"]);
   });

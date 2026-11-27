@@ -938,7 +938,7 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
           {/* Tied to every disabled control by aria-describedby: the visible words are the names, the ids are in the title and the hidden text. The Archived lens has no list to filter, so its panel says the one thing and this line is for assistive tech only. */}
           {archived ? (
             <p id={reasonId} className="exec-fleet-sr">
-              Not available: {unpublishedList.map((fact) => fact.what).join(", ")}
+              No data: {unpublishedList.map((fact) => fact.what).join(", ")}
               <span className="exec-fleet-sr"> ({unpublishedList.map((fact) => `${fact.what}`).join(", ")})</span>
             </p>
           ) : (
@@ -956,7 +956,7 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
               <div id={`${searchId}-notes`} className="exec-fleet-notes" data-testid="notes-panel" hidden={!notesOpen} ref={setNotesHost}>
                 {countsNote}
                 <p id={reasonId} className="exec-fleet-unpub">
-                  Not available: {unpublishedList.map((fact) => fact.what).join(", ")}
+                  No data: {unpublishedList.map((fact) => fact.what).join(", ")}
                   <span className="exec-fleet-sr"> ({unpublishedList.map((fact) => `${fact.what}`).join(", ")})</span>
                   <GapWhy name="Why these are not available" rows={unpublishedList.map((fact) => notPublished(fact))} />
                 </p>
@@ -973,7 +973,7 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
                 <strong>Archived alphas</strong>
                 <p title="No archived-alpha read is published, so this lens asks for nothing.">
                   <span className="exec-fleet-sr">{notPublished(FE.archived)}</span>
-                  <span aria-hidden="true">Not available</span>
+                  <span aria-hidden="true">{"\u2014"}</span>
                 </p>
               </div>
             ) : mapView && !datasetMode ? (

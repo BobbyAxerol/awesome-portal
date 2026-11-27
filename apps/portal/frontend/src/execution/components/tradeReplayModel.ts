@@ -276,7 +276,7 @@ export function buildLog(orders: readonly ReplayOrder[], fills: readonly ReplayF
       orderId: o?.orderId ?? f.clientOrderId ?? f.fillId, status: null, typeCode: o?.type ?? null, flags: [], role, exitKind: trip ? trip.kind : null,
       realized: trip ? money(trip.pnl) : null, errorText: null,
       type: o?.type ?? "FILL", side: f.side, qty: qtyFmt(f.qty), price: money(f.price),
-      fee: f.commission ? `${formatExact(f.commission, "money").display} · ${(f.liquidity ?? "").toLowerCase() || "fee"}` : null,
+      fee: f.commission ? `${formatExact(f.commission, "fee").display} · ${(f.liquidity ?? "").toLowerCase() || "fee"}` : null,
       note: trip ? `${trip.kind} exit · realized ${money(trip.pnl)}${f.tradeId ? ` · trade ${f.tradeId.slice(0, 18)}` : ""}` : `${role === "ENTRY" ? "entry" : "fill"}${f.tradeId ? ` · trade ${f.tradeId.slice(0, 18)}` : ""}`,
       noteTone: trip ? tone : null,
     });

@@ -14,6 +14,7 @@ import {
   CompactGaps,
   EventFeed,
   GapLine,
+  GapWhy,
   FE_FLEET,
   FE_OPERATIONS,
   FE_REQUEST_LABEL,
@@ -302,23 +303,22 @@ describe("Kpi", () => {
     expect(document.querySelector(".exec-blk-num")).toBeNull();
   });
 
-  it("prints the state word and the reason for an absence, and says so for unreadable and missing", () => {
+  it("an absence is a muted dash: the state word and the published code are in its tooltip and accessible name, and unreadable and missing say so there", () => {
     const { unmount } = render(<Kpi label="A" metric={absent("UNAVAILABLE", "SOURCE_GAP")} />);
-    // The state word is the headline; the published code is behind the disclosure, never in the line.
-    expect(screen.getByText("Not available")).toBeTruthy();
+    const dash = screen.getByRole("img", { name: /SOURCE_GAP/ });
+    expect(dash.textContent).toBe("\u2014");
     expect(document.body.textContent).not.toContain("SOURCE_GAP");
-    expect(whyText(screen.getByText("Not available").closest("span"))).toBe("SOURCE_GAP");
+    expect(whyText(dash)).toContain("SOURCE_GAP");
     unmount();
     const denied = render(<Kpi label="B" metric={absent("DENIED", "NO_GRANT")} />);
-    expect(screen.getByText("Not permitted")).toBeTruthy();
-    expect(whyText(screen.getByText("Not permitted").closest("span"))).toBe("NO_GRANT");
+    expect(whyText(screen.getByRole("img", { name: /NO_GRANT/ }))).toContain("Not permitted");
     denied.unmount();
     const bad = render(<Kpi label="C" metric={null} />);
-    expect(screen.getByText("Not available · unreadable value")).toBeTruthy();
+    expect(screen.getByRole("img", { name: /could not be read/ }).textContent).toBe("\u2014");
     bad.unmount();
     render(<Kpi label="D" absentReason="NOT_REQUESTED" />);
-    expect(screen.getByText("Not available · NOT_REQUESTED")).toBeTruthy();
-    expect(document.body.textContent).not.toMatch(DASHES);
+    expect(whyText(screen.getByRole("img", { name: /NOT_REQUESTED/ }))).toBe("NOT_REQUESTED");
+    expect(document.body.textContent).not.toMatch(/Not available|N\/A/);
   });
 
   it("tones only a signed figure, only by its published sign, never a partial or an exact zero", () => {
@@ -450,10 +450,10 @@ describe("EventFeed", () => {
     expect(screen.getByRole("region", { name: "Events" })).toBeTruthy();
   });
 
-  it("adds Actor and Receipt only when some row has them, and says Not available for a gap", () => {
+  it("adds Actor and Receipt only when some row has them, and shows a dash for a gap", () => {
     renderFeed(<EventFeed scope="X" rows={[{ ...ROWS[0], actor: "bjones" }, ROWS[1]]} />);
     expect(screen.getByRole("columnheader", { name: "Actor" })).toBeTruthy();
-    expect(screen.getAllByText("Not available").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("\u2014").length).toBeGreaterThan(0);
   });
 
   it("empty ok-with-no-rows reads as empty, not as a blank table", () => {
@@ -710,7 +710,7 @@ describe("Triad", () => {
     const group = screen.getByRole("group", { name: "Reconciliation" });
     const [internal, broker, diff] = within(group).getAllByRole("region");
     expect(internal.textContent).toContain("Virtual ledger · 17 Oct 09:14Z");
-    expect(broker.textContent).toContain("Venue report · Not available");
+    expect(broker.textContent).toContain("Venue report · \u2014");
     expect(diff.textContent).toContain("Derived · matching scopes only");
     const exact = internal.querySelector(".exec-blk-num") as HTMLElement;
     expect(exact.getAttribute("title")).toBe(BIG);
@@ -719,10 +719,10 @@ describe("Triad", () => {
     expect(diff.querySelector(".exec-blk-num")?.getAttribute("data-tone")).toBe("negative");
   });
 
-  it("says Not available for an absent metric and Not computed for a published non-computation", () => {
+  it("an absent metric is a dash (its code in the tooltip) and a published non-computation says Not computed", () => {
     render(<Triad rows={rows} />);
     expect(document.body.textContent).not.toContain("VENUE_GAP");
-    expect(whyText(screen.getAllByText("Not available").find((n) => n.closest("[data-state]") !== null)!.closest("span"))).toBe("VENUE_GAP");
+    expect(whyText(screen.getByRole("img", { name: /VENUE_GAP/ }))).toContain("VENUE_GAP");
     // Visible words are "Not computed"; the code is behind the disclosure, not in the line.
     const computed = screen.getByText("Not computed");
     expect(computed.getAttribute("title")).toBeNull();
@@ -730,18 +730,17 @@ describe("Triad", () => {
     expect(whyText(computed)).toBe("SHARED_BINDING");
   });
 
-  it("an absent side prints Not available in every row, never a value or a zero difference", () => {
+  it("an absent side prints a dash in every row, never a value or a zero difference", () => {
     render(<Triad rows={rows} broker={null} />);
     const broker = screen.getAllByRole("region")[1];
-    expect(within(broker).getAllByText("Not available")).toHaveLength(2);
+    expect(within(broker).getAllByText("\u2014")).toHaveLength(2);
     expect(broker.querySelector(".exec-blk-num")).toBeNull();
   });
 
-  it("an unreadable cell is said, a missing cell is Not available, nothing prints a dash", () => {
+  it("an unreadable or missing cell is a muted dash (the reason in its tooltip), never a zero", () => {
     render(<Triad rows={[{ key: "x", label: "X", internal: null }]} />);
-    expect(screen.getByText("Not available · unreadable value")).toBeTruthy();
-    expect(screen.getAllByText("Not available").length).toBe(2);
-    expect(document.body.textContent).not.toMatch(DASHES);
+    expect(screen.getAllByText("\u2014").length).toBeGreaterThanOrEqual(2);
+    expect(document.body.textContent).not.toMatch(/N\/A|NaN/);
   });
 
   it("never tones a partial difference", () => {

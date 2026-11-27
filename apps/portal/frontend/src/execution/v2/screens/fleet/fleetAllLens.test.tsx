@@ -5,6 +5,7 @@
  * into), one typed coverage entry per environment, and no combined figure. The real reader and the real answers-this-question guard judge
  * every body. A fixture is never a source acceptance; there is no REAL_READ here.
  */
+import { seen } from "../../testkit/absent";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -155,9 +156,8 @@ describe("the All lens reads the dataset in ALL mode when it is offered", () => 
     expect(screen.queryByTestId("env-count-live")).toBeNull();
     const live = strip.querySelector("[data-environment='live']") as HTMLElement;
     expect(live.getAttribute("data-availability")).toBe("UNAVAILABLE");
-    fireEvent.click(within(live).getByRole("button", { name: "—, reason" }));
-    expect(live.textContent).toContain("The source publication for this environment is not qualified yet.");
-    expect(live.textContent).toContain("PUBLICATION_NOT_QUALIFIED");
+    expect(seen(live)).toContain("The source publication for this environment is not qualified yet.");
+    expect(seen(live)).toContain("PUBLICATION_NOT_QUALIFIED");
     const paper = strip.querySelector("[data-environment='paper']") as HTMLElement;
     expect(paper.textContent).toContain("Partial, Stale");
     fireEvent.click(within(paper).getByRole("button", { name: "Why Paper is not clean" }));

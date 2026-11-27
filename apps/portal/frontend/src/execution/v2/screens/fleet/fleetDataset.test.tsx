@@ -229,13 +229,13 @@ describe("dataset mode: rows, current stage, days in stage", () => {
     expect(document.body.textContent).toContain("Days in stage");
   });
 
-  it("never prints a dash, N/A or a bare zero for an absent value", async () => {
+  it("prints a muted dash (never N/A, never a bare zero) for an absent value", async () => {
     const { api } = harness({ live: alphasOf(3, [["LIVE"]], { owners: [null], healths: [null] }) });
     const { container } = mount(api, LIVE_URL);
     await loaded();
     const cells = [...container.querySelectorAll("td:not([data-l='Select'])")].map((td) => (td.textContent ?? "").trim());
-    expect(cells.filter((text) => /^(-|–|—|N\/A|0)?$/.test(text))).toEqual([]);
-    expect(container.textContent).not.toMatch(/—|–|N\/A/);
+    expect(cells.filter((text) => /^(-|–|N\/A|0)?$/.test(text))).toEqual([]);
+    expect(container.textContent).not.toMatch(/N\/A/);
     const rows = dataRows();
     expect(cell(rows[0]!, "Owner")).toBe("—");
     expect(cell(rows[0]!, "Health")).toBe("—");
@@ -875,7 +875,7 @@ describe("Owner and Health choices are the authorized population, or they say th
     const { api, state, legacy } = harness({ live: wide() });
     mount(api, "/execution/fleet?tab=archived");
     expect(await screen.findByText("Archived alphas")).toBeTruthy();
-    expect(screen.getByText("—")).toBeTruthy();
+    expect(screen.getAllByText("—").length).toBeGreaterThan(0);
     expect(state.calls).toEqual([]);
     expect(legacy).toEqual([]);
   });

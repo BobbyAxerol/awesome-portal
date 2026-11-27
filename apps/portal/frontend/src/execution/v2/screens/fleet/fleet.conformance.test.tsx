@@ -677,8 +677,8 @@ describe("documented defects", () => {
     env.summary.stage_counts = { PAPER: 1 };
     const counts = lensCounts(readAlphaFleet(env)!.summary!);
     expect(counts.paper.text).toBe("1");
-    expect(counts.sandbox.text).toBe("Not available");
-    expect(counts.real.text).toBe("Not available");
+    expect(counts.sandbox.text).toBe("—");
+    expect(counts.real.text).toBe("—");
   });
 });
 

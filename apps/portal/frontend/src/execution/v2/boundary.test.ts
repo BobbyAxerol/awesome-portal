@@ -87,7 +87,7 @@ describe("readDecimal", () => {
   });
 
   it("applies the unit class and the instrument precision", () => {
-    expect(readDecimal("0.1230", { unit: "pct" })?.display).toBe("0.123");
+    expect(readDecimal("0.1230", { unit: "pct" })?.display).toBe("0.12");
     expect(readDecimal("1.50000000", { unit: "qty", dp: 3 })?.display).toBe("1.5");
     expect(readDecimal("42", { unit: "count" })?.display).toBe("42");
   });

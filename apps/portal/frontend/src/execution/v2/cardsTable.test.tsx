@@ -53,11 +53,12 @@ describe("CardsTable as a plain table", () => {
     expect(container.querySelectorAll("td:not([data-numeric]) ")).toHaveLength(ROWS.length * 2);
   });
 
-  it("shows Not available, never a dash or zero, for an absent value", () => {
+  it("shows a muted dash (the reason in its tooltip), never a bare zero, for an absent value", () => {
     const { container } = table();
     const cell = container.querySelectorAll("tbody tr")[1]!.querySelector('td[data-l="NAV"]')!;
-    expect(cell.textContent).toBe("Not available");
-    expect(container.textContent).not.toMatch(/[—–]|N\/A/);
+    expect(cell.textContent).toBe("\u2014");
+    expect(cell.querySelector(".exec-absent")).not.toBeNull();
+    expect(container.textContent).not.toMatch(/N\/A/);
     expect(cell.textContent).not.toBe("0");
   });
 

@@ -20,7 +20,7 @@ const item = readAlphaFleet(JSON.parse(readFileSync(FIXTURE, "utf8")))!.page.row
 function cells(patch: Partial<AlphaFleetItem>) {
   const { container } = render(<FleetTable rows={[toFleetRow({ ...item, ...patch })]} onOpen={() => undefined} />);
   const text = (label: string) => container.querySelector(`td[data-l="${label}"]`)?.textContent ?? "";
-  const numbers = (label: string) => [...(container.querySelector(`td[data-l="${label}"]`)?.querySelectorAll(".exec-num") ?? [])];
+  const numbers = (label: string) => [...(container.querySelector(`td[data-l="${label}"]`)?.querySelectorAll(".exec-xnum") ?? [])];
   return { text, numbers, container };
 }
 const exact = (nodes: Element[]) => nodes.map((n) => n.getAttribute("data-exact"));

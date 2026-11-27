@@ -3,6 +3,7 @@
  * dataset double answers `rich` reads (balance, equity, return and the QBTS keys) and records every request, so a sort, a range and a filter
  * are judged by the exact wire the server is asked, never by a client re-sort. A fixture is never a source acceptance.
  */
+import { seen } from "../../testkit/absent";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -193,8 +194,7 @@ describe("guide 8.1 · the columns", () => {
     expect(text).toContain("Components: P 70, R 60, B 65.");
     expect(text).toContain("provisional");
     expect(text).toContain("Policy: FIXTURE_LAB.");
-    fireEvent.click(within(rowOf("a-3").querySelector("td[data-l='QBTS']") as HTMLElement).getByRole("button", { name: "—, reason" }));
-    expect(rowOf("a-3").textContent).toContain("INSUFFICIENT_EVIDENCE");
+    expect(seen(rowOf("a-3").querySelector("td[data-l='QBTS']"))).toContain("INSUFFICIENT_EVIDENCE");
   });
 
   it("the Portfolio cell carries a badge with the deployments when the row has several", async () => {
@@ -412,7 +412,7 @@ describe("guide 8.2 · filters are the server's", () => {
     await loaded();
     const names = [...within(toolbar()).queryAllByRole("combobox"), ...within(metrics()).queryAllByRole("combobox")].map((box) => box.getAttribute("aria-label") ?? box.textContent);
     expect(names.join("|")).not.toMatch(/account|regime|window/i);
-    expect(screen.getByText(/No data:.*Window/s)).toBeTruthy();
+    expect(document.body.textContent).toMatch(/No data:.*Window/s);
   });
 
   it("the choices of Portfolio, Venue and Source are the rows loaded so far, and say so", async () => {
@@ -567,8 +567,7 @@ describe("Codex review: honest partitions, evidence and sparklines", () => {
     await loaded();
     expect(cell(rowOf("e-1"), "Score coverage")).toBe("Insufficient");
     expect(cell(rowOf("e-2"), "Score coverage")).toBe("Evidence not published");
-    fireEvent.click(within(rowOf("e-2").querySelector("td[data-l='QBTS']") as HTMLElement).getByRole("button", { name: "—, reason" }));
-    expect(rowOf("e-2").textContent).toContain("MIXED_ECONOMIC_DOMAINS");
+    expect(seen(rowOf("e-2").querySelector("td[data-l='QBTS']"))).toContain("MIXED_ECONOMIC_DOMAINS");
     expect(rowOf("e-2").textContent).not.toMatch(/insufficient/i);
   });
 });

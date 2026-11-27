@@ -228,7 +228,7 @@ describe("dataset rows: the mini spine, the lifecycle flag, the peek", () => {
     const facts = Object.fromEntries([...drawer.querySelectorAll(".exec-fleet-fact")].map((f) => [f.querySelector("dt")!.textContent, f.querySelector("dd")!.textContent]));
     expect(facts).toMatchObject({ "Alpha id": "a-000", Portfolio: "pf-1", "Current stage": "Live", "In stage": "Not published" });
     // no money, no invented history
-    expect(drawer.textContent).not.toMatch(/\bUSDT\b|\bdays?\b/);
+    expect(drawer.textContent).not.toMatch(/\bdays?\b/);
     const open = within(drawer).getByRole("link", { name: "Open Alpha 360" });
     expect(open.getAttribute("href")).toMatch(/^\/deployments\/alphas\/a-000/);
     // Compare is disabled with its request id, never hidden

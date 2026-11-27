@@ -4,6 +4,7 @@
  * to mix currencies and domains, the overlay's — for aligned
  * series (FE-033), and the metric table that holds identity and scalars only.
  */
+import { seen } from "../../testkit/absent";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it } from "vitest";
@@ -610,7 +611,7 @@ describe("metric table", () => {
       expect(cells.length, label).toBeGreaterThanOrEqual(2);
       for (const td of cells) {
         await waitFor(() => expect(td.textContent, label).toContain("—"));
-        expect(td.textContent, label).toContain("Not published");
+        expect(seen(td), label).toContain("Not published");
       }
     }
     expect(screen.queryByTestId("not-available-line")).toBeNull();
@@ -627,9 +628,9 @@ describe("metric table", () => {
     mount(makeApi().api, pick(PF.empty, PF.satellite));
     await loaded();
     const td = (name: string) => row(name).querySelector<HTMLElement>("td[data-l='Pilot']");
-    expect(cell(row("Owner"), "Pilot")).toBe("— · owner not published");
+    expect(cell(row("Owner"), "Pilot")).toBe("\u2014");
     expect(whyText(td("Owner"))).toBe("owner not published");
-    expect(cell(row("Allocated capital"), "Pilot")).toBe("— · no allocation published");
+    expect(cell(row("Allocated capital"), "Pilot")).toBe("\u2014");
     expect(whyText(td("Allocated capital"))).toBe("no allocation published");
   });
 

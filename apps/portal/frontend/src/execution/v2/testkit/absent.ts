@@ -2,7 +2,7 @@
  * Test reading of the shared absence cell (`AbsentValue`): a muted dash on screen, the reason only in the tooltip and the accessible name.
  * Tests assert the dash and the reason through these helpers instead of searching the cell for the old visible words.
  */
-export const DASH = "—";
+export const DASH = "\u2014";
 
 /** Every absent-value element at or under `root`. */
 export const absentIn = (root: Element | null): Element[] => (root === null ? [] : [...(root.matches(".exec-absent") ? [root] : []), ...root.querySelectorAll(".exec-absent")]);

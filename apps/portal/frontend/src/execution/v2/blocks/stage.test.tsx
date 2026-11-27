@@ -456,7 +456,7 @@ describe("CapGauge · D7: only a server-published ratio draws a bar", () => {
 
   it("a number (not a decimal string) is refused", () => {
     const { container } = render(<CapGauge label="Capital" ratio={0.76 as unknown as string} />);
-    expect(container.textContent).toContain("unreadable value");
+    expect(container.textContent).toContain("\u2014");
     expect(screen.queryByRole("img")).toBeNull();
   });
 

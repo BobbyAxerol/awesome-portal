@@ -684,7 +684,7 @@ describe("a lit V1 body: rows under the source's own names, compliance figures, 
     await ready();
     await openTab("Positions & orders");
     expect(screen.queryByRole("table", { name: "Canary positions" })).toBeNull();
-    expect(screen.getByRole("heading", { name: "Positions" }).closest("section")!.textContent).toContain("Source unavailable");
+    expect(screen.getByRole("heading", { name: "Positions" }).closest("section")!.textContent).toContain("No data: Position rows");
   });
 
   it("Envelope: the consumed figure sits on its cap, other keys and the headroom are listed with their names", async () => {

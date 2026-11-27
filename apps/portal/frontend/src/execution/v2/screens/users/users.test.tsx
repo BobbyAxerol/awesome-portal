@@ -111,14 +111,14 @@ describe("roster", () => {
     const rows = rowsOf();
     for (const row of rows) {
       const preset = row.querySelector("td[data-l='Role preset']")!;
-      expect(preset.textContent).toContain("—");
+      expect(preset.textContent).toContain("\u2014");
       expect(preset.querySelector("[data-gap='FE-015']")).not.toBeNull();
-      expect(whyText(preset.querySelector(".exec-blk-why"))).toContain("Not published: Role preset");
-      expect(whyText(preset.querySelector(".exec-blk-why"))).not.toMatch(/FE-\d/);
-      const seen = row.querySelector("td[data-l='Last seen (UTC)']")!;
-      expect(seen.textContent).toContain("—");
-      expect(whyText(seen.querySelector(".exec-blk-why"))).toContain("Not published: Last sign-in");
-      expect(whyText(seen.querySelector(".exec-blk-why"))).not.toMatch(/FE-\d/);
+      expect(whyText(preset.querySelector(".exec-absent"))).toContain("Not published: Role preset");
+      expect(whyText(preset.querySelector(".exec-absent"))).not.toMatch(/FE-\d/);
+      const lastSeen = row.querySelector("td[data-l='Last seen (UTC)']")!;
+      expect(lastSeen.textContent).toContain("\u2014");
+      expect(whyText(lastSeen.querySelector(".exec-absent"))).toContain("Not published: Last sign-in");
+      expect(whyText(lastSeen.querySelector(".exec-absent"))).not.toMatch(/FE-\d/);
       const action = row.querySelector("td[data-l='Actions']")!;
       const button = action.querySelector("button[disabled]") as HTMLButtonElement | null;
       if (button) expect(["Enable", "Disable"]).toContain(button.textContent);
