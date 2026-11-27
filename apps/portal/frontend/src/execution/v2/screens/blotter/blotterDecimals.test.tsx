@@ -2,6 +2,8 @@
  * The blotter prints exact decimals losslessly: every significant digit, no insignificant trailing zeros, thousands grouped.
  * The exact source string stays in the title; the CSV export keeps the raw source text.
  */
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -93,5 +95,15 @@ describe("a long decimal is displayed at its kind's scale and the exact value st
       "Not available: The source published no value.", "Not available: The source published a value this screen cannot read.",
     ]);
     expect(container.textContent).not.toMatch(/Not available|Not published|\b0\b/);
+  });
+});
+
+describe("the Blotter table keeps a pair of long figures inside its panel", () => {
+  it("Filled / Quantity may stack at the slash (never inside a number) so the table does not outgrow the panel under the sticky Status column", () => {
+    const css = readFileSync(resolve(process.cwd(), "src/execution/v2/css/blotter.css"), "utf8");
+    const rule = /\.exec-blt2-fq\s*\{([^}]*)\}/.exec(css);
+    expect(rule, "a Filled / Quantity rule").not.toBeNull();
+    expect(rule![1]).toMatch(/white-space:\s*normal/);
+    expect(css).not.toMatch(/text-overflow:\s*ellipsis/);
   });
 });

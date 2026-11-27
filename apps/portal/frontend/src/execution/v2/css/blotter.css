@@ -295,6 +295,13 @@
 .exec-blt2-fee {
   align-items: flex-end;
 }
+/* Filled / Quantity: two figures that never break inside a number, but may stack at the slash, so a pair of long decimals does not push the
+ * table wider than its panel and under the sticky Status column. */
+.exec-blt2-table tbody td .exec-blt2-fq {
+  display: inline-block;
+  white-space: normal;
+  text-align: right;
+}
 .exec-blt2-table thead th:nth-child(2),
 .exec-blt2-table tbody tr:not(.exec-blt2-kid):not(.exec-cards-empty) td:nth-child(2) {
   position: sticky;
