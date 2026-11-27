@@ -808,17 +808,34 @@ a.exec-fleet-open {
     overflow-wrap: normal;
     word-break: normal;
   }
+  /* Health: the chips stack one under the other, each on one line; the reason line is one line with the full text in its title. */
+  .exec-fleet-table td[data-l="Health"] .exec-fleet-stageline {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+  /* The reason line is read, not drawn (its full text stays in the tooltip and for assistive technology): two chips are the whole health cell. */
   .exec-fleet-table .exec-fleet-reasons {
-    max-width: 12ch;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
   }
   .exec-fleet-table .exec-fleet-alpha {
     flex-wrap: wrap;
     column-gap: var(--space-2);
   }
   .exec-fleet-table .exec-fleet-equity {
+    flex-direction: row;
+    align-items: baseline;
     flex-wrap: wrap;
+    min-width: 0;
+    gap: 0 var(--space-1);
   }
   /* Floors so a wrapping column never collapses to a sliver while the room is shared out. */
-  .exec-fleet-table td[data-l="Alpha"] { min-width: 140px; }
-  .exec-fleet-table td[data-l="Owner"] { min-width: 76px; }
+  .exec-fleet-table td[data-l="Alpha"] { min-width: 170px; }
+  .exec-fleet-table td[data-l="Owner"] { min-width: 64px; }
 }

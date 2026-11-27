@@ -161,7 +161,7 @@
   .exec-cards th[data-quiet="true"][data-numeric="true"],
   .exec-cards td[data-quiet="true"][data-numeric="true"] {
     width: 1%;
-    padding-inline: var(--space-2);
+    padding-inline: var(--space-1);
     text-align: center;
   }
   .exec-cards th[data-quiet="true"]:not([data-sortable="true"]) {
@@ -170,7 +170,7 @@
   .exec-cards th[data-quiet="true"] {
     color: var(--ink-faint);
     opacity: 0.7;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.02em;
   }
 }
 .exec-cards-na {
