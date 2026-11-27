@@ -737,3 +737,16 @@ a.exec-ops-next-link {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+/* The absent measures of an Operations panel are dashes in the tiles and rows; this line is read by assistive technology (and is the tooltip), not drawn. */
+.exec-blk-nal.exec-ops-na-line {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
