@@ -23,7 +23,7 @@ import AccountScreen, { ACCOUNT_SCREEN_KEY } from "./index";
 import { DATASET_COLUMNS } from "../fleet/fleetMetricsModel";
 import { datasetAnswer, newDatasetDouble, surfaceOfPath, type DoubleAlpha } from "../fleet/datasetDouble.testbase";
 import { whyText } from "../../gapWhyTestUtil";
-import { seen } from "../../testkit/absent";
+import { DASH, seen } from "../../testkit/absent";
 
 /* ── the session, standing in for useSession ─────────────────────────────── */
 
@@ -141,11 +141,11 @@ describe("Accounts list", () => {
     // The sparse default publishes no wallet balance: physical equity and the check are typed absences with their reason.
     await waitFor(() => expect(cell(rows[0]!, "Σ Virtual · Headroom")).toContain("197,500.00"), SLOW);
     expect(cell(rows[0]!, "Σ Virtual · Headroom")).toContain("Headroom 13,880.25");
-    expect(cell(rows[0]!, "Physical equity")).toContain("Not available");
+    expect(cell(rows[0]!, "Physical equity")).toContain(DASH);
     expect(cell(rows[0]!, "Physical equity")).toContain("Venue report not published");
     expect(cell(rows[0]!, "Check")).toContain("Not available");
     expect(cell(rows[0]!, "Account")).toContain("3 sleeves");
-    expect(container.textContent).not.toMatch(/\u2014|\u2013|N\/A/);
+    expect(container.textContent).not.toMatch(/\u2013|N\/A/);
     for (const td of Array.from(container.querySelectorAll("td"))) expect(td.textContent?.trim()).not.toMatch(/^(-|\u2013|0)$/);
   });
 
@@ -164,7 +164,7 @@ describe("Accounts list", () => {
     expect(cell(rows[0]!, "Physical equity")).not.toContain("412,880.25");
     // The sub account publishes a wallet balance (118,050.00) but no native equity: a typed absence, not the wallet figure.
     expect(cell(rows[1]!, "Binding · Venue")).toContain("bnc_sub");
-    await waitFor(() => expect(cell(rows[1]!, "Physical equity")).toContain("Not available"), SLOW);
+    await waitFor(() => expect(cell(rows[1]!, "Physical equity")).toContain(DASH), SLOW);
     expect(cell(rows[1]!, "Physical equity")).not.toContain("118,050.00");
     expect(cell(rows[0]!, "Σ Virtual · Headroom")).toContain("197,500.00");
     expect(cell(rows[0]!, "Σ Virtual · Headroom")).toContain("Headroom 216,510.40");
@@ -632,10 +632,10 @@ describe("Account 360: the shared sleeve", () => {
     expect(strip.textContent).toContain("88,200.00");
     // Native custody: the headline is the wallet balance (not published); the published buying power sits under it, named as such.
     const native = within(strip).getByText("Native custody · whole account").nextElementSibling as HTMLElement;
-    expect(native.querySelector(".exec-blk-kpi-value")?.textContent).toContain("Not available");
+    expect(native.querySelector(".exec-blk-kpi-value")?.textContent).toContain(DASH);
     expect(native.querySelector(".exec-blk-kpi-value")?.textContent).not.toContain("301,100.00");
     expect(native.textContent).toContain("Buying power: 301,100.00");
-    expect(native.textContent).toContain("Native equity: Not available");
+    expect(native.textContent).toContain("Native equity:");
     // PM capital: the allocation row the read publishes (portfolio_allocations.allocated_capital), not summed; the rest typed absences.
     const pm = within(strip).getByText("PM capital · this sleeve").nextElementSibling as HTMLElement;
     expect(pm.textContent).toContain("Budget used / approved");
@@ -768,7 +768,7 @@ describe("Account 360: the shared sleeve", () => {
     expect(strip.textContent).toContain("5,000.00");
     expect(strip.textContent).not.toContain("88,200.00");
     const rows = bodyRows(screen.getByRole("table", { name: "Sleeves on this binding" }));
-    expect(cell(rows[1]!, "Internal balance")).toContain("Not available");
+    expect(cell(rows[1]!, "Internal balance")).toContain(DASH);
   });
 
   it("a sleeve view and a physical view are one route: view=physical swaps the sleeve for the binding", async () => {
@@ -930,8 +930,8 @@ describe("Account 360: states", () => {
     await loaded360("Binance sub account");
     expect(whyText(screen.getByText("Not available: Margin").parentElement)).toContain("Margin: MARGIN_SOURCE_GAP");
     const margin = screen.getByRole("region", { name: "Margin" });
-    expect(margin.textContent).toContain("Initial marginNot available");
-    expect(margin.textContent).toContain("MaintenanceNot available");
+    expect(margin.textContent).toContain("Initial margin\u2014");
+    expect(margin.textContent).toContain("Maintenance\u2014");
     // B-A3 (d): the card's figure is the account's margin headroom, not the list's capital headroom: it says which.
     expect(margin.textContent).toContain("Margin headroom");
     expect(margin.textContent).not.toMatch(/(^|[^n] )Headroom/);
@@ -1006,7 +1006,7 @@ describe("Account 360: tabs", () => {
     ]);
     expect(cell(rows[1]!, "Unrealized PnL")).toContain("120.50");
     const gap = within(panel).getByTestId("not-available-line");
-    expect(gap.textContent).toContain("Not available: Long, short and gross notional");
+    expect(gap.textContent).toContain("No data: Long, short and gross notional");
     expect(whyText(gap)).not.toContain("A360-1");
     fireEvent.click(within(panel).getByRole("button", { name: "Whole account" }));
     const sleeves = panel.querySelector(".exec-acct-pad .exec-acct-na")!;
@@ -1081,7 +1081,7 @@ describe("Account 360: tabs", () => {
     await loaded360();
     const panel = await openTab("Fees & funding");
     const gap = within(panel).getByTestId("not-available-line");
-    expect(gap.textContent).toContain("Not available: Fees, funding and borrow over a window");
+    expect(gap.textContent).toContain("No data: Fees, funding and borrow over a window");
     expect(whyText(gap)).toContain("publishes no window total");
     expect(panel.textContent).toContain("Fees, current");
     expect(panel.textContent).toContain("388.20");

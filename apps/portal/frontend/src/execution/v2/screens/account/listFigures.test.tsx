@@ -14,6 +14,7 @@ import { SLOW } from "../../waitsTestUtil";
 import { V2_ROLE_PRESETS } from "../../shell/roleNav";
 import { loadCanonical } from "../../testkit/loadCanonical";
 import AccountScreen from "./index";
+import { DASH } from "../../testkit/absent";
 
 const session = vi.hoisted(() => ({ current: null as unknown }));
 vi.mock("../../../../auth/session", () => ({ useSession: () => session.current }));
@@ -93,7 +94,7 @@ describe("rows that carry published figures", () => {
     mount();
     await loaded();
     const row = rowFor("byb_noeq@BYBIT");
-    expect(cell(row, "Physical equity")).toContain("Not available");
+    expect(cell(row, "Physical equity")).toContain(DASH);
     expect(cell(row, "Physical equity")).not.toMatch(/\d/);
     expect(cell(row, "Σ Virtual · Headroom")).toContain("1,200.50");
     expect(cell(row, "Check")).toContain("Not available");
