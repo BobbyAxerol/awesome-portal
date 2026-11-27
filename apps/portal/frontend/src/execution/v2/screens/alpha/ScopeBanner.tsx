@@ -4,6 +4,7 @@
  * `completeness: PARTIAL`, the workspace, the policy revision per book, and per relation the rows returned against the source's
  * own total. A total the source did not state is "total not published", never zero and never the count of rows returned.
  */
+import { AbsentValue } from "../../blocks";
 import { Flag } from "../../Flag";
 import { humanize } from "./model";
 import { WhyMark } from "./np";
@@ -28,7 +29,7 @@ export function ScopeBanner({ scope, withheld }: { scope: ScopeLabel; withheld: 
             {scope.readScope.map((entry) => (
               <tr key={entry.book}>
                 <th scope="row">Policy revision, {humanize(entry.book)}</th>
-                <td className="exec-blk-id">{entry.policyRevision ?? "Not published"}</td>
+                <td className="exec-blk-id">{entry.policyRevision ?? <AbsentValue />}</td>
               </tr>
             ))}
           </tbody>

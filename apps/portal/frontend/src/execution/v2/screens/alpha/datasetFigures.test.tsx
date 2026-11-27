@@ -16,6 +16,7 @@ import { whyText } from "../../gapWhyTestUtil";
 import { answerReviewManager } from "../../../../../../fixture-bff/review-manager";
 import AlphaScreen from "./index";
 import { alphaHttpApi, serveAlphaDouble, sessionOf, type Override } from "./testApi";
+import { DASH } from "../../testkit/absent";
 
 const session = vi.hoisted(() => ({ current: null as unknown }));
 vi.mock("../../../../auth/session", () => ({ useSession: () => session.current }));
@@ -77,7 +78,7 @@ describe("Return tile (return_30d_pct)", () => {
     mount(serving({ status: 200, body: alphaBody(false) }));
     await waitFor(() => expect(document.querySelector("[aria-label='Current facts']")).not.toBeNull());
     const tileNode = await tile("Return");
-    await waitFor(() => expect(tileNode.textContent).toContain("Not available"));
+    await waitFor(() => expect(tileNode.textContent).toContain(DASH));
     expect(tileNode.querySelector('[data-gap="FE-006"]')).not.toBeNull();
     // Two disclosures: the request id (FE-006), then the dataset's own reason.
     expect(whyText([...tileNode.querySelectorAll("button[aria-expanded]")].at(-1) ?? null)).toContain("does not carry return_30d_pct");
@@ -86,7 +87,7 @@ describe("Return tile (return_30d_pct)", () => {
   it("stays Not published: return (methodology per source) when the dataset read is refused; Max drawdown has no key at all (FE-025)", async () => {
     mount(serving({ status: 503, body: { error: { code: "EXECUTION_READ_UNAVAILABLE", message: "down" } } }));
     const tileNode = await tile("Return");
-    await waitFor(() => expect(tileNode.textContent).toContain("Not available"));
+    await waitFor(() => expect(tileNode.textContent).toContain(DASH));
     expect(tileNode.querySelector('[data-gap="FE-006"]')).not.toBeNull();
     expect((await tile("Max drawdown")).querySelector('[data-gap="FE-025"]')).not.toBeNull();
   });
@@ -120,7 +121,7 @@ describe("Performance: windowed figures", () => {
     // net_pnl "0" in an ACTUAL USDT partition: a figure, with the domain and currency beside it.
     expect(cell(rows[0]!, "Net PnL, realized")).toBe("Real-funded · USDT0.00 USDT");
     // allocation is a published key but this partition publishes none: a typed absence, not zero.
-    expect(cell(rows[0]!, "Allocation")).toBe("Real-funded · USDTNot available");
+    expect(cell(rows[0]!, "Allocation")).toBe(`Real-funded · USDT${DASH}`);
     // The missing equity key stays absent; the approved copy names the fact, not an internal ticket.
     expect(cell(rows[0]!, "Equity, 30D end")).toBe("Not published: equity");
     expect(cell(rows[0]!, "Return, 30D")).toBe("-3.25%");
@@ -132,7 +133,7 @@ describe("Performance: windowed figures", () => {
     mount(serving({ status: 503, body: { error: { code: "EXECUTION_READ_UNAVAILABLE", message: "down" } } }));
     const panel = await screen.findByText("Windowed figures");
     const section = panel.closest("section")!;
-    await waitFor(() => expect(section.textContent).toContain("Not available"));
+    await waitFor(() => expect(section.textContent).toContain(DASH));
     expect(section.querySelector("table")).toBeNull();
   });
 });
@@ -164,7 +165,7 @@ describe("review lane rows for the suite's alpha (simulated keys through the por
     expect(days.textContent).toMatch(/^Real-funded · USDT\d+ days?$/);
     for (const label of ["Actual days", "Mixed return", "Mixed score"]) {
       const td = [...forward.querySelectorAll("tr")].find((tr) => tr.querySelector("th")?.textContent === label)!.querySelector("td")!;
-      expect(td.textContent, label).toContain("Not available");
+      expect(td.textContent, label).toContain(DASH);
     }
   });
 });

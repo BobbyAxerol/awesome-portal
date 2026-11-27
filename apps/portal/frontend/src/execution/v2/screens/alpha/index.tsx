@@ -37,7 +37,7 @@ import type { ExecutionApi } from "../../../api/ports";
 import { PanelState } from "../../../components/states";
 import { useDockMode, useDockSelection } from "../../Drawer";
 import { withoutOrigin } from "../../backTo";
-import { CompactGaps, NOT_PUBLISHED, NotAvailableLine } from "../../blocks";
+import { AbsentValue, CompactGaps, NOT_PUBLISHED, NotAvailableLine } from "../../blocks";
 import { DecisionGroup } from "../stage/DecisionGroup";
 import { Flag } from "../../Flag";
 import { applyTab, resolveTab } from "../../tabAliases";
@@ -328,7 +328,7 @@ function Alpha360({ api, alphaId, workspaceId }: AlphaScreenProps) {
             <>
               {view.description ? <p className="exec-alp2-meta" data-testid="alpha-description">{view.description}</p> : null}
               <p className="exec-alp2-meta">
-                {view.owner.kind === "not-published" ? null : <span>Owner <b>{view.owner.kind === "value" ? view.owner.value : "Not available"}</b></span>}
+                {view.owner.kind === "not-published" ? null : <span>Owner <b>{view.owner.kind === "value" ? view.owner.value : <AbsentValue />}</b></span>}
                 {run.runMs !== null ? <span>Run <b>{dayMonth(run.runMs)}</b></span> : null}
                 {run.evidenceRevision !== null ? <span>Evidence revision <b>{run.evidenceRevision}</b></span> : null}
                 {view.portfolioNames.length > 0 ? <span>{view.portfolioNames.join(", ")}</span> : null}

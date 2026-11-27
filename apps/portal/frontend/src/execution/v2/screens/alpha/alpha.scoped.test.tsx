@@ -16,6 +16,7 @@ import { V2_ROLE_PRESETS } from "../../shell/roleNav";
 import AlphaScreen from "./index";
 import { alphaHttpApi, serveAlphaDouble, sessionOf, type Override } from "./testApi";
 import { whyText } from "../../gapWhyTestUtil";
+import { DASH, seen } from "../../testkit/absent";
 
 const session = vi.hoisted(() => ({ current: null as unknown }));
 vi.mock("../../../../auth/session", () => ({ useSession: () => session.current }));
@@ -153,7 +154,7 @@ describe("the same sections, from the scoped facts", () => {
     expect(whys.length).toBe(2);
     for (const node of whys) {
       expect(node.previousElementSibling?.textContent).toContain("Not available");
-      expect(whyText(node)).toBe("SCOPED_RAW_FACTS_ONLY_NO_IMPLIED_TOTALS");
+      expect(whyText(node)).toContain("SCOPED_RAW_FACTS_ONLY_NO_IMPLIED_TOTALS");
     }
     expect(facts.querySelector('[title="SCOPED_RAW_FACTS_ONLY_NO_IMPLIED_TOTALS"]')).toBeNull();
     expect(facts.textContent).not.toMatch(/\d{1,3}(,\d{3})+\.\d\d/);
@@ -187,9 +188,9 @@ describe("the same sections, from the scoped facts", () => {
     expect(live.querySelector("td[data-l='Allocated, current'] .exec-blk-num")!.getAttribute("data-full")).toBe("40000.00");
     // A book with no bound snapshot relation says so; it is never a zero, a dash or a sum.
     const liveNet = live.querySelector("td[data-l='Net PnL, current']")!;
-    expect(liveNet.textContent).toBe("Not available");
-    expect(whyText(liveNet as HTMLElement)).toBe("No snapshot is bound for this book");
-    expect(live.querySelector("td[data-l='Equity']")!.textContent).toBe("Not available");
+    expect(liveNet.textContent).toBe(DASH);
+    expect(seen(liveNet as HTMLElement)).toContain("No snapshot is bound for this book");
+    expect(live.querySelector("td[data-l='Equity']")!.textContent).toBe(DASH);
     const paper = rows.find((r) => r.textContent?.includes("dep_paper_01"))!;
     expect(paper.textContent).toContain("Paper");
     expect(paper.querySelector("td[data-l='Allocated, current']")!.textContent).toContain("Not available");
@@ -214,7 +215,7 @@ describe("the same sections, from the scoped facts", () => {
     expect(rows[0].textContent).toContain("BTCUSDT");
     expect(rows[0].textContent).toContain("Long");
     expect(rows[1].textContent).toContain("Short");
-    expect(rows[1].textContent).toContain("Not marked");
+    expect(seen(rows[1])).toContain("Not marked");
   });
 
   it("Reconciliation: the result, the finding id and type and the resolution time as the body states them; an open finding is Not resolved", async () => {
@@ -232,7 +233,7 @@ describe("the same sections, from the scoped facts", () => {
     expect(resolved.textContent).toContain("find_001");
     expect(resolved.querySelector("td[data-l='Resolved'] time")!.getAttribute("datetime")).toBe(new Date(Date.UTC(2026, 7, 22, 10, 44)).toISOString());
     expect(open.textContent).toContain("BALANCE_MISMATCH");
-    expect(open.querySelector("td[data-l='Resolved']")!.textContent).toContain("Not resolved");
+    expect(seen(open.querySelector("td[data-l='Resolved']")!)).toContain("Not resolved");
     expect(document.body.textContent).not.toContain("Not published: typed stage rows, series and reconciliation figures");
   });
 
@@ -250,7 +251,7 @@ describe("the same sections, from the scoped facts", () => {
     fireEvent.click(screen.getByRole("button", { name: /Not scored · policy not set/ }));
     const drawer = await screen.findByRole("complementary");
     expect(drawer.textContent).toContain("Net PnL");
-    expect(drawer.textContent).toContain("Not available");
+    expect(drawer.textContent).toContain(DASH);
     expect(drawer.querySelector('[data-gap="FE-005"]')).not.toBeNull();
   });
 
@@ -285,8 +286,8 @@ describe("Orders & Fills on subject-records.v2", () => {
     // A conditional leg states its role and sequence; an entry order states none, and says so without a guess.
     const takeProfit = rows.find((r) => r.textContent?.includes("ord_002"))!;
     expect(takeProfit.querySelector("td[data-l='Leg']")!.textContent).toBe("Take profit 1");
-    expect(first.querySelector("td[data-l='Leg']")!.textContent).toBe("Not available");
-    expect(whyText(first.querySelector("td[data-l='Leg']") as HTMLElement)).toBe("Not in this record");
+    expect(first.querySelector("td[data-l='Leg']")!.textContent).toBe(DASH);
+    expect(seen(first.querySelector("td[data-l='Leg']") as HTMLElement)).toContain("Not in this record");
     expect(calls.filter((c) => /\/orders\?/.test(c)).every((c) => c.includes(`workspace_id=${ALPHA_V2_WORKSPACE}`))).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Load more" }));
     await waitFor(() => expect(within(screen.getByRole("table", { name: "Orders of this alpha" })).getAllByRole("row").slice(1)).toHaveLength(8));
@@ -308,8 +309,8 @@ describe("Orders & Fills on subject-records.v2", () => {
     expect(one.querySelector("td[data-l='Liquidity']")!.textContent).toBe("Maker");
     expect(one.querySelector("td[data-l='Client order']")!.textContent).toBe("bt3-001");
     const noFee = rows.find((r) => r.textContent?.includes("fill_003"))!;
-    expect(noFee.querySelector("td[data-l='Fee']")!.textContent).toBe("Not available");
-    expect(whyText(noFee.querySelector("td[data-l='Fee']") as HTMLElement)).toBe("Not in this record");
+    expect(noFee.querySelector("td[data-l='Fee']")!.textContent).toBe(DASH);
+    expect(seen(noFee.querySelector("td[data-l='Fee']") as HTMLElement)).toContain("Not in this record");
   });
 
   it("an order the page gives no submission time for says why, in the page's own reason; both of the page's order-time reasons read, and no time is borrowed", async () => {
@@ -328,10 +329,10 @@ describe("Orders & Fills on subject-records.v2", () => {
     await openTab("Orders & Fills");
     const rows = within(await screen.findByRole("table", { name: "Orders of this alpha" })).getAllByRole("row").slice(1);
     const cell = (id: string) => rows.find((r) => r.textContent?.includes(id))!.querySelector("td[data-l='Time (UTC)']") as HTMLElement;
-    expect(cell("ord_001").textContent).toBe("Not available");
+    expect(cell("ord_001").textContent).toBe(DASH);
     expect(cell("ord_001").querySelector("time")).toBeNull();
-    expect(whyText(cell("ord_001"))).toBe("Submission time is outside this read's scope");
-    expect(whyText(cell("ord_002"))).toBe("The source time could not be read");
+    expect(seen(cell("ord_001"))).toContain("Submission time is outside this read's scope");
+    expect(seen(cell("ord_002"))).toContain("The source time could not be read");
     expect(cell("ord_003").querySelector("time")).not.toBeNull();
     expect(document.body.textContent).not.toMatch(/SUBMITTED_AT_NOT_IN_POLICY|SOURCE_TIME_UNPARSEABLE/);
   });

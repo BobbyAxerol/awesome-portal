@@ -14,6 +14,7 @@ import { loadCanonical } from "../../testkit/loadCanonical";
 import AlphaScreen, { ALPHA_SCREEN_KEY } from "./index";
 import { useContextFactsValue } from "../../shell/contextFacts";
 import { alphaHttpApi, serveAlphaDouble, sessionOf, type Override } from "./testApi";
+import { DASH, seen } from "../../testkit/absent";
 
 const session = vi.hoisted(() => ({ current: null as unknown }));
 vi.mock("../../../../auth/session", () => ({ useSession: () => session.current }));
@@ -267,7 +268,7 @@ describe("current facts", () => {
     for (const [label, id] of [["Return", "FE-006"], ["Max drawdown", "FE-025"], ["Regime fit", "FE-011"]] as const) {
       const tile = within(facts).getByText(label).closest("div")!;
       expect(tile.querySelector(`[data-gap="${id}"]`), label).not.toBeNull();
-      expect(tile.textContent, label).toContain("Not available");
+      expect(tile.textContent, label).toMatch(/Not available|\u2014/);
     }
   });
 });
@@ -284,7 +285,7 @@ describe("Performance", () => {
     expect(view.container.textContent).not.toContain("Windowed return:");
     // The design's drawdown strip is drawn as a typed absence (no drawdown series is published, FE-025): one pane, never a flat line.
     expect(view.container.querySelectorAll('[data-testid="drawdown"], .exec-c2-dd')).toHaveLength(1);
-    expect(view.container.textContent).toContain("Not available");
+    expect(view.container.textContent).toContain(DASH);
     expect(screen.getByTestId("readout-value").textContent).toBe("40,812.00 USDT");
   });
 
@@ -381,7 +382,7 @@ describe("tabs on one URL", () => {
     const table = await screen.findByRole("table", { name: "Current positions of this alpha" });
     const rows = within(table).getAllByRole("row").slice(1);
     expect(rows.map((r) => r.querySelector("td[data-l='Side']")?.textContent)).toEqual(["Long", "Short"]);
-    expect(rows[1].querySelector("td[data-l='Mark']")!.textContent).toContain("Not available");
+    expect(rows[1].querySelector("td[data-l='Mark']")!.textContent).toContain(DASH);
   });
 
   it("at phone width the strip carries every tab itself (no pinned More) and Trade Replay is the selected tab", async () => {
@@ -446,7 +447,7 @@ describe("Deployments", () => {
     for (const column of ["Dates", "Deployed by", "Receipts"]) expect(live.querySelector(`td[data-l='${column}']`)).toBeNull();
     const missing = table.closest("section")!.querySelector("[data-testid='not-available-line']")!;
     expect(missing.textContent).toContain("Not available: Dates, Deployed by, Receipts");
-    expect(rows[2].querySelector("td[data-l='Allocated, current']")!.textContent).toContain("Not available");
+    expect(rows[2].querySelector("td[data-l='Allocated, current']")!.textContent).toContain(DASH);
     expect(screen.getByText("No allocation total: rows sit in different partitions")).toBeTruthy();
   });
 
@@ -526,7 +527,7 @@ describe("Evidence, Regime, Reconciliation", () => {
     const results = rows.map((r) => r.querySelector("td[data-l='Result']")?.textContent ?? "");
     expect(results[0]).toContain("Resolved");
     expect(results[1]).toContain("Open");
-    expect(rows[1].querySelector("td[data-l='Resolved']")!.textContent).toContain("Not resolved");
+    expect(seen(rows[1].querySelector("td[data-l='Resolved']")!)).toContain("Not resolved");
   });
 });
 
@@ -587,7 +588,7 @@ describe("Orders & Fills", () => {
     const { table } = await open();
     expect(table.textContent).toContain("Margin is insufficient for this order.");
     const fills = await screen.findByRole("table", { name: "Fills of this alpha" });
-    const fees = within(fills).getAllByRole("row").slice(1).map((r) => r.querySelector("td[data-l='Fee']")!.textContent);
+    const fees = within(fills).getAllByRole("row").slice(1).map((r) => seen(r.querySelector("td[data-l='Fee']")));
     expect(fees.some((f) => f?.includes("Fee not published"))).toBe(true);
     expect(fees.some((f) => f?.includes("5.38"))).toBe(true);
   });
@@ -754,7 +755,7 @@ describe("Score drawer", () => {
     expect(search().get("sel")).toBe("score");
     const drawer = await screen.findByRole("complementary");
     expect(within(drawer).getByRole("heading", { name: "Score" })).toBeTruthy();
-    expect(within(drawer).getAllByText("Not available").length).toBeGreaterThanOrEqual(8);
+    expect(drawer.querySelectorAll(".exec-absent").length).toBeGreaterThanOrEqual(8);
     expect(drawer.textContent).toContain("Raw economics, current");
     expect(within(drawer).getByText("+1,120.80")).toBeTruthy();
     fireEvent.click(within(drawer).getByRole("button", { name: "Close" }));

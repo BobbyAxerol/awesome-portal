@@ -9,7 +9,7 @@
  */
 import type { ReactNode } from "react";
 
-import { GapWhy, NOT_PUBLISHED, NotPublished, gapTitle, type NotPublishedId } from "../../blocks";
+import { AbsentValue, GapWhy, NOT_PUBLISHED, NotPublished, gapTitle, type NotPublishedId } from "../../blocks";
 
 /** Ids this screen prints that `FE_REQUEST_LABEL` does not list. */
 export const LOCAL_FE = {
@@ -30,9 +30,9 @@ export const npText = (_id: AlphaFeId): string => NOT_PUBLISHED;
 export function Np({ id, children }: { id: AlphaFeId; children?: ReactNode }) {
   if (!isLocal(id)) return <NotPublished id={id}>{children}</NotPublished>;
   return (
-    // Same words as the shared block: the id is for whoever asks (disclosure, hidden text), not for the reader scanning the page.
-    <span className="exec-blk-np">
-      <GapWhy className="exec-blk-np-word" gap={id} text="Not available" name="Not available, reason" rows={[gapTitle(id, LOCAL_FE[id])]} />
+    // The id is for whoever asks (tooltip, accessible name), not for the reader scanning the page.
+    <span className="exec-blk-np" data-gap={id}>
+      <AbsentValue reason={gapTitle(id, LOCAL_FE[id])} gap={id} />
       {children ? <> {children}</> : null}
     </span>
   );

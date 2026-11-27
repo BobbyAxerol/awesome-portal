@@ -9,16 +9,13 @@ import type { ReactNode } from "react";
 import type { ExactUnit } from "../../../formatExact";
 import { readUtcEpochMs } from "../../../screenDataContract";
 import { formatAsOf, readDecimal } from "../../boundary";
+import { AbsentValue } from "../../blocks";
 
 export const NOT_AVAILABLE = "Not available";
 
+/** An absent value: the shared muted dash, the reason (when the source gave one) only in the tooltip and the accessible name. */
 export function Na({ why }: { why?: string }) {
-  return (
-    <span className="exec-blk-na">
-      {NOT_AVAILABLE}
-      {why ? <span className="exec-alp2-why">{why}</span> : null}
-    </span>
-  );
+  return <AbsentValue className="exec-blk-na" reason={why ?? null} />;
 }
 
 export interface DecProps {

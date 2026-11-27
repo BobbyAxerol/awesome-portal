@@ -12,7 +12,7 @@ import { Link } from "react-router-dom";
 
 import { CardsTable, type CardsColumn } from "../../cardsTable";
 import { Flag } from "../../Flag";
-import { NaWhy, NotAvailableLine, SectionPanel, type UnavailableFact } from "../../blocks";
+import { AbsentValue, NaWhy, NotAvailableLine, SectionPanel, type UnavailableFact } from "../../blocks";
 import { PanelState } from "../../../components/states";
 import { formatAsOf } from "../../boundary";
 import { Dec, At, Na } from "./cells";
@@ -160,8 +160,8 @@ export function EvidenceTab({ view, researchReason }: { view: AlphaView | null; 
         <summary>Provenance</summary>
         <table className="exec-alp2-kv">
           <tbody>
-            <tr><th scope="row">Alpha</th><td className="exec-blk-id">{here?.alphaId ?? "Not available"}</td></tr>
-            <tr><th scope="row">Version</th><td className="exec-blk-id">{here?.version ?? (here ? "Not published" : "Not available")}</td></tr>
+            <tr><th scope="row">Alpha</th><td className="exec-blk-id">{here?.alphaId ?? <AbsentValue />}</td></tr>
+            <tr><th scope="row">Version</th><td className="exec-blk-id">{here?.version ?? <AbsentValue />}</td></tr>
           </tbody>
         </table>
       </details>
