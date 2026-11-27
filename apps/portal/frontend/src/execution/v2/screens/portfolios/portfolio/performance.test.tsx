@@ -3,6 +3,7 @@
  * export. Lane BFF_DOUBLE: the series route is the published fixtures behind the harness override; the ledger is the double's own.
  */
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { seen } from "../../../testkit/absent";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -73,8 +74,8 @@ describe("the Performance card", () => {
     expect(card().querySelector("[data-testid='drawdown-pane']")!.textContent).not.toContain("Not published");
     expect(card().textContent).toContain("Export: not available yet");
     // The reasons are behind disclosures (a button that opens them, by keyboard and touch), the one sentence of D20 in both.
-    fireEvent.click(within(screen.getByTestId("report-pack")).getByRole("button", { name: "Report pack: not available yet, reason" }));
-    expect(screen.getByTestId("report-pack").textContent).toContain("Export is not available yet.");
+    // The report pack is a dash; its reason is the tooltip and the accessible name.
+    expect(seen(screen.getByTestId("report-pack"))).toContain("Export is not available yet.");
     fireEvent.click(within(card()).getByRole("button", { name: "Export: not available yet, reason" }));
     expect(card().textContent).toContain("Export is not available yet.");
   });
