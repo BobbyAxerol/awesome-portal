@@ -58,6 +58,7 @@ import { FleetBoard } from "./FleetBoard";
 import { FleetDatasetBoard } from "./FleetDatasetBoard";
 import { FleetDatasetDrawer } from "./FleetDatasetDrawer";
 import { FleetDatasetTable } from "./FleetDatasetTable";
+import { FleetDomainChips } from "./FleetDomainChips";
 import { FleetEnvironmentCoverage } from "./FleetEnvironmentCoverage";
 import { BasisSelect, DatasetColumnsMenu, DensityToggle, EquityScalarSelect, EvidenceSelect, RangeFilter, rangeText } from "./FleetMetricControls";
 import {
@@ -666,6 +667,9 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
           ))}
         </KpiStrip>
       ) : null}
+      {!datasetMode && !archived && tableView && summary !== null ? (
+        <FleetDomainChips counts={counts} asOf={envelope ? envelope.sourceAsOf : null} />
+      ) : null}
       <div className="exec-fleet-main" data-docked={selection !== null && mode === "dock" ? "true" : undefined}>
         <div className="exec-fleet-body">
           <div className="exec-fleet-tabs" role="tablist" aria-label="Fleet lens">
@@ -924,7 +928,7 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
             <>
               {/* One line above the table: what the domain chips spell, the counts in a few words, and the button that opens every explanatory sentence below, word for word. */}
               <div className="exec-fleet-notesline" data-testid="notes-line">
-                {datasetMode && tableView ? (
+                {(datasetMode || !archived) && tableView ? (
                   <span className="exec-fleet-legend-line" data-testid="domain-legend">Domain: <b>REAL</b> Real-funded · <b>PAPER</b> Paper · <b>SIM</b> Sandbox. Never added across domains.</span>
                 ) : null}
                 {datasetMode && !phone ? <span>Counts: Fleet read, whole scope. Table: Manager dataset{dataset.total === null || dataset.total === undefined ? "" : `, ${dataset.total} rows`}.</span> : null}

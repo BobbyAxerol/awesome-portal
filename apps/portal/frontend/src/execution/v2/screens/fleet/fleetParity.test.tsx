@@ -63,3 +63,26 @@ describe("(1) Portfolio filter beside Health", () => {
     expect(screen.getByText("No alphas match these filters.")).toBeTruthy();
   });
 });
+
+describe("(2) domain legend and per-domain chips", () => {
+  it("prints the legend line and one chip per domain with its alpha count and the read's own As of", async () => {
+    const { api } = makeApi();
+    mount(api);
+    await ready();
+    expect(screen.getByTestId("domain-legend").textContent).toBe("Domain: REAL Real-funded · PAPER Paper · SIM Sandbox. Never added across domains.");
+    const chips = within(screen.getByTestId("domain-chips"));
+    for (const id of ["real", "paper", "sandbox"]) expect(chips.getByTestId(`domain-count-${id}`).textContent).toMatch(/^(~?\d+ alphas?|Not available)$/);
+    // One read, one time: every chip carries the read's As of or says it is not published; never a time made up per domain.
+    const times = [...screen.getByTestId("domain-chips").querySelectorAll(".exec-fleet-env-asof")].map((node) => node.textContent ?? "");
+    expect(times).toHaveLength(3);
+    expect(new Set(times).size).toBe(1);
+    expect(times[0]).toMatch(/^(As of .+|Source time not published)$/);
+  });
+
+  it("a count the summary does not state is Not available, never a zero", async () => {
+    const { api } = makeApi();
+    mount(api);
+    await ready();
+    for (const node of screen.getAllByTestId(/^domain-count-/)) expect(node.textContent).not.toMatch(/^0\b/);
+  });
+});
