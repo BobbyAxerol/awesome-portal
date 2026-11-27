@@ -2932,7 +2932,7 @@ async fn binding_exposure(
     AxumPath(binding_id): AxumPath<String>,
     headers: HeaderMap,
 ) -> Response {
-    let Ok(binding_id) = screen_identifier(binding_id) else {
+    let Ok(binding_id) = binding_identifier(binding_id) else {
         return StatusCode::BAD_REQUEST.into_response();
     };
     let resource = format!(
@@ -4115,6 +4115,43 @@ fn screen_identifier(raw: String) -> Result<CanonicalId, StatusCode> {
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-'))
     {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    CanonicalId::parse(raw).map_err(|_| StatusCode::BAD_REQUEST)
+}
+
+/// Binding identifier for `account-broker-360/:binding_id/exposure` only.
+///
+/// A plain identifier keeps the exact `screen_identifier` rule.  A composite
+/// virtual-account binding id joins 2..=8 segments with `@`
+/// (`va@v1@paper@okx@<name>@<hash>`); every segment is
+/// `[A-Za-z0-9][A-Za-z0-9._-]{0,126}` and `..` is refused.  The whole value
+/// stays within 128 bytes.  Everything else (percent, slash, backslash,
+/// semicolon, query/fragment marks, whitespace, control bytes, non-ASCII) is
+/// outside the byte set and is refused before the id reaches the authz
+/// resource string or the store.  Other screen routes are not widened.
+fn binding_identifier(raw: String) -> Result<CanonicalId, StatusCode> {
+    if !raw.contains('@') {
+        return screen_identifier(raw);
+    }
+    if raw.len() > 128 || raw.contains("..") {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    let mut segments = 0_usize;
+    for segment in raw.split('@') {
+        segments += 1;
+        let bytes = segment.as_bytes();
+        let valid = !bytes.is_empty()
+            && bytes.len() <= 127
+            && bytes[0].is_ascii_alphanumeric()
+            && bytes
+                .iter()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-'));
+        if !valid {
+            return Err(StatusCode::BAD_REQUEST);
+        }
+    }
+    if !(2..=8).contains(&segments) {
         return Err(StatusCode::BAD_REQUEST);
     }
     CanonicalId::parse(raw).map_err(|_| StatusCode::BAD_REQUEST)
@@ -6519,6 +6556,58 @@ mod tests {
         assert!(screen_identifier("../other".to_owned()).is_err());
         assert!(screen_identifier("id:other".to_owned()).is_err());
         assert!(screen_identifier("x".repeat(129)).is_err());
+        // The generic screen identifier never accepts '@': only the binding route widens.
+        assert!(screen_identifier("va@v1@paper@okx@name@hash".to_owned()).is_err());
+    }
+
+    #[test]
+    fn binding_identifier_accepts_composite_ids_and_refuses_everything_else() {
+        let ok = |raw: &str| binding_identifier(raw.to_owned()).is_ok();
+        // Legacy plain ids keep the old rule exactly.
+        assert!(ok("PF_1.alpha-2"));
+        assert!(ok("_legacy-leading"));
+        assert!(!ok(""));
+        assert!(!ok("id:other"));
+        // Composite ids: 2..=8 segments.
+        assert!(ok("va@v1@paper@okx@alpha-1@0a1b2c3d"));
+        assert!(ok("a@b"));
+        assert!(ok("a@b@c@d@e@f@g@h"));
+        assert!(!ok("a@b@c@d@e@f@g@h@i"));
+        // Segment shape.
+        assert!(!ok("@a"));
+        assert!(!ok("a@"));
+        assert!(!ok("a@@b"));
+        assert!(!ok("a@.b"));
+        assert!(!ok("a@_b"));
+        assert!(!ok("a@-b"));
+        assert!(ok("a@b.c_d-e"));
+        assert!(!ok("a@b..c"));
+        assert!(!ok("a..b@c"));
+        // Forbidden bytes.
+        for bad in [
+            "a@b%40c",
+            "a@b/c",
+            "a@b\\c",
+            "a@b;c",
+            "a@b?c",
+            "a@b#c",
+            "a@b c",
+            "a@b\tc",
+            "a@b\nc",
+            "a@b\u{0}c",
+            "a@b:c",
+            "a@bé",
+            " a@b",
+            "a@b ",
+        ] {
+            assert!(!ok(bad), "{bad:?} must be refused");
+        }
+        // Bounds: 128 bytes total, 127 per segment.
+        let long_segment = "x".repeat(127);
+        assert!(ok(&format!("a@{}", &long_segment[..126])));
+        assert!(!ok(&format!("a@{long_segment}")));
+        assert!(!ok(&format!("{}@{}", "x".repeat(64), "y".repeat(64))));
+        assert!(ok(&format!("{}@{}", "x".repeat(64), "y".repeat(63))));
     }
 
     #[test]
