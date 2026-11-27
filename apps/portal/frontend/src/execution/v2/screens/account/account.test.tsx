@@ -23,6 +23,7 @@ import AccountScreen, { ACCOUNT_SCREEN_KEY } from "./index";
 import { DATASET_COLUMNS } from "../fleet/fleetMetricsModel";
 import { datasetAnswer, newDatasetDouble, surfaceOfPath, type DoubleAlpha } from "../fleet/datasetDouble.testbase";
 import { whyText } from "../../gapWhyTestUtil";
+import { seen } from "../../testkit/absent";
 
 /* ── the session, standing in for useSession ─────────────────────────────── */
 
@@ -638,10 +639,11 @@ describe("Account 360: the shared sleeve", () => {
     // PM capital: the allocation row the read publishes (portfolio_allocations.allocated_capital), not summed; the rest typed absences.
     const pm = within(strip).getByText("PM capital · this sleeve").nextElementSibling as HTMLElement;
     expect(pm.textContent).toContain("Budget used / approved");
-    expect(pm.querySelector(".exec-blk-kpi-value")?.textContent).toContain("Not published");
+    expect(seen(pm.querySelector(".exec-blk-kpi-value"))).toContain("Not published");
     expect(pm.textContent).toContain("Allocated · dep_btc_live: 80,000.00");
-    expect(pm.textContent).toContain("Gross exposure: Not published");
-    expect(pm.textContent).toContain("Long / Short: Not published");
+    expect(seen(pm)).toContain("Gross exposure:");
+    expect(seen(pm)).toContain("Not published");
+    expect(seen(pm)).toContain("Long / Short:");
     // "Shared by 3 sleeves" is the banner's, once; the strip does not repeat it.
     expect(strip.textContent).not.toContain("Shared by 3 sleeves");
   });
@@ -741,7 +743,7 @@ describe("Account 360: the shared sleeve", () => {
     const margin = screen.getByRole("region", { name: "Margin" });
     expect(margin.textContent).toContain("4,100.00");
     expect(margin.textContent).toContain("2,050.00");
-    expect(margin.textContent).toContain("Not published");
+    expect(seen(margin)).toContain("Not published");
     expect(margin.textContent).toContain("Covered");
     expect(margin.textContent).toContain("Cross margin");
   });
@@ -802,7 +804,7 @@ describe("Account 360: the physical binding view", () => {
     await within(invariant).findByRole("table", { name: "Capital invariant by currency" });
     expect(invariant.textContent).toContain("Covering 2 of 3 sleeves");
     expect(document.body.textContent).not.toMatch(/external_/);
-    expect(container.textContent).not.toMatch(/—|N\/A/);
+    expect(container.textContent).not.toMatch(/N\/A/);
   });
 
   it("only the native custody authority is shown, and every binding action is off with its reason", async () => {
@@ -1190,7 +1192,7 @@ describe("Account 360: copy and scale", () => {
     for (const name of ["Overview", "Positions", "Allocations", "Fees & funding", "Reconciliation", "Activity"]) {
       fireEvent.click(screen.getByRole("tab", { name }));
       await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
-      expect(container.textContent, name).not.toMatch(/—|N\/A/);
+      expect(container.textContent, name).not.toMatch(/N\/A/);
       for (const td of Array.from(container.querySelectorAll("td, dd"))) expect(td.textContent?.trim(), name).not.toMatch(/^(-|–)$/);
     }
   });
@@ -1481,8 +1483,8 @@ describe("Account 360: WP-F2 simulated identity and margin (FIXTURE_LAB)", () =>
     account("acc_bnc_core");
     await loaded360();
     const physical = screen.getByText("Physical binding", { selector: "h2, h3, .exec-blk-ph-title" }).closest("section")!;
-    expect(physical.textContent).toContain("Not published");
-    expect(screen.getByText("Margin", { selector: "h2, h3, .exec-blk-ph-title" }).closest("section")!.textContent).toContain("Not published");
+    expect(seen(physical)).toContain("Not published");
+    expect(seen(screen.getByText("Margin", { selector: "h2, h3, .exec-blk-ph-title" }).closest("section")!)).toContain("Not published");
   });
 });
 

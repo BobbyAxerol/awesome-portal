@@ -8,7 +8,7 @@ import { Link } from "react-router-dom";
 
 import type { UtcEpochMs } from "../../../screenDataContract";
 import { formatAsOf, type Metric } from "../../boundary";
-import { GapWhy, MetricText, NaWhy } from "../../blocks";
+import { AbsentValue, GapWhy, MetricText, NaWhy } from "../../blocks";
 import { Flag } from "../../Flag";
 import { FE, credentialView, humanize, notPublished, portfolioReasonText, stateView, updatedAgo, type UnpublishedFact } from "./model";
 
@@ -21,22 +21,21 @@ export function Na({ why }: { why?: string }) {
   return <NaWhy reason={why} text={NOT_AVAILABLE} className="exec-acct-na" />;
 }
 
-/** `Not published (FE-017)`: the gap and the request that closes it. */
+/** A figure the source has not published: the shared dash; the fact, the request that closes it and any note are in the tooltip only. */
 export function Np({ fact, children }: { fact: UnpublishedFact; children?: ReactNode }) {
+  const note = typeof children === "string" ? ` \u00b7 ${children}` : "";
   return (
-    <span className="exec-acct-np">
-      {notPublished(fact)}
-      <GapWhy name={`Why: ${fact.what}`} gap={fact.fe} rows={[`${fact.what} is not published by the source yet.`]} />
-      {children ? <span className="exec-acct-why">{children}</span> : null}
+    <span className="exec-acct-np" data-gap={fact.fe}>
+      <AbsentValue reason={`${notPublished(fact)}: ${fact.what} is not published by the source yet.${note}`} gap={fact.fe} />
     </span>
   );
 }
 
-/** A figure the source deliberately does not split (R10): not a failure and not a zero. */
+/** A figure the source deliberately does not split (R10): not a failure and not a zero. The reason is in the tooltip. */
 export function NotComputed({ why }: { why: string }) {
   return (
     <span className="exec-acct-na" data-state="not-computed">
-      <GapWhy className="exec-acct-na-why" text="Not computed" name="Not computed, reason" rows={[why]} />
+      <AbsentValue reason={`Not computed \u00b7 ${why}`} />
     </span>
   );
 }
