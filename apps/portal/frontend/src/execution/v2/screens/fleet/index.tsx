@@ -81,6 +81,7 @@ import {
   sortValueOf, stageLabel, stagesForLens, toFleetRow,
   type FleetColumnKey, type FleetFilters, type FleetLens,
 } from "./fleetModel";
+import { useFleetEquitySparks, type SparkEnvironment } from "./useFleetEquitySparks";
 import { useFleetRead } from "./useFleetRead";
 
 import "../../css/fleet.css";
@@ -252,6 +253,12 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
   // The fleet read has no portfolio parameter: in this lens the Portfolio filter narrows the rows already loaded (the dataset lens filters on the server).
   const listPortfolios = useMemo(() => (datasetMode ? [] : portfolios), [datasetMode, portfolios]);
   const listPortfolioOptions = useMemo(() => [...new Set(loaded.flatMap((row) => row.portfolios))].sort((a, b) => a.localeCompare(b)), [loaded]);
+  // Equity 30D of the fleet-read table: the environments of the lens (Real-funded is the live book), read once the rows are on screen.
+  const sparkEnvironments = useMemo<readonly SparkEnvironment[] | null>(
+    () => (lens === "paper" ? ["paper"] : lens === "sandbox" ? ["sandbox"] : lens === "real" ? ["live"] : null),
+    [lens],
+  );
+  const equitySparks = useFleetEquitySparks(api, !datasetMode && !archived && tableView && read.state.phase === "ready", sparkEnvironments);
   const visible = useMemo(
     () => loaded.filter((row) => inStages(row, stage) && (listPortfolios.length === 0 || row.portfolios.some((name) => listPortfolios.includes(name)))).slice(0, ROW_CAP),
     [loaded, stage, listPortfolios],
@@ -1101,6 +1108,7 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
                     rows={visible}
                     hidden={hiddenColumns}
                     freshness={fresh}
+                    sparks={equitySparks.settled ? equitySparks.byAlpha : null}
                     selectedKey={selection}
                     onOpen={(row) => select(row.alphaId)}
                     empty={emptyBlock}

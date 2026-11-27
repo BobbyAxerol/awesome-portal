@@ -2,7 +2,7 @@
  * Alpha Fleet parity with the research portal, on the fleet-read (list) lens, from data the read already carries. Each block is one
  * parity item; nothing here invents a figure: where the read carries nothing, the cell or chip says "Not published" or is absent.
  */
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SLOW } from "../../waitsTestUtil";
@@ -110,5 +110,44 @@ describe("(4) FRESH / STALE chip beside Health", () => {
     for (const text of words) expect(text).toMatch(/Fresh|Stale|Unknown|Aging/);
     // One read, one freshness: no row can say Fresh while another says Stale.
     expect(new Set(rows().map((row) => /Stale/.test(cell(row, "Health")))).size).toBe(1);
+  });
+});
+
+describe("(5) Equity 30D sparkline", () => {
+  const alphaIds = (): string[] => readAlphaFleet(alphaFleet(new URLSearchParams()).body)!.page.rows.map((row) => row.alphaId);
+  const spark = (row: HTMLElement) => row.querySelector("td[data-l='Equity'] .exec-fleet-spark");
+
+  it("draws a line only for an alpha with a published series in exactly one environment; the other rows say Not published", async () => {
+    const [first] = alphaIds();
+    const getEquitySparklines = vi.fn(async (environment?: string) =>
+      ({ ok: true as const, value: environment === "paper" ? { [first!]: [100, 101, 103, 102] } : {} }));
+    const { api } = makeApi({ getEquitySparklines });
+    mount(api);
+    await ready();
+    await waitFor(() => expect(spark(rows()[0]!)).not.toBeNull(), SLOW);
+    expect(rows().slice(1).every((row) => spark(row) === null)).toBe(true);
+    expect(cell(rows()[1]!, "Equity")).toContain("Not published");
+    // Every environment is read apart; nothing is merged.
+    expect(getEquitySparklines.mock.calls.map(([environment]) => environment).sort()).toEqual(["live", "paper", "sandbox"]);
+  });
+
+  it("never draws a line from one point, from an alpha in two environments, or from a failed read", async () => {
+    const [first, second] = alphaIds();
+    const getEquitySparklines = vi.fn(async (environment?: string) => {
+      if (environment === "live") return { ok: false as const, status: "unavailable" as const, reason: "UPSTREAM" };
+      return { ok: true as const, value: environment === "paper" ? { [first!]: [100, 101], [second!]: [5] } : { [first!]: [200, 201] } };
+    });
+    const { api } = makeApi({ getEquitySparklines });
+    mount(api);
+    await ready();
+    await waitFor(() => expect(cell(rows()[0]!, "Equity")).toContain("Not published"), SLOW);
+    expect(rows().every((row) => spark(row) === null)).toBe(true);
+  });
+
+  it("makes no read, and says nothing, when the port has no sparkline read", async () => {
+    const { api } = makeApi();
+    mount(api);
+    await ready();
+    expect(rows().every((row) => spark(row) === null)).toBe(true);
   });
 });

@@ -10,7 +10,9 @@
 import type { ReactNode } from "react";
 
 import { JourneySpine, NaWhy, SPINE_STAGE_IDS, type SpineStageId } from "../../blocks";
+import { Spark } from "../../charts";
 import { showDecimal } from "../../charts/decimal";
+import type { EquitySpark } from "./useFleetEquitySparks";
 import { CardsTable, type CardsColumn } from "../../cardsTable";
 import { Flag } from "../../Flag";
 import type { FlagKind } from "../../flagKinds";
@@ -18,6 +20,7 @@ import { FE_STAGE_ENTRY } from "./fleetDatasetModel";
 import { MONEY_COLUMN_WHY, MONEY_FIGURE_BASIS, humanize, notPublished, type FleetColumnKey, type FleetMoney, type FleetRow } from "./fleetModel";
 
 import "../../css/fleet.css";
+import "./fleetMetrics.css";
 
 const MAX_REASONS = 2;
 
@@ -121,6 +124,17 @@ function DeploymentsCell({ row }: { row: FleetRow }) {
   );
 }
 
+/** The 30-day equity line of one row: drawn only from a published series, otherwise a typed "Not published" with the reason; nothing while no read was made. */
+function SparkCell({ spark }: { spark: EquitySpark | undefined }) {
+  if (spark === undefined) return null;
+  if (spark.kind === "absent") return <NaWhy reason={`The 30-day equity series is not published for this row (${spark.reason}).`} text="Not published" className="exec-fleet-np" />;
+  return (
+    <span className="exec-fleet-spark" title={`30-day equity, daily closes of the ${spark.environment} book (Portal history mirror); other books are never drawn into it`}>
+      <Spark values={spark.values} unit="money" label={`Equity, 30 days, ${spark.environment}`} width={64} height={16} />
+    </span>
+  );
+}
+
 export interface FleetTableProps {
   rows: readonly FleetRow[];
   selectedKey?: string | null;
@@ -130,9 +144,11 @@ export interface FleetTableProps {
   hidden?: ReadonlySet<FleetColumnKey>;
   /** The read's freshness, drawn beside Health on every row; null while the read has not stated one. */
   freshness?: RowFreshness | null;
+  /** The Equity 30D series per alpha id once the read settled (`null`: no read was made, so nothing is said). */
+  sparks?: ReadonlyMap<string, EquitySpark> | null;
 }
 
-export function FleetTable({ rows, selectedKey, onOpen, empty, hidden, freshness }: FleetTableProps) {
+export function FleetTable({ rows, selectedKey, onOpen, empty, hidden, freshness, sparks = null }: FleetTableProps) {
   const all: readonly (CardsColumn<FleetRow> & { key: "alpha" | FleetColumnKey })[] = [
     { key: "alpha", label: "Alpha", render: (row) => <AlphaCell row={row} /> },
     { key: "owner", label: "Owner", render: (row) => row.owner },
@@ -156,11 +172,14 @@ export function FleetTable({ rows, selectedKey, onOpen, empty, hidden, freshness
       label: "Equity",
       // No equity figure is published; a balance is shown only as a balance, with the equity series' own reason kept in the disclosure.
       render: (row) => (
-        <MoneyCell
-          money={row.balance}
-          basis={MONEY_FIGURE_BASIS.balance}
-          gap={row.equityReason ? `${MONEY_COLUMN_WHY.equity} The register says: ${humanize(row.equityReason)}.` : MONEY_COLUMN_WHY.equity}
-        />
+        <span className="exec-fleet-equity">
+          <MoneyCell
+            money={row.balance}
+            basis={MONEY_FIGURE_BASIS.balance}
+            gap={row.equityReason ? `${MONEY_COLUMN_WHY.equity} The register says: ${humanize(row.equityReason)}.` : MONEY_COLUMN_WHY.equity}
+          />
+          <SparkCell spark={sparks === null ? undefined : sparks.get(row.alphaId) ?? { kind: "absent", reason: "NO_SERIES_PUBLISHED_FOR_THIS_ALPHA" }} />
+        </span>
       ),
     },
     { key: "health", label: "Health", render: (row) => <HealthCell row={row} freshness={freshness} /> },
