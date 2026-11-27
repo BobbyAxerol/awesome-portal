@@ -116,9 +116,10 @@ for (const [label, width] of WIDTHS) {
     await expect(gaps).not.toContainText("FE-066");
     await expect(meta).toContainText("Core");
     const facts = page.getByLabel("Current facts");
-    // A compact gap is a muted dash; the words are in its tooltip and accessible name, the request id in data-gap.
+    // A compact gap is a muted dash (its own button here); the words and the request id are behind it (the id in data-gap).
     await expect(facts.locator('[data-gap~="FE-005"]').first()).toBeAttached();
-    await expect(facts.locator('[data-gap~="FE-005"]').first()).toHaveAttribute("title", /windowed totals and concentration/);
+    await facts.getByRole("button", { name: "Not available, reason" }).first().click();
+    await expect(facts).toContainText("Not published: windowed totals and concentration");
     await expect(facts).not.toContainText("FE-005");
     // Screenshots are for review only and are never compared.
     const shots = process.env.UXM07_SHOT_DIR;
