@@ -455,7 +455,7 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
                   {r.kind ? <Flag kind={KIND_FLAG[r.kind].kind} label={KIND_FLAG[r.kind].label} size="sm" /> : <Flag kind="unknown" label="Kind not stated" size="sm" />}
                   <span className="exec-ov-what-title">{r.title}</span>
                 </span>
-                {r.href ? (serverTo(r.href) !== null ? <Link className="exec-ov-link" to={serverTo(r.href)!}>{r.actionLabel}</Link> : <NaWhy className="exec-ov-na" text="No link published" reason={NOT_AN_APP_LINK} />) : <NaWhy className="exec-ov-na" text="No link published" reason="The owning screen for this item was not published" />}
+                {r.href ? (serverTo(r.href) !== null ? <Link className="exec-ov-link" to={serverTo(r.href)!} title={r.actionLabel}>{r.actionLabel}</Link> : <NaWhy className="exec-ov-na" text="No link published" reason={NOT_AN_APP_LINK} />) : <NaWhy className="exec-ov-na" text="No link published" reason="The owning screen for this item was not published" />}
               </div>
               {r.summary ? <div className="exec-ov-sub">{r.summary}</div> : null}
               <div className="exec-ov-sub exec-ov-item-sla" title={r.sla}>{r.slaShort}</div>
@@ -665,9 +665,9 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
           ) : (
             <ul className="exec-ov-list">
               {today.map((item) => (
-                <li key={item.id}>
-                  <span className="exec-ov-sub">{item.kind ? humanize(item.kind) : "Kind not published"}</span>{" "}
-                  {item.href && (item.kind === "CONDITION_EXPIRY" || serverTo(item.href) !== null) ? <Link className="exec-ov-link" to={item.kind === "CONDITION_EXPIRY" ? ctx("/governance/waivers") : serverTo(item.href)!}>{item.label}</Link> : item.label}
+                <li key={item.id} title={item.label}>
+                  <span className="exec-ov-sub">{item.kind ? humanize(item.kind) : <AbsentValue reason="The schedule published no kind for this item." />}</span>{" "}
+                  {item.href && (item.kind === "CONDITION_EXPIRY" || serverTo(item.href) !== null) ? <Link className="exec-ov-link" to={item.kind === "CONDITION_EXPIRY" ? ctx("/governance/waivers") : serverTo(item.href)!} title={item.label}>{item.label}</Link> : item.label}
                 </li>
               ))}
             </ul>

@@ -157,10 +157,15 @@
 /* A column whose every row is absent (`quiet`): a muted head and a narrow, centred dash. The column set stays; only its voice drops. */
 @media (min-width: 661px) {
   .exec-cards th[data-quiet="true"],
-  .exec-cards td[data-quiet="true"] {
+  .exec-cards td[data-quiet="true"],
+  .exec-cards th[data-quiet="true"][data-numeric="true"],
+  .exec-cards td[data-quiet="true"][data-numeric="true"] {
     width: 1%;
     padding-inline: var(--space-2);
     text-align: center;
+  }
+  .exec-cards th[data-quiet="true"]:not([data-sortable="true"]) {
+    white-space: nowrap;
   }
   .exec-cards th[data-quiet="true"] {
     color: var(--ink-faint);

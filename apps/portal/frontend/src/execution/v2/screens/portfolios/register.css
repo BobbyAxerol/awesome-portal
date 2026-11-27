@@ -265,3 +265,9 @@
 /* WP-F1: the 360 score tile lists the source caveats, evidence and policy: they wrap inside the tile instead of sticking out of it at 1024 */
 .exec-pf-kpi-score .exec-pf-score-sub { flex-wrap: wrap; max-width: 100%; row-gap: 0; }
 .exec-pf-kpi-score { max-width: 100%; }
+
+/* A column with no figure in any row (quiet): a muted head that wraps between words inside a fixed narrow cell, and one centred dash. */
+@media (min-width: 661px) {
+  .exec-cards.exec-pf-reg th[data-quiet="true"],
+  .exec-cards.exec-pf-reg td[data-quiet="true"] { width: 5.5rem; }
+}

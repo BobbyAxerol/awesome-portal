@@ -179,6 +179,7 @@ function columnsFor(me: string | null): readonly CardsColumn<AccountSummary>[] {
     { key: "state", label: "State", render: flagsOf },
     {
       key: "preset",
+      quiet: true,
       label: "Role preset",
       render: () => <Inert><NaWhy reason={gapTitle(PRESET_REQUESTS, "Role preset")} gap={ROLE_PRESET_FE} className="exec-usr-na" /></Inert>,
     },
@@ -446,12 +447,15 @@ export default function UsersScreen({ client = DEFAULT_CLIENT, grantsClient, leg
                 </span>
               </div>
               <div className="exec-usr-unpub">
-                <NotAvailableLine
-                  facts={[
-                    { label: "Role presets", why: gapTitle(PRESET_REQUESTS) },
-                    { label: "Last sign-in", id: LAST_SIGN_IN_REQUEST },
-                  ]}
-                />
+                {/* Read by assistive technology only: the absent measures are dashes in the table, never a sentence. */}
+                <div className="exec-blk-sr">
+                  <NotAvailableLine
+                    facts={[
+                      { label: "Role presets", why: gapTitle(PRESET_REQUESTS) },
+                      { label: "Last sign-in", id: LAST_SIGN_IN_REQUEST },
+                    ]}
+                  />
+                </div>
                 <p>{CHANGES_ELSEWHERE}</p>
               </div>
 

@@ -731,3 +731,9 @@ a.exec-ops-next-link {
   font: var(--exec-font-body);
   color: var(--ink-soft);
 }
+
+/* A published reason code or id is one long word: it wraps inside its box instead of widening the page (390px); the exact text is its title. */
+.exec-ops-code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

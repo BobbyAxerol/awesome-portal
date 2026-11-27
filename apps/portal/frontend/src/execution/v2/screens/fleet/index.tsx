@@ -669,7 +669,8 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
               key={kpi.id}
               label={kpi.label}
               value={kpi.value === null ? undefined : String(kpi.value)}
-              basis={kpi.note}
+              basis={kpi.value === null ? undefined : kpi.note}
+              absentReason={kpi.value === null ? kpi.note : undefined}
             />
           ))}
         </KpiStrip>
