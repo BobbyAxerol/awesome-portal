@@ -592,3 +592,31 @@ a.exec-acct-open {
 .exec-acct-v2 table[aria-label="Sleeves on this binding"] thead th {
   white-space: normal;
 }
+
+/* Bindings table at desktop widths: ids wrap inside their cell (they are never cut or hidden: the whole id stays in the text), chips stay
+ * whole words, and an absent figure is one dash, so a row is two or three lines, not a block of empty space (1440: 227px -> about 60px). */
+@media (min-width: 661px) {
+  .exec-acct-table tbody td {
+    height: auto;
+    padding-block: var(--space-1);
+    vertical-align: middle;
+  }
+  .exec-acct-v2 .exec-acct-table thead th {
+    white-space: normal;
+  }
+  .exec-acct-table .exec-acct-name,
+  .exec-acct-table .exec-acct-link {
+    overflow-wrap: anywhere;
+  }
+  .exec-acct-table td .exec-flag {
+    white-space: nowrap;
+  }
+  /* The short columns take only what they need; the two id columns share the rest. */
+  .exec-acct-table td:not([data-l="Binding · Venue"]):not([data-l="Account"]) {
+    width: 1%;
+  }
+  .exec-acct-table td[data-l="Binding · Venue"],
+  .exec-acct-table td[data-l="Account"] {
+    min-width: 12rem;
+  }
+}

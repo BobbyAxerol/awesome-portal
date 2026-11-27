@@ -231,18 +231,18 @@ export function AccountsList({ api, binding = null, capabilities }: AccountsList
         const state = factsOf(row);
         if (state === "beyond") return <Na why={beyond} />;
         if (state.phase === "loading") return <span className="exec-acct-sub">Loading</span>;
-        return linesOf(state.facts, (line) => (
-          <>
-            {line.physical === undefined && line.physicalWhy !== undefined ? (
-              <span className="exec-acct-sub">{line.currency}: {line.physicalWhy}</span>
-            ) : (
-              <Value metric={line.physical} suffix={line.currency ?? undefined} />
-            )}
-            {line.physical === undefined && line.physicalWhy === undefined ? <span className="exec-acct-sub">{state.accountFailed ? "Account read failed" : "Venue report not published"}</span> : null}
-            {line.physical != null && line.physical.kind === "absent" ? <span className="exec-acct-sub">Venue report not published</span> : null}
-            {line.partial === true ? <span className="exec-acct-sub">Partial coverage</span> : null}
-          </>
-        ));
+        return linesOf(state.facts, (line) => {
+          // No sentence in the cell: an absent figure is the dash, the reason is in its tooltip.
+          const gap = line.physical === undefined
+            ? line.physicalWhy !== undefined ? `${line.currency ?? "Currency"}: ${line.physicalWhy}` : state.accountFailed ? "The account read failed." : "The venue report is not published."
+            : line.physical !== null && line.physical.kind === "absent" ? "The venue report is not published." : null;
+          return (
+            <>
+              {gap !== null ? <Na why={gap} /> : <Value metric={line.physical} suffix={line.currency ?? undefined} />}
+              {line.partial === true ? <span className="exec-acct-sub">Partial coverage</span> : null}
+            </>
+          );
+        });
       },
     },
     {
@@ -253,19 +253,18 @@ export function AccountsList({ api, binding = null, capabilities }: AccountsList
         const state = factsOf(row);
         if (state === "beyond") return <Na why={beyond} />;
         if (state.phase === "loading") return <span className="exec-acct-sub">Loading</span>;
-        return linesOf(state.facts, ({ virtual, headroom, currency, partial }) => (
-          <>
-            <Value metric={virtual} suffix={currency ?? undefined} />
-            {virtual === undefined ? (
-              <span className="exec-acct-sub">{state.exposureFailed ? "Exposure read failed" : currency === null ? "No physical currency to match" : "No virtual sum in this currency"}</span>
-            ) : virtual !== null && virtual.kind === "absent" ? (
-              <span className="exec-acct-sub">The source reported no virtual sum</span>
-            ) : (
-              <span className="exec-acct-sub">Headroom <Value metric={headroom} /></span>
-            )}
-            {partial === true ? <span className="exec-acct-sub">Partial coverage</span> : null}
-          </>
-        ));
+        return linesOf(state.facts, ({ virtual, headroom, currency, partial }) => {
+          const gap = virtual === undefined
+            ? state.exposureFailed ? "The exposure read failed." : currency === null ? "No physical currency to match." : "No virtual sum in this currency."
+            : virtual !== null && virtual.kind === "absent" ? "The source reported no virtual sum." : null;
+          return (
+            <>
+              {gap !== null ? <Na why={gap} /> : <Value metric={virtual} suffix={currency ?? undefined} />}
+              {gap === null ? <span className="exec-acct-sub">Headroom <Value metric={headroom} /></span> : null}
+              {partial === true ? <span className="exec-acct-sub">Partial coverage</span> : null}
+            </>
+          );
+        });
       },
     },
     {
@@ -273,18 +272,13 @@ export function AccountsList({ api, binding = null, capabilities }: AccountsList
       label: "Check",
       render: (row) => {
         const state = factsOf(row);
-        if (state === "beyond") return <Flag kind="na" label="Not available" size="sm" />;
+        if (state === "beyond") return <Na why={beyond} />;
         if (state.phase === "loading") return <span className="exec-acct-sub">Loading</span>;
         const flagOf = (line: ListRowFacts) => {
           const word = checkOf(line.physical, line.virtual);
           if (word.kind === "within") return <Flag kind="ok" label="Within physical" size="sm" />;
           if (word.kind === "exceeded") return <Flag kind="attention" label="Exceeded" size="sm" />;
-          return (
-            <span className="exec-acct-cell">
-              <Flag kind="na" label="Not available" size="sm" />
-              <GapWhy name="Why the check is not available" rows={[line.physical === undefined && line.physicalWhy !== undefined ? line.physicalWhy : word.reason]} next={null} />
-            </span>
-          );
+          return <Na why={line.physical === undefined && line.physicalWhy !== undefined ? line.physicalWhy : word.reason} />;
         };
         // One currency: the flag as before. Several: each line names its currency, and no line speaks for another.
         if (state.facts.more === undefined) return flagOf(state.facts);
@@ -458,6 +452,7 @@ export function AccountsList({ api, binding = null, capabilities }: AccountsList
                   rows={visible}
                   rowKey={(row) => row.bindingId}
                   label="Bindings"
+                  className="exec-acct-table"
                   selectedKey={selection}
                   onRowOpen={(row) => select(row.bindingId)}
                   empty={empty}

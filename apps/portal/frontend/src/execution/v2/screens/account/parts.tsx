@@ -17,8 +17,8 @@ import "../../css/account.css";
 export const NOT_AVAILABLE = "Not available";
 
 export function Na({ why }: { why?: string }) {
-  // The reason sits behind a disclosure (RV-06), never only in a hover; the visible word is enough to decide.
-  return <NaWhy reason={why} text={NOT_AVAILABLE} className="exec-acct-na" />;
+  // The shared dash; the reason is in its tooltip and accessible name, never in a visible sentence.
+  return <AbsentValue reason={why} className="exec-acct-na" />;
 }
 
 /** A figure the source has not published: the shared dash; the fact, the request that closes it and any note are in the tooltip only. */
@@ -78,11 +78,15 @@ export function Fact({ label, children }: { label: string; children: ReactNode }
 
 export function CredentialFlag({ word, size = "sm" }: { word: string | null | undefined; size?: "sm" | "md" }) {
   const view = credentialView(word);
+  if (view.kind === "unknown" && (!word || view.label === "Not published")) {
+    return <AbsentValue reason="The source published no credential state for this binding." />;
+  }
   return <Flag kind={view.kind} label={view.label} size={size} />;
 }
 
 export function StateFlag({ word, size = "sm" }: { word: string | null | undefined; size?: "sm" | "md" }) {
   const view = stateView(word);
+  if (!word) return <AbsentValue reason="The source published no state for this binding." />;
   return <Flag kind={view.kind} label={view.label} size={size} />;
 }
 
