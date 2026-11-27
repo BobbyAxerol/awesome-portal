@@ -102,7 +102,7 @@ export function PaperProfileBar({ delivered, allowed: published }: PaperProfileB
   const mismatch = delivered !== null && requested !== null && delivered !== requested;
   return (
     <div className="exec-paper-profile" data-testid="paper-profile-bar">
-      <span className="exec-paper-profile-label">Paper profile</span>
+      <span className="exec-paper-profile-label">Paper profile:</span>{" "}
       <strong data-testid="paper-profile-shown">{delivered === null ? "Reading" : profileLabel(delivered)}</strong>
       {allowed.length > 1 ? (
         <label className="exec-paper-profile-select">

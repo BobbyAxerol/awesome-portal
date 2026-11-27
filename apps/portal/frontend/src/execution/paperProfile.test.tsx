@@ -53,6 +53,11 @@ describe("PaperProfileBar", () => {
     expect(screen.getByTestId("paper-profile-shown").textContent).toBe("Paper Binance USDM");
   });
 
+  it("reads as 'Paper profile: <name>' (label, separator and value are separate, so assistive tech and the eye get two words, not one)", () => {
+    mount("/deployments/paper", { delivered: "PAPER_BINANCE_USDM", allowed: ["PAPER_BINANCE_USDM"] });
+    expect(screen.getByTestId("paper-profile-bar").textContent).toBe("Paper profile: Paper Binance USDM");
+  });
+
   it("renders a selector for two allowed profiles, default first and selected when no param is set", () => {
     mount("/deployments/paper", { delivered: "PAPER_BINANCE_USDM", allowed: BOTH });
     const select = screen.getByRole("combobox", { name: "Paper profile" }) as HTMLSelectElement;
