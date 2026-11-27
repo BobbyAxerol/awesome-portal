@@ -13,10 +13,11 @@ import { v1GovernanceParent, type GovernanceParentKind } from "../../readers/dis
 import { V2_ROLE_PRESETS } from "../../shell/roleNav";
 import Cockpit, { type CockpitProps } from "./index";
 import { whyText } from "../../gapWhyTestUtil";
+import { seen } from "../../testkit/absent";
 
 /** The `Not published (FE-xxx)` cells of a scope: the ids are hidden text in the cell and the full sentence is behind its "?" disclosure. */
 const npCells = (scope: HTMLElement, text: string): HTMLElement[] =>
-  Array.from(scope.querySelectorAll<HTMLElement>(".exec-ck-np")).filter((cell) => cell.textContent === text);
+  Array.from(scope.querySelectorAll<HTMLElement>(".exec-ck-np")).filter((cell) => cell.textContent === "\u2014" && (cell.querySelector(".exec-absent")?.getAttribute("title") ?? "").startsWith(text));
 
 /* ── the session, standing in for useSession ─────────────────────────────── */
 
@@ -737,7 +738,7 @@ describe("evidence frame", () => {
     await mount(p, "/execution/approvals?sel=apr_b");
     expect(p.called("getGateR2")).toHaveLength(1);
     const evidence = screen.getByRole("region", { name: "Evidence" });
-    expect(within(evidence).getByRole("region", { name: "Criteria" }).textContent).toContain("Not published");
+    expect(seen(within(evidence).getByRole("region", { name: "Criteria" }))).toContain("Not published");
     expect(within(evidence).getByRole("region", { name: "Capital change preview" })).toBeTruthy();
     expect(within(evidence).getByRole("region", { name: "R1 lineage" })).toBeTruthy();
   });
@@ -763,7 +764,7 @@ describe("evidence frame", () => {
     expect(within(evidence).getByRole("region", { name: "Current source · live facts" })).toBeTruthy();
     const criteria = within(evidence).getByRole("region", { name: "Criteria" });
     expect(criteria.textContent).toContain("Governance backbone");
-    expect(criteria.textContent).toContain("Not published");
+    expect(seen(criteria)).toContain("Not published");
   });
 
   it("a failed review read is its own state, and the queue stays", async () => {
@@ -1117,7 +1118,7 @@ describe("no dash stands in for a value", () => {
       const bad = [...document.querySelectorAll("*")]
         .filter((el) => el.children.length === 0)
         .map((el) => (el.textContent ?? "").trim())
-        .filter((text) => /^(-|—|–|N\/A|n\/a|null|undefined|NaN)$/.test(text));
+        .filter((text) => /^(-|\u2013|N\/A|n\/a|null|undefined|NaN)$/.test(text));
       expect(bad).toEqual([]);
     };
     check();
@@ -1133,9 +1134,9 @@ describe("no dash stands in for a value", () => {
     check();
   });
 
-  it("no dash glyph appears as visible text anywhere in the cockpit", async () => {
+  it("no en-dash or hyphen glyph stands in for a value anywhere in the cockpit (the absence mark is the shared em dash)", async () => {
     await mount(standardPort(), "/execution/approvals?sel=apr_a");
-    expect(document.body.textContent).not.toMatch(/[—–]/);
+    expect(document.body.textContent).not.toMatch(/\u2013/);
   });
 });
 

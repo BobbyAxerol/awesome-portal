@@ -22,6 +22,7 @@ import Cockpit, { type CockpitProps } from "./index";
 import { decidedToday, isDecidedToday, lapseView, NO_CLOCK, RUNWAY_AXIS_DAYS } from "./laneModel";
 import { RUNWAY_ROWS } from "./EvidenceFrame";
 import { breakable } from "./breakable";
+import { seen } from "../../testkit/absent";
 
 const session = vi.hoisted(() => ({ current: null as unknown }));
 vi.mock("../../../../auth/session", () => ({ useSession: () => session.current }));
@@ -273,7 +274,7 @@ describe("evidence header and verdict", () => {
     const noOwner = { ...inbox(), rawRows: [wire("apr_a", "R1", null, "Alpha One")] } as InboxResult;
     await mount(standard({ listApprovals: () => ({ ok: true, value: noOwner }) }), "/execution/approvals?sel=apr_a");
     expect(within(evidence()).getByTestId("ck-requested-by").textContent).toContain("Requested by:");
-    expect(within(evidence()).getByTestId("ck-requested-by").textContent).toContain("Not published");
+    expect(seen(within(evidence()).getByTestId("ck-requested-by"))).toContain("Not published");
   });
 
   it("the verdict line carries the approvers so far and the time left, and the meter has its count", async () => {
@@ -300,8 +301,8 @@ describe("the typed panels every gate has", () => {
     await mount(standard(), "/execution/approvals?sel=apr_a");
     const history = within(evidence()).getByTestId("ck-history");
     expect(history.closest("section")?.getAttribute("aria-label")).toBe("Prior economic history");
-    expect(history.textContent).toContain("Not published");
-    expect(within(evidence()).getByTestId("ck-evidence-diff").textContent).toContain("Not published");
+    expect(seen(history)).toContain("Not published");
+    expect(seen(within(evidence()).getByTestId("ck-evidence-diff"))).toContain("Not published");
     expect(within(evidence()).queryByRole("region", { name: "Still open after approval" })).toBeNull();
     const provenance = within(evidence()).getByTestId("ck-provenance") as HTMLDetailsElement;
     expect(provenance.open).toBe(false);
@@ -315,7 +316,7 @@ describe("the typed panels every gate has", () => {
       const labels = within(table).getAllByRole("rowheader").map((th) => th.textContent);
       expect(labels, sel).toEqual(["Open positions", "Working orders", "Reservations", "Unknown outcomes", "Settlement pending"]);
       for (const th of within(table).getAllByRole("rowheader")) {
-        expect(th.nextElementSibling?.textContent, `${sel} ${th.textContent}`).toContain("Not published");
+        expect(seen(th.nextElementSibling), `${sel} ${seen(th)}`).toContain("Not published");
         expect(th.nextElementSibling?.textContent).not.toMatch(/^\d+$|\bNone\b|\bnone\b/);
       }
       cleanup();
@@ -536,7 +537,7 @@ describe("QA1 I-18: codes and flags keep their words whole", () => {
     const flags = [...table.querySelectorAll(".exec-flag")].map((f) => f.textContent ?? "");
     expect(flags.some((t) => /Within/.test(t))).toBe(true);
     expect(flags.some((t) => /Insufficient/.test(t))).toBe(true);
-    expect(within(table).getByTestId("ck-observed-absent").textContent).toContain("Not published");
+    expect(seen(within(table).getByTestId("ck-observed-absent"))).toContain("Not published");
   });
 
   it("a Live branch row names its state in words, not as the raw enum", async () => {

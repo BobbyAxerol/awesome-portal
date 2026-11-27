@@ -30,6 +30,7 @@ import { readGovernanceParentByKind, v1GovernanceParent, type GovernanceParentKi
 import { V2_ROLE_PRESETS } from "../../shell/roleNav";
 import Cockpit from "./index";
 import { whyText } from "../../gapWhyTestUtil";
+import { seen } from "../../testkit/absent";
 
 const session = vi.hoisted(() => ({ current: null as unknown }));
 vi.mock("../../../../auth/session", () => ({ useSession: () => session.current }));
@@ -120,11 +121,10 @@ describe("R2, V2 body", () => {
 
   it("names what the body does not carry with its FE request", async () => {
     const evidence = await open(portAnswering((kind) => okRead(kind, parent().r2)), "apr_r2");
-    expect(within(evidence).getByRole("region", { name: "Criteria" }).textContent).toContain("Not published");
-    expect(within(evidence).getByRole("region", { name: "Capital change preview" }).textContent).toContain("Not published");
+    expect(seen(within(evidence).getByRole("region", { name: "Criteria" }))).toContain("Not published");
+    expect(seen(within(evidence).getByRole("region", { name: "Capital change preview" }))).toContain("Not published");
     const lineage = within(evidence).getByRole("region", { name: "R1 lineage" });
-    expect(lineage.textContent).toContain("Not published");
-    expect(lineage.textContent).toContain("Not published");
+    expect(seen(lineage)).toContain("Not published");
   });
 
   it("prints the approval row from the body: quorum, policy and the Portal clocks", async () => {
@@ -139,7 +139,7 @@ describe("R2, V2 body", () => {
   it("an absent lineage says so with the server's reason, not that the response had none", async () => {
     const evidence = await open(portAnswering((kind) => okRead(kind, parent().r2_absent)), "apr_r2");
     const lineage = within(evidence).getByRole("region", { name: "R1 lineage" });
-    expect(lineage.textContent).toContain("Not published · PARENT_FIELD_PURPOSE_NOT_QUALIFIED");
+    expect(seen(lineage)).toContain("Not published · PARENT_FIELD_PURPOSE_NOT_QUALIFIED");
     expect(evidence.textContent).not.toContain("The response carried no R1 lineage");
     expect(within(evidence).getByRole("heading", { name: "R1 lineage not published" })).toBeTruthy();
   });
@@ -165,7 +165,7 @@ describe("Paper Exit, V2 body", () => {
     const drift = within(evidence).getByRole("region", { name: "Drift" });
     expect(drift.textContent).toContain("Insufficient");
     expect(drift.textContent).toContain("Blocking");
-    expect(drift.textContent).toContain("Not published");
+    expect(seen(drift)).toContain("Not published");
     expect(within(evidence).getByRole("heading", { name: "Findings 1 of 4 pass" })).toBeTruthy();
     expect(evidence.textContent).toContain("3 blocking");
     expect(evidence.textContent).toContain("Gate verdict: Not published");
@@ -188,7 +188,7 @@ describe("Paper Exit, V2 body", () => {
 
   it("an absent evaluation is the server's reason, not an empty list of findings", async () => {
     const evidence = await open(portAnswering((kind) => okRead(kind, parent().paper_exit_absent)), "apr_exit");
-    expect(within(evidence).getByRole("region", { name: "Evaluation" }).textContent).toContain("Not published · PARENT_FIELD_PURPOSE_NOT_QUALIFIED");
+    expect(seen(within(evidence).getByRole("region", { name: "Evaluation" }))).toContain("Not published · PARENT_FIELD_PURPOSE_NOT_QUALIFIED");
     expect(within(evidence).getByRole("heading", { name: "Evaluation not published" })).toBeTruthy();
     expect(evidence.textContent).not.toContain("No findings published");
   });
@@ -250,13 +250,13 @@ describe("R2, V2 body with the sections added by e19ad906", () => {
     expect(inputs.textContent).toContain("Not evaluated · CURRENT_DECISION_ADMISSION_REQUIRES_PLAN");
     expect(inputs.textContent).not.toMatch(/READY|Ready|eligible/);
     // There are still no capital rows on any body.
-    expect(within(evidence).getByRole("region", { name: "Capital change preview" }).textContent).toContain("Not published");
+    expect(seen(within(evidence).getByRole("region", { name: "Capital change preview" }))).toContain("Not published");
   });
 
   it("r2_followthrough_hashes_absent: more than 128 hashes is an absence with its reason, not an empty list", async () => {
     const evidence = await open(portAnswering((kind) => okRead(kind, parent().r2_followthrough_hashes_absent)), "apr_r2");
     const inputs = within(evidence).getByRole("region", { name: "Decision inputs" });
-    expect(inputs.textContent).toContain("Not published · EVIDENCE_HASH_LIMIT_EXCEEDED");
+    expect(seen(inputs)).toContain("Not published · EVIDENCE_HASH_LIMIT_EXCEEDED");
     expect(inputs.textContent).not.toContain("None listed");
   });
 
@@ -296,9 +296,9 @@ describe("R2, V2 body with the sections added by e19ad906", () => {
 
   it("the plain r2 body keeps every new section as the server's reason, and the rail says Not published for the people", async () => {
     const evidence = await open(withBareRows(portAnswering((kind) => okRead(kind, parent().r2))), "apr_r2");
-    expect(within(evidence).getByRole("region", { name: "Decision inputs" }).textContent).toContain("Not published · PARENT_FIELD_PURPOSE_NOT_QUALIFIED");
-    expect(within(evidence).getByRole("region", { name: "Recorded decisions" }).textContent).toContain("Not published · PARENT_FIELD_PURPOSE_NOT_QUALIFIED");
-    expect(within(evidence).getByRole("region", { name: "Criteria" }).textContent).toContain("Not published · PARENT_FIELD_PURPOSE_NOT_QUALIFIED");
+    expect(seen(within(evidence).getByRole("region", { name: "Decision inputs" }))).toContain("Not published · PARENT_FIELD_PURPOSE_NOT_QUALIFIED");
+    expect(seen(within(evidence).getByRole("region", { name: "Recorded decisions" }))).toContain("Not published · PARENT_FIELD_PURPOSE_NOT_QUALIFIED");
+    expect(seen(within(evidence).getByRole("region", { name: "Criteria" }))).toContain("Not published · PARENT_FIELD_PURPOSE_NOT_QUALIFIED");
     expect(rail().querySelector(".exec-ck-sod")!.textContent).toContain("not published");
     expect(receipt().textContent).toContain("Requested byNot published · PARENT_FIELD_PURPOSE_NOT_QUALIFIED");
     expect(receipt().textContent).toContain("Latest planNot published · PARENT_FIELD_PURPOSE_NOT_QUALIFIED");
@@ -342,8 +342,8 @@ describe("Paper Exit, V2 body with the sections added by e19ad906", () => {
 
   it("paper_exit (no criteria section): the cells keep Not published and a panel gives the server's reason", async () => {
     const evidence = await open(portAnswering((kind) => okRead(kind, parent().paper_exit)), "apr_exit");
-    expect(within(evidence).getByRole("region", { name: "Criteria detail" }).textContent).toContain("Not published · PARENT_FIELD_PURPOSE_NOT_QUALIFIED");
-    expect(within(evidence).getByRole("region", { name: "Drift" }).textContent).toContain("Not published");
+    expect(seen(within(evidence).getByRole("region", { name: "Criteria detail" }))).toContain("Not published · PARENT_FIELD_PURPOSE_NOT_QUALIFIED");
+    expect(seen(within(evidence).getByRole("region", { name: "Drift" }))).toContain("Not published");
     expect(within(evidence).getByRole("region", { name: "Drift" }).querySelector("tbody")!.textContent).not.toMatch(/Observed|Comparator/);
   });
 
@@ -457,9 +457,9 @@ describe("Live, V2 body", () => {
   it("shows the approval and Not published (FE-xxx) for the backbone, branches and live facts", async () => {
     const evidence = await open(portAnswering((kind) => okRead(kind, parent().live)), "apr_live");
     expect(within(evidence).getByRole("region", { name: "Approval" }).textContent).toContain("Pending");
-    expect(within(evidence).getByRole("region", { name: "Governance backbone" }).textContent).toContain("Not published");
-    expect(within(evidence).getByRole("region", { name: "Canary evidence branches" }).textContent).toContain("Not published");
-    expect(within(evidence).getByRole("region", { name: "Current source · live facts" }).textContent).toContain("Not published");
+    expect(seen(within(evidence).getByRole("region", { name: "Governance backbone" }))).toContain("Not published");
+    expect(seen(within(evidence).getByRole("region", { name: "Canary evidence branches" }))).toContain("Not published");
+    expect(seen(within(evidence).getByRole("region", { name: "Current source · live facts" }))).toContain("Not published");
     expect(within(evidence).getByRole("heading", { name: /Evidence incomplete · Live decisions are closed/ })).toBeTruthy();
   });
 });

@@ -22,7 +22,7 @@ import { readGateR2Detail } from "../../../api/rows";
 import type { GateR1Detail, GateR2Detail, PaperExitDetail } from "../../../api/rows";
 import { PanelSkeleton, PanelState } from "../../../components/states";
 import { type ApprovalGate } from "../../../screens/ApprovalInbox";
-import { QuietIdsWhy } from "../../blocks";
+import { AbsentValue } from "../../blocks";
 import { formatAsOf } from "../../boundary";
 import { EvidenceExtraContext, IDLE_EXTRA, OBLIGATION_ROWS, HistoryChart, historyCaption, obligationTotal, sectionOf, useEvidenceExtra, type ExtraState } from "./evidenceExtra";
 import { codeName } from "../../displayNames";
@@ -120,10 +120,9 @@ export function useEvidenceRead(api: ExecutionApi, target: EvidenceTarget | null
 
 /* ── small pieces ─────────────────────────────────────────────────────────── */
 
+/** An unpublished value: the shared dash; the sentence (request, reason code) is in the tooltip and the accessible name only. */
 function NotPublished({ text }: { text: string }) {
-  // A code in the sentence wraps between its parts, never inside a word (QA1 I-18); a sentence with ids behind "?" is QuietIdsWhy's.
-  const body = QuietIdsWhy({ text });
-  return <span className="exec-ck-np">{typeof body === "string" ? breakable(body) : body}</span>;
+  return <span className="exec-ck-np"><AbsentValue reason={text} /></span>;
 }
 
 /** A published state word (`NOT_ELIGIBLE`, `MISSING`) in words; the code itself stays in a title-free hidden place only where a screen needs it. */
@@ -267,7 +266,7 @@ function StillOpenPanel() {
     );
   }
   return (
-    <Panel title={title} right="Not published">
+    <Panel title={title}>
       <Kv rows={STILL_OPEN.map((label) => ({ label, value: <NotPublished text={NOT_PUBLISHED.decisionCall} /> }))} />
     </Panel>
   );
