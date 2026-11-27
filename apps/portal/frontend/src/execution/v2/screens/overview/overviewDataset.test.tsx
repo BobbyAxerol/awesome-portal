@@ -14,7 +14,6 @@ import { httpApi, serveDoubles } from "../../../../../e2e/screensV2Harness";
 import { moneyMetric, partition } from "../../readers/managerDataset.testbase";
 import { newSeriesDouble, wrapFetch } from "../series/seriesDouble.testbase";
 import { sessionOf } from "../alpha/testApi";
-import { whyText } from "../../gapWhyTestUtil";
 import { datasetFor, withDataset } from "../portfolios/datasetFixtures.testbase";
 import OverviewScreen from "./index";
 import { DASH, seen } from "../../testkit/absent";

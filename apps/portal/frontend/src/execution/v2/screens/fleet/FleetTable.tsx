@@ -49,7 +49,7 @@ export function moneyText(value: string, currency: string, signed: boolean): str
   return showDecimal(value, { unit: "money", currency, signed });
 }
 
-function MoneyCell({ money, basis, gap, signed = false }: { money: FleetMoney; basis: string; gap: string; signed?: boolean }) {
+function MoneyCell({ money, basis, gap }: { money: FleetMoney; basis: string; gap: string; signed?: boolean }) {
   if (money.state === "absent") return <MoneyGap why={money.reason ? `${gap} The register says: ${humanize(money.reason)}.` : gap} />;
   return (
     <span className="exec-fleet-alpha" data-money="source-reported">

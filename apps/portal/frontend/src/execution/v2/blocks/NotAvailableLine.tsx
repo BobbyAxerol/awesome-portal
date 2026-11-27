@@ -7,7 +7,7 @@
  */
 import type { ReactNode } from "react";
 
-import { NOT_PUBLISHED, gapTitle, type NotPublishedId } from "./notPublished";
+import { gapTitle, type NotPublishedId } from "./notPublished";
 import "../css/blocks.css";
 
 export interface UnavailableFact {

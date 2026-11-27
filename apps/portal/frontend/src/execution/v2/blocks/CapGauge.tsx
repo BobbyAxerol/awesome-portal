@@ -15,7 +15,7 @@
  * policy the server set: the gauge never says "breach", only how full the bar is.
  */
 import { readDecimal } from "../boundary";
-import { NO_VALUE_COPY, UNREADABLE_COPY } from "./metric";
+import { UNREADABLE_COPY } from "./metric";
 import { NotPublished, type NotPublishedId } from "./notPublished";
 import "../css/stage.css";
 
