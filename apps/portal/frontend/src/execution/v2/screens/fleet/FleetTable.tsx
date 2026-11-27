@@ -175,16 +175,17 @@ export function FleetTable({ rows, selectedKey, onOpen, empty, hidden, freshness
     { key: "stage", label: "Stage", render: (row) => <StageCell row={row} /> },
     {
       key: "instage",
+      quiet: true,
       label: "In stage",
       // The fleet read carries no stage entry time (only the alpha's last update), so days in stage is not stated here: never derived from
       // `updated_at`. The Manager dataset publishes it (FE-027).
       render: () => <Dash why={`${notPublished(FE_STAGE_ENTRY)}. The fleet read carries no stage entry time (STAGE_ENTRY_TIME_NOT_PUBLISHED); days in stage is never worked out from the last update.`} />,
     },
-    { key: "qbts", label: "QBTS", render: () => <Dash why={MANAGER_COLUMN_WHY.qbts} /> },
+    { key: "qbts", quiet: true, label: "QBTS", render: () => <Dash why={MANAGER_COLUMN_WHY.qbts} /> },
     { key: "allocation", label: "Allocation", numeric: true, render: (row) => <MoneyCell money={row.allocation} basis={MONEY_FIGURE_BASIS.allocation} gap={MONEY_COLUMN_WHY.allocation} /> },
     { key: "pnl", label: "Net PnL", numeric: true, render: (row) => <MoneyCell money={row.netPnl} basis={MONEY_FIGURE_BASIS.pnl} gap={MONEY_COLUMN_WHY.pnl} signed /> },
-    { key: "mdd", label: "MDD", numeric: true, render: () => <Dash why={MANAGER_COLUMN_WHY.mdd} /> },
-    { key: "winrate", label: "Winrate", numeric: true, render: () => <Dash why={MANAGER_COLUMN_WHY.winrate} /> },
+    { key: "mdd", quiet: true, label: "MDD", numeric: true, render: () => <Dash why={MANAGER_COLUMN_WHY.mdd} /> },
+    { key: "winrate", quiet: true, label: "Winrate", numeric: true, render: () => <Dash why={MANAGER_COLUMN_WHY.winrate} /> },
     {
       key: "equity",
       label: "Equity 30D",
@@ -207,6 +208,7 @@ export function FleetTable({ rows, selectedKey, onOpen, empty, hidden, freshness
   return (
     <CardsTable
       label="Alpha fleet"
+      className="exec-fleet-table"
       columns={columns}
       rows={rows}
       rowKey={(row) => row.key}
