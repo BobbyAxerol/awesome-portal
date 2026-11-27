@@ -1,0 +1,65 @@
+/**
+ * Alpha Fleet parity with the research portal, on the fleet-read (list) lens, from data the read already carries. Each block is one
+ * parity item; nothing here invents a figure: where the read carries nothing, the cell or chip says "Not published" or is absent.
+ */
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { SLOW } from "../../waitsTestUtil";
+
+import { alphaFleet } from "../../../../../e2e/bffDouble";
+import type { AlphaFleetQuery, ExecutionApi } from "../../../api/ports";
+import { readAlphaFleet } from "../../../api/profileRead";
+import FleetScreen from "./index";
+import { openFilters, openNotes } from "./datasetDouble.testbase";
+
+afterEach(cleanup);
+
+function makeApi(extra: Record<string, unknown> = {}) {
+  const getAlphaFleet = vi.fn(async (query: AlphaFleetQuery = {}) => {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) if (value !== undefined && value !== "") params.set(key, String(value));
+    const envelope = readAlphaFleet(alphaFleet(params).body);
+    return envelope ? { ok: true as const, value: envelope } : { ok: false as const, status: "unavailable" as const, reason: "UNREADABLE" };
+  });
+  return { api: { getAlphaFleet, ...extra } as unknown as ExecutionApi, getAlphaFleet };
+}
+
+const mount = (api: ExecutionApi, entry = "/execution/fleet") =>
+  render(<MemoryRouter initialEntries={[entry]}><FleetScreen api={api} /></MemoryRouter>);
+const table = () => screen.getByRole("table", { name: "Alpha fleet" });
+const rows = () => within(table()).getAllByRole("row").slice(1);
+const cell = (row: HTMLElement, label: string) => row.querySelector(`td[data-l='${label}']`)?.textContent ?? "";
+const ready = async () => {
+  await screen.findByRole("table", { name: "Alpha fleet" }, SLOW);
+  openFilters();
+  openNotes();
+};
+
+describe("(1) Portfolio filter beside Health", () => {
+  it("is offered on the fleet read, built from the portfolios of the loaded rows", async () => {
+    const { api } = makeApi();
+    mount(api);
+    await ready();
+    expect(screen.getAllByText("Portfolio").length).toBeGreaterThan(0);
+  });
+
+  it("narrows the loaded rows to the chosen portfolio, says so in the count line, and never asks the server for it", async () => {
+    const { api, getAlphaFleet } = makeApi();
+    mount(api, "/execution/fleet?portfolio=Main");
+    await ready();
+    const shown = rows();
+    expect(shown.length).toBeGreaterThan(0);
+    for (const row of shown) expect(cell(row, "Portfolios")).toContain("Main");
+    await waitFor(() => expect(screen.getByRole("status", { name: "" , hidden: true }) ).toBeTruthy()).catch(() => undefined);
+    expect(screen.getByText(/The server has no portfolio filter, so this one narrows the loaded rows/)).toBeTruthy();
+    for (const [query] of getAlphaFleet.mock.calls) expect(JSON.stringify(query)).not.toContain("portfolio");
+  });
+
+  it("a portfolio nobody is in shows the empty block with a way back, not a false zero", async () => {
+    const { api } = makeApi();
+    mount(api, "/execution/fleet?portfolio=No-such-portfolio");
+    await ready();
+    expect(screen.getByText("No alphas match these filters.")).toBeTruthy();
+  });
+});

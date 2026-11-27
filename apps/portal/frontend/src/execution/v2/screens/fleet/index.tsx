@@ -248,7 +248,13 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
 
   /* ── derived rows ─────────────────────────────────────────────────── */
   const loaded = useMemo(() => read.items.map(toFleetRow), [read.items]);
-  const visible = useMemo(() => loaded.filter((row) => inStages(row, stage)).slice(0, ROW_CAP), [loaded, stage]);
+  // The fleet read has no portfolio parameter: in this lens the Portfolio filter narrows the rows already loaded (the dataset lens filters on the server).
+  const listPortfolios = useMemo(() => (datasetMode ? [] : portfolios), [datasetMode, portfolios]);
+  const listPortfolioOptions = useMemo(() => [...new Set(loaded.flatMap((row) => row.portfolios))].sort((a, b) => a.localeCompare(b)), [loaded]);
+  const visible = useMemo(
+    () => loaded.filter((row) => inStages(row, stage) && (listPortfolios.length === 0 || row.portfolios.some((name) => listPortfolios.includes(name)))).slice(0, ROW_CAP),
+    [loaded, stage, listPortfolios],
+  );
   const datasetRows = useMemo(() => dataset.rows.slice(0, ROW_CAP), [dataset.rows]);
   // Rows per stage over the whole filtered query, from the server's stage_presence groups (board lanes state their total, never 0 for "not loaded").
   const laneTotals = useMemo(() => {
@@ -440,7 +446,7 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
   const commitNow = () => url.set({ q: text.trim() === "" ? null : text.trim(), sel: null }, { replace: true });
 
   const metricFiltered = ranges.length > 0 || portfolios.length > 0 || venues.length > 0 || sources.length > 0 || version !== null || lifecycleFilter !== null || evidence !== null;
-  const filtered = q !== null || owner !== null || health !== null || stage.length > 0 || (datasetMode && metricFiltered);
+  const filtered = q !== null || owner !== null || health !== null || stage.length > 0 || (datasetMode && metricFiltered) || listPortfolios.length > 0;
   // One chip per thing the URL filters by, as the HIFI #chips row; each clears only itself.
   const chips: FilterChip[] = [];
   if (archived) chips.push({ id: "lens", name: "lens", value: "Archived", clear: () => pickLens("all") });
@@ -454,6 +460,7 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
   }
   if (owner !== null) chips.push({ id: "owner", name: "owner", value: owner, clear: () => setLocal("owner", "") });
   if (health !== null) chips.push({ id: "health", name: "health", value: datasetMode ? healths.map(healthWord).join(", ") : healthView(health).label, clear: () => setLocal("health", "") });
+  if (listPortfolios.length > 0) chips.push({ id: "portfolio", name: "portfolio", value: listPortfolios.join(", "), clear: () => setMany({ portfolio: null }) });
   if (datasetMode) {
     if (portfolios.length > 0) chips.push({ id: "portfolio", name: "portfolio", value: portfolios.join(", "), clear: () => setMany({ portfolio: null }) });
     if (venues.length > 0) chips.push({ id: "venue", name: "venue", value: venues.join(", "), clear: () => setMany({ venue: null }) });
@@ -510,6 +517,7 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
     if (stageNarrowedHere) {
       return `${visible.length} ${customStage ? "selected-stage" : lensLabel(lens!)} of ${read.items.length} loaded, ${filteredCount} on the server. The server filters one stage at a time, so this lens is narrowed on the loaded rows.`;
     }
+    if (listPortfolios.length > 0) return `${visible.length} of ${read.items.length} loaded in ${listPortfolios.join(", ")}, ${filteredCount} on the server. The server has no portfolio filter, so this one narrows the loaded rows.`;
     const scope = filteredCount !== totalCount ? `, ${totalCount} in your scope` : "";
     const head = capped && visible.length >= ROW_CAP ? `Top ${visible.length} of ${filteredCount}` : `${visible.length} of ${filteredCount}`;
     return `${head} ${filteredCount === 1 ? "alpha" : "alphas"}${scope}`;
@@ -811,7 +819,9 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
               </>
             );
             const columnsMenu = datasetMode && gridless ? null : datasetMode ? <DatasetColumnsMenu showEnvironment={allMode} hidden={hiddenDataset} shownOptional={shownOptional} onToggle={setDatasetColumn} /> : <ColumnsMenu hidden={hiddenColumns} onToggle={setColumn} />;
-            const portfolioFilter = archived || !datasetMode ? null : (
+            const portfolioFilter = archived ? null : !datasetMode ? (
+              <MultiPick name="Portfolio" complete={false} options={mergeSeen(listPortfolioOptions, portfolios).map((value) => ({ value, label: value }))} selected={portfolios} onChange={(next) => setMany({ portfolio: serializeHealths(next) })} />
+            ) : (
               <MultiPick name="Portfolio" complete={false} options={mergeSeen(seenFacets.portfolio, portfolios).map((value) => ({ value, label: value }))} selected={portfolios} onChange={(next) => setMany({ portfolio: serializeHealths(next) })} />
             );
             const metricFilters = archived || !datasetMode ? null : (
