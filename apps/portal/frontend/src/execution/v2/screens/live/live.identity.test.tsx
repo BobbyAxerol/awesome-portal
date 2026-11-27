@@ -9,6 +9,7 @@
  *   (the reader refuses `NO_OPEN_FINDINGS` and every count); the Runtime chip stays — with the server's reason;
  * - a body without the members (the default request) draws exactly what it drew before.
  */
+import { seen } from "../../testkit/absent";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it } from "vitest";
@@ -117,6 +118,6 @@ describe("the screen", () => {
     mount(canonical().populated);
     await loaded();
     expect(document.querySelector('a[href^="/deployments/alphas/"]:not([href="/deployments/alphas"])')).toBeNull();
-    expect(text(chip("reconciliation")!)).toContain("Source verdict not asserted");
+    expect(seen(chip("reconciliation"))).toContain("Source verdict not asserted");
   });
 });

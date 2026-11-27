@@ -15,6 +15,7 @@ import { useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { profileLabel } from "./v2/profileLabel";
+import "./paperProfile.css";
 
 export const PAPER_PROFILE_PARAM = "paper_profile";
 const PAPER_PROFILES = ["PAPER_BINANCE_USDM", "PAPER_OKX_SWAP"] as const;
@@ -103,7 +104,7 @@ export function PaperProfileBar({ delivered, allowed: published }: PaperProfileB
   return (
     <div className="exec-paper-profile" data-testid="paper-profile-bar">
       <span className="exec-paper-profile-label">Paper profile:</span>{" "}
-      <strong data-testid="paper-profile-shown">{delivered === null ? "Reading" : profileLabel(delivered)}</strong>
+      <strong data-testid="paper-profile-shown">{delivered === null ? "\u2014" : profileLabel(delivered)}</strong>
       {allowed.length > 1 ? (
         <label className="exec-paper-profile-select">
           <span className="exec-paper-profile-switch">Switch</span>

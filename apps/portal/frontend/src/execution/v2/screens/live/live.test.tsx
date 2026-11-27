@@ -5,6 +5,7 @@
  * Lanes: V2 bodies are the published synthetic canonical (or its keyset derivatives); the populated V1 body is
  * FIXTURE_LAB at the view-model level (live.testbase.ts). Nothing here is real-API evidence.
  */
+import { seen } from "../../testkit/absent";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -37,6 +38,7 @@ const mount = (handler: Handler, search = "") => {
   return { ...fake, ...view };
 };
 const loaded = () => screen.findByRole("tablist", { name: "Live sections" });
+const chipSeen = (id: string) => seen(document.querySelector(`[data-chip="${id}"]`));
 const chip = (id: string) => (document.querySelector(`[data-chip="${id}"]`)?.textContent ?? "").replace(/\s+/g, " ").trim();
 const text = () => document.body.textContent ?? "";
 const col = (name: string) => document.querySelector(`[data-col="${name}"]`) as HTMLElement;
@@ -556,8 +558,8 @@ describe("V2 body (retained observations)", () => {
     await loaded();
     expect(chip("gaps")).toBe("—Runtime");
     expect(whyText(document.querySelector('[data-chip="gaps"]')!)).toContain("Runtime: Not published: runtime state (Paper, Sandbox, Canary, Live), reconciliation and sessions");
-    expect(chip("freshness")).toContain("— · Source clock is not scoped");
-    expect(chip("reconciliation")).toContain("— · Source verdict not asserted");
+    expect(chipSeen("freshness")).toContain("Source clock is not scoped");
+    expect(chipSeen("reconciliation")).toContain("Source verdict not asserted");
     expect(screen.getByText("Retained observations only.")).toBeTruthy();
     // The five figures are one line (FE-072 in its title), not five tiles.
     expect(screen.queryByRole("group", { name: "Live figures" })).toBeNull();

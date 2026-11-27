@@ -23,6 +23,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { Flag } from "../Flag";
 import type { FlagKind } from "../flagKinds";
 import { JourneySpine, type JourneySpineProps } from "./JourneySpine";
+import { AbsentValue } from "./AbsentValue";
 import { NO_VALUE_COPY } from "./metric";
 import { GapWhy, gapTitle, type NotPublishedId } from "./notPublished";
 import "../css/blocks.css";
@@ -127,7 +128,7 @@ export function ChipBody({ value }: { value: StageChipValue }) {
       // The request id, its label and the server's reason are in the disclosure; the words are the plain `Not available`.
       return <GapWhy className="exec-blk-na" gap={value.id} text={NO_VALUE_COPY} name={`${NO_VALUE_COPY}, reason`} rows={[gapChipTitle(value) ?? NO_VALUE_COPY]} />;
     case "not-available":
-      return <span className="exec-blk-na">{value.reason ? `${NO_VALUE_COPY} · ${value.reason}` : NO_VALUE_COPY}</span>;
+      return <AbsentValue reason={value.reason} className="exec-blk-na" />;
     case "flag":
       return (
         <>

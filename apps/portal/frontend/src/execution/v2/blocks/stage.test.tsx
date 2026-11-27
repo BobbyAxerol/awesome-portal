@@ -1,4 +1,5 @@
 /** S3 W0a · the stage frame blocks: StageHeader, Tabs / UrlTabs, CapGauge, BlockerList, Triad.suppressed. */
+import { seen } from "../testkit/absent";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
@@ -149,7 +150,7 @@ describe("StageHeader · the three chips", () => {
     expect(recon.querySelector(".exec-flag")?.textContent).toContain("2 open");
     cleanup();
     const na = render(header({ chips: { ...NOT_PUBLISHED_CHIPS, runtime: { state: "not-available", reason: "Runtime source not ready" } } }));
-    expect(chipsOf(na.container)[0].textContent).toContain("— · Runtime source not ready");
+    expect(seen(chipsOf(na.container)[0])).toContain("Runtime source not ready");
     cleanup();
     const bare = render(header({ chips: { ...NOT_PUBLISHED_CHIPS, runtime: { state: "not-available" } } }));
     // No reason: it joins the one `—` chip with the unpublished ones.

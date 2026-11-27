@@ -5,6 +5,7 @@
  * its request id, the states a read can be in, the role variant, the single
  * read with Refresh, and the a11y names.
  */
+import { seen } from "../../testkit/absent";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -184,7 +185,7 @@ describe("the three chips never invent a state (D13a)", () => {
     delete wire.freshness;
     mount({ profile: { ok: true, value: envelopeOf(wire) } });
     await ready();
-    expect(chip("freshness").textContent).toContain("— · No freshness published");
+    expect(seen(chip("freshness"))).toContain("No freshness published");
     expect(chip("freshness").textContent).not.toContain("Fresh");
   });
 
@@ -832,7 +833,7 @@ describe("states of the profile read (L1 matrix: outcome x quality x role)", () 
       expect(screen.queryByRole("complementary", { name: "Deployment summary" })).toBeNull();
       expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
       expect(Boolean(screen.queryByRole("link", { name: "My access" }))).toBe(picks.profile === "denied");
-      expect(chip("runtime").textContent).toContain("— · The profile was not read");
+      expect(seen(chip("runtime"))).toContain("The profile was not read");
       expect(text()).not.toMatch(/FE-067/);
     } else {
       await screen.findByRole("tablist", { name: "Paper deployment sections" });

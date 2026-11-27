@@ -27,6 +27,14 @@ const TITLE: Record<Exclude<PanelStatus, "ok">, string> = {
   terminal: "Failed",
 };
 
+/** The one plain line a neutral panel shows under its title (the reason itself stays in the tooltip and hidden text). */
+const NEUTRAL_LINE: Partial<Record<Exclude<PanelStatus, "ok">, string>> = {
+  unavailable: "Nothing to show right now.",
+  partial: "Some of the data is missing.",
+  stale: "The data may be out of date.",
+  insufficient_data: "There is not enough data yet.",
+};
+
 /**
  * Layout-stable skeleton.
  *
@@ -114,6 +122,7 @@ export function PanelState({
       data-code={codes === null ? undefined : codes.join(" ")}
     >
       <span className="exec-state-title">{title}</span>
+      {neutral && NEUTRAL_LINE[status] ? <span className="exec-state-line">{NEUTRAL_LINE[status]}</span> : null}
       {line ? <span className={neutral ? "exec-state-reason sr-only" : "exec-state-reason"} title={codes !== null ? codes.join(", ") : neutral ? line : undefined}>{line}</span> : null}
       {codes !== null ? (neutral ? <span className="exec-state-code sr-only"><code>{soonLine}</code></span> : <details className="exec-state-code"><summary>Details</summary><code>{soonLine}</code></details>) : null}
       {lastGood ? <div className="exec-state-lastgood">{lastGood}</div> : null}
