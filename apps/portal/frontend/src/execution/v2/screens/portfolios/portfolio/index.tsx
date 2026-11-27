@@ -61,7 +61,7 @@ import { usePortfolioReads, type Visited } from "./use360";
 
 import "../../../css/portfolios.css";
 import { formatInstant } from "../../../boundary";
-import { GapWhy } from "../../../blocks";
+import { AbsentValue, GapWhy } from "../../../blocks";
 import { PaperProfileBar, usePaperProfile } from "../../../../paperProfile";
 import { NotFound } from "../../../blocks/NotFound";
 
@@ -283,8 +283,8 @@ export default function PortfolioScreen({ api, portfolioId, capabilities, routes
           <p className="exec-pf-sub" hidden={absent}>
             <span className="exec-pf-id">{subParts[0]}</span>
             {subParts.slice(1).map((part) => <span key={part}> · {part}</span>)}
-            {identity && identity.owner === null ? <span> · Owner: Not available</span> : null}
-            {identity && identity.baseCurrency === null ? <span> · Base currency: Not available</span> : null}
+            {identity && identity.owner === null ? <span> · Owner: <AbsentValue reason="The resource published no owner for this portfolio." /></span> : null}
+            {identity && identity.baseCurrency === null ? <span> · Base currency: <AbsentValue reason="The resource published no base currency for this portfolio." /></span> : null}
           </p>
         </div>
         {absent || paperDelivered === null ? null : <PaperProfileBar delivered={paperDelivered} allowed={PORTFOLIO_PAPER_PROFILES} />}
@@ -293,7 +293,7 @@ export default function PortfolioScreen({ api, portfolioId, capabilities, routes
           {fresh ? <Flag kind={fresh.kind} label={fresh.label} size="sm" /> : null}
           {resource ? <span className="exec-pf-dim">{resource.asOf ? `As of ${formatInstant(resource.asOf)}` : "Source time not published"}</span> : null}
           <span className="exec-pf-report" data-testid="report-pack">
-            <GapWhy className="exec-blk-np-word" gap="D20" text="Report pack: not available yet" name="Report pack: not available yet, reason" rows={[EXPORT_REASON, "A report pack needs the export contract; nothing is generated here."]} next={null} />
+            <span className="exec-pf-dim">Report pack</span> <AbsentValue reason={`Report pack: not available yet. ${EXPORT_REASON} A report pack needs the export contract; nothing is generated here.`} />
             {" · "}<Link to={withContext(routes.access, params)}>My access</Link>
           </span>
           {compareHref === null || compareOptions.kind === "none" ? (
