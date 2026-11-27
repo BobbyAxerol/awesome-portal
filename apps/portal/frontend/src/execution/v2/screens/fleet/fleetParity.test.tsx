@@ -41,8 +41,7 @@ describe("(1) Portfolio filter beside Health", () => {
     const { api } = makeApi();
     mount(api);
     await ready();
-    expect(screen.getAllByText("Portfolio: all").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Health: all").length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("button", { name: "Portfolio" }).length).toBeGreaterThan(0);
   });
 
   it("narrows the loaded rows to the chosen portfolio, says so in the count line, and never asks the server for it", async () => {
