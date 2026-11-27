@@ -226,7 +226,7 @@ export default function PortfolioScreen({ api, portfolioId, capabilities, routes
           <p className="exec-pf-banner" role="status"><Flag kind="partial" label="Partial" size="sm" /> <span>Some relations may be missing</span><GapWhy name="Why relations may be missing" rows={[`The resource is ${humanize(resource.completeness).toLowerCase()}`]} next={null} /></p>
         ) : null}
         {resource.unavailableBranches.length > 0 ? (
-          <p className="exec-pf-banner" role="status"><Flag kind="partial" label="Branch not whole" size="sm" /> Not available: {branchSummary(resource.unavailableBranches)}</p>
+          <p className="exec-pf-banner" role="status" title={branchSummary(resource.unavailableBranches)}><Flag kind="partial" label="Partial" size="sm" /> <span>Some figures on this page are not in the read</span><GapWhy name="Which parts of this page are not in the read" rows={branchSummary(resource.unavailableBranches).split(", ")} next={null} /></p>
         ) : null}
         {accountsRefused ? <p className="exec-pf-banner" role="status">Accounts is not listed in your navigation read, so the Accounts tab is off. Showing Overview.</p> : null}
         {resolution.notice ? <p className="exec-pf-banner" role="status">{resolution.notice}</p> : null}
