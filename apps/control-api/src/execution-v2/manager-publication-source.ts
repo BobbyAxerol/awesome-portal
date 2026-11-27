@@ -1,5 +1,5 @@
 import type { EdgeManagerPublicationOutcome, EdgeManagerReadPort } from "./edge-manager-read-client";
-import type { ManagerPublicationDocument } from "./edge-manager-publication-contract";
+import type { ManagerPublicationBody } from "./edge-manager-publication-contract";
 import type { ManagerConsumerDelivery, ManagerProjectionSource } from "./manager-consumer";
 import { adaptManagerPublication, type ManagerPublicationContext } from "./manager-publication-adapter";
 import type { ManagerModelDocument } from "./manager-model.contract";
@@ -39,13 +39,13 @@ interface Capture { revision: string; publication: DatasetPublication; deadline:
 async function fetchDocument(port: Pick<EdgeManagerReadPort, "publication">): Promise<Extract<EdgeManagerPublicationOutcome, { kind: "AVAILABLE" }>> {
   const outcome = await port.publication();
   if (outcome.kind !== "AVAILABLE") {
-    throw new ManagerPublicationSourceError("MANAGER_PUBLICATION_SOURCE_REFUSED", outcome.kind === "EDGE_PROBLEM" ? outcome.code :
+    throw new ManagerPublicationSourceError("MANAGER_PUBLICATION_SOURCE_REFUSED", outcome.kind === "EDGE_PROBLEM" ? outcome.code : outcome.kind === "EDGE_UNAVAILABLE" ? outcome.reason_code :
       outcome.kind === "EDGE_REFUSED" ? outcome.code : outcome.reason);
   }
   return outcome;
 }
-const sameRead = (a: ManagerPublicationDocument, b: ManagerPublicationDocument) =>
-  a.publication_revision === b.publication_revision && a.page.page_digest === b.page.page_digest &&
+const sameRead = (a: ManagerPublicationBody, b: ManagerPublicationBody) =>
+  a.page.publication_revision === b.page.publication_revision && a.page.page_digest === b.page.page_digest &&
   a.page.document_digest === b.page.document_digest;
 
 export function createManagerPublicationSource(options: ManagerPublicationSourceOptions): ManagerPublicationSourceInstallation {
@@ -61,7 +61,7 @@ export function createManagerPublicationSource(options: ManagerPublicationSource
       const first = await fetchDocument(port), second = await fetchDocument(port);
       if (!sameRead(first.data, second.data)) throw new ManagerPublicationSourceError("MANAGER_PUBLICATION_READ_UNSTABLE");
       const wire = second.data, head = input.head;
-      const stored = head !== null && head.revision === wire.publication_revision
+      const stored = head !== null && head.revision === wire.page.publication_revision
         ? await repository.document(scope.workspace_id, scope.environment, scope.profile_id, head.revision) : null;
       const at = now();
       const adapted = adaptManagerPublication(wire, context, head, at, stored);
@@ -75,7 +75,7 @@ export function createManagerPublicationSource(options: ManagerPublicationSource
     async recheck(input) {
       if (!sameScope(input.scope)) throw new ManagerPublicationSourceError("MANAGER_PUBLICATION_SCOPE_INVALID");
       const third = await fetchDocument(port);
-      if (third.data.publication_revision !== input.document.revision) throw new ManagerPublicationSourceError("MANAGER_PUBLICATION_READ_UNSTABLE");
+      if (third.data.page.publication_revision !== input.document.revision) throw new ManagerPublicationSourceError("MANAGER_PUBLICATION_READ_UNSTABLE");
       return {};
     },
     async acknowledge() { /* Edge is pull-only: nothing to acknowledge. */ },

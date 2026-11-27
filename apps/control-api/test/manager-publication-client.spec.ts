@@ -8,15 +8,19 @@ import type { Duplex } from "node:stream";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { EDGE_MANAGER_READ_ABSENT, EdgeManagerReadClient, EdgeManagerReadError, edgeManagerReadBootstrap,
   type EdgeManagerReadBootstrapInput } from "../src/execution-v2/edge-manager-read-client";
-import { EDGE_MANAGER_PUBLICATION_PATH, EDGE_MANAGER_PUBLICATION_PROBLEM_STATUS, EDGE_MANAGER_PUBLICATION_SCHEMA,
-  EDGE_MANAGER_PUBLICATION_WIRE_BYTES, edgeManagerPublicationEnvelopeSchema } from "../src/execution-v2/edge-manager-publication-contract";
+import { EDGE_MANAGER_PUBLICATION_CONTRACT_REVISION, EDGE_MANAGER_PUBLICATION_ENVELOPE_SCHEMA, EDGE_MANAGER_PUBLICATION_PATH,
+  EDGE_MANAGER_PUBLICATION_PROBLEM_STATUS, EDGE_MANAGER_PUBLICATION_UNAVAILABLE_REASONS, EDGE_MANAGER_PUBLICATION_WIRE_BYTES,
+  edgeManagerPublicationEnvelopeSchema, type ManagerPublicationBody } from "../src/execution-v2/edge-manager-publication-contract";
 import { commonName, testCertificate } from "./fixtures/elp210-test-certificates";
-import { publicationDocument, SCOPE, SEALS } from "./fixtures/manager-publication-fixtures";
+import { make, sampleBody, SCOPE, SEALS } from "./fixtures/manager-publication-fixtures";
 
 const PROFILE = SCOPE.profile_id, CATALOGUE = `sha256:${SEALS.catalogue_sha256}`, TOKEN = "TESTONLYhead.TESTONLYbody.TESTONLYsig";
-const envelope = (extra: Record<string, unknown> = {}, doc = publicationDocument()) => ({ contract_revision: "TEST_ONLY:extension-contract",
-  authority: "EXECUTION_CELL", profile_id: PROFILE, availability: "AVAILABLE", catalogue_sha256: CATALOGUE,
-  schema_version: EDGE_MANAGER_PUBLICATION_SCHEMA, data: doc, ...extra });
+const envelope = (extra: Record<string, unknown> = {}, body: ManagerPublicationBody = sampleBody()) => ({
+  contract_revision: EDGE_MANAGER_PUBLICATION_CONTRACT_REVISION, schema_version: EDGE_MANAGER_PUBLICATION_ENVELOPE_SCHEMA,
+  authority: "EXECUTION_CELL", profile_id: PROFILE, availability: "AVAILABLE", freshness: body.document.quality.freshness,
+  completeness: body.document.quality.completeness, as_of_ms: body.document.cut.as_of_ms, catalogue_sha256: CATALOGUE, data: body, ...extra });
+const unavailableBody = (reason: string, extra: Record<string, unknown> = {}) => ({ authority: "EXECUTION_CELL", profile_id: PROFILE,
+  availability: "UNAVAILABLE", reason_code: reason, ...extra });
 const digest = (b: string | Uint8Array) => `sha256:${createHash("sha256").update(b).digest("hex")}`;
 type Authority = { key: KeyObject; name: Buffer; cert: Buffer };
 type Identity = { key: Buffer; cert: Buffer; ca: Buffer; pin: string };
@@ -31,19 +35,27 @@ function identity(label: string, ca: Authority): Identity {
 }
 
 describe("publication envelope contract", () => {
-  it("accepts the frozen envelope and refuses drift", () => {
+  it("accepts the frozen envelope around the real TS sample (as sent, TEST_ONLY included) and refuses drift", () => {
     expect(edgeManagerPublicationEnvelopeSchema.safeParse(envelope()).success).toBe(true);
-    for (const bad of [envelope({ authority: "PORTAL" }), envelope({ availability: "STALE" }), envelope({ extra: 1 }),
-      envelope({ schema_version: "trading-system.manager-publication.v2" }), envelope({ catalogue_sha256: "sha256:zz" }),
-      envelope({}, publicationDocument(d => { (d as unknown as Record<string, unknown>).precomputed_series = []; })),
-      envelope({}, publicationDocument(d => { d.page.page_count = 2 as never; })),
-      envelope({}, publicationDocument(d => { d.supersedes_revision = "TS-must-not-stamp" as never; })),
-      envelope({}, publicationDocument(d => { d.census.tuples[0] = { ...d.census.tuples[0]!, extra: 1 } as never; })),
-    ]) expect(edgeManagerPublicationEnvelopeSchema.safeParse(bad).success).toBe(false);
+    const bad = (b: Record<string, unknown>) => expect(edgeManagerPublicationEnvelopeSchema.safeParse(b).success).toBe(false);
+    for (const x of [envelope({ authority: "PORTAL" }), envelope({ availability: "STALE" }), envelope({ extra: 1 }), envelope({ contract_revision: "x" }),
+      envelope({ schema_version: "trading-system.manager-publication.v1" }), envelope({ catalogue_sha256: "sha256:zz" }),
+      envelope({ freshness: "AGING" }), envelope({ completeness: "PARTIAL" }), envelope({ as_of_ms: 1 }),
+      envelope({ catalogue_sha256: `sha256:${"9".repeat(64)}` }), envelope({ profile_id: "PAPER_BINANCE_USDM" })]) bad(x);
+    const { freshness: _f, ...noFreshness } = envelope(); bad(noFreshness);
+    const { as_of_ms: _a, ...noAsOf } = envelope(); bad(noAsOf);
+    for (const mutate of [(d: ManagerPublicationBody["document"]) => { (d as unknown as Record<string, unknown>).precomputed_series = []; },
+      (d: ManagerPublicationBody["document"]) => { d.supersedes_revision = "TS-must-not-stamp" as never; },
+      (d: ManagerPublicationBody["document"]) => { d.census.tuples[0] = { ...d.census.tuples[0]!, alpha_version_source: "UNPINNED" } as never; },
+      (d: ManagerPublicationBody["document"]) => { d.seals.catalogue_sha256 = `sha256:${"1".repeat(64)}`; }]) bad(envelope({}, make(mutate, { keepTestOnly: true })));
+    const paged = sampleBody(); paged.page.page_count = 2 as never; bad(envelope({}, paged));
   });
-  it("problem table: the four Edge codes with their statuses", () => {
-    expect(EDGE_MANAGER_PUBLICATION_PROBLEM_STATUS).toEqual({ MANAGER_PUBLICATION_QUERY_INVALID: 400, MANAGER_PUBLICATION_RESPONSE_TOO_LARGE: 502,
-      PUBLICATION_SIZE_BOUND: 503, PUBLICATION_NOT_QUALIFIED: 503 });
+  it("problem table and unavailable reasons (Edge answers 3)", () => {
+    expect(EDGE_MANAGER_PUBLICATION_PROBLEM_STATUS).toMatchObject({ MANAGER_PUBLICATION_QUERY_INVALID: 400, MANAGER_PUBLICATION_RESPONSE_TOO_LARGE: 502,
+      N21_SHARED_CONCURRENCY_EXHAUSTED: 503, N21_SHARED_RATE_BUDGET_EXHAUSTED: 503, N21_SHARED_ADMISSION_UNAVAILABLE: 503,
+      MANAGER_V2_SOURCE_UNAVAILABLE: 503, MANAGER_V2_SOURCE_RESPONSE_TOO_LARGE: 413, MANAGER_V2_SOURCE_CONTRACT_REJECTED: 502,
+      MANAGER_V2_RESPONSE_LIMIT_EXCEEDED: 502, MANAGER_V2_RESPONSE_SERIALIZATION_FAILED: 502, MANAGER_EXTENSION_UNEXPECTED_PAYLOAD: 502 });
+    expect([...EDGE_MANAGER_PUBLICATION_UNAVAILABLE_REASONS]).toEqual(["PUBLICATION_SIZE_BOUND", "PUBLICATION_NOT_QUALIFIED", "PUBLICATION_SOURCE_ROUTE_ABSENT"]);
   });
   it("source-dark guard: the contract reads no environment and no app entry imports the publication modules", () => {
     const src = resolve(__dirname, "../src");
@@ -98,7 +110,8 @@ describe("EdgeManagerReadClient.publication() over TLS1.3/mTLS", () => {
     const out = await client(lane.origin).publication();
     expect(out.kind).toBe("AVAILABLE");
     if (out.kind !== "AVAILABLE") return;
-    expect(out.data).toEqual(publicationDocument());
+    expect(out.data).toEqual(sampleBody());
+    expect(out.wire_bytes).toBe(JSON.stringify(envelope()).length);
     expect(out.meta).toEqual({ profile_id: PROFILE, catalogue_sha256: CATALOGUE });
     expect(lane.received).toEqual([{ path: EDGE_MANAGER_PUBLICATION_PATH, method: "GET", body: 0 }]);
     expect(lane.received[0]!.path).not.toContain("?");
@@ -112,22 +125,32 @@ describe("EdgeManagerReadClient.publication() over TLS1.3/mTLS", () => {
     expect(lane.received).toHaveLength(0);
   });
 
-  it("identity: profile_id (envelope or document), catalogue echo and the pinned catalogue must match", async () => {
-    for (const body of [envelope({ profile_id: "PAPER_BINANCE_USDM" }), envelope({}, publicationDocument(d => { d.profile_id = "PAPER_BINANCE_USDM"; })),
-      envelope({ catalogue_sha256: `sha256:${"9".repeat(64)}` }), envelope({}, publicationDocument(d => { d.catalogue_sha256 = `sha256:${"9".repeat(64)}`; }))]) {
+  it("identity: envelope and document profile, catalogue echo and the pinned catalogue must match", async () => {
+    const other = make(d => { d.profile_id = "PAPER_BINANCE_USDM"; }, { keepTestOnly: true });
+    for (const body of [envelope({ profile_id: "PAPER_BINANCE_USDM" }), envelope({}, other), envelope({ catalogue_sha256: `sha256:${"9".repeat(64)}` })]) {
       const lane = await endpoint((_r, res) => send(res, 200, body)); await unverified(client(lane.origin).publication());
+    }
+    const lane = await endpoint((_r, res) => send(res, 200, envelope()));
+    await unverified(client(lane.origin, { catalogue_sha256: `sha256:${"7".repeat(64)}` }).publication());
+  });
+
+  it("503 unavailable envelope: reason_code only (no counts), including the route-absent code; unknown reasons fail closed", async () => {
+    for (const reason of EDGE_MANAGER_PUBLICATION_UNAVAILABLE_REASONS) {
+      const lane = await endpoint((_r, res) => send(res, 503, unavailableBody(reason)));
+      expect(await client(lane.origin).publication()).toEqual({ kind: "EDGE_UNAVAILABLE", status: 503, reason_code: reason });
+    }
+    for (const body of [unavailableBody("SOMETHING_NEW"), unavailableBody("PUBLICATION_SIZE_BOUND", { tuple_count: 40 }), unavailableBody("PUBLICATION_SIZE_BOUND", { profile_id: "PAPER_BINANCE_USDM" })]) {
+      const lane = await endpoint((_r, res) => send(res, 503, body)); await unverified(client(lane.origin).publication());
     }
   });
 
-  it("typed Edge problems pair with their status; unknown code, wrong status and non-problem bodies fail closed", async () => {
+  it("typed `{error}` problems pair with their status; unknown code, wrong status and non-problem bodies fail closed", async () => {
     for (const [code, status] of Object.entries(EDGE_MANAGER_PUBLICATION_PROBLEM_STATUS)) {
       const lane = await endpoint((_r, res) => send(res, status, { error: { code, message: "TEST_ONLY" } }));
-      expect(await client(lane.origin).publication()).toMatchObject({ kind: "EDGE_PROBLEM", status, code });
+      expect(await client(lane.origin).publication()).toEqual({ kind: "EDGE_PROBLEM", status, code });
     }
-    const bound = await endpoint((_r, res) => send(res, 503, { error: { code: "PUBLICATION_SIZE_BOUND", message: "TEST_ONLY", tuple_count: 40, fact_count: 480, bytes: 800000 } }));
-    expect(await client(bound.origin).publication()).toMatchObject({ code: "PUBLICATION_SIZE_BOUND", detail: { tuple_count: 40, fact_count: 480, bytes: 800000 } });
     for (const [status, body] of [[503, { error: { code: "SOMETHING_NEW", message: "x" } }], [400, { error: { code: "PUBLICATION_SIZE_BOUND", message: "x" } }],
-      [503, { availability: "UNAVAILABLE" }], [500, "not json"]] as const) {
+      [502, { error: { code: "SOURCE_DB_IDENTITY_MISMATCH", message: "x" } }], [503, { availability: "UNAVAILABLE" }], [500, "not json"]] as const) {
       const lane = await endpoint((_r, res) => send(res, status, body)); await unverified(client(lane.origin).publication());
     }
   });

@@ -1,5 +1,5 @@
 import { accessDigest } from "./access-digest";
-import type { ManagerPublicationDocument } from "./edge-manager-publication-contract";
+import { managerPublicationDocumentDigest, type ManagerPublicationBody, type ManagerPublicationDocument } from "./edge-manager-publication-contract";
 import { economicFacts, managerPartitionKey } from "./manager-model";
 import { managerModelDocument, type ManagerModelDocument } from "./manager-model.contract";
 import type { ManagerModelHead } from "./manager-model.store";
@@ -49,28 +49,32 @@ export interface ManagerPublicationContext {
 export type ManagerPublicationAdapted =
   | { readonly state: "NEW" | "UNCHANGED"; readonly document: ManagerModelDocument; readonly publication: DatasetPublication; readonly digest: string };
 
-const bare = (seal: string) => seal.replace(/^sha256:/, "");
 const SNAPSHOT_KINDS = new Set(["current_nav", "balance_total", "equity_30d_end_value"]);
 const tupleKey = (t: { alpha_id: string; alpha_version_id: string; portfolio_id: string; deployment_id: string; account_id: string }) =>
   accessDigest({ alpha_id: t.alpha_id, alpha_version_id: t.alpha_version_id, portfolio_id: t.portfolio_id,
     deployment_id: t.deployment_id, account_id: t.account_id });
-const fivePlain = (t: ManagerPublicationDocument["census"]["tuples"][number]) =>
+const fivePlain = (t: { alpha_id: string; alpha_version_id: string; portfolio_id: string; deployment_id: string; account_id: string }) =>
   ({ alpha_id: t.alpha_id, alpha_version_id: t.alpha_version_id, portfolio_id: t.portfolio_id,
     deployment_id: t.deployment_id, account_id: t.account_id });
 
-function checkIdentity(wire: ManagerPublicationDocument, ctx: ManagerPublicationContext): void {
-  if (wire.profile_id !== ctx.scope.profile_id || wire.environment !== ctx.scope.environment)
+function checkIdentity(body: ManagerPublicationBody, ctx: ManagerPublicationContext): void {
+  const wire = body.document, page = body.page;
+  if (wire.workspace_id !== ctx.scope.workspace_id || wire.profile_id !== ctx.scope.profile_id || wire.environment !== ctx.scope.environment)
     refuse("MANAGER_PUBLICATION_SCOPE_MISMATCH");
-  if (bare(wire.catalogue_sha256) !== ctx.seals.catalogue_sha256 || bare(wire.profile_sha256) !== ctx.seals.profile_sha256 ||
-    bare(wire.field_policy_sha256) !== ctx.seals.field_policy_sha256) refuse("MANAGER_PUBLICATION_SEAL_MISMATCH");
-  if (wire.qualification !== "SOURCE_VERIFIED" || wire.population_coverage !== "COMPLETE_FOR_DATASET_WINDOW")
-    refuse("MANAGER_PUBLICATION_NOT_QUALIFIED");
+  if (wire.seals.catalogue_sha256 !== ctx.seals.catalogue_sha256 || wire.seals.profile_sha256 !== ctx.seals.profile_sha256 ||
+    wire.seals.field_policy_sha256 !== ctx.seals.field_policy_sha256) refuse("MANAGER_PUBLICATION_SEAL_MISMATCH");
+  // TEST_ONLY is never accepted here, on the document or on any lineage (the adapter never chooses allow_test_only).
+  const lineages = [wire.census.strategy_lineage, wire.census.binding_lineage, wire.census.current_linkage];
+  if (wire.qualification !== "SOURCE_VERIFIED" || wire.population_coverage !== "COMPLETE_FOR_DATASET_WINDOW" ||
+    lineages.some(l => l !== null && l.qualification !== "SOURCE_VERIFIED")) refuse("MANAGER_PUBLICATION_NOT_QUALIFIED");
   if (wire.quality.completeness !== "COMPLETE" || wire.quality.freshness !== "FRESH")
     refuse("MANAGER_PUBLICATION_QUALITY_NOT_COMPLETE_FRESH");
-  // Single-page v1 (D5): page_digest == document_digest == publication_revision. Recomputing the canonical digest is Q9.
-  if (wire.page.page_digest !== wire.page.document_digest || wire.page.document_digest !== wire.publication_revision ||
-    wire.page.cut_token.as_of_ms !== wire.cut.as_of_ms || wire.page.cut_token.source_set_digest !== wire.source_set_digest ||
-    wire.page.cut_token.source_rows_digest !== wire.source_rows_digest) refuse("MANAGER_PUBLICATION_DIGEST_BINDING_INVALID");
+  // Single-page v1 (D5): publication_revision == page_digest == document_digest, and Core recomputes the digest itself.
+  const digest = managerPublicationDocumentDigest(wire);
+  if (page.page_digest !== page.document_digest || page.document_digest !== page.publication_revision || digest !== page.document_digest ||
+    page.cut_token.as_of_ms !== wire.cut.as_of_ms || page.cut_token.source_sequence !== wire.cut.source_sequence ||
+    page.cut_token.source_set_digest !== wire.source_set_digest || page.cut_token.source_rows_digest !== wire.source_rows_digest)
+    refuse("MANAGER_PUBLICATION_DIGEST_BINDING_INVALID");
 }
 
 function checkCut(wire: ManagerPublicationDocument, ctx: ManagerPublicationContext, now: number): void {
@@ -83,6 +87,12 @@ function checkCensus(wire: ManagerPublicationDocument) {
   const tuples = wire.census.tuples.map(fivePlain), keys = tuples.map(tupleKey);
   if (new Set(keys).size !== keys.length || tuples.length === 0) refuse("MANAGER_PUBLICATION_CENSUS_INVALID");
   if (accessDigest(tuples) !== wire.source_set_digest) refuse("MANAGER_PUBLICATION_DIGEST_BINDING_INVALID");
+  // alpha_version_sources: exactly one entry per tuple. DELIBERATELY NOT MAPPED further: Core's tuple/member are strict, and TS already
+  // carries source_confidence PROVISIONAL on every fact of an UNPINNED alpha (answer 6). An UNPINNED row must say PROVISIONAL.
+  const sourceKeys = wire.census.alpha_version_sources.map(v => tupleKey(v.tuple));
+  if (new Set(sourceKeys).size !== sourceKeys.length || [...sourceKeys].sort().join() !== [...keys].sort().join() ||
+    wire.census.alpha_version_sources.some(v => v.alpha_version_source === "UNPINNED" && v.source_confidence !== "PROVISIONAL"))
+    refuse("MANAGER_PUBLICATION_CENSUS_INVALID");
   const memberKeys = wire.census.members.map(m => tupleKey(m.tuple));
   if (new Set(memberKeys).size !== memberKeys.length || [...memberKeys].sort().join() !== [...keys].sort().join())
     refuse("MANAGER_PUBLICATION_CENSUS_INVALID");
@@ -133,17 +143,18 @@ function checkFacts(wire: ManagerPublicationDocument, tupleKeys: Set<string>): v
   if ([...tupleKeys].some(k => !withFacts.has(k))) refuse("MANAGER_PUBLICATION_FACT_CENSUS_INCOMPLETE");
 }
 
-export function adaptManagerPublication(wire: ManagerPublicationDocument, ctx: ManagerPublicationContext,
+export function adaptManagerPublication(body: ManagerPublicationBody, ctx: ManagerPublicationContext,
   head: ManagerModelHead | null, now_ms: number, stored?: ManagerModelDocument | null): ManagerPublicationAdapted {
   if (!Number.isSafeInteger(now_ms) || now_ms < 0 || !Number.isSafeInteger(ctx.publication_ttl_ms) || ctx.publication_ttl_ms < 1 ||
     !Number.isSafeInteger(ctx.maximum_age_ms) || ctx.maximum_age_ms < 1 || !/^[a-f0-9]{64}$/.test(ctx.seals.catalogue_sha256) ||
     !/^[a-f0-9]{64}$/.test(ctx.seals.profile_sha256) || !/^[a-f0-9]{64}$/.test(ctx.seals.field_policy_sha256)) refuse("MANAGER_PUBLICATION_CONTEXT_INVALID");
-  checkIdentity(wire, ctx);
+  const wire = body.document, page = body.page;
+  checkIdentity(body, ctx);
   checkCut(wire, ctx, now_ms);
   const census = checkCensus(wire);
   checkFacts(wire, census.keys);
 
-  const revision = wire.publication_revision;
+  const revision = page.publication_revision;
   const newGeneration = head !== null && (head.source_epoch !== ctx.source_epoch || head.projection_generation !== ctx.projection_generation);
   if (newGeneration) refuse("MANAGER_PUBLICATION_REBUILD_REQUIRED");
   const unchanged = head !== null && head.revision === revision;
@@ -156,10 +167,10 @@ export function adaptManagerPublication(wire: ManagerPublicationDocument, ctx: M
     supersedes_revision: supersedes, source_epoch: ctx.source_epoch, source_sequence: sequence, projection_generation: ctx.projection_generation,
     catalogue_digest: ctx.catalogue_digest, source_set_digest: accessDigest(census.tuples),
     as_of_ms: wire.cut.as_of_ms, recorded_through_ms: wire.cut.recorded_through_ms, facts_through_ms: wire.cut.facts_through_ms,
-    observed_at_ms: unchanged && stored ? stored.observed_at_ms : now_ms,
+    observed_at_ms: unchanged && stored ? stored.observed_at_ms : now_ms, // TS cut.observed_at_ms is volatile and ignored
     source_quality: wire.quality,
     // Q5: TS sends no health / source_state; null, never a guess.
-    members: wire.census.members.map(m => ({ ...m, health: null, source_state: null })),
+    members: wire.census.members, // health / source_state are null from TS (answer 5)
     facts: wire.facts,
     stage_transitions: wire.census.stage_transitions.map(t => ({ ...t, source_revision: revision })),
   });
@@ -186,7 +197,7 @@ export function adaptManagerPublication(wire: ManagerPublicationDocument, ctx: M
     authority: { ...ctx.scope, qualification: "SOURCE_VERIFIED", publication_revision: revision,
       binding: { dataset_id: "alpha_fleet_overview", source_revision: revision, projection_generation: ctx.projection_generation,
         catalogue_revision: ctx.catalogue_digest, window: null },
-      population_coverage: "COMPLETE_FOR_DATASET_WINDOW", provenance_ref: `edge-manager-publication:${wire.page.document_digest}`,
+      population_coverage: "COMPLETE_FOR_DATASET_WINDOW", provenance_ref: `edge-manager-publication:${page.document_digest}`,
       current_linkage: wire.census.current_linkage, binding_lineage: wire.census.binding_lineage,
       strategy_lineage: wire.census.strategy_lineage, resources: census.resources, tuples: census.tuples },
   };

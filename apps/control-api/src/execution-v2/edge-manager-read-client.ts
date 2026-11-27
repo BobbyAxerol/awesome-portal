@@ -6,8 +6,8 @@ import { checkServerIdentity, TLSSocket, type ConnectionOptions } from "node:tls
 import { types } from "node:util";
 import {
   EDGE_MANAGER_PUBLICATION_PATH, EDGE_MANAGER_PUBLICATION_PROBLEM_STATUS, EDGE_MANAGER_PUBLICATION_WIRE_BYTES,
-  EDGE_MANAGER_PUBLICATION_MAXIMUM_RESPONSE_BYTES, edgeManagerPublicationEnvelopeSchema, edgeManagerPublicationProblemSchema,
-  parsePublicationBody, type EdgeManagerPublicationProblemCode, type ManagerPublicationDocument,
+  EDGE_MANAGER_PUBLICATION_MAXIMUM_RESPONSE_BYTES, edgeManagerPublicationEnvelopeSchema, edgeManagerPublicationProblemSchema, edgeManagerPublicationUnavailableSchema,
+  parsePublicationBody, type EdgeManagerPublicationProblemCode, type EdgeManagerPublicationUnavailableReason, type ManagerPublicationBody,
 } from "./edge-manager-publication-contract";
 import {
   EDGE_MANAGER_DEFAULT_PAGE_ROWS, EDGE_MANAGER_MAXIMUM_PAGE_ROWS, EDGE_MANAGER_MAXIMUM_RESPONSE_BYTES,
@@ -187,9 +187,9 @@ export type EdgeManagerReadOutcome<T> =
 
 export type EdgeManagerPublicationOutcome =
   | { readonly kind: "AVAILABLE"; readonly meta: Readonly<{ profile_id: string; catalogue_sha256: string }>;
-      readonly data: ManagerPublicationDocument; readonly wire_bytes: number; readonly body_sha256: string }
-  | { readonly kind: "EDGE_PROBLEM"; readonly status: number; readonly code: EdgeManagerPublicationProblemCode;
-      readonly detail: Readonly<{ reason?: string; tuple_count?: number; fact_count?: number; bytes?: number }> }
+      readonly data: ManagerPublicationBody; readonly wire_bytes: number; readonly body_sha256: string }
+  | { readonly kind: "EDGE_PROBLEM"; readonly status: number; readonly code: EdgeManagerPublicationProblemCode }
+  | { readonly kind: "EDGE_UNAVAILABLE"; readonly status: 503; readonly reason_code: EdgeManagerPublicationUnavailableReason }
   | { readonly kind: "EDGE_REFUSED"; readonly status: 401 | 403; readonly code: "EDGE_UNAUTHENTICATED" | "EDGE_FORBIDDEN" }
   | { readonly kind: "DENIED"; readonly reason: "PUBLICATION_AUTHORITY_NOT_GRANTED" }
   | { readonly kind: "ABSENT"; readonly reason: "EDGE_MANAGER_READ_NOT_CONFIGURED" };
@@ -280,20 +280,26 @@ export class EdgeManagerReadClient implements EdgeManagerReadPort {
       const parsed = edgeManagerPublicationEnvelopeSchema.safeParse(json);
       if (!parsed.success) throw unverified;
       const e = parsed.data;
-      // Identity: the envelope and the verbatim document must both name the pinned profile and the same catalogue.
-      if (e.profile_id !== this.config.profile_id || e.data.profile_id !== this.config.profile_id ||
-          e.data.catalogue_sha256 !== e.catalogue_sha256 ||
+      // Identity: envelope, document and seals must name the pinned profile and one catalogue (the schema also checks the copies).
+      if (e.profile_id !== this.config.profile_id ||
           this.config.catalogue_sha256 !== undefined && e.catalogue_sha256 !== this.config.catalogue_sha256) throw unverified;
       return { kind: "AVAILABLE", data: e.data, wire_bytes: wire.body.length,
         body_sha256: `sha256:${createHash("sha256").update(wire.body).digest("hex")}`,
         meta: Object.freeze({ profile_id: e.profile_id, catalogue_sha256: e.catalogue_sha256 }) };
     }
-    // Unknown problem code, unknown status pairing or a body that is not a problem: fail closed.
+    // 503 unavailable envelope (TS-declared refusals relayed as reason_code), else the `{error}` problem; anything else fails closed.
+    if (wire.status === 503) {
+      const unavailable = edgeManagerPublicationUnavailableSchema.safeParse(json);
+      if (unavailable.success) {
+        if (unavailable.data.profile_id !== this.config.profile_id) throw unverified;
+        return { kind: "EDGE_UNAVAILABLE", status: 503, reason_code: unavailable.data.reason_code };
+      }
+    }
     const problem = edgeManagerPublicationProblemSchema.safeParse(json);
     if (!problem.success) throw unverified;
-    const { code, message: _message, ...detail } = problem.data.error;
+    const code = problem.data.error.code;
     if (EDGE_MANAGER_PUBLICATION_PROBLEM_STATUS[code] !== wire.status) throw unverified;
-    return { kind: "EDGE_PROBLEM", status: wire.status, code, detail: Object.freeze(detail) };
+    return { kind: "EDGE_PROBLEM", status: wire.status, code };
   }
 
   private decode<E extends { profile_id: string; catalogue_sha256: string; freshness: string; completeness: string; as_of: string;
