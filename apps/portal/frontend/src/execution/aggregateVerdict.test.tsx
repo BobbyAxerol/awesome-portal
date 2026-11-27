@@ -198,8 +198,9 @@ describe("the headroom banner is fed from the port", () => {
       },
     };
     render(<ExposureHeadroomContainer api={api} bindingId="binding-1" />);
-    await waitFor(() => expect(screen.queryByText(/has not been published/)).toBeNull());
-    expect(screen.getByText(/46,800|46800/)).toBeTruthy();
+    // Wait for the verdict itself: "no 'has not been published' text" is also true while the read is still loading.
+    expect(await screen.findByText(/46,800|46800/)).toBeTruthy();
+    expect(screen.queryByText(/has not been published/)).toBeNull();
   });
 
   it("shows the port's failure rather than an unavailable verdict", async () => {
