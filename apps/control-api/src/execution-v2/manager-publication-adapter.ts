@@ -101,7 +101,7 @@ function checkCensus(wire: ManagerPublicationDocument) {
   for (const m of wire.census.members) {
     const rows = [["ALPHA", m.tuple.alpha_id], ["ALPHA_VERSION", m.tuple.alpha_version_id], ["PORTFOLIO", m.tuple.portfolio_id],
       ["DEPLOYMENT", m.tuple.deployment_id], ["ACCOUNT", m.tuple.account_id],
-      ...(m.binding_ref === null ? [] : [["BINDING", m.binding_ref]])] as const;
+      ...(m.binding_ref === null ? [] : [["BINDING", m.binding_ref] as const])] as const;
     for (const [kind, id] of rows) derived.set(accessDigest({ kind, id }), { kind, id });
   }
   const declared = wire.census.resources.map(r => accessDigest(r));
