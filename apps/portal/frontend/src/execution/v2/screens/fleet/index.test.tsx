@@ -90,7 +90,7 @@ describe("identity table", () => {
     expect(cell(rows[3]!, "Deployments")).toContain("2 deployments");
     expect(cell(rows[3]!, "Deployments")).toContain("Finding open");
     expect(cell(rows[4]!, "Deployments")).toContain("None deployed");
-    expect(cell(rows[4]!, "Owner")).toBe("\u2013");
+    expect(cell(rows[4]!, "Owner")).toBe("\u2014");
   });
 
   it("prints counts only in the KPI strip and no money anywhere", async () => {
@@ -112,7 +112,7 @@ describe("identity table", () => {
       for (const td of cells) {
         const text = td.textContent ?? "";
         // An absent figure is the dash; a figure carries its honest basis in its tooltip (never as a line of words inside the cell).
-        expect(text, label).toMatch(/^\u2013|USDT|EUR/);
+        expect(text, label).toMatch(/^\u2014|USDT|EUR/);
         if (/USDT|EUR/.test(text)) {
           expect(td.querySelector("[title*='Source-reported, not TS-qualified']"), label).not.toBeNull();
           expect(text, label).not.toContain("Source-reported");
@@ -132,17 +132,17 @@ describe("identity table", () => {
     expect(tile).toContain("Not read (unavailable): Workspace not found");
   });
 
-  it("draws an absent value as the one muted dash (reason in its tooltip), never N/A, a bare zero or a hyphen", async () => {
+  it("draws an absent value as the one muted dash (reason in its tooltip), never N/A, a bare zero or a hyphen (the shared AbsentValue dash)", async () => {
     const { api } = makeApi();
     const { container } = mount(api);
     await loaded();
     const cells = [...container.querySelectorAll("td")].map((td) => (td.textContent ?? "").trim());
-    expect(cells.filter((t) => /^(-|—|N\/A|0)?$/.test(t))).toEqual([]);
-    expect(container.textContent).not.toMatch(/—|N\/A/);
+    expect(cells.filter((t) => /^(-|N\/A|0)?$/.test(t))).toEqual([]);
+    expect(container.textContent).not.toMatch(/N\/A/);
     const dashes = [...container.querySelectorAll(".exec-fleet-dash")];
     expect(dashes.length).toBeGreaterThan(0);
     for (const dash of dashes) {
-      expect(dash.textContent).toBe("\u2013");
+      expect(dash.textContent).toBe("\u2014");
       expect(dash.getAttribute("title")?.length ?? 0).toBeGreaterThan(0);
     }
   });

@@ -9,7 +9,7 @@
  */
 import type { ReactNode } from "react";
 
-import { JourneySpine, NaWhy, SPINE_STAGE_IDS, type SpineStageId } from "../../blocks";
+import { AbsentValue, ExactNumber, JourneySpine, SPINE_STAGE_IDS, type SpineStageId } from "../../blocks";
 import { Spark } from "../../charts";
 import { showDecimal } from "../../charts/decimal";
 import type { EquitySpark } from "./useFleetEquitySparks";
@@ -33,7 +33,7 @@ export function NotPublishedText({ fact }: { fact: { fe: string; what: string } 
  * a cell never explains itself in words). This is the one place the Fleet table draws absence, so the shared absence primitive swaps in here.
  */
 export function Dash({ why }: { why: string }) {
-  return <span className="exec-fleet-np exec-fleet-dash" role="img" aria-label={`Not available. ${why}`} title={why}>{"\u2013"}</span>;
+  return <AbsentValue reason={why} className="exec-fleet-np exec-fleet-dash" />;
 }
 
 function MoneyGap({ why }: { why: string }) {
@@ -59,7 +59,7 @@ function MoneyCell({ money, basis, gap, signed = false }: { money: FleetMoney; b
           className="exec-fleet-name exec-mgr-num"
           title={[`${line.value} ${line.currency}`, ...(line.detail ?? []).map((d) => `${d.label} ${moneyText(d.value, line.currency, false)}`), basis].join(" · ")}
         >
-          {moneyText(line.value, line.currency, signed)}
+          <ExactNumber value={line.value} kind="money" unit={line.currency} />
         </span>
       ))}
     </span>

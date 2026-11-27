@@ -231,7 +231,7 @@ describe("L1 · matrix A · envelope states", () => {
       const fresh = container.querySelector(".exec-fleet-fresh")!.textContent!;
       if (d.source_as_of === null) expect(fresh).toContain("Source time not published");
       else expect(fresh).toContain(`As of ${formatInstant(d.source_as_of)}`);
-      expect(fresh).not.toMatch(/\b0\b|N\/A|\u2014|\u2013/);
+      expect(fresh).not.toMatch(/\b0\b|N\/A/);
 
       await waitFor(() => expect(container.textContent).toMatch(d.page.rows.length === 0 ? /The fleet read published no alphas/ : /Alpha fleet|Carry A/));
       if (d.page.rows.length === 0) expect(container.querySelectorAll("tbody tr[data-key], tbody tr[tabindex]")).toHaveLength(0);
@@ -368,7 +368,7 @@ describe("L1 · matrix B · row states", () => {
       if (!stage.includes(STAGE_WORD[r.stage]!)) problems.push(`${r.alpha_label}: stage`);
       const healthCell = cell(tr, "Health");
       if (!healthCell.includes(HEALTH_FLAG[r.health]![1])) problems.push(`${r.alpha_label}: health`);
-      if (cell(tr, "Owner") !== (r.owner ?? "\u2013")) problems.push(`${r.alpha_label}: owner cell "${cell(tr, "Owner")}"`);
+      if (cell(tr, "Owner") !== (r.owner ?? "\u2014")) problems.push(`${r.alpha_label}: owner cell "${cell(tr, "Owner")}"`);
       const deployments = cell(tr, "Deployments");
       if (r.deployments.length === 0 ? !deployments.includes("None deployed") : !deployments.includes(`${r.deployments.length === 1 ? "1 deployment" : `${r.deployments.length} deployments`}`)) problems.push(`${r.alpha_label}: deployments "${deployments}"`);
       if (r.attention_reasons.length > 2 && !healthCell.includes("and 1 more")) problems.push(`${r.alpha_label}: hidden reasons not counted`);
@@ -376,7 +376,7 @@ describe("L1 · matrix B · row states", () => {
     });
     expect(problems).toEqual([]);
     // Metric reasons are not drawn on this slice, and no cell is a dash, N/A or a bare zero.
-    expect(container.textContent).not.toMatch(/SOURCE_GAP|NO_ROWS_YET|N\/A|\u2014/);
+    expect(container.textContent).not.toMatch(/SOURCE_GAP|NO_ROWS_YET|N\/A/);
     const cells = [...container.querySelectorAll("td")].map((td) => (td.textContent ?? "").trim());
     expect(cells.filter((t) => /^(-|0)?$/.test(t))).toEqual([]);
   });

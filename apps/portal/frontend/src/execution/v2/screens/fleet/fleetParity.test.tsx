@@ -94,7 +94,7 @@ describe("(3) In stage column", () => {
     expect(within(table()).getAllByRole("columnheader").map((h) => h.textContent)).toContain("In stage");
     for (const row of rows()) {
       const text = cell(row, "In stage");
-      expect(text).toBe("\u2013");
+      expect(text).toBe("\u2014");
       expect(row.querySelector("td[data-l='In stage'] .exec-fleet-dash")?.getAttribute("title")).toContain("no stage entry time");
       expect(text).not.toMatch(/\d+ days?/);
     }
@@ -161,7 +161,7 @@ describe("research layout: Manager columns and facets are present without the Ma
     for (const name of ["Alpha", "Portfolios", "Stage", "In stage", "QBTS", "Allocation", "Net PnL", "MDD", "Winrate", "Equity 30D", "Health"]) expect(headers).toContain(name);
     for (const row of rows()) for (const label of ["QBTS", "MDD", "Winrate"]) {
       const dash = row.querySelector(`td[data-l='${label}'] .exec-fleet-dash`);
-      expect(dash?.textContent, label).toBe("–");
+      expect(dash?.textContent, label).toBe("—");
       expect(dash?.getAttribute("title")).toContain("Manager dataset");
     }
     const facets = within(screen.getByTestId("list-facets")).getAllByRole("button");
