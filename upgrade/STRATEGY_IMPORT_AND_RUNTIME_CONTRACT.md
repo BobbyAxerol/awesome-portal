@@ -1,3 +1,6 @@
+> [!WARNING]
+> **SUPERSEDED (2026-11-29 / TD-2):** Tài liệu thiết kế lịch sử này đã lỗi thời và được thay thế bởi hợp đồng P07 / Alpha Import hiện hành trong `packages/contracts/openapi/research-alpha-import.openapi.json`, `packages/contracts/schemas/research-alpha-import.v1.schema.json`, và hồ sơ nghiệm thu `upgrade/research_loop/evidence/P07/` (cùng `upgrade/backend/EX_BE_02_LIVE_D4_CONTRACT_IMPORT.md`). Không dùng tài liệu này làm chuẩn triển khai hay kiểm thử.
+
 # Strategy Import & Runtime Contract (QuantBT Portal)
 
 > **Trạng thái:** Design note cho slice "Alpha/Strategy Import" (U14) — bổ sung,
