@@ -201,4 +201,40 @@ describe("the double", () => {
     expect(body.availability).toBe("AVAILABLE");
     expect(body.grants).toEqual([]);
   });
+
+  it("reads optional as_of_ms, issued_by on grants, and DR-30 execution_review_grants when published, and refuses malformed values", () => {
+    const base = ask(ACCESS_DOUBLE_WORKSPACES.available)!.body as Record<string, unknown>;
+    const grants = (base.grants as Record<string, unknown>[]).map((g) => ({ ...g, issued_by: "usr_owner_1" }));
+    const enriched = {
+      ...base,
+      as_of_ms: Date.UTC(2026, 10, 28, 5, 0, 0),
+      grants,
+      execution_review_grants: [
+        {
+          workspace_id: "ws_shared_exec",
+          environments: ["paper", "sandbox"],
+          issued_by: "usr_owner_1",
+          issued_by_username: "bobby_admin",
+          term_started_at_ms: Date.UTC(2026, 10, 1, 0, 0, 0),
+          expires_at_ms: Date.UTC(2027, 10, 1, 0, 0, 0),
+          revoked_at_ms: null,
+          status: "ACTIVE",
+        },
+      ],
+    };
+    const parsed = effective(enriched);
+    expect(parsed.asOfMs).toBe(Date.UTC(2026, 10, 28, 5, 0, 0));
+    expect(parsed.grants[0]!.issuedBy).toBe("usr_owner_1");
+    expect(parsed.executionReviewGrants).toHaveLength(1);
+    expect(parsed.executionReviewGrants![0]).toMatchObject({
+      workspaceId: "ws_shared_exec",
+      environments: ["paper", "sandbox"],
+      issuedBy: "usr_owner_1",
+      issuedByUsername: "bobby_admin",
+      status: "ACTIVE",
+    });
+    expect(readAccessEffective({ ...enriched, as_of_ms: "2026-11-28T05:00:00Z" })).toBeNull();
+    expect(readAccessEffective({ ...enriched, execution_review_grants: [{ ...enriched.execution_review_grants[0], status: "UNKNOWN" }] })).toBeNull();
+    expect(readAccessEffective({ ...enriched, grants: [{ ...grants[0], issued_by: "   " }] })).toBeNull();
+  });
 });

@@ -161,7 +161,7 @@ function rowActionOf(account: AccountSummary, me: string | null): ReactNode {
 }
 
 /** `me` is the signed-in user's id when the session published it; that row reads "(you)". */
-function columnsFor(me: string | null): readonly CardsColumn<AccountSummary>[] {
+function columnsFor(me: string | null, hasLastSignIn: boolean): readonly CardsColumn<AccountSummary>[] {
   return [
     {
       key: "account",
@@ -190,7 +190,7 @@ function columnsFor(me: string | null): readonly CardsColumn<AccountSummary>[] {
       // FE-CAT-8: a published instant prints as received; an omitted field (and a bare null, which the reader folds into it) is
       // unknown and keeps the typed gap: no "Never signed in" without a published coverage statement. Nothing is guessed from the lifecycle record or the revision.
       render: (a) => a.lastSignInAt === undefined || a.lastSignInAt === null
-        ? <Inert><NaWhy reason={gapTitle(LAST_SIGN_IN_REQUEST, "Last sign-in")} gap={LAST_SIGN_IN_REQUEST} className="exec-usr-na" /></Inert>
+        ? <Inert><NaWhy reason={hasLastSignIn ? "No sign-in timestamp published for this account" : gapTitle(LAST_SIGN_IN_REQUEST, "Last sign-in")} gap={hasLastSignIn ? undefined : LAST_SIGN_IN_REQUEST} className="exec-usr-na" /></Inert>
         : formatInstant(a.lastSignInAt),
     },
     { key: "revision", label: "Revision", numeric: true, render: (a) => String(a.accountRevision) },
@@ -203,12 +203,13 @@ export default function UsersScreen({ client = DEFAULT_CLIENT, grantsClient, leg
   const [params, setParams] = useSearchParams();
   const { access } = useSession();
   const me = access.kind === "ready" && access.access.userId !== "" ? access.access.userId : null;
-  const columns = useMemo(() => columnsFor(me), [me]);
   const { selection, select, close } = useDockSelection();
   const mode = useDockMode();
   const searchId = useId();
 
   const [roster, setRoster] = useState<RosterState>({ phase: "loading" });
+  const hasLastSignIn = roster.phase === "ready" && roster.accounts.some((a) => a.lastSignInAt !== undefined && a.lastSignInAt !== null);
+  const columns = useMemo(() => columnsFor(me, hasLastSignIn), [me, hasLastSignIn]);
   const [step, setStep] = useState<StepUpState | null>(null);
   const [stepRead, setStepRead] = useState<"loading" | "ready" | "failed">("loading");
   const [detail, setDetail] = useState<DetailState>({ phase: "idle" });
@@ -450,10 +451,12 @@ export default function UsersScreen({ client = DEFAULT_CLIENT, grantsClient, leg
                 {/* Read by assistive technology only: the absent measures are dashes in the table, never a sentence. */}
                 <div className="exec-blk-sr">
                   <NotAvailableLine
-                    facts={[
-                      { label: "Role presets", why: gapTitle(PRESET_REQUESTS) },
-                      { label: "Last sign-in", id: LAST_SIGN_IN_REQUEST },
-                    ]}
+                    facts={hasLastSignIn
+                      ? [{ label: "Role presets", why: gapTitle(PRESET_REQUESTS) }]
+                      : [
+                          { label: "Role presets", why: gapTitle(PRESET_REQUESTS) },
+                          { label: "Last sign-in", id: LAST_SIGN_IN_REQUEST },
+                        ]}
                   />
                 </div>
                 <p>{CHANGES_ELSEWHERE}</p>

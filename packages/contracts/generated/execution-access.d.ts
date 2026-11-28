@@ -1401,6 +1401,7 @@ export interface components {
                 current: boolean;
                 /** @enum {unknown} */
                 ts_authority: "NOT_REQUIRED" | "PENDING" | "ACCEPTED" | "REJECTED" | "UNKNOWN";
+                issued_by?: string;
             }[];
             researcher_field_policy: {
                 /** @enum {unknown} */
@@ -1413,6 +1414,18 @@ export interface components {
                 /** @constant */
                 reason_code: "OWNER_RECOVERY_NOT_APPROVED";
             };
+            as_of_ms?: number;
+            execution_review_grants?: {
+                workspace_id: string;
+                environments: ("paper" | "sandbox" | "live")[];
+                issued_by: string;
+                issued_by_username: string | null;
+                term_started_at_ms: number;
+                expires_at_ms: number;
+                revoked_at_ms: number | null;
+                /** @enum {unknown} */
+                status: "ACTIVE" | "EXPIRED" | "REVOKED";
+            }[];
         };
         AccessPreview: {
             /** @constant */

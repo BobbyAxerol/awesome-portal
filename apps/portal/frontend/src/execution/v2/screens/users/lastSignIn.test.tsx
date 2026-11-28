@@ -106,10 +106,13 @@ describe("the Last seen column", () => {
     expect(body.accounts.some((a) => "last_sign_in_at" in a)).toBe(true);
   });
 
-  it("Role preset stays a gap beside the instants", async () => {
+  it("Role preset stays a gap beside the instants, and the sr-only gap note omits Last sign-in once published", async () => {
     setUsersDoubleLastSignIn(true);
     mount();
     await screen.findByRole("table", { name: "Accounts" });
     for (const r of rowsOf()) expect(cell(r, "Role preset")).toContain("—");
+    const note = screen.getByTestId("not-available-line");
+    expect(note.textContent).toContain("Role presets");
+    expect(note.textContent).not.toContain("Last sign-in");
   });
 });

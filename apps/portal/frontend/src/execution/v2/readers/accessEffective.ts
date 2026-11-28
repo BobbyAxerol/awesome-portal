@@ -46,6 +46,20 @@ export type AccessSelector =
   | { kind: "PORTFOLIO_MEMBERSHIP"; portfolioIds: readonly string[] }
   | { kind: "ROOT_SCOPE"; rootId: string };
 
+export const EXECUTION_REVIEW_GRANT_STATUSES = ["ACTIVE", "EXPIRED", "REVOKED"] as const;
+export type ExecutionReviewGrantStatus = (typeof EXECUTION_REVIEW_GRANT_STATUSES)[number];
+
+export interface ExecutionReviewGrant {
+  workspaceId: string;
+  environments: readonly AccessEnvironment[];
+  issuedBy: string;
+  issuedByUsername: string | null;
+  termStartedAtMs: UtcEpochMs;
+  expiresAtMs: UtcEpochMs;
+  revokedAtMs: UtcEpochMs | null;
+  status: ExecutionReviewGrantStatus;
+}
+
 export interface AccessGrant {
   grantId: string;
   /** Dotted token as published, e.g. `portfolio.read_restricted`. */
@@ -60,16 +74,22 @@ export interface AccessGrant {
   /** As the server evaluated it; never recomputed here. */
   current: boolean;
   tsAuthority: AccessTsAuthority;
+  /** Issuer user id when published by Core; absent when omitted. */
+  issuedBy?: string;
 }
 
 export interface AccessEffective {
   workspaceId: string;
   userId: string;
   policyRevision: string | null;
+  /** Server evaluation clock (UTC epoch ms) when published; absent when omitted. */
+  asOfMs?: UtcEpochMs;
   availability: AccessAvailability;
   /** Present exactly when the policy is pending. */
   reasonCode: string | null;
   grants: readonly AccessGrant[];
+  /** DR-30 default execution workspace read-only grants held by the caller, when published. */
+  executionReviewGrants?: readonly ExecutionReviewGrant[];
   researcherFieldPolicy: { state: "PENDING" | "QUALIFIED"; policyRef: string | null };
   ownerRecovery: { enabled: false; reasonCode: "OWNER_RECOVERY_NOT_APPROVED" };
 }
@@ -87,11 +107,16 @@ export const MAX_GRANTS = 500;
 /** Schema `AccessSelector`: `ids` / `portfolio_ids` have maxItems 200. A longer list is not this contract and voids the read. */
 const MAX_IDS = 200;
 
+const MAX_REVIEW_GRANTS = 50;
+
 const GRANT_KEYS = [
-  "grant_id", "action", "effect", "selector", "environments", "valid_from_ms", "valid_until_ms", "revision", "current", "ts_authority",
+  "grant_id", "action", "effect", "selector", "environments", "valid_from_ms", "valid_until_ms", "revision", "current", "ts_authority", "issued_by",
+] as const;
+const REVIEW_GRANT_KEYS = [
+  "workspace_id", "environments", "issued_by", "issued_by_username", "term_started_at_ms", "expires_at_ms", "revoked_at_ms", "status",
 ] as const;
 const ROOT_KEYS = [
-  "schema_version", "workspace_id", "user_id", "policy_revision", "availability", "reason_code", "grants", "researcher_field_policy", "owner_recovery",
+  "schema_version", "workspace_id", "user_id", "policy_revision", "as_of_ms", "availability", "reason_code", "grants", "execution_review_grants", "researcher_field_policy", "owner_recovery",
 ] as const;
 
 const TOKEN = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/;
@@ -217,14 +242,41 @@ function readGrant(raw: unknown): AccessGrant | null {
   const validUntil = grant.valid_until_ms === null ? null : clockMs(grant.valid_until_ms);
   const revision = opaque(grant.revision);
   const tsAuthority = oneOf(grant.ts_authority, ACCESS_TS_AUTHORITIES);
+  const hasIssuedBy = Object.prototype.hasOwnProperty.call(grant, "issued_by");
+  const issuedBy = hasIssuedBy ? opaque(grant.issued_by) : undefined;
   if (
     grantId === null || action === null || effect === null || selector === null || environments === null
     || validFrom === null || (grant.valid_until_ms !== null && validUntil === null) || revision === null
     || typeof grant.current !== "boolean" || tsAuthority === null
+    || (hasIssuedBy && issuedBy === null)
   ) return null;
   // The contract's interval is end-exclusive and non-empty.
   if (validUntil !== null && validUntil <= validFrom) return null;
-  return { grantId, action, effect, selector, environments, validFrom, validUntil, revision, current: grant.current, tsAuthority };
+  return {
+    grantId, action, effect, selector, environments, validFrom, validUntil, revision, current: grant.current, tsAuthority,
+    ...(issuedBy !== undefined && issuedBy !== null ? { issuedBy } : {}),
+  };
+}
+
+function readReviewGrant(raw: unknown): ExecutionReviewGrant | null {
+  const row = record(raw);
+  if (row === null || !hasOnly(row, REVIEW_GRANT_KEYS)) return null;
+  const workspaceId = opaque(row.workspace_id);
+  const environments = readEnvironments(row.environments);
+  const issuedBy = opaque(row.issued_by);
+  const issuedByUsername = row.issued_by_username === null ? null : opaque(row.issued_by_username);
+  const termStartedAtMs = clockMs(row.term_started_at_ms);
+  const expiresAtMs = clockMs(row.expires_at_ms);
+  const revokedAtMs = row.revoked_at_ms === null ? null : clockMs(row.revoked_at_ms);
+  const status = oneOf(row.status, EXECUTION_REVIEW_GRANT_STATUSES);
+  if (
+    workspaceId === null || environments === null || issuedBy === null
+    || (row.issued_by_username !== null && issuedByUsername === null)
+    || termStartedAtMs === null || expiresAtMs === null
+    || (row.revoked_at_ms !== null && revokedAtMs === null)
+    || status === null
+  ) return null;
+  return { workspaceId, environments, issuedBy, issuedByUsername, termStartedAtMs, expiresAtMs, revokedAtMs, status };
 }
 
 function readFieldPolicy(raw: unknown): AccessEffective["researcherFieldPolicy"] | null {
@@ -263,15 +315,20 @@ export function readAccessEffective(raw: unknown): AccessEffectiveRead | null {
   const workspaceId = opaque(root.workspace_id);
   const userId = opaque(root.user_id);
   const policyRevision = root.policy_revision === null ? null : opaque(root.policy_revision);
+  const hasAsOf = Object.prototype.hasOwnProperty.call(root, "as_of_ms");
+  const asOfMs = hasAsOf ? clockMs(root.as_of_ms) : undefined;
   const availability = oneOf(root.availability, ACCESS_AVAILABILITIES);
   const reasonCode = root.reason_code === null ? null : token(root.reason_code);
   const fieldPolicy = readFieldPolicy(root.researcher_field_policy);
   const ownerRecovery = readOwnerRecovery(root.owner_recovery);
+  const hasReviewGrants = Object.prototype.hasOwnProperty.call(root, "execution_review_grants");
   if (
     workspaceId === null || userId === null || (root.policy_revision !== null && policyRevision === null)
+    || (hasAsOf && asOfMs === null)
     || availability === null || (root.reason_code !== null && reasonCode === null)
     || fieldPolicy === null || ownerRecovery === null
     || !Array.isArray(root.grants) || root.grants.length > MAX_GRANTS
+    || (hasReviewGrants && (!Array.isArray(root.execution_review_grants) || root.execution_review_grants.length > MAX_REVIEW_GRANTS))
   ) return null;
   // The server states a reason exactly when the policy is pending.
   if ((availability === "POLICY_PENDING") !== (reasonCode !== null)) return null;
@@ -284,9 +341,23 @@ export function readAccessEffective(raw: unknown): AccessEffectiveRead | null {
   }
   if (new Set(grants.map((grant) => grant.grantId)).size !== grants.length) return null;
 
+  let executionReviewGrants: ExecutionReviewGrant[] | undefined;
+  if (hasReviewGrants) {
+    executionReviewGrants = [];
+    for (const entry of root.execution_review_grants as unknown[]) {
+      const reviewGrant = readReviewGrant(entry);
+      if (reviewGrant === null) return null;
+      executionReviewGrants.push(reviewGrant);
+    }
+  }
+
   return {
     kind: "effective",
-    effective: { workspaceId, userId, policyRevision, availability, reasonCode, grants, researcherFieldPolicy: fieldPolicy, ownerRecovery },
+    effective: {
+      workspaceId, userId, policyRevision, availability, reasonCode, grants, researcherFieldPolicy: fieldPolicy, ownerRecovery,
+      ...(asOfMs !== undefined && asOfMs !== null ? { asOfMs } : {}),
+      ...(executionReviewGrants !== undefined ? { executionReviewGrants } : {}),
+    },
   };
 }
 

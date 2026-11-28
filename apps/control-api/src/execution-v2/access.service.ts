@@ -451,10 +451,32 @@ export class ExecutionAccessService {
         rights_effective_now:false}}};
   }
   async effective(actor:AccessActor,workspace:string) {
-    return this.transaction(workspace,actor,false,async({context,repo})=>{
+    return this.transaction(workspace,actor,false,async({db,context,repo})=>{
       const states=await repo.proposalStates(workspace,actor.user_id);
+      const reviewRows=await db.query(
+        `SELECT g.workspace_id, g.execution_environments, g.issued_by, u.username AS issued_by_username,
+                g.term_started_at, g.expires_at, g.revoked_at,
+                (g.revoked_at IS NULL AND g.expires_at > now()) AS active
+           FROM execution_retained_review_access g
+           LEFT JOIN portal_users u ON u.user_id = g.issued_by
+          WHERE g.user_id = $1 AND cardinality(g.execution_environments) > 0
+          ORDER BY g.term_started_at DESC
+          LIMIT 50`,
+        [actor.user_id],
+      );
+      const execution_review_grants=reviewRows.rows.map(row=>({
+        workspace_id:String(row.workspace_id),
+        environments:[...(row.execution_environments as string[])].sort(),
+        issued_by:String(row.issued_by),
+        issued_by_username:typeof row.issued_by_username==="string"&&row.issued_by_username.length>0?row.issued_by_username:null,
+        term_started_at_ms:new Date(row.term_started_at).getTime(),
+        expires_at_ms:new Date(row.expires_at).getTime(),
+        revoked_at_ms:row.revoked_at?new Date(row.revoked_at).getTime():null,
+        status:row.revoked_at?"REVOKED" as const:row.active?"ACTIVE" as const:"EXPIRED" as const,
+      }));
       return {schema_version:"portal.access-effective.v1",
       workspace_id:workspace,user_id:actor.user_id,policy_revision:context.policy?.revision??null,
+      as_of_ms:context.now_ms,
       availability:policyReady(context)?"AVAILABLE":"POLICY_PENDING",reason_code:policyReady(context)?null:"POLICY_PENDING",
       grants:context.grants.filter(g=>g.subject_user_id===actor.user_id).map(g=>({grant_id:g.grant_id,action:g.action,effect:g.effect,
         selector:g.selector,environments:g.environments,valid_from_ms:g.valid_from_ms,valid_until_ms:g.valid_until_ms,
@@ -465,7 +487,9 @@ export class ExecutionAccessService {
           });
           }catch{return false;}
         })()),ts_authority:!g.requires_ts_acceptance?"NOT_REQUIRED":g.ts_receipt?"ACCEPTED":
-          states.get(g.grant_id)==="TS_REJECTED"?"REJECTED":states.get(g.grant_id)==="TS_UNKNOWN"?"UNKNOWN":"PENDING"})),
+          states.get(g.grant_id)==="TS_REJECTED"?"REJECTED":states.get(g.grant_id)==="TS_UNKNOWN"?"UNKNOWN":"PENDING",
+        issued_by:g.issued_by})),
+      execution_review_grants,
       researcher_field_policy:{state:context.policy?.researcher_fields.state??"PENDING",policy_ref:context.policy?.researcher_fields.policy_ref??null},
       owner_recovery:{enabled:false,reason_code:"OWNER_RECOVERY_NOT_APPROVED"}};
     });

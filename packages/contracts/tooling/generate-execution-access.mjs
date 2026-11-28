@@ -3,7 +3,7 @@ import {dirname,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {ACCESS_PROBLEM_CODES,PROBLEM_CODE_DESCRIPTION} from './execution-problem-vocabulary.mjs';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
-const obj=p=>({type:'object',additionalProperties:false,required:Object.keys(p),properties:p});
+const obj=(p,o={})=>({type:'object',additionalProperties:false,required:Object.keys(p),properties:{...p,...o}});
 const text={type:'string',minLength:1,maxLength:256,pattern:'^[^\\u0000-\\u001f\\u007f]+$'};
 // Input-only safety; leave immutable historical response/selector schemas intact.
 // No trim/normalization. JSON Schema maxLength counts Unicode code points.
@@ -51,11 +51,15 @@ const receipt=obj({schema_version:{const:'portal.access-operation.v1'},operation
   http_status:{type:'integer',minimum:200,maximum:599},reason_code:nullable(text),policy_revision:nullable(rev),grant_revision:nullable(rev),
   decided_at_ms:ms,ts_authority:{enum:['NOT_REQUIRED','PENDING','ACCEPTED','REJECTED','UNKNOWN']}});
 const grant=obj({grant_id:text,action:ref('AccessAction'),effect:{enum:['ALLOW','DENY']},selector:ref('AccessSelector'),environments,
-  valid_from_ms:ms,valid_until_ms:nullable(ms),revision:rev,current:{type:'boolean'},ts_authority:{enum:['NOT_REQUIRED','PENDING','ACCEPTED','REJECTED','UNKNOWN']}});
+  valid_from_ms:ms,valid_until_ms:nullable(ms),revision:rev,current:{type:'boolean'},ts_authority:{enum:['NOT_REQUIRED','PENDING','ACCEPTED','REJECTED','UNKNOWN']}},
+  {issued_by:text});
+const executionReviewGrant=obj({workspace_id:text,environments,issued_by:text,issued_by_username:nullable(text),
+  term_started_at_ms:ms,expires_at_ms:ms,revoked_at_ms:nullable(ms),status:{enum:['ACTIVE','EXPIRED','REVOKED']}});
 const effective=obj({schema_version:{const:'portal.access-effective.v1'},workspace_id:text,user_id:text,policy_revision:nullable(rev),
   availability:{enum:['AVAILABLE','POLICY_PENDING']},reason_code:nullable(text),grants:{type:'array',maxItems:10000,items:grant},
   researcher_field_policy:obj({state:{enum:['PENDING','QUALIFIED']},policy_ref:nullable(text)}),
-  owner_recovery:obj({enabled:{const:false},reason_code:{const:'OWNER_RECOVERY_NOT_APPROVED'}})});
+  owner_recovery:obj({enabled:{const:false},reason_code:{const:'OWNER_RECOVERY_NOT_APPROVED'}})},
+  {as_of_ms:ms,execution_review_grants:{type:'array',maxItems:50,items:executionReviewGrant}});
 const preview=obj({schema_version:{const:'portal.access-preview.v1'},allowed:{type:'boolean'},reason_code:nullable(text),
   preview_digest:digest,policy_revision:nullable(rev),app_outcome:{enum:['DENIED','ELIGIBLE']},ts_authority:{enum:['NOT_REQUIRED','PENDING']},
   effective_business_right:{const:false},change:ref('AccessChange'),effect_preview:obj({

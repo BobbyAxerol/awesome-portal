@@ -708,4 +708,45 @@ describe("send capital commands comes from the self-eligibility batch asked abou
     expect(cell(await capitalRowIn(), "Why").textContent).toContain("None of your grants names a root");
     expect(api.getSelfEligibilityBatch).not.toHaveBeenCalled();
   });
+
+  it("renders as_of_ms freshness, grant issued_by, and DR-30 execution review grants with issuer & term start when published", async () => {
+    const fetchEnriched = (async (input: RequestInfo | URL) => {
+      const url = new URL(String(input), "http://portal.test");
+      const base = answerAccessEffective("GET", url.pathname, url.searchParams, { userId: ME })!;
+      const body = structuredClone(base.body) as Record<string, unknown>;
+      body.as_of_ms = Date.UTC(2026, 10, 28, 5, 15, 0);
+      body.grants = (body.grants as Record<string, unknown>[]).map((g) => ({ ...g, issued_by: "usr_owner_anchor" }));
+      body.execution_review_grants = [
+        {
+          workspace_id: "ws_shared_exec",
+          environments: ["paper", "sandbox", "live"],
+          issued_by: "usr_owner_anchor",
+          issued_by_username: "bobby",
+          term_started_at_ms: Date.UTC(2026, 10, 1, 9, 0, 0),
+          expires_at_ms: Date.UTC(2027, 10, 1, 9, 0, 0),
+          revoked_at_ms: null,
+          status: "ACTIVE",
+        },
+      ];
+      return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+    }) as typeof fetch;
+    mount({ fetchImpl: fetchEnriched }, workspace("available"));
+    await granted();
+    const chip = screen.getByTestId("acc-fresh");
+    expect(chip.getAttribute("data-state")).toBe("ok");
+    expect(chip.textContent).toMatch(/^As of /);
+    expect(screen.getAllByTestId("acc-grant-issuer")[0]?.textContent).toContain("usr_owner_anchor");
+    const review = screen.getByTestId("acc-review-grants");
+    expect(review.textContent).toContain("ws_shared_exec");
+    expect(review.textContent).toContain("bobby");
+    expect(review.textContent).toContain("Paper, Sandbox, Live");
+    expect(screen.getByTestId("not-available-line").textContent).not.toContain("Who granted each item");
+  });
+
+  it("shows calm non-owner guidance when a non-owner has neither policy grants nor DR-30 execution grants", async () => {
+    signIn({ owner: false, capabilities: [] });
+    mount({}, workspace("empty"));
+    await granted();
+    expect(screen.getByTestId("acc-non-owner-empty").textContent).toContain("Ask the workspace owner");
+  });
 });

@@ -24,7 +24,7 @@ import { CodeName, GapWhy, NotAvailableLine, PanelHead, gapTitle } from "../../b
 import { CardsTable, type CardsColumn } from "../../cardsTable";
 import { ExecutionSurface } from "../../../ExecutionSurface";
 import { Flag } from "../../Flag";
-import type { AccessEffective, AccessGrant } from "../../readers/accessEffective";
+import type { AccessEffective, AccessGrant, ExecutionReviewGrant } from "../../readers/accessEffective";
 import { useExecUrlState, withContext } from "../../urlState";
 import { holds } from "../../shell/roleNav";
 import type { ExecutionApi } from "../../../api/ports";
@@ -206,6 +206,7 @@ export default function AccessSelfView({ manage, sessionWorkspaceId = null, now,
           <span className="exec-acc-id">{g.action}</span>
           <span className="exec-acc-effect" data-effect={g.effect}>{g.effect === "ALLOW" ? "Allow" : "Deny"}</span>
           <span className="exec-acc-meta" data-testid="acc-grant-rev">Revision <span className="exec-acc-id">{g.revision}</span></span>
+          {g.issuedBy !== undefined ? <span className="exec-acc-meta" data-testid="acc-grant-issuer">Issued by <span className="exec-acc-id">{g.issuedBy}</span></span> : null}
         </span>
       ),
     },
@@ -264,6 +265,44 @@ export default function AccessSelfView({ manage, sessionWorkspaceId = null, now,
     return null;
   }, [effective]);
   const capital = useRootCapitalEligibility({ api, workspaceId, environment: url.value.env, rootId, now });
+
+  const reviewGrants = effective?.executionReviewGrants ?? [];
+  const issuerPublished = effective !== null
+    && ((effective.grants.length > 0 && effective.grants.every((g) => g.issuedBy !== undefined))
+      || (effective.grants.length === 0 && reviewGrants.length > 0));
+  const reviewGrantColumns: CardsColumn<ExecutionReviewGrant>[] = [
+    { key: "workspace", label: "Workspace", render: (g) => <span className="exec-acc-id">{g.workspaceId}</span> },
+    {
+      key: "environments",
+      label: "Environments",
+      render: (g) => g.environments.map((e) => (e === "paper" ? "Paper" : e === "sandbox" ? "Sandbox" : "Live")).join(", "),
+    },
+    {
+      key: "issuer",
+      label: "Issuer",
+      render: (g) => (
+        <span className="exec-acc-cell" data-testid="acc-review-issuer">
+          <span>{g.issuedByUsername ?? g.issuedBy}</span>
+          {g.issuedByUsername ? <span className="exec-acc-meta exec-acc-id">{g.issuedBy}</span> : null}
+        </span>
+      ),
+    },
+    { key: "started", label: "Started", render: (g) => <span className="exec-acc-id">{formatAsOf(g.termStartedAtMs)}</span> },
+    { key: "expires", label: "Expires", render: (g) => <span className="exec-acc-id">{formatAsOf(g.expiresAtMs)}</span> },
+    {
+      key: "state",
+      label: "State",
+      render: (g) => (
+        g.status === "ACTIVE" ? <Flag kind="ok" size="sm" label="Active" />
+          : g.status === "EXPIRED" ? <Flag kind="paused" size="sm" label="Expired" />
+          : <Flag kind="na" size="sm" label="Revoked" />
+      ),
+    },
+  ];
+  const notAvailableFacts = [
+    { label: "Per-action eligibility", id: "FE-015" as const, why: "Asked per resource: this page reads only capital commands at your root. Archive, operations and export have no published read" },
+    ...(issuerPublished ? [] : [{ label: "Who granted each item", id: "FE-015" as const }]),
+  ];
 
   const body = (
     <>
@@ -339,10 +378,7 @@ export default function AccessSelfView({ manage, sessionWorkspaceId = null, now,
 
       <NotAvailableLine
         className="exec-acc-caption"
-        facts={[
-          { label: "Per-action eligibility", id: "FE-015", why: "Asked per resource: this page reads only capital commands at your root. Archive, operations and export have no published read" },
-          { label: "Who granted each item", id: "FE-015" },
-        ]}
+        facts={notAvailableFacts}
       />
       <p className="exec-acc-caption" title={`The server publishes Portfolios, Accounts, Operations and Blotter as four navigation rows, and this list follows that read (${ACCESS_FE.capabilityNames}).`}>
         Menu entries from your navigation read: Portfolios, Accounts, Operations, Blotter
@@ -385,9 +421,23 @@ export default function AccessSelfView({ manage, sessionWorkspaceId = null, now,
                     : "No grants are published for you in this workspace."}</span>
                   {/* An owner's authority is the anchor, not a grant (the V1 matrix says the same): one sentence, so an empty table does not read as no access. */}
                   {session?.isOwner === true ? <span data-testid="acc-owner-anchor"> You hold every capability through the owner anchor, not through a grant.</span> : null}
+                  {session !== null && session.isOwner !== true && reviewGrants.length === 0 ? (
+                    <span data-testid="acc-non-owner-empty"> Ask the workspace owner to grant read-only execution access if you need to view deployments.</span>
+                  ) : null}
                 </>
               )}
             />
+            {reviewGrants.length > 0 ? (
+              <div className="exec-acc-review-grants" data-testid="acc-review-grants">
+                <h3 className="exec-acc-subhead">Execution read-only access (DR-30)</h3>
+                <CardsTable
+                  columns={reviewGrantColumns}
+                  rows={reviewGrants}
+                  rowKey={(g) => `${g.workspaceId}:${g.termStartedAtMs}`}
+                  label="Execution read-only access"
+                />
+              </div>
+            ) : null}
             {grantView.label !== null ? (
               <p className="exec-acc-foot" role="status" data-testid="exec-acc-grants-cap">
                 <span data-testid="exec-acc-grants-cap-label">{grantView.label}</span>
@@ -458,10 +508,16 @@ export default function AccessSelfView({ manage, sessionWorkspaceId = null, now,
               </p>
             </div>
             <div className="exec-acc-chips">
-              {/* The Portal publishes no as-of for this read, and this browser's clock is not the world's: the chip says so rather than print a wall-clock time. */}
-              <span className="exec-acc-chip" data-testid="acc-fresh" data-state="none" title="The Portal publishes no as-of for this read.">
-                Freshness not published
-              </span>
+              {/* When Core publishes `as_of_ms` on the effective read, show that UTC instant; otherwise say freshness is not published (never the browser's wall clock). */}
+              {effective?.asOfMs !== undefined ? (
+                <span className="exec-acc-chip" data-testid="acc-fresh" data-state="ok" title="Evaluated by the Portal at this UTC instant.">
+                  As of {formatAsOf(effective.asOfMs)}
+                </span>
+              ) : (
+                <span className="exec-acc-chip" data-testid="acc-fresh" data-state="none" title="The Portal publishes no as-of for this read.">
+                  Freshness not published
+                </span>
+              )}
               {workspaceId !== null ? (
                 <button type="button" className="exec-acc-btn" onClick={reload} disabled={refreshing} title={refreshing ? "A refresh is already running." : undefined}>
                   {refreshing ? "Refreshing" : "Refresh"}

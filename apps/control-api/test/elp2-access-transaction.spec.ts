@@ -928,7 +928,9 @@ describe.skipIf(!DATABASE_URL)("ELP2-03 TEST_ONLY policy with real PostgreSQL au
     });
     expect((await ctx.pool.query("SELECT * FROM owner_step_up_grants WHERE user_id=$1 ORDER BY step_up_id", [account.user.userId])).rows).toEqual(proofRows);
     expect((await ctx.pool.query("SELECT * FROM portal_capability_grants WHERE grantee_user_id=$1 ORDER BY grant_id", [account.user.userId])).rows).toEqual(legacyGrants);
-    expect(await f.service.effective(actor(account), f.workspace)).toEqual(effective);
+    const effectiveAfter = await f.service.effective(actor(account), f.workspace);
+    expect(effectiveAfter.as_of_ms).toBeGreaterThanOrEqual(effective.as_of_ms);
+    expect({ ...effectiveAfter, as_of_ms: effective.as_of_ms }).toEqual(effective);
     expect(await state(f)).toEqual(before);
     const rows = (await ctx.pool.query(`SELECT * FROM auth_audit_events
       WHERE event_type='portal_scoped_access_refused' AND actor_user_id=$1`, [account.user.userId])).rows;
@@ -962,7 +964,9 @@ describe.skipIf(!DATABASE_URL)("ELP2-03 TEST_ONLY policy with real PostgreSQL au
     expect((await ctx.pool.query("SELECT * FROM owner_step_up_grants WHERE user_id=$1 ORDER BY step_up_id", [account.user.userId])).rows).toEqual(proofs);
     expect((await ctx.pool.query(`SELECT count(*)::int AS n FROM owner_step_up_grants
       WHERE user_id=$1 AND revoked_at IS NULL AND expires_at>clock_timestamp()`, [account.user.userId])).rows[0].n).toBe(0);
-    expect(await f.service.effective(actor(account), f.workspace)).toEqual(effective);
+    const effectiveAfter = await f.service.effective(actor(account), f.workspace);
+    expect(effectiveAfter.as_of_ms).toBeGreaterThanOrEqual(effective.as_of_ms);
+    expect({ ...effectiveAfter, as_of_ms: effective.as_of_ms }).toEqual(effective);
     expect(await state(f)).toEqual(before);
   });
 
