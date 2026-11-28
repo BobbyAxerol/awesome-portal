@@ -40,8 +40,8 @@ export class HealthController {
   constructor(
     @Inject(CONTROL_API_CONFIG) private readonly config: ControlApiConfig,
     @Inject(CONTROL_API_POOL) private readonly pool: Pool,
-    @Optional() @Inject(EXECUTION_DATA_POOL) private readonly executionPool?: Pool,
     @Optional() @Inject(READINESS_PROBE_OPTIONS) options: ReadinessProbeOptions | null = null,
+    @Optional() @Inject(EXECUTION_DATA_POOL) private readonly executionPool?: Pool,
   ) {
     this.deadlineMs = options?.deadlineMs ?? READINESS_DEADLINE_MS;
   }
