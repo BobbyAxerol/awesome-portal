@@ -29,6 +29,12 @@ services:
         read_only: true
 
   control-api:
+    environment:
+      # v1.6 Execution UX rollout switches (TD-1B/TD-1C). All stay dark/empty
+      # by default until explicitly enabled in host .env.production.
+      FEATURE_EXECUTION_OBSERVED_READ: ${CONTROL_API_FEATURE_EXECUTION_OBSERVED_READ:-false}
+      FEATURE_EXECUTION_DEFAULT_WORKSPACE_GRANTS: ${CONTROL_API_FEATURE_EXECUTION_DEFAULT_WORKSPACE_GRANTS:-false}
+      EXECUTION_PAPER_READ_ALLOWED_PROFILE_IDS: ${CONTROL_API_EXECUTION_PAPER_READ_ALLOWED_PROFILE_IDS:-}
     volumes:
       - type: bind
         source: ${CONTROL_API_SECRETS_DIR:?set the root-owned Control API secret directory}
