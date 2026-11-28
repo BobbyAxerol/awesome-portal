@@ -35,7 +35,7 @@ export function FleetEnvironmentCoverage({ coverage, noteHost = null }: { covera
               {view.availability === "INCLUDED" && view.reasons.length > 0
                 ? <GapWhy name={`Why ${view.label} is not clean`} rows={view.reasons} next={null} /> : null}
               {view.availability === "INCLUDED" && view.asOfMs !== null
-                ? <span className="exec-fleet-env-asof">{view.asOfMs < EPOCH_DAY_MS ? "Source time not published" : `As of ${formatInstant(view.asOfMs)}`}</span> : null}
+                ? <span className="exec-fleet-env-asof">{view.asOfMs < EPOCH_DAY_MS ? "As of \u2014" : `As of ${formatInstant(view.asOfMs)}`}</span> : null}
             </li>
           );
         })}

@@ -334,8 +334,8 @@ describe("L3 · partial and stale statuses stay visible", () => {
   it("a missing source_as_of says so, instead of printing a time", async () => {
     mount(makeApi(serve(many(3, { source_as_of: null }))).api);
     await loaded();
-    expect(screen.getByText("Source time not published")).toBeTruthy();
-    expect(screen.queryByText(/^As of /)).toBeNull();
+    expect(screen.getByText("As of \u2014")).toBeTruthy();
+    expect(screen.queryByText(/^As of \d/)).toBeNull();
   });
 
   it("a PARTIAL completeness and an UNAVAILABLE branch do not turn into a clean list: the read still compares only what it holds", async () => {

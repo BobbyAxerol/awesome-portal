@@ -73,7 +73,7 @@ export function ReturnFig({ read, names }: { read: DatasetReadState; names: Read
 /** The Performance tab panel: the dataset rows with their windowed figures. */
 export function WindowedFigures({ read, names }: { read: DatasetReadState; names: ReadonlyMap<string, string> }) {
   return (
-    <SectionPanel title="Windowed figures" aside="Manager dataset, one cell per partition. Net PnL and return exclude unrealized; Equity includes it">
+    <SectionPanel title="Windowed figures" aside="One cell per partition. Net PnL and return exclude unrealized; Equity includes it">
       <WindowedBody read={read} names={names} />
     </SectionPanel>
   );

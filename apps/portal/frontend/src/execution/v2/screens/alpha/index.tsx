@@ -37,7 +37,7 @@ import type { ExecutionApi } from "../../../api/ports";
 import { PanelState } from "../../../components/states";
 import { useDockMode, useDockSelection } from "../../Drawer";
 import { withoutOrigin } from "../../backTo";
-import { AbsentValue, CompactGaps, NOT_PUBLISHED, NotAvailableLine } from "../../blocks";
+import { AbsentValue, CompactGaps, NotAvailableLine } from "../../blocks";
 import { DecisionGroup } from "../stage/DecisionGroup";
 import { Flag } from "../../Flag";
 import { applyTab, resolveTab } from "../../tabAliases";
@@ -107,7 +107,7 @@ const NO_NAMES: ReadonlyMap<string, string> = new Map();
 /** D9: where a reader sees which grant a disabled action lacks. */
 const ACCESS_PATH = "/administration/profile-access";
 /** Both requests are off for one reason (neither is recorded yet): it is printed once, with one My access link. */
-const REQUESTS_OFF = `${NOT_PUBLISHED}. Requests cannot be recorded yet.`;
+const REQUESTS_OFF = "Requests cannot be recorded yet.";
 
 export interface AlphaScreenProps {
   api: ExecutionApi;
@@ -360,7 +360,7 @@ function Alpha360({ api, alphaId, workspaceId }: AlphaScreenProps) {
             </div>
           ) : null}
           {fresh ? <Flag kind={fresh.kind} label={fresh.label} size="sm" /> : null}
-          {view?.asOfMs ? <span>As of {formatInstant(new Date(view.asOfMs).toISOString())}</span> : view ? <span>Source time not published</span> : null}
+          {view?.asOfMs ? <span>As of {formatInstant(new Date(view.asOfMs).toISOString())}</span> : view ? <span>As of {"\u2014"}</span> : null}
         </div>
       </header>
 

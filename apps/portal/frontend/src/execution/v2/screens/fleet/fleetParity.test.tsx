@@ -75,7 +75,7 @@ describe("(2) domain legend and per-domain chips", () => {
     const times = [...screen.getByTestId("domain-chips").querySelectorAll(".exec-fleet-env-asof")].map((node) => node.textContent ?? "");
     expect(times).toHaveLength(3);
     expect(new Set(times).size).toBe(1);
-    expect(times[0]).toMatch(/^(As of .+|Source time not published)$/);
+    expect(times[0]).toMatch(/^(As of .+|As of \u2014)$/);
   });
 
   it("a count the summary does not state is Not available, never a zero", async () => {

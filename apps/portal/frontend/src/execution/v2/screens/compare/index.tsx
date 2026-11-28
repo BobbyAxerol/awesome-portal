@@ -335,7 +335,7 @@ function CompareBody({ api, portfolioId, capabilities, routes = DEFAULT_ROUTES }
         </div>
         <div className="exec-pf-ctrls">
           {fresh ? <Flag kind={fresh.kind} label={fresh.label} size="sm" /> : null}
-          {envelope ? <span className="exec-pf-dim">{envelope.sourceAsOf ? `As of ${formatInstant(envelope.sourceAsOf)}` : "Source time not published"}</span> : null}
+          {envelope ? <span className="exec-pf-dim">{envelope.sourceAsOf ? `As of ${formatInstant(envelope.sourceAsOf)}` : "As of \u2014"}</span> : null}
           <Link to={withContext(backHref, params)}>{backLabel}</Link>
         </div>
       </header>

@@ -116,7 +116,7 @@ const SEARCH_DEBOUNCE_MS = 300;
 /** The URL codec's bound for `sel` (urlState `token(256)`). */
 const SEL_MAX = 256;
 
-/** A dataset time inside 1970-01-01 is the zero value of an unset field, not a moment: it prints as "Source time not published", never "As of 1970-01-01". */
+/** A dataset time inside 1970-01-01 is the zero value of an unset field, not a moment: it prints as "As of \u2014", never "As of 1970-01-01". */
 const EPOCH_DAY_MS = 86_400_000;
 
 function freshnessFlag(freshness: string): { kind: FlagKind; label: string } {
@@ -581,7 +581,10 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
   const unpublishedView = (fact: { fe: string; what: string }) => (
     <div className="exec-fleet-nppanel" role="status">
       <strong>{fact.what}</strong>
-      <p>{notPublished(fact)}</p>
+      <p title={notPublished(fact)}>
+        <span className="exec-fleet-sr">{notPublished(fact)}</span>
+        <span aria-hidden="true">{"\u2014"}</span>
+      </p>
     </div>
   );
 
@@ -630,14 +633,14 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
           {datasetMode ? (
             <>
               {dataset.first && dataset.first.quality.freshness !== "FRESH" ? <Flag kind={dataset.first.quality.freshness === "STALE" ? "stale" : "unknown"} label={humanize(dataset.first.quality.freshness)} size="sm" /> : null}
-              {dataset.first ? <span>{dataset.first.asOfMs < EPOCH_DAY_MS ? "Source time not published" : `As of ${formatInstant(dataset.first.asOfMs)}`}</span> : null}
+              {dataset.first ? <span>{dataset.first.asOfMs < EPOCH_DAY_MS ? "As of \u2014" : `As of ${formatInstant(dataset.first.asOfMs)}`}</span> : null}
             </>
           ) : (
             <>
               {fresh && fresh.kind !== "ok" ? <Flag kind={fresh.kind} label={fresh.label} size="sm" /> : null}
               {envelope ? (
                 <span>
-                  {envelope.sourceAsOf ? `As of ${formatInstant(envelope.sourceAsOf)}` : "Source time not published"}
+                  {envelope.sourceAsOf ? `As of ${formatInstant(envelope.sourceAsOf)}` : "As of \u2014"}
                 </span>
               ) : null}
             </>
