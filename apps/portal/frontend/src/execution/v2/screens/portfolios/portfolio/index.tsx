@@ -291,7 +291,7 @@ export default function PortfolioScreen({ api, portfolioId, capabilities, routes
         {absent ? null : <div className="exec-pf-ctrls">
           {identity ? <Flag kind={identity.stateKind} label={identity.stateLabel} size="sm" /> : null}
           {fresh ? <Flag kind={fresh.kind} label={fresh.label} size="sm" /> : null}
-          {resource ? <span className="exec-pf-dim">{resource.asOf ? `As of ${formatInstant(resource.asOf)}` : "Source time not published"}</span> : null}
+          {resource ? <span className="exec-pf-dim">{resource.asOf ? `As of ${formatInstant(resource.asOf)}` : "As of \u2014"}</span> : null}
           <span className="exec-pf-report" data-testid="report-pack">
             <span className="exec-pf-dim">Report pack</span> <AbsentValue reason={`Report pack: not available yet. ${EXPORT_REASON} A report pack needs the export contract; nothing is generated here.`} />
             {" · "}<Link to={withContext(routes.access, params)}>My access</Link>

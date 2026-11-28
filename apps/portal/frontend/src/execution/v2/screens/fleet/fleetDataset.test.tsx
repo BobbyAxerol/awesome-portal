@@ -269,7 +269,7 @@ describe("dataset mode: rows, current stage, days in stage", () => {
     expect(screen.getByText(/Quality|The dataset is partial and stale/i)).toBeTruthy();
     // The fixture's time is the epoch (an unset field): it never prints as "As of 1970-01-01"; the reason codes sit in the title, not in the sentence.
     expect(document.body.textContent).not.toMatch(/1970/);
-    expect(screen.getByText("Source time not published")).toBeTruthy();
+    expect(screen.getByText("As of \u2014")).toBeTruthy();
     expect(screen.getByText(/The dataset is partial and stale/).textContent).not.toMatch(/TEST_ONLY/);
     expect(whyText(screen.getByText(/The dataset is partial and stale/).parentElement)).toMatch(/TEST_ONLY/);
   });

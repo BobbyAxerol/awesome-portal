@@ -326,7 +326,7 @@ export default function PortfolioListScreen({ api, capabilities, routes = DEFAUL
         </div>
         <div className="exec-pf-fresh">
           {fresh ? <Flag kind={fresh.kind} label={fresh.label} size="sm" /> : null}
-          {envelope ? <span>{envelope.sourceAsOf ? `As of ${formatInstant(envelope.sourceAsOf)}` : "Source time not published"}</span> : null}
+          {envelope ? <span>{envelope.sourceAsOf ? `As of ${formatInstant(envelope.sourceAsOf)}` : "As of \u2014"}</span> : null}
         </div>
       </header>
 

@@ -132,7 +132,7 @@ export function FleetMap({ rows, metricKeys, hrefFor, selectedKey, onOpen }: Fle
   const identity = chosen !== null && partitions.some(([key]) => key === chosen) ? chosen : partitions[0]?.[0] ?? null;
 
   if (metricKeys !== null && !metricKeys.includes(SIZE_KEY)) {
-    return <div className="exec-fleet-nppanel" role="status"><strong>Map</strong><p>{notPublished(ALLOCATION_GAP)}: the Manager dataset does not carry allocation, which sizes the tiles.</p></div>;
+    return <div className="exec-fleet-nppanel" role="status"><strong>Map</strong><p title={`${notPublished(ALLOCATION_GAP)}: the dataset does not carry allocation, which sizes the tiles.`}><span className="exec-fleet-sr">{notPublished(ALLOCATION_GAP)}: the dataset does not carry allocation, which sizes the tiles.</span><span aria-hidden="true">{"\u2014"}</span></p></div>;
   }
   if (identity === null) {
     return (

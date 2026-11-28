@@ -70,7 +70,7 @@ describe("Overview: the Capital panel", () => {
     await ready();
     const group = await screen.findByRole("group", { name: "Allocated of approved budget" });
     expect(within(group).getByRole("meter").getAttribute("aria-valuenow")).toBe("81");
-    expect(screen.getByText(/By funding source:/).textContent).toContain("Not published");
+    expect(screen.getByText(/By funding source:/).textContent).toContain("\u2014");
   });
 
   it("the Concentration card stacks the alpha shares the server publishes; the HHI is its own figure", async () => {

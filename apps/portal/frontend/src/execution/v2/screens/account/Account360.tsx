@@ -306,9 +306,9 @@ function Loaded({ api, accountId, profile, inferredPaperProfile, staleReason, re
           ) : null}
           <span className="exec-acct-fresh">
             {fresh.kind !== "ok" ? <Flag kind={fresh.kind} label={age !== null ? `${fresh.label} ${age}` : fresh.label} size="sm" /> : null}
-            <span>{asOf !== null ? `As of ${formatAsOf(asOf)}` : "Source time not published"}</span>
+            <span>{asOf !== null ? `As of ${formatAsOf(asOf)}` : "As of \u2014"}</span>
           </span>
-          {brokerSync ? <Flag kind={brokerSync.status.kind} label={`Broker sync: ${brokerSync.status.label}`} size="sm" /> : <Flag kind="na" label="Broker sync not available" size="sm" />}
+          {brokerSync ? <Flag kind={brokerSync.status.kind} label={`Broker sync: ${brokerSync.status.label}`} size="sm" /> : <Flag kind="na" label={"Broker sync \u2014"} size="sm" />}
           {identity.state ? <StateFlag word={identity.state} /> : null}
           <button type="button" className="exec-acct-btn" disabled={refreshing} title={refreshing ? "Reading again" : "Read this account again"} onClick={reload}>
             {refreshing ? "Refreshing" : "Refresh"}
@@ -349,7 +349,7 @@ function Loaded({ api, accountId, profile, inferredPaperProfile, staleReason, re
       {tabNotice !== null ? <p className="exec-acct-note" role="status">{tabNotice}</p> : null}
       {view.gaps.length > 0 ? (
         <p className="exec-acct-note" role="status">
-          <span>Not available: {view.gaps.map((gap) => RELATION_LABEL[gap.relation] ?? gap.relation).join(", ")}</span>
+          <span>No data: {view.gaps.map((gap) => RELATION_LABEL[gap.relation] ?? gap.relation).join(", ")}</span>
           <GapWhy name="Why not available" rows={view.gaps.map((gap) => `${RELATION_LABEL[gap.relation] ?? gap.relation}: ${gap.code}`)} />
         </p>
       ) : null}
