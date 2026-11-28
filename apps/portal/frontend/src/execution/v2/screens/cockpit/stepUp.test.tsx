@@ -15,7 +15,7 @@ import {
 } from "../../readers/accessSelfBatch";
 import type { AccessStepUp, AccessStepUpInput, SessionStepUpOutcome } from "../../readers/accessStepUp";
 import { loadCanonical } from "../../testkit/loadCanonical";
-import { StepUpBlock } from "./StepUp";
+import { StepUpBlock } from "./StepUpBlock";
 import { Rail } from "./Rail";
 import { NO_PRINCIPAL, STEP_UP_COPY, stepUpOffer, stepUpRefusalText } from "./laneModel";
 

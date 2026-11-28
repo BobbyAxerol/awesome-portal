@@ -16,7 +16,7 @@ import { createHttpApi } from "../../../api/httpApi";
 import { readGovernanceParentByKind } from "../../readers/dispatch";
 import { readPaperExitParentV1, type PaperExitParentQuery, type PaperExitParentRead } from "../../readers/paperExitParent";
 import { ExitGatePanel } from "./ExitGatePanel";
-import { ExitReviewRequest } from "./ExitReviewRequest";
+import { ExitReviewRequest } from "./ExitReviewRequestPanel";
 import { R2_PARENT_GAP, bindExitReview, checkCapture, exitFingerprint, exitStatusOf, refusalWords, summaryBlock, type ExitBind, type ExitReviewBinding } from "./exitReviewRequest";
 import type { GateFacts } from "./model";
 import { whyText } from "../../gapWhyTestUtil";
