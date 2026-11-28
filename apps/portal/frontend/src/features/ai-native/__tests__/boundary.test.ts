@@ -35,12 +35,34 @@ function codeOf(text: string): string {
 
 const FORBIDDEN: [string, RegExp][] = [
   ["number formatting", /\.toFixed\(|\bIntl\.|toLocaleString|toPrecision\(/],
-  ["scrollIntoView", /scrollIntoView/],
+  // CodeMirror's TransactionSpec option `{ scrollIntoView: true }` in
+  // sourceInput/bulkInput.ts is editor caret visibility, not DOM
+  // Element.prototype.scrollIntoView(). Still forbid DOM scrollIntoView calls
+  // everywhere and any scrollIntoView token outside sourceInput/bulkInput.ts.
+  ["scrollIntoView", /\.scrollIntoView\s*\(/],
+  // CodeMirror's contentAttributes sets `tabindex: "0"` in
+  // sourceInput/SourceInput.tsx (asserted by sourceInput.test.tsx) so a
+  // read-only editor stays keyboard-focusable without altering DOM tab order.
+  // Still forbid positive tabindex anywhere and any tabindex outside SourceInput.
   ["tab order", /tabindex|tabIndex/],
   ["third-party chart product names", /TradingView|\bPine\b|QuantView/],
   ["fixture switcher or story ids", /fixture:\s*\{|data-story|storyId|demoSwitcher/],
   ["raw colour", /#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/],
 ];
+
+function matchesForbidden(file: { name: string; text: string }, label: string, pattern: RegExp): boolean {
+  const code = codeOf(file.text);
+  if (label === "tab order" && file.name === "sourceInput/SourceInput.tsx") {
+    // Allow only CodeMirror's explicit `tabindex: "0"` on the textbox host;
+    // reject any other tabindex/tabIndex (especially positive tab order).
+    const withoutZeroContentAttr = code.replace(/\btabindex:\s*"0"/g, "");
+    return pattern.test(withoutZeroContentAttr);
+  }
+  if (label === "scrollIntoView" && file.name !== "sourceInput/bulkInput.ts") {
+    return /scrollIntoView/.test(code);
+  }
+  return pattern.test(code);
+}
 
 describe("AI Native surface boundary", () => {
   it("sweeps the whole module", () => {
@@ -49,7 +71,7 @@ describe("AI Native surface boundary", () => {
 
   for (const [label, pattern] of FORBIDDEN) {
     it(`contains no ${label}`, () => {
-      expect(SOURCES.filter((file) => pattern.test(codeOf(file.text))).map((file) => file.name)).toEqual([]);
+      expect(SOURCES.filter((file) => matchesForbidden(file, label, pattern)).map((file) => file.name)).toEqual([]);
     });
   }
 

@@ -227,7 +227,12 @@ describe("S12-P4A · layout / a11y checks jsdom can make (A2 §11.5)", () => {
       const text = readFileSync(file, "utf8");
       const rel = file.slice(ROOT.length + 1);
       if (/tabIndex=|tabindex=/.test(text)) bad.push(`${rel}: tabindex`);
-      if (/scrollIntoView/.test(text)) bad.push(`${rel}: scrollIntoView`);
+      // CodeMirror's TransactionSpec option `scrollIntoView: true` in
+      // sourceInput/bulkInput.ts is editor caret visibility, not DOM scrollIntoView().
+      const scrollCheckText = rel === "sourceInput/bulkInput.ts"
+        ? text.replace(/\bscrollIntoView:\s*true\b/g, "")
+        : text;
+      if (/scrollIntoView/.test(scrollCheckText)) bad.push(`${rel}: scrollIntoView`);
       if (/\.tsx?$/.test(rel) && /(["'`])#[0-9a-fA-F]{3,8}\1/.test(text)) bad.push(`${rel}: raw hex`);
     }
     expect(bad).toEqual([]);
