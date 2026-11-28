@@ -299,4 +299,20 @@ describe("resource rows", () => {
     expect(reconciliationRows([{ finding_id: "x", status: "WEIRD" }])[0].status).toEqual({ kind: "unknown", label: "Weird" });
     expect(reconciliationRows([{ finding_id: "x" }])[0].status.label).toBe("Unknown");
   });
+
+  it("falls back to projected account_equity snapshots on Alpha 360 when exact chart and stage drift are unavailable", () => {
+    const snapshots = [
+      { account_id: "acct_paper_1", mode: "paper", currency: "USDT", ts: "2026-11-27T00:00:00Z", equity: "10000.00" },
+      { account_id: "acct_paper_1", mode: "paper", currency: "USDT", ts: "2026-11-27T01:00:00Z", equity: "10050.25" },
+      { account_id: "acct_live_1", mode: "live", currency: "USDT", ts: "2026-11-27T00:00:00Z", equity: "50000.00" },
+      { account_id: "acct_live_1", mode: "live", currency: "USDT", ts: "2026-11-27T01:00:00Z", equity: "50100.00" },
+    ];
+    const inputs = equityInputs(null, null, "paper", "paper", "EDS07_DURABLE_MIRROR_READS_DISABLED", snapshots);
+    expect(inputs).toHaveLength(1);
+    expect(inputs[0]!.label).toBe("acct_paper_1");
+    expect(inputs[0]!.currency).toBe("USDT");
+    expect(inputs[0]!.basis).toContain("not TS-qualified");
+    expect(inputs[0]!.points.map((p) => p.v)).toEqual(["10000.00", "10050.25"]);
+    expect(inputs[0]!.state.kind).toBe("partial");
+  });
 });

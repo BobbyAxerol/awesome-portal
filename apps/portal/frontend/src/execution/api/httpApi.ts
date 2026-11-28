@@ -594,8 +594,16 @@ export function createHttpApi({ policy, signal, readScope = {} }: HttpApiOptions
     );
   const getBindingResource = (bindingId: string): Promise<Result<ProfileEnvelope>> =>
     readGet(`/resources/bindings/${encodeURIComponent(bindingId)}`, readProfileEnvelope, "The binding resource");
-  const getFinancialChart = (query: FinancialChartQuery): Promise<Result<FinancialChartPayload>> =>
-    readGet(financialChartPath(query), readFinancialChart, "The financial chart");
+  const getFinancialChart = (query: FinancialChartQuery): Promise<Result<FinancialChartPayload>> => {
+    const inferredProfile = query.environment === "paper"
+      ? (query.profileId ?? selectedPaperProfile() ?? (query.subjectKind === "account" ? paperProfileOfAccountId(query.subjectId) : null))
+      : query.profileId;
+    return readGet(
+      financialChartPath(inferredProfile ? { ...query, profileId: inferredProfile } : query),
+      readFinancialChart,
+      "The financial chart",
+    );
+  };
   // EDS-05: every derivation is environment-scoped; the server rejects a read without one.
   // Paper-bound reads that Core does not route by profile: while a non-default Paper profile is selected they would describe the
   // default profile under another profile's name, so they answer unavailable instead (see paperProfile.tsx).

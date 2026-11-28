@@ -33,6 +33,8 @@ export interface FinancialChartQuery {
   includeBenchmark?: boolean;
   /** The projection workspace the resource envelope named; the server rejects any other. */
   workspaceId?: string | null;
+  /** Optional Paper profile id when reading a non-default Paper profile. */
+  profileId?: string | null;
 }
 
 export interface FinancialChartSeries {
@@ -292,5 +294,6 @@ export function financialChartPath(q: FinancialChartQuery): string {
   if (q.toMs !== undefined) params.set("to_ms", String(q.toMs));
   if (q.includeBenchmark) params.set("include_benchmark", "true");
   if (q.workspaceId) params.set("workspace_id", q.workspaceId);
+  if (q.profileId) params.set("profile_id", q.profileId);
   return `/views/equity-chart?${params.toString()}`;
 }

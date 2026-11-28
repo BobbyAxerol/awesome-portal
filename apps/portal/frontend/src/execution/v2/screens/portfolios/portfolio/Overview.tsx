@@ -13,6 +13,7 @@
 import { useState } from "react";
 
 import { ChartTools, EquityPanel, domainOfSeries, type ChartDomain } from "../../../charts";
+import { snapshotEquitySeries, snapshotPartialReason } from "../../../charts/snapshotEquity";
 import { GapWhy, SectionPanel, type UnavailableFact } from "../../../blocks";
 import { PfNotAvailableLine } from "../PfNotAvailableLine";
 import { Flag } from "../../../Flag";
@@ -64,11 +65,75 @@ function NavFigure({ ctx, withNote = true }: { ctx: TabCtx; withNote?: boolean }
 function EquityCard({ ctx }: { ctx: TabCtx }) {
   const [picked, setPicked] = useState<string | null>(null);
   const [lanes, toggleLane] = useRibbonLanes();
+  const snapshotFallback = (exactReason: string | null) => {
+    const portfolioSnaps = snapshotEquitySeries(ctx.resource.data.portfolio_equity, { environment: ctx.reads.selected, sourceName: "portfolio_equity_snapshots" });
+    const series = portfolioSnaps.length > 0
+      ? portfolioSnaps
+      : snapshotEquitySeries(ctx.resource.data.account_equity, { environment: ctx.reads.selected, sourceName: "account_equity_snapshots" });
+    if (series.length === 0) return null;
+    const shown = series.find((s) => s.id === picked) ?? series[0]!;
+    const label = `${shown.label}${shown.currency ? ` · ${shown.currency}` : ""}`;
+    const axis = domainOfSeries(shown.points);
+    const ribbon = <FlowRibbonLanes ctx={ctx} domain={axis} lanes={lanes} />;
+    const segments = ctx.reads.selected !== "live" && shown.points.length > 0
+      ? [{ kind: "simulated" as const, from: shown.points[0]!.t, to: shown.points[shown.points.length - 1]!.t }]
+      : undefined;
+    return (
+      <div className="exec-pf-chart" data-testid="portfolio-snapshot-equity">
+        {series.length > 1 ? (
+          <label className="exec-pf-field">
+            <span className="exec-pf-sr">Equity series</span>
+            <select className="exec-pf-select" value={shown.id} onChange={(event) => setPicked(event.target.value)}>
+              {series.map((s) => <option key={`${s.id}:${s.currency ?? ""}`} value={s.id}>{s.label}{s.currency ? ` · ${s.currency}` : ""}</option>)}
+            </select>
+          </label>
+        ) : null}
+        {series.length > 1 ? (
+          <p className="exec-pf-note">
+            {series.length} series are published, in {[...new Set(series.map((s) => s.currency ?? "no currency"))].join(", ")}. Each is drawn on its own and none is combined with another.
+          </p>
+        ) : null}
+        <FlowRibbonChips ctx={ctx} domain={axis} lanes={lanes} onToggle={toggleLane} />
+        <ChartTools label={label} columns={[{ key: shown.id, label: shown.label, points: shown.points, currency: shown.currency ?? undefined }]}>
+          <EquityPanel
+            label={label}
+            seriesName={shown.label}
+            points={shown.points}
+            currency={shown.currency ?? undefined}
+            state={{ kind: "partial", reason: snapshotPartialReason(exactReason, shown) }}
+            segments={segments}
+            domain={axis ?? undefined}
+            ribbon={ribbon}
+          />
+        </ChartTools>
+        <FlowRibbonNotes ctx={ctx} />
+        <div className="exec-pf-caption">
+          <Flag kind="neutral" label="Observed snapshots · not TS-qualified" size="sm" />
+          <span>Snapshot equity, not NAV</span>
+          {shown.asOfMs !== null ? <span>As of {formatAsOf(shown.asOfMs)}</span> : null}
+        </div>
+      </div>
+    );
+  };
+  if (ctx.reads.chart.phase === "error") {
+    const fallback = snapshotFallback(ctx.reads.chart.reason);
+    if (fallback !== null) {
+      return (
+        <SectionPanel title="Equity" aside={ctx.window === "ALL" ? "All history · observed snapshots" : `Last ${ctx.window} · observed snapshots`}>
+          {fallback}
+        </SectionPanel>
+      );
+    }
+  }
   return (
     <SectionPanel title="Equity" aside={ctx.window === "ALL" ? "All history" : `Last ${ctx.window}`}>
       <ReadGate state={ctx.reads.chart} idle={<p className="exec-pf-note">The equity series is read once the portfolio resolves.</p>}>
         {(payload, stale) => {
           const series = equitySeries(payload);
+          if (series.length === 0) {
+            const fallback = snapshotFallback(payload.reasonCode ?? null);
+            if (fallback !== null) return fallback;
+          }
           const shown = series.find((s) => s.id === picked) ?? series[0];
           const envelope = serverEnvelope(payload);
           const from = readUtcEpochMs(payload.coverage.fromMs);

@@ -217,6 +217,7 @@ describe("EDS-07 chart reader and adapter", () => {
     expect(viewportPx(1200)).toBe(1200);
     const path = financialChartPath({ environment: "paper", subjectKind: "account", subjectId: "a:b", viewportPx: 99999, workspaceId: "ws_1" });
     expect(path).toBe("/views/equity-chart?environment=paper&subject_kind=account&subject_id=a%3Ab&metric=equity&viewport_px=2048&workspace_id=ws_1");
+    expect(financialChartPath({ environment: "paper", subjectKind: "account", subjectId: "a:b", profileId: "PAPER_OKX_SWAP" })).toContain("profile_id=PAPER_OKX_SWAP");
     expect(financialChartPath({ environment: "live", subjectKind: "deployment", subjectId: "d" })).not.toContain("workspace_id");
   });
 });

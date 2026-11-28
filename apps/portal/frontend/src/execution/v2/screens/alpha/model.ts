@@ -17,6 +17,7 @@ import { readUtcEpochMs, type UtcEpochMs } from "../../../screenDataContract";
 import type { ReplayFill, ReplayOrder } from "../../../components/tradeReplayModel";
 import { SPINE_STAGE_IDS, type SpineStageId } from "../../blocks";
 import type { ChartEvent, ChartSegment, ChartState, SeriesPoint, StageBand } from "../../charts";
+import { snapshotEquitySeries, snapshotPartialReason } from "../../charts/snapshotEquity";
 import type { ExecEnv } from "../../urlState";
 
 /** DOM cap for any table on this screen (scale-refine, common brief). */
@@ -299,6 +300,7 @@ export function equityInputs(
   env: ExecEnv,
   current: SpineStageId | null = null,
   why: string | null = null,
+  snapshots: readonly Record<string, unknown>[] = [],
 ): readonly EquityPanelInput[] {
   if (payload !== null && payload.series.length > 0) {
     const gaps = payload.coverage.gaps;
@@ -339,6 +341,19 @@ export function equityInputs(
       gapCount: path.gapDays,
       basis: "Daily close",
     }];
+  }
+  const snapSeries = snapshotEquitySeries(snapshots, { environment: env, sourceName: "account_equity_snapshots" });
+  if (snapSeries.length > 0) {
+    return snapSeries.slice(0, 4).map((series, index): EquityPanelInput => ({
+      key: `snapshot:${series.id}:${index}`,
+      label: series.label,
+      currency: series.currency,
+      points: series.points,
+      state: { kind: "partial", reason: snapshotPartialReason(why, series) },
+      segments: simulatedSegment(env, series.points),
+      gapCount: 0,
+      basis: "Observed snapshots (not TS-qualified)",
+    }));
   }
   return [];
 }

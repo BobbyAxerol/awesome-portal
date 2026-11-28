@@ -6,9 +6,11 @@
 import { useState } from "react";
 
 import type { ExecutionApi } from "../../../api/ports";
+import type { ProfileEnvelope } from "../../../api/profileRead";
 import { PanelState } from "../../../components/states";
 import { EventFeed, SectionPanel } from "../../blocks";
 import { ChartTools, EquityPanel } from "../../charts";
+import { snapshotEquitySeries, snapshotPartialReason } from "../../charts/snapshotEquity";
 import { useAccountEquity, useSubjectPages } from "./reads";
 import { FE, activityRows, equityModel, type BindingEnv } from "./model";
 import { Np } from "./parts";
@@ -21,10 +23,35 @@ export interface EquityBlockProps {
   environment: BindingEnv | null;
   workspaceId: string | null;
   currency: string | null;
+  /** Loaded account resource envelope; carries projected `account_equity` snapshots for honest fallback when `/views/equity-chart` is unavailable. */
+  profile?: ProfileEnvelope;
 }
 
-export function EquityBlock({ api, accountId, environment, workspaceId, currency }: EquityBlockProps) {
+export function EquityBlock({ api, accountId, environment, workspaceId, currency, profile }: EquityBlockProps) {
   const read = useAccountEquity(api, accountId, environment, workspaceId, true).state;
+  const snapshotFallback = (exactReason: string | null) => {
+    const series = snapshotEquitySeries(profile?.data.account_equity, { accountId, currency, environment, sourceName: "account_equity_snapshots" });
+    const chosen = series[0] ?? null;
+    if (chosen === null) return null;
+    const segments = environment !== null && environment !== "live" && chosen.points.length > 0
+      ? [{ kind: "simulated" as const, from: chosen.points[0]!.t, to: chosen.points[chosen.points.length - 1]!.t }]
+      : undefined;
+    return (
+      <SectionPanel title="Account equity" aside="Observed snapshots · not TS-qualified">
+        <ChartTools label="Account equity" columns={[{ key: "equity", label: "Observed equity", points: chosen.points, currency: chosen.currency ?? undefined }]}>
+          <EquityPanel
+            label="Account equity"
+            seriesName="Observed equity"
+            points={chosen.points}
+            currency={chosen.currency ?? undefined}
+            state={{ kind: "partial", reason: snapshotPartialReason(exactReason, chosen) }}
+            segments={segments}
+            height={220}
+          />
+        </ChartTools>
+      </SectionPanel>
+    );
+  };
   if (environment === null) {
     return (
       <SectionPanel title="Account equity" aside="Internal ledger · this sleeve">
@@ -40,6 +67,8 @@ export function EquityBlock({ api, accountId, environment, workspaceId, currency
     );
   }
   if (read.phase === "error") {
+    const fallback = snapshotFallback(read.reason);
+    if (fallback !== null) return fallback;
     return (
       <SectionPanel title="Account equity" aside="Internal ledger · this sleeve">
         <PanelState status={read.status} reason={read.reason} />
@@ -47,6 +76,10 @@ export function EquityBlock({ api, accountId, environment, workspaceId, currency
     );
   }
   const model = equityModel(read.value, currency);
+  if (model.points.length === 0) {
+    const fallback = snapshotFallback(model.state.kind === "unavailable" ? (model.state.reason ?? null) : null);
+    if (fallback !== null) return fallback;
+  }
   const cover = read.value.coverage;
   const sampled = read.value.sampling;
   const sourceCount = cover.filteredTotal !== null ? Number(cover.filteredTotal) : NaN;

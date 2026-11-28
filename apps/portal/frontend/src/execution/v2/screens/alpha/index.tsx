@@ -214,8 +214,8 @@ function Alpha360({ api, alphaId, workspaceId }: AlphaScreenProps) {
   const inputs = useMemo(() => {
     const why = equity.phase === "error" ? `The exact equity series could not be read (${equity.reason}).`
       : equity.phase === "ready" ? "The source published no exact equity series for this book." : null;
-    return equityInputs(equity.phase === "ready" ? equity.value : null, drift.phase === "ready" ? drift.value : null, env, current, why);
-  }, [equity, drift, current, env]);
+    return equityInputs(equity.phase === "ready" ? equity.value : null, drift.phase === "ready" ? drift.value : null, env, current, why, view?.equitySnapshots);
+  }, [equity, drift, current, env, view?.equitySnapshots]);
   const rows = view?.rows ?? NO_ROWS;
   const label = view?.titleWithVersion ?? alphaId;
 
