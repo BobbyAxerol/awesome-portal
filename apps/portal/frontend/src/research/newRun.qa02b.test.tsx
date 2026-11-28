@@ -18,7 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { RegistryEntry, RegistryListResponse } from "./alphaImportClient";
 import type { AtlasDocument } from "./atlas";
-import { SymbolCombobox } from "./DataDeclaration";
+import { SymbolCombobox } from "./DataDeclarationView";
 import { type PreflightEstimate, normalizeCatalog, readDeclarationEstimate, readProfiles } from "./dataDeclaration";
 import { EarliestStartOffer, servedEarliestStart } from "./EstimateParts";
 import type { EstimateStatus } from "./useDeclarationEstimate";

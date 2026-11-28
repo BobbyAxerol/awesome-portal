@@ -46,7 +46,7 @@ import {
   SymbolFacts,
   TimeframeChips,
   UnavailableDatasets,
-} from "./DataDeclaration";
+} from "./DataDeclarationView";
 import {
   type FoldPlan,
   type PreflightEstimate,
