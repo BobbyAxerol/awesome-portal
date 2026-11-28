@@ -754,7 +754,17 @@ export default function BlotterScreen({ api, accessHref, chartHref: chartHrefPro
               { key: "group", label: "Group", render: (group) => <span className="exec-blt2-ordercell"><button type="button" className="exec-blt2-x" aria-pressed={groupRead.phase !== "idle" && groupRead.groupId === group.groupId} aria-label={`Read structure of group ${group.groupId}`} onClick={() => pickGroup(group.groupId)}>Read</button> <span className="exec-blt2-id">{group.groupId}</span></span> },
               { key: "symbol", label: "Symbol", render: (group) => group.symbol ?? <AbsentValue /> },
               { key: "type", label: "Type", render: (group) => (group.contingencyType ? (/^[A-Z]{3}$/.test(group.contingencyType) ? group.contingencyType : humanize(group.contingencyType)) : <span className="exec-blt2-na">Not stated</span>) },
-              { key: "state", label: "State", render: (group) => (group.state ? humanize(group.state) : <span className="exec-blt2-na">Not stated</span>) },
+              {
+                key: "state",
+                label: "State",
+                render: (group) => (
+                  <span>
+                    {group.state ? humanize(group.state) : <span className="exec-blt2-na">Not stated</span>}
+                    {group.winnerLegId ? <div className="exec-blt2-na" data-testid="blotter-group-winner">Winner <span className="exec-blt2-id">{group.winnerLegId}</span></div> : null}
+                    {group.lastError ? <div className="exec-blt2-na" data-testid="blotter-group-error" title={group.lastError}>{group.lastError}</div> : null}
+                  </span>
+                ),
+              },
               { key: "target", label: "Target", numeric: true, render: (group) => <ExactText value={group.targetQuantity} kind="qty" /> },
               { key: "filled", label: "Filled", numeric: true, render: (group) => <ExactText value={group.filledQuantity} kind="qty" /> },
               { key: "opened", label: "Opened (UTC)", render: (group) => (group.createdAt ? <span title={group.createdAt}>{shortUtc(group.createdAt)}</span> : <AbsentValue />) },
@@ -798,8 +808,10 @@ export default function BlotterScreen({ api, accessHref, chartHref: chartHrefPro
                 { key: "command", label: "Command", render: (row) => <span className="exec-blt2-id">{row.commandId}</span> },
                 { key: "kind", label: "Kind", render: (row) => (row.commandKind ? humanize(row.commandKind) : <span className="exec-blt2-na">Not stated</span>) },
                 { key: "state", label: "State", render: (row) => (row.state ? humanize(row.state) : <span className="exec-blt2-na">Not stated</span>) },
+                { key: "outcome", label: "Outcome", render: (row) => (row.outcomeClass ? humanize(row.outcomeClass) : <AbsentValue />) },
                 { key: "alpha", label: "Alpha", render: (row) => row.alphaId ?? <AbsentValue /> },
                 { key: "accepted", label: "Accepted (UTC)", render: (row) => (row.acceptedAt ? <span title={row.acceptedAt}>{shortUtc(row.acceptedAt)}</span> : <AbsentValue />) },
+                { key: "dispatched", label: "Dispatched (UTC)", render: (row) => (row.dispatchedAt ? <span title={row.dispatchedAt}>{shortUtc(row.dispatchedAt)}</span> : <AbsentValue />) },
                 { key: "terminal", label: "Terminal (UTC)", render: (row) => (row.terminalAt ? <span title={row.terminalAt}>{shortUtc(row.terminalAt)}</span> : <span className="exec-blt2-na">Not terminal</span>) },
               ]}
             />

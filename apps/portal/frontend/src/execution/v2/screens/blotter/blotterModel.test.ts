@@ -379,3 +379,54 @@ describe("G2: Fee is printed losslessly, like prices", () => {
       .toEqual(["0.0123", "0.012721", "0.01", "0.00001234", "1,234.5", "0.000000000000000001"]);
   });
 });
+
+describe("EX-1D: extra projected Edge fields on orders, legs, groups and command journal", () => {
+  it("reads reduce_only, post_only, condition_type, trigger_direction, winner_leg_id, last_error and journal dispatched_at/acknowledged_at when published", () => {
+    const wire = structuredClone(canonical) as Draft;
+    const data = wire.data as Record<string, Record<string, unknown>[]>;
+    data.orders[0]!.reduce_only = true;
+    data.orders[0]!.post_only = false;
+    data.conditional_legs = [{
+      group_id: "grp_1",
+      leg_id: "leg_tp",
+      role: "TAKE_PROFIT",
+      client_order_id: "co_1",
+      quantity: "1.25",
+      trigger_price: "65000.00",
+      condition_type: "MARK_PRICE",
+      trigger_direction: "RISING",
+      state: "ARMED",
+    }];
+    data.conditional_groups = [{
+      group_id: "grp_1",
+      contingency_type: "OCO",
+      state: "TRIGGERED",
+      winner_leg_id: "leg_tp",
+      last_error: "NONE",
+      symbol: "BTC-USDT-SWAP",
+      target_quantity: "1.25",
+      filled_quantity: "1.25",
+      open_quantity: "0",
+    }];
+    data.command_journal = [{
+      command_id: "cmd_1",
+      command_kind: "PLACE_ORDER",
+      state: "TERMINAL",
+      outcome_class: "ACCEPTED",
+      alpha_id: "alpha_1",
+      accepted_at: "2026-11-28T05:00:00Z",
+      dispatched_at: "2026-11-28T05:00:01Z",
+      acknowledged_at: "2026-11-28T05:00:02Z",
+      terminal_at: "2026-11-28T05:00:03Z",
+    }];
+    const page = read(wire)!;
+    expect(page.orders[0]).toMatchObject({ reduceOnly: true, postOnly: false });
+    expect(page.legs[0]).toMatchObject({ conditionType: "MARK_PRICE", triggerDirection: "RISING" });
+    expect(page.groups[0]).toMatchObject({ winnerLegId: "leg_tp", lastError: "NONE" });
+    expect(page.journal[0]).toMatchObject({
+      outcomeClass: "ACCEPTED",
+      dispatchedAt: "2026-11-28T05:00:01Z",
+      acknowledgedAt: "2026-11-28T05:00:02Z",
+    });
+  });
+});

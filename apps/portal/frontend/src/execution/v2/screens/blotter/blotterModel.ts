@@ -117,6 +117,9 @@ export interface BlotterOrder {
   riskGrantId: string | null;
   /** The order's own `intent` word; null when stated null or not stated. */
   intent: string | null;
+  /** Execution flags when published as explicit booleans on the order row; null when omitted. */
+  reduceOnly?: boolean | null;
+  postOnly?: boolean | null;
   /**
    * How this row's filled quantity, average price and fee were obtained when the ORDER row states none of them (the Edge orders
    * carry no avg_price / fee columns): derived from this order's own fills, or why they could not be. Absent = the row's own values.
@@ -141,6 +144,8 @@ export interface BlotterJournalRow {
   accountId: string | null;
   clientOrderId: string | null;
   acceptedAt: string | null;
+  dispatchedAt?: string | null;
+  acknowledgedAt?: string | null;
   terminalAt: string | null;
   updatedAt: string | null;
 }
@@ -174,6 +179,8 @@ export interface BlotterLeg {
   price: Exact;
   triggerPrice: Exact;
   triggerReference: string | null;
+  conditionType?: string | null;
+  triggerDirection?: string | null;
   state: string | null;
   averageFillPrice: Exact;
 }
@@ -183,6 +190,8 @@ export interface BlotterGroup {
   contingencyType: string | null;
   activationPolicy: string | null;
   state: string | null;
+  winnerLegId?: string | null;
+  lastError?: string | null;
   symbol: string | null;
   accountId: string | null;
   strategyId: string | null;
@@ -226,6 +235,8 @@ function orderOf(row: Record<string, unknown>): BlotterOrder | null {
     errorMessage: text(row.error_message),
     riskGrantId: text(row.risk_grant_id),
     intent: typeof row.intent === "string" ? text(row.intent) : null,
+    reduceOnly: typeof row.reduce_only === "boolean" ? row.reduce_only : null,
+    postOnly: typeof row.post_only === "boolean" ? row.post_only : null,
   };
 }
 
@@ -234,7 +245,8 @@ function journalOf(row: Record<string, unknown>): BlotterJournalRow | null {
   if (commandId === null) return null;
   return {
     commandId, commandKind: text(row.command_kind), state: text(row.state), outcomeClass: text(row.outcome_class), alphaId: text(row.alpha_id),
-    accountId: text(row.account_id), clientOrderId: text(row.client_order_id), acceptedAt: text(row.accepted_at), terminalAt: text(row.terminal_at),
+    accountId: text(row.account_id), clientOrderId: text(row.client_order_id), acceptedAt: text(row.accepted_at),
+    dispatchedAt: text(row.dispatched_at), acknowledgedAt: text(row.acknowledged_at), terminalAt: text(row.terminal_at),
     updatedAt: text(row.updated_at),
   };
 }
@@ -276,6 +288,8 @@ function legOf(row: Record<string, unknown>): BlotterLeg | null {
     price: readExact(row.price),
     triggerPrice: readExact(row.trigger_price),
     triggerReference: text(row.trigger_reference),
+    conditionType: text(row.condition_type),
+    triggerDirection: text(row.trigger_direction),
     state: text(row.state),
     averageFillPrice: readExact(row.average_fill_price),
   };
@@ -289,6 +303,8 @@ function groupOf(row: Record<string, unknown>): BlotterGroup | null {
     contingencyType: text(row.contingency_type),
     activationPolicy: text(row.activation_policy),
     state: text(row.state),
+    winnerLegId: text(row.winner_leg_id),
+    lastError: text(row.last_error),
     symbol: text(row.symbol),
     accountId: text(row.account_id),
     strategyId: text(row.strategy_id),

@@ -123,9 +123,20 @@ export function OrderDetail({
   const [params] = useSearchParams();
   const status = statusView(order.status);
   const refused = status.bucket === "REJECTED";
+  const execFlags = [order.reduceOnly === true ? "Reduce-only" : null, order.postOnly === true ? "Post-only" : null]
+    .filter((flag): flag is string => flag !== null);
   return (
     <div className="exec-blt2-kidbox">
-      {order.intent ? <section aria-label="Order intent"><h4 className="exec-blt2-h4">Intent</h4><p>{humanize(order.intent)}</p></section> : null}
+      {order.intent || execFlags.length > 0 ? (
+        <section aria-label="Order intent">
+          <h4 className="exec-blt2-h4">{order.intent ? "Intent" : "Execution flags"}</h4>
+          <p>
+            {order.intent ? humanize(order.intent) : null}
+            {order.intent && execFlags.length > 0 ? " · " : null}
+            {execFlags.length > 0 ? <span data-testid="blotter-order-flags">{execFlags.join(" · ")}</span> : null}
+          </p>
+        </section>
+      ) : null}
       <section aria-label="Bracket legs">
         <h4 className="exec-blt2-h4">Bracket legs</h4>
         {legs.length === 0 ? (
@@ -134,15 +145,23 @@ export function OrderDetail({
           <table className="exec-blt2-inner">
             <thead><tr><th>Leg</th><th data-numeric="true">Trigger</th><th data-numeric="true">Price</th><th data-numeric="true">Quantity</th><th>State</th></tr></thead>
             <tbody>
-              {legs.map((leg) => (
+              {legs.map((leg) => {
+                const condition = [leg.conditionType ? humanize(leg.conditionType) : null, leg.triggerDirection ? humanize(leg.triggerDirection) : null]
+                  .filter((part): part is string => part !== null)
+                  .join(" · ");
+                return (
                 <tr key={`${leg.groupId}:${leg.legId}`} data-self={leg.clientOrderId !== null && leg.clientOrderId === order.clientOrderId ? "true" : undefined}>
-                  <td>{leg.role ? humanize(leg.role) : leg.legId}</td>
+                  <td>
+                    {leg.role ? humanize(leg.role) : leg.legId}
+                    {condition ? <div className="exec-blt2-na" data-testid="blotter-leg-condition">{condition}</div> : null}
+                  </td>
                   <td data-numeric="true"><ExactText value={leg.triggerPrice} absent="At market" /></td>
                   <td data-numeric="true"><ExactText value={leg.price} absent="At market" /></td>
                   <td data-numeric="true"><ExactText value={leg.quantity} kind="qty" /></td>
                   <td>{/^CANCELL?ED$/i.test(leg.state ?? "") ? <ClosedFlag label={humanize(leg.state!)} /> : <Flag kind={legKind(leg.state)} label={leg.state ? humanize(leg.state) : "State not stated"} size="sm" />}</td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         )}
