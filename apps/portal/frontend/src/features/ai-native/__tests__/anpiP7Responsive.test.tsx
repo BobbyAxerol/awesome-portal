@@ -1,4 +1,6 @@
 /** ANPI-P7: reader-only compact pane switching. UI fixture/jsdom; browser geometry is checked separately. */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -104,5 +106,26 @@ describe("P7 compact workspace panes", () => {
     expect(JSON.stringify(window.localStorage)).toBe(saved);
     expect(document.querySelectorAll('[aria-live="polite"]')).toHaveLength(1);
     expect(document.querySelector("[tabindex]")).toBeNull();
+  });
+});
+
+describe("ANPI-N3-DOCK-01 & ANPI-N3-HIFI-01 responsive dock floor and narrow side-pane wrapping", () => {
+  const css = readFileSync(join(__dirname, "..", "aiNative.css"), "utf8");
+
+  it("lifts the short-desktop dock cap on compact viewports (<= 1023 px / 390 px) with a usable minimum height", () => {
+    const compact = css.slice(css.indexOf("@media (max-width: 1023px)"));
+    expect(compact).toMatch(/\.an-root \.an-dock,\s*\.an-root \.an-dock:has\(\[data-path-a-dock\]\) \{\s*min-height: 220px;\s*max-height: none;/);
+    expect(compact).toMatch(/\.an-root \.an-dock-body \{\s*min-height: 140px;/);
+  });
+
+  it("sets a usable dock floor at 1280 px desktop without altering desktop clamp rules", () => {
+    expect(css).toMatch(/@media \(min-width: 1024px\) and \(max-width: 1360px\) \{\s*\.an-root \.an-dock \{\s*min-height: 184px;\s*\}\s*\.an-root \.an-dock-body \{\s*padding: 6px 10px;\s*min-height: 104px;/);
+  });
+
+  it("wraps narrow side-pane tabs, layer rows, and key-value rows at <= 1360 px", () => {
+    const narrow = css.slice(css.indexOf("@media (max-width: 1360px)"));
+    expect(narrow).toMatch(/\.an-root \.an-left \.an-tabs,\s*\.an-root \.an-agent \.an-tabs \{\s*flex-wrap: wrap;\s*white-space: normal;/);
+    expect(narrow).toMatch(/\.an-root \.an-left \.an-layer-row \{\s*flex-wrap: wrap;/);
+    expect(narrow).toMatch(/\.an-root \.an-left \.an-kv \.v,[\s\S]*?white-space: normal;[\s\S]*?overflow-wrap: anywhere;/);
   });
 });

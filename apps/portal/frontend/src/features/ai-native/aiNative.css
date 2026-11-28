@@ -2749,6 +2749,17 @@ a.an-btn:hover {
     overflow-y: auto;
     overscroll-behavior: contain;
   }
+  /* ANPI-N3-DOCK-01 (390 px / compact): the centre column scrolls vertically above
+     the 360 px chart, so the dock must not inherit the short-desktop height cap
+     (~111 px at 390 px). */
+  .an-root .an-dock,
+  .an-root .an-dock:has([data-path-a-dock]) {
+    min-height: 220px;
+    max-height: none;
+  }
+  .an-root .an-dock-body {
+    min-height: 140px;
+  }
   .an-inspector,
   .an-footer,
   .an-composer,
@@ -2847,4 +2858,57 @@ a.an-btn:hover {
 .an-registered-foot > button[aria-disabled="true"] {
   opacity: 0.6;
   cursor: default;
+}
+
+/* ANPI-N3-DOCK-01 (1280 px desktop): lift the dock floor above the ~67 px body
+   squeeze at 1280 × 800 while keeping the F7-21 chart plot budget (>= 110 px)
+   and preserving both desktop max-height clamp declarations verbatim. */
+@media (min-width: 1024px) and (max-width: 1360px) {
+  .an-root .an-dock {
+    min-height: 184px;
+  }
+  .an-root .an-dock-body {
+    padding: 6px 10px;
+    min-height: 104px;
+  }
+}
+
+/* ANPI-N3-HIFI-01 (narrow side-pane wrapping at <= 1360 px): prevent left-rail
+   layers, tabs, inspector rows and context panels from clipping or horizontal
+   overflow when side panes narrow, without altering collapsed agent cards. */
+@media (max-width: 1360px) {
+  .an-root .an-left .an-tabs,
+  .an-root .an-agent .an-tabs {
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+  .an-root .an-left .an-layer-row {
+    flex-wrap: wrap;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .an-root .an-left .an-kv,
+  .an-root .an-inspector .an-kv,
+  .an-root .an-agent [data-context-panel] .an-kv {
+    flex-wrap: wrap;
+    gap: 2px 8px;
+  }
+  .an-root .an-left .an-kv .k,
+  .an-root .an-inspector .an-kv .k,
+  .an-root .an-agent [data-context-panel] .an-kv .k {
+    width: auto;
+    flex: 0 1 92px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .an-root .an-left .an-kv .v,
+  .an-root .an-inspector .an-kv .v,
+  .an-root .an-agent [data-context-panel] .an-kv .v {
+    flex: 1 1 110px;
+    min-width: 0;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+  }
 }
