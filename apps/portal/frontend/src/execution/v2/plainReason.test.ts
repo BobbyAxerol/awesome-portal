@@ -22,6 +22,12 @@ describe("plainReason", () => {
   });
   it("drops a `CODE:` prefix", () => {
     expect(plainReason("ACCOUNT_NOT_FOUND: no account Binance-02").text).toBe("No account Binance-02. Check the id or go back to the list.");
+    const live = plainReason("LIVE_DEPLOYMENT_NOT_FOUND: Live deployment not found.");
+    expect(live.text).toBe("Live deployment not found. Check the id or go back to Alpha Fleet.");
+    expect(live.codes).toEqual(["LIVE_DEPLOYMENT_NOT_FOUND"]);
+    const canary = plainReason("CANARY_ENVELOPE_NOT_FOUND: canary envelope not found.");
+    expect(canary.text).toBe("Canary envelope not found. Check the id or go back to Alpha Fleet.");
+    expect(canary.codes).toEqual(["CANARY_ENVELOPE_NOT_FOUND"]);
   });
   it("rewrites the lock sentence", () => {
     const hit = plainReason('lock="REQUEST_ALREADY_DECIDED" treated as NOT_ELIGIBLE');

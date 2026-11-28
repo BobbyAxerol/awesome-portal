@@ -203,6 +203,7 @@
   border-bottom: 1px solid var(--line-strong);
 }
 .exec-stage-tab {
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
