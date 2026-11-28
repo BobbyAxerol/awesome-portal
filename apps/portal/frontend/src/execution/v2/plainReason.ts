@@ -17,6 +17,8 @@ const ADVICE: Readonly<Record<string, string>> = {
   MANAGER_DATASET_REFUSED: "Try again in a moment; if it keeps failing, tell the Portal owner.",
   OPERATIONAL_READ_NOT_FOUND: "Check the id or go back to the list.",
   ACCOUNT_NOT_FOUND: "Check the id or go back to the list.",
+  LIVE_DEPLOYMENT_NOT_FOUND: "Check the id or go back to Alpha Fleet.",
+  CANARY_ENVELOPE_NOT_FOUND: "Check the id or go back to Alpha Fleet.",
 };
 
 /** Whole-phrase rewrites for the few sentences a reader builds around a code. */

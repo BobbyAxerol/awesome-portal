@@ -18,7 +18,7 @@ import { Flag } from "../../Flag";
 import { codeName } from "../../displayNames";
 import { GapLine, GapWhy, SectionPanel } from "../../blocks";
 import { Na } from "./cells";
-import { ExitReviewRequest } from "./ExitReviewRequest";
+import { ExitReviewRequest } from "./ExitReviewRequestPanel";
 import { bindExitParent, bindExitReview } from "./exitReviewRequest";
 import { useExitParent } from "./useExitParent";
 import { GATE_FLAG, type GateFacts } from "./model";

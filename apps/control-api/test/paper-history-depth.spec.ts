@@ -210,7 +210,7 @@ describe("DEBT-UXM07-047 · synthetic producer / same FE reader and model", () =
     });
     expect(body.data.history_windows.account_equity.downsample).toBeUndefined();
     expect(body.panels.account_equity.coverage.returned_count).toBe(1);
-    expect(source.count()).toBe((WARMUP + SAMPLES) * 7);
+    expect(source.count()).toBe((WARMUP + SAMPLES) * 9);
     expect(historyReads()).toBe(WARMUP + SAMPLES);
     // A malformed tail must not disappear behind a supposed 200/2,000 cap.
     body.data.account_equity[depth - 1].raw_secret = "fixture-negative";
