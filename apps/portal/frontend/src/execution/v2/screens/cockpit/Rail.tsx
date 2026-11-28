@@ -37,7 +37,7 @@ import {
   type Principal,
 } from "./laneModel";
 import type { EvidenceState } from "./EvidenceFrame";
-import { StepUpBlock, type StepUpBlockProps } from "./StepUp";
+import { StepUpBlock, type StepUpBlockProps } from "./StepUpBlock";
 import { captureReasonText } from "../stage/reasons";
 
 export interface RailTarget {
