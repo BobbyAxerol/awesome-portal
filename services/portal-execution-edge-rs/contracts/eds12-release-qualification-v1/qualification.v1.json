@@ -95,7 +95,7 @@
     {
       "id": "protected_deploy_workflow",
       "file": ".github/workflows/deploy.yml",
-      "sha256": "sha256:ebd5a4f0af8b93d9304db102a54d1b6bb47a71fa2c41cf105694b2e248832ae0"
+      "sha256": "sha256:d5eb935e9b97e16be593796994db87f67fe484b89e51e1aeea4ae6c6ece0218e"
     },
     {
       "id": "ci_qualification_gate",
