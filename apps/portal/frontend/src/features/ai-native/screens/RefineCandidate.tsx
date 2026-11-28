@@ -124,7 +124,6 @@ import {
   problemRows,
   refineKeys,
   refineView,
-  registeredEntries,
   registeredMessage,
   registrationAnnouncement,
   REGISTER_LABEL,
@@ -159,6 +158,7 @@ import { SessionInteractionCard } from "./InteractionCard";
 import { ReceiptCard } from "./ReceiptCard";
 import { SourceEditor } from "./SourceEditor";
 import { RegisteredSourceView } from "./RegisteredSourceView"; // A3 U-R3 (BR-11)
+import { RegisteredVersionList } from "./RegisteredVersionList"; // F86: bounded 50-row picker
 import { PreviewReceiptCard } from "./WritePathA"; // S10-A1 (F7-19)
 import { BRANCH_NO_SESSION, BRANCH_OPENS, Composer, Kv, LayerGroup, LayerRow, RETRY_ABSENT, retryBlockedReason, ToolbarAbsent, TurnMessage, type ComposerChip } from "./StartResearch";
 import { useTaskControls } from "./TaskControls"; // S12-P4B (QF-SH-06…08)
@@ -965,29 +965,36 @@ export function RefineCandidate() {
               registered versions · {sourcesQuery.data.body.registered.absence?.code ?? "UNAVAILABLE"}
               {sourcesQuery.data.body.registered.absence?.native_code ? ` · ${sourcesQuery.data.body.registered.absence.native_code}` : ""}
             </span>
+          ) : sourcesQuery.data?.body.registered.availability === "AVAILABLE" && sourcesQuery.data.body.registered.entries.length > 0 ? (
+            <RegisteredVersionList
+              first={sourcesQuery.data.body}
+              idPrefix="refine-picker"
+              renderRow={(row) =>
+                row.versionId === null ? (
+                  <div className="an-refine-pick-row">
+                    <span className="mono">{row.alphaId ?? "alpha"} · built-in · not editable in this loop</span>
+                    <AbsentAction kind="UPSTREAM" label="built-in" reason="built-in alphas run in Backtest Loop only" />
+                  </div>
+                ) : (
+                  <div className="an-refine-pick-row" data-pick-version={row.versionId}>
+                    <span className="mono">
+                      {row.alphaId ?? "alpha"} · {(typeof row.entry.version_label === "string" && row.entry.version_label) || "version not published"} · {(typeof row.entry.lifecycle_state === "string" && row.entry.lifecycle_state) || "lifecycle not published"} · registered · read-only
+                    </span>
+                    <button type="button" className="an-btn quiet" title={`drafts.create · origin ${row.versionId} · registered bytes stay immutable`} onClick={() => void openRegistered(row.versionId as string)}>
+                      opens a child draft
+                    </button>
+                    {/* A3 U-R3 (BR-11): the registered bytes read-only, nothing created; also a version imported outside AI Native. */}
+                    {row.alphaId ? (
+                      <button type="button" className="an-btn quiet" data-view-registered-source={row.versionId} title="reads the registered bytes read-only · nothing is created"
+                        onClick={() => setViewingSource({ alphaId: row.alphaId as string, alphaVersionId: row.versionId as string })}>
+                        View source
+                      </button>
+                    ) : null}
+                  </div>
+                )
+              }
+            />
           ) : null}
-          {registeredEntries(sourcesQuery.data?.body ?? null).map((item) =>
-            item.builtIn ? (
-              <div key={item.key} className="an-refine-pick-row">
-                <span className="mono">{item.alphaId} · built-in · not editable in this loop</span>
-                <AbsentAction kind="UPSTREAM" label="built-in" reason="built-in alphas run in Backtest Loop only" />
-              </div>
-            ) : (
-              <div key={item.key} className="an-refine-pick-row" data-pick-version={item.versionId}>
-                <span className="mono">
-                  {item.alphaId} · {item.label} · {item.lifecycle} · registered · read-only
-                </span>
-                <button type="button" className="an-btn quiet" title={`drafts.create · origin ${item.versionId} · registered bytes stay immutable`} onClick={() => void openRegistered(item.versionId)}>
-                  opens a child draft
-                </button>
-                {/* A3 U-R3 (BR-11): the registered bytes read-only, nothing created; also a version imported outside AI Native. */}
-                <button type="button" className="an-btn quiet" data-view-registered-source={item.versionId} title="reads the registered bytes read-only · nothing is created"
-                  onClick={() => setViewingSource({ alphaId: item.alphaId, alphaVersionId: item.versionId })}>
-                  View source
-                </button>
-              </div>
-            ),
-          )}
           {viewingSource ? (
             <RegisteredSourceView actor={actor} workspace={workspaceKey} alphaId={viewingSource.alphaId} alphaVersionId={viewingSource.alphaVersionId}
               onBranch={() => void openRegistered(viewingSource.alphaVersionId)} onClose={() => setViewingSource(null)} />

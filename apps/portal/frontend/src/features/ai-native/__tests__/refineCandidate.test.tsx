@@ -95,6 +95,7 @@ interface Server {
   onPreview: (body: Body) => Response;
   onDraftCreate: (body: Body) => Response;
   onSave: (body: Body) => Response;
+  onSources?: (url: string) => Response;
   draftRead?: () => Response | undefined;
   activity?: AiNativeEvent[]; // S10-A1 (F7-19)
   created: ReturnType<typeof draftDoc>[];
@@ -178,6 +179,7 @@ function serve(state: Server) {
         return s.registrations[id] ? json(200, s.registrations[id]) : json(404, { error: { code: "AI_NATIVE_NOT_READABLE", message: "not readable" }, request_id: "r1" });
       }
       if (url.startsWith(`${API}/authoring/sources`)) {
+        if (s.onSources) return s.onSources(url);
         return json(200, r3Sources([s.draft], [{ alpha_id: "sma-regime-example", alpha_version_id: "av_sma-regime-example_1.0.0", version_label: "1.0.0", lifecycle_state: "DRAFT" }]));
       }
       if (url === `${API}/previews` && method === "POST") return s.onPreview(body);
@@ -733,6 +735,40 @@ describe("03 Refine candidate", () => {
     renderAt(REFINE);
     await waitFor(() => expect(document.body.textContent).toMatch(/You don't have access to this in your current workspace, or it doesn't exist\./));
     expect(document.querySelector("[data-refine-card='checkpoint']")).toBeNull();
+  });
+
+  it("F86: picker bounds registered versions to 50 rows per window, shows server total/cursor, and keeps child-draft & View source working", async () => {
+    const many = Array.from({ length: 65 }, (_, idx) => {
+      const n = String(idx + 1).padStart(3, "0");
+      return {
+        alpha_id: `alpha-${n}`,
+        alpha_version_id: `av_alpha-${n}_1.0.0`,
+        version_label: "1.0.0",
+        lifecycle_state: "DRAFT",
+      };
+    });
+    const state = baseServer();
+    state.onSources = () =>
+      json(200, {
+        ...r3Sources([state.draft], many),
+        registered: { availability: "AVAILABLE", entries: many, total: 120, next_cursor: "cur_page_2", absence: null },
+      });
+    serve(state);
+    renderAt("/research/quantbt/ai-native/refine");
+    const list = await found("[data-registered-list]");
+    expect(list.getAttribute("data-registered-loaded")).toBe("65");
+    expect(list.getAttribute("data-registered-shown")).toBe("50");
+    expect(document.querySelectorAll("[data-pick-version]")).toHaveLength(50);
+    expect(list.querySelector("[data-registered-count]")?.textContent).toContain("showing 1–50 of 65 matching loaded · 65 loaded · 120 registered in this workspace · partial · 65 of 120 loaded · more on the server");
+
+    fireEvent.click(within(list as HTMLElement).getByRole("button", { name: "Next" }));
+    await waitFor(() => expect(document.querySelectorAll("[data-pick-version]")).toHaveLength(15));
+    expect(document.querySelector("[data-pick-version='av_alpha-051_1.0.0']")).not.toBeNull();
+    expect(within(document.querySelector("[data-pick-version='av_alpha-051_1.0.0']") as HTMLElement).getByRole("button", { name: "View source" })).toBeTruthy();
+
+    fireEvent.click(within(document.querySelector("[data-pick-version='av_alpha-051_1.0.0']") as HTMLElement).getByRole("button", { name: "opens a child draft" }));
+    await waitFor(() => expect(posts("/drafts")).toHaveLength(1));
+    expect(posts("/drafts")[0].body).toMatchObject({ origin: { kind: "REGISTERED_VERSION", alpha_version_id: "av_alpha-051_1.0.0" } });
   });
 });
 
