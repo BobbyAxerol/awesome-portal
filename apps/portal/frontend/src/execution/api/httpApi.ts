@@ -57,7 +57,7 @@ import {
 } from "../v2/readers/dispatch";
 import { refusalReason } from "./schemaGuard";
 import { readPaperWorkbenchProfile } from "../v2/readers/paperRead";
-import { selectedPaperProfile, withPaperProfile } from "../paperProfile";
+import { paperProfileOfAccountId, selectedPaperProfile, withPaperProfile } from "../paperProfile";
 import { DUPLICATE_OPEN_APPROVAL, approvalCreateViolations, duplicateApprovalId, problemViolations } from "../v2/readers/approvalCreate";
 import { operationalQueueSearch, readIncidentRootV2, readOperationalQueueV2 } from "../v2/readers/operationalQueue";
 import { pendingRecallDiscoveryAnswers, pendingRecallDiscoveryUrl, readPendingRecallDiscoveryV1 } from "../v2/readers/pendingRecallDiscovery";
@@ -570,7 +570,11 @@ export function createHttpApi({ policy, signal, readScope = {} }: HttpApiOptions
       "The live review",
     );
   const getAccountBroker360 = (accountId: string): Promise<Result<ProfileEnvelope>> =>
-    readGet(`/screens/accounts/${encodeURIComponent(accountId)}`, readProfileEnvelope, "The account 360");
+    readGet(
+      withPaperProfile(`/screens/accounts/${encodeURIComponent(accountId)}`, selectedPaperProfile() ?? paperProfileOfAccountId(accountId)),
+      readProfileEnvelope,
+      "The account 360",
+    );
   const getAlpha360Resource = (alphaId: string): Promise<Result<ProfileEnvelope>> =>
     readGet(`/resources/alphas/${encodeURIComponent(alphaId)}`, readProfileEnvelope, "The alpha resource");
   // R-3: the same route, read by `schema_version` (legacy v1 envelope or the SCOPED_V2 raw-facts body); the legacy method above is unchanged.
@@ -583,7 +587,11 @@ export function createHttpApi({ policy, signal, readScope = {} }: HttpApiOptions
   const getPortfolio360Resource = (portfolioId: string): Promise<Result<ProfileEnvelope>> =>
     readGet(withPaperProfile(`/resources/portfolios/${encodeURIComponent(portfolioId)}`), readProfileEnvelope, "The portfolio resource");
   const getAccount360Resource = (accountId: string): Promise<Result<ProfileEnvelope>> =>
-    readGet(withPaperProfile(`/resources/accounts/${encodeURIComponent(accountId)}`), readProfileEnvelope, "The account resource");
+    readGet(
+      withPaperProfile(`/resources/accounts/${encodeURIComponent(accountId)}`, selectedPaperProfile() ?? paperProfileOfAccountId(accountId)),
+      readProfileEnvelope,
+      "The account resource",
+    );
   const getBindingResource = (bindingId: string): Promise<Result<ProfileEnvelope>> =>
     readGet(`/resources/bindings/${encodeURIComponent(bindingId)}`, readProfileEnvelope, "The binding resource");
   const getFinancialChart = (query: FinancialChartQuery): Promise<Result<FinancialChartPayload>> =>

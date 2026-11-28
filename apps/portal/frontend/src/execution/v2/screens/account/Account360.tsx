@@ -27,7 +27,7 @@ import { PhysicalBinding } from "./PhysicalBinding";
 import { ActivityPanel, DrawdownBlock, EquityBlock } from "./readPanels";
 import { AllocationsPanel, AuthorityKpis, FeesPanel, MarginPanel, PositionsPanel, ReconciliationPanel, SleevesPanel, type PanelContext } from "./panels";
 import { EnvironmentWord, Fact, Na, PhysicalProvenance, PortfolioName, ProductWord, StateFlag, WITHHELD } from "./parts";
-import { PaperProfileBar, usePaperProfile } from "../../../paperProfile";
+import { PaperProfileBar, paperProfileOfAccountId, usePaperProfile, type PaperProfileId } from "../../../paperProfile";
 import { useAccountResource, useBindingDetail, useBindingExposure } from "./reads";
 import {
   RELATION_LABEL, capitalRows, TABS, ageAtRead, chooseCurrency, credentialView, deploymentHref, freshnessFlag, humanize,
@@ -64,7 +64,8 @@ const ACCOUNT_PAPER_PROFILES = ["PAPER_BINANCE_USDM", "PAPER_OKX_SWAP"] as const
 export function Account360({ api, accountId }: Account360Props) {
   const [params] = useSearchParams();
   const paperSelection = usePaperProfile();
-  const resource = useAccountResource(api, accountId, paperSelection.selected);
+  const inferredPaperProfile = paperProfileOfAccountId(accountId);
+  const resource = useAccountResource(api, accountId, paperSelection.selected ?? inferredPaperProfile);
   // Back by source: the Accounts list as the reader left it, a Portfolio, or the Approvals cockpit (audit #8).
   const origin = backLinkFor(params, { kind: "accounts" }, ACCOUNT_BACK_SOURCES);
   const back = (
@@ -107,6 +108,7 @@ export function Account360({ api, accountId }: Account360Props) {
       api={api}
       accountId={accountId}
       profile={state.value}
+      inferredPaperProfile={inferredPaperProfile}
       staleReason={state.stale}
       refreshing={resource.refreshing}
       reload={resource.reload}
@@ -119,13 +121,14 @@ interface LoadedProps {
   api: ExecutionApi;
   accountId: string;
   profile: ProfileEnvelope;
+  inferredPaperProfile: PaperProfileId | null;
   staleReason: string | null;
   refreshing: boolean;
   reload(): void;
   back: ReactNode;
 }
 
-function Loaded({ api, accountId, profile, staleReason, refreshing, reload, back }: LoadedProps) {
+function Loaded({ api, accountId, profile, inferredPaperProfile, staleReason, refreshing, reload, back }: LoadedProps) {
   const url = useExecUrlState();
   const [params] = useSearchParams();
   const tabsId = useId();
@@ -287,7 +290,7 @@ function Loaded({ api, accountId, profile, staleReason, refreshing, reload, back
           <h1 className="exec-acct-title">{title}</h1>
           {subtitle ? <p className="exec-acct-subtitle">{subtitle}</p> : null}
         </div>
-        {paperDelivered === null ? null : <PaperProfileBar delivered={paperDelivered} allowed={ACCOUNT_PAPER_PROFILES} />}
+        {paperDelivered === null ? null : <PaperProfileBar delivered={paperDelivered} allowed={ACCOUNT_PAPER_PROFILES} defaultProfile={inferredPaperProfile} />}
         <div className="exec-acct-controls">
           <span className="exec-acct-seg" role="group" aria-label="View">
             <button type="button" className="exec-acct-segbtn" aria-pressed={sleeve} onClick={() => setMode("sleeve")}>Sleeve</button>

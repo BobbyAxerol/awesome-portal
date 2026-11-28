@@ -796,7 +796,7 @@ describe("N22 full Paper read product BFF", () => {
       reason_code: "N28_MARKET_CANDLES_SOURCE_NOT_ACTIVATED",
     }));
     expect(result.capabilities).toContainEqual(expect.objectContaining({ capability_id: "venue.calendar" }));
-    expect(source.calls).toHaveLength(7);
+    expect(source.calls).toHaveLength(9);
   });
 
   it("EDS-03 resolves a deployment outside the first global page before it reads any workbench branch", async () => {
@@ -820,7 +820,7 @@ describe("N22 full Paper read product BFF", () => {
     expect(result.data.deployment).toMatchObject({ deployment_id: "dep_200", strategy_id: "str_200" });
     expect(result.data.orders).toEqual([expect.objectContaining({ order_id: "ord_target", submitted_at_ms: Date.parse("2026-09-05T00:01:00.000Z") })]);
     expect(result.panels.orders).toMatchObject({ state: "READY", coverage: { returned_count: 1, truncated: false } });
-    expect(source.calls).toHaveLength(7);
+    expect(source.calls).toHaveLength(9);
     expect(source.calls.every((call) => {
       const scope = call.query.deploymentScope as Record<string, unknown> | undefined;
       return scope?.deploymentId === "dep_200" && scope.strategyId === "str_200" && scope.accountId === "acc_200";
@@ -1038,19 +1038,28 @@ describe("N22 full Paper read product BFF", () => {
     expect(facts.runtime.runtime_state).toEqual({
       availability: "NOT_PUBLISHED", value: null, reason_code: "SOURCE_RUNTIME_STATE_FIELD_NOT_PUBLISHED",
     });
-    // The workbench screen is not bound to the sessions / reconciliation relations: typed absence, not an empty list.
-    expect(facts.sessions).toMatchObject({
-      availability: "NOT_PUBLISHED", reason_code: "PAPER_WORKBENCH_RELATION_NOT_BOUND_TO_SCREEN", rows: [], returned_count: 0,
-    });
-    expect(facts.reconciliation.verdict).toEqual({
-      availability: "NOT_PUBLISHED", value: null, reason_code: "PAPER_WORKBENCH_RELATION_NOT_BOUND_TO_SCREEN",
-    });
-    expect(source.calls.map((call) => call.relation)).not.toContain("execution_sessions");
-    expect(source.calls.map((call) => call.relation)).not.toContain("reconciliation_findings");
-    expect(source.calls).toHaveLength(7);
-    // The V1 `sessions` / `reconciliation` Records branches are not invented either.
-    expect(result.data.sessions).toBeUndefined();
-    expect(result.data.reconciliation).toBeUndefined();
+    // The workbench now reads the sessions / reconciliation relations: a source with none says so (no open findings, no sessions), never invented.
+    expect(facts.sessions).toMatchObject({ availability: "AVAILABLE", reason_code: null, rows: [], returned_count: 0 });
+    expect(facts.reconciliation.verdict).toEqual({ availability: "AVAILABLE", value: "NO_OPEN_FINDINGS", reason_code: null });
+    expect(facts.reconciliation.open_finding_count).toMatchObject({ availability: "AVAILABLE", value: 0 });
+    expect(source.calls.map((call) => call.relation)).toContain("execution_sessions");
+    expect(source.calls.map((call) => call.relation)).toContain("reconciliation_findings");
+    expect(source.calls).toHaveLength(9);
+  });
+
+  it("FE-067 reads the deployment's own state word as the Runtime chip: HALTED is shown, ACTIVE maps to RUNNING (owner decision), unknown stays absent", async () => {
+    for (const [word, expected] of [
+      ["HALTED", { availability: "AVAILABLE", value: "HALTED" }],
+      ["ACTIVE", { availability: "AVAILABLE", value: "RUNNING" }],
+      ["BOOTING", { availability: "NOT_PUBLISHED", reason_code: "RUNTIME_STATE_WORD_NOT_IN_CLOSED_VOCABULARY" }],
+    ] as const) {
+      const source = new FakeCurrentSource();
+      source.rows.set("strategy_deployments", [
+        { deployment_id: "dep_1", strategy_id: "str_1", account_id: "acc_1", mode: "paper", venue: "BINANCE", state: word },
+      ]);
+      const result = await service(source).workbench(principal(), "dep_1", false) as Record<string, any>;
+      expect(result.data.stage_facts.runtime.runtime_state, word).toMatchObject(expected);
+    }
   });
 
   it("FE-067 keeps stage_facts on the VN market variant too", async () => {
@@ -1060,7 +1069,7 @@ describe("N22 full Paper read product BFF", () => {
     ]);
     const result = await service(source).workbench(principal(), "dep_1", true) as Record<string, any>;
     expect(result.schema_version).toBe("execution.paper-workbench-vnm.v1");
-    expect(result.data.stage_facts.sessions.availability).toBe("NOT_PUBLISHED");
+    expect(result.data.stage_facts.sessions.availability).toBe("AVAILABLE");
   });
 
   it("FE-070 carries the VN market calendar only on the VN variant, every member typed NOT_PUBLISHED", async () => {

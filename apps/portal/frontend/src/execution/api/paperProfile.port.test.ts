@@ -93,12 +93,37 @@ describe("Paper profile selection on a Portfolio 360 page", () => {
 });
 
 describe("Paper profile selection on an Account 360 page", () => {
-  it("routes the account resource by the selected profile and leaves the default byte-identical", async () => {
+  it("routes the account resource and broker screen by the selected profile and leaves the default byte-identical", async () => {
     let calls = at("/deployments/accounts/acct_1?paper_profile=PAPER_OKX_SWAP");
     await api().getAccount360Resource("acct_1");
-    expect(calls.map((c) => c.replace(/^.*\/resources/, "/resources"))).toEqual(["/resources/accounts/acct_1?profile_id=PAPER_OKX_SWAP"]);
+    await api().getAccountBroker360("acct_1");
+    expect(calls.map((c) => c.replace(/^.*\/(resources|screens)/, "/$1"))).toEqual([
+      "/resources/accounts/acct_1?profile_id=PAPER_OKX_SWAP",
+      "/screens/accounts/acct_1?profile_id=PAPER_OKX_SWAP",
+    ]);
     calls = at("/deployments/accounts/acct_1");
     await api().getAccount360Resource("acct_1");
-    expect(calls.map((c) => c.replace(/^.*\/resources/, "/resources"))).toEqual(["/resources/accounts/acct_1"]);
+    await api().getAccountBroker360("acct_1");
+    expect(calls.map((c) => c.replace(/^.*\/(resources|screens)/, "/$1"))).toEqual([
+      "/resources/accounts/acct_1",
+      "/screens/accounts/acct_1",
+    ]);
+  });
+
+  it("infers PAPER_OKX_SWAP from an OKX paper account id on a direct URL without ?paper_profile=, while letting an explicit param win", async () => {
+    const okxId = "acct@v1@paper@okx@crossec-ema-pfl-v1@4f867c3e8d854e389d9568d65f2f9fda";
+    const encoded = encodeURIComponent(okxId);
+    let calls = at(`/deployments/accounts/${encoded}`);
+    await api().getAccount360Resource(okxId);
+    await api().getAccountBroker360(okxId);
+    expect(calls.map((c) => c.replace(/^.*\/(resources|screens)/, "/$1"))).toEqual([
+      `/resources/accounts/${encoded}?profile_id=PAPER_OKX_SWAP`,
+      `/screens/accounts/${encoded}?profile_id=PAPER_OKX_SWAP`,
+    ]);
+    calls = at(`/deployments/accounts/${encoded}?paper_profile=PAPER_BINANCE_USDM`);
+    await api().getAccount360Resource(okxId);
+    expect(calls.map((c) => c.replace(/^.*\/resources/, "/resources"))).toEqual([
+      `/resources/accounts/${encoded}?profile_id=PAPER_BINANCE_USDM`,
+    ]);
   });
 });

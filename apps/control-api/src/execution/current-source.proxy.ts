@@ -84,6 +84,9 @@ const N22_PAPER_SCREEN_BINDINGS = Object.freeze({
       "manager.positions": Object.freeze(["positions_v2"]),
       "manager.orders": Object.freeze(["orders"]),
       "manager.fills": Object.freeze(["fills"]),
+      // Stage facts of the Workbench: the Runtime / Reconciliation chips and the session table.
+      "manager.sessions": Object.freeze(["execution_sessions"]),
+      "manager.reconciliation": Object.freeze(["reconciliation_findings"]),
     }),
   }),
   EXECUTION_PAPER_WORKBENCH_VNM_SCREEN: Object.freeze({
@@ -103,6 +106,8 @@ const N22_PAPER_SCREEN_BINDINGS = Object.freeze({
       "manager.positions": Object.freeze(["positions_v2"]),
       "manager.orders": Object.freeze(["orders"]),
       "manager.fills": Object.freeze(["fills"]),
+      "manager.sessions": Object.freeze(["execution_sessions"]),
+      "manager.reconciliation": Object.freeze(["reconciliation_findings"]),
     }),
   }),
   EXECUTION_FULL_BLOTTER_SCREEN: Object.freeze({

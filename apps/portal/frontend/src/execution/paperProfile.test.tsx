@@ -99,4 +99,17 @@ describe("PaperProfileBar", () => {
     // A link that already names a profile keeps it.
     expect(withContext(okx + "?paper_profile=PAPER_BINANCE_USDM", "")).toContain("paper_profile=PAPER_BINANCE_USDM");
   });
+
+  it("honours an inferred defaultProfile without showing a mismatch banner and lets the reader switch explicitly", () => {
+    mount("/deployments/accounts/acct%40v1%40paper%40okx%40s%401", {
+      delivered: "PAPER_OKX_SWAP",
+      allowed: BOTH,
+      defaultProfile: "PAPER_OKX_SWAP",
+    });
+    expect(screen.queryByTestId("paper-profile-pending")).toBeNull();
+    const select = screen.getByRole("combobox", { name: "Paper profile" }) as HTMLSelectElement;
+    expect(select.value).toBe("PAPER_OKX_SWAP");
+    fireEvent.change(select, { target: { value: "PAPER_BINANCE_USDM" } });
+    expect(screen.getByTestId("where").textContent).toBe("/deployments/accounts/acct%40v1%40paper%40okx%40s%401?paper_profile=PAPER_BINANCE_USDM");
+  });
 });

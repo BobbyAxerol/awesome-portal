@@ -143,6 +143,8 @@ const OBSERVATION_SCREEN_SUPPLEMENTS: Readonly<Record<
     ],
     "manager.reconciliation:reconciliation_findings": [
       "PAPER_TRADING_SCREEN",
+      "EXECUTION_PAPER_WORKBENCH_SCREEN",
+      "EXECUTION_PAPER_WORKBENCH_VNM_SCREEN",
       "EXECUTION_ACCOUNT_BROKER_360_SCREEN",
     ],
     "manager.venue-accounts:venue_accounts": ["EXECUTION_ACCOUNT_BROKER_360_SCREEN"],
@@ -150,6 +152,7 @@ const OBSERVATION_SCREEN_SUPPLEMENTS: Readonly<Record<
     "manager.sessions:execution_sessions": [
       "PAPER_TRADING_SCREEN",
       "EXECUTION_PAPER_WORKBENCH_SCREEN",
+      "EXECUTION_PAPER_WORKBENCH_VNM_SCREEN",
       "EXECUTION_ALPHA_360_SCREEN",
       "EXECUTION_ACCOUNT_BROKER_360_SCREEN",
     ],

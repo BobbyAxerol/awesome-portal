@@ -100,6 +100,8 @@ interface PaperHistoryDepth {
 const DEPLOYMENT_FIELDS = [
   "deployment_id", "strategy_id", "account_id", "mode", "venue", "currency",
   "active", "portfolio_id", "account_policy_id", "risk_profile_id", "created_at", "updated_at",
+  // The source's own lifecycle word; the Workbench Runtime chip reads it through `runtime_state` (see `stageDeployment`).
+  "state",
 ] as const;
 const POSITION_FIELDS = [
   "position_id", "strategy_id", "account_id", "mode", "venue", "instrument_id",
@@ -191,7 +193,25 @@ const WORKBENCH_SPECS: readonly RelationSpec[] = [
   spec("performance", "manager.performance", "performance_snapshots", PERFORMANCE_FIELDS, 200),
   spec("account_equity", "manager.performance", "account_equity_snapshots", ACCOUNT_EQUITY_FIELDS, 200),
   spec("portfolio_equity", "manager.performance", "portfolio_equity_snapshots", PORTFOLIO_EQUITY_FIELDS, 200),
+  // The Reconciliation chip and the session table of the stage facts. Zero rows from the source read as "no open findings" / no sessions,
+  // never as invented data (see stage-facts.ts: the verdict names its basis).
+  spec("sessions", "manager.sessions", "execution_sessions", SESSION_FIELDS, 200),
+  spec("reconciliation", "manager.reconciliation", "reconciliation_findings", RECONCILIATION_FIELDS, 200),
 ];
+
+/**
+ * The deployment row as the pure stage facts read it. The source's `state` word is the deployment's runtime word, so it is offered as
+ * `runtime_state`; per owner decision (2026-11-28), source lifecycle word `ACTIVE` (published by OKX Paper deployments) maps to the
+ * closed runtime word `RUNNING`. Any other word outside the closed vocabulary (RUNNING / PAUSED / HALTED / STOPPED) is still refused
+ * by `stage-facts.ts` as an honest absence, and boolean `active` is never read.
+ */
+export function stageDeployment(deployment: Record<string, unknown> | null): Record<string, unknown> | null {
+  if (deployment === null) return null;
+  if (deployment.runtime_state !== undefined && deployment.runtime_state !== null) return deployment;
+  if (typeof deployment.state !== "string") return deployment;
+  const word = deployment.state.trim().toUpperCase();
+  return { ...deployment, runtime_state: word === "ACTIVE" ? "RUNNING" : deployment.state };
+}
 
 /** The rows and state of one fetched relation, for the derived blocks that read it. */
 function relationRows(relations: readonly RelationResult[], key: string) {
@@ -566,7 +586,7 @@ export class PaperReadService {
         // sessions or reconciliation relations, so today those two are typed NOT_PUBLISHED with a reason;
         // they publish the moment a read carries the relation (no change here).
         stage_facts: buildStageFacts({
-          deployment: deployment ?? null,
+          deployment: stageDeployment(deployment ?? null),
           sessions: paperRelationInput(relations, "sessions"),
           reconciliation: paperRelationInput(relations, "reconciliation"),
           reconciliationAsOf: relations.find((item) => item.spec.key === "reconciliation")?.page?.asOf ?? null,

@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { ControlApiConfig } from "../src/config";
 import { AuthSession, PortalUser } from "../src/domain";
@@ -1260,5 +1262,23 @@ describe("resource controller profile_id for an Account 360", () => {
     await expect(controller.account(request, "acct_1", { profile_id: "PAPER_OKX_SWAP" }))
       .rejects.toMatchObject({ code: "PAPER_PROFILE_NOT_ALLOWED", status: 400 });
     expect(read).not.toHaveBeenCalled();
+  });
+});
+
+/** Real replica payloads (SELECT-only export of execution_profile_projection_snapshots); skipped where the export is absent. */
+const REPLICA_DIR = process.env.PORTAL_REPLICA_SNAPSHOT_DIR ?? "";
+const haveReplica = REPLICA_DIR !== "" && existsSync(resolve(REPLICA_DIR, "snap_PAPER_OKX_SWAP.json")) && existsSync(resolve(REPLICA_DIR, "snap_PAPER_BINANCE_USDM.json"));
+
+describe.skipIf(!haveReplica)("Account 360 positions on the replica snapshots (PAPER_OKX_SWAP)", () => {
+  it("reads the OKX account's 96 positions under PAPER_OKX_SWAP and none under the default Binance profile", async () => {
+    const load = (id: string): ProfileProjectionSnapshot => ({ ...snapshot({}), document: JSON.parse(readFileSync(resolve(REPLICA_DIR, `snap_${id}.json`), "utf8")) });
+    const repository = new FakeProjectionRepository(new Map([["paper:PAPER_BINANCE_USDM", load("PAPER_BINANCE_USDM")], ["paper:PAPER_OKX_SWAP", load("PAPER_OKX_SWAP")]]));
+    const cfg = { ...config(), EXECUTION_EDGE_PAPER_PROFILE_ID: "PAPER_BINANCE_USDM" } as ControlApiConfig;
+    const reader = new ResourceReadService(cfg, repository as unknown as ExecutionProfileProjectionRepository);
+    const account = "acct@v1@paper@okx@v220-w60-sim1@ccf3f2d311524e0b9d6b84336fef258b";
+    const okx = await reader.read({ ...principal(), paperProfileId: "PAPER_OKX_SWAP" }, "ACCOUNT", account, "paper") as Record<string, any>;
+    expect(okx.data.positions).toHaveLength(96);
+    const byDefault = await reader.read(principal(), "ACCOUNT", account, "paper") as Record<string, any>;
+    expect(byDefault.data.positions ?? []).toHaveLength(0);
   });
 });

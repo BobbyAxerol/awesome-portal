@@ -1,9 +1,11 @@
-import { Controller, Logger, Get, Inject, Param, Query, Req, UseGuards } from "@nestjs/common";
+import { Controller, Logger, Get, Inject, Optional, Param, Query, Req, UseGuards } from "@nestjs/common";
 import { screenEnvelopeV2From, screenResponseMetrics, wantsScreenV2 } from "../execution/screen-envelope-v2";
 import { FastifyRequest } from "fastify";
 import { AuthSession, PortalUser } from "../domain";
 import { SessionGuard } from "../facade/session.guard";
 import { WorkspacesRepository } from "../repos/workspaces";
+import { ControlApiConfig, resolvePaperReadProfile } from "../config";
+import { CONTROL_API_CONFIG } from "../tokens";
 import { AccountBrokerQuerySchema, ProfileOverviewQuerySchema } from "./contracts";
 import { ProfileReadService } from "./profile-read.service";
 
@@ -22,6 +24,7 @@ export class ProfileReadController {
   constructor(
     @Inject(ProfileReadService) private readonly profiles: ProfileReadService,
     @Inject(WorkspacesRepository) private readonly workspaces: WorkspacesRepository,
+    @Optional() @Inject(CONTROL_API_CONFIG) private readonly config?: ControlApiConfig,
   ) {}
 
   @Get("/sandbox")
@@ -48,7 +51,15 @@ export class ProfileReadController {
     if (!(await this.workspaces.canReadExecution(workspaceId, request.portalUser.userId, query.data.environment))) {
       throw new ProfileReadError("WORKSPACE_NOT_FOUND", 404);
     }
+    // Absent = today's behaviour. Present and off the allow-list = typed 400, never the default.
+    let paperProfileId: string | undefined;
+    if (query.data.profile_id !== undefined) {
+      const resolved = this.config ? resolvePaperReadProfile(this.config, query.data.profile_id) : null;
+      if (!resolved) throw new ProfileReadError("PAPER_PROFILE_NOT_ALLOWED", 400);
+      paperProfileId = resolved;
+    }
     const result = await this.profiles.accountBroker({
+      ...(paperProfileId ? { paperProfileId } : {}),
       user: request.portalUser,
       session: request.portalSession,
       workspaceId,

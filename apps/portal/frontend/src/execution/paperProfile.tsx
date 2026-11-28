@@ -85,6 +85,8 @@ export interface PaperProfileBarProps {
   delivered: string | null;
   /** `read_profiles` of the last body: what this stack will serve. */
   allowed: readonly PaperProfileId[];
+  /** Optional profile inferred from the resource identity (e.g. an OKX account id opened by direct URL without `?paper_profile=`). */
+  defaultProfile?: PaperProfileId | null;
 }
 
 /**
@@ -94,12 +96,12 @@ export interface PaperProfileBarProps {
  */
 let lastAllowed: readonly PaperProfileId[] = [];
 
-export function PaperProfileBar({ delivered, allowed: published }: PaperProfileBarProps) {
+export function PaperProfileBar({ delivered, allowed: published, defaultProfile = null }: PaperProfileBarProps) {
   const { selected, select } = usePaperProfile();
   // A failed or loading read publishes no list; keep the last one so the reader can always switch back.
   if (published.length > 0) lastAllowed = published;
   const allowed = published.length > 0 ? published : lastAllowed;
-  const requested = selected ?? allowed[0] ?? null;
+  const requested = selected ?? defaultProfile ?? allowed[0] ?? null;
   const mismatch = delivered !== null && requested !== null && delivered !== requested;
   return (
     <div className="exec-paper-profile" data-testid="paper-profile-bar">
@@ -108,7 +110,7 @@ export function PaperProfileBar({ delivered, allowed: published }: PaperProfileB
       {allowed.length > 1 ? (
         <label className="exec-paper-profile-select">
           <span className="exec-paper-profile-switch">Switch</span>
-          <select value={requested ?? ""} onChange={(event) => select(event.target.value === allowed[0] ? null : event.target.value)} aria-label="Paper profile">
+          <select value={requested ?? ""} onChange={(event) => select(defaultProfile == null && event.target.value === allowed[0] ? null : event.target.value)} aria-label="Paper profile">
             {allowed.map((id) => <option key={id} value={id}>{profileLabel(id)}</option>)}
           </select>
         </label>

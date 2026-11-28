@@ -33,6 +33,8 @@ export interface ProfileReadPrincipal {
   workspaceId: string;
   /** Trusted session workspace, distinct from a retained source workspace. */
   viewerWorkspaceId?: string;
+  /** The Paper profile this request selected (validated against the allow-list); absent = the stack default. Account 360 only. */
+  paperProfileId?: string;
 }
 
 interface RelationSpec {
@@ -214,7 +216,9 @@ export class ProfileReadService {
     // Do not let a rejected profile return while sibling reads are still
     // registering their obligations in the same composition.
     const settled = await Promise.allSettled(environments.map(async (environment) => {
-      const profile = PROFILE[environment];
+      // The Paper book follows the selected Paper profile (the source read and the lineage check both name it); other books are fixed.
+      const profile = environment === "paper" && principal.paperProfileId !== undefined
+        ? { profileId: principal.paperProfileId, mode: "paper" } as const : PROFILE[environment];
       const context: ManagerReadContext = {
         ...profile,
         errorPrefix: environment === "paper" ? "N22" : "N23",
