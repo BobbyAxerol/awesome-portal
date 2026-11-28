@@ -134,6 +134,14 @@ describe("nothing from the server's own text reaches the operator", () => {
     expect(text).not.toContain("entity alpha_id");
   });
 
+  it("classifies ANALYTICS_UPSTREAM_UNAVAILABLE as infrastructure with explicit owner instead of unrecognised", () => {
+    const f = readAnalyticsFailure({ error: { code: "ANALYTICS_UPSTREAM_UNAVAILABLE" } }, 503);
+    expect(f.kind).toBe("infrastructure");
+    expect(f.panelStatus).toBe("unavailable");
+    expect(analyticsFailureReason(f)).toContain("Execution Edge / Portal Core");
+    expect(analyticsFailureReason(f)).not.toContain("does not recognise");
+  });
+
   it("does not leak an exception string from an unknown failure either", () => {
     const f = readAnalyticsFailure(
       { error: { code: "BOOM", message: "thread 'main' panicked at src/lib.rs:41" } },

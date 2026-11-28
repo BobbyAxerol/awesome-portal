@@ -43,7 +43,7 @@ import { useSession } from "../../../../auth/session";
 import { PanelSkeleton, PanelState } from "../../../components/states";
 import { ExecutionSurface } from "../../../ExecutionSurface";
 import { CardsTable, type CardsColumn } from "../../cardsTable";
-import { GapWhy, NaWhy, NotAvailableLine, SectionPanel, gapTitle } from "../../blocks";
+import { GapWhy, NaWhy, NotAvailableLine, SectionPanel, gapTitle, withOwner } from "../../blocks";
 import { Drawer, DockAction, useDockMode, useDockSelection } from "../../Drawer";
 import { Flag } from "../../Flag";
 import { useExecUrlState, withContext } from "../../urlState";
@@ -142,7 +142,7 @@ function rowActionOf(account: AccountSummary, me: string | null): ReactNode {
   const self = me !== null && account.userId === me;
   // Not a component, so no hook: the id is stable per account.
   const reasonId = `exec-usr-why-${account.userId}`;
-  const reason = self ? "You cannot disable yourself" : gapTitle(ROW_ACTION_FE, "Per-row action", CHANGES_ELSEWHERE);
+  const reason = self ? "You cannot disable yourself" : withOwner(gapTitle(ROW_ACTION_FE, "Per-row action", CHANGES_ELSEWHERE), ROW_ACTION_FE);
   // The click must not open the row's drawer: the control is off, and its reason is a disclosure of its own.
   // The signed-in account's reason is the design's own sentence, printed under the button: a rule of the screen, not a gap.
   return (
@@ -443,8 +443,8 @@ export default function UsersScreen({ client = DEFAULT_CLIENT, grantsClient, leg
                 {filtered ? <button type="button" className="exec-usr-btn" onClick={clearFilters}>Clear filters</button> : null}
                 <span className="exec-usr-invite">
                   <button type="button" className="exec-usr-btn" disabled aria-label="Invite account" aria-describedby="exec-usr-invite-why">Invite account</button>
-                  <span id="exec-usr-invite-why" className="exec-blk-sr">{gapTitle(ROW_ACTION_FE, "Invite", CHANGES_ELSEWHERE)}</span>
-                  <GapWhy name="Why Invite account is off" rows={[gapTitle(ROW_ACTION_FE, "Invite", CHANGES_ELSEWHERE)]} next={null} />
+                  <span id="exec-usr-invite-why" className="exec-blk-sr">{withOwner(gapTitle(ROW_ACTION_FE, "Invite", CHANGES_ELSEWHERE), ROW_ACTION_FE)}</span>
+                  <GapWhy name="Why Invite account is off" rows={[withOwner(gapTitle(ROW_ACTION_FE, "Invite", CHANGES_ELSEWHERE), ROW_ACTION_FE)]} next={null} />
                 </span>
               </div>
               <div className="exec-usr-unpub">
@@ -452,9 +452,9 @@ export default function UsersScreen({ client = DEFAULT_CLIENT, grantsClient, leg
                 <div className="exec-blk-sr">
                   <NotAvailableLine
                     facts={hasLastSignIn
-                      ? [{ label: "Role presets", why: gapTitle(PRESET_REQUESTS) }]
+                      ? [{ label: "Role presets", why: withOwner(gapTitle(PRESET_REQUESTS), PRESET_REQUESTS) }]
                       : [
-                          { label: "Role presets", why: gapTitle(PRESET_REQUESTS) },
+                          { label: "Role presets", why: withOwner(gapTitle(PRESET_REQUESTS), PRESET_REQUESTS) },
                           { label: "Last sign-in", id: LAST_SIGN_IN_REQUEST },
                         ]}
                   />

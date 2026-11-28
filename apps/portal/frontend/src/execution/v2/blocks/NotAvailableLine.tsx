@@ -7,7 +7,7 @@
  */
 import type { ReactNode } from "react";
 
-import { gapTitle, type NotPublishedId } from "./notPublished";
+import { gapTitle, withOwner, type NotPublishedId } from "./notPublished";
 import "../css/blocks.css";
 
 export interface UnavailableFact {
@@ -31,8 +31,11 @@ export interface NotAvailableLineProps {
 /** The request behind an id; a request that is not in the shared table (an id a screen still owns) has no label yet. */
 
 export function unavailableRows(facts: readonly UnavailableFact[]): string[] {
-  return facts
-    .map((fact) => (fact.id ? `${fact.label}: ${gapTitle(fact.id, null, fact.why)}` : `${fact.label}: ${fact.why ?? "Not available"}`));
+  return facts.map((fact) =>
+    fact.id
+      ? `${fact.label}: ${withOwner(gapTitle(fact.id, null, fact.why), fact.id)}`
+      : `${fact.label}: ${fact.why ?? "Not available"}`,
+  );
 }
 
 export function unavailableTitle(facts: readonly UnavailableFact[]): string {

@@ -21,6 +21,7 @@ import { NotFound } from "../../blocks/NotFound";
 import { readUtcEpochMs, type UtcEpochMs } from "../../../screenDataContract";
 import { formatAsOf } from "../../boundary";
 import { Flag } from "../../Flag";
+import { plainReason } from "../../plainReason";
 import { backLinkFor, withoutOrigin } from "../../backTo";
 import { ENV_LABEL, useExecUrlState, withContext } from "../../urlState";
 import { PhysicalBinding } from "./PhysicalBinding";
@@ -353,7 +354,15 @@ function Loaded({ api, accountId, profile, inferredPaperProfile, staleReason, re
           <GapWhy name="Why not available" rows={view.gaps.map((gap) => `${RELATION_LABEL[gap.relation] ?? gap.relation}: ${gap.code}`)} />
         </p>
       ) : null}
-      {reason !== undefined && status !== "ok" ? <p className="exec-acct-note">Source reasons: {reason}</p> : null}
+      {reason !== undefined && status !== "ok" ? (() => {
+        const readable = [...new Set(reason.split(/\s*\u00b7\s*/).map((part) => plainReason(part).text).filter(Boolean))].join(" · ");
+        return (
+          <p className="exec-acct-note" data-code={reason}>
+            Source status: {readable}
+            <span className="exec-acct-sr"> ({reason})</span>
+          </p>
+        );
+      })() : null}
 
       {status === "empty" ? (
         <PanelState status="empty" reason="The account resource published no rows for this account." />

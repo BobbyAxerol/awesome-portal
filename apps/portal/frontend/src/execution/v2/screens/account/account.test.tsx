@@ -903,6 +903,7 @@ describe("Account 360: states", () => {
     account("acc_okx_main");
     await loaded360("OKX main");
     expect((await screen.findAllByText(/BROKER_SYNC_UNAVAILABLE/)).length).toBeGreaterThan(0);
+    expect(document.querySelector(".exec-acct-note")?.textContent).not.toMatch(/^Source reasons:/);
     expect(whyText(screen.getByText("No data: Broker sync").parentElement)).toContain("Broker sync: BROKER_SYNC_UNAVAILABLE");
     expect(screen.getByRole("tablist", { name: "Account sections" })).toBeTruthy();
     expect(screen.getByText("Broker sync \u2014")).toBeTruthy();

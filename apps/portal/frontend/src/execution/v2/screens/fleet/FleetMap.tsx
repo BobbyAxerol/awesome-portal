@@ -17,7 +17,7 @@
 import { useMemo, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 
-import { NaWhy } from "../../blocks";
+import { AbsentValue, NaWhy } from "../../blocks";
 import { toGeometry } from "../../charts/decimal";
 import { useMediaQuery } from "../../useMediaQuery";
 import { Flag } from "../../Flag";
@@ -132,7 +132,14 @@ export function FleetMap({ rows, metricKeys, hrefFor, selectedKey, onOpen }: Fle
   const identity = chosen !== null && partitions.some(([key]) => key === chosen) ? chosen : partitions[0]?.[0] ?? null;
 
   if (metricKeys !== null && !metricKeys.includes(SIZE_KEY)) {
-    return <div className="exec-fleet-nppanel" role="status"><strong>Map</strong><p title={`${notPublished(ALLOCATION_GAP)}: the dataset does not carry allocation, which sizes the tiles.`}><span className="exec-fleet-sr">{notPublished(ALLOCATION_GAP)}: the dataset does not carry allocation, which sizes the tiles.</span><span aria-hidden="true">{"\u2014"}</span></p></div>;
+    return (
+      <div className="exec-fleet-nppanel" role="status">
+        <strong>Map</strong>
+        <p>
+          <AbsentValue gap={ALLOCATION_GAP.fe} reason={`${notPublished(ALLOCATION_GAP)} (owner: TS/Edge manager dataset — allocation is not carried yet to size the tiles).`} />
+        </p>
+      </div>
+    );
   }
   if (identity === null) {
     return (

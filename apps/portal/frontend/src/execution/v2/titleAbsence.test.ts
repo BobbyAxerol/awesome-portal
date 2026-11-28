@@ -43,7 +43,7 @@ const MAY_STAY: Readonly<Record<string, string>> = {
   "screens/fleet/FleetDrawer.tsx :: {reason.code}": "the reason is the visible label; the title is its code (an id tooltip)",
   "screens/operations/index.tsx :: {ready.queue.readTruth.reasonCode}": "the reason code of a quiet read-truth line is its tooltip by design (owner directive 2026-11-27)",
   "screens/portfolios/portfolio/index.tsx :: {branchSummary(resource.unavailableBranches)}": "the detail of the one-sentence branch banner is its tooltip by design (owner directive 2026-11-27)",
-  "blocks/AbsentValue.tsx :: {reason ?? undefined}": "the shared absent cell (owner directive 2026-11-27): the reason is the tooltip AND the aria-label, by design",
+  "blocks/AbsentValue.tsx :: {ownedReason ?? undefined}": "the shared absent cell (owner directive 2026-11-27): the reason with owner attribution is the tooltip AND the aria-label, by design",
   "shell/ContextBar.tsx :: {envLock.reason}": "the same reason is printed in the lock line and described by id",
 };
 

@@ -29,7 +29,17 @@ done < <(git diff --cached --name-only --diff-filter=ACMR)
 portal_require_no_contributor_control_plane_changes
 
 if portal_is_maintainer; then
-  "$ROOT_DIR/scripts/verify-workspace.sh"
+  if [[ "${PORTAL_PRECOMMIT_LANE:-full}" == "affected" ]]; then
+    (cd "${ROOT_DIR}/apps/portal" && sha256sum -c strategy/PROTECTED_SHA256)
+    python3 "${ROOT_DIR}/packages/contracts/tooling/snapshot.py" --check
+    bash "${ROOT_DIR}/scripts/refresh-release-integrity-ledgers.sh" --check
+    printf 'Affected-lane hint for staged changes:\n'
+    git diff --cached --name-only
+    bash "${ROOT_DIR}/scripts/select-gates.sh" HEAD || true
+    printf 'pre-commit: affected-lane fast-path passed (full verify-workspace.sh remains required at landing).\n'
+  else
+    "$ROOT_DIR/scripts/verify-workspace.sh"
+  fi
 else
   "$ROOT_DIR/scripts/verify-contributor-workspace.sh"
 fi

@@ -41,7 +41,7 @@ import { useSearchParams } from "react-router-dom";
 import type { ExecutionApi } from "../../../api/ports";
 import { PanelState } from "../../../components/states";
 import { useDockMode, useDockSelection } from "../../Drawer";
-import { GapWhy, Kpi, KpiStrip } from "../../blocks";
+import { AbsentValue, GapWhy, Kpi, KpiStrip } from "../../blocks";
 import { Flag } from "../../Flag";
 import type { FlagKind } from "../../flagKinds";
 import { isV2Screen } from "../../flags";
@@ -581,9 +581,8 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
   const unpublishedView = (fact: { fe: string; what: string }) => (
     <div className="exec-fleet-nppanel" role="status">
       <strong>{fact.what}</strong>
-      <p title={notPublished(fact)}>
-        <span className="exec-fleet-sr">{notPublished(fact)}</span>
-        <span aria-hidden="true">{"\u2014"}</span>
+      <p>
+        <AbsentValue gap={fact.fe} reason={`${notPublished(fact)} (owner: TS/Edge/Core manager dataset — not published yet).`} />
       </p>
     </div>
   );

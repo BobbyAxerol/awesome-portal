@@ -40,6 +40,20 @@ describe("plainReason", () => {
     expect(plainReason("Deployment DEP_CANARY_01 is paused").text).toBe("Deployment DEP_CANARY_01 is paused");
     expect(plainReason("Nothing to say.").codes).toEqual([]);
   });
+  it("rewrites EDS07, EDS04, and ANALYTICS upstream codes with explicit owner attribution while retaining codes", () => {
+    const mirror = plainReason("EDS07_DURABLE_MIRROR_READS_DISABLED");
+    expect(mirror.text).toBe("Durable history mirror reads are disabled on this environment (owner: Portal Core)");
+    expect(mirror.codes).toEqual(["EDS07_DURABLE_MIRROR_READS_DISABLED"]);
+
+    const eds04 = plainReason("EDS04_MARGIN_BALANCES_RELATION_NOT_PROJECTED");
+    expect(eds04.text).toBe("Margin balances relation is not projected for this profile yet (owner: Execution Edge / Trading System)");
+    expect(eds04.codes).toEqual(["EDS04_MARGIN_BALANCES_RELATION_NOT_PROJECTED"]);
+
+    const upstream = plainReason("ANALYTICS_UPSTREAM_UNAVAILABLE");
+    expect(upstream.text).toBe("The analytics service is currently unavailable (owner: Execution Edge / Portal Core)");
+    expect(upstream.codes).toEqual(["ANALYTICS_UPSTREAM_UNAVAILABLE"]);
+  });
+
   it("hasMachineCode", () => {
     expect(hasMachineCode("x (A_B)")).toBe(true);
     expect(hasMachineCode("plain words")).toBe(false);

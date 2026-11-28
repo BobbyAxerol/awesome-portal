@@ -66,6 +66,80 @@ export type NotPublishedId = keyof typeof FE_REQUEST_LABEL;
 /** Single request ids only (no composites). */
 export type FeId = Extract<NotPublishedId, `FE-${number}`>;
 
+export const FE_REQUEST_OWNER: Readonly<Record<string, string>> = {
+  "FE-005": "Trading System / Portal Core",
+  "FE-006": "Trading System / Portal Core",
+  "FE-011": "Portal Core",
+  "FE-012": "Portal Core",
+  "FE-013": "Trading System / Portal Core",
+  "FE-014": "Portal Core",
+  "FE-015": "Portal Core",
+  "FE-016": "Portal Core",
+  "FE-017": "Trading System / Portal Core",
+  "FE-020": "Portal Core",
+  "FE-021": "Portal Core",
+  "FE-024": "Portal Core",
+  "FE-025": "Trading System / Portal Core",
+  "FE-026": "Portal Core",
+  "FE-027": "Trading System / Portal Core",
+  "FE-028": "Trading System / Portal Core",
+  "FE-029": "Trading System / Portal Core",
+  "FE-030": "Portal Core",
+  "FE-031": "Portal Core",
+  "FE-032": "Trading System / Portal Core",
+  "FE-033": "Trading System / Portal Core",
+  "FE-034": "Trading System / Portal Core",
+  "FE-035": "Portal Core",
+  "FE-037": "Portal Core",
+  "FE-038": "Portal Core",
+  "FE-042": "Portal Core",
+  "FE-043": "Portal Core",
+  "FE-052": "Execution Edge / Portal Core",
+  "FE-053": "Portal Core",
+  "FE-066": "Portal Core",
+  "FE-067": "Execution Edge / Portal Core",
+  "FE-068": "Portal Core",
+  "FE-069": "Portal Core",
+  "FE-070": "Execution Edge / Portal Core",
+  "FE-071": "Trading System / Portal Core",
+  "FE-072": "Execution Edge / Trading System / Portal Core",
+  "A360-1": "Execution Edge / Portal Core",
+  "A360-2": "Execution Edge / Portal Core",
+  "A360-3": "Execution Edge / Portal Core",
+  "A360-4": "Execution Edge / Portal Core",
+  "BQ-FLEET-ALLOC": "Trading System / Execution Edge",
+  "FE-STAGE-ENTRY": "Trading System / Execution Edge / Portal Core",
+};
+
+/** Owner(s) responsible for a gap request id or composite (`"FE-015, FE-026"` / `"FE-027/028"`). */
+export function feOwner(id?: string | null): string | null {
+  if (!id) return null;
+  const direct = FE_REQUEST_OWNER[id];
+  if (direct !== undefined) return direct;
+  const expanded: string[] = [];
+  for (const token of id.split(/[,\s]+/).filter(Boolean)) {
+    const slash = /^(FE-)(\d+)\/(\d+)$/.exec(token);
+    if (slash) expanded.push(`${slash[1]}${slash[2]}`, `${slash[1]}${slash[3]}`);
+    else expanded.push(token);
+  }
+  const owners: string[] = [];
+  for (const token of expanded) {
+    const entry = FE_REQUEST_OWNER[token];
+    if (!entry) continue;
+    for (const part of entry.split("/").map((p) => p.trim()).filter(Boolean)) {
+      if (!owners.includes(part)) owners.push(part);
+    }
+  }
+  return owners.length > 0 ? owners.join(" / ") : null;
+}
+
+/** Attach explicit owner attribution to tooltip/aria prose when a request id maps to an owner. */
+export function withOwner(text: string, id?: string | null): string {
+  const owner = feOwner(id);
+  if (!owner || /\bowner:/i.test(text)) return text;
+  return `${text} \u00b7 Owner: ${owner}`;
+}
+
 /** The label of a request id, for a tooltip or a legend. */
 export function feLabel(id: NotPublishedId): string {
   return FE_REQUEST_LABEL[id];
@@ -314,7 +388,10 @@ export interface GapItem {
 export function GapLine({ items, because }: { items: readonly GapItem[]; because?: string | null }) {
   if (items.length === 0) return null;
   const labels = items.map((item) => item.label).join(", ");
-  const rows = items.map((item) => `${item.label}: ${item.id ? gapTitle(item.id, null, item.reason) : `${NOT_PUBLISHED}${item.reason ? ` · ${item.reason}` : ""}`}`);
+  const rows = items.map((item) => {
+    const base = item.id ? gapTitle(item.id, null, item.reason) : `${NOT_PUBLISHED}${item.reason ? ` \u00b7 ${item.reason}` : ""}`;
+    return `${item.label}: ${withOwner(base, item.id)}`;
+  });
   // Owner directive 2026-11-27: a neutral line (what has no data), the reasons only in the tooltip and for assistive tech.
   return (
     <p className="exec-blk-gaps" data-gap={items.flatMap((item) => (item.id ? [item.id] : [])).join(" ") || undefined} title={rows.join("\n")}

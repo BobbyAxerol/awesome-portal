@@ -21,9 +21,18 @@ const ADVICE: Readonly<Record<string, string>> = {
   CANARY_ENVELOPE_NOT_FOUND: "Check the id or go back to Alpha Fleet.",
 };
 
-/** Whole-phrase rewrites for the few sentences a reader builds around a code. */
+const humanizeSlug = (slug: string): string => slug.toLowerCase().replace(/_/g, " ");
+
+/** Whole-phrase rewrites for server/reader codes that should read as plain English with an explicit owner. */
 const PHRASES: ReadonlyArray<readonly [RegExp, (match: RegExpExecArray) => string]> = [
   [new RegExp(`lock="(${CODE})" treated as (${CODE})`), () => "the server's lock reason for this request is not one this build recognises, so the request is shown as not eligible"],
+  [/\b(EDS07_DURABLE_MIRROR_READS_DISABLED)\b/, () => "Durable history mirror reads are disabled on this environment (owner: Portal Core)"],
+  [/\b(ANALYTICS_UPSTREAM_UNAVAILABLE)\b/, () => "The analytics service is currently unavailable (owner: Execution Edge / Portal Core)"],
+  [/\b(ANALYTICS_UPSTREAM_ROUTE_ABSENT)\b/, () => "The analytics route is not published on the source system (owner: Execution Edge)"],
+  [/\b(ANALYTICS_UPSTREAM_REJECTED)\b/, () => "The source system rejected this analytics query (owner: Execution Edge / Portal Core)"],
+  [/\b(EDS04_[A-Z0-9_]+_RELATION_NOT_PROJECTED)\b/, (m) => `${capitalise(humanizeSlug(m[1].slice(6, -"_RELATION_NOT_PROJECTED".length) || "source"))} relation is not projected for this profile yet (owner: Execution Edge / Trading System)`],
+  [/\b(EDS04_[A-Z0-9_]+)\b/, (m) => `${capitalise(humanizeSlug(m[1].slice(6) || "source"))} is unavailable on this profile (owner: Execution Edge / Trading System)`],
+  [/\b(EDS07_[A-Z0-9_]+)\b/, (m) => `Durable history mirror read unavailable: ${humanizeSlug(m[1].slice(6) || "relation")} (owner: Portal Core)`],
 ];
 
 export interface PlainReason {
