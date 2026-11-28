@@ -161,8 +161,9 @@ cp "${ROOT_DIR}/compose.yaml" "${DEPS_DIR}/compose.yaml"
 # A4-D15 · the deployment's own bootstrap input, so a test can assert against
 # the file that actually ships rather than a copy of it written by hand. That
 # hand-written copy is why an unclaimed owner anchor reached a release branch.
-mkdir -p "${WORK_DIR}/deploy/control-api"
+mkdir -p "${WORK_DIR}/deploy/control-api" "${WORK_DIR}/packages/contracts/ai-native/templates"
 cp -a "${ROOT_DIR}/deploy/control-api/bootstrap-users.yaml" "${WORK_DIR}/deploy/control-api/"
+cp -a "${ROOT_DIR}/packages/contracts/ai-native/templates/." "${WORK_DIR}/packages/contracts/ai-native/templates/"
 
 # Paper-history qualification deliberately exercises the real pure browser
 # reader/model after the HTTP producer; do not replace that boundary with a
