@@ -546,10 +546,16 @@ describe("the auto-open is once, filter-aware and does not take focus", () => {
   it("a pane the reader opened themselves takes focus and gives it back to that row on Close", async () => {
     mount();
     await loaded();
+    // The initial automatic selection must settle before this manual selection.
+    await waitFor(() => expect(search().get("sel")).toBe("health"), SLOW);
+    const initialPane = await dock();
+    expect(within(initialPane).getByRole("heading", { name: "System health" })).toBeTruthy();
     const row = within(tierTable("Read")).getAllByRole("row")[2]!;
     row.focus();
     fireEvent.click(row);
+    await waitFor(() => expect(row.getAttribute("data-selected")).toBe("true"), SLOW);
     const pane = await dock();
+    expect(pane).not.toBe(initialPane);
     await waitFor(() => expect(document.activeElement).toBe(pane), SLOW);
     fireEvent.click(within(pane).getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("complementary")).toBeNull(), SLOW);

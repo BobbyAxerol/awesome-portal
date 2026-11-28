@@ -139,7 +139,8 @@ describe("TEST_ONLY operator readback SQL is read-only and names real relations"
     const candidate = readFileSync(join(__dirname, "../src/execution-v2/current-human-candidate.sql"), "utf8");
     for (const relation of ["authority", "leases", "obligations", "native_read_obligations", "mutations"])
       expect(candidate).toMatch(new RegExp(`(TABLE|VIEW) elp210_candidate\\.${relation}\\b`));
-    const migrations = readdirSync(join(__dirname, "../migrations")).map(f => readFileSync(join(__dirname, "../migrations", f), "utf8")).join("\n");
+    const migrations = readdirSync(join(__dirname, "../migrations")).filter(f => f.endsWith(".sql"))
+      .map(f => readFileSync(join(__dirname, "../migrations", f), "utf8")).join("\n");
     for (const table of ["portal_access_policy_state", "portal_access_grants_v2", "portal_access_policy_events", "portal_users", "workspace_members"])
       expect(migrations, table).toContain(table);
   });

@@ -1,0 +1,45 @@
+{
+  "schema_version": "ai_native.provider-sample.v1",
+  "runtime": "FIXTURE",
+  "sample": "capabilities-absent",
+  "label": "S8-1 with FEATURE_AI_NATIVE_PROVIDER_ADAPTER on and no adapter registered: typed absence, never a 500.",
+  "responses": {
+    "aiNativeProviderCapabilitiesGetV1": {
+      "schema_version": "ai_native.provider_capabilities.v1",
+      "source": "NONE",
+      "absence": "PROVIDER_ADAPTER_NOT_REGISTERED",
+      "bridge_version": null,
+      "contract": null,
+      "policy_revision": null,
+      "capability_revision": null,
+      "connections": [],
+      "profiles": [],
+      "built_in_tools_policy": null,
+      "selected": {
+        "model_profile_ref": null,
+        "selection_source": "NONE"
+      },
+      "egress_policy_digest": "sha256:fa29d6f27a9b24b8501aedde7aea4de5ce4fc97d653598390a49eeaee60b93b0",
+      "optional_integrations": [
+        {
+          "id": "PORTAL_MCP",
+          "state": "NOT_ENABLED"
+        },
+        {
+          "id": "EXTERNAL_MARKET_MCP",
+          "state": "NOT_ENABLED"
+        },
+        {
+          "id": "DELEGATED_RESEARCH",
+          "state": "NOT_ENABLED"
+        },
+        {
+          "id": "SECONDARY_PROVIDER",
+          "state": "NOT_ENABLED"
+        }
+      ],
+      "as_of_utc_ms": 1792000000010,
+      "etag": "\"an-prov-74bf6e4458bef9e23a4b08a472cb53c2\""
+    }
+  }
+}

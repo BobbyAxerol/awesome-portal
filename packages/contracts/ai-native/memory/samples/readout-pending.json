@@ -1,0 +1,351 @@
+{
+  "schema_version": "ai_native.memory-sample.v1",
+  "sample": "readout-pending",
+  "runtime": "FIXTURE",
+  "label": "05 agent: the batch ran, no scoped run has evidence available yet; review WAITING_EVIDENCE, nothing sourced, EVIDENCE_PENDING stated.",
+  "responses": {
+    "aiNativeReadoutGetV1": {
+      "schema_version": "ai_native.readout.v1",
+      "session_id": "ses_nwoxwzrpggiykjjykkic",
+      "scope": {
+        "experiment_id": "xpt_i2y4daxjdm6jvxbaik3o",
+        "plan_revision_id": "pl_kldbjlzhijecy3rrvhc3",
+        "node_id": null,
+        "run_ids": [
+          "rrun_11111111111111111111111111111111",
+          "rrun_22222222222222222222222222222222",
+          "rrun_33333333333333333333333333333333",
+          "rrun_55555555555555555555555555555555",
+          "rrun_66666666666666666666666666666666"
+        ],
+        "lane": null
+      },
+      "selection_source": "LATEST_EXPERIMENT",
+      "selection_absence": null,
+      "source_kind": "REAL",
+      "question": {
+        "text": "Does RSI 9 beat RSI 14 out of sample on three windows?",
+        "from": "EXPERIMENT_QUESTION"
+      },
+      "ran": {
+        "counts": {
+          "planned_nodes": 6,
+          "reused_nodes": 2,
+          "admitted_new_runs": 3,
+          "not_started_nodes": 0,
+          "skipped_nodes": 0,
+          "unresolved_nodes": 0,
+          "failed_nodes": 1
+        },
+        "nodes": [
+          {
+            "node_id": "nod_24h7mw7qi2mttnzl3aro",
+            "node_key": "a.w1",
+            "label": "a · w1",
+            "disposition": "EXECUTE",
+            "state": "ADMITTED",
+            "run_id": "rrun_11111111111111111111111111111111",
+            "link_kind": "NEW"
+          },
+          {
+            "node_id": "nod_wgislpwwccvgztx27mia",
+            "node_key": "a.w2",
+            "label": "a · w2",
+            "disposition": "REUSE",
+            "state": "REUSED",
+            "run_id": "rrun_22222222222222222222222222222222",
+            "link_kind": "REUSE"
+          },
+          {
+            "node_id": "nod_lhg2gvfh5kqzbs52tv2c",
+            "node_key": "a.w3",
+            "label": "a · w3",
+            "disposition": "REUSE",
+            "state": "REUSED",
+            "run_id": "rrun_33333333333333333333333333333333",
+            "link_kind": "REUSE"
+          },
+          {
+            "node_id": "nod_qlgniclr5rzvkackmuka",
+            "node_key": "b.w1",
+            "label": "b · w1",
+            "disposition": "EXECUTE",
+            "state": "FAILED_BEFORE_ADMISSION",
+            "run_id": null,
+            "link_kind": null
+          },
+          {
+            "node_id": "nod_bdbblvk5c4skf3sagwb2",
+            "node_key": "b.w2",
+            "label": "b · w2",
+            "disposition": "EXECUTE",
+            "state": "ADMITTED",
+            "run_id": "rrun_55555555555555555555555555555555",
+            "link_kind": "NEW"
+          },
+          {
+            "node_id": "nod_gvo33hfcq5nttzsqd5zl",
+            "node_key": "b.w3",
+            "label": "b · w3",
+            "disposition": "EXECUTE",
+            "state": "ADMITTED",
+            "run_id": "rrun_66666666666666666666666666666666",
+            "link_kind": "NEW"
+          }
+        ],
+        "runs": [
+          {
+            "run_id": "rrun_11111111111111111111111111111111",
+            "link_kind": "NEW",
+            "node_keys": [
+              "a.w1"
+            ]
+          },
+          {
+            "run_id": "rrun_22222222222222222222222222222222",
+            "link_kind": "REUSE",
+            "node_keys": [
+              "a.w2"
+            ]
+          },
+          {
+            "run_id": "rrun_33333333333333333333333333333333",
+            "link_kind": "REUSE",
+            "node_keys": [
+              "a.w3"
+            ]
+          },
+          {
+            "run_id": "rrun_55555555555555555555555555555555",
+            "link_kind": "NEW",
+            "node_keys": [
+              "b.w2"
+            ]
+          },
+          {
+            "run_id": "rrun_66666666666666666666666666666666",
+            "link_kind": "NEW",
+            "node_keys": [
+              "b.w3"
+            ]
+          }
+        ]
+      },
+      "sourced": [],
+      "comparisons": [
+        {
+          "window_key": "w1",
+          "baseline_node_key": "a.w1",
+          "candidate_node_key": "b.w1",
+          "comparability": {
+            "status": "COMPARABLE_FOR_QUESTION",
+            "same_axes": [
+              "alpha_binding",
+              "data.dataset_id",
+              "data.symbol",
+              "data.timeframe",
+              "windows.is",
+              "windows.oos",
+              "windows.holdout",
+              "walk_forward",
+              "execution_route",
+              "route_params",
+              "protocol",
+              "optimization_mode",
+              "optimization_schedule",
+              "optuna_trials",
+              "early_stopping",
+              "random_seed",
+              "optimization_config",
+              "client.engine_release_id",
+              "client.config_digest"
+            ],
+            "intended_differences": [
+              "parameter_space_overrides.rsi_length"
+            ],
+            "uncontrolled_differences": [],
+            "missing_axes": [],
+            "interpretation_limits": [
+              "one trial per node: no fold or seed variance is measured",
+              "attribution only to the declared variable; no causal claim beyond the data"
+            ]
+          }
+        },
+        {
+          "window_key": "w2",
+          "baseline_node_key": "a.w2",
+          "candidate_node_key": "b.w2",
+          "comparability": {
+            "status": "COMPARABLE_FOR_QUESTION",
+            "same_axes": [
+              "alpha_binding",
+              "data.dataset_id",
+              "data.symbol",
+              "data.timeframe",
+              "windows.is",
+              "windows.oos",
+              "windows.holdout",
+              "walk_forward",
+              "execution_route",
+              "route_params",
+              "protocol",
+              "optimization_mode",
+              "optimization_schedule",
+              "optuna_trials",
+              "early_stopping",
+              "random_seed",
+              "optimization_config",
+              "client.engine_release_id",
+              "client.config_digest"
+            ],
+            "intended_differences": [
+              "parameter_space_overrides.rsi_length"
+            ],
+            "uncontrolled_differences": [],
+            "missing_axes": [],
+            "interpretation_limits": [
+              "one trial per node: no fold or seed variance is measured",
+              "attribution only to the declared variable; no causal claim beyond the data"
+            ]
+          }
+        },
+        {
+          "window_key": "w3",
+          "baseline_node_key": "a.w3",
+          "candidate_node_key": "b.w3",
+          "comparability": {
+            "status": "COMPARABLE_FOR_QUESTION",
+            "same_axes": [
+              "alpha_binding",
+              "data.dataset_id",
+              "data.symbol",
+              "data.timeframe",
+              "windows.is",
+              "windows.oos",
+              "windows.holdout",
+              "walk_forward",
+              "execution_route",
+              "route_params",
+              "protocol",
+              "optimization_mode",
+              "optimization_schedule",
+              "optuna_trials",
+              "early_stopping",
+              "random_seed",
+              "optimization_config",
+              "client.engine_release_id",
+              "client.config_digest"
+            ],
+            "intended_differences": [
+              "parameter_space_overrides.rsi_length"
+            ],
+            "uncontrolled_differences": [],
+            "missing_axes": [],
+            "interpretation_limits": [
+              "one trial per node: no fold or seed variance is measured",
+              "attribution only to the declared variable; no causal claim beyond the data"
+            ]
+          }
+        }
+      ],
+      "diagnosis": [
+        {
+          "check": "EXECUTION",
+          "status": "ISSUE",
+          "basis": [
+            "NODE_FAILED_BEFORE_ADMISSION"
+          ],
+          "refs": [
+            "b.w1"
+          ]
+        },
+        {
+          "check": "EVIDENCE",
+          "status": "NOT_EVALUATED",
+          "basis": [
+            "EVIDENCE_NOT_READ"
+          ],
+          "refs": [
+            "rrun_11111111111111111111111111111111",
+            "rrun_22222222222222222222222222222222",
+            "rrun_33333333333333333333333333333333",
+            "rrun_55555555555555555555555555555555",
+            "rrun_66666666666666666666666666666666"
+          ]
+        },
+        {
+          "check": "COMPARABILITY",
+          "status": "OK",
+          "basis": [
+            "MATCHED_3",
+            "CONFOUNDED_0",
+            "INSUFFICIENT_0"
+          ],
+          "refs": []
+        },
+        {
+          "check": "REUSE",
+          "status": "OK",
+          "basis": [
+            "REUSED_NODES_2",
+            "REUSED_RUN_NOT_INDEPENDENT",
+            "REUSE_SNAPSHOT_NOT_RE_RESOLVED"
+          ],
+          "refs": [
+            "a.w2",
+            "a.w3"
+          ]
+        },
+        {
+          "check": "SAMPLE",
+          "status": "OK",
+          "basis": [
+            "FIXED_WINDOW_BATCH",
+            "ONE_TRIAL_PER_NODE",
+            "WINDOW_SETS_3"
+          ],
+          "refs": []
+        },
+        {
+          "check": "COST_VARIED",
+          "status": "NOT_EVALUATED",
+          "basis": [
+            "COST_NOT_VARIED"
+          ],
+          "refs": []
+        },
+        {
+          "check": "EXPOSURE",
+          "status": "NOT_EVALUATED",
+          "basis": [
+            "NO_EXPOSURE_ROWS"
+          ],
+          "refs": []
+        }
+      ],
+      "limits": [
+        "FIXED_WINDOWS_NO_FOLD_OR_OOS_CLAIM",
+        "ONE_TRIAL_PER_NODE",
+        "REUSED_RUN_NOT_INDEPENDENT",
+        "REUSE_SNAPSHOT_NOT_RE_RESOLVED",
+        "EVIDENCE_PENDING"
+      ],
+      "exposure": [],
+      "review": {
+        "state": "WAITING_EVIDENCE",
+        "review_id": null,
+        "ordinal": null,
+        "state_reason_code": "EVIDENCE_PENDING",
+        "stale_reason": null,
+        "budget": {
+          "used": 0,
+          "limit": 3
+        },
+        "output": null
+      },
+      "as_of_utc_ms": 1791000000140,
+      "complete": true,
+      "etag": "\"an-readout-aecb311810a2fee52eb46ef6d417dd34\""
+    }
+  }
+}

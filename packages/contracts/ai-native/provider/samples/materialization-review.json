@@ -1,0 +1,111 @@
+{
+  "schema_version": "ai_native.provider-sample.v1",
+  "runtime": "FIXTURE",
+  "sample": "materialization-review",
+  "label": "B2's materialization of a REVIEW attempt (shape only; B2 owns the converter and digests): reviews.submit in the subset, tool output untrusted.",
+  "responses": {},
+  "documents": {
+    "ai_native.context_materialization.v1": {
+      "schema_version": "ai_native.context_materialization.v1",
+      "request_key": "trn_aaaaaaaaaaaaaaaaaaaa:att_aaaaaaaaaaaaaaaaaaaa",
+      "prompt_layout_version": "layout_v1",
+      "blocks": [
+        {
+          "ref": "core-policy:0.1.0",
+          "kind": "TRUSTED_POLICY",
+          "stability": "VERSIONED",
+          "digest": "sha256:72242af84bbaab6ea527f453b6df14da09f1328138bcc59021a604a43d21e03c",
+          "data_class": "PLATFORM_INSTRUCTIONS",
+          "content": "Platform policy pack (sample text).",
+          "token_estimate": 9,
+          "estimate": true
+        },
+        {
+          "ref": "tool_catalog:review",
+          "kind": "TRUSTED_RUNTIME_REFERENCE",
+          "stability": "VERSIONED",
+          "digest": "sha256:bdcc36ed934c7a71f519d533f93ba123a52d5a3941bbfd403403addcf784cda0",
+          "data_class": "PLATFORM_INSTRUCTIONS",
+          "content": "Tools: readouts.read, reviews.submit.",
+          "token_estimate": 10,
+          "estimate": true
+        },
+        {
+          "ref": "context_manifest:r3",
+          "kind": "UNTRUSTED_REFERENCE_DATA",
+          "stability": "PINNED_REVISION",
+          "digest": "sha256:10c11c62ff51ea2a63a304720c9a865b1f43927ff66682d55fafd473982df230",
+          "data_class": "WORKSPACE_REFERENCE",
+          "content": "Pinned refs of context revision 3 (sample text).",
+          "token_estimate": 12,
+          "estimate": true
+        },
+        {
+          "ref": "current_task",
+          "kind": "CURRENT_TASK_DATA",
+          "stability": "DYNAMIC",
+          "digest": "sha256:01454767d93318bc1835c37d21508758c3bcd77bf203013cbb4b28ae84480e65",
+          "data_class": "CONVERSATION",
+          "content": "Review the batch readout before deciding.",
+          "token_estimate": 11,
+          "estimate": true
+        }
+      ],
+      "messages": [
+        {
+          "seq": 1,
+          "role": "USER",
+          "turn_id": "trn_bbbbbbbbbbbbbbbbbbbb",
+          "tool_call_id": null,
+          "data_class": "CONVERSATION",
+          "content_trust": "USER_TEXT",
+          "content": "Review the batch readout before deciding."
+        },
+        {
+          "seq": 2,
+          "role": "TOOL_REQUEST",
+          "turn_id": "trn_aaaaaaaaaaaaaaaaaaaa",
+          "tool_call_id": "tc_review_01",
+          "data_class": "AGGREGATE_METRICS",
+          "content_trust": "MODEL_TEXT",
+          "content": "readouts.read {}"
+        },
+        {
+          "seq": 3,
+          "role": "TOOL_RESULT",
+          "turn_id": "trn_aaaaaaaaaaaaaaaaaaaa",
+          "tool_call_id": "tc_review_01",
+          "data_class": "AGGREGATE_METRICS",
+          "content_trust": "UNTRUSTED_TOOL_OUTPUT",
+          "content": "readout summary (bounded, untrusted)"
+        }
+      ],
+      "tools": [
+        {
+          "name": "readouts.read",
+          "description": "Read the deterministic readout of a pinned experiment or run of this session; nothing upstream is read",
+          "effect_class": "READ_AUTHORIZED",
+          "data_class": "AGGREGATE_METRICS",
+          "arguments_json_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "x-arguments-schema-ref": "ai_native.tool.readouts_read.args.v1"
+          }
+        },
+        {
+          "name": "reviews.submit",
+          "description": "Submit this review's findings as proposals after deterministic source checks; prose is stored as not machine-checked",
+          "effect_class": "PROPOSE_CHANGE",
+          "data_class": "WORKSPACE_REFERENCE",
+          "arguments_json_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "x-arguments-schema-ref": "ai_native.tool.reviews_submit.args.v1"
+          }
+        }
+      ],
+      "truncated": false,
+      "digest": "sha256:bcf92632b839a315d923fd57d9b4d8a60ef7c08f38670e0a9dc8dc0271c5de02"
+    }
+  }
+}

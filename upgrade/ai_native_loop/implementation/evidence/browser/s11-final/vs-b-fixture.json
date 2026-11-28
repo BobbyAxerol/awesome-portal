@@ -1,0 +1,462 @@
+{
+  "label": "PASS · fixture",
+  "lane": "AI Native e2e · fixture · system Chrome · page.route stubs",
+  "rows": [
+    {
+      "key": "vs-b-fixture@1280",
+      "journey": "vs-b-fixture",
+      "title": "VS-B fixture path · 03 Check → Register DRAFT → Prepare experiment → 04 Approve & run on the FIXTURE runtime (real VS-B NOT_RUN)",
+      "width": 1280,
+      "height": 800,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "B1 03 clean: Check candidate offered, gates NOT_RUN, no receipt",
+          "ms": 167,
+          "ok": true
+        },
+        {
+          "step": "B2 Check candidate → one POST validations → 7 gates PASS from the receipt → Review registration",
+          "ms": 122,
+          "ok": true
+        },
+        {
+          "step": "B3 Review registration → card (DRAFT needs no evidence) → Register DRAFT (double click = one POST) → registered from the Import receipt",
+          "ms": 103,
+          "ok": true
+        },
+        {
+          "step": "B4 Prepare experiment (server affordance) → one POST experiments → 04 review, run UNBOUND",
+          "ms": 65,
+          "ok": true
+        },
+        {
+          "step": "B5 Approve & run (double click = one POST) → 202 dispatch intent, not a run; no run id before admission",
+          "ms": 902,
+          "ok": true
+        },
+        {
+          "step": "B6 FIXTURE authority admits: run id with · FIXTURE everywhere, evidence PENDING_RUN_EVIDENCE",
+          "ms": 6337,
+          "ok": true
+        }
+      ],
+      "step_count": 6,
+      "settled": [
+        {
+          "state": "03 clean",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "03 PASS",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "03 registered",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "04 review",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "04 intent",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "04 admitted FIXTURE",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 64,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "FE_FIXTURE r3Sources(…)": 1,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE r3Snapshot / s5Snapshot": 10,
+        "ENGINE session list": 1,
+        "FE_FIXTURE pathAFixture(applied).draft": 4,
+        "FE_FIXTURE previews list": 2,
+        "FE_FIXTURE marketBinding()": 1,
+        "FE_FIXTURE pathAFixture(applied).revisions": 2,
+        "FE_FIXTURE r3Validation(PASS) as BUILT AiNativeValidationLatestSchema": 1,
+        "SAMPLE drafts/draft-revision-contract.no-contract re-keyed": 1,
+        "FE_FIXTURE previewDoc": 1,
+        "FE_FIXTURE barsPage()": 1,
+        "FE_FIXTURE r3Validation(PASS)": 1,
+        "ENGINE event stream": 4,
+        "FE_FIXTURE r3Registration()": 1,
+        "SAMPLE experiments/ready-to-approve (experiment + plan) in a create result": 1,
+        "SAMPLE experiments/* via s5ReadyDetail / s5ApprovedDetail": 5,
+        "SAMPLE experiments/ready-to-approve#aiNativePlanGetV1": 1,
+        "SAMPLE experiments/approved-intent#aiNativeExperimentApproveV1": 1,
+        "SAMPLE experiments/outcome-unknown|admitted-evidence-pending via s5Command": 3
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/authoring/validations 201",
+        "POST /api/v1/quantbt/ai-native/authoring/registrations 201",
+        "POST /api/v1/quantbt/ai-native/experiments 201",
+        "POST /api/v1/quantbt/ai-native/experiments/xpt_sampleprobeaaaaaaaaa/approvals 202"
+      ],
+      "console_errors": [],
+      "refusals": []
+    },
+    {
+      "key": "vs-b-fixture@1440",
+      "journey": "vs-b-fixture",
+      "title": "VS-B fixture path · 03 Check → Register DRAFT → Prepare experiment → 04 Approve & run on the FIXTURE runtime (real VS-B NOT_RUN)",
+      "width": 1440,
+      "height": 900,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "B1 03 clean: Check candidate offered, gates NOT_RUN, no receipt",
+          "ms": 159,
+          "ok": true
+        },
+        {
+          "step": "B2 Check candidate → one POST validations → 7 gates PASS from the receipt → Review registration",
+          "ms": 119,
+          "ok": true
+        },
+        {
+          "step": "B3 Review registration → card (DRAFT needs no evidence) → Register DRAFT (double click = one POST) → registered from the Import receipt",
+          "ms": 103,
+          "ok": true
+        },
+        {
+          "step": "B4 Prepare experiment (server affordance) → one POST experiments → 04 review, run UNBOUND",
+          "ms": 64,
+          "ok": true
+        },
+        {
+          "step": "B5 Approve & run (double click = one POST) → 202 dispatch intent, not a run; no run id before admission",
+          "ms": 885,
+          "ok": true
+        },
+        {
+          "step": "B6 FIXTURE authority admits: run id with · FIXTURE everywhere, evidence PENDING_RUN_EVIDENCE",
+          "ms": 6325,
+          "ok": true
+        }
+      ],
+      "step_count": 6,
+      "settled": [
+        {
+          "state": "03 clean",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "03 PASS",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "03 registered",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "04 review",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "04 intent",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "04 admitted FIXTURE",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 64,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "FE_FIXTURE r3Sources(…)": 1,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE r3Snapshot / s5Snapshot": 10,
+        "ENGINE session list": 1,
+        "FE_FIXTURE pathAFixture(applied).draft": 4,
+        "FE_FIXTURE previews list": 2,
+        "FE_FIXTURE marketBinding()": 1,
+        "FE_FIXTURE pathAFixture(applied).revisions": 2,
+        "FE_FIXTURE r3Validation(PASS) as BUILT AiNativeValidationLatestSchema": 1,
+        "SAMPLE drafts/draft-revision-contract.no-contract re-keyed": 1,
+        "FE_FIXTURE previewDoc": 1,
+        "FE_FIXTURE barsPage()": 1,
+        "FE_FIXTURE r3Validation(PASS)": 1,
+        "ENGINE event stream": 4,
+        "FE_FIXTURE r3Registration()": 1,
+        "SAMPLE experiments/ready-to-approve (experiment + plan) in a create result": 1,
+        "SAMPLE experiments/* via s5ReadyDetail / s5ApprovedDetail": 5,
+        "SAMPLE experiments/ready-to-approve#aiNativePlanGetV1": 1,
+        "SAMPLE experiments/approved-intent#aiNativeExperimentApproveV1": 1,
+        "SAMPLE experiments/outcome-unknown|admitted-evidence-pending via s5Command": 3
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/authoring/validations 201",
+        "POST /api/v1/quantbt/ai-native/authoring/registrations 201",
+        "POST /api/v1/quantbt/ai-native/experiments 201",
+        "POST /api/v1/quantbt/ai-native/experiments/xpt_sampleprobeaaaaaaaaa/approvals 202"
+      ],
+      "console_errors": [],
+      "refusals": []
+    },
+    {
+      "key": "vs-b-fixture@1680",
+      "journey": "vs-b-fixture",
+      "title": "VS-B fixture path · 03 Check → Register DRAFT → Prepare experiment → 04 Approve & run on the FIXTURE runtime (real VS-B NOT_RUN)",
+      "width": 1680,
+      "height": 1050,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "B1 03 clean: Check candidate offered, gates NOT_RUN, no receipt",
+          "ms": 155,
+          "ok": true
+        },
+        {
+          "step": "B2 Check candidate → one POST validations → 7 gates PASS from the receipt → Review registration",
+          "ms": 123,
+          "ok": true
+        },
+        {
+          "step": "B3 Review registration → card (DRAFT needs no evidence) → Register DRAFT (double click = one POST) → registered from the Import receipt",
+          "ms": 102,
+          "ok": true
+        },
+        {
+          "step": "B4 Prepare experiment (server affordance) → one POST experiments → 04 review, run UNBOUND",
+          "ms": 64,
+          "ok": true
+        },
+        {
+          "step": "B5 Approve & run (double click = one POST) → 202 dispatch intent, not a run; no run id before admission",
+          "ms": 878,
+          "ok": true
+        },
+        {
+          "step": "B6 FIXTURE authority admits: run id with · FIXTURE everywhere, evidence PENDING_RUN_EVIDENCE",
+          "ms": 6327,
+          "ok": true
+        }
+      ],
+      "step_count": 6,
+      "settled": [
+        {
+          "state": "03 clean",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "03 PASS",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "03 registered",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "04 review",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "04 intent",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "04 admitted FIXTURE",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 64,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "FE_FIXTURE r3Sources(…)": 1,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE r3Snapshot / s5Snapshot": 10,
+        "ENGINE session list": 1,
+        "FE_FIXTURE pathAFixture(applied).draft": 4,
+        "FE_FIXTURE previews list": 2,
+        "FE_FIXTURE marketBinding()": 1,
+        "FE_FIXTURE pathAFixture(applied).revisions": 2,
+        "FE_FIXTURE r3Validation(PASS) as BUILT AiNativeValidationLatestSchema": 1,
+        "SAMPLE drafts/draft-revision-contract.no-contract re-keyed": 1,
+        "FE_FIXTURE previewDoc": 1,
+        "FE_FIXTURE barsPage()": 1,
+        "FE_FIXTURE r3Validation(PASS)": 1,
+        "ENGINE event stream": 4,
+        "FE_FIXTURE r3Registration()": 1,
+        "SAMPLE experiments/ready-to-approve (experiment + plan) in a create result": 1,
+        "SAMPLE experiments/* via s5ReadyDetail / s5ApprovedDetail": 5,
+        "SAMPLE experiments/ready-to-approve#aiNativePlanGetV1": 1,
+        "SAMPLE experiments/approved-intent#aiNativeExperimentApproveV1": 1,
+        "SAMPLE experiments/outcome-unknown|admitted-evidence-pending via s5Command": 3
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/authoring/validations 201",
+        "POST /api/v1/quantbt/ai-native/authoring/registrations 201",
+        "POST /api/v1/quantbt/ai-native/experiments 201",
+        "POST /api/v1/quantbt/ai-native/experiments/xpt_sampleprobeaaaaaaaaa/approvals 202"
+      ],
+      "console_errors": [],
+      "refusals": []
+    }
+  ]
+}

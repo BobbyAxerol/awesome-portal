@@ -22,6 +22,7 @@ export { ResearchEvidenceCandleOverviewSchema } from "./evidence-candle-overview
 import {
   ResearchEvidenceCandleOverviewSourceSchema,
   ResearchEvidenceOosAnalyticsSourceSchema,
+  ResearchExecutionRefusalsSchema,
 } from "./evidence.contract";
 
 const OpaqueIdSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,159}$/);
@@ -360,6 +361,8 @@ export const ResearchEvidenceSourceSchema = z.object({
   }).strict(),
   /** RF-05 (P13 evidence owner): additive engine OOS analytics; see evidence.contract.ts. */
   oos_analytics: ResearchEvidenceOosAnalyticsSourceSchema.optional(),
+  /** S12-A3 W2B (F10b): the engine's order refusals over the child tape; see evidence.contract.ts. */
+  execution_refusals: ResearchExecutionRefusalsSchema.optional(),
   summary_analytics: ResearchRetainedAnalyticsSchema.optional(),
   summary_analytics_v2: ResearchRetainedAnalyticsV2Schema.optional(),
   enriched_analysis: ResearchEnrichedAnalysisSchema.optional(),

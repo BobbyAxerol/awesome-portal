@@ -1,0 +1,535 @@
+{
+  "schema_version": "ai_native.load_result.v1",
+  "lane": "IN_PROCESS_FIXTURE_MEMORY",
+  "machine": {
+    "label": "mac",
+    "os": "darwin 25.5.0",
+    "cpus": 18,
+    "node": "v24.11.1",
+    "python": "3.13.3"
+  },
+  "profile": "MIX",
+  "n": 15,
+  "cap": 1,
+  "assignment": [
+    "IDLE",
+    "IDLE",
+    "IDLE",
+    "IDLE",
+    "IDLE",
+    "IDLE",
+    "IDLE",
+    "IDLE",
+    "IDLE",
+    "STREAM",
+    "STREAM",
+    "STREAM",
+    "STREAM",
+    "ANALYSIS",
+    "PROBE"
+  ],
+  "labels": [
+    "IN_PROCESS_FIXTURE_MEMORY",
+    "PASS · fixture",
+    "SCRIPTED_LATENCY",
+    "TEST_ADAPTER",
+    "FIXTURE_RUNS"
+  ],
+  "durations": {
+    "boot_ms": 3,
+    "run_ms": 11380,
+    "idle_window_ms": 4000
+  },
+  "distributions": {
+    "label": "IN_PROCESS_FIXTURE_MEMORY",
+    "routes_ms": {
+      "GET /analyses/:id": {
+        "count": 3,
+        "p50": 0.45,
+        "p95": 0.58,
+        "max": 0.58,
+        "statuses": {
+          "200": 3
+        }
+      },
+      "GET /sessions (list)": {
+        "count": 2,
+        "p50": 0.41,
+        "p95": 0.43,
+        "max": 0.43,
+        "statuses": {
+          "200": 2
+        }
+      },
+      "GET /sessions/:id/activity": {
+        "count": 23,
+        "p50": 0.78,
+        "p95": 4.41,
+        "max": 4.41,
+        "statuses": {
+          "200": 13,
+          "304": 10
+        }
+      },
+      "GET /sessions/:id/activity (foreign)": {
+        "count": 2,
+        "p50": 0.43,
+        "p95": 0.46,
+        "max": 0.46,
+        "statuses": {
+          "404": 2
+        }
+      },
+      "GET /sessions/:id/events (21st viewer)": {
+        "count": 1,
+        "p50": 0.25,
+        "p95": 0.25,
+        "max": 0.25,
+        "statuses": {
+          "503": 1
+        }
+      },
+      "GET /sessions/:id/events (capacity probe)": {
+        "count": 20,
+        "p50": 0.27,
+        "p95": 0.37,
+        "max": 0.41,
+        "statuses": {
+          "200": 20
+        }
+      },
+      "GET /sessions/:id/events (open)": {
+        "count": 8,
+        "p50": 1.06,
+        "p95": 5.78,
+        "max": 5.78,
+        "statuses": {
+          "200": 8
+        }
+      },
+      "GET /sessions/:id/snapshot": {
+        "count": 38,
+        "p50": 0.69,
+        "p95": 5.8,
+        "max": 5.85,
+        "statuses": {
+          "200": 28,
+          "304": 10
+        }
+      },
+      "GET /sessions/:id/snapshot (foreign)": {
+        "count": 2,
+        "p50": 0.77,
+        "p95": 0.86,
+        "max": 0.86,
+        "statuses": {
+          "404": 2
+        }
+      },
+      "POST /analyses": {
+        "count": 1,
+        "p50": 14.47,
+        "p95": 14.47,
+        "max": 14.47,
+        "statuses": {
+          "202": 1
+        }
+      },
+      "POST /experiments": {
+        "count": 2,
+        "p50": 12.18,
+        "p95": 16.1,
+        "max": 16.1,
+        "statuses": {
+          "201": 2
+        }
+      },
+      "POST /experiments/:id/approvals": {
+        "count": 2,
+        "p50": 3.39,
+        "p95": 5.14,
+        "max": 5.14,
+        "statuses": {
+          "202": 2
+        }
+      },
+      "POST /experiments/:id/approvals (duplicate)": {
+        "count": 1,
+        "p50": 5.82,
+        "p95": 5.82,
+        "max": 5.82,
+        "statuses": {
+          "200": 1
+        }
+      },
+      "POST /market-context/resolve": {
+        "count": 1,
+        "p50": 11.24,
+        "p95": 11.24,
+        "max": 11.24,
+        "statuses": {
+          "201": 1
+        }
+      },
+      "POST /sessions": {
+        "count": 16,
+        "p50": 0.48,
+        "p95": 12.56,
+        "max": 12.56,
+        "statuses": {
+          "201": 16
+        }
+      },
+      "POST /sessions/:id/messages": {
+        "count": 4,
+        "p50": 11.02,
+        "p95": 12.05,
+        "max": 12.05,
+        "statuses": {
+          "202": 4
+        }
+      },
+      "POST /sessions/:id/messages (duplicate)": {
+        "count": 4,
+        "p50": 11.2,
+        "p95": 12.31,
+        "max": 12.31,
+        "statuses": {
+          "202": 4
+        }
+      }
+    },
+    "commit_to_fanout_lag_ms": {
+      "count": 72,
+      "p50": 0,
+      "p95": 1,
+      "max": 1,
+      "label": "IN_PROCESS_FIXTURE_MEMORY · created_at_utc_ms to SSE frame through app.inject"
+    },
+    "ttft_ms": {
+      "count": 4,
+      "p50": 3782.07,
+      "p95": 9428.67,
+      "max": 9428.67,
+      "label": "IN_PROCESS_FIXTURE_MEMORY · SCRIPTED_LATENCY ttft 800 ms + queueing behind the turn worker"
+    },
+    "turn_total_ms": {
+      "count": 4,
+      "p50": 5702.51,
+      "p95": 11347.48,
+      "max": 11347.48,
+      "label": "IN_PROCESS_FIXTURE_MEMORY · SCRIPTED_LATENCY send to reconnect close"
+    },
+    "analysis_queue_wait_ms": {
+      "count": 1,
+      "p50": 3,
+      "p95": 3,
+      "max": 3,
+      "label": "IN_PROCESS_FIXTURE_MEMORY · QUEUED to RUNNING per attempt (cap 1)"
+    },
+    "heap": {
+      "label": "IN_PROCESS_FIXTURE_MEMORY",
+      "baseline_heap_used_bytes": 243832592,
+      "peak_heap_used_bytes": 268880120,
+      "peak_rss_bytes": 485113856,
+      "forced_gc": true,
+      "settled_heap_before_sessions_bytes": 207113920,
+      "per_session_open_heap_delta_bytes": -8649,
+      "per_session_retained_after_work_bytes": 12210,
+      "note": "heapUsed after a forced GC before opening the sessions, after opening them and after the work (the IDLE window); includes the memory store rows, so it is an upper bound per session"
+    },
+    "workers": {
+      "label": "IN_PROCESS_FIXTURE_MEMORY",
+      "cap": 1,
+      "peak_count_ps": 0,
+      "peak_runner_inflight": 1,
+      "peak_worker_rss_bytes": 0,
+      "published_jobs": 1
+    },
+    "db": null,
+    "rows": {
+      "label": "IN_PROCESS_FIXTURE_MEMORY",
+      "before": {
+        "memory.session.members": 20,
+        "memory.session.sessions": 0,
+        "memory.session.contexts": 0,
+        "memory.session.tasks": 0,
+        "memory.session.turns": 0,
+        "memory.session.attempts": 0,
+        "memory.session.events": 0,
+        "memory.session.interactions": 0,
+        "memory.session.checkpoints": 0,
+        "memory.session.usage": 0,
+        "memory.session.outbox": 0,
+        "memory.session.audit": 0,
+        "memory.session.receipts": 0,
+        "memory.session.exposures": 0,
+        "memory.analysis.members": 20,
+        "memory.analysis.sessions": 0,
+        "memory.analysis.bindings": 0,
+        "memory.analysis.analyses": 0,
+        "memory.analysis.states": 0,
+        "memory.analysis.artifacts": 0,
+        "memory.analysis.reservations": 0,
+        "memory.analysis.outbox": 0,
+        "memory.analysis.audit": 0,
+        "memory.analysis.receipts": 0,
+        "memory.experiments.members": 20,
+        "memory.experiments.sessions": 0,
+        "memory.experiments.experiments": 0,
+        "memory.experiments.revisions": 0,
+        "memory.experiments.nodes": 0,
+        "memory.experiments.approvals": 0,
+        "memory.experiments.commands": 0,
+        "memory.experiments.states": 0,
+        "memory.experiments.attempts": 0,
+        "memory.experiments.outcomes": 0,
+        "memory.experiments.reconciles": 0,
+        "memory.experiments.receipts": 0,
+        "memory.experiments.audit": 0,
+        "memory.experiments.verifications": 0,
+        "memory.experiments.controls": 0,
+        "memory.experiments.revocations": 0,
+        "memory.experiments.pacing": 0,
+        "memory.experiments.cancels": 0
+      },
+      "after": {
+        "memory.session.members": 20,
+        "memory.session.sessions": 16,
+        "memory.session.contexts": 16,
+        "memory.session.tasks": 4,
+        "memory.session.turns": 8,
+        "memory.session.attempts": 4,
+        "memory.session.events": 76,
+        "memory.session.interactions": 0,
+        "memory.session.checkpoints": 0,
+        "memory.session.usage": 4,
+        "memory.session.outbox": 4,
+        "memory.session.audit": 24,
+        "memory.session.receipts": 20,
+        "memory.session.exposures": 0,
+        "memory.analysis.members": 20,
+        "memory.analysis.sessions": 16,
+        "memory.analysis.bindings": 1,
+        "memory.analysis.analyses": 1,
+        "memory.analysis.states": 3,
+        "memory.analysis.artifacts": 3,
+        "memory.analysis.reservations": 1,
+        "memory.analysis.outbox": 1,
+        "memory.analysis.audit": 2,
+        "memory.analysis.receipts": 0,
+        "memory.experiments.members": 20,
+        "memory.experiments.sessions": 16,
+        "memory.experiments.experiments": 2,
+        "memory.experiments.revisions": 2,
+        "memory.experiments.nodes": 2,
+        "memory.experiments.approvals": 2,
+        "memory.experiments.commands": 2,
+        "memory.experiments.states": 4,
+        "memory.experiments.attempts": 1,
+        "memory.experiments.outcomes": 1,
+        "memory.experiments.reconciles": 0,
+        "memory.experiments.receipts": 4,
+        "memory.experiments.audit": 4,
+        "memory.experiments.verifications": 0,
+        "memory.experiments.controls": 0,
+        "memory.experiments.revocations": 0,
+        "memory.experiments.pacing": 2,
+        "memory.experiments.cancels": 0
+      },
+      "delta": {
+        "memory.analysis.analyses": 1,
+        "memory.analysis.artifacts": 3,
+        "memory.analysis.audit": 2,
+        "memory.analysis.bindings": 1,
+        "memory.analysis.outbox": 1,
+        "memory.analysis.reservations": 1,
+        "memory.analysis.sessions": 16,
+        "memory.analysis.states": 3,
+        "memory.experiments.approvals": 2,
+        "memory.experiments.attempts": 1,
+        "memory.experiments.audit": 4,
+        "memory.experiments.commands": 2,
+        "memory.experiments.experiments": 2,
+        "memory.experiments.nodes": 2,
+        "memory.experiments.outcomes": 1,
+        "memory.experiments.pacing": 2,
+        "memory.experiments.receipts": 4,
+        "memory.experiments.revisions": 2,
+        "memory.experiments.sessions": 16,
+        "memory.experiments.states": 4,
+        "memory.session.attempts": 4,
+        "memory.session.audit": 24,
+        "memory.session.contexts": 16,
+        "memory.session.events": 76,
+        "memory.session.outbox": 4,
+        "memory.session.receipts": 20,
+        "memory.session.sessions": 16,
+        "memory.session.tasks": 4,
+        "memory.session.turns": 8,
+        "memory.session.usage": 4
+      },
+      "operations": {
+        "sessions": 15,
+        "sends": 8,
+        "analyses": 1,
+        "experiments": 2
+      },
+      "per_operation": {
+        "memory.analysis.analyses": 0.07,
+        "memory.analysis.artifacts": 0.2,
+        "memory.analysis.audit": 0.13,
+        "memory.analysis.bindings": 0.07,
+        "memory.analysis.outbox": 0.07,
+        "memory.analysis.reservations": 0.07,
+        "memory.analysis.sessions": 1.07,
+        "memory.analysis.states": 0.2,
+        "memory.experiments.approvals": 0.13,
+        "memory.experiments.attempts": 0.07,
+        "memory.experiments.audit": 0.27,
+        "memory.experiments.commands": 0.13,
+        "memory.experiments.experiments": 0.13,
+        "memory.experiments.nodes": 0.13,
+        "memory.experiments.outcomes": 0.07,
+        "memory.experiments.pacing": 0.13,
+        "memory.experiments.receipts": 0.27,
+        "memory.experiments.revisions": 0.13,
+        "memory.experiments.sessions": 1.07,
+        "memory.experiments.states": 0.27,
+        "memory.session.attempts": 0.27,
+        "memory.session.audit": 1.6,
+        "memory.session.contexts": 1.07,
+        "memory.session.events": 5.07,
+        "memory.session.outbox": 0.27,
+        "memory.session.receipts": 1.33,
+        "memory.session.sessions": 1.07,
+        "memory.session.tasks": 0.27,
+        "memory.session.turns": 0.53,
+        "memory.session.usage": 0.27
+      }
+    },
+    "viewers": {
+      "label": "IN_PROCESS_FIXTURE_MEMORY · SSE through app.inject",
+      "sessions": 4,
+      "per_viewer": [
+        {
+          "before_reconnect": 12,
+          "after_reconnect": 6,
+          "persisted": 18
+        },
+        {
+          "before_reconnect": 12,
+          "after_reconnect": 6,
+          "persisted": 18
+        },
+        {
+          "before_reconnect": 12,
+          "after_reconnect": 6,
+          "persisted": 18
+        },
+        {
+          "before_reconnect": 12,
+          "after_reconnect": 6,
+          "persisted": 18
+        }
+      ]
+    },
+    "commands": {
+      "label": "IN_PROCESS_FIXTURE_MEMORY · FIXTURE_RUNS scripted authority",
+      "total": 2,
+      "by_state": {
+        "ADMITTED": 1,
+        "READY:PACING_RUN_ACTIVE": 1
+      },
+      "authority_creates": 1,
+      "authority_runs": 1
+    },
+    "ratio_304": {
+      "tagged": 21,
+      "not_modified": 20,
+      "ratio": 0.952
+    },
+    "samples": 47
+  },
+  "invariants": [
+    {
+      "id": "INV-01",
+      "ref": "UXB-T090 (in-process half)",
+      "text": "spawned Python workers <= the analysis cap at every sample and never one per session",
+      "status": "PASS · fixture",
+      "violations": []
+    },
+    {
+      "id": "INV-02",
+      "ref": "DX-267",
+      "text": "every session ends terminal or waiting",
+      "status": "PASS · fixture",
+      "violations": []
+    },
+    {
+      "id": "INV-03",
+      "ref": "DX-267, UXB-T041",
+      "text": "zero duplicate command, run or agent turn per intent",
+      "status": "PASS · fixture",
+      "violations": []
+    },
+    {
+      "id": "INV-04",
+      "ref": "DX-267",
+      "text": "each event sequence delivered exactly once across the reconnect",
+      "status": "PASS · fixture",
+      "violations": []
+    },
+    {
+      "id": "INV-05",
+      "ref": "UXB-T091",
+      "text": "governor reservations back to 0 and allowance charged = consumed",
+      "status": "PASS · fixture",
+      "violations": []
+    },
+    {
+      "id": "INV-06",
+      "ref": "S6 pacing, DX-267",
+      "text": "at most one active AI run per actor",
+      "status": "PASS · fixture",
+      "violations": []
+    },
+    {
+      "id": "INV-07",
+      "ref": "DX-267",
+      "text": "the 21st viewer of one session gets 503 AI_NATIVE_EVENTS_CAPACITY",
+      "status": "PASS · fixture",
+      "violations": []
+    },
+    {
+      "id": "INV-08",
+      "ref": "S5 Q-02",
+      "text": "no PortalUser reference held by an AI Native object after a response",
+      "status": "PASS · fixture",
+      "violations": []
+    },
+    {
+      "id": "INV-09",
+      "ref": "HF-V1-14",
+      "text": "workspace B never reads workspace A rows under load",
+      "status": "PASS · fixture",
+      "violations": []
+    }
+  ],
+  "research_budget": {
+    "ram_gb_min": 5,
+    "ram_gb_max": 8,
+    "source": "G:1320",
+    "measured_peak_rss_gb": 0.452,
+    "reading": "IN_PROCESS_FIXTURE_MEMORY peak RSS of the test process beside the Research budget; a fact, not a verdict"
+  },
+  "errors": [],
+  "not_run": [
+    "real model latency (BR-10)",
+    "real QuantBT heavy runs (BR-04, BR-66)",
+    "manual + AI contention on the Research scheduler (T089, BR-12, BR-74)",
+    "SSE over a network socket (frames are read through app.inject without a socket)",
+    "Portal login and Access JWT (identity double behind the real SessionGuard)"
+  ],
+  "written_to": null
+}

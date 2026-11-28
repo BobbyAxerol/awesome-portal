@@ -20,6 +20,19 @@ import { ReplayTransport, useTransport } from "./replayTransport";
 import { isRetainedReplay } from "./replayClient";
 import { useReplay } from "./useReplay";
 import { StageDenied } from "./StageDenied";
+// A3-G (U-R7, AP-03): the deep-dive route's AI Native entry (the Hub's Execute tab has the Hub's own).
+import { RunEntryLink } from "../features/ai-native/shell/RunEntryLink";
+import { useAiNativeAvailability } from "../features/ai-native/state/entryAvailability";
+
+function ExecuteAiNativeEntry({ runId }: { runId: string }) {
+  const availability = useAiNativeAvailability();
+  return (
+    /* A4 QA-02 (DX-482): the same width and gutter as the screen frame below; before, the row sat flush to the viewport edge and was clipped at 390 px. */
+    <div className="no-print mx-auto w-full max-w-[1440px] px-6 pt-3" style={{ display: "flex", justifyContent: "flex-end" }} data-ai-native-entry-row>
+      <RunEntryLink runId={runId} availability={availability} from="execute_replay" fromRef={runId} />
+    </div>
+  );
+}
 
 export function ExecuteRoute() {
   const { runId = "" } = useParams<{ runId: string }>();
@@ -182,6 +195,8 @@ export function ExecuteContainer({
   return (
     <>
       {embedded ? null : <RouteCursorNotice problems={problems} notes={notes} />}
+      {/* A3-G (U-R7): only once a lane answered for this run; Back returns to this replay. */}
+      {embedded || !answered ? null : <ExecuteAiNativeEntry runId={runId} />}
       <ExecuteScreen
         runId={runId}
         workspaceId={workspaceId}

@@ -60,6 +60,26 @@ import { ResearchWindowExecutionService } from "./window-execution.service";
 import { NativeCustodySchema } from "./native-read.contract";
 import { sha256ResearchJson } from "./preflight.service";
 
+/**
+ * A3 U-R2 (BR-21) · server-only answer of `readStored` (no public route).
+ * `build_action` is the action that may build the missing report, or null
+ * when none does: the Report screen read (`researchReportDetailGetV1`) may
+ * materialize or repair it; a run still in progress builds it at its
+ * terminal callback (`researchProgressGetV1` follows the run).
+ */
+export interface ResearchStoredReportAbsence {
+  state: "NOT_STORED";
+  run_id: string;
+  run_state: string;
+  reason_code: "RUN_NOT_TERMINAL" | "RUN_RECOVERY_REQUIRED" | "RUN_TERMINAL_WITHOUT_REPORT" | "REPORT_NOT_STORED"
+    | "REPORT_REPAIR_RETRYING" | "REPORT_REPAIR_FAILED" | "NATIVE_REPORT_NOT_DELIVERED";
+  build_action: { kind: "OPEN_REPORT" | "AWAIT_RUN_TERMINAL"; operation_id: string; may_materialize: boolean } | null;
+  repair_failure_code?: string;
+}
+export type ResearchStoredReportRead = { state: "STORED"; report: ResearchReportDetailResponse } | ResearchStoredReportAbsence;
+const OPEN_REPORT = Object.freeze({ kind: "OPEN_REPORT", operation_id: "researchReportDetailGetV1", may_materialize: true } as const);
+const AWAIT_RUN_TERMINAL = Object.freeze({ kind: "AWAIT_RUN_TERMINAL", operation_id: "researchProgressGetV1", may_materialize: false } as const);
+
 /** Which sealed read model a report is assembled from; the run's P10 profile decides. */
 export type ResearchReportLane = "P04_FIXED_PROFILE" | "RS02_RETAINED_CURRENT_SOURCE";
 
@@ -415,6 +435,36 @@ export class ResearchReportService {
       }
     }
     throw new ResearchReportError("RESEARCH_REPORT_NOT_FOUND", "Research report was not found.", 404);
+  }
+
+  /**
+   * A3 U-R2 (BR-21): the stored Report, or a typed absence that names the
+   * action that builds one. Unlike `read`, it never claims or runs the LW-02
+   * repair, never materializes a native report and never writes a repair
+   * outcome: only read-only scoped transactions (`read`, `runContext`,
+   * `repairStatus`, `auditRelation`). A forbidden or unknown run keeps the
+   * same typed error as `read`; an incompatible stored profile stays 503.
+   */
+  async readStored(scope: ResearchScope, runId: string): Promise<ResearchStoredReportRead> {
+    this.requireEnabled();
+    const stored = await this.repository.read(scope, runId);
+    if (stored) return { state: "STORED", report: this.detail(stored, (await this.auditRelation(scope, runId))?.verifiedAudit ?? undefined) };
+    const run = await this.repository.runContext(scope, runId);
+    if (!run) throw new ResearchReportError("RESEARCH_REPORT_NOT_FOUND", "Research report was not found.", 404);
+    const absent = (reason: ResearchStoredReportAbsence["reason_code"], build: ResearchStoredReportAbsence["build_action"], extra: { repair_failure_code?: string } = {}) =>
+      ({ state: "NOT_STORED" as const, run_id: run.runId, run_state: run.state, reason_code: reason, build_action: build, ...extra });
+    if (["DRAFT", "QUEUED", "RUNNING", "SEALING"].includes(run.state)) return absent("RUN_NOT_TERMINAL", AWAIT_RUN_TERMINAL);
+    if (run.state === "RECOVERY_REQUIRED") return absent("RUN_RECOVERY_REQUIRED", null);
+    if (run.state !== "READY") return absent("RUN_TERMINAL_WITHOUT_REPORT", null);
+    if (!run.profileId) return absent("REPORT_NOT_STORED", null);
+    let native: boolean;
+    try { native = executionRecipe(run.profileId, run.profileDigest).descriptor.schema_version === "research.native-route-profile.v1"; }
+    catch { throw new ResearchReportError("RESEARCH_REPORT_UNAVAILABLE", "The run's execution profile is incompatible.", 503); }
+    if (native) return absent("NATIVE_REPORT_NOT_DELIVERED", OPEN_REPORT);
+    const retry = await this.repository.repairStatus(scope, runId);
+    if (retry?.state === "FAILED") return absent("REPORT_REPAIR_FAILED", OPEN_REPORT, { repair_failure_code: retry.failureCode ?? "RESEARCH_REPORT_UNAVAILABLE" });
+    if (retry?.state === "RETRY") return absent("REPORT_REPAIR_RETRYING", OPEN_REPORT);
+    return absent("REPORT_NOT_STORED", OPEN_REPORT);
   }
 
   async requestExport(scope: ResearchScope, runId: string, format: ResearchReportExportFormat): Promise<ResearchReportExportStatus> {

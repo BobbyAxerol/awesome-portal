@@ -82,7 +82,11 @@ async def test_registry_endpoint_serves_validated_document_and_cache_headers() -
     payload = response.json()
     assert payload["schema_version"] == "portal.registry.v1"
     assert payload["registry_id"] == "portal-default"
-    assert payload["revision"] == 9
+    assert payload["revision"] == 10
+    # A3 AP-01 (DX-417): the served document carries the revision-8 entry and its navigation opt-outs.
+    features = {feature["id"]: feature for feature in payload["features"]}
+    assert features["AI_NATIVE_LOOP"]["canonical_route"] == "/research/quantbt/ai-native"
+    assert features["ALPHA_POOL"]["navigation"]["show_in_sidebar"] is False
     execution = next(
         screen
         for screen in payload["screens"]

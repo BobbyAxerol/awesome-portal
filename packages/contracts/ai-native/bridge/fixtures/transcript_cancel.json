@@ -1,0 +1,112 @@
+[
+  {
+    "schema_version": "ai_native.agent_bridge.request.v1",
+    "task_id": "task_example",
+    "turn_id": "turn_cancel",
+    "attempt_id": "attempt_01",
+    "request_key": "turn_cancel:attempt_01",
+    "actor_context_ref": "actor_context_server_resolved",
+    "connection_ref": "approved_connection_ref",
+    "model_profile_ref": "profile_test_adapter_a",
+    "instruction_pack_ref": "instruction_pack_versioned_ref",
+    "context_manifest_ref": "context_manifest_frozen_ref",
+    "message_bundle_ref": "message_bundle_ref",
+    "tool_catalog_ref": "approved_tool_catalog_ref",
+    "budget_ref": "model_budget_ref",
+    "policy_revision": "policy_revision_ref"
+  },
+  {
+    "schema_version": "ai_native.agent_bridge.event.v1",
+    "event_id": "evt_cancel_001",
+    "turn_id": "turn_cancel",
+    "attempt_id": "attempt_01",
+    "sequence": 1,
+    "step_index": 0,
+    "emitted_at": "2026-10-19T09:00:41Z",
+    "type": "turn.started",
+    "payload": {
+      "model_profile_ref": "profile_test_adapter_a",
+      "capability_revision": "cap_rev_0001",
+      "bridge_version": "bridge_test_0.1.0",
+      "provider_request_ref": "preq_cancel_s0",
+      "continuation_of": "NONE"
+    }
+  },
+  {
+    "schema_version": "ai_native.agent_bridge.event.v1",
+    "event_id": "evt_cancel_002",
+    "turn_id": "turn_cancel",
+    "attempt_id": "attempt_01",
+    "sequence": 2,
+    "step_index": 0,
+    "emitted_at": "2026-10-19T09:00:42Z",
+    "type": "text.delta",
+    "payload": {
+      "block_index": 0,
+      "text": "Dang phan tich"
+    }
+  },
+  {
+    "schema_version": "ai_native.agent_bridge.event.v1",
+    "event_id": "evt_cancel_003",
+    "turn_id": "turn_cancel",
+    "attempt_id": "attempt_01",
+    "sequence": 3,
+    "step_index": 0,
+    "emitted_at": "2026-10-19T09:00:44Z",
+    "type": "usage.updated",
+    "payload": {
+      "receipt": {
+        "schema_version": "ai_native.agent_bridge.usage_receipt.v1",
+        "receipt_id": "rcpt_cancel_s0_r1",
+        "turn_id": "turn_cancel",
+        "attempt_id": "attempt_01",
+        "provider_request_ref": "preq_cancel_s0",
+        "model_profile_ref": "profile_test_adapter_a",
+        "usage_revision": 1,
+        "marker": "CUMULATIVE_SNAPSHOT",
+        "mapping_version": "usage_mapping_test_v1",
+        "usage_schema_ref": "test_adapter.usage.v1",
+        "availability": "REPORTED",
+        "cache_outcome": "NO_READ_NO_WRITE",
+        "quantities": {
+          "ordinary_input_tokens": 1200,
+          "cache_read_input_tokens": 0,
+          "cache_write_input_tokens": 0,
+          "cache_write_buckets": [],
+          "input_total_tokens": 1200,
+          "output_tokens": 12,
+          "reasoning_tokens_in_output": null
+        },
+        "category_basis": {
+          "ordinary_input": "REPORTED",
+          "cache_read": "CONFIRMED_ABSENT",
+          "cache_write": "CONFIRMED_ABSENT",
+          "output": "REPORTED"
+        },
+        "cost": {
+          "state": "PRICEABLE_BY_SNAPSHOT",
+          "pricing_ref": "pricing_snapshot_example_ref"
+        },
+        "raw_usage_ref": "raw_usage_redacted_cancel_s0_r1",
+        "recorded_at": "2026-10-19T09:00:43Z"
+      }
+    }
+  },
+  {
+    "schema_version": "ai_native.agent_bridge.event.v1",
+    "event_id": "evt_cancel_004",
+    "turn_id": "turn_cancel",
+    "attempt_id": "attempt_01",
+    "sequence": 4,
+    "step_index": 0,
+    "emitted_at": "2026-10-19T09:00:45Z",
+    "type": "turn.cancelled",
+    "payload": {
+      "requested_by": "USER",
+      "provider_stop": "BEST_EFFORT",
+      "quantbt_effect": "NONE_MODEL_TURN_ONLY",
+      "partial_usage_receipt_id": "rcpt_cancel_s0_r1"
+    }
+  }
+]

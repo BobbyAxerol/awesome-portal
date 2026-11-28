@@ -1,0 +1,40 @@
+{
+  "schema_version": "ai_native.sandbox_profiles.v1",
+  "description": "S11-B3 (BR-38 / BR-46 / F6-10, BR-53 / F7-04): what a worker process of each subject may use. The runner applies what the host allows (rlimits, an in-process audit guard, a non-root uid when started as root) and reports every limit; the container (non-root image, no egress, read-only mounts, pids and cgroup memory) is the deployment's enforcement and stays NOT_PROVEN until a runtime proves it.",
+  "profiles": {
+    "analysis_v1": {
+      "subject": "ai_native.analysis.v1",
+      "launcher": "worker.py",
+      "run_as_uid": 65534,
+      "run_as_gid": 65534,
+      "egress": "NONE",
+      "read_only_mounts": ["worker_dir", "contracts_dir"],
+      "writable_mounts": ["job_dir"],
+      "pids_max": 1,
+      "memory_bytes": 536870912,
+      "cpu_ms": 30000,
+      "wall_ms": 60000,
+      "output_bytes": 16777216,
+      "nofile_max": 256,
+      "kill_grace_ms": 10000,
+      "sigkill_after_ms": 2000
+    },
+    "preview_v1": {
+      "subject": "ai_native.preview.v1",
+      "launcher": "preview.py",
+      "run_as_uid": 65534,
+      "run_as_gid": 65534,
+      "egress": "NONE",
+      "read_only_mounts": ["worker_dir", "contracts_dir", "backend_src"],
+      "writable_mounts": ["job_dir"],
+      "pids_max": 1,
+      "memory_bytes": 536870912,
+      "cpu_ms": 30000,
+      "wall_ms": 60000,
+      "output_bytes": 16777216,
+      "nofile_max": 256,
+      "kill_grace_ms": 10000,
+      "sigkill_after_ms": 2000
+    }
+  }
+}

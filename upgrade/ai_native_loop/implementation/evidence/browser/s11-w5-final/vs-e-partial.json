@@ -1,0 +1,285 @@
+{
+  "label": "PASS · fixture",
+  "lane": "AI Native e2e · fixture · system Chrome · page.route stubs",
+  "rows": [
+    {
+      "key": "vs-e-partial@1280",
+      "journey": "vs-e-partial",
+      "title": "VS-E partial · 01 evidence card → Open evidence → Research route → Back keeps scope, pins and the composer draft (entries from Research NOT_APPLICABLE · BR-86)",
+      "width": 1280,
+      "height": 800,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "E1 01 session: run pinned, evidence card from the Activity read (REAL label, link to the Evidence Hub)",
+          "ms": 171,
+          "ok": true
+        },
+        {
+          "step": "E2 type a composer draft, do not send",
+          "ms": 6,
+          "ok": true
+        },
+        {
+          "step": "E3 Open evidence → the Research Evidence Hub route (same tab, AI Native unmounted)",
+          "ms": 188,
+          "ok": true
+        },
+        {
+          "step": "E4 browser Back → 01 of the same session: scope, pins and the unsent draft kept; nothing written",
+          "ms": 20,
+          "ok": true
+        }
+      ],
+      "step_count": 4,
+      "settled": [
+        {
+          "state": "01 evidence card",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "01 after Back",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [
+        "Entries from inside Research screens into AI Native: NOT_APPLICABLE · BR-86 (no such entry is offered by the Research module)."
+      ],
+      "findings": [],
+      "zod": {
+        "ok": 14,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "BUILT AiNativeErrorSchema · context v1 off on this lane": 2,
+        "KNOWN 404 catalog-v2 (F6-21)": 1,
+        "ENGINE activity": 2,
+        "ENGINE snapshot + FE_FIXTURE ev / toolCompletedWithCard (card revision / etag at contract pattern)": 2,
+        "ENGINE session list": 1,
+        "CONTRACT research-preflight.dataset-catalog": 1,
+        "REPO e2e/research-foundation/run-library.json": 2,
+        "REPO e2e/research-foundation/progress-read.json (research lane fixture, read only)": 1,
+        "FE_FIXTURE requestedSpec() (research contract; the Research lane serves none)": 1,
+        "REPO e2e/research-foundation/evidence-hub.json (research lane fixture, read only)": 1,
+        "REPO e2e/research-foundation/evidence-series-equity.json (research lane fixture, read only)": 1,
+        "REPO e2e/research-foundation/evidence-series-monthly.json (research lane fixture, read only)": 1,
+        "REPO e2e/fixtures.ts current-source 404 (verbatim)": 1
+      },
+      "unhandled": [],
+      "writes": [],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/brief · BUILT AiNativeErrorSchema · context v1 off on this lane",
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)",
+        "404 GET /api/v1/quantbt/runs/rrun_0123456789abcdef0123456789abcdef/current-source/evidence · REPO e2e/fixtures.ts current-source 404 (verbatim)",
+        "404 GET /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/brief · BUILT AiNativeErrorSchema · context v1 off on this lane"
+      ]
+    },
+    {
+      "key": "vs-e-partial@1440",
+      "journey": "vs-e-partial",
+      "title": "VS-E partial · 01 evidence card → Open evidence → Research route → Back keeps scope, pins and the composer draft (entries from Research NOT_APPLICABLE · BR-86)",
+      "width": 1440,
+      "height": 900,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "E1 01 session: run pinned, evidence card from the Activity read (REAL label, link to the Evidence Hub)",
+          "ms": 166,
+          "ok": true
+        },
+        {
+          "step": "E2 type a composer draft, do not send",
+          "ms": 7,
+          "ok": true
+        },
+        {
+          "step": "E3 Open evidence → the Research Evidence Hub route (same tab, AI Native unmounted)",
+          "ms": 173,
+          "ok": true
+        },
+        {
+          "step": "E4 browser Back → 01 of the same session: scope, pins and the unsent draft kept; nothing written",
+          "ms": 21,
+          "ok": true
+        }
+      ],
+      "step_count": 4,
+      "settled": [
+        {
+          "state": "01 evidence card",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "01 after Back",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [
+        "Entries from inside Research screens into AI Native: NOT_APPLICABLE · BR-86 (no such entry is offered by the Research module)."
+      ],
+      "findings": [],
+      "zod": {
+        "ok": 14,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "BUILT AiNativeErrorSchema · context v1 off on this lane": 2,
+        "KNOWN 404 catalog-v2 (F6-21)": 1,
+        "ENGINE activity": 2,
+        "ENGINE snapshot + FE_FIXTURE ev / toolCompletedWithCard (card revision / etag at contract pattern)": 2,
+        "ENGINE session list": 1,
+        "CONTRACT research-preflight.dataset-catalog": 1,
+        "REPO e2e/research-foundation/run-library.json": 2,
+        "REPO e2e/research-foundation/progress-read.json (research lane fixture, read only)": 1,
+        "FE_FIXTURE requestedSpec() (research contract; the Research lane serves none)": 1,
+        "REPO e2e/research-foundation/evidence-hub.json (research lane fixture, read only)": 1,
+        "REPO e2e/research-foundation/evidence-series-equity.json (research lane fixture, read only)": 1,
+        "REPO e2e/research-foundation/evidence-series-monthly.json (research lane fixture, read only)": 1,
+        "REPO e2e/fixtures.ts current-source 404 (verbatim)": 1
+      },
+      "unhandled": [],
+      "writes": [],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/brief · BUILT AiNativeErrorSchema · context v1 off on this lane",
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)",
+        "404 GET /api/v1/quantbt/runs/rrun_0123456789abcdef0123456789abcdef/current-source/evidence · REPO e2e/fixtures.ts current-source 404 (verbatim)",
+        "404 GET /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/brief · BUILT AiNativeErrorSchema · context v1 off on this lane"
+      ]
+    },
+    {
+      "key": "vs-e-partial@1680",
+      "journey": "vs-e-partial",
+      "title": "VS-E partial · 01 evidence card → Open evidence → Research route → Back keeps scope, pins and the composer draft (entries from Research NOT_APPLICABLE · BR-86)",
+      "width": 1680,
+      "height": 1050,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "E1 01 session: run pinned, evidence card from the Activity read (REAL label, link to the Evidence Hub)",
+          "ms": 160,
+          "ok": true
+        },
+        {
+          "step": "E2 type a composer draft, do not send",
+          "ms": 7,
+          "ok": true
+        },
+        {
+          "step": "E3 Open evidence → the Research Evidence Hub route (same tab, AI Native unmounted)",
+          "ms": 188,
+          "ok": true
+        },
+        {
+          "step": "E4 browser Back → 01 of the same session: scope, pins and the unsent draft kept; nothing written",
+          "ms": 21,
+          "ok": true
+        }
+      ],
+      "step_count": 4,
+      "settled": [
+        {
+          "state": "01 evidence card",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "01 after Back",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [
+        "Entries from inside Research screens into AI Native: NOT_APPLICABLE · BR-86 (no such entry is offered by the Research module)."
+      ],
+      "findings": [],
+      "zod": {
+        "ok": 14,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "BUILT AiNativeErrorSchema · context v1 off on this lane": 2,
+        "KNOWN 404 catalog-v2 (F6-21)": 1,
+        "ENGINE activity": 2,
+        "ENGINE snapshot + FE_FIXTURE ev / toolCompletedWithCard (card revision / etag at contract pattern)": 2,
+        "ENGINE session list": 1,
+        "CONTRACT research-preflight.dataset-catalog": 1,
+        "REPO e2e/research-foundation/run-library.json": 2,
+        "REPO e2e/research-foundation/progress-read.json (research lane fixture, read only)": 1,
+        "FE_FIXTURE requestedSpec() (research contract; the Research lane serves none)": 1,
+        "REPO e2e/research-foundation/evidence-hub.json (research lane fixture, read only)": 1,
+        "REPO e2e/research-foundation/evidence-series-equity.json (research lane fixture, read only)": 1,
+        "REPO e2e/research-foundation/evidence-series-monthly.json (research lane fixture, read only)": 1,
+        "REPO e2e/fixtures.ts current-source 404 (verbatim)": 1
+      },
+      "unhandled": [],
+      "writes": [],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/brief · BUILT AiNativeErrorSchema · context v1 off on this lane",
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)",
+        "404 GET /api/v1/quantbt/runs/rrun_0123456789abcdef0123456789abcdef/current-source/evidence · REPO e2e/fixtures.ts current-source 404 (verbatim)",
+        "404 GET /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/brief · BUILT AiNativeErrorSchema · context v1 off on this lane"
+      ]
+    }
+  ]
+}

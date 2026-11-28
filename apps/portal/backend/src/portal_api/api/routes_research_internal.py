@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request, Query
+from fastapi.responses import JSONResponse
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -280,6 +281,28 @@ async def read_dataset_bar_metadata(request: Request, dataset_id: str, symbol: s
             detail="historical metadata query refused") from exc
     except (OSError, ValueError) as exc:
         raise HTTPException(status_code=503, detail="historical metadata index is unavailable") from exc
+
+
+@router.get("/dataset-bars")
+async def read_dataset_bars(request: Request, dataset_id: str = Query(pattern=r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,190}$"),
+        symbol: str = Query(pattern=r"^[A-Z0-9][A-Z0-9_-]{1,31}$"), timeframe: str = Query(pattern=r"^[1-9][0-9]*(m|min|h|d|D)$"),
+        start_utc_ms: int = Query(ge=0, le=9_007_199_254_740_991), end_exclusive_utc_ms: int = Query(ge=0, le=9_007_199_254_740_991),
+        warmup_bars: int = Query(default=0, ge=0, le=2_048), max_bars: int = Query(default=2_048, ge=1, le=2_048),
+        expected_source_digest: str | None = Query(default=None, pattern=r"^sha256:[0-9a-f]{64}$")) -> JSONResponse:
+    """A3 U-R5: one bounded bar read (closed bars, gaps reported, warmup apart, revision pinned), for Control API only."""
+    try:
+        require_internal_principal(request.headers)
+    except InternalPrincipalError as exc:
+        raise HTTPException(status_code=401, detail="private service authentication failed") from exc
+    from starlette.concurrency import run_in_threadpool
+    from portal_api.services.research_dataset_bars import DatasetBarsError, shed_or_read
+    try:
+        body = await run_in_threadpool(shed_or_read, request.app.state.market_data_provider, dataset_id=dataset_id,
+            symbol=symbol, timeframe=timeframe, start_utc_ms=start_utc_ms, end_exclusive_utc_ms=end_exclusive_utc_ms,
+            warmup_bars=warmup_bars, max_bars=max_bars, expected_source_digest=expected_source_digest)
+    except DatasetBarsError as exc:
+        raise HTTPException(status_code=exc.status, detail={"reason_code": exc.code, "message": str(exc)}) from exc
+    return JSONResponse(body, headers={"cache-control": "no-store"})
 
 
 @router.post("/preflight-snapshots")

@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ai-native.example/bridge/v1/context_delivery_plan.v1.json",
+  "title": "ai_native.context_delivery_plan.v1",
+  "description": "status PROPOSED · BASELINE_RECEIVED 7818d563 (2026-10-22). Logical request extension from V11 §9.8, not a vendor payload. thanhvuong owns block content and order; Bobby owns role mapping, native cache-control, TTL, breakpoints and serialization. Blocks are ordered stable-first: TRUSTED_POLICY, TRUSTED_RUNTIME_REFERENCE, APPROVED_SKILL, UNTRUSTED_REFERENCE_DATA, CURRENT_TASK_DATA. UNTRUSTED_REFERENCE_DATA is never promoted to instruction or tool command.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "context_manifest_ref", "instruction_pack_ref", "prompt_layout_version", "cache_policy_ref", "security_scope_ref", "blocks", "reuse_intent", "on_cache_unavailable"],
+  "properties": {
+    "schema_version": {"const": "ai_native.context_delivery_plan.v1"},
+    "context_manifest_ref": {"$ref": "#/$defs/ref"},
+    "instruction_pack_ref": {"$ref": "#/$defs/ref"},
+    "prompt_layout_version": {"$ref": "#/$defs/ref"},
+    "cache_policy_ref": {"$ref": "#/$defs/ref"},
+    "security_scope_ref": {"$ref": "#/$defs/ref", "description": "Server-resolved user and workspace scope."},
+    "blocks": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["ref", "kind", "stability"],
+        "properties": {
+          "ref": {"$ref": "#/$defs/ref"},
+          "kind": {"enum": ["TRUSTED_POLICY", "TRUSTED_RUNTIME_REFERENCE", "APPROVED_SKILL", "UNTRUSTED_REFERENCE_DATA", "CURRENT_TASK_DATA"]},
+          "stability": {"enum": ["VERSIONED", "PINNED_REVISION", "DYNAMIC"], "description": "VERSIONED describes reuse potential only; it does not promise a provider cache hit."},
+          "digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+          "token_estimate": {"type": ["integer", "null"], "minimum": 0},
+          "sensitivity": {"enum": ["PUBLIC_IN_WORKSPACE", "WORKSPACE_PRIVATE", "USER_PRIVATE", "RESTRICTED"]},
+          "acl_scope_ref": {"$ref": "#/$defs/ref"}
+        }
+      }
+    },
+    "reuse_intent": {"enum": ["NORMAL_WORKFLOW_ONLY", "NO_REUSE"], "description": "NO_REUSE is [ĐỀ XUẤT]; V11 §9.8 shows NORMAL_WORKFLOW_ONLY only. No warmup or ping calls to farm cache hits (V11 §17.6 HF-V11-26)."},
+    "on_cache_unavailable": {"enum": ["CONTINUE_WITHIN_BUDGET", "FAIL_TURN"], "description": "FAIL_TURN is [ĐỀ XUẤT]."}
+  },
+  "$defs": {
+    "ref": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:\\-]{0,199}$"}
+  }
+}

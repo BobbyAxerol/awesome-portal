@@ -431,7 +431,8 @@
                   "RESEARCH_RUN_TRANSPORT_UNKNOWN",
                   "RESEARCH_RUN_UPSTREAM_REJECTED",
                   "RESEARCH_RUN_NOT_FOUND",
-                  "RESEARCH_RUN_REPRODUCTION_CONFLICT"
+                  "RESEARCH_RUN_REPRODUCTION_CONFLICT",
+                  "RESEARCH_RUN_INTENT_CONFLICT"
                 ]
               },
               "message": {

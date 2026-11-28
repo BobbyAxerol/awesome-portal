@@ -1,0 +1,68 @@
+{
+  "schema_version": "ai_native.memory-sample.v1",
+  "sample": "compaction-page",
+  "runtime": "FIXTURE",
+  "label": "S7-9: one deterministic compaction checkpoint (ids only, never turn text) with its SUMMARY exposure closure.",
+  "responses": {
+    "aiNativeCompactionListV1": {
+      "schema_version": "ai_native.compaction_page.v1",
+      "session_id": "ses_nwoxwzrpggiykjjykkic",
+      "items": [
+        {
+          "checkpoint_id": "chk_voh333xsuu4i3zfyex7n",
+          "task_id": "tsk_xiwq2npz3rrcfd3kfc4u",
+          "turn_id": "trn_knk7ngaoc65vektx6snl",
+          "created_at_utc_ms": 1791000003000,
+          "covers": {
+            "from_turn_id": "trn_4d3z2bdcprzn6oqhjygr",
+            "through_turn_id": "trn_ntq562zhiwgcxj64zhtp",
+            "turn_count": 12
+          },
+          "previous_compaction_id": null,
+          "working_state": {
+            "pinned_refs": [
+              {
+                "ref_kind": "ALPHA",
+                "ref": "a-memory"
+              }
+            ],
+            "experiment_ids": [
+              "xpt_i2y4daxjdm6jvxbaik3o"
+            ],
+            "plan_revision_ids": [
+              "pl_kldbjlzhijecy3rrvhc3"
+            ],
+            "approval_ids": [],
+            "command_ids": [],
+            "records": [
+              {
+                "record_id": "obs_xgs25vkchk2i4ml4unpd",
+                "kind": "OBSERVATION",
+                "state": null,
+                "review_status": "RECORDED",
+                "retracted": false
+              }
+            ],
+            "tool_receipts": [
+              {
+                "tool_call_id": "tc_memory01",
+                "operation_id": "researchEvidenceHubGetV1",
+                "ref": "rrun_55555555555555555555555555555555"
+              }
+            ]
+          },
+          "exposure_closure": {
+            "exposure_count": 4,
+            "policy": "EXPOSURE_REQUIRES_REVIEW",
+            "truncated": false
+          },
+          "digest": "sha256:4444444444444444444444444444444444444444444444444444444444444444"
+        }
+      ],
+      "as_of_utc_ms": 1791000003100,
+      "complete": true,
+      "continuation": null,
+      "etag": "\"an-compactions-sample\""
+    }
+  }
+}

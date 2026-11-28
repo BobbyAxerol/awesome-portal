@@ -181,7 +181,8 @@ function mountRoute(search = "") {
   );
 }
 
-const lists = () => requested.filter((url) => !url.includes("ids="));
+// A3-G (B1, B4): the AI Native availability and run-origins reads are not list requests.
+const lists = () => requested.filter((url) => !url.includes("ids=") && !url.includes("/api/v1/quantbt/ai-native/"));
 
 async function flush(ms = 0) {
   await act(async () => {
@@ -320,7 +321,7 @@ describe("FE-S01-04 — compare looks a hidden selection up by id", () => {
     );
     mountRoute("?status=COMPLETED&sel=A,B");
     await flush(50);
-    expect(requested.filter((url) => url.includes("ids="))).toEqual([expect.stringContaining("ids=B")]);
+    expect(requested.filter((url) => url.includes("ids=") && !url.includes("/ai-native/"))).toEqual([expect.stringContaining("ids=B")]); // A3-G: run-origins is not the lookup
     // Old code: "refused" — B's key was looked up among the visible rows only.
     expect(document.querySelector("[data-compare-bar]")?.getAttribute("data-compare-bar")).toBe("ready");
     expect(document.querySelector('[data-compare-selected="B"]')?.textContent).toBe("B (hidden by filter)");

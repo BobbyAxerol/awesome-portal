@@ -1,0 +1,37 @@
+{
+  "schema_version": "anpi.night.approval.v1",
+  "package": "ANPI-NIGHT-01 v1",
+  "status": "APPROVED",
+  "approval_source": "Bobby's explicit user message in this conversation",
+  "approval_text": "Duyệt: “ANPI-NIGHT-01 v1",
+  "recorded_at_utc": "2026-11-12T18:07:06Z",
+  "timestamp_note": "Recorded on receipt; not a reconstructed message timestamp. Vietnam local date 2026-11-13.",
+  "original_packet": "/tmp/anpi-night-package-20261113-988ZSBhi/NIGHT_PACKAGE_APPROVAL_2026-11-13.md",
+  "packet_sha256": "bb005932b6663980fac2d2bfbc31c371122e46d9b8112597603e218ea9e97609",
+  "canonical_copy": "PLAN.md",
+  "original_draft_header_preserved": true,
+  "worktree": "/home/bobby/portal-ai-native-integration",
+  "branch": "chore/ai-native-integration-20261104",
+  "pins": {
+    "head": "619e0b6ffaa20f816278d1a1fbd996b20c561e7a",
+    "merge_head": "7c3d100000e1801a4389d04c8420caeebc6d6f01",
+    "index_tree": "42fb84087892e633d7e2eeacce0c17f4d441220c",
+    "t5": "d2e2651aaef901cc1179f31c148cc07723014f16"
+  },
+  "approved_phases": [
+    "N1",
+    "N2",
+    "N3",
+    "N4",
+    "N5"
+  ],
+  "max_remediation_rounds_per_phase": 2,
+  "caps": {
+    "new_native_requests": 0,
+    "new_canonical_quantbt_runs": 0,
+    "new_usd_allowance": 0,
+    "push": false,
+    "deploy": false
+  },
+  "commit_identity": "BobbyAxerol <vugioan11022002@gmail.com>"
+}

@@ -16,6 +16,18 @@
       "activation_gate": null
     },
     {
+      "id": "LINK_AI_NATIVE_LOOP",
+      "feature_id": "AI_NATIVE_LOOP",
+      "screen_id": null,
+      "concern_id": null,
+      "roadmap_epic_id": "ANX-01",
+      "planning_task_ids": [],
+      "figma_frame_id": null,
+      "repository_scope": ["portal-monorepo"],
+      "prototype_route": "/research/quantbt/ai-native",
+      "activation_gate": "Served only with FEATURE_AI_NATIVE on; stays PROTOTYPE while the native provider is excluded."
+    },
+    {
       "id": "LINK_PLANNING",
       "feature_id": "PLANNING",
       "screen_id": null,

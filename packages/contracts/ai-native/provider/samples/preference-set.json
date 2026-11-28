@@ -1,0 +1,17 @@
+{
+  "schema_version": "ai_native.provider-sample.v1",
+  "runtime": "FIXTURE",
+  "sample": "preference-set",
+  "label": "S8-2: the session prefers profile_test_adapter_b from its next attempt; PROVIDER_CHANGED invalidates the snapshot.",
+  "responses": {
+    "aiNativeSessionProviderSetV1": {
+      "schema_version": "ai_native.provider_preference.v1",
+      "preference_id": "prf_pige6rm2nmn7l53ravum",
+      "session_id": "ses_dbpekniim4zdxcuywitn",
+      "model_profile_ref": "profile_test_adapter_b",
+      "actor_user_id": "usr_prov_a",
+      "created_at_utc_ms": 1792000000025,
+      "replayed": false
+    }
+  }
+}

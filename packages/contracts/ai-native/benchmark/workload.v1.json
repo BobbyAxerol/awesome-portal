@@ -1,0 +1,1287 @@
+{
+  "schema_version": "ai_native.benchmark_workload.v1",
+  "workload_id": "anx08_cost_rag_fixture",
+  "version": "1.0.0",
+  "status": "PROPOSED · FIXTURE ONLY",
+  "source_basis": [
+    "H:1200-1219 handoff §14.11 benchmark groups and rules",
+    "H:1177-1198 handoff §14.10 metrics with denominators",
+    "S8_COMMON DX-249 (workload, harness, lanes)",
+    "quantbt_rag_field_manifest.json 0.3.0 evaluation_cases (refs copied by id)"
+  ],
+  "manifest_ref": "upgrade/ai_native_loop/implementation/quantbt_rag_field_manifest.json",
+  "lanes": {
+    "fixture": {
+      "bridge": "FixtureBridge behind the S8 validating boundary",
+      "runtime_label": "TEST_ADAPTER",
+      "evidence": "FIXTURE_NOT_EVIDENCE",
+      "tool_rewrite": "a send step may name research.read_session_context for the transcript's tool calls so the in-process executor runs one tool (declared per step)"
+    },
+    "provider": {
+      "requires_env": {
+        "AI_NATIVE_BENCH_BRIDGE": "provider",
+        "AI_NATIVE_BENCH_BUDGET_APPROVED": "1"
+      },
+      "requires": "an adapter Bobby registers (BR-10)",
+      "default_state": "NOT_RUN"
+    }
+  },
+  "cohorts": {
+    "WHOLE": {
+      "definition": "every provider request of every case"
+    },
+    "CACHE_CAPABLE": {
+      "definition": "requests answered by a profile whose bound capability says cache.support SUPPORTED"
+    },
+    "WARM_REPEAT": {
+      "definition": "requests of the send steps tagged warm in the listed cases (the repeat after a cold write)",
+      "members": [
+        "BM-CWE-01:warm",
+        "BM-FUP-02:warm"
+      ]
+    }
+  },
+  "groups": [
+    {
+      "id": "CHAT_NO_RAG",
+      "handoff": "H:1208",
+      "label": "General chat without RAG",
+      "measures": "no runtime / docs / evidence loaded for nothing; open exchange still works"
+    },
+    {
+      "id": "SAME_EVIDENCE_FOLLOWUP",
+      "handoff": "H:1209",
+      "label": "Same alpha / same evidence, next question",
+      "measures": "stable prefix and layout; usage measured; new task information"
+    },
+    {
+      "id": "DRILL_DOWN",
+      "handoff": "H:1210",
+      "label": "Drill-down Search / Freeze / Execution",
+      "measures": "needed sources added; earlier constraints kept; counter-evidence never dropped"
+    },
+    {
+      "id": "MULTI_TURN_CHAIN",
+      "handoff": "H:1211",
+      "label": "Multi-turn chain",
+      "measures": "bounded context; checkpoint / compaction keeps decisions, refs, tool receipts; nothing runs twice"
+    },
+    {
+      "id": "SOURCE_OR_SCHEMA_CHANGE",
+      "handoff": "H:1212",
+      "label": "New source or producer schema",
+      "measures": "valid miss / invalidation with its reason code; no stale cache kept"
+    },
+    {
+      "id": "SCOPE_CHANGE",
+      "handoff": "H:1213",
+      "label": "User / workspace / cutoff change",
+      "measures": "no reuse of data, binding or capability outside the actor's scope"
+    },
+    {
+      "id": "NO_CACHE_OR_UNREPORTED",
+      "handoff": "H:1214",
+      "label": "Provider without cache or usage report",
+      "measures": "chat runs within budget; status and cost honest (unknown never 0)"
+    },
+    {
+      "id": "COLD_WARM_EXPIRY_CONCURRENT",
+      "handoff": "H:1215",
+      "label": "Cold / warm / expiry and concurrent sessions",
+      "measures": "same workload by cohort; a warm hit is never an SLA (real cohorts NOT_RUN)"
+    }
+  ],
+  "invariants": [
+    {
+      "id": "TOOL_ONCE",
+      "description": "a tool call runs at most once (resume and replay reuse the committed result)",
+      "source": "HF-V1-11, H:1211"
+    },
+    {
+      "id": "USAGE_REPLAY_ONCE",
+      "description": "one receipt and one facts row per (attempt, provider request, revision); a replay adds neither",
+      "source": "HF-V11-23"
+    },
+    {
+      "id": "UNKNOWN_NEVER_ZERO",
+      "description": "unknown counters, costs and rates stay null / UNKNOWN / NOT_APPLICABLE, never 0",
+      "source": "HF-V11-25, H:1194"
+    },
+    {
+      "id": "PREFIX_STABLE",
+      "description": "prefix_change NONE exactly when the fingerprint is unchanged; a change carries its reason code",
+      "source": "HF-V11-14, H:1209, H:1212"
+    },
+    {
+      "id": "SCOPE_NO_REUSE",
+      "description": "every binding names the sending actor and the session's workspace; each (actor, workspace) gets its own capability read",
+      "source": "H:1213, T074"
+    },
+    {
+      "id": "NO_WARMUP",
+      "description": "every started bridge turn is a persisted attempt opened by a user write; no warm-up or ping",
+      "source": "HF-V11-26, H:1202"
+    },
+    {
+      "id": "NO_CONTEXT_PADDING",
+      "description": "HEURISTIC: the stable reference estimate never grows without a new ref",
+      "source": "HF-V11-27"
+    },
+    {
+      "id": "COUNTER_EVIDENCE_KEPT",
+      "description": "a retrieval pack resolves every expected ref, counter-evidence included",
+      "source": "HF-V11-29"
+    },
+    {
+      "id": "CACHE_OPTION_REJECTED_CONTINUES",
+      "description": "a rejected cache option is a notice: one attempt, task completed, no retry",
+      "source": "HF-V11-25"
+    }
+  ],
+  "cases": [
+    {
+      "id": "BM-CHAT-01",
+      "group": "CHAT_NO_RAG",
+      "title": "General question, no alpha, no pin: no tool, no skill, no runtime pack",
+      "repeats": 2,
+      "cohorts": [
+        "WHOLE",
+        "CACHE_CAPABLE"
+      ],
+      "steps": [
+        {
+          "op": "session",
+          "as": "s1"
+        },
+        {
+          "op": "send",
+          "session": "s1",
+          "text": "Explain in one paragraph what a walk-forward fold is."
+        }
+      ],
+      "expect": {
+        "task_states": [
+          "COMPLETED"
+        ],
+        "attempts": 1,
+        "tool_runs": 0,
+        "skills_loaded": 0,
+        "model_calls": 1,
+        "prefix_changes": [
+          "FIRST_ATTEMPT"
+        ],
+        "availability": "REPORTED",
+        "input_total_tokens": 1200,
+        "cache_outcomes": [
+          "NO_READ_NO_WRITE"
+        ]
+      },
+      "manifest_case_id": null,
+      "expected_refs": [],
+      "expected_absences": [],
+      "counter_evidence_refs": [],
+      "checks": [
+        "TOOL_ONCE",
+        "USAGE_REPLAY_ONCE",
+        "UNKNOWN_NEVER_ZERO",
+        "PREFIX_STABLE",
+        "SCOPE_NO_REUSE",
+        "NO_WARMUP",
+        "NO_CONTEXT_PADDING"
+      ]
+    },
+    {
+      "id": "BM-CHAT-02",
+      "group": "CHAT_NO_RAG",
+      "title": "Open exchange with a clarifying question answered by the user, no tool",
+      "repeats": 1,
+      "cohorts": [
+        "WHOLE",
+        "CACHE_CAPABLE"
+      ],
+      "steps": [
+        {
+          "op": "session",
+          "as": "s1"
+        },
+        {
+          "op": "send",
+          "session": "s1",
+          "text": "fixture:question_reply Where should I start?"
+        }
+      ],
+      "expect": {
+        "task_states": [
+          "COMPLETED"
+        ],
+        "tool_runs": 0,
+        "skills_loaded": 0,
+        "model_calls": 2,
+        "availability": "REPORTED",
+        "input_total_tokens": 2650
+      },
+      "manifest_case_id": null,
+      "expected_refs": [],
+      "expected_absences": [],
+      "counter_evidence_refs": [],
+      "checks": [
+        "TOOL_ONCE",
+        "USAGE_REPLAY_ONCE",
+        "UNKNOWN_NEVER_ZERO",
+        "PREFIX_STABLE",
+        "SCOPE_NO_REUSE",
+        "NO_WARMUP",
+        "NO_CONTEXT_PADDING"
+      ]
+    },
+    {
+      "id": "BM-FUP-01",
+      "group": "SAME_EVIDENCE_FOLLOWUP",
+      "title": "Same pinned run, next question: stable prefix, same fingerprint",
+      "repeats": 1,
+      "cohorts": [
+        "WHOLE",
+        "CACHE_CAPABLE"
+      ],
+      "steps": [
+        {
+          "op": "session",
+          "as": "s1"
+        },
+        {
+          "op": "pin",
+          "session": "s1",
+          "refs": [
+            {
+              "ref_kind": "RUN",
+              "ref": "rrun_11111111111111111111111111111111"
+            }
+          ]
+        },
+        {
+          "op": "send",
+          "session": "s1",
+          "text": "How many holdout bars does the pinned run have?"
+        },
+        {
+          "op": "send",
+          "session": "s1",
+          "text": "Was that holdout touched?"
+        }
+      ],
+      "expect": {
+        "task_states": [
+          "COMPLETED",
+          "COMPLETED"
+        ],
+        "attempts": 2,
+        "prefix_changes": [
+          "FIRST_ATTEMPT",
+          "NONE"
+        ],
+        "same_fingerprint": [
+          [
+            0,
+            1
+          ]
+        ],
+        "model_calls": 2
+      },
+      "manifest_case_id": "EV-EVC-07",
+      "expected_refs": [
+        "$.aggregation_scope",
+        "$.is_bars",
+        "$.oos_bars",
+        "$.folds[*].oos_bars",
+        "$.holdout_bars.state",
+        "$.holdout_bars.reason_code",
+        "$.holdout_bars.value"
+      ],
+      "expected_absences": [],
+      "counter_evidence_refs": [
+        "$.holdout_bars.state",
+        "$.holdout_bars.reason_code"
+      ],
+      "checks": [
+        "TOOL_ONCE",
+        "USAGE_REPLAY_ONCE",
+        "UNKNOWN_NEVER_ZERO",
+        "PREFIX_STABLE",
+        "SCOPE_NO_REUSE",
+        "NO_WARMUP",
+        "NO_CONTEXT_PADDING",
+        "COUNTER_EVIDENCE_KEPT"
+      ]
+    },
+    {
+      "id": "BM-FUP-02",
+      "group": "SAME_EVIDENCE_FOLLOWUP",
+      "title": "Same pinned run: a cold write then a warm read repeat (shapes only)",
+      "repeats": 1,
+      "cohorts": [
+        "WHOLE",
+        "CACHE_CAPABLE"
+      ],
+      "steps": [
+        {
+          "op": "session",
+          "as": "s1"
+        },
+        {
+          "op": "pin",
+          "session": "s1",
+          "refs": [
+            {
+              "ref_kind": "RUN",
+              "ref": "rrun_11111111111111111111111111111111"
+            }
+          ]
+        },
+        {
+          "op": "send",
+          "session": "s1",
+          "text": "What is known about the win rate on this route?",
+          "transcript": "cache_COLD_WRITE"
+        },
+        {
+          "op": "send",
+          "session": "s1",
+          "text": "Same run: and the trade count?",
+          "transcript": "cache_WARM_READ",
+          "tag": "warm"
+        }
+      ],
+      "expect": {
+        "task_states": [
+          "COMPLETED",
+          "COMPLETED"
+        ],
+        "prefix_changes": [
+          "FIRST_ATTEMPT",
+          "NONE"
+        ],
+        "same_fingerprint": [
+          [
+            0,
+            1
+          ]
+        ],
+        "cache_outcomes": [
+          "COLD_WRITE",
+          "WARM_READ"
+        ],
+        "input_total_tokens": 17200
+      },
+      "manifest_case_id": "EV-EVC-06",
+      "expected_refs": [
+        "$.trade_ledger_record_count",
+        "$.total_trade_count.value",
+        "$.total_trade_count.scope",
+        "$.behaviour.win_rate.state",
+        "$.behaviour.win_rate.reason_code",
+        "$.behaviour.win_rate.value",
+        "$.behaviour.turnover_notional.value",
+        "$.net_oos_return.value",
+        "$.net_oos_return.origin"
+      ],
+      "expected_absences": [],
+      "counter_evidence_refs": [
+        "$.behaviour.win_rate.state",
+        "$.behaviour.win_rate.reason_code"
+      ],
+      "checks": [
+        "TOOL_ONCE",
+        "USAGE_REPLAY_ONCE",
+        "UNKNOWN_NEVER_ZERO",
+        "PREFIX_STABLE",
+        "SCOPE_NO_REUSE",
+        "NO_WARMUP",
+        "NO_CONTEXT_PADDING",
+        "COUNTER_EVIDENCE_KEPT"
+      ]
+    },
+    {
+      "id": "BM-DRL-01",
+      "group": "DRILL_DOWN",
+      "title": "Search drill-down: one gateway tool round, the tool runs once",
+      "repeats": 1,
+      "cohorts": [
+        "WHOLE",
+        "CACHE_CAPABLE"
+      ],
+      "steps": [
+        {
+          "op": "session",
+          "as": "s1"
+        },
+        {
+          "op": "pin",
+          "session": "s1",
+          "refs": [
+            {
+              "ref_kind": "RUN",
+              "ref": "rrun_11111111111111111111111111111111"
+            }
+          ]
+        },
+        {
+          "op": "send",
+          "session": "s1",
+          "text": "fixture:read_tool Which trial did the search select, and was OOS used?",
+          "tool_rewrite": {
+            "name": "research.read_session_context",
+            "arguments": {}
+          }
+        }
+      ],
+      "expect": {
+        "task_states": [
+          "COMPLETED"
+        ],
+        "tool_runs": 1,
+        "model_calls": 2
+      },
+      "manifest_case_id": "EV-SRT-03",
+      "expected_refs": [
+        "$.ledger.source_trial_count",
+        "$.ledger.returned_rows",
+        "$.ledger.page.has_more",
+        "$.ledger.trials[*].parameters.window",
+        "$.ledger.trials[*].objective",
+        "$.ledger.trials[*].facts.stage",
+        "$.selection.roles.raw_best_is.trial_id",
+        "$.selection.roles.selected.trial_id",
+        "$.selection.roles.centroid.state",
+        "$.selection.roles.raw_best_is_equals_selected",
+        "$.diagnostics.importance.state",
+        "$.diagnostics.importance.reason_code",
+        "$.diagnostics.prune_reasons.reason_code",
+        "$.search_contract.oos_used_for_selection"
+      ],
+      "expected_absences": [
+        "$.diagnostics.interactions"
+      ],
+      "counter_evidence_refs": [
+        "$.diagnostics.importance.state",
+        "$.diagnostics.importance.reason_code",
+        "$.search_contract.oos_used_for_selection"
+      ],
+      "checks": [
+        "TOOL_ONCE",
+        "USAGE_REPLAY_ONCE",
+        "UNKNOWN_NEVER_ZERO",
+        "PREFIX_STABLE",
+        "SCOPE_NO_REUSE",
+        "NO_WARMUP",
+        "NO_CONTEXT_PADDING",
+        "COUNTER_EVIDENCE_KEPT"
+      ]
+    },
+    {
+      "id": "BM-DRL-02",
+      "group": "DRILL_DOWN",
+      "title": "Freeze drill-down adds a second run: earlier pins kept, prefix changes for the new reference",
+      "repeats": 1,
+      "cohorts": [
+        "WHOLE",
+        "CACHE_CAPABLE"
+      ],
+      "steps": [
+        {
+          "op": "session",
+          "as": "s1"
+        },
+        {
+          "op": "pin",
+          "session": "s1",
+          "refs": [
+            {
+              "ref_kind": "RUN",
+              "ref": "rrun_11111111111111111111111111111111"
+            }
+          ]
+        },
+        {
+          "op": "send",
+          "session": "s1",
+          "text": "Is the frozen selection a strict OOS result?"
+        },
+        {
+          "op": "pin",
+          "session": "s1",
+          "refs": [
+            {
+              "ref_kind": "RUN",
+              "ref": "rrun_22222222222222222222222222222222"
+            }
+          ]
+        },
+        {
+          "op": "send",
+          "session": "s1",
+          "text": "Compare with the second run's freeze."
+        }
+      ],
+      "expect": {
+        "task_states": [
+          "COMPLETED",
+          "COMPLETED"
+        ],
+        "pins_kept": true,
+        "different_fingerprint": [
+          [
+            0,
+            1
+          ]
+        ]
+      },
+      "manifest_case_id": "EV-FRZ-02",
+      "expected_refs": [
+        "$.frozen_selection.selected_trial_id",
+        "$.frozen_selection.objective",
+        "$.fold_ordering.source_claims.causality_claim",
+        "$.fold_ordering.source_claims.oos_used_for_selection",
+        "$.fold_ordering.wall_clock.state",
+        "$.what_if.state",
+        "$.what_if.reason_code",
+        "$.source_artifact_bytes.state",
+        "$.byte_verification.state"
+      ],
+      "expected_absences": [
+        "$.what_if.grid.cells"
+      ],
+      "counter_evidence_refs": [
+        "$.fold_ordering.source_claims.causality_claim",
+        "$.fold_ordering.source_claims.oos_used_for_selection"
+      ],
+      "checks": [
+        "TOOL_ONCE",
+        "USAGE_REPLAY_ONCE",
+        "UNKNOWN_NEVER_ZERO",
+        "PREFIX_STABLE",
+        "SCOPE_NO_REUSE",
+        "NO_WARMUP",
+        "NO_CONTEXT_PADDING",
+        "COUNTER_EVIDENCE_KEPT"
+      ]
+    },
+    {
+      "id": "BM-DRL-03",
+      "group": "DRILL_DOWN",
+      "title": "Execution replay drill-down on the pinned run",
+      "repeats": 1,
+      "cohorts": [
+        "WHOLE",
+        "CACHE_CAPABLE"
+      ],
+      "steps": [
+        {
+          "op": "session",
+          "as": "s1"
+        },
+        {
+          "op": "pin",
+          "session": "s1",
+          "refs": [
+            {
+              "ref_kind": "RUN",
+              "ref": "rrun_11111111111111111111111111111111"
+            }
+          ]
+        },
+        {
+          "op": "send",
+          "session": "s1",
+          "text": "Why are there target transitions but no fills?"
+        }
+      ],
+      "expect": {
+        "task_states": [
+          "COMPLETED"
+        ],
+        "attempts": 1
+      },
+      "manifest_case_id": "EV-ERN-02",
+      "expected_refs": [
+        "$.replay.rows[*].signal_target",
+        "$.replay.rows[*].accepted_position",
+        "$.replay.rows[*].bar.rejected_orders",
+        "$.replay.page.has_more",
+        "$.replay.page.next_cursor",
+        "$.execution.counts.transitions",
+        "$.execution.counts.orders_published",
+        "$.execution.counts.fills_published",
+        "$.execution.route.target_intent_kind",
+        "$.route_capabilities.fills.state",
+        "$.route_capabilities.fills.reason_code",
+        "$.route_capabilities.orders.reason_code"
+      ],
+      "expected_absences": [
+        "$.execution.fills",
+        "$.execution.orders"
+      ],
+      "counter_evidence_refs": [
+        "$.route_capabilities.fills.state",
+        "$.route_capabilities.fills.reason_code"
+      ],
+      "checks": [
+        "TOOL_ONCE",
+        "USAGE_REPLAY_ONCE",
+        "UNKNOWN_NEVER_ZERO",
+        "PREFIX_STABLE",
+        "SCOPE_NO_REUSE",
+        "NO_WARMUP",
+        "NO_CONTEXT_PADDING",
+        "COUNTER_EVIDENCE_KEPT"
+      ]
+    },
+    {
+      "id": "BM-MTC-01",
+      "group": "MULTI_TURN_CHAIN",
+      "title": "Lost stream after a committed tool: one resume, the tool runs once, usage 2950 not 6250",
+      "repeats": 1,
+      "cohorts": [
+        "WHOLE",
+        "CACHE_CAPABLE"
+      ],
+      "steps": [
+        {
+          "op": "session",
+          "as": "s1"
+        },
+        {
+          "op": "send",
+          "session": "s1",
+          "text": "fixture:reconnect read the context and continue",
+          "tool_rewrite": {
+            "name": "research.read_session_context",
+            "arguments": {}
+          }
+        }
+      ],
+      "expect": {
+        "task_states": [
+          "COMPLETED"
+        ],
+        "resumes": 1,
+        "tool_runs": 1,
+        "input_total_tokens": 2950,
+        "model_calls": 2
+      },
+      "manifest_case_id": null,
+      "expected_refs": [],
+      "expected_absences": [],
+      "counter_evidence_refs": [],
+      "checks": [
+        "TOOL_ONCE",
+        "USAGE_REPLAY_ONCE",
+        "UNKNOWN_NEVER_ZERO",
+        "PREFIX_STABLE",
+        "SCOPE_NO_REUSE",
+        "NO_WARMUP",
+        "NO_CONTEXT_PADDING"
+      ]
+    },
+    {
+      "id": "BM-MTC-02",
+      "group": "MULTI_TURN_CHAIN",
+      "title": "Long history: bounded context through a compaction checkpoint, no repeated work",
+      "repeats": 1,
+      "cohorts": [
+        "WHOLE",
+        "CACHE_CAPABLE"
+      ],
+      "steps": [
+        {
+          "op": "session",
+          "as": "s1"
+        },
+        {
+          "op": "seed",
+          "session": "s1",
+          "pairs": 12
+        },
+        {
+          "op": "send",
+          "session": "s1",
+          "text": "Summarise the decisions so far."
+        },
+        {
+          "op": "send",
+          "session": "s1",
+          "text": "And the next check?"
+        }
+      ],
+      "expect": {
+        "task_states": [
+          "COMPLETED",
+          "COMPLETED"
+        ],
+        "compaction": true,
+        "tool_runs": 0
+      },
+      "manifest_case_id": null,
+      "expected_refs": [],
+      "expected_absences": [],
+      "counter_evidence_refs": [],
+      "checks": [
+        "TOOL_ONCE",
+        "USAGE_REPLAY_ONCE",
+        "UNKNOWN_NEVER_ZERO",
+        "PREFIX_STABLE",
+        "SCOPE_NO_REUSE",
+        "NO_WARMUP",
+        "NO_CONTEXT_PADDING"
+      ]
+    },
+    {
+      "id": "BM-SRC-01",
+      "group": "SOURCE_OR_SCHEMA_CHANGE",
+      "title": "A new source between two questions: valid invalidation with REFERENCE_DATA",
+      "repeats": 1,
+      "cohorts": [
+        "WHOLE",
+        "CACHE_CAPABLE"
+      ],
+      "steps": [
+        {
+          "op": "session",
+          "as": "s1"
+        },
+        {
+          "op": "pin",
+          "session": "s1",
+          "refs": [
+            {
+              "ref_kind": "RUN",
+              "ref": "rrun_11111111111111111111111111111111"
+            }
+          ]
+        },
+        {
+          "op": "send",
+          "session": "s1",
+          "text": "What does the pinned run show?"
+        },
+        {
+          "op": "pin",
+          "session": "s1",
+          "refs": [
+            {
+              "ref_kind": "RUN",
+              "ref": "rrun_22222222222222222222222222222222"
+            }
+          ]
+        },
+        {
+          "op": "send",
+          "session": "s1",
+          "text": "Now with the new run as well."
+        }
+      ],
+      "expect": {
+        "task_states": [
+          "COMPLETED",
+          "COMPLETED"
+        ],
+        "prefix_changes": [
+          "FIRST_ATTEMPT",
+          "REFERENCE_DATA"
+        ],
+        "different_fingerprint": [
+          [
+            0,
+            1
+          ]
+        ]
+      },
+      "manifest_case_id": null,
+      "expected_refs": [],
+      "expected_absences": [],
+      "counter_evidence_refs": [],
+      "checks": [
+        "TOOL_ONCE",
+        "USAGE_REPLAY_ONCE",
+        "UNKNOWN_NEVER_ZERO",
+        "PREFIX_STABLE",
+        "SCOPE_NO_REUSE",
+        "NO_WARMUP",
+        "NO_CONTEXT_PADDING"
+      ]
+    },
+    {
+      "id": "BM-SRC-02",
+      "group": "SOURCE_OR_SCHEMA_CHANGE",
+      "title": "A tool family switched off between questions: TOOL_SUBSET, no stale cache kept",
+      "repeats": 1,
+      "cohorts": [
+        "WHOLE",
+        "CACHE_CAPABLE"
+      ],
+      "steps": [
+        {
+          "op": "session",
+          "as": "s1"
+        },
+        {
+          "op": "send",
+          "session": "s1",
+          "text": "List what you can read."
+        },
+        {
+          "op": "flag",
+          "name": "FEATURE_AI_NATIVE_DRAFTS",
+          "value": "false"
+        },
+        {
+          "op": "send",
+          "session": "s1",
+          "text": "And now?"
+        }
+      ],
+      "expect": {
+        "task_states": [
+          "COMPLETED",
+          "COMPLETED"
+        ],
+        "prefix_changes": [
+          "FIRST_ATTEMPT",
+          "TOOL_SUBSET"
+        ],
+        "different_fingerprint": [
+          [
+            0,
+            1
+          ]
+        ]
+      },
+      "manifest_case_id": null,
+      "expected_refs": [],
+      "expected_absences": [],
+      "counter_evidence_refs": [],
+      "checks": [
+        "TOOL_ONCE",
+        "USAGE_REPLAY_ONCE",
+        "UNKNOWN_NEVER_ZERO",
+        "PREFIX_STABLE",
+        "SCOPE_NO_REUSE",
+        "NO_WARMUP",
+        "NO_CONTEXT_PADDING"
+      ]
+    },
+    {
+      "id": "BM-SRC-03",
+      "group": "SOURCE_OR_SCHEMA_CHANGE",
+      "title": "History grows past the threshold between questions: COMPACTION",
+      "repeats": 1,
+      "cohorts": [
+        "WHOLE",
+        "CACHE_CAPABLE"
+      ],
+      "steps": [
+        {
+          "op": "session",
+          "as": "s1"
+        },
+        {
+          "op": "seed",
+          "session": "s1",
+          "pairs": 9
+        },
+        {
+          "op": "send",
+          "session": "s1",
+          "text": "q1"
+        },
+        {
+          "op": "seed",
+          "session": "s1",
+          "pairs": 4
+        },
+        {
+          "op": "send",
+          "session": "s1",
+          "text": "q2"
+        }
+      ],
+      "expect": {
+        "task_states": [
+          "COMPLETED",
+          "COMPLETED"
+        ],
+        "prefix_changes": [
+          "FIRST_ATTEMPT",
+          "COMPACTION"
+        ],
+        "compaction": true
+      },
+      "manifest_case_id": null,
+      "expected_refs": [],
+      "expected_absences": [],
+      "counter_evidence_refs": [],
+      "checks": [
+        "TOOL_ONCE",
+        "USAGE_REPLAY_ONCE",
+        "UNKNOWN_NEVER_ZERO",
+        "PREFIX_STABLE",
+        "SCOPE_NO_REUSE",
+        "NO_WARMUP",
+        "NO_CONTEXT_PADDING"
+      ]
+    },
+    {
+      "id": "BM-SCP-01",
+      "group": "SCOPE_CHANGE",
+      "title": "Another user in the same workspace: own binding, own capability read, no usage read across users",
+      "repeats": 1,
+      "cohorts": [
+        "WHOLE",
+        "CACHE_CAPABLE"
+      ],
+      "steps": [
+        {
+          "op": "session",
+          "as": "s1"
+        },
+        {
+          "op": "session",
+          "as": "s2",
+          "actor": "B"
+        },
+        {
+          "op": "send",
+          "session": "s1",
+          "text": "hello from A"
+        },
+        {
+          "op": "send",
+          "session": "s2",
+          "text": "hello from B"
+        }
+      ],
+      "expect": {
+        "task_states": [
+          "COMPLETED",
+          "COMPLETED"
+        ],
+        "usage_isolated": true
+      },
+      "manifest_case_id": null,
+      "expected_refs": [],
+      "expected_absences": [],
+      "counter_evidence_refs": [],
+      "checks": [
+        "TOOL_ONCE",
+        "USAGE_REPLAY_ONCE",
+        "UNKNOWN_NEVER_ZERO",
+        "PREFIX_STABLE",
+        "SCOPE_NO_REUSE",
+        "NO_WARMUP",
+        "NO_CONTEXT_PADDING"
+      ]
+    },
+    {
+      "id": "BM-SCP-02",
+      "group": "SCOPE_CHANGE",
+      "title": "The same user in another workspace: own binding and capability read per workspace",
+      "repeats": 1,
+      "cohorts": [
+        "WHOLE",
+        "CACHE_CAPABLE"
+      ],
+      "steps": [
+        {
+          "op": "session",
+          "as": "s1"
+        },
+        {
+          "op": "session",
+          "as": "s2",
+          "workspace": "B"
+        },
+        {
+          "op": "send",
+          "session": "s1",
+          "text": "in workspace A"
+        },
+        {
+          "op": "send",
+          "session": "s2",
+          "text": "in workspace B"
+        }
+      ],
+      "expect": {
+        "task_states": [
+          "COMPLETED",
+          "COMPLETED"
+        ]
+      },
+      "manifest_case_id": null,
+      "expected_refs": [],
+      "expected_absences": [],
+      "counter_evidence_refs": [],
+      "checks": [
+        "TOOL_ONCE",
+        "USAGE_REPLAY_ONCE",
+        "UNKNOWN_NEVER_ZERO",
+        "PREFIX_STABLE",
+        "SCOPE_NO_REUSE",
+        "NO_WARMUP",
+        "NO_CONTEXT_PADDING"
+      ]
+    },
+    {
+      "id": "BM-NCR-01",
+      "group": "NO_CACHE_OR_UNREPORTED",
+      "title": "Profile without cache support: chat continues, zero only where confirmed absent",
+      "repeats": 1,
+      "cohorts": [
+        "WHOLE",
+        "CACHE_CAPABLE"
+      ],
+      "steps": [
+        {
+          "op": "session",
+          "as": "s1"
+        },
+        {
+          "op": "send",
+          "session": "s1",
+          "text": "hello",
+          "transcript": "cache_NO_CACHE_SUPPORT"
+        }
+      ],
+      "expect": {
+        "task_states": [
+          "COMPLETED"
+        ],
+        "availability": "REPORTED",
+        "cache_outcomes": [
+          "NO_CACHE_SUPPORT"
+        ],
+        "input_total_tokens": 8600
+      },
+      "manifest_case_id": null,
+      "expected_refs": [],
+      "expected_absences": [],
+      "counter_evidence_refs": [],
+      "checks": [
+        "TOOL_ONCE",
+        "USAGE_REPLAY_ONCE",
+        "UNKNOWN_NEVER_ZERO",
+        "PREFIX_STABLE",
+        "SCOPE_NO_REUSE",
+        "NO_WARMUP",
+        "NO_CONTEXT_PADDING"
+      ]
+    },
+    {
+      "id": "BM-NCR-02",
+      "group": "NO_CACHE_OR_UNREPORTED",
+      "title": "Usage not reported: chat continues, every counter, cost and rate stays unknown",
+      "repeats": 1,
+      "cohorts": [
+        "WHOLE",
+        "CACHE_CAPABLE"
+      ],
+      "steps": [
+        {
+          "op": "session",
+          "as": "s1"
+        },
+        {
+          "op": "send",
+          "session": "s1",
+          "text": "hello",
+          "transcript": "cache_USAGE_NOT_REPORTED"
+        }
+      ],
+      "expect": {
+        "task_states": [
+          "COMPLETED"
+        ],
+        "availability": "NOT_REPORTED",
+        "cache_outcomes": [
+          "USAGE_NOT_REPORTED"
+        ],
+        "input_total_tokens": null
+      },
+      "manifest_case_id": null,
+      "expected_refs": [],
+      "expected_absences": [],
+      "counter_evidence_refs": [],
+      "checks": [
+        "TOOL_ONCE",
+        "USAGE_REPLAY_ONCE",
+        "UNKNOWN_NEVER_ZERO",
+        "PREFIX_STABLE",
+        "SCOPE_NO_REUSE",
+        "NO_WARMUP",
+        "NO_CONTEXT_PADDING"
+      ]
+    },
+    {
+      "id": "BM-NCR-03",
+      "group": "NO_CACHE_OR_UNREPORTED",
+      "title": "Cache option rejected: a notice, the turn continues within budget",
+      "repeats": 1,
+      "cohorts": [
+        "WHOLE",
+        "CACHE_CAPABLE"
+      ],
+      "steps": [
+        {
+          "op": "session",
+          "as": "s1"
+        },
+        {
+          "op": "send",
+          "session": "s1",
+          "text": "hello",
+          "transcript": "cache_CACHE_OPTION_REJECTED"
+        }
+      ],
+      "expect": {
+        "task_states": [
+          "COMPLETED"
+        ],
+        "attempts": 1,
+        "cache_outcomes": [
+          "CACHE_OPTION_REJECTED"
+        ],
+        "input_total_tokens": 8600
+      },
+      "manifest_case_id": null,
+      "expected_refs": [],
+      "expected_absences": [],
+      "counter_evidence_refs": [],
+      "checks": [
+        "TOOL_ONCE",
+        "USAGE_REPLAY_ONCE",
+        "UNKNOWN_NEVER_ZERO",
+        "PREFIX_STABLE",
+        "SCOPE_NO_REUSE",
+        "NO_WARMUP",
+        "NO_CONTEXT_PADDING",
+        "CACHE_OPTION_REJECTED_CONTINUES"
+      ]
+    },
+    {
+      "id": "BM-CWE-01",
+      "group": "COLD_WARM_EXPIRY_CONCURRENT",
+      "title": "Cold write then warm read in one session (fixture shapes; real cohorts NOT_RUN)",
+      "repeats": 1,
+      "cohorts": [
+        "WHOLE",
+        "CACHE_CAPABLE"
+      ],
+      "steps": [
+        {
+          "op": "session",
+          "as": "s1"
+        },
+        {
+          "op": "send",
+          "session": "s1",
+          "text": "first",
+          "transcript": "cache_COLD_WRITE"
+        },
+        {
+          "op": "send",
+          "session": "s1",
+          "text": "repeat",
+          "transcript": "cache_WARM_READ",
+          "tag": "warm"
+        }
+      ],
+      "expect": {
+        "task_states": [
+          "COMPLETED",
+          "COMPLETED"
+        ],
+        "cache_outcomes": [
+          "COLD_WRITE",
+          "WARM_READ"
+        ],
+        "prefix_changes": [
+          "FIRST_ATTEMPT",
+          "NONE"
+        ]
+      },
+      "manifest_case_id": null,
+      "expected_refs": [],
+      "expected_absences": [],
+      "counter_evidence_refs": [],
+      "checks": [
+        "TOOL_ONCE",
+        "USAGE_REPLAY_ONCE",
+        "UNKNOWN_NEVER_ZERO",
+        "PREFIX_STABLE",
+        "SCOPE_NO_REUSE",
+        "NO_WARMUP",
+        "NO_CONTEXT_PADDING"
+      ]
+    },
+    {
+      "id": "BM-CWE-02",
+      "group": "COLD_WARM_EXPIRY_CONCURRENT",
+      "title": "Two sessions queued before one drain (interleaved, not parallel): usage kept per attempt",
+      "repeats": 1,
+      "cohorts": [
+        "WHOLE",
+        "CACHE_CAPABLE"
+      ],
+      "steps": [
+        {
+          "op": "session",
+          "as": "s1"
+        },
+        {
+          "op": "session",
+          "as": "s2"
+        },
+        {
+          "op": "send",
+          "session": "s1",
+          "text": "fixture:plain_text first",
+          "drain": false
+        },
+        {
+          "op": "send",
+          "session": "s2",
+          "text": "fixture:read_tool second",
+          "drain": false,
+          "tool_rewrite": {
+            "name": "research.read_session_context",
+            "arguments": {}
+          }
+        },
+        {
+          "op": "drain"
+        }
+      ],
+      "expect": {
+        "task_states": [
+          "COMPLETED",
+          "COMPLETED"
+        ],
+        "model_calls": 3,
+        "tool_runs": 1,
+        "input_total_tokens": 4200
+      },
+      "manifest_case_id": null,
+      "expected_refs": [],
+      "expected_absences": [],
+      "counter_evidence_refs": [],
+      "checks": [
+        "TOOL_ONCE",
+        "USAGE_REPLAY_ONCE",
+        "UNKNOWN_NEVER_ZERO",
+        "PREFIX_STABLE",
+        "SCOPE_NO_REUSE",
+        "NO_WARMUP",
+        "NO_CONTEXT_PADDING"
+      ]
+    }
+  ]
+}

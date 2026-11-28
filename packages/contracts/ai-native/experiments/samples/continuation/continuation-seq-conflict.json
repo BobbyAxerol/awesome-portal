@@ -1,0 +1,21 @@
+{
+  "schema_version": "ai_native.experiment-sample.v1",
+  "sample": "continuation-seq-conflict",
+  "runtime": "REAL",
+  "label": "409 CONTROL_SEQ_CONFLICT: the expected continuation seq is stale (another tab moved it); `details.current_control_seq` is the continuation seq; nothing was written.",
+  "responses": {},
+  "error": {
+    "operation": "aiNativeExperimentContinuationV1",
+    "status": 409,
+    "body": {
+      "error": {
+        "code": "CONTROL_SEQ_CONFLICT",
+        "message": "The experiment dispatch control changed; read it again."
+      },
+      "request_id": "req_sample_continuation_stale",
+      "details": {
+        "current_control_seq": 1
+      }
+    }
+  }
+}

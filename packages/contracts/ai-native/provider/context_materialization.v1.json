@@ -1,0 +1,247 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ai-native.example/provider/v1/context_materialization.v1.json",
+  "title": "ai_native.context_materialization.v1",
+  "description": "status PROPOSED (S8-B1, DX-244, proposed CI-13). Internal: what AI_NATIVE_CONTEXT_MATERIALIZER returns to an in-process adapter for exactly the plan stored on one attempt. Blocks are re-digested (a mismatch returns nothing); token counts are estimates; tool output stays UNTRUSTED_TOOL_OUTPUT (a tool message carries a tool_call_id, nothing else does); no now, uuid, secret, connection_ref or provider payload. Mirrors AiNativeContextMaterializationSchema (apps/control-api/src/ai-native/provider/materializer.contract.ts); the two cross-field rules of the zod superRefine are prose here.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "request_key",
+    "prompt_layout_version",
+    "blocks",
+    "messages",
+    "tools",
+    "truncated",
+    "digest"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "ai_native.context_materialization.v1"
+    },
+    "request_key": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,199}:[A-Za-z0-9][A-Za-z0-9_.-]{0,199}$"
+    },
+    "prompt_layout_version": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$"
+    },
+    "blocks": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 32,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ref",
+          "kind",
+          "stability",
+          "digest",
+          "data_class",
+          "content",
+          "token_estimate",
+          "estimate"
+        ],
+        "properties": {
+          "ref": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "TRUSTED_POLICY",
+              "TRUSTED_RUNTIME_REFERENCE",
+              "APPROVED_SKILL",
+              "UNTRUSTED_REFERENCE_DATA",
+              "CURRENT_TASK_DATA"
+            ]
+          },
+          "stability": {
+            "type": "string",
+            "enum": [
+              "VERSIONED",
+              "PINNED_REVISION",
+              "DYNAMIC"
+            ]
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          },
+          "data_class": {
+            "type": "string",
+            "enum": [
+              "PLATFORM_INSTRUCTIONS",
+              "CONVERSATION",
+              "WORKSPACE_REFERENCE",
+              "AGGREGATE_METRICS",
+              "SOURCE",
+              "BAR_WINDOWS",
+              "PRIVATE_NOTES",
+              "ATTACHMENTS"
+            ]
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 262144
+          },
+          "token_estimate": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "estimate": {
+            "const": true
+          }
+        }
+      }
+    },
+    "messages": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "seq",
+          "role",
+          "turn_id",
+          "tool_call_id",
+          "data_class",
+          "content_trust",
+          "content"
+        ],
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "USER",
+              "AGENT",
+              "TOOL_REQUEST",
+              "TOOL_RESULT"
+            ]
+          },
+          "turn_id": {
+            "type": "string",
+            "minLength": 24,
+            "maxLength": 24,
+            "pattern": "^trn_[a-z2-7]{20}$"
+          },
+          "tool_call_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "data_class": {
+            "type": "string",
+            "enum": [
+              "PLATFORM_INSTRUCTIONS",
+              "CONVERSATION",
+              "WORKSPACE_REFERENCE",
+              "AGGREGATE_METRICS",
+              "SOURCE",
+              "BAR_WINDOWS",
+              "PRIVATE_NOTES",
+              "ATTACHMENTS"
+            ]
+          },
+          "content_trust": {
+            "type": "string",
+            "enum": [
+              "USER_TEXT",
+              "MODEL_TEXT",
+              "UNTRUSTED_TOOL_OUTPUT"
+            ]
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 262144
+          }
+        }
+      }
+    },
+    "tools": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "description",
+          "effect_class",
+          "data_class",
+          "arguments_json_schema"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "effect_class": {
+            "type": "string",
+            "enum": [
+              "CHAT",
+              "READ_AUTHORIZED",
+              "CONTEXT_ONLY",
+              "TASK_CONTROL",
+              "APPLY_WORKSPACE",
+              "ANALYZE_BOUNDED",
+              "PREPARE_EXPERIMENT",
+              "APPROVE_DISPATCH",
+              "RUN_CONTROL",
+              "ACCEPT_DECISION",
+              "EXPORT_NEW_PROVIDER",
+              "PREVIEW_CANDIDATE",
+              "PROPOSE_CHANGE",
+              "REGISTER_DRAFT"
+            ]
+          },
+          "data_class": {
+            "type": "string",
+            "enum": [
+              "PLATFORM_INSTRUCTIONS",
+              "CONVERSATION",
+              "WORKSPACE_REFERENCE",
+              "AGGREGATE_METRICS",
+              "SOURCE",
+              "BAR_WINDOWS",
+              "PRIVATE_NOTES",
+              "ATTACHMENTS"
+            ]
+          },
+          "arguments_json_schema": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        }
+      }
+    },
+    "truncated": {
+      "const": false
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    }
+  }
+}

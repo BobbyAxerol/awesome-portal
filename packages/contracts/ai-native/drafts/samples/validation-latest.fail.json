@@ -1,0 +1,88 @@
+{
+  "schema_version": "ai_native.validation_latest.v1",
+  "draft_id": "dft_7bv6qetizeu4s7bfhy5o",
+  "revision_id": "dr_xuhhgbll7ozoaoa2o6dc",
+  "source_digest": "sha256:03bd222551a803c56cc05e52dbbe549800350262d785a81fad928f03dd768652",
+  "axis": "FAIL",
+  "validation": {
+    "schema_version": "ai_native.validation.v1",
+    "validation_id": "val_l5sxkbjbhdfjdkxpmvuu",
+    "draft_id": "dft_7bv6qetizeu4s7bfhy5o",
+    "revision_id": "dr_xuhhgbll7ozoaoa2o6dc",
+    "source_digest": "sha256:03bd222551a803c56cc05e52dbbe549800350262d785a81fad928f03dd768652",
+    "outcome": "FAIL",
+    "statement": "gate 2 FAIL · entrypoint is not a restricted definition",
+    "upstream_parse": {
+      "schema_version": "research.alpha-source.v1",
+      "source_file_ref": "src_03bd222551a8",
+      "source_digest": "03bd222551a803c56cc05e52dbbe549800350262d785a81fad928f03dd768652",
+      "analysis_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "parse_ok": true,
+      "expires_at_utc_ms": 1790600600010,
+      "mirror": []
+    },
+    "upstream_gates": {
+      "schema_version": "research.alpha-import-gates.v1",
+      "gate_receipt_id": "gr_03bd222551",
+      "source_file_ref": "src_03bd222551a8",
+      "source_digest": "03bd222551a803c56cc05e52dbbe549800350262d785a81fad928f03dd768652",
+      "analysis_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "gates": [
+        {
+          "n": 1,
+          "name": "gate_1",
+          "state": "PASS",
+          "message": ""
+        },
+        {
+          "n": 2,
+          "name": "gate_2",
+          "state": "FAIL",
+          "message": "entrypoint is not a restricted definition"
+        },
+        {
+          "n": 3,
+          "name": "gate_3",
+          "state": "PASS",
+          "message": ""
+        },
+        {
+          "n": 4,
+          "name": "gate_4",
+          "state": "PASS",
+          "message": ""
+        },
+        {
+          "n": 5,
+          "name": "gate_5",
+          "state": "PASS",
+          "message": ""
+        },
+        {
+          "n": 6,
+          "name": "gate_6",
+          "state": "PASS",
+          "message": ""
+        },
+        {
+          "n": 7,
+          "name": "gate_7",
+          "state": "PASS",
+          "message": ""
+        }
+      ],
+      "all_pass": false,
+      "expires_at_utc_ms": 1790600600010,
+      "static_scan_disclosure": "static scan only"
+    },
+    "registry_match": null,
+    "e2_preview_ids": [],
+    "expires_at_utc_ms": 1790600600010,
+    "expired": false,
+    "created_at_utc_ms": 1790600000011,
+    "etag": "W/\"aival_1828d2d20e33fdeca7a9f3b1ce5b894fb385dc67\""
+  },
+  "other_bytes": null,
+  "as_of_utc_ms": 1790600000013,
+  "etag": "W/\"aivallatest_62126d4153002cc16c10b7c876280f4deb1566c5\""
+}

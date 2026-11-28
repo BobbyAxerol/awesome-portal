@@ -1,0 +1,131 @@
+{
+  "label": "PASS · fixture",
+  "lane": "AI Native e2e · fixture · system Chrome · page.route stubs",
+  "rows": [
+    {
+      "key": "screen-00",
+      "result": "PASS · fixture",
+      "tab_steps": 33,
+      "tab_reached_end": true,
+      "tab_backward": [],
+      "disabled_without_reason": [],
+      "polite_regions": 0,
+      "unhandled": []
+    },
+    {
+      "key": "screen-01",
+      "result": "PASS · fixture",
+      "tab_steps": 71,
+      "tab_reached_end": true,
+      "tab_backward": [],
+      "disabled_without_reason": [],
+      "polite_regions": 1,
+      "unhandled": []
+    },
+    {
+      "key": "screen-02",
+      "result": "PASS · fixture",
+      "tab_steps": 64,
+      "tab_reached_end": true,
+      "tab_backward": [],
+      "disabled_without_reason": [],
+      "polite_regions": 1,
+      "unhandled": []
+    },
+    {
+      "key": "screen-03",
+      "result": "PASS · fixture",
+      "tab_steps": 71,
+      "tab_reached_end": true,
+      "tab_backward": [],
+      "disabled_without_reason": [
+        "button \"clear cursor\"",
+        "button \"previous hunk\""
+      ],
+      "polite_regions": 1,
+      "unhandled": []
+    },
+    {
+      "key": "screen-04",
+      "result": "PASS · fixture",
+      "tab_steps": 75,
+      "tab_reached_end": true,
+      "tab_backward": [],
+      "disabled_without_reason": [],
+      "polite_regions": 1,
+      "unhandled": []
+    },
+    {
+      "key": "screen-05",
+      "result": "PASS · fixture",
+      "tab_steps": 67,
+      "tab_reached_end": true,
+      "tab_backward": [],
+      "disabled_without_reason": [],
+      "polite_regions": 1,
+      "unhandled": []
+    },
+    {
+      "key": "screen-06",
+      "result": "PASS · fixture",
+      "tab_steps": 60,
+      "tab_reached_end": true,
+      "tab_backward": [],
+      "disabled_without_reason": [],
+      "polite_regions": 1,
+      "unhandled": []
+    },
+    {
+      "key": "dialog-06-register",
+      "result": "PASS · fixture",
+      "escaped": []
+    },
+    {
+      "key": "dialog-05-details",
+      "result": "PASS · fixture",
+      "escaped": []
+    },
+    {
+      "key": "zoom-01",
+      "result": "PASS · fixture",
+      "composer_reachable": true,
+      "cta_reachable": true,
+      "horizontal_overflow_px": 0
+    },
+    {
+      "key": "zoom-02",
+      "result": "PASS · fixture",
+      "composer_reachable": true,
+      "cta_reachable": true,
+      "horizontal_overflow_px": 0
+    },
+    {
+      "key": "zoom-03",
+      "result": "PASS · fixture",
+      "composer_reachable": true,
+      "cta_reachable": true,
+      "horizontal_overflow_px": 0
+    },
+    {
+      "key": "zoom-04",
+      "result": "PASS · fixture",
+      "composer_reachable": true,
+      "cta_reachable": true,
+      "horizontal_overflow_px": 0
+    },
+    {
+      "key": "zoom-05",
+      "result": "PASS · fixture",
+      "composer_reachable": true,
+      "cta_reachable": true,
+      "horizontal_overflow_px": 0
+    },
+    {
+      "key": "zoom-06",
+      "result": "PASS · fixture",
+      "composer_reachable": true,
+      "cta_reachable": true,
+      "horizontal_overflow_px": 0
+    }
+  ]
+}

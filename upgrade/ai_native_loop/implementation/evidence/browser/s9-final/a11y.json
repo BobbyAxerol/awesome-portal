@@ -1,0 +1,1444 @@
+{
+  "label": "PASS · fixture",
+  "lane": "AI Native e2e · fixture · system Chrome · page.route stubs",
+  "rows": [
+    {
+      "key": "vs-a@1440",
+      "journey": "vs-a",
+      "title": "VS-A · 02 Path B: resolver → range → Analyze this → QUEUED → RUNNING → terminal → Expand → counterexamples → lesson gate",
+      "width": 1440,
+      "height": 900,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "A1 cold 02: source UNBOUND, chat and analysis usable",
+          "ms": 215,
+          "ok": true
+        },
+        {
+          "step": "A2 resolver: range outside the fixture → typed refusal with the available range (nothing resolved)",
+          "ms": 85,
+          "ok": true
+        },
+        {
+          "step": "A3 Use the available range → Resolve → FIXTURE bars drawn, gap listed",
+          "ms": 110,
+          "ok": true
+        },
+        {
+          "step": "A4 first Send creates the session with the MARKET pin and the agent answers",
+          "ms": 1905,
+          "ok": true
+        },
+        {
+          "step": "A5 Rectangle → brush bars 1..3 → Ask this range pins a UTC range ref (context.update)",
+          "ms": 228,
+          "ok": true
+        },
+        {
+          "step": "A6 Analyze this → 202 QUEUED card (position 1), never RUNNING before the server says so",
+          "ms": 155,
+          "ok": true
+        },
+        {
+          "step": "A7 polling: QUEUED → RUNNING → SUCCEEDED, each shown only after it was served",
+          "ms": 7951,
+          "ok": true
+        },
+        {
+          "step": "A8 Open code → Conversation · expanded (code digest kept, no rendered code) → Esc returns focus",
+          "ms": 455,
+          "ok": true
+        },
+        {
+          "step": "A9 Find counterexamples → POST episodes with the negated predicate on the same binding",
+          "ms": 76,
+          "ok": true
+        },
+        {
+          "step": "A10 Save lesson: disabled with the server-honest reason (no alpha pinned in VS-A)",
+          "ms": 4,
+          "ok": true
+        },
+        {
+          "step": "A11 05 for the same session: Save lesson absent with its reason; no Import, experiment or run request was issued",
+          "ms": 199,
+          "ok": true
+        }
+      ],
+      "step_count": 11,
+      "settled": [
+        {
+          "state": "02 cold",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          },
+          "axe": {
+            "violations": [],
+            "allowlisted": []
+          }
+        },
+        {
+          "state": "02 resolver refused",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          },
+          "axe": {
+            "violations": [],
+            "allowlisted": []
+          }
+        },
+        {
+          "state": "02 session bound",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          },
+          "axe": {
+            "violations": [],
+            "allowlisted": []
+          }
+        },
+        {
+          "state": "02 range asked",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          },
+          "axe": {
+            "violations": [],
+            "allowlisted": []
+          }
+        },
+        {
+          "state": "02 analysis QUEUED",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          },
+          "axe": {
+            "violations": [],
+            "allowlisted": []
+          }
+        },
+        {
+          "state": "02 analysis SUCCEEDED",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          },
+          "axe": {
+            "violations": [],
+            "allowlisted": []
+          }
+        },
+        {
+          "state": "02 expanded",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          },
+          "axe": {
+            "violations": [],
+            "allowlisted": []
+          }
+        },
+        {
+          "state": "02 counterexamples",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          },
+          "axe": {
+            "violations": [],
+            "allowlisted": []
+          }
+        },
+        {
+          "state": "05 after VS-A",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 0,
+            "implicitPolite": [
+              "div.an-status-line.mono · "
+            ],
+            "overflow": 0
+          },
+          "axe": {
+            "violations": [],
+            "allowlisted": []
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 64,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 2,
+        "REGISTRY fixtures/registry.public.json": 2,
+        "REGISTRY fixtures/summary.healthy.json": 2,
+        "SHELL access self": 2,
+        "KNOWN 404 catalog-v2 (F6-21)": 1,
+        "ENGINE session list": 2,
+        "CONTRACT research-preflight.dataset-catalog": 1,
+        "BUILT AiNativeAnalysisErrorSchema": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · resolve": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · bars": 1,
+        "ENGINE session create": 1,
+        "ENGINE turn receipt": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · list": 6,
+        "ENGINE exposures": 5,
+        "ENGINE activity": 2,
+        "ENGINE snapshot": 5,
+        "ENGINE event stream": 4,
+        "ENGINE context patch": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · 202 QUEUED": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · staged read": 5,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · episode set": 1,
+        "REPO e2e/research-foundation/run-library.json": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/market-context/resolve 409",
+        "POST /api/v1/quantbt/ai-native/market-context/resolve 201",
+        "POST /api/v1/quantbt/ai-native/sessions 201",
+        "POST /api/v1/quantbt/ai-native/sessions/ses_uzcnds7bbbhsa5ak62x6/messages 202",
+        "PATCH /api/v1/quantbt/ai-native/sessions/ses_uzcnds7bbbhsa5ak62x6/context 200",
+        "POST /api/v1/quantbt/ai-native/analyses 202",
+        "POST /api/v1/quantbt/ai-native/market-context/mkt_aaaaaaaaaaaaaaaaaaab/episodes 200"
+      ],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)",
+        "409 POST /api/v1/quantbt/ai-native/market-context/resolve · BUILT AiNativeAnalysisErrorSchema"
+      ]
+    },
+    {
+      "key": "vs-a-lesson@1440",
+      "journey": "vs-a-lesson",
+      "title": "VS-A · Save lesson on the analysis card with an alpha pinned (POST observations, no value, refs from the read)",
+      "width": 1440,
+      "height": 900,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "AL1 02 agent view: analysis card with alpha pinned (not required)",
+          "ms": 199,
+          "ok": true
+        },
+        {
+          "step": "AL2 Save lesson → Record observation → one POST, receipt from the server",
+          "ms": 100,
+          "ok": true
+        }
+      ],
+      "step_count": 2,
+      "settled": [
+        {
+          "state": "02 agent",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          },
+          "axe": {
+            "violations": [],
+            "allowlisted": []
+          }
+        },
+        {
+          "state": "02 lesson saved",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [
+              "div.mono.an-note.an-card-note · Lesson saved as obs_apgoaikj2s42o4jxb5lm · nothing on this s"
+            ],
+            "overflow": 0
+          },
+          "axe": {
+            "violations": [],
+            "allowlisted": []
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 18,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "KNOWN 404 catalog-v2 (F6-21)": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · list": 3,
+        "FE_FIXTURE writeFixture(agent).exposures": 3,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE writeFixture(agent)": 1,
+        "ENGINE session list": 1,
+        "CONTRACT research-preflight.dataset-catalog": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · staged read": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · binding": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · bars": 1,
+        "FE_FIXTURE observation(…) re-keyed from the request": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/observations 201"
+      ],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)"
+      ]
+    },
+    {
+      "key": "vs-b-fixture@1440",
+      "journey": "vs-b-fixture",
+      "title": "VS-B fixture path · 03 Check → Register DRAFT → Prepare experiment → 04 Approve & run on the FIXTURE runtime (real VS-B NOT_RUN)",
+      "width": 1440,
+      "height": 900,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "B1 03 clean: Check candidate offered, gates NOT_RUN, no receipt",
+          "ms": 181,
+          "ok": true
+        },
+        {
+          "step": "B2 Check candidate → one POST validations → 7 gates PASS from the receipt → Review registration",
+          "ms": 139,
+          "ok": true
+        },
+        {
+          "step": "B3 Review registration → card (DRAFT needs no evidence) → Register DRAFT (double click = one POST) → registered from the Import receipt",
+          "ms": 93,
+          "ok": true
+        },
+        {
+          "step": "B4 Prepare experiment (server affordance) → one POST experiments → 04 review, run UNBOUND",
+          "ms": 71,
+          "ok": true
+        },
+        {
+          "step": "B5 Approve & run (double click = one POST) → 202 dispatch intent, not a run; no run id before admission",
+          "ms": 73,
+          "ok": true
+        },
+        {
+          "step": "B6 FIXTURE authority admits: run id with · FIXTURE everywhere, evidence PENDING_RUN_EVIDENCE",
+          "ms": 5830,
+          "ok": true
+        }
+      ],
+      "step_count": 6,
+      "settled": [
+        {
+          "state": "03 clean",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          },
+          "axe": {
+            "violations": [],
+            "allowlisted": []
+          }
+        },
+        {
+          "state": "03 PASS",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          },
+          "axe": {
+            "violations": [],
+            "allowlisted": []
+          }
+        },
+        {
+          "state": "03 registered",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          },
+          "axe": {
+            "violations": [],
+            "allowlisted": []
+          }
+        },
+        {
+          "state": "04 review",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          },
+          "axe": {
+            "violations": [],
+            "allowlisted": []
+          }
+        },
+        {
+          "state": "04 intent",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          },
+          "axe": {
+            "violations": [],
+            "allowlisted": []
+          }
+        },
+        {
+          "state": "04 admitted FIXTURE",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          },
+          "axe": {
+            "violations": [],
+            "allowlisted": []
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 61,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "FE_FIXTURE r3Sources(…)": 1,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE r3Snapshot / s5Snapshot": 10,
+        "ENGINE session list": 1,
+        "FE_FIXTURE pathAFixture(applied).draft": 4,
+        "FE_FIXTURE previews list": 2,
+        "FE_FIXTURE marketBinding()": 1,
+        "FE_FIXTURE pathAFixture(applied).revisions": 2,
+        "FE_FIXTURE previewDoc": 1,
+        "FE_FIXTURE barsPage()": 1,
+        "FE_FIXTURE r3Validation(PASS)": 1,
+        "ENGINE event stream": 4,
+        "FE_FIXTURE r3Registration()": 1,
+        "SAMPLE experiments/ready-to-approve (experiment + plan) in a create result": 1,
+        "SAMPLE experiments/* via s5ReadyDetail / s5ApprovedDetail": 5,
+        "SAMPLE experiments/ready-to-approve#aiNativePlanGetV1": 1,
+        "SAMPLE experiments/approved-intent#aiNativeExperimentApproveV1": 1,
+        "SAMPLE experiments/outcome-unknown|admitted-evidence-pending via s5Command": 3
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/authoring/validations 201",
+        "POST /api/v1/quantbt/ai-native/authoring/registrations 201",
+        "POST /api/v1/quantbt/ai-native/experiments 201",
+        "POST /api/v1/quantbt/ai-native/experiments/xpt_sampleprobeaaaaaaaaa/approvals 202"
+      ],
+      "console_errors": [],
+      "refusals": []
+    },
+    {
+      "key": "vs-c@1440",
+      "journey": "vs-c",
+      "title": "VS-C · 04 batch: unknown → reconcile → same run everywhere → EXPIRED → Review remaining work → re-approve, carried / reused ids unchanged",
+      "width": 1440,
+      "height": 900,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "C1 04 recover: a.w1 OUTCOME_UNKNOWN, nothing resent",
+          "ms": 181,
+          "ok": true
+        },
+        {
+          "step": "C2 automatic reconcile: UNKNOWN then FOUND, never a third after FOUND, never a dispatch",
+          "ms": 9749,
+          "ok": true
+        },
+        {
+          "step": "C3 select a.w1 (snapshot query): header, Results and card read the same run",
+          "ms": 38,
+          "ok": true
+        },
+        {
+          "step": "C4 EXPIRED: not-started nodes blocked, Run the rest disabled APPROVAL_EXPIRED, Review remaining work offered",
+          "ms": 12,
+          "ok": true
+        },
+        {
+          "step": "C5 Review remaining work → one POST remaining-plan → Approve batch; carried keeps its run, reused keep theirs",
+          "ms": 64,
+          "ok": true
+        },
+        {
+          "step": "C6 Approve batch → one POST approvals for the EXECUTE nodes only → Batch approved; ids unchanged, nothing dispatched",
+          "ms": 66,
+          "ok": true
+        }
+      ],
+      "step_count": 6,
+      "settled": [
+        {
+          "state": "04 outcome unknown",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          },
+          "axe": {
+            "violations": [],
+            "allowlisted": []
+          }
+        },
+        {
+          "state": "04 reconciled",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          },
+          "axe": {
+            "violations": [],
+            "allowlisted": []
+          }
+        },
+        {
+          "state": "04 a.w1 selected",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          },
+          "axe": {
+            "violations": [],
+            "allowlisted": []
+          }
+        },
+        {
+          "state": "04 expired",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          },
+          "axe": {
+            "violations": [],
+            "allowlisted": []
+          }
+        },
+        {
+          "state": "04 remaining plan",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          },
+          "axe": {
+            "violations": [],
+            "allowlisted": []
+          }
+        },
+        {
+          "state": "04 batch approved",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          },
+          "axe": {
+            "violations": [],
+            "allowlisted": []
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 61,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "SAMPLE experiments/batch-recover (experiment) in a list page": 1,
+        "FE_FIXTURE r3Sources([], [])": 1,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE s6Snapshot(SAMPLE batch-*)": 17,
+        "ENGINE session list": 1,
+        "SAMPLE experiments/batch-recover (re-keyed by s6Node / remaining plan)": 11,
+        "SAMPLE experiments/batch-ready|batch-remaining (plan)": 1,
+        "SAMPLE experiments/outcome-unknown|admitted-evidence-pending via s6Read": 6,
+        "BUILT reconcile answer (contract shape of verifyBatch.test.tsx)": 2,
+        "ENGINE event stream": 2,
+        "SAMPLE experiments/batch-remaining#aiNativeRemainingPlanV1": 1,
+        "BUILT approval receipt on the remaining plan (contract shape of verifyBatch.test.tsx)": 1,
+        "BUILT AiNativeExperimentsErrorSchema": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/commands/cmd_4gkzsqwwa6kppvs64rd3/reconcile 200",
+        "POST /api/v1/quantbt/ai-native/commands/cmd_4gkzsqwwa6kppvs64rd3/reconcile 200",
+        "POST /api/v1/quantbt/ai-native/experiments/xpt_chxxoszrfelgck4lobub/remaining-plan 201",
+        "POST /api/v1/quantbt/ai-native/experiments/xpt_chxxoszrfelgck4lobub/approvals 202"
+      ],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/quantbt/ai-native/commands/cmd_7a272gpk6kxh6n3mmsn7 · BUILT AiNativeExperimentsErrorSchema"
+      ]
+    },
+    {
+      "key": "vs-d@1440",
+      "journey": "vs-d",
+      "title": "VS-D · 05 readout → Request review → decision draft → 06 accept → child draft → Register DRAFT → Prepare next experiment",
+      "width": 1440,
+      "height": 900,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "D1 05 readout: review NOT_REQUESTED, Request review offered (one model turn · no QuantBT run)",
+          "ms": 189,
+          "ok": true
+        },
+        {
+          "step": "D2 Request review (double click = one POST) → GENERATING, locked Retry review with its reason",
+          "ms": 106,
+          "ok": true
+        },
+        {
+          "step": "D3 the screen polls the attempt: READY shown only after the stub served READY; the loop stops",
+          "ms": 10349,
+          "ok": true
+        },
+        {
+          "step": "D4 Save lesson → record as decision draft (rationale required) → one POST decisions → PROPOSED card with Review decision",
+          "ms": 197,
+          "ok": true
+        },
+        {
+          "step": "D5 Review decision → 06 Next version with the decision card (no accept call made by 05)",
+          "ms": 63,
+          "ok": true
+        },
+        {
+          "step": "D6 Reject dialog: modal, focus on Keep proposal, Esc closes and returns focus to Reject (nothing posted)",
+          "ms": 38,
+          "ok": true
+        },
+        {
+          "step": "D7 Accept decision (double click = one POST against the revision on screen) → ACCEPTED, you · USER, new revision",
+          "ms": 62,
+          "ok": true
+        },
+        {
+          "step": "D8 Ask session: Create child draft disabled with its reason → Build (one PATCH context.update) → enabled",
+          "ms": 36,
+          "ok": true
+        },
+        {
+          "step": "D9 Create child draft from the registered parent → one POST drafts → child card UNBOUND, nothing inherited",
+          "ms": 63,
+          "ok": true
+        },
+        {
+          "step": "D10 Register 1.1.0 → dialog (focus Cancel) → Register DRAFT → registered card from the receipt",
+          "ms": 105,
+          "ok": true
+        },
+        {
+          "step": "D11 Prepare next experiment → one POST experiments (REGISTERED_ALPHA_VERSION child) → 04 review, run UNBOUND",
+          "ms": 74,
+          "ok": true
+        }
+      ],
+      "step_count": 11,
+      "settled": [
+        {
+          "state": "05 review not requested",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          },
+          "axe": {
+            "violations": [],
+            "allowlisted": []
+          }
+        },
+        {
+          "state": "05 review READY",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          },
+          "axe": {
+            "violations": [],
+            "allowlisted": []
+          }
+        },
+        {
+          "state": "05 decision proposed",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          },
+          "axe": {
+            "violations": [],
+            "allowlisted": []
+          }
+        },
+        {
+          "state": "06 decision proposed",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          },
+          "axe": {
+            "violations": [],
+            "allowlisted": []
+          }
+        },
+        {
+          "state": "06 decision accepted",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          },
+          "axe": {
+            "violations": [],
+            "allowlisted": []
+          }
+        },
+        {
+          "state": "06 child draft",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          },
+          "axe": {
+            "violations": [],
+            "allowlisted": []
+          }
+        },
+        {
+          "state": "06 registered",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          },
+          "axe": {
+            "violations": [],
+            "allowlisted": []
+          }
+        },
+        {
+          "state": "04 after VS-D",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          },
+          "axe": {
+            "violations": [],
+            "allowlisted": []
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 80,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "FE_FIXTURE readFixture(available).exposures": 2,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE s7Fixture / s7aSnapshot (SAMPLE memory/*)": 14,
+        "ENGINE session list": 1,
+        "REPO e2e/research-foundation/run-library.json": 1,
+        "FE_FIXTURE evidenceHub(HUB_VALUES) (research contract)": 1,
+        "FE_FIXTURE requestedSpec() (research contract)": 1,
+        "SAMPLE memory/profile-retracted-strength via s7Profile": 4,
+        "SAMPLE memory/readout-available (review state per attempt)": 5,
+        "SAMPLE memory/review-attempt-receipt#aiNativeReviewRequestV1": 1,
+        "ENGINE event stream": 5,
+        "SAMPLE memory/review-attempt-stale reshaped by s7Attempt(GENERATING)": 1,
+        "SAMPLE memory/review-attempt-stale reshaped by s7Attempt(READY)": 1,
+        "SAMPLE memory/decision-proposed-pending#aiNativeDecisionCreateV1": 1,
+        "SAMPLE memory/lineage-child": 4,
+        "FE_FIXTURE s7aAccepted(SAMPLE decision-proposed-pending)": 1,
+        "ENGINE context patch": 1,
+        "FE_FIXTURE s7aDraft()": 4,
+        "FE_FIXTURE draftRevision DR(2)": 1,
+        "FE_FIXTURE s7aRevisions()": 1,
+        "FE_FIXTURE s7aValidation()": 1,
+        "FE_FIXTURE draftRevision DR(1)": 1,
+        "FE_FIXTURE s7aRegistration()": 1,
+        "SAMPLE experiments/ready-to-approve (experiment + plan) in a create result": 1,
+        "SAMPLE experiments/ready-to-approve#aiNativeExperimentGetV1": 2,
+        "FE_FIXTURE r3Sources(registered parent)": 1,
+        "SAMPLE experiments/ready-to-approve#aiNativePlanGetV1": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/reviews 202",
+        "POST /api/v1/quantbt/ai-native/decisions 201",
+        "POST /api/v1/quantbt/ai-native/decisions/dcn_3qvmtpfepjx35vhjd7ny/accept 200",
+        "PATCH /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/context 200",
+        "POST /api/v1/quantbt/ai-native/drafts 201",
+        "POST /api/v1/quantbt/ai-native/authoring/registrations 201",
+        "POST /api/v1/quantbt/ai-native/experiments 201"
+      ],
+      "console_errors": [],
+      "refusals": []
+    },
+    {
+      "key": "vs-d-reject@1440",
+      "journey": "vs-d-reject",
+      "title": "VS-D · 06 reject: dialog with an optional reason → REJECTED with the reason, no Accept, nothing created",
+      "width": 1440,
+      "height": 900,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "D1 05 readout: review NOT_REQUESTED, Request review offered (one model turn · no QuantBT run)",
+          "ms": 184,
+          "ok": true
+        },
+        {
+          "step": "D2 Request review (double click = one POST) → GENERATING, locked Retry review with its reason",
+          "ms": 94,
+          "ok": true
+        },
+        {
+          "step": "D3 the screen polls the attempt: READY shown only after the stub served READY; the loop stops",
+          "ms": 10354,
+          "ok": true
+        },
+        {
+          "step": "D4 Save lesson → record as decision draft (rationale required) → one POST decisions → PROPOSED card with Review decision",
+          "ms": 196,
+          "ok": true
+        },
+        {
+          "step": "D5 Review decision → 06 Next version with the decision card (no accept call made by 05)",
+          "ms": 47,
+          "ok": true
+        },
+        {
+          "step": "DR1 Reject → reason → Reject (double click = one POST) → REJECTED card with the server reason",
+          "ms": 95,
+          "ok": true
+        }
+      ],
+      "step_count": 6,
+      "settled": [
+        {
+          "state": "05 review not requested",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          },
+          "axe": {
+            "violations": [],
+            "allowlisted": []
+          }
+        },
+        {
+          "state": "05 review READY",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          },
+          "axe": {
+            "violations": [],
+            "allowlisted": []
+          }
+        },
+        {
+          "state": "05 decision proposed",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          },
+          "axe": {
+            "violations": [],
+            "allowlisted": []
+          }
+        },
+        {
+          "state": "06 decision proposed",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          },
+          "axe": {
+            "violations": [],
+            "allowlisted": []
+          }
+        },
+        {
+          "state": "06 decision rejected",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          },
+          "axe": {
+            "violations": [],
+            "allowlisted": []
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 42,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "FE_FIXTURE readFixture(available).exposures": 2,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE s7Fixture / s7aSnapshot (SAMPLE memory/*)": 7,
+        "ENGINE session list": 1,
+        "REPO e2e/research-foundation/run-library.json": 1,
+        "FE_FIXTURE evidenceHub(HUB_VALUES) (research contract)": 1,
+        "FE_FIXTURE requestedSpec() (research contract)": 1,
+        "SAMPLE memory/profile-retracted-strength via s7Profile": 4,
+        "SAMPLE memory/readout-available (review state per attempt)": 5,
+        "SAMPLE memory/review-attempt-receipt#aiNativeReviewRequestV1": 1,
+        "ENGINE event stream": 4,
+        "SAMPLE memory/review-attempt-stale reshaped by s7Attempt(GENERATING)": 1,
+        "SAMPLE memory/review-attempt-stale reshaped by s7Attempt(READY)": 1,
+        "SAMPLE memory/decision-proposed-pending#aiNativeDecisionCreateV1": 1,
+        "SAMPLE memory/lineage-child": 2,
+        "SAMPLE memory/decision-rejected#aiNativeDecisionRejectV1 (record id of the proposal)": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/reviews 202",
+        "POST /api/v1/quantbt/ai-native/decisions 201",
+        "POST /api/v1/quantbt/ai-native/decisions/dcn_3qvmtpfepjx35vhjd7ny/reject 200"
+      ],
+      "console_errors": [],
+      "refusals": []
+    },
+    {
+      "key": "vs-e-partial@1440",
+      "journey": "vs-e-partial",
+      "title": "VS-E partial · 01 evidence card → Open evidence → Research route → Back keeps scope, pins and the composer draft (entries from Research NOT_APPLICABLE · BR-86)",
+      "width": 1440,
+      "height": 900,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "E1 01 session: run pinned, evidence card from the Activity read (REAL label, link to the Evidence Hub)",
+          "ms": 196,
+          "ok": true
+        },
+        {
+          "step": "E2 type a composer draft, do not send",
+          "ms": 8,
+          "ok": true
+        },
+        {
+          "step": "E3 Open evidence → the Research Evidence Hub route (same tab, AI Native unmounted)",
+          "ms": 176,
+          "ok": true
+        },
+        {
+          "step": "E4 browser Back → 01 of the same session: scope, pins and the unsent draft kept; nothing written",
+          "ms": 25,
+          "ok": true
+        }
+      ],
+      "step_count": 4,
+      "settled": [
+        {
+          "state": "01 evidence card",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 0,
+            "implicitPolite": [],
+            "overflow": 0
+          },
+          "axe": {
+            "violations": [],
+            "allowlisted": []
+          }
+        },
+        {
+          "state": "01 after Back",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 0,
+            "implicitPolite": [],
+            "overflow": 0
+          },
+          "axe": {
+            "violations": [],
+            "allowlisted": []
+          }
+        }
+      ],
+      "notes": [
+        "Entries from inside Research screens into AI Native: NOT_APPLICABLE · BR-86 (no such entry is offered by the Research module)."
+      ],
+      "findings": [],
+      "zod": {
+        "ok": 12,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "KNOWN 404 catalog-v2 (F6-21)": 1,
+        "ENGINE activity": 2,
+        "ENGINE snapshot + FE_FIXTURE ev / toolCompletedWithCard (card revision / etag at contract pattern)": 2,
+        "ENGINE session list": 1,
+        "CONTRACT research-preflight.dataset-catalog": 1,
+        "REPO e2e/research-foundation/run-library.json": 2,
+        "REPO e2e/research-foundation/progress-read.json (research lane fixture, read only)": 1,
+        "FE_FIXTURE requestedSpec() (research contract; the Research lane serves none)": 1,
+        "REPO e2e/research-foundation/evidence-hub.json (research lane fixture, read only)": 1,
+        "REPO e2e/research-foundation/evidence-series-equity.json (research lane fixture, read only)": 1,
+        "REPO e2e/research-foundation/evidence-series-monthly.json (research lane fixture, read only)": 1,
+        "REPO e2e/fixtures.ts current-source 404 (verbatim)": 1
+      },
+      "unhandled": [],
+      "writes": [],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)",
+        "404 GET /api/v1/quantbt/runs/rrun_0123456789abcdef0123456789abcdef/current-source/evidence · REPO e2e/fixtures.ts current-source 404 (verbatim)"
+      ]
+    },
+    {
+      "key": "vs-f@1440",
+      "journey": "vs-f",
+      "title": "VS-F · provider fails after a completed tool → reload keeps card and failure → Retry turn = one POST, no compute → Switch provider only while offered",
+      "width": 1440,
+      "height": 900,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "F1 01 session, no task: Switch provider offered (admitted profiles only)",
+          "ms": 309,
+          "ok": true
+        },
+        {
+          "step": "F2 Send → while the task RUNS, Switch provider is not offered (server reason TASK_BUSY)",
+          "ms": 1353,
+          "ok": true
+        },
+        {
+          "step": "F3 tool completed (evidence card), then PROVIDER_UNAVAILABLE: one recover card (not also the provider card) with one Retry turn, message kept",
+          "ms": 2172,
+          "ok": true
+        },
+        {
+          "step": "F4 reload: the evidence card, the failure and its single Retry are drawn again from the Activity read",
+          "ms": 143,
+          "ok": true
+        },
+        {
+          "step": "F5 Retry turn (double click) → one POST turns/:id/retry, no new message, no compute; the answer arrives, the card stays",
+          "ms": 2390,
+          "ok": true
+        },
+        {
+          "step": "F6 task done → Switch provider offered again → profile B → confirm (double click = one POST) → recorded, select unchanged until the snapshot says so",
+          "ms": 212,
+          "ok": true
+        }
+      ],
+      "step_count": 6,
+      "settled": [
+        {
+          "state": "01 provider offered",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          },
+          "axe": {
+            "violations": [],
+            "allowlisted": []
+          }
+        },
+        {
+          "state": "01 provider failed",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [
+              "div.an-banner · reconnectingevents after cursor 12 · nothing is replayed · t"
+            ],
+            "overflow": 0
+          },
+          "axe": {
+            "violations": [],
+            "allowlisted": []
+          }
+        },
+        {
+          "state": "01 failure after reload",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          },
+          "axe": {
+            "violations": [],
+            "allowlisted": []
+          }
+        },
+        {
+          "state": "01 retried",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [
+              "div.an-banner · reconnectingevents after cursor 21 · nothing is replayed · t"
+            ],
+            "overflow": 0
+          },
+          "axe": {
+            "violations": [],
+            "allowlisted": []
+          }
+        },
+        {
+          "state": "01 switch recorded",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [
+              "div.an-banner · reconnectingevents after cursor 21 · nothing is replayed · t"
+            ],
+            "overflow": 0
+          },
+          "axe": {
+            "violations": [],
+            "allowlisted": []
+          }
+        }
+      ],
+      "notes": [
+        "F2 timeline 0:note0:select1:snap1 1:note1:select0:snap2 2:note1:select0:snap2 3:note1:select0:snap2 4:note1:select0:snap2 5:note1:select0:snap2 6:note1:select0:snap2 7:note1:select0:snap2 8:note1:select0:snap2 9:note1:select0:snap2 10:note1:select0:snap2 11:note1:select0:snap2"
+      ],
+      "findings": [],
+      "zod": {
+        "ok": 70,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 2,
+        "REGISTRY fixtures/registry.public.json": 2,
+        "REGISTRY fixtures/summary.healthy.json": 2,
+        "SHELL access self": 2,
+        "KNOWN 404 catalog-v2 (F6-21)": 2,
+        "ENGINE activity": 2,
+        "ENGINE snapshot + SAMPLE provider/capabilities-two-admitted (provider axis and rows)": 10,
+        "ENGINE session list": 2,
+        "CONTRACT research-preflight.dataset-catalog": 2,
+        "REPO e2e/research-foundation/run-library.json": 2,
+        "SAMPLE provider/capabilities-two-admitted#aiNativeProviderCapabilitiesGetV1": 3,
+        "ENGINE turn receipt": 1,
+        "ENGINE event stream": 8,
+        "ENGINE turn retry receipt": 1,
+        "SAMPLE provider/preference-set#aiNativeSessionProviderSetV1 (session id re-keyed)": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/messages 202",
+        "POST /api/v1/quantbt/ai-native/turns/trn_nf4dc52i5fea2ivqieq2/retry 202",
+        "POST /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/provider 200"
+      ],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)",
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)"
+      ]
+    },
+    {
+      "key": "vs-g@1440",
+      "journey": "vs-g",
+      "title": "VS-G partial · exposure carried on the child (06), Branch never resets it; cutoff typed absence on 05; cutoff refusal and retrospective switch UNREACHABLE (no contract sample)",
+      "width": 1440,
+      "height": 900,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "G1 06 child draft: Context lists the parent's exposure unit and the same unit inherited by the child (never reset)",
+          "ms": 241,
+          "ok": true
+        },
+        {
+          "step": "G2 Branch: disabled with its reason, says the exposure is carried (no reset path offered)",
+          "ms": 38,
+          "ok": true
+        },
+        {
+          "step": "G3 05 Details: cutoff is a typed absence (NOT_RESOLVED), never a made-up date; no retrospective switch is drawn",
+          "ms": 266,
+          "ok": true
+        }
+      ],
+      "step_count": 3,
+      "settled": [
+        {
+          "state": "06 exposure inherited",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          },
+          "axe": {
+            "violations": [],
+            "allowlisted": []
+          }
+        },
+        {
+          "state": "05 cutoff absent",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          },
+          "axe": {
+            "violations": [],
+            "allowlisted": []
+          }
+        }
+      ],
+      "notes": [
+        "UNREACHABLE · cutoff refusal: the contract has no typed refusal or result for a causal task asking labels / evidence / summary past the cutoff (only AiNativeEpisodeForward.label_available, every sample true); the FE draws none. Missing: an analysis or turn sample with a cutoff refusal (Backend request).",
+        "UNREACHABLE · retrospective switch: no action id, mode or field for a retrospective switch exists in ai-native-session.openapi.json; the FE offers none (checked: no 'retrospective' text on 05 / 06).",
+        "UNREACHABLE · indirect exposure (note / summary / image captions): no sample carries an exposure of channel NOTE / SUMMARY / CAPTION."
+      ],
+      "findings": [],
+      "zod": {
+        "ok": 25,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 2,
+        "REGISTRY fixtures/registry.public.json": 2,
+        "REGISTRY fixtures/summary.healthy.json": 2,
+        "SHELL access self": 2,
+        "ENGINE activity": 2,
+        "ENGINE snapshot + FE_FIXTURE s7Fixture / s7aSnapshot (SAMPLE memory/*)": 2,
+        "ENGINE session list": 2,
+        "FE_FIXTURE s7aDraft()": 1,
+        "SAMPLE memory/profile-retracted-strength via s7Profile + BUILT exposure_units / inherited_exposures (AiNativeExposureUnit)": 2,
+        "SAMPLE memory/lineage-child": 1,
+        "FE_FIXTURE draftRevision DR(2)": 1,
+        "FE_FIXTURE s7aRevisions()": 1,
+        "FE_FIXTURE s7aValidation()": 1,
+        "FE_FIXTURE draftRevision DR(1)": 1,
+        "SAMPLE memory/compaction-page": 1,
+        "FE_FIXTURE readFixture(available).exposures": 2,
+        "REPO e2e/research-foundation/run-library.json": 1,
+        "FE_FIXTURE evidenceHub(HUB_VALUES) (research contract)": 1,
+        "FE_FIXTURE requestedSpec() (research contract)": 1,
+        "SAMPLE memory/readout-available (review state per attempt)": 1
+      },
+      "unhandled": [],
+      "writes": [],
+      "console_errors": [],
+      "refusals": []
+    }
+  ]
+}

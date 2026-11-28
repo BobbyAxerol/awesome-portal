@@ -1,0 +1,55 @@
+{
+  "schema_version": "ai_native.analysis_job.v1",
+  "analysis_id": "an_ciformulainvalid2222",
+  "attempt_id": "ana_ciformulainvalid2222",
+  "attempt_ordinal": 1,
+  "fencing_token": 1,
+  "workspace_id": "ws-main",
+  "spec": {
+    "question": "Rejected expression",
+    "kind": "FORMULA",
+    "definition_version": "formula.v1",
+    "inputs": {
+      "binding_ref": null,
+      "cursor_from": null,
+      "max_bars": null,
+      "series": {},
+      "scalars": {
+        "k": "1"
+      }
+    },
+    "budget": {
+      "cpu_ms": 30000,
+      "wall_ms": 60000,
+      "memory_bytes": 536870912,
+      "output_bytes": 16777216
+    },
+    "seed": null,
+    "cutoff_utc_ms": null,
+    "labels_allowed": false,
+    "parameters": {
+      "expression": "__import__('os').system('id')",
+      "output_name": "x"
+    }
+  },
+  "labels_allowed": false,
+  "cutoff_utc_ms": null,
+  "seed": null,
+  "bars": null,
+  "budget": {
+    "cpu_ms": 30000,
+    "wall_ms": 60000,
+    "memory_bytes": 536870912,
+    "output_bytes": 16777216,
+    "inline_rows_max": 2000,
+    "inline_bytes_max": 262144,
+    "stdout_bytes": 8192,
+    "stderr_bytes": 8192
+  },
+  "code": {
+    "definition_version": "formula.v1",
+    "rendered": "{\"definition_version\":\"formula.v1\",\"kind\":\"FORMULA\",\"parameters\":{\"expression\":\"__import__('os').system('id')\",\"output_name\":\"x\"}}",
+    "digest": "sha256:ca76ed932e4ab54fa17cf1974964031468d1cd16c60885590ac9c3cfebaecfa8"
+  },
+  "issued_at_utc_ms": 1790000000000
+}

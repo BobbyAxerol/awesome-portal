@@ -8,6 +8,7 @@ import {createSecureContext} from "node:tls";
 import {z} from "zod";
 import type {Pool} from "pg";
 import type {CorePoolProfile} from "../db/pool";
+import {migrationAppliedViaReviewedJoin} from "../db/migration-provenance";
 import type {AccessTrustProvider} from "./access-trust";
 import {nativeCoreSchemaTarget,assertRegisteredResearchCurrentHumanSchema,type NativeCoreSchemaTarget} from "./current-human-schema";
 import {readNativeRuntimeReference} from "./native-core-runtime";
@@ -117,7 +118,8 @@ export async function prepareNativeRootApplication(pool:Pool,runtime:PreparedNat
   const row=schema.rows[0];
   if(schema.rows.length!==1||!row?.custody||!row.ledger||!row.guard||row.guarded!==true)return fail();
   const migration=await pool.query("SELECT name FROM public.pgmigrations WHERE name=$1",["1723680000152_execution-native-root-custody"]);
-  if(migration.rows.length!==1)return fail();
+  if(migration.rows.length!==1 && (migration.rows.length!==0 ||
+   !await migrationAppliedViaReviewedJoin(pool,"1723680000152_execution-native-root-custody")))return fail();
   const client=new NativeRootSourceClient(runtime.transport),provider=new NativeRootReceiptProvider(pool,client,runtime.provider);
   return Object.freeze({provider,composeTrust:(base:AccessTrustProvider)=>provider.compose(base),
    recover:()=>provider.recover(),shutdown:()=>provider.shutdown()});

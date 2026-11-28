@@ -1,0 +1,406 @@
+{
+  "schema_version": "research.evidence-hub.v1",
+  "read_authority": "PORTAL_PERSISTED_RESEARCH",
+  "run_id": "rrun_c860aac790d71981d49fb76b9287138b",
+  "revision": null,
+  "etag": "W/\"p13h1_c7c774683d3aea11a2871c1c6a4688bef5009dd195dfe1de75fcdfb58bcfdc0f\"",
+  "availability": {
+    "state": "NOT_PUBLISHED",
+    "reason_code": "P13_SOURCE_EVIDENCE_NOT_PUBLISHED"
+  },
+  "readiness": "NOT_READY",
+  "as_of_utc_ms": 1790282644815,
+  "metric_registry_version": "research.metric-registry.v1",
+  "core": {
+    "source_adapter_id": null,
+    "engine_version": null,
+    "input_scope": null,
+    "source_transform_digest": null,
+    "requested_spec_digest": "e79aa65eb3d308ce17da9a465817e99f5a3e1dbe71d85ef0d13b0ae9362feec8",
+    "effective_spec_digest": "b740327b3c9912565fd618f648650d2fc47ddfcb928a5f6e17299b1ecf67fa67",
+    "dataset_binding_digest": "e6394a52e21a36f96aa11ae5b3724cc4dfa436c7acba2ade1fb5243483443ddd",
+    "manifest_digest": "26e59b5ea25430bc2b942c9eaea70079e220284be12f4a8dd4a48c4da3e0a374",
+    "data": {
+      "dataset_id": "crypto-binance-1m",
+      "symbol": "BTCUSDT",
+      "timeframe": "1h",
+      "oos_observation_count": null
+    },
+    "fold_navigation": {
+      "observed_folds": [
+        1,
+        2
+      ],
+      "published_fold_count": 2,
+      "availability": {
+        "state": "AVAILABLE",
+        "reason_code": null
+      }
+    }
+  },
+  "metrics": [
+    {
+      "key": "INITIAL_EQUITY",
+      "label": "OOS initial equity",
+      "unit": "CURRENCY",
+      "scope": "OOS",
+      "frequency": "RUN_FINAL",
+      "origin": "SOURCE_DERIVED",
+      "definition_id": "research.metric.v1.oos_initial_equity",
+      "value": null,
+      "availability": {
+        "state": "NOT_PUBLISHED",
+        "reason_code": "P13_SOURCE_EVIDENCE_NOT_PUBLISHED"
+      }
+    },
+    {
+      "key": "FINAL_EQUITY",
+      "label": "Final equity",
+      "unit": "CURRENCY",
+      "scope": "IS_PLUS_OOS",
+      "frequency": "RUN_FINAL",
+      "origin": "ENGINE_DIRECT",
+      "definition_id": "research.metric.v1.final_equity",
+      "value": null,
+      "availability": {
+        "state": "NOT_PUBLISHED",
+        "reason_code": "P13_SOURCE_EVIDENCE_NOT_PUBLISHED"
+      }
+    },
+    {
+      "key": "NET_RETURN_FRACTION",
+      "label": "OOS net return",
+      "unit": "FRACTION",
+      "scope": "OOS",
+      "frequency": "RUN_FINAL",
+      "origin": "SOURCE_DERIVED",
+      "definition_id": "research.metric.v1.oos_net_return_fraction",
+      "value": null,
+      "availability": {
+        "state": "NOT_PUBLISHED",
+        "reason_code": "P13_SOURCE_EVIDENCE_NOT_PUBLISHED"
+      }
+    },
+    {
+      "key": "MAX_DRAWDOWN_FRACTION",
+      "label": "OOS max drawdown",
+      "unit": "FRACTION",
+      "scope": "OOS",
+      "frequency": "RUN_FINAL",
+      "origin": "SOURCE_DERIVED",
+      "definition_id": "research.metric.v1.oos_max_drawdown_fraction",
+      "value": null,
+      "availability": {
+        "state": "NOT_PUBLISHED",
+        "reason_code": "P13_SOURCE_EVIDENCE_NOT_PUBLISHED"
+      }
+    },
+    {
+      "key": "TRADE_COUNT",
+      "label": "Trade count",
+      "unit": "COUNT",
+      "scope": "IS_PLUS_OOS",
+      "frequency": "RUN_FINAL",
+      "origin": "ENGINE_DIRECT",
+      "definition_id": "research.metric.v1.trade_count",
+      "value": null,
+      "availability": {
+        "state": "NOT_PUBLISHED",
+        "reason_code": "P13_SOURCE_EVIDENCE_NOT_PUBLISHED"
+      }
+    },
+    {
+      "key": "BARS_PROCESSED",
+      "label": "Bars processed",
+      "unit": "COUNT",
+      "scope": "IS_PLUS_OOS",
+      "frequency": "RUN_FINAL",
+      "origin": "ENGINE_DIRECT",
+      "definition_id": "research.metric.v1.bars_processed",
+      "value": null,
+      "availability": {
+        "state": "NOT_PUBLISHED",
+        "reason_code": "P13_SOURCE_EVIDENCE_NOT_PUBLISHED"
+      }
+    },
+    {
+      "key": "BENCHMARK_RETURN_FRACTION",
+      "label": "Benchmark return",
+      "unit": "FRACTION",
+      "scope": "NOT_PUBLISHED",
+      "frequency": "RUN_FINAL",
+      "origin": "NOT_PUBLISHED",
+      "definition_id": "research.metric.v1.benchmark_return_fraction",
+      "value": null,
+      "availability": {
+        "state": "NOT_PUBLISHED",
+        "reason_code": "P13_SOURCE_EVIDENCE_NOT_PUBLISHED"
+      }
+    },
+    {
+      "key": "FUNDING_TOTAL",
+      "label": "Funding total",
+      "unit": "CURRENCY",
+      "scope": "NOT_PUBLISHED",
+      "frequency": "RUN_FINAL",
+      "origin": "NOT_PUBLISHED",
+      "definition_id": "research.metric.v1.funding_total",
+      "value": null,
+      "availability": {
+        "state": "NOT_PUBLISHED",
+        "reason_code": "P13_SOURCE_EVIDENCE_NOT_PUBLISHED"
+      }
+    }
+  ],
+  "oos_performance": {
+    "registry_version": "research.metric-registry.v3",
+    "availability": {
+      "state": "NOT_PUBLISHED",
+      "reason_code": "P13_SOURCE_EVIDENCE_NOT_PUBLISHED"
+    },
+    "scope_locator": null,
+    "report_locator": null,
+    "return_sample": null,
+    "metrics": [
+      {
+        "key": "OOS_SHARPE",
+        "label": "OOS Sharpe",
+        "unit": "RATIO",
+        "scope": "OOS",
+        "frequency": "RUN_FINAL",
+        "origin": "ENGINE_DIRECT",
+        "definition_id": "research.metric.v3.oos_sharpe",
+        "source_locator": null,
+        "value": null,
+        "availability": {
+          "state": "NOT_PUBLISHED",
+          "reason_code": "P13_SOURCE_EVIDENCE_NOT_PUBLISHED"
+        }
+      },
+      {
+        "key": "OOS_SORTINO",
+        "label": "OOS Sortino",
+        "unit": "RATIO",
+        "scope": "OOS",
+        "frequency": "RUN_FINAL",
+        "origin": "ENGINE_DIRECT",
+        "definition_id": "research.metric.v3.oos_sortino",
+        "source_locator": null,
+        "value": null,
+        "availability": {
+          "state": "NOT_PUBLISHED",
+          "reason_code": "P13_SOURCE_EVIDENCE_NOT_PUBLISHED"
+        }
+      },
+      {
+        "key": "OOS_CAGR_FRACTION",
+        "label": "OOS CAGR",
+        "unit": "FRACTION",
+        "scope": "OOS",
+        "frequency": "RUN_FINAL",
+        "origin": "ENGINE_DIRECT",
+        "definition_id": "research.metric.v3.oos_cagr_fraction",
+        "source_locator": null,
+        "value": null,
+        "availability": {
+          "state": "NOT_PUBLISHED",
+          "reason_code": "P13_SOURCE_EVIDENCE_NOT_PUBLISHED"
+        }
+      },
+      {
+        "key": "OOS_PROFIT_FACTOR",
+        "label": "OOS profit factor",
+        "unit": "RATIO",
+        "scope": "OOS",
+        "frequency": "RUN_FINAL",
+        "origin": "ENGINE_DIRECT",
+        "definition_id": "research.metric.v3.oos_profit_factor",
+        "source_locator": null,
+        "value": null,
+        "availability": {
+          "state": "NOT_PUBLISHED",
+          "reason_code": "P13_SOURCE_EVIDENCE_NOT_PUBLISHED"
+        }
+      },
+      {
+        "key": "OOS_LONG_HIT_RATE_FRACTION",
+        "label": "OOS long-bar hit rate",
+        "unit": "FRACTION",
+        "scope": "OOS",
+        "frequency": "RUN_FINAL",
+        "origin": "ENGINE_DIRECT",
+        "definition_id": "research.metric.v3.oos_long_hit_rate_fraction",
+        "source_locator": null,
+        "value": null,
+        "availability": {
+          "state": "NOT_PUBLISHED",
+          "reason_code": "P13_SOURCE_EVIDENCE_NOT_PUBLISHED"
+        }
+      },
+      {
+        "key": "OOS_SHORT_HIT_RATE_FRACTION",
+        "label": "OOS short-bar hit rate",
+        "unit": "FRACTION",
+        "scope": "OOS",
+        "frequency": "RUN_FINAL",
+        "origin": "ENGINE_DIRECT",
+        "definition_id": "research.metric.v3.oos_short_hit_rate_fraction",
+        "source_locator": null,
+        "value": null,
+        "availability": {
+          "state": "NOT_PUBLISHED",
+          "reason_code": "P13_SOURCE_EVIDENCE_NOT_PUBLISHED"
+        }
+      },
+      {
+        "key": "OOS_SHARPE_DECAY",
+        "label": "Sharpe decay (IS → OOS)",
+        "unit": "RATIO",
+        "scope": "OOS",
+        "frequency": "RUN_FINAL",
+        "origin": "NOT_PUBLISHED",
+        "definition_id": "research.metric.v3.oos_sharpe_decay",
+        "source_locator": null,
+        "value": null,
+        "availability": {
+          "state": "NOT_PUBLISHED",
+          "reason_code": "P13_SOURCE_EVIDENCE_NOT_PUBLISHED"
+        }
+      }
+    ]
+  },
+  "lifecycle": {
+    "vocabulary": "research.run-status-vocabulary.v1",
+    "durable_status": "READY",
+    "display_status": "COMPLETED",
+    "phase": "TERMINAL",
+    "terminal_outcome": "COMPLETED",
+    "availability": {
+      "state": "AVAILABLE",
+      "reason_code": null
+    }
+  },
+  "revision_binding": {
+    "value": null,
+    "availability": {
+      "state": "NOT_PUBLISHED",
+      "reason_code": "P13_SOURCE_EVIDENCE_NOT_PUBLISHED"
+    }
+  },
+  "claim": {
+    "state": "NOT_ISSUED",
+    "text": "The Delta walk-forward study sealed its artifacts but did not issue a release claim.",
+    "cursor": null,
+    "methodology_certificate": {
+      "state": "NOT_PUBLISHED",
+      "grade": null,
+      "issued_at_utc_ms": null,
+      "reason_code": "SOURCE_DID_NOT_PUBLISH_METHODOLOGY_CERTIFICATE"
+    },
+    "availability": {
+      "state": "NOT_PUBLISHED",
+      "reason_code": "P13_SOURCE_EVIDENCE_NOT_PUBLISHED"
+    }
+  },
+  "stages": [
+    {
+      "key": "S1",
+      "state": "DONE",
+      "started_at_utc_ms": 1790281676136,
+      "completed_at_utc_ms": 1790281676178
+    },
+    {
+      "key": "S2",
+      "state": "DONE",
+      "started_at_utc_ms": 1790281676182,
+      "completed_at_utc_ms": 1790281676185
+    },
+    {
+      "key": "S3",
+      "state": "DONE",
+      "started_at_utc_ms": 1790281676188,
+      "completed_at_utc_ms": 1790281676192
+    },
+    {
+      "key": "S4",
+      "state": "DONE",
+      "started_at_utc_ms": 1790281676194,
+      "completed_at_utc_ms": 1790281686541
+    },
+    {
+      "key": "S5",
+      "state": "DONE",
+      "started_at_utc_ms": 1790281686545,
+      "completed_at_utc_ms": 1790281686579
+    }
+  ],
+  "series": [
+    {
+      "kind": "EQUITY_OOS",
+      "availability": {
+        "state": "NOT_PUBLISHED",
+        "reason_code": "P13_SOURCE_EVIDENCE_NOT_PUBLISHED"
+      },
+      "href": null
+    },
+    {
+      "kind": "MONTHLY_RETURNS",
+      "availability": {
+        "state": "NOT_PUBLISHED",
+        "reason_code": "P13_SOURCE_EVIDENCE_NOT_PUBLISHED"
+      },
+      "href": null
+    },
+    {
+      "kind": "ROLLING_RETURNS_20",
+      "availability": {
+        "state": "NOT_PUBLISHED",
+        "reason_code": "P13_SOURCE_EVIDENCE_NOT_PUBLISHED"
+      },
+      "href": null
+    },
+    {
+      "kind": "RETURN_DISTRIBUTION",
+      "availability": {
+        "state": "NOT_PUBLISHED",
+        "reason_code": "P13_SOURCE_EVIDENCE_NOT_PUBLISHED"
+      },
+      "href": null
+    },
+    {
+      "kind": "ROLLING_SHARPE_63",
+      "availability": {
+        "state": "NOT_PUBLISHED",
+        "reason_code": "P13_SOURCE_EVIDENCE_NOT_PUBLISHED"
+      },
+      "href": null
+    },
+    {
+      "kind": "ROLLING_BETA_63",
+      "availability": {
+        "state": "NOT_PUBLISHED",
+        "reason_code": "P13_SOURCE_EVIDENCE_NOT_PUBLISHED"
+      },
+      "href": null
+    }
+  ],
+  "warnings": [],
+  "source_absences": {
+    "benchmark": {
+      "state": "NOT_PUBLISHED",
+      "reason_code": "P13_SOURCE_EVIDENCE_NOT_PUBLISHED"
+    },
+    "funding": {
+      "state": "NOT_PUBLISHED",
+      "reason_code": "P13_SOURCE_EVIDENCE_NOT_PUBLISHED"
+    },
+    "audited_fills": {
+      "state": "NOT_PUBLISHED",
+      "reason_code": "P13_SOURCE_EVIDENCE_NOT_PUBLISHED"
+    },
+    "per_fold_metrics": {
+      "state": "NOT_PUBLISHED",
+      "reason_code": "P13_SOURCE_EVIDENCE_NOT_PUBLISHED"
+    }
+  }
+}

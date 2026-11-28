@@ -1,0 +1,202 @@
+{
+  "label": "PASS · fixture",
+  "lane": "AI Native e2e · fixture · system Chrome · page.route stubs",
+  "rows": [
+    {
+      "key": "fonts-02",
+      "result": "PASS · fixture",
+      "tokens": {
+        "body": "Inter",
+        "mono": "JetBrains Mono",
+        "display": "Newsreader"
+      },
+      "loaded": [
+        "Inter",
+        "JetBrains Mono",
+        "Newsreader"
+      ],
+      "used": [
+        "Inter",
+        "JetBrains Mono",
+        "Newsreader"
+      ],
+      "font_requests": [
+        "/assets/jetbrains-mono-latin-400-normal-V6pRDFza.woff2",
+        "/assets/inter-latin-400-normal-C38fXH4l.woff2",
+        "/assets/newsreader-latin-500-normal-B66TYsaK.woff2",
+        "/assets/inter-latin-500-normal-Cerq10X2.woff2",
+        "/assets/jetbrains-mono-latin-600-normal-C8RAYTDA.woff2",
+        "/assets/inter-latin-600-normal-LgqL8muc.woff2"
+      ]
+    },
+    {
+      "key": "fonts-05",
+      "result": "PASS · fixture",
+      "tokens": {
+        "body": "Inter",
+        "mono": "JetBrains Mono",
+        "display": "Newsreader"
+      },
+      "loaded": [
+        "Inter",
+        "JetBrains Mono",
+        "Newsreader"
+      ],
+      "used": [
+        "Inter",
+        "JetBrains Mono",
+        "Newsreader"
+      ],
+      "font_requests": [
+        "/assets/jetbrains-mono-latin-400-normal-V6pRDFza.woff2",
+        "/assets/inter-latin-400-normal-C38fXH4l.woff2",
+        "/assets/newsreader-latin-500-normal-B66TYsaK.woff2",
+        "/assets/inter-latin-500-normal-Cerq10X2.woff2",
+        "/assets/jetbrains-mono-latin-600-normal-C8RAYTDA.woff2",
+        "/assets/jetbrains-mono-latin-500-normal-BWZEU5yA.woff2",
+        "/assets/inter-latin-600-normal-LgqL8muc.woff2"
+      ]
+    },
+    {
+      "key": "fonts-06",
+      "result": "PASS · fixture",
+      "tokens": {
+        "body": "Inter",
+        "mono": "JetBrains Mono",
+        "display": "Newsreader"
+      },
+      "loaded": [
+        "Inter",
+        "JetBrains Mono",
+        "Newsreader"
+      ],
+      "used": [
+        "Inter",
+        "JetBrains Mono",
+        "Newsreader"
+      ],
+      "font_requests": [
+        "/assets/jetbrains-mono-latin-400-normal-V6pRDFza.woff2",
+        "/assets/inter-latin-400-normal-C38fXH4l.woff2",
+        "/assets/newsreader-latin-500-normal-B66TYsaK.woff2",
+        "/assets/inter-latin-500-normal-Cerq10X2.woff2",
+        "/assets/jetbrains-mono-latin-600-normal-C8RAYTDA.woff2",
+        "/assets/jetbrains-mono-latin-500-normal-BWZEU5yA.woff2",
+        "/assets/inter-latin-600-normal-LgqL8muc.woff2"
+      ]
+    },
+    {
+      "key": "routes-flag-on",
+      "result": "PASS · fixture",
+      "routes": [
+        {
+          "path": "/research/quantbt/ai-native",
+          "screen": "00 Loop Map"
+        },
+        {
+          "path": "/research/quantbt/ai-native/start",
+          "screen": "01 Start Research"
+        },
+        {
+          "path": "/research/quantbt/ai-native/s/ses_aaaaaaaaaaaaaaaaaaaa",
+          "screen": "01 Start Research"
+        },
+        {
+          "path": "/research/quantbt/ai-native/read-results",
+          "screen": "05 Read Results"
+        },
+        {
+          "path": "/research/quantbt/ai-native/read-results/ses_aaaaaaaaaaaaaaaaaaaa",
+          "screen": "05 Read Results"
+        },
+        {
+          "path": "/research/quantbt/ai-native/write",
+          "screen": "02 Write Indicator"
+        },
+        {
+          "path": "/research/quantbt/ai-native/write/ses_aaaaaaaaaaaaaaaaaaaa",
+          "screen": "02 Write Indicator"
+        },
+        {
+          "path": "/research/quantbt/ai-native/refine",
+          "screen": "03 Refine Candidate"
+        },
+        {
+          "path": "/research/quantbt/ai-native/refine/ses_aaaaaaaaaaaaaaaaaaaa",
+          "screen": "03 Refine Candidate"
+        },
+        {
+          "path": "/research/quantbt/ai-native/verify",
+          "screen": "04 Verify with QuantBT"
+        },
+        {
+          "path": "/research/quantbt/ai-native/verify/ses_aaaaaaaaaaaaaaaaaaaa",
+          "screen": "04 Verify with QuantBT"
+        },
+        {
+          "path": "/research/quantbt/ai-native/next",
+          "screen": "06 Next Version"
+        },
+        {
+          "path": "/research/quantbt/ai-native/next/ses_aaaaaaaaaaaaaaaaaaaa",
+          "screen": "06 Next Version"
+        }
+      ],
+      "unhandled": []
+    },
+    {
+      "key": "routes-flag-off",
+      "result": "PASS · fixture",
+      "routes": [
+        "/research/quantbt/ai-native",
+        "/research/quantbt/ai-native/start",
+        "/research/quantbt/ai-native/s/ses_aaaaaaaaaaaaaaaaaaaa",
+        "/research/quantbt/ai-native/read-results",
+        "/research/quantbt/ai-native/read-results/ses_aaaaaaaaaaaaaaaaaaaa",
+        "/research/quantbt/ai-native/write",
+        "/research/quantbt/ai-native/write/ses_aaaaaaaaaaaaaaaaaaaa",
+        "/research/quantbt/ai-native/refine",
+        "/research/quantbt/ai-native/refine/ses_aaaaaaaaaaaaaaaaaaaa",
+        "/research/quantbt/ai-native/verify",
+        "/research/quantbt/ai-native/verify/ses_aaaaaaaaaaaaaaaaaaaa",
+        "/research/quantbt/ai-native/next",
+        "/research/quantbt/ai-native/next/ses_aaaaaaaaaaaaaaaaaaaa"
+      ],
+      "crashed": [],
+      "ai_native_reads": 39
+    },
+    {
+      "key": "t096-deep-links",
+      "result": "PASS · fixture",
+      "rows": [
+        {
+          "path": "/research/quantbt/ai-native/s/https%3A%2F%2Fevil.example%2Fx",
+          "landed": "/research/quantbt/ai-native/s/https%3A%2F%2Fevil.example%2Fx",
+          "outcome": "notice"
+        },
+        {
+          "path": "/research/quantbt/ai-native/s/https%3A%2F%2Fuser%3Asecret%40evil.example%2F",
+          "landed": "/research/quantbt/ai-native/s/https%3A%2F%2Fuser%3Asecret%40evil.example%2F",
+          "outcome": "notice"
+        },
+        {
+          "path": "/research/quantbt/ai-native/read-results/javascript%3Aalert(1)",
+          "landed": "/research/quantbt/ai-native/read-results/javascript%3Aalert(1)",
+          "outcome": "notice"
+        },
+        {
+          "path": "/research/quantbt/ai-native/next/%2F%2Fevil.example",
+          "landed": "/research/quantbt/ai-native/next/%2F%2Fevil.example",
+          "outcome": "notice"
+        }
+      ],
+      "note": "server-provided targets go through resolveNavigationTarget (allowlist, unit test actionDispatcher.test.ts:172); AiNativeEvidenceCard.open_path is anchored by the contract to ^/research/quantbt/runs/rrun_<32 hex>/evidence$, so no hostile card can be served"
+    },
+    {
+      "key": "t097-sanitize",
+      "result": "PASS · fixture",
+      "rendered_as": "text",
+      "pwned": null
+    }
+  ]
+}

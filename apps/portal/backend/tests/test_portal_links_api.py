@@ -59,10 +59,14 @@ def test_links_sidecar_loads_with_cross_checked_registry_references() -> None:
 
     assert document.schema_version == "portal.links.v1"
     assert document.links_revision == 1
-    assert len(document.entries) == 17
+    # A3 AP-01 (DX-417): revision 8 adds LINK_AI_NATIVE_LOOP, one more linked feature.
+    assert len(document.entries) == 18
     assert document.integrity.status == "valid"
     assert document.integrity.dangling_links == 0
-    assert document.integrity.features_linked == 4
+    assert document.integrity.features_linked == 5
+    loop = next(entry for entry in document.entries if entry.id == "LINK_AI_NATIVE_LOOP")
+    assert loop.feature_id == "AI_NATIVE_LOOP"
+    assert loop.prototype_route == "/research/quantbt/ai-native"
     assert document.integrity.screens_linked == 8
     assert document.integrity.concerns_linked == 5
     assert document.integrity.planning_tasks_referenced == 4

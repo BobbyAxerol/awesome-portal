@@ -26,6 +26,9 @@
  */
 
 import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { aiNativeEntryPath, ENTRY_LINK_TITLES } from "../features/ai-native/state/returnContext";
+import type { AiNativeAvailabilityView, RunOriginsView } from "../features/ai-native/state/entryAvailability"; // W3A (QF-05-14)
+import { RunEntryLink } from "../features/ai-native/shell/RunEntryLink"; // W3A (QF-05-14)
 import { ResearchScopedLink as Link } from "./ResearchScopedLink";
 
 import { smokeMotionAllowed } from "../execution/smokeMotion";
@@ -1333,6 +1336,12 @@ function RootCard({
             Compare
           </Link>
         </span>
+        {/* S12-P29 R3: 06 opens cold; its `ref` is a session id, and this screen holds an alpha. */}
+        <span className="ln-compare">
+          <Link to={aiNativeEntryPath("ai_native_next", { alpha: alpha.alpha_id, from: "attempt_lineage", fromRef: alpha.alpha_id })} data-action="next-version" title={ENTRY_LINK_TITLES.next_version}>
+            Next version
+          </Link>
+        </span>
       </div>
       <div ref={bandsRef}>
         {bands.length === 0 ? (
@@ -1814,6 +1823,7 @@ function Selected({
   alphaId,
   parentRunId,
   onSelectParent,
+  aiNative,
 }: {
   attempt: LineageAttempt | null;
   version: LineageVersion | null;
@@ -1821,6 +1831,8 @@ function Selected({
   parentRunId: string | null;
   /** Selects the parent attempt (revealing it when it is a hidden probe); null when the parent was not returned. */
   onSelectParent?: ((attemptId: string) => void) | null;
+  /** W3A (QF-05-14): the route's AI Native reads; absent → no entry drawn. */
+  aiNative?: { availability: AiNativeAvailabilityView; origins: RunOriginsView };
 }) {
   if (attempt === null) {
     return (
@@ -1991,6 +2003,8 @@ function Selected({
           <Link className="ln-btnlink soft" to={newRunHref(run.run_id)} data-action="clone-at-new-run" title="Copy this run's declaration into a new draft (a new attempt, never an edit)">
             Clone
           </Link>
+          {/* W3A (QF-05-14): the Run Library's AI Native entry (A3-G B1), into 05 Read Results; Back returns to this alpha's lineage. */}
+          {aiNative ? <RunEntryLink runId={run.run_id} availability={aiNative.availability} origins={aiNative.origins} from="attempt_lineage" fromRef={alphaId} target="read" /> : null}
         </span>
       ) : null}
     </section>
@@ -2324,6 +2338,8 @@ export interface LineageScreenProps {
   onSelectAttempt?: (attemptId: string) => void;
   /** Told when the older-probes toggle changes; the route writes `?probes=1`. */
   onProbesChange?: (shown: boolean) => void;
+  /** W3A (QF-05-14): AI Native availability and the run origins of this lineage's runs (one read, by the route). */
+  aiNative?: { availability: AiNativeAvailabilityView; origins: RunOriginsView };
 }
 
 /**
@@ -2350,6 +2366,7 @@ export function LineageScreen({
   initialProbes = false,
   onSelectAttempt,
   onProbesChange,
+  aiNative,
 }: LineageScreenProps) {
   const { lineage, state } = controller;
 
@@ -2646,6 +2663,7 @@ export function LineageScreen({
                     : null
                 }
                 onSelectParent={onChip}
+                aiNative={aiNative}
               />
               <DiffPanel attempt={selected} />
               <PromotionRule lineage={lineage} />

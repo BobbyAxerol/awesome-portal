@@ -6,13 +6,14 @@ import { Inject, Injectable } from "@nestjs/common";
 import { ControlApiConfig } from "../config";
 import { PortalUser } from "../domain";
 import { PortalProxyService, FacadeError } from "../facade/proxy.service";
-import type { ResearchScope } from "./contracts";
+import type { ResearchRunProducerRecord, ResearchScope } from "./contracts";
 import { ResearchMetadataError } from "./contracts";
 import { CONTROL_API_CONFIG } from "../tokens";
 import { sha256ResearchJson } from "./preflight.service";
 import {executionRecipe, executionRecipeResources} from "./execution-recipes";
 import {isNativeRecipe} from './native-delta.binding';
-import { ResearchMetadataRepository, ResearchRunDispatchRefusalSchema } from "./repository";
+import { ResearchMetadataRepository, ResearchRunDispatchRefusalSchema, type ResearchRunIntentLookup } from "./repository";
+import type { ResearchComputeOccupancy } from "./compute-occupancy"; // W2A U-R4
 import {
   ResearchRunCreateResponseSchema,
   type ResearchRunCreateRequest,
@@ -93,6 +94,14 @@ export class ResearchRunCreateService {
         input.requested_spec,
       );
     } catch (error) {
+      // A3 U-R1 (BR-14, BR-63): the freshness check guards new intents only. When the token is past its TTL (or its
+      // manifest is gone), an intent this actor already bound replays its known result and finishes a PENDING
+      // dispatch; a different request under it is typed RESEARCH_RUN_INTENT_CONFLICT. Anything else is refused as before.
+      const code = error instanceof ResearchMetadataError ? error.code : null;
+      if (code === "RESEARCH_PREFLIGHT_EXPIRED" || code === "RESEARCH_PREFLIGHT_STALE" || code === "RESEARCH_PREFLIGHT_NOT_FOUND") {
+        const bound = await this.boundReplay(user, scope, input);
+        if (bound) return this.dispatchProduced(user, scope, input, requestId, { producer: bound, replayed: true });
+      }
       // P08 tokens are actor-scoped. Preserve their non-enumerating typed
       // absence at the public P10 boundary rather than allowing an internal
       // metadata error to escape through the generic exception filter.
@@ -353,6 +362,49 @@ export class ResearchRunCreateService {
       throw this.mapMetadataError(error);
     }
 
+    return this.dispatchProduced(user, scope, input, requestId, produced);
+  }
+
+  /**
+   * A3 U-R1 (BR-63): the producer row of a bound intent when this request is the same one (the command digest the
+   * acceptance stored over schema, intent, token, requested spec, intent kind and lineage), null when the intent is not
+   * bound. Reached only after admission refused the token as expired, stale or gone; the account is re-checked; nothing is written here.
+   */
+  private async boundReplay(user: PortalUser, scope: ResearchScope, input: ResearchRunCreateRequest): Promise<ResearchRunProducerRecord | null> {
+    let bound;
+    try {
+      bound = await this.repository.loadBoundRunIntent(scope, input.client_intent_id);
+    } catch (error) {
+      throw this.mapMetadataError(error);
+    }
+    if (!bound) return null;
+    const replayDigest = digest({
+      schema_version: input.schema_version,
+      client_intent_id: input.client_intent_id,
+      preflight_token: input.preflight_token,
+      requested_spec: input.requested_spec,
+      intent_kind: input.intent_kind,
+      ...(input.lineage ? { lineage: input.lineage } : {}),
+    });
+    if (replayDigest !== bound.requestPayloadDigest) {
+      throw new ResearchRunCreateError("RESEARCH_RUN_INTENT_CONFLICT", "That client intent is already bound to a different request.", 409);
+    }
+    const refusal = this.admission.actorRefusal(user);
+    if (refusal) throw new ResearchRunCreateError(refusal.code, refusal.message, refusal.code === "RESEARCH_RUN_CREATE_FORBIDDEN" ? 403 : 503);
+    return bound.producer;
+  }
+
+  /**
+   * The P10 dispatch of a durable intent (claim, Portal write, receipt), unchanged; A3 U-R1 moved it here so a bound
+   * replay (`boundReplay`) finishes a PENDING intent through the same steps.
+   */
+  private async dispatchProduced(
+    user: PortalUser,
+    scope: ResearchScope,
+    input: ResearchRunCreateRequest,
+    requestId: string,
+    produced: { producer: ResearchRunProducerRecord; replayed: boolean },
+  ): Promise<ResearchRunCreateResponse> {
     const producer = produced.producer;
     const priorRefusal = ResearchRunDispatchRefusalSchema.safeParse(producer.portalReceipt);
     if (priorRefusal.success && priorRefusal.data.workspace_id === scope.workspaceId &&
@@ -535,6 +587,47 @@ export class ResearchRunCreateService {
     return parsed.data;
   }
 
+  /**
+   * A3 U-R1 (BR-14, BR-63, BR-67): server-only reconciliation read of one
+   * client intent of this actor, valid past any preflight TTL (it reads the
+   * producer row, never the manifest's freshness). `preflightTokens` are the
+   * tokens the caller sent under the intent; `NOT_BOUND` + `closed` proves
+   * none of those sends can still be admitted (`lookupRunIntent`). A
+   * non-member is refused 403, never answered "not bound". No browser route.
+   */
+  async intentOutcome(scope: ResearchScope, input: { clientIntentId: string; preflightTokens: readonly string[] }): Promise<ResearchRunIntentLookup> {
+    if (this.config.FEATURE_RESEARCH_RUN_PRODUCER !== "true") {
+      throw new ResearchRunCreateError("RESEARCH_RUN_PRODUCER_UNAVAILABLE", "Research run creation is not enabled in this environment.", 503);
+    }
+    try {
+      return await this.repository.lookupRunIntent(scope, input);
+    } catch (error) {
+      if (error instanceof ResearchMetadataError && error.code === "RESEARCH_WORKSPACE_FORBIDDEN") {
+        throw new ResearchRunCreateError("RESEARCH_RUN_CREATE_FORBIDDEN", "The current account cannot read this Research workspace.", 403);
+      }
+      throw this.mapMetadataError(error);
+    }
+  }
+
+  /**
+   * W2A U-R4 (A3 §6.2, §11.2): the scope-only compute occupancy of the workspace (`compute-occupancy.ts`), the same
+   * counts the HEAVY claim of `create` decides on. AI Native pacing and the dispatch permit consult it before a send;
+   * the claim stays the canonical decision. A non-member is 403. No browser route; no PortalUser.
+   */
+  async occupancy(scope: ResearchScope): Promise<ResearchComputeOccupancy> {
+    if (this.config.FEATURE_RESEARCH_RUN_PRODUCER !== "true") {
+      throw new ResearchRunCreateError("RESEARCH_RUN_PRODUCER_UNAVAILABLE", "Research run creation is not enabled in this environment.", 503);
+    }
+    try {
+      return await this.repository.computeOccupancy(scope);
+    } catch (error) {
+      if (error instanceof ResearchMetadataError && error.code === "RESEARCH_WORKSPACE_FORBIDDEN") {
+        throw new ResearchRunCreateError("RESEARCH_RUN_CREATE_FORBIDDEN", "The current account cannot read this Research workspace.", 403);
+      }
+      throw this.mapMetadataError(error);
+    }
+  }
+
   private stringFact(value: Record<string, unknown>, key: string): string {
     const fact = value[key];
     if (typeof fact !== "string" || fact.length === 0 || fact.length > 191) {
@@ -562,7 +655,8 @@ export class ResearchRunCreateService {
         case "RESEARCH_PREFLIGHT_STALE":
           return new ResearchRunCreateError("RESEARCH_RUN_PREFLIGHT_STALE", "Research preflight is stale; run preflight again.", 409);
         case "RESEARCH_IDEMPOTENCY_PAYLOAD_CONFLICT":
-          return new ResearchRunCreateError("RESEARCH_RUN_CREATE_INVALID", "That client intent is already bound to a different request.", 409);
+          // A3 U-R1 (BR-67): typed, no longer the schema-error code; a retry must keep the first request or take a new intent.
+          return new ResearchRunCreateError("RESEARCH_RUN_INTENT_CONFLICT", "That client intent is already bound to a different request.", 409);
         case "RESEARCH_JOB_STATE_CONFLICT":
         case "RESEARCH_JOB_LEASE_REJECTED":
         case "RESEARCH_CONCURRENT_TRANSACTION":

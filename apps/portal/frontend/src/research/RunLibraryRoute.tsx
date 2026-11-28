@@ -10,6 +10,7 @@
 import { RunLibrary } from "./RunLibrary";
 import { useRunLibrary } from "./useRunLibrary";
 import { useSearchParams } from "react-router-dom";
+import { useAiNativeAvailability, useRunOrigins } from "../features/ai-native/state/entryAvailability"; // A3-G (B1)
 
 export function RunLibraryRoute() {
   const [search] = useSearchParams();
@@ -19,6 +20,9 @@ export function RunLibraryRoute() {
 
 function RunLibraryContainer({ workspaceId }: { workspaceId?: string }) {
   const library = useRunLibrary(workspaceId);
+  /* A3-G (B1, U-R7): one origins read per page of rows, none while AI Native is known to be off. */
+  const availability = useAiNativeAvailability();
+  const origins = useRunOrigins(library.items.map((item) => item.run_id), availability, workspaceId);
 
   return (
     <RunLibrary
@@ -36,6 +40,7 @@ function RunLibraryContainer({ workspaceId }: { workspaceId?: string }) {
       selection={library.selection}
       onRetry={library.reload}
       onFirstPage={library.firstPage}
+      aiNative={{ availability, origins }}
     />
   );
 }

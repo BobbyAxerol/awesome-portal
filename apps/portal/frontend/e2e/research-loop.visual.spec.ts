@@ -119,6 +119,25 @@ async function versionOptionsAbsent(page: Page): Promise<void> {
   await page.route("**/api/v1/research/runs/version-options*", (route) => route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: { code: "REQUEST_REJECTED", message: "Invalid request." }, request_id: "visual" }) }));
 }
 
+/**
+ * A4 QA-02 (DX-482). Since S12-A3 (f7b851a9) the Research screens read AI Native's availability and the origins of the
+ * runs on the page (`features/ai-native/state/entryAvailability.ts`). The lane has no answer for either, so the 501
+ * catch-all failed every cell. Answered here as a server with the module on and no AI Native command answers: AVAILABLE,
+ * and NO_AI_NATIVE_COMMAND for every run asked (the ids come from the request, in order). The workspace id is the lane's
+ * label, not drawn by any screen. Registered after `installLane`, so these win over its catch-all.
+ */
+async function aiNativeEntries(page: Page): Promise<void> {
+  const ok = (value: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(value) });
+  await page.route("**/api/v1/quantbt/ai-native/availability", (route) =>
+    route.fulfill(ok({ schema_version: "ai_native.availability.v1", feature_id: "AI_NATIVE_LOOP", state: "AVAILABLE", reason_code: null })),
+  );
+  await page.route("**/api/v1/quantbt/ai-native/run-origins?*", (route) => {
+    const ids = (new URL(route.request().url()).searchParams.get("run_ids") ?? "").split(",").filter(Boolean);
+    const items = ids.map((run_id) => ({ run_id, origin: "NO_AI_NATIVE_COMMAND", experiment_id: null, command_id: null, session_id: null, session_access: null }));
+    return route.fulfill(ok({ schema_version: "ai_native.run_origins.v1", workspace_id: "ws_research_visual_lane", items }));
+  });
+}
+
 async function datasetCatalogAndVersionAbsent(page: Page): Promise<void> {
   await datasetCatalogV2(page);
   await versionOptionsAbsent(page);
@@ -243,6 +262,7 @@ test.describe("research-loop visual (Research Light)", () => {
         await freezeNondeterminism(page);
         await usePreferences(page, "research");
         await installLane(page);
+        await aiNativeEntries(page);
         /* B8: S08 asks for the fixed-run replay observations once the hub answers equity-only. This run is a
            retained WFO, so the server's answer is the canonical typed NOT_APPLICABLE body, not a window. */
         await page.route("**/api/v1/quantbt/runs/*/replay/observations*", (route) =>

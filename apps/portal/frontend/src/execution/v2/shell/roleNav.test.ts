@@ -132,7 +132,12 @@ describe("applyV2Nav presets", () => {
     const items = applyV2Nav(groups, V2_ROLE_PRESETS.manager).flatMap((group) => group.items);
     const flag = (id: string) => items.find((item) => item.featureId === id)?.carriesContext;
     for (const id of ["EXECUTION_COMMAND_CENTER", "EXECUTION_PORTFOLIOS", "EXECUTION_ALPHA_FLEET", "EXECUTION_APPROVALS", "PROFILE_ACCESS"]) expect(flag(id), id).toBe(true);
-    for (const id of ["QUANTBT_RESEARCH", "PLANNING", "PORTAL_MAP", "ALPHA_POOL"]) expect(flag(id), id).toBe(false);
+    for (const id of ["QUANTBT_RESEARCH", "PLANNING", "PORTAL_MAP", "AI_NATIVE_LOOP"]) expect(flag(id), id).toBe(false);
+    // AP-01 removes commissioned predecessors from the rail, while keeping their routes.
+    for (const id of ["ALPHA_POOL", "ALPHA_MINING", "STRATEGY_COMPOSER"]) {
+      expect(registry.features.find((feature) => feature.id === id)?.navigation.show_in_sidebar, id).toBe(false);
+      expect(items.find((item) => item.featureId === id), id).toBeUndefined();
+    }
   });
 
   it("keeps the registry feature on each item so icon and route stay registry-owned", () => {

@@ -1,0 +1,25 @@
+{
+  "schema_version": "ai_native.experiment-sample.v1",
+  "sample": "batch-run-budget-exhausted",
+  "runtime": "REAL",
+  "label": "409 RUN_BUDGET_EXHAUSTED: four new runs do not fit the session run budget (reserved + charged + new > limit); nothing was approved, no partial approval, no fallback to reuse or another profile.",
+  "responses": {},
+  "error": {
+    "operation": "aiNativeExperimentApproveV1",
+    "status": 409,
+    "body": {
+      "error": {
+        "code": "RUN_BUDGET_EXHAUSTED",
+        "message": "The session run budget cannot hold 4 new run(s) (reserved 0, charged 0, limit 3); nothing was approved."
+      },
+      "request_id": "req_sample_batch_budget",
+      "details": {
+        "run_budget": {
+          "reserved": 0,
+          "charged": 0,
+          "limit": 3
+        }
+      }
+    }
+  }
+}

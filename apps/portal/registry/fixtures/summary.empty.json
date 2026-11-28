@@ -89,10 +89,10 @@
       "COMMISSIONED": 15,
       "DEPRECATED": 0,
       "HIDDEN": 0,
-      "PROTOTYPE": 5
+      "PROTOTYPE": 6
     }
   },
-  "registry_digest": "sha256:b876d6aecdecb22f8506d61b5abf6b38dd51e1ad57e17215b45682f801a85679",
+  "registry_digest": "sha256:7f2a3c1f4d29e39344754a92e5629d5312f3ea56ff83b53820ae805effbc6793",
   "requested_at": "2026-08-15T18:00:00Z",
   "schema_version": "portal.summary.v1",
   "sections": [

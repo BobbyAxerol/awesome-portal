@@ -1,0 +1,4 @@
+2026-10-25T07:16:53.039Z vs-c@1440 a11y PASS · fixture steps=6 zod=72/0 unhandled=0
+2026-10-25T07:24:49.086Z vs-c@1280 journey PASS · fixture steps=6 zod=65/0 unhandled=0
+2026-10-25T07:24:59.866Z vs-c@1440 journey PASS · fixture steps=6 zod=65/0 unhandled=0
+2026-10-25T07:25:10.649Z vs-c@1680 journey PASS · fixture steps=6 zod=65/0 unhandled=0

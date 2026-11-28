@@ -117,8 +117,8 @@ describe("flag on", () => {
     expect(current("/execution?env=paper&workspace_id=ws_1")).toEqual(["Overview"]);
     expect(current("/execution/operations")).toEqual(["Operations"]);
     expect(current("/execution/operations?operation=op_1")).toEqual(["Operations"]);
-    // Flag off: the rail is what it was (prefix match), so the parent entry still lights up on a child route.
-    expect(current("/execution/operations", false)).toHaveLength(2);
+    // Combined registry: AP-02's owner-aware matching also keeps one current V1 entry.
+    expect(current("/execution/operations", false)).toEqual(["Operations Queue"]);
   });
 
   it("Compare (a screen with no rail entry of its own, registry rev 9) keeps Portfolios current", () => {
@@ -140,8 +140,14 @@ describe("flag on", () => {
 
   it("Research and Planning entries keep their registry labels and plain hrefs", () => {
     const { links } = rail(true, [...V2_ROLE_PRESETS.manager], "/execution?env=paper&workspace_id=ws_1&window=30d");
-    for (const route of ["/research/quantbt", "/planning", "/portal-map", "/research/alphas"]) {
+    for (const route of ["/research/quantbt", "/research/quantbt/ai-native", "/planning", "/portal-map"]) {
       expect(links.find((l) => l.href === route), route).toBeDefined();
+    }
+    // AP-01 retires only the commissioned predecessors' navigation, not their routes.
+    for (const id of ["ALPHA_POOL", "ALPHA_MINING", "STRATEGY_COMPOSER"]) {
+      const feature = registry.features.find((item) => item.id === id)!;
+      expect(feature.navigation.show_in_sidebar).toBe(false);
+      expect(links.find((link) => link.href === feature.canonical_route)).toBeUndefined();
     }
   });
 

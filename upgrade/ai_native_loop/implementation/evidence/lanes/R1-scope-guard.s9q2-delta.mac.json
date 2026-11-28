@@ -1,0 +1,20 @@
+{
+  "schema_version": "ai_native.lane_receipt.v1",
+  "lane": "R1-scope-guard",
+  "machine": "darwin-arm64 node-v24.11.1 python-3.13.3 (Mac, 18 cpu)",
+  "tree": "sb_s9_q2 vs pushed@7fa9910b (S9-Q2 new files)",
+  "command": "printf 'A\\0<path>\\0' per new file > s9.ns; git diff --no-index /dev/null <path> >> s9.patch; python3 -I upgrade/ai_native_loop/implementation/scope/scope_check.py --manifest ... --allow-hunks ... --root <sb_s9_q2> --diff s9.ns --patch s9.patch",
+  "exit_code": 0,
+  "files": 3,
+  "passed": 3,
+  "failed": 0,
+  "skipped": 0,
+  "failing_files": [],
+  "file_counts": {
+    "passed": 3,
+    "failed": 0,
+    "skipped": 0
+  },
+  "source_format": "scope_check-table",
+  "note": "diff -rq pushed/{apps,packages} vs sb_s9_q2: only the three new ai-native specs"
+}

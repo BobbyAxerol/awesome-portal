@@ -20,6 +20,9 @@ import {
   ResearchEvidenceCandleOverviewSourceSchema,
   ResearchEvidenceHubResponseSchema,
   ResearchEvidenceSeriesResponseSchema,
+  ResearchExecutionRefusalsSchema,
+  RESEARCH_EXECUTION_REFUSALS_INCOMPATIBLE,
+  type ResearchExecutionRefusals,
   type ResearchEvidenceCandleOverviewSource,
   type ResearchEvidenceHubResponse,
   type ResearchEvidenceOosAnalyticsSource,
@@ -103,6 +106,8 @@ interface StoredProjection {
    * vocabulary stays exactly the four charts plus RF-05's two.
    */
   candle_overview?: unknown;
+  /** S12-A3 W2B (F10b): the source's `execution_refusals`, verbatim; re-validated on read. */
+  execution_refusals?: unknown;
 }
 
 const SERIES_KINDS: readonly ResearchEvidenceSeriesKind[] = [
@@ -288,6 +293,8 @@ const StoredProjectionSchema = z.object({
    * Hub read that Screens 04 and 08 depend on.
    */
   candle_overview: z.unknown().optional(),
+  /** S12-A3 W2B (F10b): read back loosely like the overview; `executionRefusalsOf` re-validates it. */
+  execution_refusals: z.unknown().optional(),
 }).strict().superRefine((value, context) => {
   if (value.transform_revision === "P13_SOURCE_R2" && !value.source.direct_metric_scopes) {
     context.addIssue({ code: z.ZodIssueCode.custom, message: "P13 R2 projection omits direct metric scope" });
@@ -329,6 +336,19 @@ function candleOverviewOf(projection: StoredProjection | null): EvidenceCandleOv
     return { state: "NOT_PUBLISHED", reason_code: parsed.data.reason_code ?? PREDATES_CANDLE_OVERVIEW, value: null };
   }
   return { state: "AVAILABLE", reason_code: null, value: parsed.data };
+}
+
+/** S12-A3 W2B (F10b): the stored refusal block as published, absent when the source had none, one typed absence when it no longer validates. */
+function executionRefusalsOf(projection: StoredProjection | null): ResearchExecutionRefusals | undefined {
+  const stored = projection?.execution_refusals;
+  if (stored === undefined) return undefined;
+  const parsed = ResearchExecutionRefusalsSchema.safeParse(stored);
+  if (parsed.success) return parsed.data;
+  return {
+    schema_version: "research.p13.execution-refusals.v1", state: "NOT_PUBLISHED", reason_code: RESEARCH_EXECUTION_REFUSALS_INCOMPATIBLE,
+    scope: "FULL_CHILD_TAPE", source_locator: "quantbt.result.diagnostics",
+    rejected_orders: null, rejected_bars: null, filled_bars: null, reject_codes: [],
+  };
 }
 
 function marketOverviewOf(projection: StoredProjection | null) {
@@ -616,6 +636,7 @@ export class ResearchEvidenceService {
       } : {}),
       ...(monthlyLeadingNote ? { monthly_leading: monthlyLeadingNote } : {}),
       ...(source.candle_overview ? { candle_overview: source.candle_overview } : {}),
+      ...(source.execution_refusals ? { execution_refusals: source.execution_refusals } : {}),
       ...(source.summary_analytics ? { summary_analytics: source.summary_analytics } : {}),
       ...(source.summary_analytics_v2 ? { summary_analytics_v2: source.summary_analytics_v2 } : {}),
       series: Object.fromEntries(series.map((item) => [item.kind, {
@@ -697,6 +718,7 @@ export class ResearchEvidenceService {
     const projectionAvailability = projection ? hubAvailability : fallback;
     const runIdentity = this.runIdentity(row, fallback);
     const foldNavigation = this.foldNavigation(row, progress, fallback);
+    const refusals = executionRefusalsOf(projection);
     const revision = row.revision;
     const sourceAbsences: Record<string, Availability> = projection
       ? Object.fromEntries(Object.entries(projection.unavailable).map(([key, value]) => [key, sourceAbsenceAvailability(value)]))
@@ -811,6 +833,7 @@ export class ResearchEvidenceService {
         run_identity: runIdentity,
         fold_navigation: foldNavigation,
         market_overview: marketOverviewOf(projection),
+        ...(refusals ? { execution_refusals: refusals } : {}),
       },
       metrics,
       oos_performance: this.oosPerformance(projection, fallback),

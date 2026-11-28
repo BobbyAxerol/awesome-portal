@@ -255,6 +255,14 @@ không tự chọn mô tả tiện lợi.
    mục trong markdown plan/guide đang active (vd "v1.1 plan §3.4", "v0.5
    §12.2"). Không gộp nhiều mục vào một commit mờ nghĩa; không "làm tắt" rồi
    hứa slice sau.
+
+   **Incremental commits — Bobby, 2026-11-18:** commit each independently
+   completed, reviewable sub-slice immediately; do not wait for the entire
+   phase or acceptance matrix to pass. Include its tracking and actual
+   PASS/FAIL/BLOCKED/NOT_RUN evidence, with remaining work explicit. A commit
+   preserves source; it does not close the phase. Run the installed normal
+   hook for every commit, never bypass it, and do not modify staging while
+   it runs. If delivery is blocked, report the exact hook/resource failure.
 2. **Sáng tạo trong khuôn khổ**: được thiết kế mới khi nó đọc từ dữ liệu đã
    có và làm người dùng quyết định tốt hơn — nhưng phải nêu rõ nguồn dữ liệu
    và không được bịa thêm state (v0.5 §10.3, rule §3.3/§3.5 ở trên).
@@ -283,6 +291,8 @@ không tự chọn mô tả tiện lợi.
 5. **Không tự đánh dấu xong**: một mục chỉ được coi là đóng khi có gate xanh
    (`npm test` + `npm run build` ở frontend liên quan, e2e nếu có) và được ghi
    vào §8.1 "Đã đóng"; phần còn treo nằm ở §8.2 kèm lý do thật.
+   This is an acceptance rule, not permission to withhold independent commits
+   until every gate is green; apply the incremental-commit rule in §7.1.
 6. **Backend request phải được kiểm lại**: mỗi lần bắt đầu slice mới, verify
    lại từng request đang treo trong §8.3 (còn thiếu hay đã giao) và ghi ngày
    kiểm. Khi backend giao contract mới, regenerate
@@ -436,3 +446,39 @@ lời đủ 6 ô dưới đây trước khi đóng; thiếu ô nào thì màn đ
 Cơ chế dùng chung (virtualization, downsampling, coalescing, gap-resync, nhãn
 trung thực khi cap) viết **một lần** ở phần shared, không để 17 màn mỗi màn tự
 nghĩ một kiểu.
+
+## 9. AI Native Loop (handoff V1.1, 2026-10-22)
+
+Áp dụng cho task AI Native Loop; §0–§8 giữ nguyên cho các campaign khác.
+
+- **Bobby integration commits — 2026-11-18:** apply AGENTS.md's incremental
+  commit discipline on Bobby's assigned integration branch; both author and
+  committer are `BobbyAxerol <vugioan11022002@gmail.com>`. Track integration
+  work in Unified §15 and `upgrade/ai_native_loop/integration/`, not the older
+  Execution trackers. Thanhvuong's contributor identity below remains his;
+  do not rewrite his history. No push/deploy or new native budget is implied.
+- **Owner, V11 §2.1**: thanhvuong làm UI/FE, domain BE, RAG, system instructions, context compiler và cost của AI Native, tự test trong scope. Bobby giữ provider bridge, QuantBT engine, Backtest Loop, Execution Loop V1/V2 và platform; Bobby review PR, merge và nghiệm thu cuối.
+- **Baseline**: `primus-origin/docs/research-loop-plan` @ `7818d5631e0da37563bca5715fd46d40b66ef1de`, Bobby giao 2026-10-22. Exception baseline: commit này không phải ancestor của `primus-origin/dev`; đưa vào `dev` là quyết định merge của Bobby. Bản ghi: `upgrade/ai_native_loop/implementation/START_RECEIPT.md`.
+- **Nhánh implementation**: `feat/ai-native/anx-00-01-thanhvuong` tạo từ baseline trên. PR chỉ vào `dev` sau mỗi cặp phase; không tự merge, không force-push, không đổi branch protection.
+- **Vùng BẢO VỆ, Bobby sửa, V11 §4.3**:
+  - QuantBT engine: `quantbt`, `quantbt-engine`, Rust/Python core, endpoint semantics, accounting, optimizers/WFO.
+  - QuantBT Backtest Loop: worker/child, recipes, run admission/preflight, native route adapters, registry/import authority, evidence/claim/seal/publication, table/schema do Backtest sở hữu.
+  - Execution Loop V1: frontend/backend/domain contracts, consumers, runtime/configs liên quan.
+  - Execution Loop V2: phần phát triển song song, contract mới, edge/bridge/account/portfolio và runtime liên quan.
+  - Kernel/alpha bảo vệ: built-in Delta RSI và mọi phần đã đánh dấu protected.
+  - Provider bridge của Bobby: auth/API/OAuth, credentials, provider SDK internals, transport và adapter cụ thể.
+  - Platform/security/production: login/SSO nền, roles nền, secrets, DNS, firewall, IAM, root/systemd production, Execution server.
+  - Không sửa gián tiếp bằng monkey patch, replacement module, wrapper đổi semantics, vendoring, SQL trực tiếp, environment override hay lockfile đổi version engine.
+- **Wiring additive, V11 §4.2**: file dùng chung chỉ sửa khi file, loại hunk và owner có trong `SCOPE_MANIFEST.yaml` và `approved_hunks.json`. Hook mở AI Native nằm trong màn QuantBT/Execution bảo vệ thì gửi patch request cho Bobby, làm phía consumer trong scope.
+- **Scope guard trước mỗi commit và push, V11 §4.4**:
+
+  ```bash
+  python3 upgrade/ai_native_loop/implementation/scope/scope_check.py --manifest upgrade/ai_native_loop/implementation/scope/SCOPE_MANIFEST.yaml --allow-hunks upgrade/ai_native_loop/implementation/scope/approved_hunks.json --diff <(git diff --name-status -M -z <BASE>...HEAD)
+  ```
+
+  Không tự nới manifest hay checker để hợp thức hoá diff; đổi policy cần Bobby review riêng.
+- **Commit**: `git add <paths>` từng đường dẫn; chạy `bash .githooks/pre-commit` bằng tay trước mỗi commit, không `--no-verify`; author Vuong qua `git -c user.name="Vuong" -c user.email="thanhvuong11052003@gmail.com" commit`; message kết thúc bằng trailer `Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>`. Không commit `tmp/`, secret, data, screenshot hay token.
+- **Docs**: tài liệu triển khai ở `upgrade/ai_native_loop/implementation/`: START_RECEIPT, SCOPE_MANIFEST, OWNERSHIP_AND_GAPS, INTEGRATION_GAPS và các contract doc của V11 §16.2. Báo cáo từng phase ở `upgrade/ai_native_loop/implementation/phase-reports/ANX-XX.md` theo mẫu V11 §18.1. Hi-fi pack `upgrade/ai_native_loop/hifi/` là input immutable; docs cũ chỉ cập nhật theo V11 §16.1 kèm một dòng changelog, không replace-all `codex → thanhvuong`.
+- **Trung thực**: việc chưa chạy được ghi NOT_RUN kèm owner, không ghi PASS; nhãn fixture hay provider luôn hiện; thiếu ở vùng bảo vệ thì ghi gap theo V11 §11.5, không tự mở rộng quyền.
+
+- 2026-10-22: §9 AI Native Loop theo handoff V1.1 (thanhvuong)

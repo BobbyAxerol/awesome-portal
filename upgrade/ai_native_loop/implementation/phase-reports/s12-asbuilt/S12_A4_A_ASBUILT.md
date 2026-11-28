@@ -1,0 +1,38 @@
+# A4-A as-built — QA-01 / F78 (READY runs in the Run Library)
+
+> Lead note (A4 wave 1, DX-481): this packet's files were integrated by the lead and replayed on the server checkout through the hooks as commit `b6f13f72` on `feat/ai-native/anx-00-01-thanhvuong`; the packet-worktree shas named below are the agent's local history, not on the branch. The integrated lane results and the W1 register updates are in DX-481; QA-02 / QA-03 follow-ups in DX-482 and `VISUAL_BASELINES_A4.md`.
+
+Branch `a4-A` on base 404d5f0c. Commits: b63a5787 (unit), c52071b9 (qe-p20b fix), c1d96ee2 (new real spec). No product code changed.
+
+## 1. What the source says (read before changing anything)
+- Library vocabulary: `RunStatus` = COMPLETED | RUNNING | FAILED | QUEUED | DRAFT | CANCELLED | RECOVERY_REQUIRED (`packages/contracts/generated/research-run-library.d.ts:763`, `apps/control-api/src/research/run-library.contract.ts:35,102`, `run-library.service.ts:126` `STATUSES`). **The Library has no READY status.**
+- Status comes from `research.run_lifecycle_status_v1` (migration 066): job QUEUED / RETRY_WAIT → `QUEUED` (admitted, waiting for a worker); RUNNING / CLAIMED / SEALING / CANCEL_REQUESTED → RUNNING; job SUCCEEDED / run READY → COMPLETED (in the native run state machine `READY` means sealed success, not "admitted"). The view `research.run_library_rows_v1` filters no status out; with no `status` filter the list and the counts (`status_counts`, `filtered_rows`, `total_rows`) cover every row (`run-library.repository.ts:476-545, 976`).
+- FE: with no chip pressed the request carries no `status`, and the counter prints the server's `filtered_rows of total_rows`. Chips are COMPLETED/RUNNING/QUEUED/FAILED/CANCELLED, so the QUEUED (pre-claim) state already has a chip.
+
+## 2. What F78 actually was (evidence)
+Trace of the failing closing-4 rerun (`primus-research:/tmp/runall_a3w4/res-rerun4-qe-p20b-unknown-lookup/*/trace.zip`, log `rerun4-qe-p20b-unknown-lookup.log`): all four GET /quantbt/runs responses, including the page's own (`?limit=50` at 03:07:29.623Z), read `total_rows 77, filtered_rows 77, status_counts COMPLETED 72 / CANCELLED 5`, and the newest item, first on the page, is `rrun_e60a32f5…`, COMPLETED, `display_label "R-P04-014"`. The spec expected the text `rrun_e60a32f5` in `main`. The card prints the server's label (`RunId` uses `useRunLabel`), so the text search missed a row that was on the page. No READY run and no 78th row are in any of the responses; "78 runs" is not backed by the trace. The F78 workaround (filter `newest` to five statuses) could never drop a row, because the API publishes only the seven statuses: it was a no-op. The rerun that passed (rerun4c, receipt `74e9957297d0/QE-P20B-unknown-lookup.json`) found `rrun_16be9ee8…`, a row with no label.
+**Result: F78 is a spec defect, not a Library defect.** A READY chip would invent a status (the packet forbids that). No server or FE product change.
+
+## 3. Changes
+- `apps/portal/frontend/src/research/runLibrary.test.tsx` (+35/−0): describe "A4-A (F78, QA-01)", 3 tests: the generated `RunStatus` contains QUEUED and no READY; a QUEUED row with a label is drawn (`[data-run-id]` carries the full id, text = label), counter "2 of 2 runs", caption "2 runs · 1 completed · 1 queued", QUEUED chip present (aria-pressed false); the chip list is exactly COMPLETED/RUNNING/QUEUED/FAILED/CANCELLED. Regression guards: they pass on base (no product change, so no red phase).
+- `apps/portal/frontend/e2e/ai-native/real/qe-p20b-unknown-lookup.real-spec.ts` (+7/−8): workaround removed; the row is found by `main [data-run-id="<run id>"]`; the comment names F78 closed as a spec defect with the trace facts; unused `shortRun` removed.
+- `apps/portal/frontend/e2e/ai-native/real/qe-a4a-library-ready.real-spec.ts` (new, +196): test `QE-A4A-library-ready`, mapped `["QF-00-08","QE-T082","F78"]`, lane BROWSER_QUANTBT_REAL, observe only. Setup by API (draft → check → registration → one-node probe → approval, as qe-p18-backend-reads). Asserts: command ADMITTED with run_id (poll 250 ms); first read right after: `?alpha=` gives 1 row with status QUEUED, RUNNING or COMPLETED (the observed one is named in assertions and `limitation`), `status_counts[observed]` 1, census of status_counts = filtered_rows, unfiltered list contains it, total ≥ before+1; page `?alpha=` draws `[data-run=id]` with data-status, counter `1 of N runs`, caption `1 run · 1 <status>`; unfiltered page draws it; B1: `[data-ai-native-entry='session']` "Open in AI Native" → `/verify/<session>` with 04 drawn; poll every 2 s to terminal, expect COMPLETED, statuses seen listed; page and reload print COMPLETED; COMPLETED chip keeps the row, QUEUED chip drops it, `?status=QUEUED` filtered_rows 0; ACL: cell-researcher (member) reads the row, cell-outsider GET → 404 with no run id, the outsider's page draws no such card. Not run on the cell (the lead runs it at closing 5). If the worker claims before the first read, QUEUED is not observed on that run; the receipt says so.
+
+## 4. Lanes (`~/a4lanes/A`)
+- contracts vitest: 77 files, 1 148 passed (= base).
+- FE vitest (run directly, lane script still queued on the DB lock): 339 files, 5 841 passed / 1 failed / 3 skipped; failing files FoldTimeline + LinkedWindowCalendar (= base, axe-core absent) and `compareDetail.test.tsx` "P24 pair picker…" (length 1 vs 2). That file passes 60/60 run alone twice: load flake, not mine (untouched). 5 841 + 1 = 5 842 = base 5 839 + 3 new. runLibrary.test.tsx 42/42 on the server.
+- FE tsc: 8 errors (FoldTimeline 3, LinkedWindowCalendar 5) = base.
+- e2e strict tsc: 3 errors (qe-p14-worker-result, qe-p15-load, qe-w5-walkthrough-recheck) = base. The two touched specs compile clean (also locally).
+- control-api tsc rc 0. control-api DB lane (lanes.sh, finished later): 353 files, 3 762 passed / 1 failed / 20 skipped / 1 todo. The failure is `test/ai-native-a3d.db.spec.ts` U-R1 ("unknown outcome past the TTL … FAILED_BEFORE_ADMISSION"); it fails the same way alone in `~/a4lanes/base` (unmodified 404d5f0c tree; 1 failed / 2 passed, received state ≠ OUTCOME_UNKNOWN), so it is a base or environment regression since the baseline was taken (likely clock/TTL-dependent), not this packet: no control-api file changed. Lead: re-baseline it.
+- lanes.sh FE run (concurrent with my direct run): 5 840 passed / 2 failed: lineageDetail S10-U07 and workspaceRoutes "New Run foundation…", both 68/68 when run alone; load flakes, untouched files.
+
+## 5. Discrepancies vs the request
+- The request assumed a READY status the Library drops. There is none; nothing was added at either layer. The "READY → RUNNING → terminal" walk is QUEUED → RUNNING → COMPLETED in the native vocabulary, which the new real spec observes.
+- Unit tests are guards, not red-then-green: there was no product defect to make red.
+- Visual (`research-loop.visual.spec.ts`): no product change, so **no snapshot changes**.
+
+## 6. Open items
+- Registers (lead): F78 → "closed, spec defect (A4-A): the card printed the label; trace facts §2"; DX row for that; DX-479's F78 sentence and REAL_BROWSER_E2E_REPORT F78 row need the correction.
+- Lead runs QE-A4A-library-ready and the fixed qe-p20b-unknown-lookup at closing 5. Missing clause until then: "observed on the cell".
+- Out of scope, noted only: DRAFT and RECOVERY_REQUIRED rows are listed and counted, but have no filter chip.
+- Scope manifest: `RunLibrary.tsx` untouched (0 deletions). Measured `git diff --numstat 404d5f0c`: runLibrary.test.tsx 35/0, qe-p20b-unknown-lookup.real-spec.ts 7/8, qe-a4a-library-ready.real-spec.ts 196/0 (new path). No control-api path.

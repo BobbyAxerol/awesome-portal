@@ -1,0 +1,4 @@
+2026-10-25T07:17:59.772Z s11f-brief-baseline@1440 a11y PASS · fixture steps=5 zod=26/0 unhandled=0
+2026-10-25T07:27:27.709Z s11f-brief-baseline@1280 journey PASS · fixture steps=5 zod=26/0 unhandled=0
+2026-10-25T07:27:32.579Z s11f-brief-baseline@1440 journey PASS · fixture steps=5 zod=26/0 unhandled=0
+2026-10-25T07:27:37.466Z s11f-brief-baseline@1680 journey PASS · fixture steps=5 zod=26/0 unhandled=0

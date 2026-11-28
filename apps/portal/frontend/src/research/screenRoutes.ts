@@ -93,6 +93,32 @@ const ALPHA_SCREEN_SUFFIX: Readonly<Record<string, string>> = {
  */
 const ALPHA_VERSION_SCREEN_KEYS: readonly string[] = ["alpha_version_legacy"];
 /**
+ * A3-G (A3 §12.1 B2, P29-R6): the AI Native Loop cards of descriptor revision
+ * 6. Each opens through the AI Native module's entry resolver (its allowlist
+ * decides again), with the Journey as the way back. None needs a run: with a
+ * run in scope `ai_native_start` binds it (`Discuss a run`), every other key is
+ * that screen's cold entry. A session-bound key is not here: the Journey holds
+ * no session. The path is built here rather than with the module's
+ * `aiNativeEntryPath`, whose module imports this one; a test pins the two equal.
+ */
+const AI_NATIVE_ENTRY_KEYS: readonly string[] = [
+  "ai_native_loop", "ai_native_start", "ai_native_write", "ai_native_refine", "ai_native_verify", "ai_native_read", "ai_native_next",
+];
+
+function aiNativeEntryRoute(targetKey: string, runId: string | null): string {
+  const query = new URLSearchParams({ target: targetKey });
+  if (runId && targetKey === "ai_native_start") query.set("run", runId);
+  query.set("from", "journey_map");
+  if (runId) query.set("from_ref", runId);
+  return `${QUANTBT_ROOT}/ai-native/enter?${query.toString()}`;
+}
+
+/** Whether a key is one of the AI Native Loop cards (they open whatever the run in hand). */
+export function isAiNativeEntryKey(targetKey: string): boolean {
+  return AI_NATIVE_ENTRY_KEYS.includes(targetKey);
+}
+
+/**
  * Resolves a descriptor key to a path this build serves.
  *
  * Returns `null` for an unknown key — including one that looks like a path
@@ -107,6 +133,7 @@ export function resolveJourneyCardRoute(
   alphaVersionId: string | null = null,
 ): string | null {
   if (/[/\\:]/.test(targetKey)) return null;
+  if (isAiNativeEntryKey(targetKey)) return aiNativeEntryRoute(targetKey, runId && IDENTIFIER.test(runId) ? runId : null); // A3-G (B2)
   if (ALPHA_VERSION_SCREEN_KEYS.includes(targetKey)) {
     return alphaId && alphaVersionId && IDENTIFIER.test(alphaId) && IDENTIFIER.test(alphaVersionId)
       ? `${QUANTBT_ROOT}/alphas/${encodeURIComponent(alphaId)}/${encodeURIComponent(alphaVersionId)}`
@@ -123,6 +150,7 @@ export function resolveJourneyCardRoute(
 }
 export function resolveScreenRoute(targetKey: string): string | null {
   if (/[/\\:]/.test(targetKey)) return null;
+  if (isAiNativeEntryKey(targetKey)) return aiNativeEntryRoute(targetKey, null); // A3-G (B2): the cold entry
   return SCREEN_ROUTES[targetKey] ?? null;
 }
 
@@ -193,7 +221,7 @@ export function pickRunHref(targetKey: string, scope: JourneyCardScope = "RUN"):
 }
 
 /** Every key this build can reach, for tests and for the journey composition. */
-export const KNOWN_SCREEN_KEYS: readonly string[] = Object.keys(SCREEN_ROUTES);
+export const KNOWN_SCREEN_KEYS: readonly string[] = [...Object.keys(SCREEN_ROUTES), ...AI_NATIVE_ENTRY_KEYS];
 
 /** Every per-run or per-Alpha key this build can reach, for the same tests. */
 export const KNOWN_RUN_SCREEN_KEYS: readonly string[] = [

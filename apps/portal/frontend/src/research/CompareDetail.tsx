@@ -59,6 +59,7 @@
 
 import { Fragment, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { aiNativeEntryPath, ENTRY_LINK_TITLES } from "../features/ai-native/state/returnContext";
 import { ResearchScopedLink as Link, ResearchScopedLineageLink as LineageLink, workspaceNamedHref } from "./ResearchScopedLink";
 
 import { ResearchPanel } from "./ResearchPanel";
@@ -1141,6 +1142,10 @@ function Meta({ alphaId, compare, state }: { alphaId: string | null; compare: Co
           Lineage →
         </LineageLink>
       ) : null}
+      {/* S12-P29 R4: 05 opens cold; its `ref` is a session id, and this screen holds an alpha and runs. */}
+      <LineageLink to={aiNativeEntryPath("ai_native_read", { alpha: compare.alpha.alpha_id, from: "research_compare", fromRef: compare.alpha.alpha_id })} action="open-read-results" title={ENTRY_LINK_TITLES.read_results}>
+        05 Read Results →
+      </LineageLink>
     </div>
   );
 }

@@ -1,0 +1,49 @@
+{
+  "schema_version": "ai_native.memory-sample.v1",
+  "sample": "decision-rejected",
+  "runtime": "FIXTURE",
+  "label": "S7-4: a rejected proposal keeps its body, carries rejected, never a profile revision.",
+  "responses": {
+    "aiNativeDecisionRejectV1": {
+      "kind": "DECISION",
+      "record_id": "dcn_5rs3nuxfaks6ljmgkebx",
+      "workspace_id": "ws_memory_a",
+      "alpha_id": "a-memory",
+      "decision": "CONTINUE",
+      "rationale": "Keep the current window set.",
+      "refs": [
+        {
+          "operation_id": "researchEvidenceHubGetV1",
+          "ref": {
+            "run_id": "rrun_55555555555555555555555555555555",
+            "lane": "HISTORICAL"
+          },
+          "receipt_read_at_utc_ms": 1791000000001
+        }
+      ],
+      "assessment_ids": [],
+      "state": "REJECTED",
+      "proposed_by": {
+        "actor_user_id": "usr_memory_a",
+        "source": "USER"
+      },
+      "accepted_by": null,
+      "accepted_at_utc_ms": null,
+      "profile_revision": null,
+      "created_at_utc_ms": 1791000000238,
+      "rejected": {
+        "actor_user_id": "usr_memory_a",
+        "reason": "Edit the proposal instead.",
+        "at_utc_ms": 1791000000245
+      },
+      "proposed_effects": {
+        "update_research_priority": true,
+        "mark_hypothesis_rejected": false,
+        "mutate_alpha_source": false,
+        "start_new_runs": false
+      },
+      "would_supersede_decision_id": null,
+      "retracted": null
+    }
+  }
+}

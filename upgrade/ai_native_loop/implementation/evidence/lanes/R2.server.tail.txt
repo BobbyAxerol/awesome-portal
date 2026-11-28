@@ -1,0 +1,14 @@
+# R2 control-api whole suite · server primus-research · tree 7fa9910b + S9 wave-1 test files · TEST_DATABASE_URL=<cell>/portal_s9r2_20261023162514 · npm test · lead 2026-10-23
+ FAIL  test/elp210-native-frame-coupled.spec.ts > TEST_ONLY native scoped-notice actual PG/TLS/HTTP coupled lifecycle
+ FAIL  test/elp210-native-http-selected.spec.ts > TEST_ONLY NC03 native-family finite HTTP actual-PG integration
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  test/eds08-source-continuity.spec.ts > EDS-08 source continuity contract lane > pins the E7 18-gap inventory into seven deduplicated source-owner lanes
+ FAIL  test/eds08-source-continuity.spec.ts > EDS-08 source continuity contract lane > binds schemas, complete digest manifest, and all eight synthetic continuity cases
+ FAIL  test/eds08-source-continuity.spec.ts > EDS-08 source continuity contract lane > fails closed for a duplicate gap, numeric sequence and a falsely accepted pending return
+ FAIL  test/elp204-positive-parent.spec.ts > ELP2-04 finite positive parents / actual PG+HTTP / TEST_ONLY > C5 new optional purposes require BOTH current anchor leaves and activity also needs independent operation purpose
+ FAIL  test/elp204-positive-parent.spec.ts > ELP2-04 finite positive parents / actual PG+HTTP / TEST_ONLY > C5 each optional purpose needs its own current field leaf on BOTH anchors despite other accepted audit leaves
+ Test Files  4 failed | 463 passed | 3 skipped (470)
+      Tests  5 failed | 9223 passed | 100 skipped | 1 todo (9329)
+   Start at  16:25:15
+   Duration  3616.48s (transform 47.63s, setup 0ms, import 807.36s, tests 2699.37s, environment 93ms)
+exit=1

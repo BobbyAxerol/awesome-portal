@@ -1,0 +1,61 @@
+{
+  "schema_version": "ai_native.provider-sample.v1",
+  "runtime": "FIXTURE",
+  "sample": "capabilities-incompatible",
+  "label": "S8-1 when the bridge speaks contract 2.x: PROVIDER_CONTRACT_INCOMPATIBLE with the contract shown, nothing admitted.",
+  "responses": {
+    "aiNativeProviderCapabilitiesGetV1": {
+      "schema_version": "ai_native.provider_capabilities.v1",
+      "source": "BRIDGE",
+      "absence": "PROVIDER_CONTRACT_INCOMPATIBLE",
+      "bridge_version": "bridge_test_0.1.0",
+      "contract": {
+        "contract_version": "2.0.0",
+        "supported_schema_versions": [
+          "ai_native.agent_bridge.request.v1",
+          "ai_native.agent_bridge.event.v1",
+          "ai_native.agent_bridge.error.v1",
+          "ai_native.agent_bridge.capabilities.v1",
+          "ai_native.context_delivery_plan.v1",
+          "ai_native.agent_bridge.usage_receipt.v1",
+          "ai_native.agent_bridge.tool_result.v1",
+          "ai_native.agent_bridge.interaction_result.v1"
+        ],
+        "accepts_context_delivery_plan": true,
+        "exchange_loop_mode": "STEPWISE_CONTINUATION",
+        "compatible": false,
+        "incompatibility": "CONTRACT_MAJOR 2.0.0 (consumer 1.0.0-proposed)"
+      },
+      "policy_revision": null,
+      "capability_revision": null,
+      "connections": [],
+      "profiles": [],
+      "built_in_tools_policy": null,
+      "selected": {
+        "model_profile_ref": null,
+        "selection_source": "NONE"
+      },
+      "egress_policy_digest": "sha256:fa29d6f27a9b24b8501aedde7aea4de5ce4fc97d653598390a49eeaee60b93b0",
+      "optional_integrations": [
+        {
+          "id": "PORTAL_MCP",
+          "state": "NOT_ENABLED"
+        },
+        {
+          "id": "EXTERNAL_MARKET_MCP",
+          "state": "NOT_ENABLED"
+        },
+        {
+          "id": "DELEGATED_RESEARCH",
+          "state": "NOT_ENABLED"
+        },
+        {
+          "id": "SECONDARY_PROVIDER",
+          "state": "NOT_ENABLED"
+        }
+      ],
+      "as_of_utc_ms": 1792000000010,
+      "etag": "\"an-prov-46ac16dc8dcbb86ad1f2f105621da15d\""
+    }
+  }
+}
