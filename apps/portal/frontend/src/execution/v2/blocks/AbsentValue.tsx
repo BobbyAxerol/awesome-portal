@@ -3,6 +3,7 @@
  * one, is in the tooltip and the accessible name ONLY; no "Not available", "Not published" or system name is printed in the cell.
  * It is never "0" and never an invented number.
  */
+import { withOwner } from "./notPublished";
 import "../css/blocks.css";
 
 export interface AbsentValueProps {
@@ -13,9 +14,10 @@ export interface AbsentValueProps {
 }
 
 export function AbsentValue({ reason, className, gap }: AbsentValueProps) {
-  const name = reason ? `Not available: ${reason}` : "Not available";
+  const ownedReason = reason ? withOwner(reason, gap) : gap ? withOwner("Not published", gap) : null;
+  const name = ownedReason ? `Not available: ${ownedReason}` : "Not available";
   return (
-    <span className={className ? `exec-absent ${className}` : "exec-absent"} data-gap={gap} role="img" aria-label={name} title={reason ?? undefined}>
+    <span className={className ? `exec-absent ${className}` : "exec-absent"} data-gap={gap} role="img" aria-label={name} title={ownedReason ?? undefined}>
       {"\u2014"}
     </span>
   );

@@ -14,7 +14,7 @@ import { useState } from "react";
 
 import { ChartTools, EquityPanel, domainOfSeries, type ChartDomain } from "../../../charts";
 import { snapshotEquitySeries, snapshotPartialReason } from "../../../charts/snapshotEquity";
-import { GapWhy, SectionPanel, type UnavailableFact } from "../../../blocks";
+import { AbsentValue, GapWhy, SectionPanel, type UnavailableFact } from "../../../blocks";
 import { PfNotAvailableLine } from "../PfNotAvailableLine";
 import { Flag } from "../../../Flag";
 import { formatAsOf, formatInstant } from "../../../boundary";
@@ -260,7 +260,7 @@ function CapitalCard({ ctx }: { ctx: TabCtx }) {
       </table>
       <BudgetBar list={statements} title="Allocated of approved budget" />
       <p className="exec-pf-note exec-pf-source">
-        By funding source: <GapWhy className="exec-blk-np-word" gap="FE-032" text={"\u2014"} name="No value, reason (funding source)" rows={["No per-source attribution is published for the portfolio's capital."]} />
+        By funding source: <GapWhy className="exec-blk-np-word" gap="FE-032" text={"\u2014"} name="No value, reason (funding source)" rows={["No per-source attribution is published for the portfolio's capital (owner: TS/Edge capital statements)."]} />
       </p>
     </SectionPanel>
   );
@@ -274,7 +274,7 @@ function ConcentrationCard({ list, groups }: { list: readonly ManagerPartitioned
   return (
     <SectionPanel title="Concentration" aside="HHI">
       {list !== null ? <PartitionFigures list={list} metricKey="concentration_hhi" /> : <p className="exec-pf-note"><Np fact={PF_FE.concentration} /></p>}
-      {groups.length > 0 ? <ShareBar groups={groups} /> : <p className="exec-pf-note" title="Alpha shares are not published for this portfolio, so no bar is drawn."><span className="exec-blk-sr">Alpha shares are not published for this portfolio, so no bar is drawn.</span><span aria-hidden="true">{"\u2014"}</span></p>}
+      {groups.length > 0 ? <ShareBar groups={groups} /> : <p className="exec-pf-note"><AbsentValue gap="FE-005" reason="Alpha shares are not published for this portfolio, so no bar is drawn (owner: TS/Edge manager dataset)." /></p>}
     </SectionPanel>
   );
 }

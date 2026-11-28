@@ -11,6 +11,7 @@ import { FE as FLEET_FE } from "../screens/fleet/fleetModel";
 import { FE as OPS_FE } from "../screens/operations/notPublished";
 import { whyText } from "../gapWhyTestUtil";
 import {
+  AbsentValue,
   CompactGaps,
   EventFeed,
   GapLine,
@@ -785,9 +786,17 @@ describe("NaWhy and NotAvailableLine · an absence is a dash or a neutral line, 
     expect(line.textContent).not.toContain("WINDOW_NOT_OFFERED");
     expect(line.querySelector("button")).toBeNull();
     const text = whyText(line);
-    expect(text).toContain(`Fees: Not published: ${words(FE_REQUEST_LABEL["FE-025"])} · WINDOW_NOT_OFFERED`);
+    expect(text).toContain(`Fees: Not published: ${words(FE_REQUEST_LABEL["FE-025"])} · WINDOW_NOT_OFFERED · Owner: Trading System / Portal Core`);
     expect(text).toContain("Funding: Counted separately");
     expect(line.getAttribute("aria-label")).toContain("WINDOW_NOT_OFFERED");
+  });
+
+  it("AbsentValue attaches owner attribution when gap id is supplied without changing visible dash", () => {
+    const { getByRole } = render(<AbsentValue gap="FE-015" reason="Not published: role preset" />);
+    const el = getByRole("img");
+    expect(el.textContent).toBe("\u2014");
+    expect(el.getAttribute("title")).toBe("Not published: role preset · Owner: Portal Core");
+    expect(el.getAttribute("aria-label")).toContain("Owner: Portal Core");
   });
 });
 

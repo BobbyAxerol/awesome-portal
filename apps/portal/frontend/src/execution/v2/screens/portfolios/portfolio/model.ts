@@ -26,6 +26,7 @@ import type { CurrencyBucket, DerivationEnvelope, PortfolioCapitalData } from ".
 import type { FinancialChartPayload } from "../../../../api/financialChart";
 import { readUtcEpochMs, type UtcEpochMs } from "../../../../screenDataContract";
 import { readDecimal } from "../../../boundary";
+import { plainReason } from "../../../plainReason";
 import type { ChartEvent, ChartState, EventKind, SeriesPoint, ServerEnvelope } from "../../../charts";
 import type { FlagKind } from "../../../flagKinds";
 import { domainOf, humanize, type Domain } from "../format";
@@ -523,12 +524,17 @@ export function equitySeries(payload: FinancialChartPayload): readonly EquitySer
   });
 }
 
+const chartReasonText = (code: string): string => {
+  const plain = plainReason(code).text;
+  return plain === "" ? plain : plain.charAt(0).toUpperCase() + plain.slice(1);
+};
+
 export function chartState(payload: FinancialChartPayload): ChartState {
   const state = payload.state.toUpperCase();
   if (state === "READY" || state === "OK" || state === "AVAILABLE") return { kind: "ready" };
-  if (state === "PARTIAL") return { kind: "partial", reason: payload.reasonCode ? humanize(payload.reasonCode) : "Partial series" };
-  if (state === "STALE") return { kind: "stale", reason: payload.reasonCode ? humanize(payload.reasonCode) : "Stale series" };
-  return { kind: "unavailable", copy: "Not available", reason: payload.reasonCode ? humanize(payload.reasonCode) : "The chart read published no series" };
+  if (state === "PARTIAL") return { kind: "partial", reason: payload.reasonCode ? chartReasonText(payload.reasonCode) : "Partial series" };
+  if (state === "STALE") return { kind: "stale", reason: payload.reasonCode ? chartReasonText(payload.reasonCode) : "Stale series" };
+  return { kind: "unavailable", copy: "Not available", reason: payload.reasonCode ? chartReasonText(payload.reasonCode) : "The chart read published no series" };
 }
 
 /** The server's own reduction, repeated in the caption; `null` when it sent no sampling block or an unreadable count. */

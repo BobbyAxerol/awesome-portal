@@ -215,6 +215,18 @@ export function readAnalyticsFailure(
     };
   }
 
+  if (code === "ANALYTICS_UPSTREAM_UNAVAILABLE") {
+    return {
+      code,
+      kind: "infrastructure",
+      panelStatus: "unavailable",
+      title: "The analytics service is currently unavailable (owner: Execution Edge / Portal Core), so this computation cannot be completed yet.",
+      action: null,
+      retryAfterSeconds,
+      keepLastKnownAsStale: false,
+    };
+  }
+
   return {
     code,
     kind: "unknown",

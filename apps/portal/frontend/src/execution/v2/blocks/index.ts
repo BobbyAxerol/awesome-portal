@@ -19,6 +19,7 @@ export {
   FE_FLEET,
   FE_OPERATIONS,
   FE_REQUEST_LABEL,
+  FE_REQUEST_OWNER,
   NOT_PUBLISHED,
   CompactGaps,
   GAP_NEXT,
@@ -27,10 +28,12 @@ export {
   NaWhy,
   NotPublished,
   feLabel,
+  feOwner,
   gapTitle,
   notPublishedFact,
   notPublishedReason,
   notPublishedText,
+  withOwner,
 } from "./notPublished";
 export type { FeId, GapItem, GapWhyProps, NaWhyProps, NotPublishedId, NotPublishedProps, UnpublishedFact } from "./notPublished";
 export { ExactNumber, displayNumber } from "./ExactNumber";

@@ -20,7 +20,7 @@ import { useSession } from "../../../../auth/session";
 import { SELF_ENTRY_PATH } from "../../../../app/selfNavView";
 import type { UtcEpochMs } from "../../../screenDataContract";
 import { formatAsOf, readAsOf } from "../../boundary";
-import { CodeName, GapWhy, NotAvailableLine, PanelHead, gapTitle } from "../../blocks";
+import { CodeName, GapWhy, NotAvailableLine, PanelHead, gapTitle, withOwner } from "../../blocks";
 import { CardsTable, type CardsColumn } from "../../cardsTable";
 import { ExecutionSurface } from "../../../ExecutionSurface";
 import { Flag } from "../../Flag";
@@ -188,7 +188,7 @@ export default function AccessSelfView({ manage, sessionWorkspaceId = null, now,
         <span className="exec-acc-why">
           {breakable(r.reason)}
           {r.note ? <> · <span data-testid="acc-row-note">{r.note}</span></> : null}
-          {r.absent ? <GapWhy name={`Why ${r.label} is not available yet`} rows={[gapTitle(r.absent.fe, r.absent.what)]} /> : null}
+          {r.absent ? <GapWhy name={`Why ${r.label} is not available yet`} rows={[withOwner(gapTitle(r.absent.fe, r.absent.what), r.absent.fe)]} /> : null}
           {withLink && !r.allowed && !r.absent ? <> · <Link className="exec-acc-link" to={myAccessHref}>My access</Link></> : null}
         </span>
       ),
@@ -315,7 +315,7 @@ export default function AccessSelfView({ manage, sessionWorkspaceId = null, now,
         <div className="exec-acc-kpi">
           <dt>Role preset</dt>
           <KpiValue text="Not available" absent />
-          <dd className="exec-acc-kpi-note">Access is shown by capability</dd>
+          <dd className="exec-acc-kpi-note">Access is shown by capability (Owner: Portal Core)</dd>
           <dd className="exec-acc-kpi-note" data-testid="acc-owner-note">
             {ownerWord ?? (access.kind === "loading" ? "Loading" : "Owner state not available")}
             {session ? ` · ${session.capabilities.length} ${session.capabilities.length === 1 ? "capability" : "capabilities"} held` : ""}
@@ -459,7 +459,7 @@ export default function AccessSelfView({ manage, sessionWorkspaceId = null, now,
               {effective.researcherFieldPolicy.state === "PENDING" ? (
                 <>
                   Not decided
-                  <GapWhy name="Why the researcher field policy is not decided" rows={[gapTitle(ACCESS_FE.researcher, "Researcher field policy")]} />
+                  <GapWhy name="Why the researcher field policy is not decided" rows={[withOwner(gapTitle(ACCESS_FE.researcher, "Researcher field policy"), ACCESS_FE.researcher)]} />
                 </>
               ) : (
                 <>
@@ -556,7 +556,7 @@ export default function AccessSelfView({ manage, sessionWorkspaceId = null, now,
               </div>
               <p className="exec-acc-manage-line" data-testid="acc-manage-presets">
                 Role preset: Not available
-                <GapWhy name="Why role presets are not available" rows={[gapTitle(ACCESS_FE.reasons, "Role preset")]} next={null} />
+                <GapWhy name="Why role presets are not available" rows={[withOwner(gapTitle(ACCESS_FE.reasons, "Role preset"), ACCESS_FE.reasons)]} next={null} />
                 <span> · Access is granted per gate below: see and decide, one account at a time.</span>
               </p>
               <p className="exec-acc-manage-line" data-testid="acc-manage-intro">

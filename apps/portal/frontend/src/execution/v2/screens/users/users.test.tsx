@@ -114,10 +114,12 @@ describe("roster", () => {
       expect(preset.textContent).toContain("\u2014");
       expect(preset.querySelector("[data-gap='FE-015']")).not.toBeNull();
       expect(whyText(preset.querySelector(".exec-absent"))).toContain("Not published: Role preset");
+      expect(whyText(preset.querySelector(".exec-absent"))).toContain("Owner: Portal Core");
       expect(whyText(preset.querySelector(".exec-absent"))).not.toMatch(/FE-\d/);
       const lastSeen = row.querySelector("td[data-l='Last seen (UTC)']")!;
       expect(lastSeen.textContent).toContain("\u2014");
       expect(whyText(lastSeen.querySelector(".exec-absent"))).toContain("Not published: Last sign-in");
+      expect(whyText(lastSeen.querySelector(".exec-absent"))).toContain("Owner: Portal Core");
       expect(whyText(lastSeen.querySelector(".exec-absent"))).not.toMatch(/FE-\d/);
       const action = row.querySelector("td[data-l='Actions']")!;
       const button = action.querySelector("button[disabled]") as HTMLButtonElement | null;

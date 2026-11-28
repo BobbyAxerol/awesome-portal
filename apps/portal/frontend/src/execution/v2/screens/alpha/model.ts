@@ -18,6 +18,7 @@ import type { ReplayFill, ReplayOrder } from "../../../components/tradeReplayMod
 import { SPINE_STAGE_IDS, type SpineStageId } from "../../blocks";
 import type { ChartEvent, ChartSegment, ChartState, SeriesPoint, StageBand } from "../../charts";
 import { snapshotEquitySeries, snapshotPartialReason } from "../../charts/snapshotEquity";
+import { plainReason as plainV2Reason } from "../../plainReason";
 import type { ExecEnv } from "../../urlState";
 
 /** DOM cap for any table on this screen (scale-refine, common brief). */
@@ -304,9 +305,13 @@ export function equityInputs(
 ): readonly EquityPanelInput[] {
   if (payload !== null && payload.series.length > 0) {
     const gaps = payload.coverage.gaps;
+    const reasonOf = (code: string) => {
+      const text = plainV2Reason(code).text;
+      return text === "" ? text : text.charAt(0).toUpperCase() + text.slice(1);
+    };
     const state: ChartState = payload.state === "READY" ? { kind: "ready" }
-      : payload.state === "PARTIAL" ? { kind: "partial", reason: payload.reasonCode ? humanize(payload.reasonCode) : "The source marked this series partial." }
-      : { kind: "stale", reason: payload.reasonCode ? humanize(payload.reasonCode) : `The source marked this series ${payload.state.toLowerCase()}.` };
+      : payload.state === "PARTIAL" ? { kind: "partial", reason: payload.reasonCode ? reasonOf(payload.reasonCode) : "The source marked this series partial." }
+      : { kind: "stale", reason: payload.reasonCode ? reasonOf(payload.reasonCode) : `The source marked this series ${payload.state.toLowerCase()}.` };
     return payload.series.slice(0, 4).map((series, index): EquityPanelInput => {
       const raw: SeriesPoint[] = series.points.flatMap(([t, v]) => {
         const at = epoch(t);

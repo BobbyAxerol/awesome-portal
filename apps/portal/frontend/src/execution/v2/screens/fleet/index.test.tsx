@@ -193,9 +193,9 @@ describe("identity table", () => {
   it("a deep link to Map explains itself and offers the Table; it asks nothing", async () => {
     const { api, getAlphaFleet } = makeApi();
     mount(api, "/execution/fleet?view=map");
-    // The Map segment is gone (the gap is one word on the "Not available:" line); the deep link still names itself once.
+    // The Map segment is gone (the gap is a muted dash; the reason and its owner are in the accessible name); the deep link still names itself once.
     expect(screen.getAllByText("Map").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("Not published: map").length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("img", { name: /Not published: map.*owner: TS\/Edge\/Core/ }).length).toBeGreaterThan(0);
     expect(getAlphaFleet).not.toHaveBeenCalled();
     // The Map toggle is typed: present, disabled, with its reason (audit A3), not a control that does nothing silently.
     const toggle = screen.getByRole("button", { name: "Map" }) as HTMLButtonElement;
