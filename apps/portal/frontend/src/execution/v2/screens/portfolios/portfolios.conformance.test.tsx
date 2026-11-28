@@ -195,7 +195,7 @@ describe("L1 · matrix A · envelope states", () => {
       const notWhole = Object.entries<Draft>(d.environments).filter(([, b]) => b.state === "UNAVAILABLE" || b.state === "PARTIAL");
       expect(banners.filter((b) => b.includes("Branch not whole"))).toHaveLength(notWhole.length > 0 ? 1 : 0);
       const fresh = container.querySelector(".exec-pf-fresh")!.textContent!;
-      if (d.source_as_of === null) expect(fresh).toContain("Source time not published");
+      if (d.source_as_of === null) expect(fresh).toContain("As of \u2014");
       else expect(fresh).toContain(`As of ${formatInstant(d.source_as_of)}`);
       if (d.items.length === 0) {
         expect(await screen.findByText(/published no portfolios/)).toBeTruthy();

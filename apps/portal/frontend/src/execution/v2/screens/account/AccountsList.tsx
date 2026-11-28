@@ -339,7 +339,7 @@ export function AccountsList({ api, binding = null, capabilities }: AccountsList
           {staleLoaded > 0 ? <Flag kind="stale" label={`${staleLoaded} of ${all.length} last updated over ${UPDATED_STALE_MINUTES} min before the read`} size="sm" /> : null}
           {envelope ? (
             <span>
-              {sourceAsOf !== null ? `As of ${formatAsOf(sourceAsOf)}` : "Source time not published"}
+              {sourceAsOf !== null ? `As of ${formatAsOf(sourceAsOf)}` : "As of \u2014"}
               {readAtMs !== null ? ` · Read ${formatAsOf(readAtMs)}` : ""}
             </span>
           ) : null}

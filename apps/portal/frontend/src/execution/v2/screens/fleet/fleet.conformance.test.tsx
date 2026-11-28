@@ -203,7 +203,7 @@ describe("L1 · matrix A · envelope states", () => {
       const { container } = mount(api);
       const started = performance.now();
       // The source chip is in the same strip from the first render, so "has text" is not "the read arrived": wait for the as-of line.
-      await waitFor(() => expect(container.querySelector(".exec-fleet-fresh")?.textContent).toMatch(/As of |Source time not published/), { timeout: 10_000 });
+      await waitFor(() => expect(container.querySelector(".exec-fleet-fresh")?.textContent).toMatch(/As of |As of \u2014/), { timeout: 10_000 });
       expect(performance.now() - started).toBeLessThan(BUDGET_RENDER_STATE_MS);
 
       // Freshness: a FRESH read prints no chip (the as-of line says it); AGING and STALE are never success and keep their chip.
@@ -229,7 +229,7 @@ describe("L1 · matrix A · envelope states", () => {
 
       // An unpublished source time is said so; it is never a date, a zero or a dash.
       const fresh = container.querySelector(".exec-fleet-fresh")!.textContent!;
-      if (d.source_as_of === null) expect(fresh).toContain("Source time not published");
+      if (d.source_as_of === null) expect(fresh).toContain("As of \u2014");
       else expect(fresh).toContain(`As of ${formatInstant(d.source_as_of)}`);
       expect(fresh).not.toMatch(/\b0\b|N\/A/);
 

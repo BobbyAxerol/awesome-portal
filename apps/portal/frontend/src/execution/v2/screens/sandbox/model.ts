@@ -501,7 +501,7 @@ export type NoteBlock = { code: "workspace" | "version" | "hostile" | "short" | 
 /** Why the Record button is off, or `null` when it may be pressed. */
 export function noteBlock(input: NoteInputs): NoteBlock | null {
   if (input.workspaceId === null) return { code: "workspace", text: "The workspace was not published for this read, so a note cannot be bound to it." };
-  if (input.workflowVersion === null) return { code: "version", text: "The workflow version was not published, and a note is bound to it." };
+  if (input.workflowVersion === null) return { code: "version", text: "This review has no workflow version yet, and a note is bound to one." };
   // A note a person types may have line breaks; it may not carry control or direction characters that reorder or hide text.
   if (unsafeText(input.summary, { allowLayout: true })) return { code: "hostile", text: "The note has a control or direction character, which cannot be recorded. Remove it." };
   const n = noteLength(input.summary);

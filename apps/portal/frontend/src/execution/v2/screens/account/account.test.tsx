@@ -903,9 +903,9 @@ describe("Account 360: states", () => {
     account("acc_okx_main");
     await loaded360("OKX main");
     expect((await screen.findAllByText(/BROKER_SYNC_UNAVAILABLE/)).length).toBeGreaterThan(0);
-    expect(whyText(screen.getByText("Not available: Broker sync").parentElement)).toContain("Broker sync: BROKER_SYNC_UNAVAILABLE");
+    expect(whyText(screen.getByText("No data: Broker sync").parentElement)).toContain("Broker sync: BROKER_SYNC_UNAVAILABLE");
     expect(screen.getByRole("tablist", { name: "Account sections" })).toBeTruthy();
-    expect(screen.getByText("Broker sync not available")).toBeTruthy();
+    expect(screen.getByText("Broker sync \u2014")).toBeTruthy();
     expect(screen.getByRole("group", { name: "Authorities" }).textContent).toContain("Not available");
   });
 
@@ -932,7 +932,7 @@ describe("Account 360: states", () => {
     stubFetch();
     account("acc_bnc_sub");
     await loaded360("Binance sub account");
-    expect(whyText(screen.getByText("Not available: Margin").parentElement)).toContain("Margin: MARGIN_SOURCE_GAP");
+    expect(whyText(screen.getByText("No data: Margin").parentElement)).toContain("Margin: MARGIN_SOURCE_GAP");
     const margin = screen.getByRole("region", { name: "Margin" });
     expect(margin.textContent).toContain("Initial margin\u2014");
     expect(margin.textContent).toContain("Maintenance\u2014");

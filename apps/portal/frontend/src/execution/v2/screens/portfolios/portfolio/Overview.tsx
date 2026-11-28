@@ -260,7 +260,7 @@ function CapitalCard({ ctx }: { ctx: TabCtx }) {
       </table>
       <BudgetBar list={statements} title="Allocated of approved budget" />
       <p className="exec-pf-note exec-pf-source">
-        By funding source: <GapWhy className="exec-blk-np-word" gap="FE-032" text="Not published" name="Not published, reason (funding source)" rows={["No per-source attribution is published for the portfolio's capital."]} />
+        By funding source: <GapWhy className="exec-blk-np-word" gap="FE-032" text={"\u2014"} name="No value, reason (funding source)" rows={["No per-source attribution is published for the portfolio's capital."]} />
       </p>
     </SectionPanel>
   );
@@ -274,7 +274,7 @@ function ConcentrationCard({ list, groups }: { list: readonly ManagerPartitioned
   return (
     <SectionPanel title="Concentration" aside="HHI">
       {list !== null ? <PartitionFigures list={list} metricKey="concentration_hhi" /> : <p className="exec-pf-note"><Np fact={PF_FE.concentration} /></p>}
-      {groups.length > 0 ? <ShareBar groups={groups} /> : <p className="exec-pf-note">Alpha shares are not published for this portfolio, so no bar is drawn.</p>}
+      {groups.length > 0 ? <ShareBar groups={groups} /> : <p className="exec-pf-note" title="Alpha shares are not published for this portfolio, so no bar is drawn."><span className="exec-blk-sr">Alpha shares are not published for this portfolio, so no bar is drawn.</span><span aria-hidden="true">{"\u2014"}</span></p>}
     </SectionPanel>
   );
 }

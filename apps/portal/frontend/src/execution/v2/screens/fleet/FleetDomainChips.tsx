@@ -28,7 +28,7 @@ export function FleetDomainChips({ counts, asOf }: { counts: Readonly<Record<"re
             <li key={domain.id} className="exec-fleet-envitem" data-domain={domain.id}>
               <span className="exec-fleet-env-name">{domain.label}</span>
               <span className="exec-fleet-env-count" data-testid={`domain-count-${domain.id}`}>{text}</span>
-              <span className="exec-fleet-env-asof">{asOf ? `As of ${formatInstant(asOf)}` : "Source time not published"}</span>
+              <span className="exec-fleet-env-asof">{asOf ? `As of ${formatInstant(asOf)}` : "As of \u2014"}</span>
             </li>
           );
         })}

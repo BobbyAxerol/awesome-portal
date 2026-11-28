@@ -139,7 +139,7 @@ describe("the header and the authority label", () => {
     mount();
     await ready();
     expect(document.querySelector(".exec-alp2-fresh")!.textContent).toContain("Aging");
-    expect(document.querySelector(".exec-alp2-fresh")!.textContent).toContain("Source time not published");
+    expect(document.querySelector(".exec-alp2-fresh")!.textContent).toContain("As of \u2014");
   });
 });
 
