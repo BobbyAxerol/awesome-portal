@@ -25,6 +25,27 @@ if [ "$only_docs" = 0 ]; then
   has '^(scripts/verify-workspace.sh|scripts/execution-n29|scripts/execution-eds12|services/portal-execution-edge-rs/contracts/)' && add "PINS: refresh-release-integrity-ledgers.sh --check (then --write by script if stale)"
   has '^upgrade/upgrade_frontend_plan_hifi/hifi_execution_loop/r2_ledger/|route-inventory' && add "LEDGERS: (cd apps/portal/frontend && npx vitest run src/execution/r2Ledger.test.ts); node scripts/research-loop-v11/p01-baseline.mjs --live-routes"
 fi
+if [ -f "scripts/quantbt-surface-fingerprint.py" ]; then
+  qb_receipt="deploy/manifests/quantbt-e2e-baseline-receipt.v1.json"
+  qb_json=""
+  if [ -f "$qb_receipt" ]; then
+    qb_json="$(python3 scripts/quantbt-surface-fingerprint.py verify-receipt --receipt "$qb_receipt" --target-ref HEAD --include-worktree 2>/dev/null || true)"
+  else
+    qb_base="${QUANTBT_BASELINE_REF:-00e835b6c}"
+    qb_json="$(python3 scripts/quantbt-surface-fingerprint.py compare --baseline-ref "$qb_base" --target-ref HEAD --include-worktree 2>/dev/null || true)"
+  fi
+  if [ -n "$qb_json" ]; then
+    qb_lane="$(python3 -c '
+import json, sys
+d = json.loads(sys.stdin.read())
+s = d["summary"]
+ch = ", ".join(k for k, v in sorted(d["surface_status"].items()) if v != "UNCHANGED")
+r_ok, r_req, tot = s["reused_verified"], s["reverify_required"], s["total_flows"]
+print(f"QUANTBT: REUSED_VERIFIED ({r_ok}/{tot} flows match baseline)" if r_req == 0 else f"QUANTBT: REVERIFY_REQUIRED (surfaces: {ch}; {r_req}/{tot} flows)")
+' <<< "$qb_json" 2>/dev/null || true)"
+    [ -n "$qb_lane" ] && add "$qb_lane"
+  fi
+fi
 [ "${#lanes[@]}" -gt 0 ] || add "NO LANE MATCHED: read the diff and pick the smallest check by hand (a script: run it with --help or its own test); do not default to the full hook"
 [ "$landing" = 1 ] && add "LANDING (once per frozen SHA, by the lander only): full R2/R3 hook; the other agent reuses that result, never repeats it"
 echo "base=${base}  changed=${#files[@]} paths"

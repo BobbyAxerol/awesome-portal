@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -99,6 +100,40 @@ class QuantbtSurfaceFingerprintTests(unittest.TestCase):
             self.assertEqual(code, 0)
             self.assertEqual(res["summary"]["reused_verified"], 6)
             self.assertEqual(res["summary"]["reverify_required"], 0)
+
+    def test_include_worktree_marks_dirty_surface_changed_without_mutating_repo(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            temp_repo = Path(tmp) / "repo"
+            temp_repo.mkdir()
+            subprocess.run(["git", "-C", str(temp_repo), "init", "-q"], check=True)
+            subprocess.run(["git", "-C", str(temp_repo), "config", "user.email", "test@example.com"], check=True)
+            subprocess.run(["git", "-C", str(temp_repo), "config", "user.name", "Test"], check=True)
+            target_file = temp_repo / "apps/portal/backend/src/sample.py"
+            target_file.parent.mkdir(parents=True)
+            target_file.write_text("x = 1\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(temp_repo), "add", "."], check=True)
+            subprocess.run(["git", "-C", str(temp_repo), "commit", "-q", "-m", "init"], check=True)
+
+            base = qsf.compute_fingerprint(temp_repo, "HEAD")
+            target_file.write_text("x = 2\n", encoding="utf-8")
+            dirty = qsf.dirty_surface_files(temp_repo)
+            self.assertEqual(dirty, {"research_backend": ["apps/portal/backend/src/sample.py"]})
+
+            cmp_res = qsf.compare_fingerprints(temp_repo, base, base, worktree_files=dirty)
+            self.assertEqual(cmp_res["surface_status"]["research_backend"], "CHANGED")
+            self.assertEqual(cmp_res["summary"]["reverify_required"], 6)
+            self.assertFalse(cmp_res["overall_identical"])
+
+    def test_select_gates_reports_quantbt_reused_verified_on_unchanged_tree(self) -> None:
+        proc = subprocess.run(
+            ["bash", str(REPO / "scripts/select-gates.sh"), "00e835b6c"],
+            cwd=REPO,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("QUANTBT: REUSED_VERIFIED (6/6 flows match baseline)", proc.stdout)
 
 
 if __name__ == "__main__":

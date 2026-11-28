@@ -95,16 +95,50 @@ def _git(repo: Path, *args: str) -> str:
 
 def _matches_surface(path: str, prefixes: tuple[str, ...]) -> bool:
     for prefix in prefixes:
-        if prefix.endswith("/"):
+        if prefix.endswith("/") or prefix.endswith("-"):
             if path.startswith(prefix):
                 return True
-        elif prefix.endswith("-"):
-            if path.startswith(prefix):
-                return True
-        else:
-            if path == prefix:
-                return True
+        elif path == prefix:
+            return True
     return False
+
+
+def _git_z(repo: Path, *args: str) -> bytes:
+    proc = subprocess.run(
+        ["git", "-C", str(repo), *args],
+        capture_output=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(f"git {' '.join(args)} failed: {proc.stderr.decode('utf-8', 'replace').strip()}")
+    return proc.stdout
+
+
+def dirty_surface_files(repo: Path) -> dict[str, list[str]]:
+    """Return uncommitted or untracked non-test files grouped by QuantBT surface."""
+    raw = _git_z(repo, "status", "--porcelain=v1", "-z")
+    tokens = [tok.decode("utf-8", "replace") for tok in raw.split(b"\0") if tok]
+    paths: list[str] = []
+    idx = 0
+    while idx < len(tokens):
+        entry = tokens[idx]
+        idx += 1
+        if len(entry) < 4:
+            continue
+        status = entry[:2]
+        path = entry[3:]
+        paths.append(path)
+        if ("R" in status or "C" in status) and idx < len(tokens):
+            paths.append(tokens[idx])
+            idx += 1
+    out: dict[str, list[str]] = {}
+    for surface, prefixes in SURFACE_SPECS.items():
+        matched = sorted({
+            p for p in paths if not _is_test_file(p) and _matches_surface(p, prefixes)
+        })
+        if matched:
+            out[surface] = matched
+    return out
 
 
 def _is_test_file(path: str) -> bool:
@@ -187,19 +221,24 @@ def compare_fingerprints(
     *,
     baseline_verified_flows: dict[str, str] | None = None,
     baseline_lane: str | None = None,
+    worktree_files: dict[str, list[str]] | None = None,
 ) -> dict[str, Any]:
     changed_surfaces: dict[str, list[str]] = {}
     surface_status: dict[str, str] = {}
     for surface in sorted(SURFACE_SPECS.keys()):
         b_hash = baseline["surfaces"][surface]["sha256"]
         t_hash = target["surfaces"][surface]["sha256"]
-        if b_hash == t_hash:
+        wt_paths = (worktree_files or {}).get(surface, [])
+        if b_hash == t_hash and not wt_paths:
             surface_status[surface] = "UNCHANGED"
         else:
             surface_status[surface] = "CHANGED"
-            changed_surfaces[surface] = diff_surface_files(
-                repo, baseline["commit_sha"], target["commit_sha"], surface
+            committed = (
+                diff_surface_files(repo, baseline["commit_sha"], target["commit_sha"], surface)
+                if b_hash != t_hash
+                else []
             )
+            changed_surfaces[surface] = sorted(set(committed) | set(wt_paths))
 
     lane_eligible = baseline_lane is None or baseline_lane in ALLOWED_REAL_LANES
 
@@ -242,7 +281,9 @@ def compare_fingerprints(
         "baseline_commit": baseline["commit_sha"],
         "target_ref": target["ref"],
         "target_commit": target["commit_sha"],
-        "overall_identical": baseline["overall_sha256"] == target["overall_sha256"],
+        "worktree_included": worktree_files is not None,
+        "overall_identical": baseline["overall_sha256"] == target["overall_sha256"]
+        and not any((worktree_files or {}).values()),
         "surface_status": surface_status,
         "changed_files_by_surface": changed_surfaces,
         "summary": {
@@ -254,7 +295,13 @@ def compare_fingerprints(
     }
 
 
-def verify_receipt(repo: Path, receipt_path: Path, target_ref: str) -> tuple[int, dict[str, Any]]:
+def verify_receipt(
+    repo: Path,
+    receipt_path: Path,
+    target_ref: str,
+    *,
+    include_worktree: bool = False,
+) -> tuple[int, dict[str, Any]]:
     receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
     if receipt.get("schema_version") != RECEIPT_SCHEMA_VERSION:
         raise ValueError(f"Unsupported receipt schema_version: {receipt.get('schema_version')!r}")
@@ -267,12 +314,14 @@ def verify_receipt(repo: Path, receipt_path: Path, target_ref: str) -> tuple[int
         raise ValueError("Receipt is missing flow_verdicts.")
 
     target = compute_fingerprint(repo, target_ref)
+    worktree_files = dirty_surface_files(repo) if include_worktree else None
     comparison = compare_fingerprints(
         repo,
         baseline,
         target,
         baseline_verified_flows={k: str(v) for k, v in flow_verdicts.items()},
         baseline_lane=str(lane) if lane is not None else "UNKNOWN",
+        worktree_files=worktree_files,
     )
     comparison["receipt_lane"] = lane
     exit_code = 0 if comparison["summary"]["reverify_required"] == 0 else 1
@@ -290,10 +339,12 @@ def main(argv: list[str] | None = None) -> int:
     p_cmp = sub.add_parser("compare", help="Compare two git refs and classify QB-F1..QB-F6 inheritance eligibility")
     p_cmp.add_argument("--baseline-ref", required=True, help="Baseline git ref (e.g. v1.5.0)")
     p_cmp.add_argument("--target-ref", default="HEAD", help="Target git ref")
+    p_cmp.add_argument("--include-worktree", action="store_true", help="Treat uncommitted/untracked non-test QuantBT files as CHANGED")
 
     p_ver = sub.add_parser("verify-receipt", help="Fail-closed verification of a real E2E receipt against a target git ref")
     p_ver.add_argument("--receipt", type=Path, required=True, help="Path to acceptance receipt JSON")
     p_ver.add_argument("--target-ref", default="HEAD", help="Target git ref")
+    p_ver.add_argument("--include-worktree", action="store_true", help="Treat uncommitted/untracked non-test QuantBT files as CHANGED")
 
     args = parser.parse_args(argv)
     if args.cmd == "compute":
@@ -302,10 +353,16 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "compare":
         base = compute_fingerprint(args.repo, args.baseline_ref)
         tgt = compute_fingerprint(args.repo, args.target_ref)
-        print(json.dumps(compare_fingerprints(args.repo, base, tgt), indent=2, sort_keys=True))
+        worktree_files = dirty_surface_files(args.repo) if args.include_worktree else None
+        print(json.dumps(compare_fingerprints(args.repo, base, tgt, worktree_files=worktree_files), indent=2, sort_keys=True))
         return 0
     if args.cmd == "verify-receipt":
-        code, result = verify_receipt(args.repo, args.receipt, args.target_ref)
+        code, result = verify_receipt(
+            args.repo,
+            args.receipt,
+            args.target_ref,
+            include_worktree=args.include_worktree,
+        )
         print(json.dumps(result, indent=2, sort_keys=True))
         return code
     return 2
