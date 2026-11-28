@@ -218,7 +218,8 @@ export class ProfileReadService {
     const settled = await Promise.allSettled(environments.map(async (environment) => {
       // The Paper book follows the selected Paper profile (the source read and the lineage check both name it); other books are fixed.
       const profile = environment === "paper" && principal.paperProfileId !== undefined
-        ? { profileId: principal.paperProfileId, mode: "paper" } as const : PROFILE[environment];
+        ? { profileId: principal.paperProfileId as ManagerReadContext["profileId"], mode: "paper" } as const
+        : PROFILE[environment];
       const context: ManagerReadContext = {
         ...profile,
         errorPrefix: environment === "paper" ? "N22" : "N23",
