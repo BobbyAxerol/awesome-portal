@@ -228,6 +228,7 @@ export const ADMISSION_REASON_FIELD_PATHS: Readonly<Record<string, readonly stri
   "Early stopping is not applicable to this fixed execution recipe.": ["early_stopping"],
   "Early stopping must be an integer from 1 to the declared trials per study.": ["early_stopping"],
   "The declared trial count is outside the selected recipe's per-study limits.": ["optuna_trials"],
+  "The requested studies exceed the exact total trial budget.": ["optuna_trials"],
   "The optimized Three Window recipe requires random seed 42.": ["random_seed"],
   "The Delta walk-forward profile accepts only the 1h timeframe.": ["data", "timeframe"],
   "The Delta walk-forward profile accepts only weekly expanding folds.": ["walk_forward", "frequency"],

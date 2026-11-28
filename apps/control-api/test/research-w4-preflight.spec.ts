@@ -109,6 +109,8 @@ describe("CG-P08-03 admission reason → field path", () => {
     for (const count of [3, 5])
       expect(admissionFieldPath(`The exact walk-forward recipe runs ${count} Optuna trials per study.`))
         .toEqual(["optuna_trials"]);
+    expect(admissionFieldPath("The requested studies exceed the exact total trial budget."))
+      .toEqual(["optuna_trials"]);
     expect(admissionFieldPath("The optimization mode and schedule must match the exact execution recipe."))
       .toEqual(["optimization_schedule"]);
     expect(admissionFieldPath("Full-sample calibration requires exactly one engine-planned full-span fold."))

@@ -60,6 +60,7 @@ PREFLIGHT_MAXIMUM_WARMUP_BARS = EXECUTION_MAX_WARMUP_BARS
 # an unrelated persistence-size error. This is a preflight limit, not a worker
 # capability claim.
 PREFLIGHT_MAXIMUM_FOLD_ROWS = 128
+PREFLIGHT_MAXIMUM_RETAINED_TOTAL_TRIALS = 6_400
 PREFLIGHT_MAXIMUM_SNAPSHOT_ROWS = 2_000_000
 PREFLIGHT_MAXIMUM_SNAPSHOT_BYTES = 512 * 1024 * 1024
 PREFLIGHT_MAXIMUM_METADATA_BYTES = 60 * 1024
@@ -1294,6 +1295,19 @@ class ResearchPreflightSnapshotService:
                 field_path=("optuna_trials",),
                 gate="resource_ceiling",
             )
+        if protocol == "advanced":
+            study_count = (
+                len(topology["folds"])
+                if capability["optimization_schedule"] in {"per_fold_causal", "per_fold"}
+                else 1
+            )
+            if trials * study_count > PREFLIGHT_MAXIMUM_RETAINED_TOTAL_TRIALS:
+                raise ResearchPreflightSnapshotError(
+                    "RESEARCH_PREFLIGHT_RESOURCE_REFUSED",
+                    "The requested studies exceed the exact total trial budget.",
+                    field_path=("optuna_trials",),
+                    gate="resource_ceiling",
+                )
         warmup_end = logical_start
         warmup_count = _bar_count(market.frame, query_start, warmup_end)
         if warmup_count < warmup_bars:
