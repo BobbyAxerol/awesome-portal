@@ -148,22 +148,39 @@ describe("mapping and the persist gate (real sample)", () => {
       .toBe("MANAGER_PUBLICATION_CONTEXT_INVALID");
   });
 
-  it("S6 Q4: migrating a tuple from ts-unpinned:* (PROVISIONAL) to Portal-pinned (VERIFIED) advances revision cleanly", () => {
+  it("S6 Q1: opaque TS owner_user_id UUIDs (and null) are preserved on members and never mapped to Portal usr_* or resources", () => {
+    const sample = sampleBody();
+    const firstOwner = sample.document.census.members[0]!.owner_user_id;
+    expect(firstOwner).toMatch(/^[0-9a-f-]{36}$/);
+    const adapted = adapt(make(d => {
+      d.census.members[1]!.owner_user_id = null;
+    }));
+    expect(adapted.document.members[0]!.owner_user_id).toBe(firstOwner);
+    expect(adapted.document.members[1]!.owner_user_id).toBeNull();
+    expect(adapted.document.members.some(m => typeof m.owner_user_id === "string" && m.owner_user_id.startsWith("usr_"))).toBe(false);
+    expect(adapted.publication.authority.resources.some(r => r.kind === "USER")).toBe(false);
+  });
+
+  it("S6 Q4: migrating a tuple (alpha_id + alpha_version_id) from ts-unpinned:* (PROVISIONAL) to Portal-pinned (VERIFIED) advances revision cleanly", () => {
     const first = adapt(make()).document;
     const oldTuple = TUPLES[0]!;
+    const pinnedAlphaId = "TEST_ONLY:alpha_portal_pinned";
     const pinnedVersionId = "TEST_ONLY:av_pinned_v1";
     const migrated = make(d => {
       d.cut.as_of_ms += 1_000;
       d.cut.recorded_through_ms += 1_000;
       d.cut.facts_through_ms = d.cut.as_of_ms;
       d.cut.source_sequence = "9000962";
-      d.census.tuples = d.census.tuples.map(t => t.deployment_id === oldTuple.deployment_id ? { ...t, alpha_version_id: pinnedVersionId } : t);
+      const remapTuple = (t: typeof oldTuple) => t.deployment_id === oldTuple.deployment_id
+        ? { ...t, alpha_id: pinnedAlphaId, alpha_version_id: pinnedVersionId }
+        : t;
+      d.census.tuples = d.census.tuples.map(remapTuple);
       d.census.alpha_version_sources = d.census.alpha_version_sources.map(v => v.tuple.deployment_id === oldTuple.deployment_id
-        ? { alpha_version_source: "PORTAL_PINNED", source_confidence: "VERIFIED", tuple: { ...v.tuple, alpha_version_id: pinnedVersionId } } : v);
+        ? { alpha_version_source: "PORTAL_PINNED", source_confidence: "VERIFIED", tuple: remapTuple(v.tuple) } : v);
       d.census.members = d.census.members.map(m => m.tuple.deployment_id === oldTuple.deployment_id
-        ? { ...m, tuple: { ...m.tuple, alpha_version_id: pinnedVersionId } } : m);
+        ? { ...m, tuple: remapTuple(m.tuple) } : m);
       d.census.stage_transitions = d.census.stage_transitions.map(s => s.alpha_id === oldTuple.alpha_id && s.alpha_version_id === oldTuple.alpha_version_id
-        ? { ...s, alpha_version_id: pinnedVersionId } : s);
+        ? { ...s, alpha_id: pinnedAlphaId, alpha_version_id: pinnedVersionId } : s);
       const resources = new Map<string, { kind: typeof d.census.resources[number]["kind"]; id: string }>();
       for (const m of d.census.members) {
         const rows = [["ALPHA", m.tuple.alpha_id], ["ALPHA_VERSION", m.tuple.alpha_version_id], ["PORTFOLIO", m.tuple.portfolio_id],
@@ -173,8 +190,7 @@ describe("mapping and the persist gate (real sample)", () => {
       }
       d.census.resources = [...resources.values()];
       d.facts = d.facts.map(f => f.tuple.deployment_id === oldTuple.deployment_id
-        ? { ...f, tuple: { ...f.tuple, alpha_version_id: pinnedVersionId },
-            metric: { ...f.metric, source_confidence: "VERIFIED" as const } }
+        ? { ...f, tuple: remapTuple(f.tuple), metric: { ...f.metric, source_confidence: "VERIFIED" as const } }
         : f);
       d.source_set_digest = accessDigest(d.census.tuples.map(t => ({ alpha_id: t.alpha_id, alpha_version_id: t.alpha_version_id,
         portfolio_id: t.portfolio_id, deployment_id: t.deployment_id, account_id: t.account_id })));
@@ -184,7 +200,9 @@ describe("mapping and the persist gate (real sample)", () => {
     expect(next.document.supersedes_revision).toBe(first.revision);
     expect(next.document.source_sequence).toBe("2");
     const pinnedFacts = next.document.facts.filter(f => f.tuple.deployment_id === oldTuple.deployment_id);
-    expect(pinnedFacts.every(f => f.tuple.alpha_version_id === pinnedVersionId && f.metric.source_confidence === "VERIFIED")).toBe(true);
+    expect(pinnedFacts.every(f => f.tuple.alpha_id === pinnedAlphaId && f.tuple.alpha_version_id === pinnedVersionId && f.metric.source_confidence === "VERIFIED")).toBe(true);
+    expect(next.publication.authority.resources).toContainEqual({ kind: "ALPHA", id: pinnedAlphaId });
+    expect(next.publication.authority.resources).toContainEqual({ kind: "ALPHA_VERSION", id: pinnedVersionId });
     expect(gate(next, NOW + 1_000).document.revision).toBe(next.document.revision);
   });
 

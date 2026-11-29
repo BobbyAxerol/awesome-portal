@@ -347,7 +347,7 @@ export async function auditDurableMirrorScope(
     if (rangeParity.some((r) => BigInt(r.mirror_lag_rows) > 0n || (r.mirror_behind_newest_ms ?? 0) > 0)) {
       blockingReasons.push("RANGE_LAG_BEHIND_LEGACY");
     }
-    if (gapTotal + conflictTotal > 0) blockingReasons.push("INTEGRITY_GAPS_OR_CONFLICTS_PRESENT");
+    if (currentBatchGapTotal + conflictTotal > 0) blockingReasons.push("INTEGRITY_GAPS_OR_CONFLICTS_PRESENT");
     if (missingRelations.length > 0) blockingReasons.push("REQUIRED_RELATIONS_MISSING");
 
     return Object.freeze({

@@ -413,11 +413,11 @@ describe("EX-2 auditDurableMirrorScope (read-only completeness & freshness verdi
     expect(report.blocking_reasons).toContain("REQUIRED_RELATIONS_MISSING");
   });
 
-  it("distinguishes historical-only gaps from current-batch gaps while remaining fail-closed NO_GO", async () => {
+  it("allows GO_READY_FOR_MIRROR_READS when only historical gaps exist while failing closed NO_GO on current-batch gaps or conflicts", async () => {
     const cfg = okxConfig({ FEATURE_EXECUTION_DURABLE_MIRROR: "true", FEATURE_EXECUTION_DURABLE_MIRROR_READS: "false" });
     const digest = `sha256:${"e".repeat(64)}`;
     const epoch = "22222222-2222-2222-2222-222222222222";
-    const { pool } = mockPool({
+    const baseHealthy = {
       revRows: [{
         read_model_revision: "11111111-1111-1111-1111-111111111111",
         batch_id: "33333333-3333-3333-3333-333333333333",
@@ -444,6 +444,10 @@ describe("EX-2 auditDurableMirrorScope (read-only completeness & freshness verdi
           as_of: new Date(NOW_MS - 2_000),
           item_count: 1,
         })),
+    };
+
+    const { pool: historicalPool } = mockPool({
+      ...baseHealthy,
       gapRows: [{
         relation_key: "manager.current.risk-profiles:risk_profiles",
         reason_code: "EDS06_CURRENT_ENTITY_KEY_MISSING",
@@ -454,18 +458,18 @@ describe("EX-2 auditDurableMirrorScope (read-only completeness & freshness verdi
       }],
     });
 
-    const report = await auditDurableMirrorScope(pool, cfg, {
+    const historicalReport = await auditDurableMirrorScope(historicalPool, cfg, {
       workspaceId: WORKSPACE_ID,
       environment: "paper",
       profileId: "PAPER_OKX_SWAP",
       nowMs: NOW_MS,
     });
-    expect(report.verdict).toBe("NO_GO");
-    expect(report.blocking_reasons).toEqual(["INTEGRITY_GAPS_OR_CONFLICTS_PRESENT"]);
-    expect(report.integrity.gap_findings_total).toBe(32263);
-    expect(report.integrity.current_batch_gap_findings_total).toBe(0);
-    expect(report.integrity.historical_gap_findings_total).toBe(32263);
-    expect(report.integrity.findings[0]).toEqual({
+    expect(historicalReport.verdict).toBe("GO_READY_FOR_MIRROR_READS");
+    expect(historicalReport.blocking_reasons).toEqual([]);
+    expect(historicalReport.integrity.gap_findings_total).toBe(32263);
+    expect(historicalReport.integrity.current_batch_gap_findings_total).toBe(0);
+    expect(historicalReport.integrity.historical_gap_findings_total).toBe(32263);
+    expect(historicalReport.integrity.findings[0]).toEqual({
       kind: "GAP",
       relation_key: "manager.current.risk-profiles:risk_profiles",
       reason_code: "EDS06_CURRENT_ENTITY_KEY_MISSING",
@@ -474,6 +478,47 @@ describe("EX-2 auditDurableMirrorScope (read-only completeness & freshness verdi
       first_detected_at: "2026-11-26T00:00:00.000Z",
       last_detected_at: "2026-11-29T08:37:00.000Z",
     });
+
+    const { pool: currentGapPool } = mockPool({
+      ...baseHealthy,
+      gapRows: [{
+        relation_key: "manager.current.risk-profiles:risk_profiles",
+        reason_code: "EDS06_CURRENT_ENTITY_KEY_MISSING",
+        findings: "32264",
+        current_batch_findings: "1",
+        first_detected_at: new Date("2026-11-26T00:00:00Z"),
+        last_detected_at: new Date("2026-11-29T09:00:00Z"),
+      }],
+    });
+    const currentGapReport = await auditDurableMirrorScope(currentGapPool, cfg, {
+      workspaceId: WORKSPACE_ID,
+      environment: "paper",
+      profileId: "PAPER_OKX_SWAP",
+      nowMs: NOW_MS,
+    });
+    expect(currentGapReport.verdict).toBe("NO_GO");
+    expect(currentGapReport.blocking_reasons).toEqual(["INTEGRITY_GAPS_OR_CONFLICTS_PRESENT"]);
+    expect(currentGapReport.integrity.current_batch_gap_findings_total).toBe(1);
+
+    const { pool: conflictPool } = mockPool({
+      ...baseHealthy,
+      conflictRows: [{
+        relation_key: "manager.fills:fills",
+        reason_code: "EDS06_RANGE_DIGEST_CONFLICT",
+        findings: "1",
+        current_batch_findings: "0",
+        first_detected_at: new Date("2026-11-29T01:00:00Z"),
+        last_detected_at: new Date("2026-11-29T01:00:00Z"),
+      }],
+    });
+    const conflictReport = await auditDurableMirrorScope(conflictPool, cfg, {
+      workspaceId: WORKSPACE_ID,
+      environment: "paper",
+      profileId: "PAPER_OKX_SWAP",
+      nowMs: NOW_MS,
+    });
+    expect(conflictReport.verdict).toBe("NO_GO");
+    expect(conflictReport.blocking_reasons).toEqual(["INTEGRITY_GAPS_OR_CONFLICTS_PRESENT"]);
   });
 });
 
@@ -489,11 +534,23 @@ describe("EX-2B catalog mirror key completeness & full PAPER_OKX_SWAP profile sy
   });
 
   it("derives entityKeyFor risk_profiles with empty default instrument_id and refuses missing required dimensions", () => {
+    const kNull = entityKeyFor("manager.current.risk-profiles:risk_profiles", {
+      strategy_id: "strat_okx_1",
+      mode: "paper",
+      venue: "okx",
+      instrument_id: null,
+    });
     const kDefault = entityKeyFor("manager.current.risk-profiles:risk_profiles", {
       strategy_id: "strat_okx_1",
       mode: "paper",
       venue: "okx",
       instrument_id: "",
+    });
+    const kStringNull = entityKeyFor("manager.current.risk-profiles:risk_profiles", {
+      strategy_id: "strat_okx_1",
+      mode: "paper",
+      venue: "okx",
+      instrument_id: "null",
     });
     const kInstrument = entityKeyFor("manager.current.risk-profiles:risk_profiles", {
       strategy_id: "strat_okx_1",
@@ -501,20 +558,27 @@ describe("EX-2B catalog mirror key completeness & full PAPER_OKX_SWAP profile sy
       venue: "okx",
       instrument_id: "BTC-USDT-SWAP",
     });
+    expect(kNull).toBe('["strat_okx_1","paper","okx",null]');
     expect(kDefault).toBe('["strat_okx_1","paper","okx",""]');
+    expect(kStringNull).toBe('["strat_okx_1","paper","okx","null"]');
     expect(kInstrument).toBe('["strat_okx_1","paper","okx","BTC-USDT-SWAP"]');
-    expect(kDefault).not.toBe(kInstrument);
+    expect(new Set([kNull, kDefault, kStringNull, kInstrument]).size).toBe(4);
     expect(entityKeyFor("manager.current.risk-profiles:risk_profiles", {
       strategy_id: "strat_okx_1",
       mode: "paper",
       venue: "okx",
-      instrument_id: null,
+    })).toBeNull();
+    expect(entityKeyFor("manager.current.risk-profiles:risk_profiles", {
+      strategy_id: "strat_okx_1",
+      mode: "paper",
+      venue: "okx",
+      instrument_id: 123 as never,
     })).toBeNull();
     expect(entityKeyFor("manager.current.risk-profiles:risk_profiles", {
       strategy_id: "",
       mode: "paper",
       venue: "okx",
-      instrument_id: "",
+      instrument_id: null,
     })).toBeNull();
   });
 
