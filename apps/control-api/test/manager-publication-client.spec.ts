@@ -10,9 +10,9 @@ import { EDGE_MANAGER_READ_ABSENT, EdgeManagerReadClient, EdgeManagerReadError, 
   type EdgeManagerReadBootstrapInput } from "../src/execution-v2/edge-manager-read-client";
 import { EDGE_MANAGER_PUBLICATION_CONTRACT_REVISION, EDGE_MANAGER_PUBLICATION_ENVELOPE_SCHEMA, EDGE_MANAGER_PUBLICATION_PATH,
   EDGE_MANAGER_PUBLICATION_PROBLEM_STATUS, EDGE_MANAGER_PUBLICATION_UNAVAILABLE_REASONS, EDGE_MANAGER_PUBLICATION_WIRE_BYTES,
-  edgeManagerPublicationEnvelopeSchema, type ManagerPublicationBody } from "../src/execution-v2/edge-manager-publication-contract";
+  edgeManagerPublicationEnvelopeSchema, managerPublicationDocumentDigest, type ManagerPublicationBody } from "../src/execution-v2/edge-manager-publication-contract";
 import { commonName, testCertificate } from "./fixtures/elp210-test-certificates";
-import { make, sampleBody, SCOPE, SEALS } from "./fixtures/manager-publication-fixtures";
+import { make, SAMPLE_DOCUMENT_DIGEST, sampleBody, SCOPE, SEALS } from "./fixtures/manager-publication-fixtures";
 
 const PROFILE = SCOPE.profile_id, CATALOGUE = `sha256:${SEALS.catalogue_sha256}`, TOKEN = "TESTONLYhead.TESTONLYbody.TESTONLYsig";
 const envelope = (extra: Record<string, unknown> = {}, body: ManagerPublicationBody = sampleBody()) => ({
@@ -57,11 +57,14 @@ describe("publication envelope contract", () => {
       MANAGER_V2_RESPONSE_LIMIT_EXCEEDED: 502, MANAGER_V2_RESPONSE_SERIALIZATION_FAILED: 502, MANAGER_EXTENSION_UNEXPECTED_PAYLOAD: 502 });
     expect([...EDGE_MANAGER_PUBLICATION_UNAVAILABLE_REASONS]).toEqual(["PUBLICATION_SIZE_BOUND", "PUBLICATION_NOT_QUALIFIED", "PUBLICATION_SOURCE_ROUTE_ABSENT"]);
   });
-  it("source-dark guard: the contract reads no environment and no app entry imports the publication modules", () => {
+  it("source-dark guard: pure contract/adapter/source & app.module read no env; main.ts keeps runtime behind explicit flag", () => {
     const src = resolve(__dirname, "../src");
     for (const f of ["edge-manager-publication-contract", "manager-publication-adapter", "manager-publication-source"])
       expect(readFileSync(resolve(src, `execution-v2/${f}.ts`), "utf8")).not.toMatch(/process\.env|@Injectable|@Controller|@Module|console\./);
-    for (const f of ["app.module.ts", "main.ts"]) expect(readFileSync(resolve(src, f), "utf8")).not.toMatch(/manager-publication|edge-manager-publication/);
+    expect(readFileSync(resolve(src, "app.module.ts"), "utf8")).not.toMatch(/manager-publication|edge-manager-publication/);
+    const main = readFileSync(resolve(src, "main.ts"), "utf8");
+    expect(main).toContain("managerPublicationReadEnabled");
+    expect(main).toContain("managerPublicationRuntimeReference");
     expect(readFileSync(resolve(src, "execution/current-source.proxy.ts"), "utf8")).not.toContain("manager/publication");
   });
 });
@@ -115,6 +118,24 @@ describe("EdgeManagerReadClient.publication() over TLS1.3/mTLS", () => {
     expect(out.meta).toEqual({ profile_id: PROFILE, catalogue_sha256: CATALOGUE });
     expect(lane.received).toEqual([{ path: EDGE_MANAGER_PUBLICATION_PATH, method: "GET", body: 0 }]);
     expect(lane.received[0]!.path).not.toContain("?");
+  });
+
+  it("S6 Q3: accepts Rust serde_json-style sorted-key compact re-serialization of the real TS sample", async () => {
+    const sortKeys = (value: unknown): unknown => {
+      if (Array.isArray(value)) return value.map(sortKeys);
+      if (value !== null && typeof value === "object") {
+        const out: Record<string, unknown> = {};
+        for (const k of Object.keys(value as Record<string, unknown>).sort()) out[k] = sortKeys((value as Record<string, unknown>)[k]);
+        return out;
+      }
+      return value;
+    };
+    const sortedWire = JSON.stringify(sortKeys(envelope()));
+    const lane = await endpoint((_r, res) => send(res, 200, sortedWire));
+    const out = await client(lane.origin).publication();
+    expect(out.kind).toBe("AVAILABLE");
+    if (out.kind !== "AVAILABLE") return;
+    expect(managerPublicationDocumentDigest(out.data.document)).toBe(SAMPLE_DOCUMENT_DIGEST);
   });
 
   it("deny-all by default and with no bootstrap: no socket", async () => {

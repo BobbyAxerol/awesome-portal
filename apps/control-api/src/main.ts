@@ -1,7 +1,9 @@
 import "reflect-metadata";
+import type { Pool } from "pg";
 import { loadConfig } from "./config";
-import { buildPool } from "./db/pool";
+import { buildExecutionPool, buildPool } from "./db/pool";
 import { createControlApiApp } from "./app";
+import { unqualifiedAccessTrust } from "./execution-v2/access-trust";
 import { nativeCoreRuntimeReference, prepareNativeCoreRuntime } from "./execution-v2/native-core-runtime";
 import { composeOwnedNativeCoreRuntime, NativeCoreApplicationOwner } from "./execution-v2/native-core-bootstrap";
 import { nativeResearchReview } from "./execution/native-review-profile";
@@ -13,6 +15,8 @@ import { nativeCurrentRuntimeReference, prepareNativeCurrentRuntime, prepareNati
 import { commandStatusRuntimeReference, prepareCommandStatusRuntime } from "./execution-v2/command-status-runtime";
 import { prepareCommandStatusApplication } from "./execution-v2/command-status-bootstrap";
 import { nativeRootRuntimeReference, prepareNativeRootRuntime, prepareNativeRootApplication } from "./execution-v2/native-root-runtime";
+import { managerPublicationReadEnabled } from "./execution-v2/manager-publication-source";
+import { managerPublicationRuntimeReference, prepareManagerPublicationRuntime } from "./execution-v2/manager-publication-runtime";
 import { accessDigest } from "./execution-v2/access-digest";
 import { approvalEvidenceDependency } from "./approval-evidence/approval-evidence.bootstrap";
 import { equityProjectionSourceDependency } from "./equity-projection/equity-projection-source.bootstrap";
@@ -21,6 +25,13 @@ import { assertC2P7ReviewSchemaCommissioned, c2P7ReviewRuntimeReference, prepare
 
 async function bootstrap(): Promise<void> {
   const config = loadConfig();
+  const managerPubRef = managerPublicationRuntimeReference();
+  if (managerPublicationReadEnabled(config) && !managerPubRef) {
+    throw new Error("MANAGER_PUBLICATION_RUNTIME_CONFIG_REQUIRED");
+  }
+  if (managerPubRef && !managerPublicationReadEnabled(config)) {
+    throw new Error("MANAGER_PUBLICATION_RUNTIME_FLAG_DISABLED");
+  }
   const reference = nativeCoreRuntimeReference();
   const native = reference ? await prepareNativeCoreRuntime(reference) : undefined;
   const currentViewReference = currentViewRuntimeReference();
@@ -69,26 +80,54 @@ async function bootstrap(): Promise<void> {
     return native.compose(ownedPool,[...(financialSource?[financialSource.participant]:[]),
       ...(commandStatus?[commandStatus.participant]:[])],nativeCurrent?.provider,nativeRoot?.provider);
   }}, pool) : undefined;
-  const dependencies = { ...nativeDependencies,...(currentViewRuntime?{currentViewRuntime}:{}),...(financialSource?{financialSource}:{}),
-    ...(nativeCurrent?{nativeCurrent}:{}),...(commandStatus?{commandStatus}:{}),...(nativeRoot?{nativeRoot}:{}),...(p7Review??{}),...approvalEvidenceDependency(config),...equityProjectionSourceDependency(config),...typedAbsenceDependency(config) };
-  const owner = native ? new NativeCoreApplicationOwner(pool) : undefined;
+  const managerPubRuntime = managerPubRef
+    ? await prepareManagerPublicationRuntime(managerPubRef, config)
+    : undefined;
+  let managedExecutionPool: Pool | undefined;
   try {
-    const app = await createControlApiApp(config, pool, undefined, dependencies, owner);
-    const port = Number(process.env.CONTROL_API_PORT ?? 4000);
-    await app.listen(port, "0.0.0.0");
-    if (owner) {
-      // Own exactly this standalone process. owner.close invokes ALL ordinary
-      // app lifecycle phases, then Core end; a failed drain never calls pg.end.
-      // A failed process exits for durable recovery, never claims rollback/ACK.
-      for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => {
-        void owner.close().then(() => process.exit(0), () => {
-          process.stderr.write("CONTROL_API_NATIVE_SHUTDOWN_RECOVERY_REQUIRED\n");
-          process.exit(1);
+    managedExecutionPool = managerPubRuntime ? buildExecutionPool(config) : undefined;
+    const executionManagerRuntime = managerPubRuntime && managedExecutionPool
+      ? managerPubRuntime.installation(managedExecutionPool, nativeDependencies?.executionAccessTrust ?? unqualifiedAccessTrust)
+      : undefined;
+    const dependencies = { ...nativeDependencies,...(currentViewRuntime?{currentViewRuntime}:{}),...(financialSource?{financialSource}:{}),
+      ...(nativeCurrent?{nativeCurrent}:{}),...(commandStatus?{commandStatus}:{}),...(nativeRoot?{nativeRoot}:{}),
+      ...(executionManagerRuntime?{executionManagerRuntime}:{}),...(p7Review??{}),...approvalEvidenceDependency(config),...equityProjectionSourceDependency(config),...typedAbsenceDependency(config) };
+    const owner = native ? new NativeCoreApplicationOwner(pool) : undefined;
+    try {
+      const app = await createControlApiApp(config, pool, managedExecutionPool, dependencies, owner);
+      const port = Number(process.env.CONTROL_API_PORT ?? 4000);
+      await app.listen(port, "0.0.0.0");
+      const closeManagedExecutionPool = async () => {
+        if (managedExecutionPool) await managedExecutionPool.end();
+      };
+      if (owner) {
+        // Own exactly this standalone process. owner.close invokes ALL ordinary
+        // app lifecycle phases, then Core end; a failed drain never calls pg.end.
+        // A failed process exits for durable recovery, never claims rollback/ACK.
+        for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => {
+          void owner.close().then(closeManagedExecutionPool).then(() => process.exit(0), () => {
+            process.stderr.write("CONTROL_API_NATIVE_SHUTDOWN_RECOVERY_REQUIRED\n");
+            process.exit(1);
+          });
         });
-      });
-    } else app.enableShutdownHooks();
+      } else if (managedExecutionPool) {
+        for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => {
+          void app.close().then(closeManagedExecutionPool).then(() => process.exit(0), () => {
+            process.stderr.write("CONTROL_API_MANAGER_PUBLICATION_SHUTDOWN_FAILED\n");
+            process.exit(1);
+          });
+        });
+      } else app.enableShutdownHooks();
+    } catch (error) {
+      if (owner) {
+        try { return await owner.failStartup(error); }
+        finally { await managedExecutionPool?.end().catch(() => undefined); }
+      }
+      await managedExecutionPool?.end().catch(() => undefined);
+      throw error;
+    }
   } catch (error) {
-    if (owner) return owner.failStartup(error);
+    await managedExecutionPool?.end().catch(() => undefined);
     throw error;
   }
 }

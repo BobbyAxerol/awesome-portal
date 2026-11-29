@@ -40,6 +40,8 @@ export interface ManagerPublicationContext {
   /** Pinned constants of the commissioning artifact; a change is a rebuild path, never an in-place switch. */
   readonly source_epoch: string;
   readonly projection_generation: string;
+  /** Optional S6 Q2 pin: when supplied, a TS cut.source_epoch change refuses as MANAGER_PUBLICATION_REBUILD_REQUIRED. */
+  readonly expected_wire_source_epoch?: string;
   /** Receipt refs computed by Core from its own carrier evidence; never strings from the wire. */
   readonly proofs: { source_read: string; transport_trust: string; privacy: string; field_policy: string };
   readonly publication_ttl_ms: number;
@@ -147,10 +149,14 @@ export function adaptManagerPublication(body: ManagerPublicationBody, ctx: Manag
   head: ManagerModelHead | null, now_ms: number, stored?: ManagerModelDocument | null): ManagerPublicationAdapted {
   if (!Number.isSafeInteger(now_ms) || now_ms < 0 || !Number.isSafeInteger(ctx.publication_ttl_ms) || ctx.publication_ttl_ms < 1 ||
     !Number.isSafeInteger(ctx.maximum_age_ms) || ctx.maximum_age_ms < 1 || !/^[a-f0-9]{64}$/.test(ctx.seals.catalogue_sha256) ||
-    !/^[a-f0-9]{64}$/.test(ctx.seals.profile_sha256) || !/^[a-f0-9]{64}$/.test(ctx.seals.field_policy_sha256)) refuse("MANAGER_PUBLICATION_CONTEXT_INVALID");
+    !/^[a-f0-9]{64}$/.test(ctx.seals.profile_sha256) || !/^[a-f0-9]{64}$/.test(ctx.seals.field_policy_sha256) ||
+    ctx.expected_wire_source_epoch !== undefined && ctx.expected_wire_source_epoch.length === 0)
+    refuse("MANAGER_PUBLICATION_CONTEXT_INVALID");
   const wire = body.document, page = body.page;
   checkIdentity(body, ctx);
   checkCut(wire, ctx, now_ms);
+  if (ctx.expected_wire_source_epoch !== undefined && wire.cut.source_epoch !== ctx.expected_wire_source_epoch)
+    refuse("MANAGER_PUBLICATION_REBUILD_REQUIRED");
   const census = checkCensus(wire);
   checkFacts(wire, census.keys);
 

@@ -137,6 +137,57 @@ describe("mapping and the persist gate (real sample)", () => {
     expect(codeOf(() => adapt(make(), { ...headOf(first), source_epoch: "TEST_ONLY:older-epoch" }))).toBe("MANAGER_PUBLICATION_REBUILD_REQUIRED");
   });
 
+  it("S6 Q2: optional expected_wire_source_epoch pins TS cut.source_epoch and refuses epoch shifts as REBUILD_REQUIRED", () => {
+    const sample = make();
+    const pinned = adaptManagerPublication(sample, { ...context, expected_wire_source_epoch: sample.document.cut.source_epoch }, null, NOW);
+    expect(pinned.state).toBe("NEW");
+    const bumped = make(d => { d.cut.source_epoch = "ts-epoch-2"; });
+    expect(codeOf(() => adaptManagerPublication(bumped, { ...context, expected_wire_source_epoch: sample.document.cut.source_epoch }, null, NOW)))
+      .toBe("MANAGER_PUBLICATION_REBUILD_REQUIRED");
+    expect(codeOf(() => adaptManagerPublication(sample, { ...context, expected_wire_source_epoch: "" }, null, NOW)))
+      .toBe("MANAGER_PUBLICATION_CONTEXT_INVALID");
+  });
+
+  it("S6 Q4: migrating a tuple from ts-unpinned:* (PROVISIONAL) to Portal-pinned (VERIFIED) advances revision cleanly", () => {
+    const first = adapt(make()).document;
+    const oldTuple = TUPLES[0]!;
+    const pinnedVersionId = "TEST_ONLY:av_pinned_v1";
+    const migrated = make(d => {
+      d.cut.as_of_ms += 1_000;
+      d.cut.recorded_through_ms += 1_000;
+      d.cut.facts_through_ms = d.cut.as_of_ms;
+      d.cut.source_sequence = "9000962";
+      d.census.tuples = d.census.tuples.map(t => t.deployment_id === oldTuple.deployment_id ? { ...t, alpha_version_id: pinnedVersionId } : t);
+      d.census.alpha_version_sources = d.census.alpha_version_sources.map(v => v.tuple.deployment_id === oldTuple.deployment_id
+        ? { alpha_version_source: "PORTAL_PINNED", source_confidence: "VERIFIED", tuple: { ...v.tuple, alpha_version_id: pinnedVersionId } } : v);
+      d.census.members = d.census.members.map(m => m.tuple.deployment_id === oldTuple.deployment_id
+        ? { ...m, tuple: { ...m.tuple, alpha_version_id: pinnedVersionId } } : m);
+      d.census.stage_transitions = d.census.stage_transitions.map(s => s.alpha_id === oldTuple.alpha_id && s.alpha_version_id === oldTuple.alpha_version_id
+        ? { ...s, alpha_version_id: pinnedVersionId } : s);
+      const resources = new Map<string, { kind: typeof d.census.resources[number]["kind"]; id: string }>();
+      for (const m of d.census.members) {
+        const rows = [["ALPHA", m.tuple.alpha_id], ["ALPHA_VERSION", m.tuple.alpha_version_id], ["PORTFOLIO", m.tuple.portfolio_id],
+          ["DEPLOYMENT", m.tuple.deployment_id], ["ACCOUNT", m.tuple.account_id],
+          ...(m.binding_ref === null ? [] : [["BINDING", m.binding_ref] as const])] as const;
+        for (const [kind, id] of rows) resources.set(accessDigest({ kind, id }), { kind, id });
+      }
+      d.census.resources = [...resources.values()];
+      d.facts = d.facts.map(f => f.tuple.deployment_id === oldTuple.deployment_id
+        ? { ...f, tuple: { ...f.tuple, alpha_version_id: pinnedVersionId },
+            metric: { ...f.metric, source_confidence: "VERIFIED" as const } }
+        : f);
+      d.source_set_digest = accessDigest(d.census.tuples.map(t => ({ alpha_id: t.alpha_id, alpha_version_id: t.alpha_version_id,
+        portfolio_id: t.portfolio_id, deployment_id: t.deployment_id, account_id: t.account_id })));
+    });
+    const next = adapt(migrated, headOf(first), NOW + 1_000);
+    expect(next.state).toBe("NEW");
+    expect(next.document.supersedes_revision).toBe(first.revision);
+    expect(next.document.source_sequence).toBe("2");
+    const pinnedFacts = next.document.facts.filter(f => f.tuple.deployment_id === oldTuple.deployment_id);
+    expect(pinnedFacts.every(f => f.tuple.alpha_version_id === pinnedVersionId && f.metric.source_confidence === "VERIFIED")).toBe(true);
+    expect(gate(next, NOW + 1_000).document.revision).toBe(next.document.revision);
+  });
+
   it("the sample already is a mixed census (3 UNAVAILABLE kinds per alpha); a fully faulted alpha leaves peers byte-identical and the gate accepts", () => {
     const healthy = adapt(make()).document;
     expect(healthy.facts.filter(f => f.metric.availability === "UNAVAILABLE")).toHaveLength(30);
