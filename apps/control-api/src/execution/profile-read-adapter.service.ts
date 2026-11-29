@@ -6,7 +6,7 @@ import { ExecutionReadScopes, ExecutionReadScopeError, scopeAllowsField, scopeRe
 import { projectionRowVisible, redactProjectionFields } from "../execution-v2/read-projection";
 import { addRecordDetail, epochMsFrom } from "../execution-v2/record-detail";
 import { fenceRetainedSnapshot } from "./retained-operation-page";
-import { ControlApiConfig } from "../config";
+import { ControlApiConfig, paperReadProfileId } from "../config";
 import { projectionExpired } from "./retained-read-profile";
 import { CONTROL_API_CONFIG } from "../tokens";
 import {
@@ -346,7 +346,7 @@ function publicGroupId(sourceReference: string): string {
 }
 
 function profile(config: ControlApiConfig, environment: ProjectionEnvironment): string {
-  const profileId = environment === "paper" ? config.EXECUTION_EDGE_PAPER_PROFILE_ID
+  const profileId = environment === "paper" ? (paperReadProfileId(config) ?? config.EXECUTION_EDGE_PAPER_PROFILE_ID)
     : environment === "sandbox" ? config.EXECUTION_EDGE_SANDBOX_PROFILE_ID
       : config.EXECUTION_EDGE_LIVE_PROFILE_ID;
   if (!profileId) throw new ProjectionAdapterError("N32_PROFILE_NOT_CONFIGURED", 503);

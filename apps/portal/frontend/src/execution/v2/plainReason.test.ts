@@ -52,6 +52,17 @@ describe("plainReason", () => {
     const upstream = plainReason("ANALYTICS_UPSTREAM_UNAVAILABLE");
     expect(upstream.text).toBe("The analytics service is currently unavailable (owner: Execution Edge / Portal Core)");
     expect(upstream.codes).toEqual(["ANALYTICS_UPSTREAM_UNAVAILABLE"]);
+
+    const dupChart = plainReason("EDS07_CHART_QUERY_INVALID: EDS07_CHART_QUERY_INVALID");
+    expect(dupChart.text).toBe("Durable history mirror read unavailable: chart query invalid (owner: Portal Core)");
+    expect(dupChart.codes).toEqual(["EDS07_CHART_QUERY_INVALID"]);
+
+    const multi = plainReason("EDS04_MARGIN_BALANCES_RELATION_NOT_PROJECTED · EDS04_ACCOUNT_SYNC_RELATION_NOT_PROJECTED");
+    expect(multi.text).not.toMatch(/EDS04_/);
+    expect(multi.codes).toEqual([
+      "EDS04_MARGIN_BALANCES_RELATION_NOT_PROJECTED",
+      "EDS04_ACCOUNT_SYNC_RELATION_NOT_PROJECTED",
+    ]);
   });
 
   it("hasMachineCode", () => {

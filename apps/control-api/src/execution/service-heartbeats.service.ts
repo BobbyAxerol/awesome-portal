@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
-import { querySigningKeys, type ControlApiConfig } from "../config";
+import { paperReadProfileId, querySigningKeys, type ControlApiConfig } from "../config";
 import { CONTROL_API_CONFIG } from "../tokens";
 import { WorkspacesRepository } from "../repos/workspaces";
 import { accessDigest } from "../execution-v2/access-policy";
@@ -56,7 +56,7 @@ export class ExecutionServiceHeartbeatsService {
   }
   private selection(environment: ReadScopeBinding["environment"]): Selection {
     if (!["paper", "sandbox", "live"].includes(environment)) fail("EXECUTION_READ_NOT_AVAILABLE", 404);
-    const profileId = environment === "paper" ? this.config.EXECUTION_EDGE_PAPER_PROFILE_ID :
+    const profileId = environment === "paper" ? (paperReadProfileId(this.config) ?? this.config.EXECUTION_EDGE_PAPER_PROFILE_ID) :
       environment === "sandbox" ? this.config.EXECUTION_EDGE_SANDBOX_PROFILE_ID : this.config.EXECUTION_EDGE_LIVE_PROFILE_ID;
     const sourceWorkspaceId = this.config.EXECUTION_LOCAL_PROJECTION_WORKSPACE_ID;
     if (!identifier(sourceWorkspaceId)) return fail("EXECUTION_READ_AUTHORITY_UNAVAILABLE");

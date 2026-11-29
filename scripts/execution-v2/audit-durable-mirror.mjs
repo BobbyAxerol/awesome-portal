@@ -102,23 +102,21 @@ async function main() {
         GROUP BY relation_key`,
       [opts.workspaceId, opts.environment, opts.profile, RANGE_RELATIONS],
     );
+    const currentBatchId = rev?.batch_id ?? null;
+    const integrityAggQuery = (table) => client.query(
+      `SELECT relation_key, reason_code, count(*)::text AS findings,
+              count(*) FILTER (WHERE $4::uuid IS NOT NULL AND batch_id = $4::uuid)::text AS current_batch_findings,
+              min(detected_at) AS first_detected_at, max(detected_at) AS last_detected_at
+         FROM ${table}
+        WHERE workspace_id=$1 AND environment=$2 AND profile_id=$3
+        GROUP BY relation_key, reason_code ORDER BY relation_key ASC, reason_code ASC`,
+      [opts.workspaceId, opts.environment, opts.profile, currentBatchId],
+    );
     const [legacyRes, mirrorRes, gapsRes, conflictsRes] = await Promise.all([
       rangeQuery('execution_timeseries_history'),
       rangeQuery('execution_durable_mirror_range_rows'),
-      client.query(
-        `SELECT relation_key, reason_code, count(*)::text AS findings
-           FROM execution_durable_mirror_gaps
-          WHERE workspace_id=$1 AND environment=$2 AND profile_id=$3
-          GROUP BY relation_key, reason_code ORDER BY relation_key ASC`,
-        [opts.workspaceId, opts.environment, opts.profile],
-      ),
-      client.query(
-        `SELECT relation_key, reason_code, count(*)::text AS findings
-           FROM execution_durable_mirror_conflicts
-          WHERE workspace_id=$1 AND environment=$2 AND profile_id=$3
-          GROUP BY relation_key, reason_code ORDER BY relation_key ASC`,
-        [opts.workspaceId, opts.environment, opts.profile],
-      ),
+      integrityAggQuery('execution_durable_mirror_gaps'),
+      integrityAggQuery('execution_durable_mirror_conflicts'),
     ]);
     await client.query('ROLLBACK');
 
@@ -146,8 +144,21 @@ async function main() {
     const ageMs = rev?.received_at ? Math.max(0, Date.now() - new Date(rev.received_at).getTime()) : null;
     const stale = ageMs !== null && ageMs > opts.staleCeilingMs;
     const matchesCurrent = rev !== null && (snap === null || (snap.payload_digest === rev.payload_digest && snap.projection_epoch === rev.projection_epoch));
-    const gapTotal = gapsRes.rows.reduce((s, r) => s + Number(r.findings), 0);
-    const conflictTotal = conflictsRes.rows.reduce((s, r) => s + Number(r.findings), 0);
+    const mapFinding = (kind, r) => ({
+      kind,
+      relation_key: r.relation_key,
+      reason_code: r.reason_code,
+      findings: Number(r.findings),
+      current_batch_findings: Number(r.current_batch_findings ?? 0),
+      first_detected_at: r.first_detected_at ? new Date(r.first_detected_at).toISOString() : null,
+      last_detected_at: r.last_detected_at ? new Date(r.last_detected_at).toISOString() : null,
+    });
+    const gapFindings = gapsRes.rows.map((r) => mapFinding('GAP', r));
+    const conflictFindings = conflictsRes.rows.map((r) => mapFinding('CONFLICT', r));
+    const gapTotal = gapFindings.reduce((s, r) => s + r.findings, 0);
+    const currentBatchGapTotal = gapFindings.reduce((s, r) => s + r.current_batch_findings, 0);
+    const conflictTotal = conflictFindings.reduce((s, r) => s + r.findings, 0);
+    const currentBatchConflictTotal = conflictFindings.reduce((s, r) => s + r.current_batch_findings, 0);
     const mode = opts.mirrorWrite !== 'true' ? 'LEGACY_ONLY' : opts.mirrorReads === 'true' ? 'MIRROR_READ_ACTIVE' : 'DUAL_WRITE_WARMUP';
 
     const blockers = [];
@@ -182,7 +193,14 @@ async function main() {
       },
       observed_relation_count: obsRes.rows.length,
       range_parity: rangeParity,
-      integrity: { gap_findings_total: gapTotal, conflict_findings_total: conflictTotal },
+      integrity: {
+        gap_findings_total: gapTotal,
+        current_batch_gap_findings_total: currentBatchGapTotal,
+        historical_gap_findings_total: Math.max(0, gapTotal - currentBatchGapTotal),
+        conflict_findings_total: conflictTotal,
+        current_batch_conflict_findings_total: currentBatchConflictTotal,
+        findings: [...gapFindings, ...conflictFindings],
+      },
     };
     console.log(JSON.stringify(report, null, 2));
     if (report.verdict !== 'GO_READY_FOR_MIRROR_READS' && !opts.allowNoGo) process.exitCode = 2;

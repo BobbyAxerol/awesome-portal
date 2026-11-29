@@ -5,7 +5,7 @@ import {ZodError} from "zod";
 import {KeysetCursorCodec} from "../query/cursor";
 import {QueryContractError} from "../query/contracts";
 import {CONTROL_API_CONFIG,EXECUTION_DATA_POOL} from "../tokens";
-import {querySigningKeys,type ControlApiConfig} from "../config";
+import {paperReadProfileId,querySigningKeys,type ControlApiConfig} from "../config";
 import {accessDigest} from "./access-policy";
 import {ExecutionManagerRuntime} from "./manager-runtime";
 import {ManagerModelRepository,type ManagerModelHead} from "./manager-model.store";
@@ -72,7 +72,7 @@ export class ManagerScoreRevisionService {
   }
   private async gate(principal:ReadScopePrincipal,q:Query):Promise<Gate>{
     if(q.workspace_id&&q.workspace_id!==principal.workspaceId)notFound();
-    const profile=q.environment==="paper"?this.config.EXECUTION_EDGE_PAPER_PROFILE_ID:
+    const profile=q.environment==="paper"?(paperReadProfileId(this.config)??this.config.EXECUTION_EDGE_PAPER_PROFILE_ID):
       q.environment==="sandbox"?this.config.EXECUTION_EDGE_SANDBOX_PROFILE_ID:this.config.EXECUTION_EDGE_LIVE_PROFILE_ID;
     if(!profile)throw new ExecutionReadScopeError("EXECUTION_READ_AUTHORITY_UNAVAILABLE",503);
     const head=q.source_selector==="CURRENT_HEAD"?await this.repository.head(principal.workspaceId,q.environment,profile):null;

@@ -43,9 +43,11 @@ describe("Account 360 EquityBlock snapshot fallback", () => {
     render(<EquityBlock api={api} accountId="acct_okx_1" environment="paper" workspaceId="ws_1" currency="USDT" profile={profile} />);
     expect(await screen.findByText(/Observed snapshots · not TS-qualified/)).toBeTruthy();
     expect(screen.getByText(/account_equity_snapshots \(not TS-qualified\)/)).toBeTruthy();
+    expect(screen.getByText(/Durable history mirror reads are disabled on this environment \(owner: Portal Core\)/)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/EDS07_/);
   });
 
-  it("keeps the honest unavailable PanelState when both /views/equity-chart and snapshots are absent", async () => {
+  it("keeps the honest unavailable PanelState without raw EDS07 codes when both /views/equity-chart and snapshots are absent", async () => {
     const api = {
       getFinancialChart: vi.fn(async () => ({
         ok: false as const,
@@ -54,6 +56,7 @@ describe("Account 360 EquityBlock snapshot fallback", () => {
       })),
     } as unknown as ExecutionApi;
     render(<EquityBlock api={api} accountId="acct_okx_1" environment="paper" workspaceId="ws_1" currency="USDT" profile={makeProfile([])} />);
-    expect(await screen.findByText(/EDS07_DURABLE_MIRROR_READS_DISABLED/)).toBeTruthy();
+    expect(await screen.findByText(/Durable history mirror reads are disabled on this environment \(owner: Portal Core\)/)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/EDS07_/);
   });
 });

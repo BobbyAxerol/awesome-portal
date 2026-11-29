@@ -11,6 +11,7 @@
  *   so the caller keeps its honest unavailable state.
  */
 import { readDecimal } from "../boundary";
+import { plainReason } from "../plainReason";
 import { readUtcEpochMs, type UtcEpochMs } from "../../screenDataContract";
 import type { SeriesPoint } from "./types";
 
@@ -154,7 +155,10 @@ export function snapshotPartialReason(
   const parts: string[] = [
     `Observed snapshot equity from ${series.sourceName} (not TS-qualified).`,
   ];
-  if (exactReadReason) parts.push(`Exact mirror series unavailable: ${exactReadReason.replace(/[.\s]+$/, "")}.`);
+  if (exactReadReason) {
+    const readable = plainReason(exactReadReason).text.replace(/[.\s]+$/, "");
+    if (readable) parts.push(`Exact mirror series unavailable: ${readable}.`);
+  }
   if (series.unreadable > 0) parts.push(`${series.unreadable} ${series.unreadable === 1 ? "snapshot had" : "snapshots had"} an unreadable equity value.`);
   if (series.duplicates > 0) parts.push(`${series.duplicates} ${series.duplicates === 1 ? "snapshot shared" : "snapshots shared"} a timestamp (later kept).`);
   if (series.undated > 0) parts.push(`${series.undated} ${series.undated === 1 ? "snapshot had" : "snapshots had"} no readable time.`);
