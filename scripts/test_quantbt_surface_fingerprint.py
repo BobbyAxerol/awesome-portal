@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import subprocess
 import tempfile
 import unittest
@@ -21,7 +22,7 @@ spec.loader.exec_module(qsf)
 class QuantbtSurfaceFingerprintTests(unittest.TestCase):
     def test_v150_and_ex1_head_have_identical_quantbt_surface_and_inherit_all_6_flows(self) -> None:
         base = qsf.compute_fingerprint(REPO, "v1.5.0")
-        head = qsf.compute_fingerprint(REPO, "HEAD")
+        head = qsf.compute_fingerprint(REPO, "a403a7ee6")
         self.assertEqual(base["engine_pin_line"], "quantbt-engine[optimization]==1.1.1")
         self.assertEqual(head["engine_pin_line"], "quantbt-engine[optimization]==1.1.1")
         self.assertEqual(base["overall_sha256"], head["overall_sha256"])
@@ -61,7 +62,7 @@ class QuantbtSurfaceFingerprintTests(unittest.TestCase):
                 ),
                 encoding="utf-8",
             )
-            code, res = qsf.verify_receipt(REPO, fixture_receipt, "HEAD")
+            code, res = qsf.verify_receipt(REPO, fixture_receipt, "a403a7ee6")
             self.assertEqual(code, 1)
             self.assertEqual(res["summary"]["reused_verified"], 0)
             self.assertEqual(res["summary"]["reverify_required"], 6)
@@ -79,7 +80,7 @@ class QuantbtSurfaceFingerprintTests(unittest.TestCase):
                 ),
                 encoding="utf-8",
             )
-            code, res = qsf.verify_receipt(REPO, partial_receipt, "HEAD")
+            code, res = qsf.verify_receipt(REPO, partial_receipt, "a403a7ee6")
             self.assertEqual(code, 1)
             self.assertEqual(res["summary"]["reused_verified"], 5)
             self.assertEqual(res["flows"]["QB-F6"]["verdict"], "REVERIFY_REQUIRED")
@@ -96,7 +97,7 @@ class QuantbtSurfaceFingerprintTests(unittest.TestCase):
                 ),
                 encoding="utf-8",
             )
-            code, res = qsf.verify_receipt(REPO, real_receipt, "HEAD")
+            code, res = qsf.verify_receipt(REPO, real_receipt, "a403a7ee6")
             self.assertEqual(code, 0)
             self.assertEqual(res["summary"]["reused_verified"], 6)
             self.assertEqual(res["summary"]["reverify_required"], 0)
@@ -128,12 +129,23 @@ class QuantbtSurfaceFingerprintTests(unittest.TestCase):
         proc = subprocess.run(
             ["bash", str(REPO / "scripts/select-gates.sh"), "00e835b6c"],
             cwd=REPO,
+            env={**os.environ, "QUANTBT_BASELINE_REF": "HEAD"},
             capture_output=True,
             text=True,
             check=False,
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn("QUANTBT: REUSED_VERIFIED (6/6 flows match baseline)", proc.stdout)
+
+        proc_reverify = subprocess.run(
+            ["bash", str(REPO / "scripts/select-gates.sh"), "00e835b6c"],
+            cwd=REPO,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc_reverify.returncode, 0, proc_reverify.stderr)
+        self.assertIn("QUANTBT: REVERIFY_REQUIRED (surfaces: research_backend; 6/6 flows)", proc_reverify.stdout)
 
 
 if __name__ == "__main__":

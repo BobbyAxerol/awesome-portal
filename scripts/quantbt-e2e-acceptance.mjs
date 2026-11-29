@@ -23,22 +23,56 @@ const FINGERPRINT_SCRIPT = resolve(__dirname, "quantbt-surface-fingerprint.py");
 const ALLOWED_LANES = new Set(["REAL_E2E_DEV", "REAL_E2E_CELL", "REAL_E2E_STABLE"]);
 const RECEIPT_SCHEMA_VERSION = "portal.quantbt-e2e-acceptance-receipt.v1";
 
-const VALID_ALPHA_SOURCE = `"""Minimal valid strategy for QB-F1 AST/gate verification."""
-def generate_signals(close, fast=5, slow=20):
+export const VALID_ALPHA_SOURCE = `"""QB-2 E2E acceptance valid strategy sample."""
+ALPHA_CONTRACT = {
+    "schema_version": "research.alpha-source.v1",
+    "version": "0.1.0",
+    "entrypoint": "generate_signals",
+    "timeframes": ["1h"],
+    "required_columns": ["close"],
+    "warmup_bars": 20,
+    "determinism": {"seed_required": False},
+    "parameter_space": {
+        "fast": {"kind": "int_range", "low": 2, "high": 10, "step": 1},
+        "slow": {"kind": "int_range", "low": 15, "high": 50, "step": 5},
+    },
+}
+
+
+def generate_signals(bars, params):
+    fast = params["fast"]
+    slow = params["slow"]
     if fast <= 0 or slow <= fast:
         return 0
-    return 1 if close[-1] > close[0] else -1
+    return 1 if bars[-1]["close"] > bars[0]["close"] else -1
 `;
 
-const INVALID_ALPHA_SOURCE = `import os
+export const INVALID_ALPHA_SOURCE = `"""QB-2 E2E acceptance forbidden-import strategy sample."""
+import os
 import subprocess
-def bad():
+
+ALPHA_CONTRACT = {
+    "schema_version": "research.alpha-source.v1",
+    "version": "0.1.0",
+    "entrypoint": "bad_strategy",
+    "timeframes": ["1h"],
+    "required_columns": ["close"],
+    "warmup_bars": 5,
+    "determinism": {"seed_required": False},
+    "parameter_space": {
+        "period": {"kind": "fixed", "value": 5},
+    },
+}
+
+
+def bad_strategy(bars, params):
     return subprocess.check_output(["id"])
 `;
 
-function parseArgs(argv) {
+export function parseArgs(argv) {
   const opts = {
     baseUrl: "http://127.0.0.1:8080",
+    origin: null,
     lane: "REAL_E2E_DEV",
     repo: REPO_ROOT,
     expectedCommit: null,
@@ -62,6 +96,7 @@ function parseArgs(argv) {
       return argv[i];
     };
     if (arg === "--base-url") opts.baseUrl = next().replace(/\/+$/, "");
+    else if (arg === "--origin") opts.origin = next().replace(/\/+$/, "");
     else if (arg === "--lane") opts.lane = next();
     else if (arg === "--repo") opts.repo = resolve(next());
     else if (arg === "--expected-commit") opts.expectedCommit = next();
@@ -79,7 +114,8 @@ function parseArgs(argv) {
       console.log(
         [
           "Usage: node scripts/quantbt-e2e-acceptance.mjs [options]",
-          "  --base-url URL           Portal origin (default: http://127.0.0.1:8080)",
+          "  --base-url URL           Portal base URL (default: http://127.0.0.1:8080)",
+          "  --origin URL             Origin header sent to Portal (default: --base-url)",
           "  --lane LANE              REAL_E2E_DEV | REAL_E2E_CELL | REAL_E2E_STABLE",
           "  --expected-commit SHA    Fail-closed unless /api/control/healthz matches",
           "  --username USER          Account username (or via --credentials-file)",
@@ -141,7 +177,8 @@ function loadCredential(opts) {
   };
 }
 
-function makeClient(baseUrl, email) {
+function makeClient(baseUrl, email, origin = null) {
+  const resolvedOrigin = (origin ?? baseUrl).replace(/\/+$/, "");
   const jar = new Map();
   const requests = [];
   const cookieHeader = () => [...jar].map(([k, v]) => `${k}=${v}`).join("; ");
@@ -161,7 +198,7 @@ function makeClient(baseUrl, email) {
       }
       const csrf = jar.get("__Host-portal_csrf") ?? jar.get("portal_csrf");
       const headers = {
-        origin: baseUrl,
+        origin: resolvedOrigin,
         accept: "application/json",
         "x-dev-access-email": email,
         ...(jar.size > 0 ? { cookie: cookieHeader() } : {}),
@@ -230,7 +267,8 @@ function sleep(ms) {
 
 export async function runAcceptance(opts) {
   const cred = loadCredential(opts);
-  const client = makeClient(opts.baseUrl, cred.email);
+  const effectiveOrigin = (opts.origin ?? opts.baseUrl).replace(/\/+$/, "");
+  const client = makeClient(opts.baseUrl, cred.email, effectiveOrigin);
   const startedAtUtc = new Date().toISOString();
 
   // Pre-flight: verify live server commit & cleanliness (fail-closed)
@@ -300,6 +338,9 @@ export async function runAcceptance(opts) {
       "alpha import parse (valid)",
       [200, 201],
     );
+    if (parseValid.parse_ok !== true || !parseValid.source_file_ref) {
+      throw new Error(`QB-F1: valid alpha parse failed: ${JSON.stringify(parseValid)}`);
+    }
     const gatesValid = expectOk(
       await client.call("POST", "/api/v1/research/alphas/import/gates", {
         source_file_ref: parseValid.source_file_ref,
@@ -307,15 +348,60 @@ export async function runAcceptance(opts) {
       "alpha import gates (valid)",
       [200],
     );
-    const invalidRes = await client.call("POST", "/api/v1/research/alphas/import/parse", {
-      original_filename: "qb2_forbidden_alpha.py",
-      source_text: INVALID_ALPHA_SOURCE,
-      expected_source_digest: sha256Hex(INVALID_ALPHA_SOURCE),
-    });
-    const invalidRejected = invalidRes.status >= 400 || invalidRes.json?.valid === false;
-    if (!invalidRejected) {
-      throw new Error("QB-F1 fail-closed check failed: forbidden strategy import was not rejected");
+    const validGatesList = Array.isArray(gatesValid.gates) ? gatesValid.gates : [];
+    const nonPassValid = validGatesList.filter((g) => g.state !== "PASS");
+    if (gatesValid.all_pass !== true || validGatesList.length === 0 || nonPassValid.length > 0) {
+      const detail = nonPassValid
+        .map((g) => `${g.name}=${g.state}${g.quarantine_code ? `(${g.quarantine_code})` : ""}: ${g.message ?? ""}`)
+        .join("; ");
+      throw new Error(`QB-F1: valid sample did not pass all gates (all_pass=${gatesValid.all_pass}): ${detail || JSON.stringify(gatesValid)}`);
     }
+
+    const parseInvalid = expectOk(
+      await client.call("POST", "/api/v1/research/alphas/import/parse", {
+        original_filename: "qb2_forbidden_alpha.py",
+        source_text: INVALID_ALPHA_SOURCE,
+        expected_source_digest: sha256Hex(INVALID_ALPHA_SOURCE),
+      }),
+      "alpha import parse (forbidden)",
+      [200, 201],
+    );
+    if (parseInvalid.parse_ok !== true || !parseInvalid.source_file_ref) {
+      throw new Error(`QB-F1: forbidden alpha parse did not produce source_file_ref: ${JSON.stringify(parseInvalid)}`);
+    }
+    const gatesInvalid = expectOk(
+      await client.call("POST", "/api/v1/research/alphas/import/gates", {
+        source_file_ref: parseInvalid.source_file_ref,
+      }),
+      "alpha import gates (forbidden)",
+      [200],
+    );
+    const invalidGatesList = Array.isArray(gatesInvalid.gates) ? gatesInvalid.gates : [];
+    if (gatesInvalid.all_pass !== false || invalidGatesList.length < 2) {
+      throw new Error(`QB-F1 fail-closed check failed: forbidden sample did not fail gates: ${JSON.stringify(gatesInvalid)}`);
+    }
+    const contractGate = invalidGatesList.find((g) => g.name === "contract-complete");
+    if (!contractGate || contractGate.state !== "PASS") {
+      throw new Error(
+        `QB-F1 fail-closed check failed: forbidden sample must pass contract-complete before failing import check (got ${contractGate?.state ?? "MISSING"}: ${contractGate?.message ?? ""})`,
+      );
+    }
+    const failedImportGate = invalidGatesList.find(
+      (g) =>
+        g.state === "FAIL" &&
+        (g.name === "entrypoint-importable" || g.quarantine_code === "QUARANTINED_ENTRYPOINT") &&
+        /import/i.test(String(g.message ?? "")),
+    );
+    if (!failedImportGate) {
+      const actualFails = invalidGatesList
+        .filter((g) => g.state === "FAIL")
+        .map((g) => `${g.name}(${g.quarantine_code ?? ""}): ${g.message ?? ""}`)
+        .join("; ");
+      throw new Error(
+        `QB-F1 fail-closed check failed: expected FAIL on entrypoint-importable mentioning import rule, got: ${actualFails || "none"}`,
+      );
+    }
+
     const binding = expectOk(
       await client.call("POST", "/api/v1/research/run-producer/p04-delta/install", {}),
       "p04-delta binding install",
@@ -325,8 +411,15 @@ export async function runAcceptance(opts) {
     flowEvidence["QB-F1"] = {
       existing_alpha_entries: Array.isArray(alphasBefore.entries) ? alphasBefore.entries.length : null,
       parsed_source_file_ref: parseValid.source_file_ref ?? null,
-      gates_status: gatesValid.status ?? gatesValid.passed ?? true,
-      forbidden_source_rejected_http: invalidRes.status,
+      valid_all_pass: Boolean(gatesValid.all_pass),
+      valid_gates: validGatesList.map((g) => ({ name: g.name, state: g.state })),
+      forbidden_all_pass: Boolean(gatesInvalid.all_pass),
+      forbidden_contract_gate_state: contractGate.state,
+      forbidden_failed_gate: {
+        name: failedImportGate.name,
+        quarantine_code: failedImportGate.quarantine_code ?? null,
+        state: failedImportGate.state,
+      },
       p04_binding: {
         alpha_id: binding.alpha_id,
         alpha_version_id: binding.alpha_version_id,
@@ -605,6 +698,7 @@ export async function runAcceptance(opts) {
     schema_version: RECEIPT_SCHEMA_VERSION,
     lane: opts.lane,
     base_url: opts.baseUrl,
+    origin: effectiveOrigin,
     started_at_utc: startedAtUtc,
     completed_at_utc: new Date().toISOString(),
     server_identity: {
