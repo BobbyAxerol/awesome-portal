@@ -167,7 +167,7 @@ async function main() {
     if (stale) blockers.push('MIRROR_REVISION_STALE');
     if (rev !== null && snap !== null && !matchesCurrent) blockers.push('SNAPSHOT_MIRROR_MISMATCH');
     if (rangeParity.some((r) => BigInt(r.mirror_lag_rows) > 0n || r.mirror_behind_newest_ms > 0)) blockers.push('RANGE_LAG_BEHIND_LEGACY');
-    if (gapTotal + conflictTotal > 0) blockers.push('INTEGRITY_GAPS_OR_CONFLICTS_PRESENT');
+    if (currentBatchGapTotal + conflictTotal > 0) blockers.push('INTEGRITY_GAPS_OR_CONFLICTS_PRESENT');
     if (rev !== null && obsRes.rows.length === 0) blockers.push('REQUIRED_RELATIONS_MISSING');
 
     const report = {

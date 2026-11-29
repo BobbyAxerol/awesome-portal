@@ -223,8 +223,8 @@ const CURRENT_KEY_FIELDS: Readonly<Record<string, readonly string[]>> = {
   "manager.current.risk-profiles:risk_profiles": ["strategy_id", "mode", "venue", "instrument_id"],
 };
 
-/** Strategy-wide default risk profiles publish `instrument_id: ""` as a genuine key component. */
-const EMPTY_STRING_ALLOWED_KEY_FIELDS: Readonly<Record<string, ReadonlySet<string>>> = {
+/** Strategy-wide default risk profiles publish `instrument_id: null` or `""` as a genuine key component. */
+const NULL_OR_EMPTY_ALLOWED_KEY_FIELDS: Readonly<Record<string, ReadonlySet<string>>> = {
   "manager.current.risk-profiles:risk_profiles": new Set(["instrument_id"]),
 };
 
@@ -1035,12 +1035,25 @@ function rangeCandidates(
 export function entityKeyFor(relationKey: string, fields: Record<string, ProjectionScalar>): string | null {
   const keys = CURRENT_KEY_FIELDS[relationKey];
   if (!keys) return null;
-  const emptyAllowed = EMPTY_STRING_ALLOWED_KEY_FIELDS[relationKey];
-  const values = keys.map((key) =>
-    emptyAllowed?.has(key)
-      ? (typeof fields[key] === "string" ? fields[key] : null)
-      : scalarText(fields[key]));
-  return values.some((value) => value === null) ? null : canonical(values);
+  const nullOrEmptyAllowed = NULL_OR_EMPTY_ALLOWED_KEY_FIELDS[relationKey];
+  const values: Array<string | null> = [];
+  for (const key of keys) {
+    if (nullOrEmptyAllowed?.has(key)) {
+      const raw = fields[key];
+      if (raw === null) {
+        values.push(null);
+      } else if (typeof raw === "string") {
+        values.push(raw);
+      } else {
+        return null;
+      }
+    } else {
+      const text = scalarText(fields[key]);
+      if (text === null) return null;
+      values.push(text);
+    }
+  }
+  return canonical(values);
 }
 
 function dimensionsOf(fields: Record<string, ProjectionScalar>): {
