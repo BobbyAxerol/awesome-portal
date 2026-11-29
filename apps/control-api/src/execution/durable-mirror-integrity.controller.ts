@@ -1,7 +1,7 @@
 import { Controller, Get, Header, HttpException, Inject, Optional, Query, Req, UseGuards } from "@nestjs/common";
 import type { FastifyRequest } from "fastify";
 import { z } from "zod";
-import { ControlApiConfig } from "../config";
+import { ControlApiConfig, PAPER_OKX_PROFILE_ID, paperOkxReady, paperReadProfileId } from "../config";
 import type { AuthSession, PortalUser } from "../domain";
 import { SessionGuard } from "../facade/session.guard";
 import { WorkspacesRepository } from "../repos/workspaces";
@@ -33,6 +33,13 @@ interface MirrorIntegrityRequest extends FastifyRequest {
 const IntegrityQuery = z.object({
   environment: z.enum(["paper", "sandbox", "live"]).optional(),
   workspace_id: z.string().min(1).max(64).optional(),
+  profile_id: z.enum([
+    "PAPER_BINANCE_USDM",
+    "PAPER_OKX_SWAP",
+    "PAPER_DNSE_VNM",
+    "SANDBOX_BINANCE_USDM",
+    "LIVE_BINANCE_USDM",
+  ]).optional(),
 }).strict();
 
 @UseGuards(SessionGuard)
@@ -63,7 +70,7 @@ export class ExecutionDurableMirrorIntegrityController {
       || !(await this.workspaces.canReadExecution(workspaceId, request.portalUser.userId, environment))) {
       throw new HttpException({ error: { code: "WORKSPACE_NOT_FOUND" } }, 404);
     }
-    const profileId = this.profileFor(environment);
+    const profileId = this.profileFor(environment, query.data.profile_id);
     const principal = { user: request.portalUser, session: request.portalSession, workspaceId,
       viewerWorkspaceId: request.portalViewerWorkspaceId ?? request.portalWorkspaceId };
     if (this.scopes && await this.scopes.selectionMode(principal) === "SCOPED_V2") {
@@ -107,9 +114,25 @@ export class ExecutionDurableMirrorIntegrityController {
     };
   }
 
-  private profileFor(environment: "paper" | "sandbox" | "live"): string | null {
-    return environment === "paper" ? this.config.EXECUTION_EDGE_PAPER_PROFILE_ID ?? null
-      : environment === "sandbox" ? this.config.EXECUTION_EDGE_SANDBOX_PROFILE_ID ?? null
-        : this.config.EXECUTION_EDGE_LIVE_PROFILE_ID ?? null;
+  private profileFor(environment: "paper" | "sandbox" | "live", requestedProfileId?: string): string | null {
+    if (!requestedProfileId) {
+      return environment === "paper"
+        ? (paperReadProfileId(this.config) ?? this.config.EXECUTION_EDGE_PAPER_PROFILE_ID ?? null)
+        : environment === "sandbox" ? this.config.EXECUTION_EDGE_SANDBOX_PROFILE_ID ?? null
+          : this.config.EXECUTION_EDGE_LIVE_PROFILE_ID ?? null;
+    }
+    if (environment === "paper") {
+      if (requestedProfileId === PAPER_OKX_PROFILE_ID) {
+        return paperOkxReady(this.config) ? requestedProfileId : null;
+      }
+      if (requestedProfileId === "PAPER_DNSE_VNM") {
+        return this.config.EXECUTION_EDGE_PAPER_DNSE_PROFILE_ID === requestedProfileId ? requestedProfileId : null;
+      }
+      return this.config.EXECUTION_EDGE_PAPER_PROFILE_ID === requestedProfileId ? requestedProfileId : null;
+    }
+    if (environment === "sandbox") {
+      return this.config.EXECUTION_EDGE_SANDBOX_PROFILE_ID === requestedProfileId ? requestedProfileId : null;
+    }
+    return this.config.EXECUTION_EDGE_LIVE_PROFILE_ID === requestedProfileId ? requestedProfileId : null;
   }
 }
