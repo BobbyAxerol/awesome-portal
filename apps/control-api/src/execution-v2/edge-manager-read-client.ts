@@ -5,6 +5,11 @@ import { isIP } from "node:net";
 import { checkServerIdentity, TLSSocket, type ConnectionOptions } from "node:tls";
 import { types } from "node:util";
 import {
+  EDGE_MANAGER_PUBLICATION_PATH, EDGE_MANAGER_PUBLICATION_PROBLEM_STATUS, EDGE_MANAGER_PUBLICATION_WIRE_BYTES,
+  EDGE_MANAGER_PUBLICATION_MAXIMUM_RESPONSE_BYTES, edgeManagerPublicationEnvelopeSchema, edgeManagerPublicationProblemSchema, edgeManagerPublicationUnavailableSchema,
+  parsePublicationBody, type EdgeManagerPublicationProblemCode, type EdgeManagerPublicationUnavailableReason, type ManagerPublicationBody,
+} from "./edge-manager-publication-contract";
+import {
   EDGE_MANAGER_DEFAULT_PAGE_ROWS, EDGE_MANAGER_MAXIMUM_PAGE_ROWS, EDGE_MANAGER_MAXIMUM_RESPONSE_BYTES,
   EDGE_MANAGER_MAXIMUM_TOKEN_BYTES, EDGE_MANAGER_PROBLEM_STATUS, EDGE_MANAGER_PROJECTION_KINDS,
   edgeManagerCatalogueEnvelopeSchema, edgeManagerProblemSchema, edgeManagerProjectionEnvelopeSchema,
@@ -22,6 +27,9 @@ import {
  *   catalogue needs `catalogue: true`. Unconfigured = typed ABSENT.
  * - The delegated bearer is minted by an injected provider (this file holds no key and no signer) and is never
  *   logged, stored or placed in an error. No origin/pin/token value appears in any message.
+ * - `publication()` (S6, flag FEATURE_EXECUTION_MANAGER_PUBLICATION_READ, default OFF, decided by whoever builds the
+ *   bootstrap) is one more fixed path with NO query. It is denied unless `grants.publication === true`, has its own byte cap
+ *   (786_432..1_048_576, default 786_432) and fails closed on any unknown problem code.
  * - One fresh mTLS TLS1.3 connection per call, exact hostname + leaf SHA-256 pin checked before any byte is
  *   written; no redirect, retry, proxy, cookie or keep-alive. GET only, two fixed paths.
  */
@@ -43,6 +51,8 @@ export interface EdgeManagerReadGrants {
   readonly catalogue?: boolean;
   /** Per projection kind: the only field names that may leave this client. Absent or empty = denied. */
   readonly projections?: Readonly<Partial<Record<EdgeManagerProjectionKind, readonly string[]>>>;
+  /** The TS Manager publication document; default false. */
+  readonly publication?: boolean;
 }
 export interface EdgeManagerReadBootstrapInput {
   origin: string;
@@ -54,6 +64,8 @@ export interface EdgeManagerReadBootstrapInput {
   deadline_ms: number;
   response_bytes: number;
   max_inflight: number;
+  /** Publication response cap, 786_432..1_048_576 (default 786_432). */
+  publication_response_bytes?: number;
   /** Returns a short-lived delegated bearer for resource `execution:manager-v2:read`. */
   token_provider: () => Promise<string> | string;
   grants?: EdgeManagerReadGrants;
@@ -66,7 +78,8 @@ interface Config {
   origin: string; hostname: string;
   tls: { ca: Buffer; key: Buffer; cert: Buffer };
   leaf: string; profile_id: string; catalogue_sha256?: string;
-  deadline_ms: number; response_bytes: number; max_inflight: number;
+  deadline_ms: number; response_bytes: number; max_inflight: number; publication_response_bytes: number;
+  publication_grant: boolean;
   token_provider: () => Promise<string> | string;
   catalogue_grant: boolean; fields: ReadonlyMap<EdgeManagerProjectionKind, ReadonlySet<string>>;
 }
@@ -84,7 +97,7 @@ function integer(value: unknown, maximum: number): number {
   return value;
 }
 const KNOWN_KEYS = ["origin", "tls", "edge_leaf_sha256", "profile_id", "catalogue_sha256", "deadline_ms", "response_bytes",
-  "max_inflight", "token_provider", "grants"];
+  "max_inflight", "token_provider", "grants", "publication_response_bytes"];
 function plain(value: unknown, keys: readonly string[], optional: readonly string[] = []): Record<string, unknown> {
   if (value === null || typeof value !== "object" || types.isProxy(value) || Array.isArray(value) ||
       ![Object.prototype, null].includes(Object.getPrototypeOf(value))) throw new Error();
@@ -102,7 +115,7 @@ function plain(value: unknown, keys: readonly string[], optional: readonly strin
 /** The only way to obtain a bootstrap. Validates everything; never reads the environment. */
 export function edgeManagerReadBootstrap(input: EdgeManagerReadBootstrapInput): EdgeManagerReadBootstrap {
   try {
-    const data = plain(input, KNOWN_KEYS, ["catalogue_sha256", "grants"]);
+    const data = plain(input, KNOWN_KEYS, ["catalogue_sha256", "grants", "publication_response_bytes"]);
     if (typeof data.origin !== "string" || data.origin.length > 2048 ||
         !/^https:\/\/[^/?#\\\s@]+\/?$(?![\s\S])/.test(data.origin)) throw new Error();
     const origin = new URL(data.origin);
@@ -114,7 +127,11 @@ export function edgeManagerReadBootstrap(input: EdgeManagerReadBootstrapInput): 
         (typeof data.catalogue_sha256 !== "string" || !/^sha256:[0-9a-f]{64}$/.test(data.catalogue_sha256))) throw new Error();
     if (typeof data.token_provider !== "function") throw new Error();
     const tls = plain(data.tls, ["ca", "key", "cert"]);
-    const grants = data.grants === undefined ? {} : plain(data.grants, ["catalogue", "projections"], ["catalogue", "projections"]);
+    const grants = data.grants === undefined ? {} : plain(data.grants, ["catalogue", "projections", "publication"], ["catalogue", "projections", "publication"]);
+    if (grants.publication !== undefined && typeof grants.publication !== "boolean") throw new Error();
+    const publicationBytes = data.publication_response_bytes === undefined ? EDGE_MANAGER_PUBLICATION_WIRE_BYTES : data.publication_response_bytes;
+    if (typeof publicationBytes !== "number" || !Number.isSafeInteger(publicationBytes) ||
+        publicationBytes < EDGE_MANAGER_PUBLICATION_WIRE_BYTES || publicationBytes > EDGE_MANAGER_PUBLICATION_MAXIMUM_RESPONSE_BYTES) throw new Error();
     if (grants.catalogue !== undefined && typeof grants.catalogue !== "boolean") throw new Error();
     const fields = new Map<EdgeManagerProjectionKind, ReadonlySet<string>>();
     if (grants.projections !== undefined) {
@@ -132,7 +149,8 @@ export function edgeManagerReadBootstrap(input: EdgeManagerReadBootstrapInput): 
       ...(data.catalogue_sha256 === undefined ? {} : { catalogue_sha256: data.catalogue_sha256 as string }),
       deadline_ms: integer(data.deadline_ms, 10_000),
       response_bytes: integer(data.response_bytes, 2 * EDGE_MANAGER_MAXIMUM_RESPONSE_BYTES),
-      max_inflight: integer(data.max_inflight, 16),
+      max_inflight: integer(data.max_inflight, 16), publication_response_bytes: publicationBytes,
+      publication_grant: grants.publication === true,
       token_provider: data.token_provider as Config["token_provider"],
       catalogue_grant: grants.catalogue === true, fields,
     });
@@ -167,11 +185,22 @@ export type EdgeManagerReadOutcome<T> =
   | { readonly kind: "DENIED"; readonly reason: "CATALOGUE_AUTHORITY_NOT_GRANTED" | "FIELD_AUTHORITY_NOT_GRANTED" }
   | { readonly kind: "ABSENT"; readonly reason: "EDGE_MANAGER_READ_NOT_CONFIGURED" };
 
+export type EdgeManagerPublicationOutcome =
+  | { readonly kind: "AVAILABLE"; readonly meta: Readonly<{ profile_id: string; catalogue_sha256: string }>;
+      readonly data: ManagerPublicationBody; readonly wire_bytes: number; readonly body_sha256: string }
+  | { readonly kind: "EDGE_PROBLEM"; readonly status: number; readonly code: EdgeManagerPublicationProblemCode }
+  | { readonly kind: "EDGE_UNAVAILABLE"; readonly status: 503; readonly reason_code: EdgeManagerPublicationUnavailableReason }
+  | { readonly kind: "EDGE_REFUSED"; readonly status: 401 | 403; readonly code: "EDGE_UNAUTHENTICATED" | "EDGE_FORBIDDEN" }
+  | { readonly kind: "DENIED"; readonly reason: "PUBLICATION_AUTHORITY_NOT_GRANTED" }
+  | { readonly kind: "ABSENT"; readonly reason: "EDGE_MANAGER_READ_NOT_CONFIGURED" };
+
 export interface EdgeManagerReadPage { limit?: number; cursor?: string }
 export interface EdgeManagerReadPort {
   readonly state: "CONFIGURED" | "ABSENT";
   catalogue(): Promise<EdgeManagerReadOutcome<EdgeManagerCatalogueSummary>>;
   projection(kind: EdgeManagerProjectionKind, page?: EdgeManagerReadPage): Promise<EdgeManagerReadOutcome<EdgeManagerProjectionPage>>;
+  /** GET /internal/v2/manager/publication, no query. */
+  publication(): Promise<EdgeManagerPublicationOutcome>;
 }
 
 const ABSENT = Object.freeze({ kind: "ABSENT", reason: "EDGE_MANAGER_READ_NOT_CONFIGURED" } as const);
@@ -180,6 +209,7 @@ export const EDGE_MANAGER_READ_ABSENT: EdgeManagerReadPort = Object.freeze({
   state: "ABSENT" as const,
   catalogue: async () => ABSENT,
   projection: async () => ABSENT,
+  publication: async () => ABSENT,
 });
 export function createEdgeManagerReadPort(bootstrap: EdgeManagerReadBootstrap | undefined): EdgeManagerReadPort {
   return bootstrap === undefined ? EDGE_MANAGER_READ_ABSENT : new EdgeManagerReadClient(bootstrap);
@@ -233,6 +263,45 @@ export class EdgeManagerReadClient implements EdgeManagerReadPort {
     });
   }
 
+  async publication(): Promise<EdgeManagerPublicationOutcome> {
+    if (!this.config.publication_grant) return { kind: "DENIED", reason: "PUBLICATION_AUTHORITY_NOT_GRANTED" };
+    const limit = this.config.publication_response_bytes;
+    const wire = await this.get(EDGE_MANAGER_PUBLICATION_PATH, limit);
+    const unverified = fail("EDGE_MANAGER_READ_RESPONSE_UNVERIFIED", true);
+    if (wire.body.length === 0) {
+      if (wire.status === 401) return { kind: "EDGE_REFUSED", status: 401, code: "EDGE_UNAUTHENTICATED" };
+      if (wire.status === 403) return { kind: "EDGE_REFUSED", status: 403, code: "EDGE_FORBIDDEN" };
+      throw unverified;
+    }
+    let json: unknown;
+    try { json = parsePublicationBody(wire.body, limit); } catch { throw unverified; }
+    if (wire.status === 200) {
+      if (!wire.ok_headers) throw unverified;
+      const parsed = edgeManagerPublicationEnvelopeSchema.safeParse(json);
+      if (!parsed.success) throw unverified;
+      const e = parsed.data;
+      // Identity: envelope, document and seals must name the pinned profile and one catalogue (the schema also checks the copies).
+      if (e.profile_id !== this.config.profile_id ||
+          this.config.catalogue_sha256 !== undefined && e.catalogue_sha256 !== this.config.catalogue_sha256) throw unverified;
+      return { kind: "AVAILABLE", data: e.data, wire_bytes: wire.body.length,
+        body_sha256: `sha256:${createHash("sha256").update(wire.body).digest("hex")}`,
+        meta: Object.freeze({ profile_id: e.profile_id, catalogue_sha256: e.catalogue_sha256 }) };
+    }
+    // 503 unavailable envelope (TS-declared refusals relayed as reason_code), else the `{error}` problem; anything else fails closed.
+    if (wire.status === 503) {
+      const unavailable = edgeManagerPublicationUnavailableSchema.safeParse(json);
+      if (unavailable.success) {
+        if (unavailable.data.profile_id !== this.config.profile_id) throw unverified;
+        return { kind: "EDGE_UNAVAILABLE", status: 503, reason_code: unavailable.data.reason_code };
+      }
+    }
+    const problem = edgeManagerPublicationProblemSchema.safeParse(json);
+    if (!problem.success) throw unverified;
+    const code = problem.data.error.code;
+    if (EDGE_MANAGER_PUBLICATION_PROBLEM_STATUS[code] !== wire.status) throw unverified;
+    return { kind: "EDGE_PROBLEM", status: wire.status, code };
+  }
+
   private decode<E extends { profile_id: string; catalogue_sha256: string; freshness: string; completeness: string; as_of: string;
     trace_id: string }, T>(wire: Wire, schema: { safeParse(value: unknown): { success: true; data: E } | { success: false } },
     project: (envelope: E) => T): EdgeManagerReadOutcome<T> {
@@ -272,7 +341,7 @@ export class EdgeManagerReadClient implements EdgeManagerReadPort {
     throw unverified;
   }
 
-  private async get(path: string): Promise<Wire> {
+  private async get(path: string, bytes = this.config.response_bytes): Promise<Wire> {
     if (this.inFlight >= this.config.max_inflight) throw fail("EDGE_MANAGER_READ_BUSY");
     this.inFlight++;
     let released = false;
@@ -285,11 +354,11 @@ export class EdgeManagerReadClient implements EdgeManagerReadPort {
         if (typeof bearer !== "string" || Buffer.byteLength(bearer) > EDGE_MANAGER_MAXIMUM_TOKEN_BYTES * 2 || !BEARER.test(bearer))
           throw new Error();
       } catch { release(); throw fail("EDGE_MANAGER_READ_REQUEST_INVALID"); }
-      return await this.exchange(path, bearer, release);
+      return await this.exchange(path, bearer, release, bytes);
     } catch (error) { release(); throw error; }
   }
 
-  private exchange(path: string, bearer: string, release: () => void): Promise<Wire> {
+  private exchange(path: string, bearer: string, release: () => void, maximumBytes: number): Promise<Wire> {
     const cfg = this.config;
     return new Promise<Wire>((resolve, reject) => {
       let req: ClientRequest | undefined, response: IncomingMessage | undefined, socket: TLSSocket | undefined;
@@ -329,7 +398,7 @@ export class EdgeManagerReadClient implements EdgeManagerReadPort {
           const length = fields.get("content-length"), status = res.statusCode ?? 0;
           const emptyOk = (status === 401 || status === 403) && length === "0";
           if (fields.has("transfer-encoding") || fields.has("content-encoding") || length === undefined ||
-              !/^(?:0|[1-9][0-9]{0,7})$/.test(length) || Number(length) > cfg.response_bytes ||
+              !/^(?:0|[1-9][0-9]{0,7})$/.test(length) || Number(length) > maximumBytes ||
               length === "0" && !emptyOk ||
               !emptyOk && fields.get("content-type") !== "application/json") { abort(); return; }
           const okHeaders = fields.get("cache-control") === "no-store" && fields.get("x-content-type-options") === "nosniff";

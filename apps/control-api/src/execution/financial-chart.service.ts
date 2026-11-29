@@ -3,7 +3,7 @@ import { Inject, Injectable, Optional } from "@nestjs/common";
 import { ExecutionReadScopes, ExecutionReadScopeError, scopeAllowsField, scopeReadPopulation,
   type AuthorizedExecutionReadScope, type ReadScopeRequirement } from "../execution-v2/read-scope";
 import { accessDigest } from "../execution-v2/access-policy";
-import { ControlApiConfig } from "../config";
+import { ControlApiConfig, paperReadProfileId } from "../config";
 import type { AuthSession, PortalUser } from "../domain";
 import { CONTROL_API_CONFIG } from "../tokens";
 import {
@@ -667,7 +667,7 @@ function decisionHistorySemantics(kind: Eds07DecisionKind): string {
 }
 
 function profileIdFor(config: ControlApiConfig, environment: ProjectionEnvironment): string | null {
-  return environment === "paper" ? config.EXECUTION_EDGE_PAPER_PROFILE_ID ?? null
+  return environment === "paper" ? (paperReadProfileId(config) ?? config.EXECUTION_EDGE_PAPER_PROFILE_ID ?? null)
     : environment === "sandbox" ? config.EXECUTION_EDGE_SANDBOX_PROFILE_ID ?? null
       : config.EXECUTION_EDGE_LIVE_PROFILE_ID ?? null;
 }

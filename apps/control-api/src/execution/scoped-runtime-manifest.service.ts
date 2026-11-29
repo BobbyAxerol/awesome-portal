@@ -1,6 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { z } from "zod";
-import type { ControlApiConfig } from "../config";
+import { PAPER_OKX_PROFILE_ID, paperOkxReady, paperReadProfileId, type ControlApiConfig } from "../config";
 import { CONTROL_API_CONFIG } from "../tokens";
 import { WorkspacesRepository } from "../repos/workspaces";
 import { ExecutionReadScopeError, ExecutionReadScopes, type AuthorizedExecutionReadScope,
@@ -8,7 +8,7 @@ import { ExecutionReadScopeError, ExecutionReadScopes, type AuthorizedExecutionR
 import { executionScopedRuntimeManifestSchema } from "../execution-v2/technical-read.contract";
 import { ExecutionProfileProjectionRepository } from "./profile-projection.repository";
 import { ExecutionDurableMirrorRepository } from "./durable-mirror.repository";
-import { localProfileReadable } from "./retained-read-profile";
+import { localProfileReadable, retainedReview } from "./retained-read-profile";
 
 type Manifest = z.infer<typeof executionScopedRuntimeManifestSchema>;
 type Mode = AuthorizedExecutionReadScope["mode"];
@@ -117,7 +117,8 @@ export class ExecutionScopedRuntimeManifestService {
     const sourceWorkspaceId = this.config.EXECUTION_LOCAL_PROJECTION_WORKSPACE_ID;
     if (!identifier(sourceWorkspaceId)) return fail("EXECUTION_READ_AUTHORITY_UNAVAILABLE");
     const bindings: ReadScopeBinding[] = [];
-    const configured = [this.config.EXECUTION_EDGE_PAPER_PROFILE_ID,
+    const paperProfile = paperReadProfileId(this.config) ?? this.config.EXECUTION_EDGE_PAPER_PROFILE_ID;
+    const configured = [paperProfile,
       this.config.EXECUTION_EDGE_SANDBOX_PROFILE_ID, this.config.EXECUTION_EDGE_LIVE_PROFILE_ID];
     for (let index = 0; index < environments.length; index++) {
       const profileId = configured[index];
@@ -127,7 +128,11 @@ export class ExecutionScopedRuntimeManifestService {
     }
     if (!bindings.length) fail(environment === undefined ? "EXECUTION_READ_AUTHORITY_UNAVAILABLE" : "EXECUTION_READ_NOT_AVAILABLE",
       environment === undefined ? 503 : 404);
-    return { sourceWorkspaceId, bindings, enabled: bindings.map(binding => localProfileReadable(this.config, binding.environment)),
+    return { sourceWorkspaceId, bindings, enabled: bindings.map(binding =>
+      binding.environment === "paper" && !retainedReview(this.config) &&
+      binding.profileId === PAPER_OKX_PROFILE_ID && paperOkxReady(this.config)
+        ? true
+        : localProfileReadable(this.config, binding.environment)),
       localProjectionEnabled: this.config.FEATURE_EXECUTION_LOCAL_PROJECTION === "true" };
   }
 
