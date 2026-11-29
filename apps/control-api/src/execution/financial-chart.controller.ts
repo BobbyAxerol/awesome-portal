@@ -27,9 +27,12 @@ const BooleanQuery = z.preprocess(
   z.boolean(),
 );
 
+const PROFILE_ID = /^[A-Z0-9_]{3,128}$/;
+
 const ChartQuerySchema = z.object({
   workspace_id: z.string().trim().min(1).max(96).optional(),
   environment: z.enum(["paper", "sandbox", "live"]),
+  profile_id: z.string().trim().regex(PROFILE_ID).optional(),
   subject_kind: z.enum(["alpha", "deployment", "account", "portfolio"]),
   subject_id: z.string().regex(SUBJECT_ID),
   metric: z.enum(EDS07_FINANCIAL_METRICS).default("equity"),
@@ -46,6 +49,7 @@ const ChartQuerySchema = z.object({
 const DecisionQuerySchema = z.object({
   workspace_id: z.string().trim().min(1).max(96).optional(),
   environment: z.enum(["paper", "sandbox", "live"]),
+  profile_id: z.string().trim().regex(PROFILE_ID).optional(),
   subject_kind: z.enum(["alpha", "deployment", "account", "portfolio"]),
   subject_id: z.string().regex(SUBJECT_ID),
   decision_kind: z.enum(EDS07_DECISION_KINDS),
@@ -82,6 +86,7 @@ export class ExecutionFinancialChartController {
         viewerWorkspaceId: request.portalViewerWorkspaceId ?? request.portalWorkspaceId },
       {
         environment: query.data.environment,
+        profileId: query.data.profile_id,
         subject: { kind: query.data.subject_kind, id: query.data.subject_id },
         metric: query.data.metric,
         fromMs: query.data.from_ms ?? null,
@@ -102,6 +107,7 @@ export class ExecutionFinancialChartController {
         viewerWorkspaceId: request.portalViewerWorkspaceId ?? request.portalWorkspaceId },
       {
         environment: query.data.environment,
+        profileId: query.data.profile_id,
         subject: { kind: query.data.subject_kind, id: query.data.subject_id },
         decisionKind: query.data.decision_kind,
         fromMs: query.data.from_ms ?? null,

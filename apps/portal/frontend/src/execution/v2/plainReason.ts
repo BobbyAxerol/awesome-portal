@@ -47,13 +47,15 @@ const capitalise = (text: string): string => (text === "" ? text : text.charAt(0
 export function plainReason(raw: string): PlainReason {
   const codes: string[] = [];
   const keep = (code: string) => { if (!codes.includes(code)) codes.push(code); };
-  let text = raw;
+  let text = raw.replace(new RegExp(`\\b(${CODE}):\\s*\\1\\b`, "g"), "$1");
 
   for (const [pattern, say] of PHRASES) {
-    const hit = pattern.exec(text);
-    if (hit === null) continue;
-    for (const part of hit.slice(1)) if (part !== undefined) keep(part);
-    text = text.replace(pattern, say(hit));
+    for (let i = 0; i < 32; i += 1) {
+      const hit = pattern.exec(text);
+      if (hit === null) break;
+      for (const part of hit.slice(1)) if (part !== undefined) keep(part);
+      text = text.replace(pattern, say(hit));
+    }
   }
   // `(CODE)`: the parenthesis was only there for the code. `(CODE: the server's own words)`: the words stay (they are the server's
   // explanation, e.g. "orders down"), the code goes.

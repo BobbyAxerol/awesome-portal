@@ -2,7 +2,7 @@ import { Inject, Injectable, Optional } from "@nestjs/common";
 import { Pool } from "pg";
 import type {ServerResponse} from "node:http";
 import { CONTROL_API_CONFIG, EXECUTION_DATA_POOL } from "../tokens";
-import { ControlApiConfig } from "../config";
+import { ControlApiConfig, paperReadProfileId } from "../config";
 import { QueryContractError } from "../query/contracts";
 import { ExecutionReadScopes, ExecutionReadScopeError, type AuthorizedExecutionReadScope, type ReadScopePrincipal,
   type ReadScopeRequirement } from "./read-scope";
@@ -42,7 +42,7 @@ export class ManagerSeriesService {
     return parsed.data.environment==="paper"&&profile===this.profileFor("paper")&&this.hasNativeCurrentRelations();
   }
   private profileFor(env:"paper"|"sandbox"|"live"){
-    return env==="paper"?this.config.EXECUTION_EDGE_PAPER_PROFILE_ID:env==="sandbox"?
+    return env==="paper"?(paperReadProfileId(this.config)??this.config.EXECUTION_EDGE_PAPER_PROFILE_ID):env==="sandbox"?
       this.config.EXECUTION_EDGE_SANDBOX_PROFILE_ID:this.config.EXECUTION_EDGE_LIVE_PROFILE_ID;
   }
   private resolveProfile(principal:ReadScopePrincipal,env:"paper"|"sandbox"|"live",requestedProfileId?:string):string{

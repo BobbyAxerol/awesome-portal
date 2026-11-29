@@ -2,7 +2,7 @@ import { Inject, Injectable, Optional } from "@nestjs/common";
 import { ExecutionReadScopes, ExecutionReadScopeError, AuthorizedExecutionReadScope,
   ReadScopeRequirement, scopeAllowsField, scopeReadPopulation } from "../execution-v2/read-scope";
 import { scopedRetainedRows, fenceRetainedSnapshot } from "./retained-operation-page";
-import { ControlApiConfig, querySigningKeys } from "../config";
+import { ControlApiConfig, paperReadProfileId, querySigningKeys } from "../config";
 import { localProfileReadable, projectionExpired } from "./retained-read-profile";
 import { CONTROL_API_CONFIG } from "../tokens";
 import { KeysetCursorCodec, QueryContractError, queryFingerprint } from "../query";
@@ -1130,7 +1130,7 @@ function facts(snapshot: ProfileProjectionSnapshot, key: string): Fact[] {
 }
 
 function profile(config: ControlApiConfig, environment: ProjectionEnvironment): string | undefined {
-  return environment === "paper" ? config.EXECUTION_EDGE_PAPER_PROFILE_ID
+  return environment === "paper" ? (paperReadProfileId(config) ?? config.EXECUTION_EDGE_PAPER_PROFILE_ID)
     : environment === "sandbox" ? config.EXECUTION_EDGE_SANDBOX_PROFILE_ID
       : config.EXECUTION_EDGE_LIVE_PROFILE_ID;
 }

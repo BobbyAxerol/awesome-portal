@@ -8,14 +8,19 @@ import type { ControlApiConfig } from "../src/config";
 import type { AuthSession, PortalUser } from "../src/domain";
 import { auditDurableMirrorScope } from "../src/execution/durable-mirror-audit";
 import { ExecutionDurableMirrorIntegrityController } from "../src/execution/durable-mirror-integrity.controller";
-import type { ExecutionDurableMirrorRepository } from "../src/execution/durable-mirror.repository";
+import { durableMirrorKnownRelationKeys, entityKeyFor, type ExecutionDurableMirrorRepository } from "../src/execution/durable-mirror.repository";
 import type { ExecutionDurableFinancialRepository } from "../src/execution/durable-financial.repository";
+import { ExecutionFinancialChartController } from "../src/execution/financial-chart.controller";
 import { ExecutionFinancialChartService } from "../src/execution/financial-chart.service";
 import type { ExecutionFinancialQueryCursorRepository } from "../src/execution/financial-query-cursor.repository";
+import { LocalQueryAnalyticsService } from "../src/execution/local-query-analytics.service";
+import { Portfolio360LocalService } from "../src/execution/portfolio360-local.service";
 import { ExecutionProfileHistoryService } from "../src/execution/profile-history.service";
 import { profileProjectionCatalog } from "../src/execution/profile-projection.catalog";
 import type { ExecutionProfileProjectionRepository } from "../src/execution/profile-projection.repository";
 import { ExecutionScopedRuntimeManifestService } from "../src/execution/scoped-runtime-manifest.service";
+import { ManagerModelService } from "../src/execution-v2/manager-model.service";
+import { ManagerSeriesService } from "../src/execution-v2/manager-series.service";
 import type { ExecutionReadScopes } from "../src/execution-v2/read-scope";
 import type { WorkspacesRepository } from "../src/repos/workspaces";
 import { testConfig } from "./harness";
@@ -270,7 +275,14 @@ describe("EX-2 auditDurableMirrorScope (read-only completeness & freshness verdi
         oldest_ts: "2026-11-20T00:00:00Z",
         newest_ts: "2026-11-28T00:00:00Z",
       }],
-      gapRows: [{ relation_key: "manager.fills:fills", reason_code: "EDS06_RANGE_ROW_ID_MISSING", findings: "2" }],
+      gapRows: [{
+        relation_key: "manager.fills:fills",
+        reason_code: "EDS06_RANGE_ROW_ID_MISSING",
+        findings: "2",
+        current_batch_findings: "1",
+        first_detected_at: new Date("2026-11-29T02:00:00Z"),
+        last_detected_at: new Date("2026-11-29T02:55:00Z"),
+      }],
     });
 
     const report = await auditDurableMirrorScope(pool, cfg, {
@@ -292,6 +304,22 @@ describe("EX-2 auditDurableMirrorScope (read-only completeness & freshness verdi
       "INTEGRITY_GAPS_OR_CONFLICTS_PRESENT",
       "REQUIRED_RELATIONS_MISSING",
     ]);
+    expect(report.integrity).toEqual({
+      gap_findings_total: 2,
+      current_batch_gap_findings_total: 1,
+      historical_gap_findings_total: 1,
+      conflict_findings_total: 0,
+      current_batch_conflict_findings_total: 0,
+      findings: [{
+        kind: "GAP",
+        relation_key: "manager.fills:fills",
+        reason_code: "EDS06_RANGE_ROW_ID_MISSING",
+        findings: 2,
+        current_batch_findings: 1,
+        first_detected_at: "2026-11-29T02:00:00.000Z",
+        last_detected_at: "2026-11-29T02:55:00.000Z",
+      }],
+    });
   });
 
   it("reports GO_READY_FOR_MIRROR_READS when revision is fresh, matches snapshot, covers catalog, zero lag, and zero findings", async () => {
@@ -383,5 +411,271 @@ describe("EX-2 auditDurableMirrorScope (read-only completeness & freshness verdi
     expect(report.blocking_reasons).toContain("MIRROR_REVISION_STALE");
     expect(report.blocking_reasons).toContain("SNAPSHOT_MIRROR_MISMATCH");
     expect(report.blocking_reasons).toContain("REQUIRED_RELATIONS_MISSING");
+  });
+
+  it("distinguishes historical-only gaps from current-batch gaps while remaining fail-closed NO_GO", async () => {
+    const cfg = okxConfig({ FEATURE_EXECUTION_DURABLE_MIRROR: "true", FEATURE_EXECUTION_DURABLE_MIRROR_READS: "false" });
+    const digest = `sha256:${"e".repeat(64)}`;
+    const epoch = "22222222-2222-2222-2222-222222222222";
+    const { pool } = mockPool({
+      revRows: [{
+        read_model_revision: "11111111-1111-1111-1111-111111111111",
+        batch_id: "33333333-3333-3333-3333-333333333333",
+        projection_epoch: epoch,
+        projection_sequence: "4272",
+        payload_digest: digest,
+        received_at: new Date(NOW_MS - 1_000),
+        source_as_of: new Date(NOW_MS - 2_000),
+      }],
+      snapRows: [{
+        payload_digest: digest,
+        projection_epoch: epoch,
+        projection_sequence: "4272",
+        last_successful_refresh_at: new Date(NOW_MS - 1_000),
+      }],
+      obsRows: [...new Set(profileProjectionCatalog("paper").map((b) => `${b.sourceId}:${b.relation}`))]
+        .sort()
+        .map((k) => ({
+          relation_key: k,
+          availability: "AVAILABLE",
+          completeness: "COMPLETE",
+          freshness: "FRESH",
+          reason_code: null,
+          as_of: new Date(NOW_MS - 2_000),
+          item_count: 1,
+        })),
+      gapRows: [{
+        relation_key: "manager.current.risk-profiles:risk_profiles",
+        reason_code: "EDS06_CURRENT_ENTITY_KEY_MISSING",
+        findings: "32263",
+        current_batch_findings: "0",
+        first_detected_at: new Date("2026-11-26T00:00:00Z"),
+        last_detected_at: new Date("2026-11-29T08:37:00Z"),
+      }],
+    });
+
+    const report = await auditDurableMirrorScope(pool, cfg, {
+      workspaceId: WORKSPACE_ID,
+      environment: "paper",
+      profileId: "PAPER_OKX_SWAP",
+      nowMs: NOW_MS,
+    });
+    expect(report.verdict).toBe("NO_GO");
+    expect(report.blocking_reasons).toEqual(["INTEGRITY_GAPS_OR_CONFLICTS_PRESENT"]);
+    expect(report.integrity.gap_findings_total).toBe(32263);
+    expect(report.integrity.current_batch_gap_findings_total).toBe(0);
+    expect(report.integrity.historical_gap_findings_total).toBe(32263);
+    expect(report.integrity.findings[0]).toEqual({
+      kind: "GAP",
+      relation_key: "manager.current.risk-profiles:risk_profiles",
+      reason_code: "EDS06_CURRENT_ENTITY_KEY_MISSING",
+      findings: 32263,
+      current_batch_findings: 0,
+      first_detected_at: "2026-11-26T00:00:00.000Z",
+      last_detected_at: "2026-11-29T08:37:00.000Z",
+    });
+  });
+});
+
+describe("EX-2B catalog mirror key completeness & full PAPER_OKX_SWAP profile sync", () => {
+  it("covers every relation in paper, sandbox, and live projection catalogs inside Durable Mirror key tables", () => {
+    const known = new Set(durableMirrorKnownRelationKeys());
+    for (const env of ["paper", "sandbox", "live"] as const) {
+      for (const binding of profileProjectionCatalog(env)) {
+        const key = `${binding.sourceId}:${binding.relation}`;
+        expect(known.has(key), `${env} missing mirror key for ${key}`).toBe(true);
+      }
+    }
+  });
+
+  it("derives entityKeyFor risk_profiles with empty default instrument_id and refuses missing required dimensions", () => {
+    const kDefault = entityKeyFor("manager.current.risk-profiles:risk_profiles", {
+      strategy_id: "strat_okx_1",
+      mode: "paper",
+      venue: "okx",
+      instrument_id: "",
+    });
+    const kInstrument = entityKeyFor("manager.current.risk-profiles:risk_profiles", {
+      strategy_id: "strat_okx_1",
+      mode: "paper",
+      venue: "okx",
+      instrument_id: "BTC-USDT-SWAP",
+    });
+    expect(kDefault).toBe('["strat_okx_1","paper","okx",""]');
+    expect(kInstrument).toBe('["strat_okx_1","paper","okx","BTC-USDT-SWAP"]');
+    expect(kDefault).not.toBe(kInstrument);
+    expect(entityKeyFor("manager.current.risk-profiles:risk_profiles", {
+      strategy_id: "strat_okx_1",
+      mode: "paper",
+      venue: "okx",
+      instrument_id: null,
+    })).toBeNull();
+    expect(entityKeyFor("manager.current.risk-profiles:risk_profiles", {
+      strategy_id: "",
+      mode: "paper",
+      venue: "okx",
+      instrument_id: "",
+    })).toBeNull();
+  });
+
+  it("LocalQueryAnalyticsService and Portfolio360LocalService resolve PAPER_OKX_SWAP for paper reads", async () => {
+    const cfg = okxConfig({
+      FEATURE_EXECUTION_CURRENT_SOURCE_PAPER: "true",
+      EXECUTION_EDGE_PAPER_ORIGIN: "https://paper-edge.internal",
+      EXECUTION_EDGE_PAPER_AUDIENCE: "portal-execution-edge-paper",
+    });
+    const fakeSnapshot = {
+      projectionEpoch: "ep_okx",
+      projectionSequence: 9,
+      payloadDigest: `sha256:${"a".repeat(64)}`,
+      sourceAsOf: new Date(),
+      receivedAt: new Date(),
+      lastSuccessfulRefreshAt: new Date(),
+      completeness: "COMPLETE" as const,
+      sourceCatalogueSha256: null,
+      document: {
+        relations: {
+          "manager.portfolios:portfolios": {
+            source_id: "manager.portfolios",
+            relation: "portfolios",
+            availability: "AVAILABLE" as const,
+            completeness: "COMPLETE" as const,
+            freshness: "FRESH" as const,
+            reason_code: null,
+            as_of: new Date().toISOString(),
+            items: [{ fields: { portfolio_id: "port_okx_1" } }],
+          },
+          "manager.deployments:strategy_deployments": {
+            source_id: "manager.deployments",
+            relation: "strategy_deployments",
+            availability: "AVAILABLE" as const,
+            completeness: "COMPLETE" as const,
+            freshness: "FRESH" as const,
+            reason_code: null,
+            as_of: new Date().toISOString(),
+            items: [{ fields: { portfolio_id: "port_okx_1", strategy_id: "strat_okx_1", deployment_id: "dep_okx_1", account_id: "acc_okx_1" } }],
+          },
+        },
+      },
+    };
+    const snapshot = vi.fn(async () => fakeSnapshot);
+    const portfolioEquityStandings = vi.fn(async () => []);
+    const analytics = new LocalQueryAnalyticsService(
+      cfg,
+      { snapshot, portfolioEquityStandings } as unknown as ExecutionProfileProjectionRepository,
+    );
+    const p360 = new Portfolio360LocalService(
+      analytics,
+      cfg,
+      { snapshot, portfolioEquityStandings } as unknown as ExecutionProfileProjectionRepository,
+    );
+
+    const out = await p360.crossEquity(principal(), "port_okx_1", "paper");
+    expect((out.analytics as { panel_state: string }).panel_state).toBe("empty");
+    expect(snapshot).toHaveBeenCalledWith(WORKSPACE_ID, "paper", "PAPER_OKX_SWAP");
+    expect(portfolioEquityStandings).toHaveBeenCalledWith(
+      WORKSPACE_ID,
+      "paper",
+      "PAPER_OKX_SWAP",
+      "manager.performance:portfolio_equity_snapshots",
+      undefined,
+    );
+  });
+
+  it("ManagerModelService and ManagerSeriesService default paper reads to PAPER_OKX_SWAP", () => {
+    const cfg = okxConfig();
+    const nativeAccount = { scopes: { hasNativeCurrentRelations: () => true } };
+    const scopes = {} as ExecutionReadScopes;
+    const pool = {} as Pool;
+    const modelSvc = new ManagerModelService(pool, scopes, cfg, undefined, nativeAccount as never);
+    const seriesSvc = new ManagerSeriesService(pool, scopes, cfg, undefined, nativeAccount as never);
+
+    expect(modelSvc.shouldUseNativeCurrent(principal(), { environment: "paper" })).toBe(true);
+    expect(modelSvc.shouldUseNativeCurrent(principal(), { environment: "paper", profile_id: "PAPER_OKX_SWAP" })).toBe(true);
+    expect(seriesSvc.shouldUseNativeCurrent(principal(), {
+      environment: "paper",
+      metric: "NAV",
+      subjects: [{ subject_type: "FUND" }],
+      window: "7D",
+    })).toBe(true);
+    expect(seriesSvc.shouldUseNativeCurrent(principal(), {
+      environment: "paper",
+      profile_id: "PAPER_OKX_SWAP",
+      metric: "NAV",
+      subjects: [{ subject_type: "FUND" }],
+      window: "7D",
+    })).toBe(true);
+  });
+
+  it("ExecutionFinancialChartController and Service accept allow-listed profile_id=PAPER_OKX_SWAP and refuse unlisted profiles with 400", async () => {
+    const cfg = okxConfig({
+      FEATURE_EXECUTION_CURRENT_SOURCE_PAPER: "true",
+      EXECUTION_EDGE_PAPER_ORIGIN: "https://paper-edge.internal",
+      EXECUTION_EDGE_PAPER_AUDIENCE: "portal-execution-edge-paper",
+      EXECUTION_PAPER_READ_PROFILE_ID: "PAPER_BINANCE_USDM",
+      EXECUTION_PAPER_READ_ALLOWED_PROFILE_IDS: ["PAPER_OKX_SWAP"],
+    });
+    const series = vi.fn(async () => ({
+      state: "EMPTY" as const,
+      reasonCode: null,
+      revision: {
+        readModelRevision: "rev_okx_1",
+        projectionEpoch: "ep_okx_1",
+        projectionSequence: 2,
+        payloadDigest: `sha256:${"b".repeat(64)}`,
+        sourceCatalogueSha256: null,
+      },
+      observation: {
+        availability: "AVAILABLE" as const,
+        completeness: "COMPLETE" as const,
+        freshness: "FRESH" as const,
+        asOf: new Date("2026-11-29T00:00:00Z"),
+        receivedAt: new Date("2026-11-29T00:00:01Z"),
+      },
+      sourceRows: "0",
+      numericRows: "0",
+      rejectedRows: "0",
+      seriesCount: "0",
+      oldestAvailableAt: null,
+      newestAvailableAt: null,
+      points: [],
+      downsample: null,
+    }));
+    const chartService = new ExecutionFinancialChartService(
+      cfg,
+      { revision: vi.fn(async () => null), series } as unknown as ExecutionDurableFinancialRepository,
+      {} as unknown as ExecutionDurableMirrorRepository,
+      {} as unknown as ExecutionFinancialQueryCursorRepository,
+    );
+    const controller = new ExecutionFinancialChartController(
+      chartService,
+      { canReadExecution: async () => true } as unknown as WorkspacesRepository,
+      cfg,
+    );
+    const req = {
+      portalUser: principal().user,
+      portalWorkspaceId: WORKSPACE_ID,
+      portalSession: principal().session,
+    } as never;
+
+    const okxRes = await controller.chart(req, {
+      environment: "paper",
+      profile_id: "PAPER_OKX_SWAP",
+      subject_kind: "account",
+      subject_id: "acct@v1@paper@okx@acc_1",
+      metric: "equity",
+      viewport_px: "640",
+    });
+    expect(okxRes.profile_id).toBe("PAPER_OKX_SWAP");
+    expect(series).toHaveBeenCalledWith(expect.objectContaining({ profileId: "PAPER_OKX_SWAP" }));
+
+    await expect(controller.chart(req, {
+      environment: "paper",
+      profile_id: "PAPER_DNSE_VNM",
+      subject_kind: "account",
+      subject_id: "acct@v1@paper@okx@acc_1",
+      metric: "equity",
+      viewport_px: "640",
+    })).rejects.toMatchObject({ code: "EDS07_CHART_QUERY_INVALID", status: 400 });
   });
 });

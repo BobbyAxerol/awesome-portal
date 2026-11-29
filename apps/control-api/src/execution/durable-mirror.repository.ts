@@ -220,7 +220,18 @@ const CURRENT_KEY_FIELDS: Readonly<Record<string, readonly string[]>> = {
   "manager.current.account-sync-current-state:account_sync_current_state": ["account_id"],
   "manager.current.account-sync-snapshots:account_sync_snapshots": ["sync_id"],
   "manager.current.account-policies:account_policies": ["account_policy_id"],
+  "manager.current.risk-profiles:risk_profiles": ["strategy_id", "mode", "venue", "instrument_id"],
 };
+
+/** Strategy-wide default risk profiles publish `instrument_id: ""` as a genuine key component. */
+const EMPTY_STRING_ALLOWED_KEY_FIELDS: Readonly<Record<string, ReadonlySet<string>>> = {
+  "manager.current.risk-profiles:risk_profiles": new Set(["instrument_id"]),
+};
+
+/** Return every range and current-entity relation key recognized by the Durable Mirror writer. */
+export function durableMirrorKnownRelationKeys(): readonly string[] {
+  return [...new Set([...Object.keys(RANGE_RELATIONS), ...Object.keys(CURRENT_KEY_FIELDS)])].sort();
+}
 
 @Injectable()
 export class ExecutionDurableMirrorRepository implements DurableMirrorWriter {
@@ -1020,10 +1031,15 @@ function rangeCandidates(
   return { rows: candidates, gaps };
 }
 
-function entityKeyFor(relationKey: string, fields: Record<string, ProjectionScalar>): string | null {
+/** Exported for mirror completeness tests: derive deterministic entity_key matching ingest checks. */
+export function entityKeyFor(relationKey: string, fields: Record<string, ProjectionScalar>): string | null {
   const keys = CURRENT_KEY_FIELDS[relationKey];
   if (!keys) return null;
-  const values = keys.map((key) => scalarText(fields[key]));
+  const emptyAllowed = EMPTY_STRING_ALLOWED_KEY_FIELDS[relationKey];
+  const values = keys.map((key) =>
+    emptyAllowed?.has(key)
+      ? (typeof fields[key] === "string" ? fields[key] : null)
+      : scalarText(fields[key]));
   return values.some((value) => value === null) ? null : canonical(values);
 }
 

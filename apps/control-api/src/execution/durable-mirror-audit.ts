@@ -92,8 +92,19 @@ export interface DurableMirrorAuditReport {
   readonly range_parity: readonly DurableMirrorRangeParityRow[];
   readonly integrity: Readonly<{
     gap_findings_total: number;
+    current_batch_gap_findings_total: number;
+    historical_gap_findings_total: number;
     conflict_findings_total: number;
-    findings: ReadonlyArray<{ kind: "GAP" | "CONFLICT"; relation_key: string; reason_code: string; findings: number }>;
+    current_batch_conflict_findings_total: number;
+    findings: ReadonlyArray<{
+      kind: "GAP" | "CONFLICT";
+      relation_key: string;
+      reason_code: string;
+      findings: number;
+      current_batch_findings: number;
+      first_detected_at: string | null;
+      last_detected_at: string | null;
+    }>;
   }>;
 }
 
@@ -135,6 +146,9 @@ interface IntegrityGroupRow {
   relation_key: string;
   reason_code: string;
   findings: string;
+  current_batch_findings: string;
+  first_detected_at: Date | string | null;
+  last_detected_at: Date | string | null;
 }
 
 const toIso = (value: Date | string | null | undefined): string | null => {
@@ -225,25 +239,23 @@ export async function auditDurableMirrorScope(
         )
       : { rows: [] as ObservationRow[] };
 
+    const currentBatchId = revRow?.batch_id ?? null;
+    const queryIntegrityAgg = (table: "execution_durable_mirror_gaps" | "execution_durable_mirror_conflicts") =>
+      client.query<IntegrityGroupRow>(
+        `SELECT relation_key, reason_code, count(*)::text AS findings,
+                count(*) FILTER (WHERE $4::uuid IS NOT NULL AND batch_id = $4::uuid)::text AS current_batch_findings,
+                min(detected_at) AS first_detected_at, max(detected_at) AS last_detected_at
+           FROM ${table}
+          WHERE workspace_id=$1 AND environment=$2 AND profile_id=$3
+          GROUP BY relation_key, reason_code
+          ORDER BY relation_key ASC, reason_code ASC`,
+        [scope.workspaceId, scope.environment, scope.profileId, currentBatchId],
+      );
     const [legacyMap, mirrorMap, gapsRes, conflictsRes] = await Promise.all([
       queryRangeAgg(client, "execution_timeseries_history", scope, DURABLE_MIRROR_AUDIT_RANGE_RELATIONS),
       queryRangeAgg(client, "execution_durable_mirror_range_rows", scope, DURABLE_MIRROR_AUDIT_RANGE_RELATIONS),
-      client.query<IntegrityGroupRow>(
-        `SELECT relation_key, reason_code, count(*)::text AS findings
-           FROM execution_durable_mirror_gaps
-          WHERE workspace_id=$1 AND environment=$2 AND profile_id=$3
-          GROUP BY relation_key, reason_code
-          ORDER BY relation_key ASC, reason_code ASC`,
-        [scope.workspaceId, scope.environment, scope.profileId],
-      ),
-      client.query<IntegrityGroupRow>(
-        `SELECT relation_key, reason_code, count(*)::text AS findings
-           FROM execution_durable_mirror_conflicts
-          WHERE workspace_id=$1 AND environment=$2 AND profile_id=$3
-          GROUP BY relation_key, reason_code
-          ORDER BY relation_key ASC, reason_code ASC`,
-        [scope.workspaceId, scope.environment, scope.profileId],
-      ),
+      queryIntegrityAgg("execution_durable_mirror_gaps"),
+      queryIntegrityAgg("execution_durable_mirror_conflicts"),
     ]);
 
     await client.query("ROLLBACK");
@@ -311,20 +323,21 @@ export async function auditDurableMirrorScope(
       });
     });
 
-    const gapFindings = gapsRes.rows.map((r) => ({
-      kind: "GAP" as const,
+    const mapFinding = (kind: "GAP" | "CONFLICT", r: IntegrityGroupRow) => ({
+      kind,
       relation_key: r.relation_key,
       reason_code: r.reason_code,
       findings: Number(r.findings),
-    }));
-    const conflictFindings = conflictsRes.rows.map((r) => ({
-      kind: "CONFLICT" as const,
-      relation_key: r.relation_key,
-      reason_code: r.reason_code,
-      findings: Number(r.findings),
-    }));
+      current_batch_findings: Number(r.current_batch_findings ?? 0),
+      first_detected_at: toIso(r.first_detected_at),
+      last_detected_at: toIso(r.last_detected_at),
+    });
+    const gapFindings = gapsRes.rows.map((r) => mapFinding("GAP", r));
+    const conflictFindings = conflictsRes.rows.map((r) => mapFinding("CONFLICT", r));
     const gapTotal = gapFindings.reduce((acc, f) => acc + f.findings, 0);
+    const currentBatchGapTotal = gapFindings.reduce((acc, f) => acc + f.current_batch_findings, 0);
     const conflictTotal = conflictFindings.reduce((acc, f) => acc + f.findings, 0);
+    const currentBatchConflictTotal = conflictFindings.reduce((acc, f) => acc + f.current_batch_findings, 0);
 
     const blockingReasons: DurableMirrorAuditBlocker[] = [];
     if (mode === "LEGACY_ONLY") blockingReasons.push("MIRROR_WRITE_DISABLED");
@@ -365,7 +378,10 @@ export async function auditDurableMirrorScope(
       range_parity: Object.freeze(rangeParity),
       integrity: Object.freeze({
         gap_findings_total: gapTotal,
+        current_batch_gap_findings_total: currentBatchGapTotal,
+        historical_gap_findings_total: Math.max(0, gapTotal - currentBatchGapTotal),
         conflict_findings_total: conflictTotal,
+        current_batch_conflict_findings_total: currentBatchConflictTotal,
         findings: Object.freeze([...gapFindings, ...conflictFindings]),
       }),
     });

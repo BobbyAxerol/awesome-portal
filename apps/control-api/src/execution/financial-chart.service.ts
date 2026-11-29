@@ -3,7 +3,7 @@ import { Inject, Injectable, Optional } from "@nestjs/common";
 import { ExecutionReadScopes, ExecutionReadScopeError, scopeAllowsField, scopeReadPopulation,
   type AuthorizedExecutionReadScope, type ReadScopeRequirement } from "../execution-v2/read-scope";
 import { accessDigest } from "../execution-v2/access-policy";
-import { ControlApiConfig, paperReadProfileId } from "../config";
+import { ControlApiConfig, paperReadProfileId, resolvePaperReadProfile } from "../config";
 import type { AuthSession, PortalUser } from "../domain";
 import { CONTROL_API_CONFIG } from "../tokens";
 import {
@@ -66,6 +66,7 @@ interface FinancialPrincipal {
 
 export interface FinancialChartQuery {
   environment: ProjectionEnvironment;
+  profileId?: string;
   subject: { kind: FinancialSubjectKind; id: string };
   metric: Eds07FinancialMetric;
   fromMs: number | null;
@@ -76,6 +77,7 @@ export interface FinancialChartQuery {
 
 export interface RiskDecisionQuery {
   environment: ProjectionEnvironment;
+  profileId?: string;
   subject: { kind: FinancialSubjectKind; id: string };
   decisionKind: Eds07DecisionKind;
   fromMs: number | null;
@@ -174,12 +176,13 @@ export class ExecutionFinancialChartService {
     validateChartQuery(query);
     const binding = metricBinding(query.subject.kind, query.metric);
     return this.authorized(principal, query, binding?.relationKey ?? "unsupported-financial-metric", [metricPermission(query.metric), "currency", "account_id", "timestamp_ms"],
+      "EDS07_CHART_QUERY_INVALID",
       scope => this.chartRead(principal, query, scope));
   }
 
   private async chartRead(principal: FinancialPrincipal, query: FinancialChartQuery, authorizedScope?: AuthorizedExecutionReadScope) {
     validateChartQuery(query);
-    const profileId = profileIdFor(this.config, query.environment);
+    const profileId = profileIdFor(this.config, query.environment, query.profileId, "EDS07_CHART_QUERY_INVALID");
     const operationId = "executionFinancialChartV1";
     const disabled = durableMirrorReadDisabled(this.config);
     if (disabled || !profileId) {
@@ -224,12 +227,13 @@ export class ExecutionFinancialChartService {
     validateDecisionQuery(query);
     return this.authorized(principal, query, query.decisionKind === "risk_grants" ? "manager.risk:risk_grants" : "manager.risk:sizing_decisions",
       [query.decisionKind === "risk_grants" ? "risk_grant_id" : "decision_id", "strategy_id", "account_id", "venue", "environment", "created_at"],
+      "EDS07_DECISION_QUERY_INVALID",
       scope => this.decisionRead(principal, query, scope));
   }
 
   private async decisionRead(principal: FinancialPrincipal, query: RiskDecisionQuery, authorizedScope?: AuthorizedExecutionReadScope) {
     validateDecisionQuery(query);
-    const profileId = profileIdFor(this.config, query.environment);
+    const profileId = profileIdFor(this.config, query.environment, query.profileId, "EDS07_DECISION_QUERY_INVALID");
     const operationId = query.decisionKind === "risk_grants"
       ? "executionRiskGrantRecordsV1"
       : "executionSizingDecisionRecordsV1";
@@ -351,9 +355,10 @@ export class ExecutionFinancialChartService {
   }
 
   private async authorized<T>(principal: FinancialPrincipal, query: FinancialChartQuery | RiskDecisionQuery,
-    relationKey: string, fields: string[], read: (scope?: AuthorizedExecutionReadScope) => Promise<T>): Promise<T> {
+    relationKey: string, fields: string[], invalidCode: "EDS07_CHART_QUERY_INVALID" | "EDS07_DECISION_QUERY_INVALID",
+    read: (scope?: AuthorizedExecutionReadScope) => Promise<T>): Promise<T> {
+    const profileId = profileIdFor(this.config, query.environment, query.profileId, invalidCode);
     if (!this.scopes) return read(); // Explicit old manual constructors only; mounted service injects scopes.
-    const profileId = profileIdFor(this.config, query.environment);
     if (!profileId) throw new ExecutionReadScopeError("EXECUTION_READ_AUTHORITY_UNAVAILABLE", 503);
     const revision = await this.financial.revision({ workspaceId: principal.workspaceId, environment: query.environment, profileId });
     const action: ReadScopeRequirement["action"] = query.subject.kind === "portfolio" ? "portfolio.read" : query.subject.kind === "account" ? "account.read" : "alpha.read";
@@ -666,7 +671,24 @@ function decisionHistorySemantics(kind: Eds07DecisionKind): string {
     : "AVAILABLE_DECISION_RECORDS_NOT_SIGNAL_INTENT_FUNNEL";
 }
 
-function profileIdFor(config: ControlApiConfig, environment: ProjectionEnvironment): string | null {
+function profileIdFor(
+  config: ControlApiConfig,
+  environment: ProjectionEnvironment,
+  requestedProfileId?: string,
+  invalidCode: "EDS07_CHART_QUERY_INVALID" | "EDS07_DECISION_QUERY_INVALID" = "EDS07_CHART_QUERY_INVALID",
+): string | null {
+  if (requestedProfileId !== undefined) {
+    if (environment === "paper") {
+      const resolved = resolvePaperReadProfile(config, requestedProfileId);
+      if (resolved === null) throw new FinancialChartError(invalidCode, 400);
+      return resolved ?? null;
+    }
+    const configured = environment === "sandbox"
+      ? config.EXECUTION_EDGE_SANDBOX_PROFILE_ID
+      : config.EXECUTION_EDGE_LIVE_PROFILE_ID;
+    if (configured !== requestedProfileId) throw new FinancialChartError(invalidCode, 400);
+    return configured;
+  }
   return environment === "paper" ? (paperReadProfileId(config) ?? config.EXECUTION_EDGE_PAPER_PROFILE_ID ?? null)
     : environment === "sandbox" ? config.EXECUTION_EDGE_SANDBOX_PROFILE_ID ?? null
       : config.EXECUTION_EDGE_LIVE_PROFILE_ID ?? null;

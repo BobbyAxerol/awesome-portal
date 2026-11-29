@@ -898,13 +898,15 @@ describe("Account 360: states", () => {
     expect(screen.queryByRole("tablist")).toBeNull();
   });
 
-  it("a partial resource keeps its body under a Partial line, and names the gap", async () => {
+  it("a partial resource keeps its body under a Partial line, and names the gap without leaking raw machine codes", async () => {
     stubFetch();
     account("acc_okx_main");
     await loaded360("OKX main");
-    expect((await screen.findAllByText(/BROKER_SYNC_UNAVAILABLE/)).length).toBeGreaterThan(0);
+    await screen.findByText(/Source status:/);
+    expect(document.querySelector(".exec-acct-note[data-code*='BROKER_SYNC_UNAVAILABLE']")).not.toBeNull();
     expect(document.querySelector(".exec-acct-note")?.textContent).not.toMatch(/^Source reasons:/);
-    expect(whyText(screen.getByText("No data: Broker sync").parentElement)).toContain("Broker sync: BROKER_SYNC_UNAVAILABLE");
+    expect(document.body.textContent).not.toMatch(/\bEDS0[47]_[A-Z0-9_]+\b/);
+    expect(whyText(screen.getByText("No data: Broker sync").parentElement)).toContain("Broker sync: broker sync unavailable");
     expect(screen.getByRole("tablist", { name: "Account sections" })).toBeTruthy();
     expect(screen.getByText("Broker sync \u2014")).toBeTruthy();
     expect(screen.getByRole("group", { name: "Authorities" }).textContent).toContain("Not available");
@@ -929,11 +931,11 @@ describe("Account 360: states", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Binance sub account" })).toBeTruthy();
   });
 
-  it("a margin source gap is said, with the source's code, and the margin cells are Not available", async () => {
+  it("a margin source gap is said in plain language, and the margin cells are Not available", async () => {
     stubFetch();
     account("acc_bnc_sub");
     await loaded360("Binance sub account");
-    expect(whyText(screen.getByText("No data: Margin").parentElement)).toContain("Margin: MARGIN_SOURCE_GAP");
+    expect(whyText(screen.getByText("No data: Margin").parentElement)).toContain("Margin: margin source gap");
     const margin = screen.getByRole("region", { name: "Margin" });
     expect(margin.textContent).toContain("Initial margin\u2014");
     expect(margin.textContent).toContain("Maintenance\u2014");

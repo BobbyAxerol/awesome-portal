@@ -11,6 +11,7 @@ import { PanelState } from "../../../components/states";
 import { EventFeed, SectionPanel } from "../../blocks";
 import { ChartTools, EquityPanel } from "../../charts";
 import { snapshotEquitySeries, snapshotPartialReason } from "../../charts/snapshotEquity";
+import { plainReason } from "../../plainReason";
 import { useAccountEquity, useSubjectPages } from "./reads";
 import { FE, activityRows, equityModel, type BindingEnv } from "./model";
 import { Np } from "./parts";
@@ -71,7 +72,7 @@ export function EquityBlock({ api, accountId, environment, workspaceId, currency
     if (fallback !== null) return fallback;
     return (
       <SectionPanel title="Account equity" aside="Internal ledger · this sleeve">
-        <PanelState status={read.status} reason={read.reason} />
+        <PanelState status={read.status} reason={plainReason(read.reason).text} />
       </SectionPanel>
     );
   }
@@ -117,7 +118,7 @@ export function DrawdownBlock({ api, accountId, environment, workspaceId, curren
     return <SectionPanel title="Drawdown" aside={aside}><PanelState status="unavailable" reason="The account resource did not say which environment it is in, so no series was asked for." /></SectionPanel>;
   }
   if (read.phase === "loading" || read.phase === "idle") return <SectionPanel title="Drawdown" aside={aside}><PanelState status="loading" /></SectionPanel>;
-  if (read.phase === "error") return <SectionPanel title="Drawdown" aside={aside}><PanelState status={read.status} reason={read.reason} /></SectionPanel>;
+  if (read.phase === "error") return <SectionPanel title="Drawdown" aside={aside}><PanelState status={read.status} reason={plainReason(read.reason).text} /></SectionPanel>;
   const chart = read.value;
   const series = chart.metric !== null && chart.metric !== "drawdown"
     ? null

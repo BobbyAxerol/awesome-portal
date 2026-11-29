@@ -282,6 +282,9 @@ function Loaded({ api, accountId, profile, inferredPaperProfile, staleReason, re
   const coverage = profile.objects.profile_coverage as { paper?: { profile_id?: unknown } } | undefined;
   const paperDelivered = typeof coverage?.paper?.profile_id === "string" ? coverage.paper.profile_id : null;
   const reason = resourceReason(profile);
+  const readableReason = reason !== undefined
+    ? [...new Set(reason.split(/\s*\u00b7\s*/).map((part) => plainReason(part).text).filter(Boolean))].join(" · ")
+    : undefined;
   const chipStatesStale = status === "stale" && fresh.kind === "stale";
   return (
     <div className="exec-acct-v2" data-screen="account-360-v2" data-view={mode}>
@@ -351,28 +354,24 @@ function Loaded({ api, accountId, profile, inferredPaperProfile, staleReason, re
       {view.gaps.length > 0 ? (
         <p className="exec-acct-note" role="status">
           <span>No data: {view.gaps.map((gap) => RELATION_LABEL[gap.relation] ?? gap.relation).join(", ")}</span>
-          <GapWhy name="Why not available" rows={view.gaps.map((gap) => `${RELATION_LABEL[gap.relation] ?? gap.relation}: ${gap.code}`)} />
+          <GapWhy name="Why not available" rows={view.gaps.map((gap) => `${RELATION_LABEL[gap.relation] ?? gap.relation}: ${plainReason(gap.code).text}`)} />
         </p>
       ) : null}
-      {reason !== undefined && status !== "ok" ? (() => {
-        const readable = [...new Set(reason.split(/\s*\u00b7\s*/).map((part) => plainReason(part).text).filter(Boolean))].join(" · ");
-        return (
-          <p className="exec-acct-note" data-code={reason}>
-            Source status: {readable}
-            <span className="exec-acct-sr"> ({reason})</span>
-          </p>
-        );
-      })() : null}
+      {readableReason !== undefined && status !== "ok" ? (
+        <p className="exec-acct-note" data-code={reason}>
+          Source status: {readableReason}
+        </p>
+      ) : null}
 
       {status === "empty" ? (
         <PanelState status="empty" reason="The account resource published no rows for this account." />
       ) : status === "unavailable" || status === "denied" ? (
-        <PanelState status={status} reason={reason ?? "The account resource is withheld and gave no reason."} />
+        <PanelState status={status} reason={readableReason ?? "The account resource is withheld and gave no reason."} />
       ) : status === "ok" ? (
         body
       ) : (
         // The header chip already says "Stale" (and the as-of beside it): do not say it twice. Partial has no chip, so it keeps its sentence.
-        <StateBoundary status={status} quiet={chipStatesStale} reason={reason ?? (chipStatesStale ? undefined : boundaryReason(status, asOf))}>{body}</StateBoundary>
+        <StateBoundary status={status} quiet={chipStatesStale} reason={readableReason ?? (chipStatesStale ? undefined : boundaryReason(status, asOf))}>{body}</StateBoundary>
       )}
     </div>
   );

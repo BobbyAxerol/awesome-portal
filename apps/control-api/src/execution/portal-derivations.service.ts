@@ -5,7 +5,7 @@ import { ExecutionReadScopes, ExecutionReadScopeError, type AuthorizedExecutionR
 import { scopedRetainedRows, fenceRetainedSnapshot, retainedFieldAllowed } from "./retained-operation-page";
 import { joinRetainedConditionalLegLinks } from "./retained-business-aliases";
 import { projectionRowVisible } from "../execution-v2/read-projection";
-import { ControlApiConfig } from "../config";
+import { ControlApiConfig, paperReadProfileId } from "../config";
 import { projectionExpired } from "./retained-read-profile";
 import type { AuthSession, PortalUser } from "../domain";
 import { CONTROL_API_CONFIG } from "../tokens";
@@ -624,7 +624,7 @@ function relation(snapshot: ProfileProjectionSnapshot, key: string): ProjectionR
 }
 
 function profileIdFor(environment: Environment, config: ControlApiConfig): string | undefined {
-  return environment === "paper" ? config.EXECUTION_EDGE_PAPER_PROFILE_ID
+  return environment === "paper" ? (paperReadProfileId(config) ?? config.EXECUTION_EDGE_PAPER_PROFILE_ID)
     : environment === "sandbox" ? config.EXECUTION_EDGE_SANDBOX_PROFILE_ID
       : config.EXECUTION_EDGE_LIVE_PROFILE_ID;
 }

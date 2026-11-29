@@ -19,6 +19,13 @@ import { sumExactDecimals } from "../research/exact-decimal";
  *    the wire echoes are COMPARED and a mismatch refuses.
  * Whole-read 503 traps (duplicate snapshot facts, unpaired INTERNAL_TRANSFER legs) and a census tuple without facts are refused here,
  * so the previous head keeps being served.
+ *
+ * Confirmed TS S6 answers (2026-11-29 `TS_REPLY_TO_NEON4_100PCT_CERTIFICATION_20261129.md`):
+ *  - Q1 (`members[].owner_user_id`): opaque TS UUID (`public.ts_users.user_id`), NEVER joined to Portal `usr_*` IDs.
+ *  - Q2 (`cut.source_epoch`): operator-set TS lineage label (`TS_PORTAL_MANAGER_PUBLICATION_SOURCE_EPOCH`); pinned via
+ *    `expected_wire_source_epoch` so an epoch change refuses with `MANAGER_PUBLICATION_REBUILD_REQUIRED`.
+ *  - Q4 (`ts-unpinned:*` -> pinned): `(alpha_id, alpha_version_id)` changes when pinned (1:1 map lives in
+ *    `pm_registry.research_associations`); series/score history restarts on the new tuple key.
  */
 export type ManagerPublicationErrorCode =
   | "MANAGER_PUBLICATION_SCOPE_MISMATCH" | "MANAGER_PUBLICATION_SEAL_MISMATCH" | "MANAGER_PUBLICATION_NOT_QUALIFIED"
