@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ai-native.example/bridge/v1/tool_result.v1.json",
+  "title": "ai_native.agent_bridge.tool_result.v1",
+  "description": "status PROPOSED · BASELINE_RECEIVED 7818d563 (2026-10-22). submit_tool_results item (V11 §9.3). thanhvuong's tool gateway produces it after domain policy; Bobby forwards it to the model. One result per tool_call_id; a retry with the same request_key is idempotent and never re-runs the tool. Output is bounded and marked untrusted.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "turn_id", "attempt_id", "tool_call_id", "request_key", "outcome", "operation_receipt_ref"],
+  "properties": {
+    "schema_version": {"const": "ai_native.agent_bridge.tool_result.v1"},
+    "turn_id": {"$ref": "#/$defs/ref"},
+    "attempt_id": {"$ref": "#/$defs/ref"},
+    "tool_call_id": {"$ref": "#/$defs/ref"},
+    "request_key": {"$ref": "#/$defs/ref", "description": "turn_id:attempt_id:tool_call_id"},
+    "outcome": {"enum": ["SUCCEEDED", "FAILED", "DENIED", "CANCELLED", "TIMED_OUT"]},
+    "operation_receipt_ref": {"type": ["string", "null"], "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:\\-]{0,199}$", "description": "Receipt read before any retry (V11 §9.6). Null only when nothing was dispatched."},
+    "output": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "content", "artifact_ref", "truncated", "content_trust"],
+      "properties": {
+        "kind": {"enum": ["INLINE_BOUNDED", "ARTIFACT_REF"]},
+        "content": {"type": ["string", "null"], "maxLength": 32768},
+        "artifact_ref": {"type": ["string", "null"], "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:\\-]{0,199}$"},
+        "truncated": {"type": "boolean"},
+        "content_trust": {"const": "UNTRUSTED_TOOL_OUTPUT"}
+      }
+    },
+    "failure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message_safe", "retryable"],
+      "properties": {
+        "code": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]{1,63}$"},
+        "message_safe": {"type": "string", "minLength": 1, "maxLength": 500},
+        "retryable": {"type": "boolean"}
+      }
+    },
+    "produced_at": {"type": "string", "format": "date-time"}
+  },
+  "oneOf": [
+    {"properties": {"outcome": {"const": "SUCCEEDED"}}, "required": ["output"], "not": {"required": ["failure"]}},
+    {"properties": {"outcome": {"enum": ["FAILED", "DENIED", "CANCELLED", "TIMED_OUT"]}}, "required": ["failure"], "not": {"required": ["output"]}}
+  ],
+  "$defs": {
+    "ref": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:\\-]{0,199}$"}
+  }
+}

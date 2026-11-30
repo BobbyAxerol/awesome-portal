@@ -63,7 +63,10 @@ function mount(hash = "") {
 }
 
 async function settled(hash = "") {
-  const view = mount(hash);
+  let view!: ReturnType<typeof mount>;
+  await act(async () => {
+    view = mount(hash);
+  });
   await waitFor(() => expect(view.container.querySelector("[data-surface]")).toBeTruthy());
   await waitFor(() => expect(view.container.querySelector("[data-readiness='READY']")).toBeTruthy());
   return view;

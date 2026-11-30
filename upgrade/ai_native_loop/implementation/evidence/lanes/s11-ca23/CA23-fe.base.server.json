@@ -1,0 +1,38 @@
+{
+  "schema_version": "ai_native.lane_receipt.v1",
+  "lane": "CA23-fe",
+  "machine": "linux-x86_64 python-3.10.12",
+  "tree": "base",
+  "command": "TZ=UTC npx vitest run",
+  "exit_code": 1,
+  "files": 497,
+  "passed": 27820,
+  "failed": 20,
+  "skipped": 3,
+  "failing_files": [
+    "apps/portal/frontend/src/app/PortalShell.test.tsx",
+    "apps/portal/frontend/src/app/displayMenu.test.tsx",
+    "apps/portal/frontend/src/app/presentation.test.tsx",
+    "apps/portal/frontend/src/app/topBarRunCrumbCollapse.test.tsx",
+    "apps/portal/frontend/src/app/topBarRunLabel.test.tsx",
+    "apps/portal/frontend/src/execution/analyticsProblem.test.ts",
+    "apps/portal/frontend/src/execution/edgePathContract.test.ts",
+    "apps/portal/frontend/src/execution/r2Ledger.test.ts",
+    "apps/portal/frontend/src/execution/realtimeProducerConsumer.test.tsx",
+    "apps/portal/frontend/src/execution/sse.test.ts",
+    "apps/portal/frontend/src/execution/v2/screens/access/mount.test.tsx",
+    "apps/portal/frontend/src/features/planning/planningRoutes.test.ts",
+    "apps/portal/frontend/src/research/FoldTimeline.test.tsx",
+    "apps/portal/frontend/src/research/LinkedWindowCalendar.test.tsx",
+    "apps/portal/frontend/src/research/dataDeclaration.v2.test.tsx",
+    "apps/portal/frontend/src/research/declarationEstimate.test.tsx",
+    "apps/portal/frontend/src/research/newRun.test.tsx",
+    "apps/portal/frontend/src/styles/tokens.test.ts"
+  ],
+  "file_counts": {
+    "passed": 479,
+    "failed": 18,
+    "skipped": 0
+  },
+  "source_format": "vitest-json"
+}

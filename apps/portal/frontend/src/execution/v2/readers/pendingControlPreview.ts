@@ -49,7 +49,7 @@ export const PENDING_PROBLEM_CODES = [
   "RECEIPT_REVISION_CONFLICT", "RECEIPT_PAYLOAD_CONFLICT", "STEP_UP_REQUIRED", "STEP_UP_REJECTED", "ACCESS_RESOURCE_NOT_FOUND",
   "ACCESS_RETRY_REQUIRED", "ACCESS_SCOPE_LIMIT_EXCEEDED", "ACCESS_CURSOR_INVALID", "ORIGIN_MISSING", "ORIGIN_DENIED", "CSRF_MISSING",
   "CSRF_INVALID", "SESSION_REQUIRED", "WORKSPACE_PROVISIONING_CONFLICT", "PORTAL_AUTHORITY_UNAVAILABLE", "REQUEST_REJECTED",
-  "PORTAL_READ_STORE_UNAVAILABLE", "INTERNAL_ERROR",
+  "SERVICE_UNAVAILABLE", "PORTAL_READ_STORE_UNAVAILABLE", "INTERNAL_ERROR",
 ] as const;
 export type PendingProblemCode = (typeof PENDING_PROBLEM_CODES)[number];
 
@@ -196,6 +196,7 @@ const WORDS: Partial<Record<PendingProblemCode, string>> = {
   PENDING_CONTROL_CAPACITY_EXCEEDED: "The control is at capacity. Try again later.",
   PENDING_CONTROL_RECEIPT_UNVERIFIED: "The last receipt for this recall could not be verified, so nothing can be previewed.",
   PENDING_CONTROL_UNAVAILABLE: "The control is not available right now.",
+  SERVICE_UNAVAILABLE: "The service is temporarily unavailable. Check its status before trying again.",
   PENDING_CONTROL_INPUT_INVALID: "The server did not accept the request as built.",
   POLICY_REVISION_CONFLICT: "The access policy changed since this screen was read. Reload it.",
   STEP_UP_REQUIRED: "A fresh step-up is required for this control.",

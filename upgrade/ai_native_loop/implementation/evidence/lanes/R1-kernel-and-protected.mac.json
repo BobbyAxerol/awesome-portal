@@ -1,0 +1,20 @@
+{
+  "schema_version": "ai_native.lane_receipt.v1",
+  "lane": "R1-protected",
+  "machine": "darwin-arm64 node-v24.11.1 python-3.13.3 (Mac, 18 cpu)",
+  "tree": "pushed@7fa9910b and sb_s9_q2",
+  "command": "cd apps/portal && shasum -a 256 -c strategy/PROTECTED_SHA256; git diff --numstat 7818d563..HEAD -- apps/control-api/src/research apps/portal/frontend/src/research apps/portal/strategy apps/portal/backend/src/portal_api ':(exclude)apps/portal/backend/src/portal_api/ai_native' | wc -l",
+  "exit_code": 0,
+  "files": 2,
+  "passed": 2,
+  "failed": 0,
+  "skipped": 0,
+  "failing_files": [],
+  "file_counts": {
+    "passed": 2,
+    "failed": 0,
+    "skipped": 0
+  },
+  "source_format": "shell",
+  "note": "strategy/main.py: OK on both trees; protected numstat = 0 lines (empty)"
+}

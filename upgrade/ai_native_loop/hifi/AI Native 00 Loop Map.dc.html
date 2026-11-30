@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<title>AI Native — Loop Map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300..600;1,6..72,400&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&display=swap">
+<style>
+  html, body { margin:0; padding:0; background:#faf9f5; }
+  * { box-sizing: border-box; }
+  a { color:#0f4c5c; text-decoration:none; }
+  a:hover { color:#226173; text-decoration:underline; }
+  button { font:inherit; cursor:pointer; transition: border-color 120ms cubic-bezier(.2,0,.2,1), background 120ms cubic-bezier(.2,0,.2,1); }
+  @media (prefers-reduced-motion: reduce) { button { transition:none; } }   /* v4.3 a11y (guide v0.4 §26.4) */
+  button:focus-visible, a:focus-visible, textarea:focus-visible { outline:none; box-shadow:0 0 0 2px #ffffff, 0 0 0 4px #0f4c5c; }
+  ::selection { background:#9a6a1f; color:#ffffff; }
+  .mono { font-family:'JetBrains Mono',monospace; }
+  .serif { font-family:Newsreader,Georgia,serif; }
+  .lbl { font-size:10px; text-transform:uppercase; letter-spacing:.07em; font-weight:500; color:#4e5a6e; }
+  .card { border:1px solid #e3e0d7; border-radius:8px; background:#ffffff; box-shadow:0 1px 2px rgba(28,37,50,.05); }
+  .hair { border-bottom:1px solid #efede4; }
+  .chip { display:inline-flex; align-items:center; gap:4px; font-family:'JetBrains Mono',monospace; font-size:9.5px; font-weight:600; border-radius:999px; padding:1px 7px; border:1px solid #e3e0d7; color:#4e5a6e; background:#ffffff; white-space:nowrap; }
+  .chip.teal { border-color:#0f4c5c; color:#0f4c5c; background:#e2edf0; }
+  .chip.gold { border-color:#9a6a1f; color:#9a6a1f; background:#fdfbf5; }
+  .chip.gold.dash { border-style:dashed; }
+  .chip.green { border-color:#1e7b4f; color:#1e7b4f; background:#e3f1e9; }
+  .chip.red { border-color:#b43a3a; color:#b43a3a; background:#f7e8e8; }
+  .chip.grey { border-style:dashed; border-color:#c9c5ba; color:#4e5a6e; background:#faf9f5; }
+  .btn { display:inline-flex; align-items:center; justify-content:center; border:1px solid #e3e0d7; border-radius:6px; background:#ffffff; padding:5px 10px; font-size:11.5px; color:#1c2532; text-decoration:none; }
+  .btn:hover { text-decoration:none; }
+  .btn.primary { border-color:#0f4c5c; background:#0f4c5c; color:#ffffff; }
+  .btn.quiet { border-color:transparent; color:#0f4c5c; }
+  .kv { display:flex; gap:8px; align-items:baseline; font-size:11px; padding:3px 0; }
+  .kv .k { width:120px; flex:none; color:#4e5a6e; font-family:'JetBrains Mono',monospace; font-size:10px; }
+  .kv .v { font-family:'JetBrains Mono',monospace; font-size:10.5px; color:#1c2532; min-width:0; }
+  .absent { color:#4e5a6e; font-style:italic; }
+  .th { font-size:10px; font-weight:500; text-transform:uppercase; letter-spacing:.07em; color:#4e5a6e; text-align:left; border-bottom:1px solid #e3e0d7; padding:8px 12px; }
+  .td { padding:7px 12px; vertical-align:top; border-bottom:1px solid #efede4; }
+  .box { border:1px solid #e3e0d7; border-radius:8px; background:#ffffff; box-shadow:0 1px 2px rgba(28,37,50,.05); padding:10px 14px; }
+  .flow { display:grid; grid-template-columns:repeat(6, minmax(0, 1fr)); gap:22px; }
+  .flow > .step { position:relative; }
+  .flow > .step:not(:last-child)::after { content:"→"; position:absolute; right:-17px; top:50%; transform:translateY(-50%); font-family:'JetBrains Mono',monospace; font-size:14px; color:#939db0; }
+  /* ===== portal shell (mirrors research-portal header.portal-topbar + .portal-rail, scanned 2026-10-08) ===== */
+  .pt-topbar { position:sticky; top:0; z-index:30; flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-height:56px; padding:0 16px; border-bottom:1px solid #e3e0d7; background:#faf9f5; }
+  .pt-iconbtn { display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; border:1px solid #e3e0d7; border-radius:3px; background:#ffffff; color:#4e5a6e; flex:none; }
+  .pt-brand { font-family:Newsreader,Georgia,serif; font-size:16px; color:#1c2532; white-space:nowrap; }
+  .pt-brand:hover { color:#1c2532; }
+  .pt-ws { font-size:11px; color:#939db0; padding:2px 8px; border:1px solid #e3e0d7; border-radius:3px; white-space:nowrap; }
+  .pt-env { font-size:10px; font-weight:600; letter-spacing:.025em; color:#0f4c5c; border:1px solid #0f4c5c; border-radius:2px; padding:1px 6px; display:inline-flex; align-items:center; }
+  .pt-crumbs { display:flex; align-items:center; gap:4px; font-size:12px; color:#4e5a6e; min-width:0; overflow:hidden; white-space:nowrap; }
+  .pt-crumbs a { color:#4e5a6e; }
+  .pt-crumbs a:hover { color:#1c2532; }
+  .pt-crumbs .cur { color:#1c2532; overflow:hidden; text-overflow:ellipsis; }
+  .pt-sep { color:#939db0; }
+  .pt-search { margin-left:auto; display:inline-flex; align-items:center; gap:8px; font-size:12px; color:#4e5a6e; border:1px solid #e3e0d7; border-radius:6px; background:#ffffff; padding:4px 12px; white-space:nowrap; }
+  .pt-search kbd { font-family:'JetBrains Mono',monospace; font-size:10px; color:#939db0; border:1px solid #e3e0d7; border-radius:3px; padding:0 4px; }
+  .pt-pref { font:inherit; font-family:'JetBrains Mono',monospace; font-size:11px; color:#4e5a6e; background:#ffffff; border:1px solid #e3e0d7; border-radius:3px; padding:3px 8px; }
+  .pt-check { display:inline-flex; align-items:center; gap:6px; font-family:'JetBrains Mono',monospace; font-size:11px; color:#4e5a6e; white-space:nowrap; }
+  .pt-check input { margin:0; }
+  .pt-rail { flex:none; width:248px; border-right:1px solid #e3e0d7; background:#f4f2ec; overflow:hidden auto; padding:12px 8px; }
+  .pt-rail.sticky { position:sticky; top:56px; height:calc(100vh - 56px); align-self:flex-start; }
+  .pt-group + .pt-group { margin-top:16px; }
+  .pt-glabel { font-family:'JetBrains Mono',monospace; font-size:10px; text-transform:uppercase; letter-spacing:.06em; color:#939db0; padding:0 8px 4px; }
+  .pt-rail ul { list-style:none; margin:0; padding:0; }
+  .pt-item { display:flex; align-items:center; gap:8px; padding:6px 8px; border-radius:3px; color:#4e5a6e; min-height:30px; font-size:13px; text-decoration:none; }
+  .pt-item svg { width:15px; height:15px; flex:none; }
+  .pt-item .pt-label { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .pt-item.soon { color:#939db0; }
+  a.pt-item.active { background:#e2edf0; color:#1c2532; font-weight:500; }
+  a.pt-item.active:hover { text-decoration:none; }
+</style>
+</helmet>
+
+<div data-screen-label="00 Loop Map" style="min-height:100vh; display:flex; flex-direction:column; background:#faf9f5; color:#1c2532; font-family:Inter,system-ui,sans-serif; font-size:13px">
+
+  <!-- ===== PORTAL TOPBAR (mirrors research-portal header.portal-topbar; scanned 2026-10-08; breadcrumb Research / QuantBT Backtest / AI Native Loop / step) ===== -->
+  <div class="pt-topbar" data-portal-topbar role="banner">
+    <span class="pt-iconbtn" title="Collapse sidebar"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M9 3v18"></path><path d="m16 15-3-3 3-3"></path></svg></span>
+    <a class="pt-brand" href="index.html">Quant Ecosystem Portal</a>
+    <span class="pt-ws mono" title="The prototype has a single workspace">Default Workspace</span>
+    <span class="pt-env mono" data-environment="research">RESEARCH</span>
+    <span class="pt-crumbs" aria-label="Breadcrumb">
+      <span>Research</span>
+      <span class="pt-sep">/</span><a href="index.html" title="/research/quantbt · Journey Map">QuantBT Backtest</a>
+      <span class="pt-sep">/</span><span class="cur" title="/research/quantbt/ai-native">AI Native Loop</span>
+    </span>
+    <span class="pt-search" title="Search ⌘K"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg><span>Search</span><kbd>⌘K</kbd></span>
+    <select class="pt-pref" aria-label="Theme"><option>Research Light</option><option>Operations Dark</option></select>
+    <select class="pt-pref" aria-label="Density"><option>Comfortable</option><option>Compact</option><option>Operational</option></select>
+    <label class="pt-check" title="Show or hide modules that are not built yet"><input type="checkbox" checked> Planned modules</label>
+  </div>
+
+  <div style="display:flex; flex:1; min-height:0; align-items:stretch">
+    <!-- ===== PORTAL RAIL 248 (mirrors research-portal .portal-rail; groups/items verbatim from registry revision 6; QuantBT Backtest active — AI Native Loop is a sub-route, not a nav item) ===== -->
+    <div class="pt-rail sticky" data-portal-rail role="navigation" aria-label="Portal">
+      <div class="pt-group"><div class="pt-glabel">Command</div><ul>
+        <li><span class="pt-item" data-route="/" data-maturity="PROTOTYPE" title="Command Center · /"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1"></rect><rect width="7" height="5" x="14" y="3" rx="1"></rect><rect width="7" height="9" x="14" y="12" rx="1"></rect><rect width="7" height="5" x="3" y="16" rx="1"></rect></svg><span class="pt-label">Command Center</span></span></li>
+        <li><span class="pt-item" data-route="/portal-map" data-maturity="PROTOTYPE" title="Portal Map · /portal-map"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"></path><path d="M15 5.764v15"></path><path d="M9 3.236v15"></path></svg><span class="pt-label">Portal Map</span></span></li>
+        <li><span class="pt-item soon" data-route="/execution" data-maturity="COMMISSIONED" title="Execution Command Center · /execution · soon"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 14 4-4"></path><path d="M3.34 19a10 10 0 1 1 17.32 0"></path></svg><span class="pt-label">Execution Command Center</span></span></li>
+        <li><span class="pt-item soon" data-route="/execution/operations" data-maturity="COMMISSIONED" title="Operations Queue · /execution/operations · soon"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4"></path><path d="m3 7 2 2 4-4"></path><path d="M13 6h8"></path><path d="M13 12h8"></path><path d="M13 18h8"></path></svg><span class="pt-label">Operations Queue</span></span></li>
+      </ul></div>
+      <div class="pt-group"><div class="pt-glabel">Governance</div><ul>
+        <li><span class="pt-item soon" data-route="/governance/approvals" data-maturity="COMMISSIONED" title="Approval Inbox · /governance/approvals · soon"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"></path><path d="m9 12 2 2 4-4"></path></svg><span class="pt-label">Approval Inbox</span></span></li>
+        <li><span class="pt-item" data-route="/governance/waivers" data-maturity="PROTOTYPE" title="Waivers · /governance/waivers"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"></path><path d="m9 12 2 2 4-4"></path></svg><span class="pt-label">Waivers</span></span></li>
+        <li><span class="pt-item soon" data-route="/governance/exit-reviews" data-maturity="COMMISSIONED" title="Exit Reviews · /governance/exit-reviews · soon"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"></rect><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><path d="m9 14 2 2 4-4"></path></svg><span class="pt-label">Exit Reviews</span></span></li>
+      </ul></div>
+      <div class="pt-group"><div class="pt-glabel">Deployments</div><ul>
+        <li><span class="pt-item soon" data-route="/deployments/portfolios" data-maturity="COMMISSIONED" title="Portfolios · /deployments/portfolios · soon"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path><rect width="20" height="14" x="2" y="6" rx="2"></rect></svg><span class="pt-label">Portfolios</span></span></li>
+        <li><span class="pt-item" data-route="/deployments/alphas" data-maturity="PROTOTYPE" title="Alpha Fleet · /deployments/alphas"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="16" y="16" width="6" height="6" rx="1"></rect><rect x="2" y="16" width="6" height="6" rx="1"></rect><rect x="9" y="2" width="6" height="6" rx="1"></rect><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"></path><path d="M12 12V8"></path></svg><span class="pt-label">Alpha Fleet</span></span></li>
+        <li><span class="pt-item soon" data-route="/deployments/paper" data-maturity="COMMISSIONED" title="Paper Trading · /deployments/paper · soon"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 22h2a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v3"></path><path d="M14 2v4a2 2 0 0 0 2 2h4"></path><circle cx="8" cy="16" r="6"></circle><path d="M9.5 17.5 8 16.25V14"></path></svg><span class="pt-label">Paper Trading</span></span></li>
+        <li><span class="pt-item soon" data-route="/deployments/sandbox" data-maturity="COMMISSIONED" title="Sandbox · /deployments/sandbox · soon"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3-4.03 2.42Z"></path><path d="m7 16.5-4.74-2.85"></path><path d="m7 16.5 5-3"></path><path d="M7 16.5v5.17"></path><path d="M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5l-5 3Z"></path><path d="m17 16.5-5-3"></path><path d="m17 16.5 4.74-2.85"></path><path d="M17 16.5v5.17"></path><path d="M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0l-3 1.8Z"></path><path d="M12 8 7.26 5.15"></path><path d="m12 8 4.74-2.85"></path><path d="M12 13.5V8"></path></svg><span class="pt-label">Sandbox</span></span></li>
+        <li><span class="pt-item soon" data-route="/deployments/live" data-maturity="COMMISSIONED" title="Live Operations · /deployments/live · soon"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.9 16.1C1 12.2 1 5.8 4.9 1.9"></path><path d="M7.8 4.7a6.14 6.14 0 0 0-.8 7.5"></path><circle cx="12" cy="9" r="2"></circle><path d="M16.2 4.8c2 2 2.26 5.11.8 7.47"></path><path d="M19.1 1.9a9.96 9.96 0 0 1 0 14.1"></path><path d="M9.5 18h5"></path><path d="m8 22 4-11 4 11"></path></svg><span class="pt-label">Live Operations</span></span></li>
+        <li><span class="pt-item" data-route="/deployments/accounts" data-maturity="PROTOTYPE" title="Accounts &amp; Bindings · /deployments/accounts"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"></path><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"></path></svg><span class="pt-label">Accounts &amp; Bindings</span></span></li>
+        <li><span class="pt-item soon" data-route="/deployments/blotter" data-maturity="COMMISSIONED" title="Blotter · /deployments/blotter · soon"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M21 9H3"></path><path d="M21 15H3"></path></svg><span class="pt-label">Blotter</span></span></li>
+      </ul></div>
+      <div class="pt-group"><div class="pt-glabel">Research</div><ul>
+        <li><a class="pt-item active" href="index.html" data-route="/research/quantbt" data-maturity="AVAILABLE" aria-current="page" title="Current QuantBT backtest, WFO, results and audit capability."><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2"></path><path d="M8.5 2h7"></path><path d="M7 16h10"></path></svg><span class="pt-label">QuantBT Backtest</span></a></li>
+        <li><span class="pt-item soon" data-route="/research/alphas" data-maturity="COMMISSIONED" title="Alpha Pool · /research/alphas · soon"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="8" height="18" x="3" y="3" rx="1"></rect><path d="M7 3v18"></path><path d="M20.4 18.9c.2.5-.1 1.1-.6 1.3l-1.9.7c-.5.2-1.1-.1-1.3-.6L11.1 5.1c-.2-.5.1-1.1.6-1.3l1.9-.7c.5-.2 1.1.1 1.3.6Z"></path></svg><span class="pt-label">Alpha Pool</span></span></li>
+        <li><span class="pt-item soon" data-route="/research/mining" data-maturity="COMMISSIONED" title="Alpha Mining · /research/mining · soon"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.531 12.469 6.619 20.38a1 1 0 1 1-3-3l7.912-7.912"></path><path d="M15.686 4.314A12.5 12.5 0 0 0 5.461 2.958 1 1 0 0 0 5.58 4.71a22 22 0 0 1 6.318 3.393"></path><path d="M17.7 3.7a1 1 0 0 0-1.4 0l-4.6 4.6a1 1 0 0 0 0 1.4l2.6 2.6a1 1 0 0 0 1.4 0l4.6-4.6a1 1 0 0 0 0-1.4z"></path><path d="M19.686 8.314a12.501 12.501 0 0 1 1.356 10.225 1 1 0 0 1-1.751-.119 22 22 0 0 0-3.393-6.319"></path></svg><span class="pt-label">Alpha Mining</span></span></li>
+        <li><span class="pt-item soon" data-route="/research/composer" data-maturity="COMMISSIONED" title="Strategy Composer · /research/composer · soon"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="8" height="8" x="3" y="3" rx="2"></rect><path d="M7 11v4a2 2 0 0 0 2 2h4"></path><rect width="8" height="8" x="13" y="13" rx="2"></rect></svg><span class="pt-label">Strategy Composer</span></span></li>
+      </ul></div>
+      <div class="pt-group"><div class="pt-glabel">Backtests</div><ul>
+        <li><span class="pt-item soon" data-route="/backtests/approvals" data-maturity="COMMISSIONED" title="Approvals · /backtests/approvals · soon"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path><path d="m9 12 2 2 4-4"></path></svg><span class="pt-label">Approvals</span></span></li>
+      </ul></div>
+      <div class="pt-group"><div class="pt-glabel">Data &amp; Operations</div><ul>
+        <li><span class="pt-item soon" data-route="/data/catalog" data-maturity="COMMISSIONED" title="Data Catalog · /data/catalog · soon"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M3 5V19A9 3 0 0 0 21 19V5"></path><path d="M3 12A9 3 0 0 0 21 12"></path></svg><span class="pt-label">Data Catalog</span></span></li>
+      </ul></div>
+      <div class="pt-group"><div class="pt-glabel">Planning</div><ul>
+        <li><span class="pt-item" data-route="/planning" data-maturity="AVAILABLE" title="Roadmap &amp; Task Board · /planning"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M8 7v7"></path><path d="M12 7v4"></path><path d="M16 7v9"></path></svg><span class="pt-label">Roadmap &amp; Task Board</span></span></li>
+      </ul></div>
+    </div>
+
+  <div data-portal-content role="main" style="flex:1; width:100%; max-width:1280px; margin:0 auto; padding:24px 24px 64px; display:flex; flex-direction:column; gap:16px">
+
+    <!-- PAGE HEADER: title · view switcher -->
+    <div style="display:flex; align-items:center; gap:12px; border-bottom:1px solid #e3e0d7; padding-bottom:10px">
+      <span class="serif" style="font-size:24px; font-weight:300; letter-spacing:-.01em">AI Native Loop</span>
+      <span class="chip gold dash">HI-FI · overview</span>
+      <span style="flex:1"></span>
+      <span style="display:flex; gap:4px; border:1px solid #e3e0d7; border-radius:6px; background:#ffffff; padding:3px">
+        <sc-for list="{{ views }}" as="st" hint-placeholder-count="7">
+          <button onClick="{{ st.onPick }}" style="{{ st.style }}"><span style="{{ st.numStyle }}">{{ st.num }}</span>{{ st.label }}</button>
+        </sc-for>
+      </span>
+      <span class="mono" style="font-size:9.5px; color:#4e5a6e" title="fixture views of this screen · not product states"><span>fixture:</span> view = {{ view }}</span>
+    </div>
+
+    <!-- ================= LANDING (v5.0 P2 · product surface: Resume · Start a conversation · Discuss a run · Explore capabilities; GET creates nothing) ================= -->
+    <sc-if value="{{ isLanding }}" hint-placeholder-val="{{ true }}">
+      <div style="display:flex; flex-direction:column; gap:14px">
+        <div>
+          <div class="serif" style="font-size:17px; font-weight:300; color:#1c2532">Ask first, pick up work in progress, or open a run to discuss. Opening this page creates nothing.</div>
+          <div class="mono" style="font-size:10.5px; color:#9a6a1f; margin-top:4px">fixture sessions and runs · not real work · evidence only from QuantBT runs</div>
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:14px">
+          <sc-for list="{{ entries }}" as="en" hint-placeholder-count="3">
+            <div class="card" style="padding:12px 14px; display:flex; flex-direction:column; gap:6px">
+              <span style="font-size:13px; font-weight:600; color:#1c2532">{{ en.title }}</span>
+              <span style="font-size:11.5px; line-height:1.45; color:#4e5a6e">{{ en.text }}</span>
+              <span style="flex:1"></span>
+              <span style="display:flex; align-items:center; gap:8px">
+                <sc-if value="{{ en.isLink }}" hint-placeholder-val="{{ true }}"><a href="{{ en.href }}" class="btn primary" title="{{ en.tip }}">{{ en.cta }}</a></sc-if>
+                <sc-if value="{{ en.isBtn }}" hint-placeholder-val="{{ false }}"><button class="btn" style="border-color:#0f4c5c; color:#0f4c5c" onClick="{{ en.onClick }}" title="{{ en.tip }}">{{ en.cta }}</button></sc-if>
+                <span class="mono" style="font-size:9.5px; color:#4e5a6e">{{ en.note }}</span>
+              </span>
+            </div>
+          </sc-for>
+        </div>
+        <sc-if value="{{ runPickerOpen }}" hint-placeholder-val="{{ false }}">
+          <div class="card" style="overflow:hidden" title="fixture rows · native run status verbatim from the Run Library">
+            <div style="display:flex; align-items:baseline; gap:8px; padding:8px 12px; border-bottom:1px solid #e3e0d7"><span style="font-size:13px; font-weight:600; color:#1c2532">Pick a run</span><span class="mono" style="font-size:9.5px; color:#4e5a6e">Run Library · never the latest run by default · the chat opens on 05 bound to the run</span><span style="flex:1"></span><button class="btn quiet" style="padding:0 8px; font-size:16px; line-height:22px" onClick="{{ closeRunPicker }}" title="close" aria-label="Close run picker">×</button></div>
+            <table style="width:100%; border-collapse:collapse; font-size:12px">
+              <thead><tr><th class="th" style="width:200px">run</th><th class="th">alpha · binding</th><th class="th" style="width:120px">status</th><th class="th" style="width:140px">as_of</th><th class="th" style="width:110px"></th></tr></thead>
+              <tbody>
+                <sc-for list="{{ runs }}" as="rn" hint-placeholder-count="3">
+                  <tr>
+                    <td class="td mono" style="font-size:11px; font-weight:600; color:#1c2532; white-space:nowrap">{{ rn.id }}</td>
+                    <td class="td mono" style="font-size:10.5px; color:#4e5a6e">{{ rn.what }}</td>
+                    <td class="td"><span class="chip">{{ rn.status }}</span></td>
+                    <td class="td mono" style="font-size:10.5px; color:#4e5a6e; white-space:nowrap">{{ rn.asOf }}</td>
+                    <td class="td"><a href="{{ rn.href }}" class="mono" style="font-size:10.5px; font-weight:600" title="navigation.resolve · ai_native_read with this run_ref · Back returns to the Loop Map">Discuss →</a></td>
+                  </tr>
+                </sc-for>
+              </tbody>
+            </table>
+          </div>
+        </sc-if>
+        <div class="card" style="overflow:hidden">
+          <div style="display:flex; align-items:baseline; gap:8px; padding:8px 12px; border-bottom:1px solid #e3e0d7"><span style="font-size:13px; font-weight:600; color:#1c2532">Resume</span><span class="mono" style="font-size:9.5px; color:#4e5a6e" title="readable sessions only · other workspaces never show names">{{ resumeSub }}</span></div>
+          <sc-if value="{{ hasHistory }}" hint-placeholder-val="{{ true }}">
+            <table style="width:100%; border-collapse:collapse; font-size:12px">
+              <thead><tr><th class="th" style="width:96px">focus</th><th class="th" style="width:250px">session</th><th class="th">what runs · what happened</th><th class="th" style="width:190px">next valid step</th><th class="th" style="width:130px">as_of</th><th class="th" style="width:90px"></th></tr></thead>
+              <tbody>
+                <sc-for list="{{ sessions }}" as="se" hint-placeholder-count="3">
+                  <tr title="fixture row · session snapshot shape · not a real session">
+                    <td class="td"><a href="{{ se.href }}" class="chip teal" style="text-decoration:none">{{ se.focus }}</a></td>
+                    <td class="td"><div style="font-size:12px; color:#1c2532">{{ se.alpha }}</div><div class="mono" style="font-size:10px; color:#4e5a6e; margin-top:2px">{{ se.sid }}</div></td>
+                    <td class="td">
+                      <sc-for list="{{ se.loops }}" as="lp" hint-placeholder-count="3"><div style="display:flex; align-items:baseline; gap:6px; padding:1px 0"><span class="mono" style="width:84px; flex:none; font-size:10px; color:#4e5a6e">{{ lp.k }}</span><span class="chip" style="{{ lp.style }}">{{ lp.state }}</span><span class="mono" style="font-size:10.5px; color:#1c2532">{{ lp.v }}</span></div></sc-for>
+                      <sc-if value="{{ se.hasCounts }}" hint-placeholder-val="{{ false }}"><div class="mono" style="font-size:10px; color:#4e5a6e; padding-top:3px" title="counts as the session snapshot shows them at this revision · never recomputed here">{{ se.counts }}</div></sc-if>
+                    </td>
+                    <td class="td" style="font-size:12px; color:#1c2532; font-weight:500">{{ se.next }}</td>
+                    <td class="td mono" style="font-size:10.5px; color:#4e5a6e; white-space:nowrap">{{ se.asOf }}</td>
+                    <td class="td"><a href="{{ se.href }}" class="mono" style="font-size:10.5px; font-weight:600" title="navigation.resolve · session_id + view_context_id · snapshot + event cursor · no new session">Resume →</a></td>
+                  </tr>
+                </sc-for>
+              </tbody>
+            </table>
+          </sc-if>
+          <sc-if value="{{ noHistory }}" hint-placeholder-val="{{ false }}">
+            <div style="display:flex; align-items:center; gap:10px; padding:16px 14px">
+              <span class="chip grey">empty · not a failure</span>
+              <span style="font-size:12px; color:#1c2532">No research in this workspace yet. Start a conversation; nothing is created until you send.</span>
+            </div>
+          </sc-if>
+        </div>
+      </div>
+    </sc-if>
+
+    <!-- ================= STEPS (fixture view · pre-guide history: the v4.5 step map, kept for traceability) ================= -->
+    <sc-if value="{{ isSteps }}" hint-placeholder-val="{{ false }}">
+      <div style="display:flex; flex-direction:column; gap:14px">
+        <div>
+          <div class="mono" style="font-size:10.5px; font-weight:600; color:#9a6a1f; margin-bottom:6px">pre-guide history · the v4.5 step map · the product has no fixed gate per screen and no forced return to 01</div>
+          <div class="serif" style="font-size:17px; font-weight:300; color:#1c2532">The agent helps you write one alpha file on the chart; Import checks it through 7 gates as a DRAFT; only QuantBT runs produce evidence.</div>
+          <div class="mono" style="font-size:10.5px; color:#9a6a1f; margin-top:4px">Preview — not a QuantBT result · evidence only from QuantBT runs</div>
+        </div>
+
+        <div class="flow">
+          <sc-for list="{{ flow }}" as="f" hint-placeholder-count="6">
+            <div class="step card" style="padding:12px 12px 10px; display:flex; flex-direction:column; gap:7px">
+              <div style="display:flex; align-items:baseline; gap:8px">
+                <span class="mono" style="font-size:11px; font-weight:700; color:#0f4c5c">{{ f.n }}</span>
+                <span class="serif" style="font-size:16px; font-weight:300; color:#1c2532">{{ f.title }}</span>
+              </div>
+              <div style="font-size:11.5px; line-height:1.4; color:#1c2532"><span class="mono" style="font-size:9.5px; color:#4e5a6e">You:</span> {{ f.you }}</div>
+              <div style="font-size:11.5px; line-height:1.4; color:#4e5a6e"><span class="mono" style="font-size:9.5px; color:#4e5a6e">Agent:</span> {{ f.agent }}</div>
+              <div style="font-size:11.5px; line-height:1.4; color:#1c2532; font-weight:600"><span class="mono" style="font-size:9.5px; color:#4e5a6e; font-weight:400">Gate:</span> {{ f.gate }}</div>
+              <div style="flex:1"></div>
+              <a href="{{ f.href }}" class="mono" style="font-size:10.5px; font-weight:600; border-top:1px solid #efede4; padding-top:6px">open screen →</a>
+            </div>
+          </sc-for>
+        </div>
+
+        <!-- 8 workspace states, under the step they belong to -->
+        <div class="flow" style="margin-top:-4px">
+          <sc-for list="{{ flow }}" as="f" hint-placeholder-count="6">
+            <div style="display:flex; flex-wrap:wrap; gap:4px">
+              <sc-for list="{{ f.states }}" as="sn" hint-placeholder-count="1"><span class="chip">{{ sn.label }}</span></sc-for>
+            </div>
+          </sc-for>
+        </div>
+
+        <div class="mono" style="align-self:flex-end; font-size:10.5px; color:#0f4c5c">↺ 06 Register → 01 Start · a new version starts a new loop</div>
+
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px; border-top:1px solid #efede4; padding-top:12px">
+          <span class="lbl" style="margin-right:4px">principles</span>
+          <sc-for list="{{ principles }}" as="pr" hint-placeholder-count="7"><span class="chip"><span style="color:#9a6a1f">{{ pr.id }}</span> {{ pr.name }}</span></sc-for>
+        </div>
+        <div class="mono" style="font-size:10px; color:#4e5a6e">same story on every screen · sma-regime-example · crypto-binance-1m · BTCUSDT 1h · pins fast 12 · slow 48 · gate 0.006 · notional 1000 · <span style="color:#9a6a1f; font-weight:600">example pins · not tuned</span></div>
+      </div>
+    </sc-if>
+
+    <!-- ================= CAPABILITY ================= -->
+    <sc-if value="{{ isCapability }}" hint-placeholder-val="{{ false }}">
+      <div style="display:flex; flex-direction:column; gap:12px">
+        <div class="serif" style="font-size:20px; font-weight:300">Engine has · Alpha declares · Portal admits · Data read</div>
+        <div style="display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:14px">
+          <sc-for list="{{ capCols }}" as="cc" hint-placeholder-count="4">
+            <div class="card" style="padding:10px 14px" title="{{ cc.tip }}">
+              <div style="display:flex; align-items:baseline; flex-wrap:wrap; gap:2px 8px; border-bottom:1px solid #e3e0d7; padding-bottom:6px; margin-bottom:4px"><span style="font-size:13px; font-weight:600; color:#1c2532">{{ cc.title }}</span><span class="mono" style="font-size:9.5px; color:#4e5a6e">{{ cc.sub }}</span></div>
+              <sc-for list="{{ cc.rows }}" as="r" hint-placeholder-count="5">
+                <div style="display:flex; align-items:center; gap:6px; padding:4px 0; border-bottom:1px solid #efede4">
+                  <span class="mono" style="{{ r.style }}">{{ r.t }}</span>
+                  <sc-if value="{{ r.hasTag }}" hint-placeholder-val="{{ false }}"><span class="chip" style="{{ r.tagStyle }}">{{ r.tag }}</span></sc-if>
+                </div>
+              </sc-for>
+            </div>
+          </sc-for>
+        </div>
+        <div style="font-size:11.5px; color:#4e5a6e">A closed cell means not opened yet; admission answers with a typed reason. Reading data for analysis and running an imported alpha on it are two separate facts.</div>
+      </div>
+    </sc-if>
+
+    <!-- ================= BACKLOG ================= -->
+    <sc-if value="{{ isBacklog }}" hint-placeholder-val="{{ false }}">
+      <div style="display:flex; flex-direction:column; gap:12px">
+        <div style="display:flex; align-items:center; gap:10px"><span class="serif" style="font-size:20px; font-weight:300">Backend backlog</span><span class="chip" style="border:1px dashed #c9c5ba; color:#4e5a6e; background:transparent">proposed · none built yet</span></div>
+        <div class="card" style="overflow:hidden">
+          <table style="width:100%; border-collapse:collapse; font-size:12px">
+            <thead><tr><th class="th" style="width:110px">AN-BE id</th><th class="th">name · scope after the upgrade</th><th class="th" style="width:260px">screens</th></tr></thead>
+            <tbody>
+              <sc-for list="{{ backlog }}" as="bl" hint-placeholder-count="10">
+                <tr>
+                  <td class="td mono" style="font-size:11px; font-weight:700; color:#0f4c5c; white-space:nowrap">{{ bl.id }}</td>
+                  <td class="td"><div style="font-size:12px; color:#1c2532; white-space:nowrap">{{ bl.name }}</div><div class="mono" style="font-size:10px; color:#4e5a6e; margin-top:2px">scope · {{ bl.scope }}</div></td>
+                  <td class="td"><span style="display:flex; gap:4px"><sc-for list="{{ bl.screens }}" as="sn" hint-placeholder-count="2"><a href="{{ sn.href }}" class="chip" style="{{ sn.style }}">{{ sn.label }}</a></sc-for></span></td>
+                </tr>
+              </sc-for>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </sc-if>
+
+    <!-- ================= LADDER (v4.0 · agent experiment upgrade) ================= -->
+    <sc-if value="{{ isLadder }}" hint-placeholder-val="{{ false }}">
+      <div style="display:flex; flex-direction:column; gap:12px">
+        <div>
+          <div class="serif" style="font-size:20px; font-weight:300">Compute ladder · features · phases</div>
+          <div class="mono" style="font-size:10.5px; color:#9a6a1f; margin-top:4px">agent experiment upgrade · guide V1 · hi-fi covers the agent panel only</div>
+        </div>
+        <div class="card" style="overflow:hidden">
+          <div style="display:flex; align-items:baseline; gap:8px; padding:8px 12px 2px"><span style="font-size:13px; font-weight:600; color:#1c2532">Compute ladder</span><span class="mono" style="font-size:9.5px; color:#4e5a6e">chosen by the question · not a sequence · level and authority are separate axes</span></div>
+          <table style="width:100%; border-collapse:collapse; font-size:12px">
+            <thead><tr><th class="th" style="width:70px">level</th><th class="th">what</th><th class="th" style="width:200px" title="authority the guide names for the level · a card cites the authority of what it rests on, which can sit above or below its level">authority</th><th class="th" style="width:180px">cost</th><th class="th" style="width:170px">screen</th></tr></thead>
+            <tbody>
+              <sc-for list="{{ ladder }}" as="ld" hint-placeholder-count="6">
+                <tr>
+                  <td class="td mono" style="font-size:11px; font-weight:700; color:#0f4c5c; white-space:nowrap">{{ ld.lv }}</td>
+                  <td class="td" style="font-size:12px; color:#1c2532; white-space:nowrap">{{ ld.what }}</td>
+                  <td class="td"><span class="chip" style="{{ ld.authStyle }}">{{ ld.auth }}</span></td>
+                  <td class="td mono" style="font-size:10.5px; color:#4e5a6e; white-space:nowrap">{{ ld.cost }}</td>
+                  <td class="td"><span style="display:flex; gap:4px"><sc-for list="{{ ld.screens }}" as="sn" hint-placeholder-count="1"><a href="{{ sn.href }}" class="chip" style="{{ sn.style }}">{{ sn.label }}</a></sc-for></span></td>
+                </tr>
+              </sc-for>
+            </tbody>
+          </table>
+        </div>
+        <div style="display:grid; grid-template-columns:minmax(0, 1.5fr) minmax(0, 1fr); gap:14px; align-items:start">
+          <div class="card" style="overflow:hidden">
+            <div style="display:flex; align-items:baseline; gap:8px; padding:8px 12px 2px"><span style="font-size:13px; font-weight:600; color:#1c2532">Feature map</span><span class="mono" style="font-size:9.5px; color:#4e5a6e">drawn in each screen's agent demo</span></div>
+            <table style="width:100%; border-collapse:collapse; font-size:12px">
+              <thead><tr><th class="th" style="width:56px">code</th><th class="th">feature</th><th class="th" style="width:290px">where</th></tr></thead>
+              <tbody>
+                <sc-for list="{{ features }}" as="ft" hint-placeholder-count="14">
+                  <tr>
+                    <td class="td mono" style="font-size:11px; font-weight:700; color:#0f4c5c; white-space:nowrap">{{ ft.code }}</td>
+                    <td class="td" style="font-size:12px; color:#1c2532; white-space:nowrap">{{ ft.name }}</td>
+                    <td class="td"><span style="display:flex; align-items:center; gap:4px; flex-wrap:wrap"><sc-for list="{{ ft.screens }}" as="sn" hint-placeholder-count="1"><a href="{{ sn.href }}" class="chip" style="{{ sn.style }}">{{ sn.label }}</a></sc-for><span class="mono" style="{{ ft.noteStyle }}">{{ ft.note }}</span></span></td>
+                  </tr>
+                </sc-for>
+              </tbody>
+            </table>
+          </div>
+          <div class="card" style="padding:8px 14px 10px">
+            <div style="display:flex; align-items:baseline; gap:8px; border-bottom:1px solid #e3e0d7; padding-bottom:6px; margin-bottom:4px"><span style="font-size:13px; font-weight:600; color:#1c2532">Phases</span><span class="mono" style="font-size:9.5px; color:#4e5a6e">hi-fi coverage</span></div>
+            <sc-for list="{{ phases }}" as="ph" hint-placeholder-count="10">
+              <div style="display:flex; align-items:center; gap:8px; padding:5px 0; border-bottom:1px solid #efede4">
+                <span class="mono" style="font-size:10.5px; font-weight:700; color:#0f4c5c; white-space:nowrap">{{ ph.id }}</span>
+                <span class="mono" style="font-size:10.5px; color:#1c2532; flex:1; min-width:0">{{ ph.label }}</span>
+                <span class="chip" style="{{ ph.covStyle }}">{{ ph.cov }}</span>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+
+    <!-- ================= ERRORS (v4.1 · agent column error states) ================= -->
+    <sc-if value="{{ isErrors }}" hint-placeholder-val="{{ false }}">
+      <div style="display:flex; flex-direction:column; gap:12px">
+        <div>
+          <div class="serif" style="font-size:20px; font-weight:300">Error states of the agent column</div>
+          <div class="mono" style="font-size:10.5px; color:#9a6a1f; margin-top:4px">each state says what ran, what did not, and the next valid action</div>
+        </div>
+        <div class="card" style="overflow:hidden">
+          <table style="width:100%; border-collapse:collapse; font-size:12px">
+            <thead><tr><th class="th" style="width:170px">state</th><th class="th">what ran</th><th class="th">what did not run</th><th class="th">next valid action</th><th class="th" style="width:190px">shown on</th></tr></thead>
+            <tbody>
+              <sc-for list="{{ errors }}" as="er" hint-placeholder-count="13">
+                <tr>
+                  <td class="td"><span class="chip" style="{{ er.chipStyle }}">{{ er.state }}</span></td>
+                  <td class="td mono" style="font-size:10.5px; color:#1c2532">{{ er.ran }}</td>
+                  <td class="td mono" style="font-size:10.5px; color:#4e5a6e">{{ er.not }}</td>
+                  <td class="td mono" style="font-size:10.5px; color:#1c2532; font-weight:500">{{ er.next }}</td>
+                  <td class="td"><span style="display:flex; align-items:center; gap:4px; flex-wrap:wrap"><sc-for list="{{ er.shown }}" as="sh" hint-placeholder-count="1"><a href="{{ sh.href }}" class="chip" style="{{ sh.style }}">{{ sh.label }}</a><span class="mono" style="font-size:10px; color:#4e5a6e">{{ sh.tweak }}</span></sc-for></span></td>
+                </tr>
+              </sc-for>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </sc-if>
+
+    <!-- FOOTER (lean v2): one line -->
+    <div style="height:28px; display:flex; align-items:center; gap:10px; padding:0 12px; border:1px solid #e3e0d7; border-radius:6px; background:#f4f2ec; font-size:10px; color:#4e5a6e; white-space:nowrap; overflow:hidden">
+      <span class="mono">Preview — not a QuantBT result · FIXTURE BARS · synthetic · not crypto-binance-1m</span>
+      <span style="flex:1"></span>
+      <a href="docs/screens/00_loop_map.md" class="mono" style="font-size:10px">source basis → docs/screens/00_loop_map.md</a>
+    </div>
+  </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;: {&quot;width&quot;: 1680, &quot;height&quot;: 1000}, &quot;view&quot;: {&quot;editor&quot;: &quot;enum&quot;, &quot;options&quot;: [&quot;landing&quot;, &quot;empty&quot;, &quot;capability&quot;, &quot;steps&quot;, &quot;backlog&quot;, &quot;ladder&quot;, &quot;errors&quot;], &quot;default&quot;: &quot;landing&quot;, &quot;tsType&quot;: &quot;string&quot;, &quot;section&quot;: &quot;Demo&quot;}}">
+// ===== Shared tokens (release-v1.1 "Research Light" palette, verbatim) =====
+const T = { paper:"#faf9f5", raised:"#ffffff", sidebar:"#f4f2ec", border:"#e3e0d7", hair:"#efede4", ink:"#1c2532", inkSoft:"#4e5a6e", inkFaint:"#939db0", dashed:"#c9c5ba",
+  teal:"#0f4c5c", tealHover:"#226173", tealSoft:"#e2edf0", gold:"#9a6a1f", goldSoft:"#fdfbf5", goldBand:"#f4ecdb", green:"#1e7b4f", greenSoft:"#e3f1e9", red:"#b43a3a", redSoft:"#f7e8e8", code:"#fdfdfa", slate:"#7a8699" };
+const chipStyle = (tone) => ({ teal:"border-color:#0f4c5c; color:#0f4c5c; background:#e2edf0;", gold:"border-color:#9a6a1f; color:#9a6a1f; background:#fdfbf5;", goldDash:"border-style:dashed; border-color:#9a6a1f; color:#9a6a1f; background:#fdfbf5;", green:"border-color:#1e7b4f; color:#1e7b4f; background:#e3f1e9;", red:"border-color:#b43a3a; color:#b43a3a; background:#f7e8e8;", grey:"border-style:dashed; border-color:#c9c5ba; color:#4e5a6e; background:#faf9f5;", plain:"" })[tone] || "";
+const HOLLOW = "border:1px dashed #c9c5ba; color:#4e5a6e; background:transparent;";   // lean v2: inferred / proposed
+
+const FILES = {
+  "00": "AI Native 00 Loop Map.dc.html", "01": "AI Native 01 Start Research.dc.html", "02": "AI Native 02 Write Indicator.dc.html", "03": "AI Native 03 Refine Candidate.dc.html",
+  "04": "AI Native 04 Verify with QuantBT.dc.html", "05": "AI Native 05 Read Results.dc.html", "06": "AI Native 06 Next Version.dc.html"
+};
+// v5.0 P2 (guide 6.1): landing = the product surface; every other value is a fixture view of this screen, not a product state
+const VIEWS = [{ id: "landing", label: "Landing" }, { id: "empty", label: "No history" }, { id: "capability", label: "Capability" }, { id: "steps", label: "Steps" }, { id: "backlog", label: "Backlog" }, { id: "ladder", label: "Ladder" }, { id: "errors", label: "Errors" }];
+// Resume rows: fixture sessions in the session snapshot shape (states and counts as the snapshot shows them, never recomputed here); href = the recorded focus
+const SESSIONS = [
+  { focus: "04 Verify", nn: "04", hash: "#recover", alpha: "sma-regime-example · candidate a", sid: "ss_0003 · branch main", asOf: "snapshot 42 · 14:15Z", next: "Review remaining work",
+    loops: [["task", "WAITING_APPROVAL", "gold", "remaining work needs a new approval"], ["experiment", "RUNNING", "teal", "ex_0001 · run a/w1 running · 3 not started"], ["approval", "EXPIRED", "gold", "re-approval before any dispatch"], ["review", "WAITING_EVIDENCE", "plain", "evidence of a/w1 not published yet"]],
+    counts: "6 planned · 2 reused · 1 admitted · 3 not started · 0 skipped" },
+  { focus: "02 Write", nn: "02", hash: "#agent", alpha: "sma-regime-example · dr_0002 · 1.1.0 · workspace draft", sid: "ss_0002 · branch main", asOf: "snapshot 18 · 13:40Z", next: "read the analysis, then Update chart",
+    loops: [["task", "WAITING_INPUT", "teal", "analysis answered · your turn"], ["analysis", "REVIEW_READY", "plain", "an_0007 · E1 · no run"]], counts: "" },
+  { focus: "05 Read", nn: "05", hash: "", alpha: "sma-regime-example · run_p17_probe_7f2a", sid: "ss_0001 · branch main", asOf: "snapshot 9 · 12:05Z", next: "wait, read shape only",
+    loops: [["run", "SEALED", "plain", "historical lane"], ["evidence", "PENDING", "plain", "PENDING_RUN_EVIDENCE"], ["review", "WAITING_EVIDENCE", "plain", "readout stays partial"]], counts: "" }
+];
+// Run picker of Discuss a run: Run Library fixture rows; the user picks, nothing is chosen implicitly
+const RUNS = [
+  { id: "run_p17_probe_7f2a", what: "sma-regime-example 1.1.0 · BTCUSDT 1h · probe · w1", status: "SEALED", asOf: "12:05Z" },
+  { id: "run_p17_a2_3d9e", what: "candidate a · BTCUSDT 1h · w2", status: "SEALED", asOf: "14:10Z" },
+  { id: "run_p17_b2_51c0", what: "candidate b · BTCUSDT 1h · w2", status: "SEALED", asOf: "14:11Z" }
+];
+// pre-guide history (fixture view steps): the v4.5 step map, kept verbatim for traceability; the product has no gate per screen
+const FLOW = [
+  { n: "01", title: "Start", nn: "01", you: "pick data, clock and a template", agent: "drafts a research brief", gate: "Pin to session", states: ["Start research"] },
+  { n: "02", title: "Write", nn: "02", you: "ask for an indicator", agent: "proposes source + plots", gate: "Apply change", states: ["Write indicator", "Ask about a region"] },
+  { n: "03", title: "Refine", nn: "03", you: "ask for one change", agent: "builds a candidate, points at problems", gate: "Check candidate", states: ["Refine candidate", "Error / not runnable yet"] },
+  { n: "04", title: "Verify", nn: "04", you: "review the experiment card", agent: "prepares preflight, then waits", gate: "Approve & run", states: ["Verify with QuantBT"] },
+  { n: "05", title: "Read", nn: "05", you: "read QuantBT results", agent: "cites run · lane · revision", gate: "Open in Evidence Hub", states: ["Read results"] },
+  { n: "06", title: "Next", nn: "06", you: "ask for the next idea", agent: "child draft + semantic diff", gate: "Register 1.2.0", states: ["Next version"] }
+];
+const PRINCIPLES = [
+  { id: "P1", name: "AI proposes, QuantBT decides" }, { id: "P2", name: "Sketch ≠ Evidence" }, { id: "P3", name: "One file, one contract, immutable" },
+  { id: "P4", name: "Humans keep the gates" }, { id: "P5", name: "Honest absence" }, { id: "P6", name: "Protected kernel untouched" }, { id: "P7", name: "Measure before trusting" }
+];
+// names kept for traceability; scope = the wider scope each id carries after the upgrade (guide 9.2)
+const BACKLOG = [
+  { id: "AN-BE-01", name: "Preview service — target + series", scope: "same-loader preview · bounded E2 validation · parity receipts" },
+  { id: "AN-BE-02", name: "Probe UX over fixed recipe p17", scope: "quick probe · compiler and admission integration · per-node binding" },
+  { id: "AN-BE-03", name: "Route opening for imported", scope: "route expansion · optional · never inferred by the frontend" },
+  { id: "AN-BE-04", name: "Approved helper library", scope: "versioned math helpers · optional · sandbox review" },
+  { id: "AN-BE-05", name: "Agent backend under actor session", scope: "session actor · ACL · delegation and egress policy" },
+  { id: "AN-BE-06", name: "Bars / viewport data contract", scope: "candle and data context · snapshot, viewport, episode reads" },
+  { id: "AN-BE-07", name: "Plot binding + chart patches", scope: "plot binding · source mapping · annotations · optional trace" },
+  { id: "AN-BE-08", name: "QuantBT event read projection", scope: "detailed events and evidence projection when the source has them" },
+  { id: "AN-BE-09", name: "Draft · task · activity adapter", scope: "durable tasks, proposals, analysis jobs, resources, approvals, events" },
+  { id: "AN-BE-10", name: "Evidence context retrieval", scope: "evidence retrieval · lineage, profile, decisions, exposure · capsule" }
+];
+// Screen → AN-BE ids. Kept by hand in v2: the lean screens no longer cite ids on screen (they live in docs/screens §7),
+// so deps.py would now return empty lists. Values = last deps.py output over the v1 files (behaviour unchanged by the copy cut).
+const SCREEN_DEPS = {"01": ["AN-BE-01", "AN-BE-03", "AN-BE-05", "AN-BE-06", "AN-BE-07", "AN-BE-09"], "02": ["AN-BE-01", "AN-BE-05", "AN-BE-06", "AN-BE-07", "AN-BE-09"], "03": ["AN-BE-01", "AN-BE-07", "AN-BE-09"], "04": ["AN-BE-01", "AN-BE-02", "AN-BE-03", "AN-BE-05", "AN-BE-07", "AN-BE-09"], "05": ["AN-BE-08", "AN-BE-09", "AN-BE-10"], "06": ["AN-BE-01", "AN-BE-05", "AN-BE-07", "AN-BE-09", "AN-BE-10"]};
+
+// v4.0 ladder view: upgrade guide V1 §4.1 compute ladder, §2 feature table (F01–F14), §22 phases (ANX-00–09). Codes appear on 00 only.
+const LADDER = [
+  { lv: "E0", what: "read-back", auth: "Observed data", cost: "none", nns: ["01"] },
+  { lv: "E1", what: "exploratory analysis", auth: "Exploratory analysis", cost: "cpu seconds", nns: ["02"] },
+  { lv: "E2", what: "semantics check", auth: "Target preview", cost: "1 preview", nns: ["03"] },
+  { lv: "E3", what: "QuantBT probe", auth: "QuantBT probe", cost: "1 run", nns: ["04"] },
+  { lv: "E4", what: "mini batch", auth: "QuantBT probe", cost: "≤ 4 new runs", nns: ["04", "05", "06"] },
+  { lv: "E5", what: "research protocol", auth: "QuantBT evidence", cost: "full verification", nns: ["06"] }
+];
+const AUTH_TONE = { "Observed data": "plain", "Exploratory analysis": "plain", "Target preview": "gold", "QuantBT probe": "teal", "QuantBT evidence": "green" };
+const FEATURES = [
+  { code: "F01", name: "Open research conversation", nns: ["01"], note: "free discussion · every screen" },
+  { code: "F02", name: "Candle & Behavior Reader", nns: ["02"], note: "wick + volume episodes · Expand context pack + event study" },
+  { code: "F03", name: "Analysis Scratchpad", nns: ["02"], note: "Analysis artifact · expanded code + plot" },
+  { code: "F04", name: "Test this hypothesis", nns: ["01", "03"], note: "Hypothesis test" },
+  { code: "F05", name: "Quick QuantBT Probe", nns: ["04"], note: "one probe run" },
+  { code: "F06", name: "Mini Experiment Batch", nns: ["04"], note: "Experiment plan · one approval" },
+  { code: "F07", name: "Counterexample Finder", nns: ["02"], note: "composer + · Find counterexamples" },
+  { code: "F08", name: "Alpha Research Profile", nns: ["06"], note: "Context profile rows · Details evidence state" },
+  { code: "F09", name: "Evidence-aware Diagnosis", nns: ["05", "06"], note: "Evidence finding + relations" },
+  { code: "F10", name: "Steer / Branch / Resume", nns: [], note: "Activity controls · every screen" },
+  { code: "F11", name: "Budget-aware Session", nns: ["04"], note: "Budget summary · Context compute · model" },
+  { code: "F12", name: "Reproducible Research Capsule", nns: ["06"], note: "Export capsule · refs only" },
+  { code: "F13", name: "Run-finished Review", nns: ["05"], note: "Experiment readout" },
+  { code: "F14", name: "Provider-neutral / Portal MCP", nns: [], note: "docs only", typed: true }
+];
+const PHASES = [
+  { id: "ANX-00", label: "Baseline and measurement", drawn: false },
+  { id: "ANX-01", label: "Chat runtime, task state, permissions", drawn: true },
+  { id: "ANX-02", label: "Evidence retrieval and alpha memory", drawn: true },
+  { id: "ANX-03", label: "Candle Reader and Analysis Scratchpad", drawn: true },
+  { id: "ANX-04", label: "Authoring pack and causal validation", drawn: true },
+  { id: "ANX-05", label: "Quick QuantBT Probe end-to-end", drawn: true },
+  { id: "ANX-06", label: "Mini batch, budget, steering", drawn: true },
+  { id: "ANX-07", label: "Diagnosis and learning from experiments", drawn: true },
+  { id: "ANX-08", label: "Multi-provider and optional integrations", drawn: false },
+  { id: "ANX-09", label: "Core release certification and operations", drawn: false }
+];
+// v4.1 errors view: upgrade guide V1 §19.5, thirteen error labels verbatim; shown = [screen, tweak] where the agent column draws it
+const ERRORS = [
+  { state: "source changed", ran: "preview on the old bytes", not: "nothing on the new bytes", next: "re-validate, then re-preview", shown: [["03", "recover"]] },
+  { state: "context stale", ran: "pinned refs resolved earlier", not: "no action on stale refs", next: "re-validate pins", shown: [["03", "agent"]] },
+  { state: "analysis timed out", ran: "sandbox started", not: "output not produced", next: "rescope the scan, rerun same binding", shown: [["02", "recover"]] },
+  { state: "output truncated", ran: "scan finished", not: "rows past the cap not returned", next: "page with next cursor", shown: [["02", "recover"]] },
+  { state: "not comparable", ran: "binding check", not: "no comparison, no run", next: "align data snapshot or ask a smaller question", shown: [["03", "recover"]] },
+  { state: "profile not opened", ran: "free discussion", not: "no alpha context read", next: "pin an alpha to open its profile", shown: [["01", "recover"]] },
+  { state: "waiting for resource", ran: "plan approved, admission asked", not: "nothing dispatched", next: "wait, or cheapest check only", shown: [["04", "agent"], ["04", "recover"]] },
+  { state: "quota limited", ran: "preflight asked", not: "manifest not issued, 8 of 8 active", next: "retry after TTL, plan kept", shown: [["04", "quota"], ["04", "recover"]] },
+  { state: "approval expired", ran: "plan resolved, first run admitted", not: "remaining nodes not dispatched", next: "Review remaining work · new approval before dispatch", shown: [["04", "recover"]] },
+  { state: "submit outcome unknown", ran: "run request sent", not: "receipt not persisted", next: "reconcile with the run source before any retry", shown: [["04", "recover"]] },
+  { state: "evidence pending", ran: "run terminal", not: "lane not published", next: "wait, read shape only", shown: [["05", "agent"]] },
+  { state: "provider unavailable", ran: "what came before the turn (01: nothing · 05: engine evidence persisted)", not: "the model turn", next: "retry the turn · never rerun compute", shown: [["01", "recover"], ["05", "recover"]] },
+  { state: "review pending", ran: "run evidence persisted", not: "critic lane not done", next: "wait, readout stays partial", shown: [["05", "agent"], ["05", "recover"]] }
+];
+
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    /* v5.0 P2: a #view fragment opens that fixture view (route chip on 01 -> #capability); unknown values fall back to the prop */
+    let h = ""; try { h = String(window.location.hash || "").slice(1); } catch (e) {}
+    const ids = VIEWS.map(v => v.id); const p0 = props.view === "states" ? "steps" : props.view;
+    this.state = { view: ids.indexOf(h) >= 0 ? h : (ids.indexOf(p0) >= 0 ? p0 : "landing"), runPicker: false };
+  }
+  componentDidMount() { this._esc = (e) => { if (e.key === "Escape" && this.state.runPicker) this.setState({ runPicker: false }); }; window.addEventListener("keydown", this._esc); }   /* Esc closes the run picker */
+  componentWillUnmount() { window.removeEventListener("keydown", this._esc); }
+  renderVals() {
+    const s = this.state;
+    const views = VIEWS.map((v, i) => ({
+      num: String(i + 1), label: v.label,
+      onPick: () => this.setState({ view: v.id }),
+      style: "display:flex; align-items:center; gap:6px; border:0; border-radius:5px; padding:4px 10px; font-size:11.5px; font-weight:500; background:" + (s.view === v.id ? "#e2edf0" : "transparent") + "; color:#1c2532; flex:none;",
+      numStyle: "width:18px; height:18px; flex:none; display:inline-flex; align-items:center; justify-content:center; border-radius:999px; font-family:'JetBrains Mono',monospace; font-size:9.5px; font-weight:700; border:1.5px solid " + (s.view === v.id ? "#0f4c5c" : "#c9c5ba") + "; color:" + (s.view === v.id ? "#0f4c5c" : "#4e5a6e") + ";"
+    }));
+    const flow = FLOW.map(f => ({ ...f, href: FILES[f.nn], states: f.states.map(x => ({ label: x })) }));
+    const plain = "font-size:10.5px; color:#1c2532;";
+    const typed = "font-size:10.5px; color:#4e5a6e; font-style:italic;";
+    const ok = { hasTag: false, tag: "", tagStyle: "" };
+    const capCols = [
+      { title: "Engine has", sub: "quantbt-engine==1.1.1 · er_quantbt_111", tip: "", rows: [
+        { t: "14 routes", style: plain + " font-weight:600;", ...ok },
+        { t: "signal_notional · pct_equity · intrabar_bracket", style: plain, ...ok },
+        { t: "dca_ladder · reactive · event_driven · orders", style: plain, ...ok },
+        { t: "native_event_lifecycle · fill_replay · basket", style: plain, ...ok },
+        { t: "arbitrage · portfolio · nautilus_dca_grid · options", style: plain, ...ok }] },
+      { title: "Alpha declares", sub: "research.alpha-source.v1", tip: "", rows: [
+        { t: "8 contract fields · no import", style: plain, ...ok },
+        { t: "generate_signals(context) → signal_notional", style: plain, ...ok },
+        { t: "≤ 12 params · warmup ≤ 4096", style: plain, ...ok },
+        { t: "other routes", style: plain, hasTag: true, tag: "not in v1", tagStyle: chipStyle("grey") },
+        { t: "route intent → version_note", style: plain, hasTag: true, tag: "proposed", tagStyle: HOLLOW }] },
+      { title: "Portal admits", sub: "imported alpha", tip: "imported execution · what a run of an imported alpha may use", rows: [
+        { t: "signal_notional · 1h · 4h · 1d", style: plain + " font-weight:600;", hasTag: true, tag: "admitted", tagStyle: chipStyle("green") },
+        { t: "BTCUSDT receipted", style: plain, ...ok },
+        { t: "pct_equity · intrabar_bracket · reactive · event_driven", style: plain, hasTag: true, tag: "Delta built-in only", tagStyle: chipStyle("plain") },
+        { t: "other 9 routes", style: typed, hasTag: true, tag: "PROFILE_NOT_OPENED", tagStyle: chipStyle("grey") },
+        { t: "route opening", style: plain, hasTag: true, tag: "proposed", tagStyle: HOLLOW }] },
+      { title: "Data read", sub: "for E1 analysis · catalog-v2", tip: "assumption · data read and imported execution are two capabilities · codex to confirm the split", rows: [
+        { t: "crypto-binance-1m · BTCUSDT · ETHUSDT · SOLUSDT", style: plain + " font-weight:600;", hasTag: true, tag: "readable", tagStyle: chipStyle("green") },
+        { t: "vn-stock-daily", style: plain, hasTag: true, tag: "readable", tagStyle: chipStyle("green") },
+        { t: "1h · 4h · 1d resampled UTC from 1m", style: plain, ...ok },
+        { t: "no alpha and no run needed to read", style: plain, ...ok },
+        { t: "imported execution on the same data", style: typed, hasTag: true, tag: "see Portal admits", tagStyle: chipStyle("grey") }] }
+    ];
+    const backlog = BACKLOG.map(b => {
+      const nns = Object.keys(SCREEN_DEPS).filter(nn => SCREEN_DEPS[nn].indexOf(b.id) >= 0);
+      const screens = nns.length ? nns.map(nn => ({ label: nn, href: FILES[nn], style: chipStyle("teal") + " text-decoration:none;" })) : [{ label: "no screen yet", href: "#", style: chipStyle("grey") + " text-decoration:none;" }];
+      return { ...b, screens };
+    });
+    const scr = (nns) => nns.map(nn => ({ label: nn, href: FILES[nn], style: chipStyle("teal") + " text-decoration:none;" }));
+    const ladder = LADDER.map(l => ({ ...l, authStyle: chipStyle(AUTH_TONE[l.auth]), screens: scr(l.nns) }));
+    const features = FEATURES.map(f => ({ ...f, screens: scr(f.nns), noteStyle: f.typed ? "font-size:10px; color:#4e5a6e; font-style:italic;" : "font-size:10px; color:#4e5a6e;" }));
+    const phases = PHASES.map(p => ({ ...p, cov: p.drawn ? "drawn" : "docs only", covStyle: chipStyle(p.drawn ? "teal" : "grey") }));
+    const errors = ERRORS.map(e => ({ ...e, chipStyle: chipStyle("grey"), shown: e.shown.map(([nn, tweak]) => ({ label: nn, tweak, href: FILES[nn] + (/^[a-z-]+$/.test(tweak) ? "#" + tweak : ""), style: chipStyle("teal") + " text-decoration:none;" })) }));
+    // ---- v5.0 P2 landing (guide 6.1): three entry cards + Resume; nothing on this page writes, approves or dispatches
+    const isEmpty = s.view === "empty";
+    const entries = [
+      { title: "Start a conversation", text: "Ask from a question, data, a paper, a source or a run. No alpha, data or run is needed; the session starts when you send.", cta: "Start a conversation", isLink: true, isBtn: false, href: FILES["01"] + "#empty", onClick: () => {}, note: "opens 01 · composer first", tip: "navigation.resolve · ai_native_start · nothing is created until the first send" },
+      { title: "Discuss a run", text: "Pick a run from the Run Library; the chat opens on 05 bound to that run. The latest run is never picked for you.", cta: "Discuss a run", isLink: false, isBtn: true, href: "#", onClick: () => this.setState({ runPicker: !this.state.runPicker }), note: s.runPicker ? "picker open below" : "opens the run picker", tip: "reads the Run Library · no run is chosen implicitly" },
+      { title: "Explore capabilities", text: "What the engine supports, what an alpha may declare, what the Portal admits, and which data can be read for analysis.", cta: "Explore capabilities", isLink: false, isBtn: true, href: "#", onClick: () => this.setState({ view: "capability" }), note: "read-only", tip: "reads the Atlas and admission · no alpha needed" }
+    ];
+    const sessions = isEmpty ? [] : SESSIONS.map(x => ({ ...x, href: FILES[x.nn] + x.hash, hasCounts: !!x.counts, loops: x.loops.map(([k, state, tone, v]) => ({ k, state, v, style: chipStyle(tone) })) }));
+    const runs = RUNS.map(r => ({ ...r, href: FILES["05"] }));
+    const resumeSub = isEmpty ? "no readable sessions · coverage COMPLETE · as_of 14:15Z" : sessions.length + " readable sessions · coverage COMPLETE · as_of 14:15Z";
+    return { screenName: "Loop Map", view: s.view, views, isLanding: s.view === "landing" || isEmpty, isSteps: s.view === "steps", isCapability: s.view === "capability", isBacklog: s.view === "backlog", isLadder: s.view === "ladder", isErrors: s.view === "errors",
+      entries, sessions, hasHistory: sessions.length > 0, noHistory: sessions.length === 0, resumeSub, runs, runPickerOpen: s.runPicker && (s.view === "landing" || isEmpty), closeRunPicker: () => this.setState({ runPicker: false }),
+      flow, principles: PRINCIPLES, capCols, backlog, ladder, features, phases, errors };
+  }
+}
+</script>
+</body>
+</html>

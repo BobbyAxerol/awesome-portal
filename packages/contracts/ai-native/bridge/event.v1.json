@@ -1,0 +1,148 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ai-native.example/bridge/v1/event.v1.json",
+  "title": "ai_native.agent_bridge.event.v1",
+  "description": "status PROPOSED · BASELINE_RECEIVED 7818d563 (2026-10-22). Normalized stream event (V11 §9.5). Owner P (producer); thanhvuong persists and projects. Tagged union on 'type' with one typed payload per tag. 'sequence' is strictly increasing per turn_id + attempt_id; a replay after resume repeats an event byte-identical with the same event_id. Partial tool arguments are never emitted. Provider-native continuation stays opaque inside the bridge and never appears here.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "event_id", "turn_id", "attempt_id", "sequence", "step_index", "type", "payload"],
+  "properties": {
+    "schema_version": {"const": "ai_native.agent_bridge.event.v1"},
+    "event_id": {"$ref": "#/$defs/ref"},
+    "turn_id": {"$ref": "#/$defs/ref"},
+    "attempt_id": {"$ref": "#/$defs/ref"},
+    "sequence": {"type": "integer", "minimum": 1},
+    "step_index": {"type": "integer", "minimum": 0, "description": "[ĐỀ XUẤT] Model step inside one turn. A new step starts after tool results or an interaction result (STEPWISE_CONTINUATION)."},
+    "emitted_at": {"type": "string", "format": "date-time"},
+    "type": {"enum": ["turn.started", "text.delta", "tool.call.completed", "interaction.requested", "usage.updated", "turn.completed", "turn.failed", "turn.cancelled"]},
+    "payload": {"type": "object"}
+  },
+  "oneOf": [
+    {"properties": {"type": {"const": "turn.started"}, "payload": {"$ref": "#/$defs/turn_started"}}},
+    {"properties": {"type": {"const": "text.delta"}, "payload": {"$ref": "#/$defs/text_delta"}}},
+    {"properties": {"type": {"const": "tool.call.completed"}, "payload": {"$ref": "#/$defs/tool_call_completed"}}},
+    {"properties": {"type": {"const": "interaction.requested"}, "payload": {"$ref": "#/$defs/user_interaction"}}},
+    {"properties": {"type": {"const": "usage.updated"}, "payload": {"$ref": "#/$defs/usage_updated"}}},
+    {"properties": {"type": {"const": "turn.completed"}, "payload": {"$ref": "#/$defs/turn_completed"}}},
+    {"properties": {"type": {"const": "turn.failed"}, "payload": {"$ref": "#/$defs/turn_failed"}}},
+    {"properties": {"type": {"const": "turn.cancelled"}, "payload": {"$ref": "#/$defs/turn_cancelled"}}}
+  ],
+  "$defs": {
+    "ref": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:\\-]{0,199}$"},
+    "nullable_ref": {"type": ["string", "null"], "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:\\-]{0,199}$"},
+    "turn_started": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["model_profile_ref", "capability_revision", "bridge_version", "provider_request_ref", "continuation_of"],
+      "properties": {
+        "model_profile_ref": {"$ref": "#/$defs/ref"},
+        "capability_revision": {"$ref": "#/$defs/ref"},
+        "bridge_version": {"$ref": "#/$defs/ref"},
+        "provider_request_ref": {"$ref": "#/$defs/nullable_ref"},
+        "continuation_of": {"enum": ["NONE", "TOOL_RESULTS", "INTERACTION_RESULT"]}
+      }
+    },
+    "text_delta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["block_index", "text"],
+      "properties": {
+        "block_index": {"type": "integer", "minimum": 0},
+        "text": {"type": "string", "maxLength": 65536}
+      }
+    },
+    "tool_call_completed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tool_call_id", "name", "arguments", "arguments_complete"],
+      "properties": {
+        "tool_call_id": {"$ref": "#/$defs/ref"},
+        "name": {"type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$", "description": "Name from the approved tool catalog (tool_catalog_ref). The gateway validates arguments against the catalog schema before dispatch."},
+        "arguments": {"type": "object"},
+        "arguments_complete": {"const": true}
+      }
+    },
+    "usage_updated": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["receipt"],
+      "properties": {"receipt": {"$ref": "usage_receipt.v1.json"}}
+    },
+    "turn_completed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["terminal_reason", "pending_tool_call_ids", "pending_interaction_id", "final_usage_receipt_id", "notices"],
+      "properties": {
+        "terminal_reason": {"enum": ["END_TURN", "AWAITING_TOOL_RESULTS", "AWAITING_INTERACTION", "MAX_OUTPUT_TOKENS", "BUDGET_REACHED"]},
+        "pending_tool_call_ids": {"type": "array", "items": {"$ref": "#/$defs/ref"}},
+        "pending_interaction_id": {"$ref": "#/$defs/nullable_ref"},
+        "final_usage_receipt_id": {"$ref": "#/$defs/nullable_ref"},
+        "notices": {"type": "array", "items": {"enum": ["CACHE_OPTION_REJECTED", "CACHE_UNAVAILABLE_CONTINUED", "USAGE_NOT_REPORTED"]}}
+      }
+    },
+    "turn_failed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["error"],
+      "properties": {"error": {"$ref": "error.v1.json"}}
+    },
+    "turn_cancelled": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requested_by", "provider_stop", "quantbt_effect", "partial_usage_receipt_id"],
+      "properties": {
+        "requested_by": {"enum": ["USER", "POLICY", "BUDGET", "SYSTEM"]},
+        "provider_stop": {"enum": ["CONFIRMED", "BEST_EFFORT", "UNSUPPORTED"]},
+        "quantbt_effect": {"const": "NONE_MODEL_TURN_ONLY", "description": "cancel_model_turn never cancels a QuantBT run (V11 §9.3)."},
+        "partial_usage_receipt_id": {"$ref": "#/$defs/nullable_ref"}
+      }
+    },
+    "user_interaction": {
+      "description": "ai_native.user_interaction.v1 (V11 §10.2). Over the bridge only CONTEXT_ONLY interactions are allowed; approvals and source proposals are created by the AI Native workflow, never by the model stream.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "interaction_id", "task_id", "revision", "kind", "status", "title", "questions", "effect"],
+      "properties": {
+        "schema_version": {"const": "ai_native.user_interaction.v1"},
+        "interaction_id": {"$ref": "#/$defs/ref"},
+        "task_id": {"$ref": "#/$defs/ref"},
+        "revision": {"type": "integer", "minimum": 1},
+        "kind": {"enum": ["clarification", "suggestion"]},
+        "status": {"const": "AWAITING_USER"},
+        "title": {"type": "string", "minLength": 1, "maxLength": 200},
+        "questions": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 5,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "type", "options", "allow_free_text", "required"],
+            "properties": {
+              "id": {"$ref": "#/$defs/ref"},
+              "type": {"enum": ["single_choice", "multi_choice", "free_text"]},
+              "prompt": {"type": "string", "maxLength": 500},
+              "options": {
+                "type": "array",
+                "maxItems": 8,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["id", "label"],
+                  "properties": {
+                    "id": {"$ref": "#/$defs/ref"},
+                    "label": {"type": "string", "minLength": 1, "maxLength": 120},
+                    "description": {"type": "string", "maxLength": 300}
+                  }
+                }
+              },
+              "allow_free_text": {"type": "boolean"},
+              "required": {"type": "boolean"}
+            }
+          }
+        },
+        "effect": {"const": "CONTEXT_ONLY"}
+      }
+    }
+  }
+}

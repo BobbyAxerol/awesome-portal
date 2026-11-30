@@ -1,0 +1,67 @@
+{
+  "schema_version": "ai_native.memory-sample.v1",
+  "sample": "usage-with-context",
+  "runtime": "FIXTURE",
+  "label": "S7 usage: an attempt with its compiled context facts (estimates); unknown cache counters stay null, never 0.",
+  "responses": {
+    "aiNativeUsageGetV1": {
+      "schema_version": "ai_native.usage_summary.v1",
+      "session_id": "ses_nwoxwzrpggiykjjykkic",
+      "availability": "PARTIAL",
+      "counters": {
+        "ordinary_input_tokens": 1200,
+        "cache_read_input_tokens": null,
+        "cache_write_input_tokens": null,
+        "input_total_tokens": null,
+        "output_tokens": 310
+      },
+      "tasks": [
+        {
+          "task_id": "tsk_tw4fme6v62umfio6ewv5",
+          "availability": "PARTIAL",
+          "counters": {
+            "ordinary_input_tokens": 1200,
+            "cache_read_input_tokens": null,
+            "cache_write_input_tokens": null,
+            "input_total_tokens": null,
+            "output_tokens": 310
+          },
+          "attempts": [
+            {
+              "attempt_id": "att_nqk756fdx22i2zzcs2dc",
+              "turn_id": "trn_f4njbjz7mfgijvtf5nos",
+              "availability": "PARTIAL",
+              "final": true,
+              "receipts": 1,
+              "counters": {
+                "ordinary_input_tokens": 1200,
+                "cache_read_input_tokens": null,
+                "cache_write_input_tokens": null,
+                "input_total_tokens": null,
+                "output_tokens": 310
+              },
+              "context": {
+                "instruction_pack_ref": "core-policy:0.2.0",
+                "skill_refs": [
+                  "skill:readout_reviewer",
+                  "skill:evidence_diagnostician",
+                  "skill:comparison_analyst"
+                ],
+                "runtime_pack_ref": null,
+                "tool_subset_ref": "tool_catalog:REVIEW:0123456789abcdef",
+                "prefix_fingerprint": "sha256:5555555555555555555555555555555555555555555555555555555555555555",
+                "prefix_change": "FIRST_ATTEMPT",
+                "cache_policy_ref": "cache_policy:normal_workflow",
+                "reuse_intent": "NORMAL_WORKFLOW_ONLY",
+                "compaction_checkpoint_id": null,
+                "token_estimate_total": 2400,
+                "estimate": true
+              }
+            }
+          ]
+        }
+      ],
+      "as_of_utc_ms": 1791000004000
+    }
+  }
+}

@@ -1,0 +1,14 @@
+# AI Native dev cell identities (S12 P5, DX-319). Same parser and rules as
+# deploy/control-api/bootstrap-users.yaml. Seeded INVITED; activated with
+# `cell.sh activate`, whose one-time credentials go to an owner-only file
+# outside the checkout, never to stdout logs, chat or Git.
+users:
+  - username: cell-admin
+    role: ADMIN
+    owner: true
+  - username: cell-researcher
+    role: USER
+  - username: cell-outsider
+    role: USER
+  - username: cell-revoked
+    role: USER

@@ -1,0 +1,23 @@
+{
+  "schema_version": "ai_native.provider-sample.v1",
+  "runtime": "FIXTURE",
+  "sample": "consent-created",
+  "label": "S8-3: consent for WORKSPACE_REFERENCE to profile_test_adapter_a under the current policy digest.",
+  "responses": {
+    "aiNativeEgressConsentCreateV1": {
+      "schema_version": "ai_native.egress_consent.v1",
+      "consent_id": "egc_krfportch7sqr6yvv6fk",
+      "workspace_id": "ws_prov",
+      "actor_user_id": "usr_prov_a",
+      "model_profile_ref": "profile_test_adapter_a",
+      "classes": [
+        "WORKSPACE_REFERENCE"
+      ],
+      "egress_policy_digest": "sha256:ab83015ea21c35a9e20a0d62fbc259fe47e21a66900926ad3e5ec093219ff679",
+      "created_at_utc_ms": 1792000000070,
+      "revoked": null,
+      "valid": true,
+      "replayed": false
+    }
+  }
+}

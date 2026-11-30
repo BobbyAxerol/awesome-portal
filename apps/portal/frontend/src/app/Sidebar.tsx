@@ -15,7 +15,7 @@ import {
   EXECUTION_PREVIEW_FEATURE_DEFAULTS,
 } from "../execution/previewRegistry";
 import type { PortalFeatureDefinition, PortalRegistryDocument } from "../portal/contracts";
-import { featureByRoutePrefix, featureForScreenRoute, sidebarGroups, type NavOptions } from "../portal/navigation";
+import { featureByRoutePrefix, featureForPath, featureForScreenRoute, sidebarGroups, type NavOptions } from "../portal/navigation";
 import { EXECUTION_V2_SHELL, isV2Screen } from "../execution/v2/flags";
 import { applyV2Nav } from "../execution/v2/shell/roleNav";
 import { RAIL_CONTEXT_KEYS, withContext } from "../execution/v2/urlState";
@@ -132,11 +132,20 @@ export function railGroups(
   }));
 }
 
+/**
+ * A3-G (B4, F57): features the server reports as not serving right now, by
+ * feature id, with the sentence that says why. The entry stays (the registry
+ * is the navigation) but reads as off, so it never invites into a refusal.
+ */
+export type RuntimeOff = Readonly<Record<string, string>>;
+export const RUNTIME_OFF_BADGE = "OFF";
+
 export function Sidebar({
   registry,
   options,
   collapsed,
   onNavigate,
+  runtimeOff = {},
   v2Shell = EXECUTION_V2_SHELL,
   notice,
   selfEntry = null,
@@ -153,6 +162,7 @@ export function Sidebar({
   collapsed: boolean;
   /** Called after a nav click so the mobile drawer can close itself. */
   onNavigate?: () => void;
+  runtimeOff?: RuntimeOff;
   /** The V2 shell flag; a prop only so tests can drive both states without reloading the module graph. */
   v2Shell?: boolean;
   /**
@@ -169,6 +179,7 @@ export function Sidebar({
   selfEntryMounted?: boolean;
 }) {
   const { search, pathname } = useLocation();
+  const owner = featureForPath(registry, pathname);
   const base = railGroups(registry, options, v2Shell, search);
   // A path only a registry screen claims (Compare, `/deployments/compare`) keeps its feature's rail entry current.
   // Paths a feature route already covers are decided by NavLink alone, as before.
@@ -204,17 +215,25 @@ export function Sidebar({
                  (Bobby, 2026-10-02). The dimmed row stays, and the state moves to
                  the link's accessible name so it is still announced. */
               const stateName = previewMounted ? null : maturityStateName(feature.maturity);
+              const off = runtimeOff[feature.id] ?? null; // A3-G (B4)
+              /* NavLink matches by prefix, so the parent of a nested canonical
+                 route also reads as active. One current entry: the feature that
+                 owns the path, the same answer the breadcrumb gives. */
+              const shadowed = owner !== null && owner.id !== feature.id &&
+                pathname.startsWith(`${feature.canonical_route}/`);
               return (
                 <li key={feature.id}>
                   <NavLink
                     to={to}
                     end={end}
-                    className={({ isActive }) => `portal-navitem${isActive || feature.id === screenOwnerId ? " portal-navitem-active" : ""}`}
-                    style={{ opacity: previewMounted ? 1 : presentation.opacity }}
-                    title={collapsed ? `${label} — ${feature.description}` : feature.description}
+                    className={({ isActive }) => `portal-navitem${(isActive && !shadowed) || feature.id === screenOwnerId ? " portal-navitem-active" : ""}`}
+                    aria-current={shadowed ? "false" : undefined}
+                    style={{ opacity: off !== null ? 0.55 : previewMounted ? 1 : presentation.opacity }}
+                    title={off !== null ? `${label} — ${off}` : collapsed ? `${label} — ${feature.description}` : feature.description}
                     data-maturity={feature.maturity}
+                    data-runtime={off !== null ? "off" : undefined}
                     aria-label={
-                      collapsed || stateName === null ? undefined : `${label}, ${stateName}`
+                      off !== null ? `${label}, off on this server` : collapsed || stateName === null ? undefined : `${label}, ${stateName}`
                     }
                     onClick={onNavigate}
                   >
@@ -230,7 +249,9 @@ export function Sidebar({
                         {v2Shell && v2Badge ? (
                           <span className="portal-navbadge" data-tone={v2Badge.tone} data-v2-count={feature.id} title={v2Badge.label} aria-label={v2Badge.label}>{v2Badge.count}</span>
                         ) : null}
-                        {previewMounted ? (
+                        {off !== null ? (
+                          <span className="badge-maturity badge-maturity-dashed" data-runtime-badge>{RUNTIME_OFF_BADGE}</span>
+                        ) : previewMounted ? (
                           <span className="badge-maturity badge-maturity-preview">PREVIEW</span>
                         ) : stateName === null ? (
                           <MaturityBadge maturity={feature.maturity} />

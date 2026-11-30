@@ -1,0 +1,329 @@
+{
+  "schema_version": "ai_native.memory-sample.v1",
+  "sample": "profile-open-hypotheses",
+  "runtime": "FIXTURE",
+  "label": "06 context: a recorded supported / contradicted pair settles its hypothesis in scope; an agent proposal stays open (PROPOSAL_NOT_RECORDED); rivals stay UNTESTED.",
+  "responses": {
+    "aiNativeProfileGetV1": {
+      "schema_version": "ai_native.alpha_profile.v1",
+      "workspace_id": "ws_s11k1_a",
+      "alpha_id": "alpha-k1",
+      "profile_revision": null,
+      "observations": [
+        {
+          "kind": "OBSERVATION",
+          "record_id": "obs_mamjdmpowtet5rctcclp",
+          "workspace_id": "ws_s11k1_a",
+          "alpha_id": "alpha-k1",
+          "run_id": "rrun_a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+          "session_id": null,
+          "assertion": "observed on rrun_a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+          "value": {
+            "state": "PRESENT",
+            "metric_id": "sharpe",
+            "value_decimal": "1.10",
+            "unit": "ratio",
+            "evidence_ref": "rrun_a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1@p13r1_cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc#HISTORICAL/registry/sharpe"
+          },
+          "method": null,
+          "scope": {
+            "lane": "HISTORICAL",
+            "window": "w1",
+            "fold": null
+          },
+          "refs": [
+            {
+              "operation_id": "researchEvidenceHubGetV1",
+              "ref": {
+                "run_id": "rrun_a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+              },
+              "receipt_read_at_utc_ms": 1790000000000
+            }
+          ],
+          "author": {
+            "actor_user_id": "usr_s11k1_a",
+            "source": "USER"
+          },
+          "review_status": "RECORDED",
+          "created_at_utc_ms": 1,
+          "role": "FINDING",
+          "check": {
+            "method": "HUB_REVISION_MATCH",
+            "revision": "p13r1_cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "checked_at_utc_ms": 1790000000000
+          },
+          "retracted": {
+            "retraction_id": "rtr_neo4646cfw6p4jjtgf5t",
+            "actor_user_id": "usr_s11k1_a",
+            "reason": "wrong window",
+            "at_utc_ms": 1790000000035
+          },
+          "accepted": null
+        },
+        {
+          "kind": "OBSERVATION",
+          "record_id": "obs_64xp4ugx5gecblvlm6dc",
+          "workspace_id": "ws_s11k1_a",
+          "alpha_id": "alpha-k1",
+          "run_id": "rrun_b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+          "session_id": null,
+          "assertion": "observed on rrun_b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+          "value": {
+            "state": "PRESENT",
+            "metric_id": "sharpe",
+            "value_decimal": "1.10",
+            "unit": "ratio",
+            "evidence_ref": "rrun_b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2@p13r1_cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc#HISTORICAL/registry/sharpe"
+          },
+          "method": null,
+          "scope": {
+            "lane": "HISTORICAL",
+            "window": "w1",
+            "fold": null
+          },
+          "refs": [
+            {
+              "operation_id": "researchEvidenceHubGetV1",
+              "ref": {
+                "run_id": "rrun_b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+              },
+              "receipt_read_at_utc_ms": 1790000000000
+            }
+          ],
+          "author": {
+            "actor_user_id": "usr_s11k1_a",
+            "source": "USER"
+          },
+          "review_status": "RECORDED",
+          "created_at_utc_ms": 1,
+          "role": "FINDING",
+          "check": {
+            "method": "HUB_REVISION_MATCH",
+            "revision": "p13r1_cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "checked_at_utc_ms": 1790000000000
+          },
+          "retracted": null,
+          "accepted": null
+        },
+        {
+          "kind": "OBSERVATION",
+          "record_id": "obs_pfg52sjgzqkdcgl35jza",
+          "workspace_id": "ws_s11k1_a",
+          "alpha_id": "alpha-k1",
+          "run_id": "rrun_a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+          "session_id": null,
+          "assertion": "observed on rrun_a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+          "value": {
+            "state": "PRESENT",
+            "metric_id": "sharpe",
+            "value_decimal": "1.10",
+            "unit": "ratio",
+            "evidence_ref": "rrun_a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1@p13r1_cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc#HISTORICAL/registry/sharpe"
+          },
+          "method": null,
+          "scope": {
+            "lane": "HISTORICAL",
+            "window": "w1",
+            "fold": null
+          },
+          "refs": [
+            {
+              "operation_id": "researchEvidenceHubGetV1",
+              "ref": {
+                "run_id": "rrun_a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+              },
+              "receipt_read_at_utc_ms": 1790000000000
+            }
+          ],
+          "author": {
+            "actor_user_id": "usr_s11k1_a",
+            "source": "USER"
+          },
+          "review_status": "RECORDED",
+          "created_at_utc_ms": 1,
+          "role": "FINDING",
+          "check": {
+            "method": "HUB_REVISION_MATCH",
+            "revision": "p13r1_cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "checked_at_utc_ms": 1790000000000
+          },
+          "retracted": null,
+          "accepted": null
+        }
+      ],
+      "assessments": [
+        {
+          "kind": "ASSESSMENT",
+          "record_id": "asm_4v4o5d4y623jrdf37tru",
+          "workspace_id": "ws_s11k1_a",
+          "alpha_id": "alpha-k1",
+          "hypothesis": "fees eat the signal",
+          "rivals": [
+            "the cost model explains it"
+          ],
+          "observation_ids": [
+            "obs_pfg52sjgzqkdcgl35jza"
+          ],
+          "evidence_status": "SUPPORTED_IN_SCOPE",
+          "review_status": "PROPOSED",
+          "reasoning_summary": "stored for the test",
+          "scope": {
+            "lane": "HISTORICAL",
+            "window": "w1",
+            "fold": null
+          },
+          "refs": [],
+          "author": {
+            "actor_user_id": "usr_s11k1_a",
+            "source": "AGENT"
+          },
+          "created_at_utc_ms": 1,
+          "retracted": null,
+          "accepted": null
+        },
+        {
+          "kind": "ASSESSMENT",
+          "record_id": "asm_fuf4hd5cvncygflzpmsf",
+          "workspace_id": "ws_s11k1_a",
+          "alpha_id": "alpha-k1",
+          "hypothesis": "The gate  timing is the edge",
+          "rivals": [
+            "the cost model explains it"
+          ],
+          "observation_ids": [
+            "obs_64xp4ugx5gecblvlm6dc",
+            "obs_mamjdmpowtet5rctcclp"
+          ],
+          "evidence_status": "CONTRADICTED_IN_SCOPE",
+          "review_status": "RECORDED",
+          "reasoning_summary": "stored for the test",
+          "scope": {
+            "lane": "HISTORICAL",
+            "window": "w1",
+            "fold": null
+          },
+          "refs": [],
+          "author": {
+            "actor_user_id": "usr_s11k1_a",
+            "source": "USER"
+          },
+          "created_at_utc_ms": 1,
+          "retracted": null,
+          "accepted": null
+        },
+        {
+          "kind": "ASSESSMENT",
+          "record_id": "asm_p4wyibf5cjqr5il6dzxq",
+          "workspace_id": "ws_s11k1_a",
+          "alpha_id": "alpha-k1",
+          "hypothesis": "the gate timing is the edge",
+          "rivals": [
+            "the cost model explains it"
+          ],
+          "observation_ids": [
+            "obs_pfg52sjgzqkdcgl35jza"
+          ],
+          "evidence_status": "SUPPORTED_IN_SCOPE",
+          "review_status": "RECORDED",
+          "reasoning_summary": "stored for the test",
+          "scope": {
+            "lane": "HISTORICAL",
+            "window": "w1",
+            "fold": null
+          },
+          "refs": [],
+          "author": {
+            "actor_user_id": "usr_s11k1_a",
+            "source": "USER"
+          },
+          "created_at_utc_ms": 1,
+          "retracted": null,
+          "accepted": null
+        }
+      ],
+      "decisions": [],
+      "exposures": [],
+      "as_of_utc_ms": 1790000000040,
+      "complete": true,
+      "continuation": null,
+      "etag": "\"an-profile-a8069cdaf37cda22644148a8da29f458\"",
+      "strengths": [],
+      "limits": [],
+      "exposure_units": [],
+      "inherited_exposures": [],
+      "core": {
+        "core_revision": null,
+        "revision_seq": null,
+        "core_idea": null,
+        "invariants": [],
+        "approved_by": null,
+        "approved_at_utc_ms": null,
+        "drafts": [],
+        "absence": "NOT_RECORDED"
+      },
+      "open_hypotheses": [
+        {
+          "hypothesis_id": "asm_4v4o5d4y623jrdf37tru",
+          "hypothesis": "fees eat the signal",
+          "scope": {
+            "lane": "HISTORICAL",
+            "window": "w1",
+            "fold": null
+          },
+          "evidence_status": "SUPPORTED_IN_SCOPE",
+          "review_status": "PROPOSED",
+          "open_reason": "PROPOSAL_NOT_RECORDED",
+          "sources": {
+            "assessment_ids": [
+              "asm_4v4o5d4y623jrdf37tru"
+            ],
+            "observation_ids": [
+              "obs_pfg52sjgzqkdcgl35jza"
+            ],
+            "refs": []
+          },
+          "author_source": "AGENT",
+          "created_at_utc_ms": 1790000000030
+        }
+      ],
+      "rivals": [
+        {
+          "rival": "the cost model explains it",
+          "of_hypothesis_id": "asm_4v4o5d4y623jrdf37tru",
+          "scope": {
+            "lane": "HISTORICAL",
+            "window": "w1",
+            "fold": null
+          },
+          "state": "UNTESTED",
+          "assessed_hypothesis_id": null,
+          "assessed_evidence_status": null,
+          "sources": {
+            "assessment_ids": [
+              "asm_4v4o5d4y623jrdf37tru"
+            ]
+          }
+        },
+        {
+          "rival": "the cost model explains it",
+          "of_hypothesis_id": "asm_fuf4hd5cvncygflzpmsf",
+          "scope": {
+            "lane": "HISTORICAL",
+            "window": "w1",
+            "fold": null
+          },
+          "state": "UNTESTED",
+          "assessed_hypothesis_id": null,
+          "assessed_evidence_status": null,
+          "sources": {
+            "assessment_ids": [
+              "asm_fuf4hd5cvncygflzpmsf",
+              "asm_p4wyibf5cjqr5il6dzxq"
+            ]
+          }
+        }
+      ],
+      "hypotheses_truncated": false
+    }
+  }
+}

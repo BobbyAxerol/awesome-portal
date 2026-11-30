@@ -35,6 +35,8 @@ RUN find ./migrations -type f -exec chmod 0644 {} +
 RUN mkdir -m 0755 ./native-schema
 COPY --chown=root:root --chmod=0644 apps/control-api/src/execution-v2/current-human-candidate.sql ./native-schema/current-human-candidate.sql
 COPY --chown=root:root --chmod=0644 apps/control-api/package.json ./
+RUN mkdir -m 0755 -p /packages/contracts/ai-native/templates
+COPY --chown=root:root --chmod=0644 packages/contracts/ai-native/templates/ /packages/contracts/ai-native/templates/
 # Private input: owner and mode deliberately unchanged (node-owned, context
 # mode). Never widen this one.
 COPY --chown=node:node deploy/control-api/bootstrap-users.yaml ./bootstrap-users.yaml

@@ -11,17 +11,21 @@ import { useNavigate } from "react-router-dom";
 import { MaturityBadge } from "../components/semantic";
 import type { PortalRegistryDocument } from "../portal/contracts";
 import { commandPaletteEntries, filterPalette, type NavOptions } from "../portal/navigation";
+import { RUNTIME_OFF_BADGE, type RuntimeOff } from "./Sidebar"; // A3-G (B4)
 
 export function CommandPalette({
   registry,
   options,
   open,
   onClose,
+  runtimeOff = {},
 }: {
   registry: PortalRegistryDocument;
   options: NavOptions;
   open: boolean;
   onClose: () => void;
+  /** A3-G (B4): a feature the server does not serve right now: its row says so, with the reason as the title. */
+  runtimeOff?: RuntimeOff;
 }) {
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
@@ -95,10 +99,16 @@ export function CommandPalette({
                   className={`portal-palette-item${index === active ? " portal-palette-item-active" : ""}`}
                   onMouseEnter={() => setActive(index)}
                   onClick={() => go(entry.route)}
+                  title={entry.kind === "feature" && runtimeOff[entry.id] ? runtimeOff[entry.id] : undefined}
+                  data-runtime={entry.kind === "feature" && runtimeOff[entry.id] ? "off" : undefined}
                 >
                   <span className="portal-palette-group mono">{entry.group}</span>
                   <span className="portal-palette-label">{entry.label}</span>
-                  <MaturityBadge maturity={entry.maturity} />
+                  {entry.kind === "feature" && runtimeOff[entry.id] ? (
+                    <span className="badge-maturity badge-maturity-dashed" data-runtime-badge>{RUNTIME_OFF_BADGE}</span>
+                  ) : (
+                    <MaturityBadge maturity={entry.maturity} />
+                  )}
                   <span className="portal-palette-route mono">{entry.route}</span>
                 </button>
               </li>

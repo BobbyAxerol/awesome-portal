@@ -1,0 +1,24 @@
+{
+  "label": "negative",
+  "probe": "error with auto_fallback true",
+  "kind": "DOCUMENT",
+  "expected": {
+    "zod": false,
+    "ajv": false,
+    "outcome": "turn.failed CAPABILITY_UNSUPPORTED"
+  },
+  "document": {
+    "schema_version": "ai_native.agent_bridge.error.v1",
+    "code": "QUOTA_EXCEEDED",
+    "retryable": false,
+    "consumer_action": "WAIT_USER",
+    "side_effect_state": "NONE_DISPATCHED",
+    "auto_fallback": true,
+    "retry_after_seconds": null,
+    "tool_call_id": null,
+    "provider_request_ref": "preq_quota_s0",
+    "raw_error_ref": "raw_error_redacted_quota",
+    "message_safe": "Connection quota reached. No automatic fallback to another account or paid API.",
+    "occurred_at": "2026-10-19T09:00:55Z"
+  }
+}

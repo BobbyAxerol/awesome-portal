@@ -1,0 +1,83 @@
+{
+  "schema_version": "ai-native.lanes-baseline.v1",
+  "tree_sha": "404d5f0c76e520650be3e11c61f3342eac63b71a",
+  "note": "failure sets of a full lanes.sh run on tree_sha (~/a4lanes/E = the 404d5f0c tree, shared node_modules), compared as sets (cell/lanes_compare.py). Two single-test failures of that run are NOT base failures and were removed by hand, each with its evidence in E_ASBUILT: fe_vitest src/research/executeRoute.seq.test.tsx (1 test, 'expected 720 to be 721'; 5/5 alone on the same tree; the lead baseline counts 5 839 passed) and control_api_db test/ai-native-a3d.db.spec.ts (U-R1 TTL timing, 1 test; the lead baseline counts 3 763 passed). The two FE files that remain fail on import: axe-core is absent from the shared install.",
+  "lanes": {
+    "contracts_vitest": {
+      "kind": "vitest",
+      "group": "fast",
+      "failures": [],
+      "counts": {
+        "numTotalTestSuites": 172,
+        "numFailedTestSuites": 0,
+        "numPassedTests": 1148,
+        "numFailedTests": 0,
+        "numPendingTests": 0,
+        "numTodoTests": 0
+      }
+    },
+    "control_api_tsc": {
+      "kind": "tsc",
+      "group": "fast",
+      "failures": [],
+      "counts": {
+        "error_lines": 0
+      }
+    },
+    "fe_vitest": {
+      "kind": "vitest",
+      "group": "fast",
+      "failures": [
+        "apps/portal/frontend/src/research/FoldTimeline.test.tsx",
+        "apps/portal/frontend/src/research/LinkedWindowCalendar.test.tsx"
+      ],
+      "counts": {
+        "numTotalTestSuites": 1880,
+        "numFailedTestSuites": 4,
+        "numPassedTests": 5838,
+        "numFailedTests": 1,
+        "numPendingTests": 3,
+        "numTodoTests": 0
+      }
+    },
+    "fe_tsc": {
+      "kind": "tsc",
+      "group": "fast",
+      "failures": [
+        "apps/portal/frontend/src/research/FoldTimeline.test.tsx: TS2307",
+        "apps/portal/frontend/src/research/FoldTimeline.test.tsx: TS7006",
+        "apps/portal/frontend/src/research/LinkedWindowCalendar.test.tsx: TS2307",
+        "apps/portal/frontend/src/research/LinkedWindowCalendar.test.tsx: TS7006"
+      ],
+      "counts": {
+        "error_lines": 8
+      }
+    },
+    "e2e_tsc": {
+      "kind": "tsc",
+      "group": "fast",
+      "failures": [
+        "apps/portal/frontend/e2e/ai-native/real/qe-p14-worker-result.real-spec.ts: TS6133",
+        "apps/portal/frontend/e2e/ai-native/real/qe-p15-load.real-spec.ts: TS2322",
+        "apps/portal/frontend/e2e/ai-native/real/qe-w5-walkthrough-recheck.real-spec.ts: TS6133"
+      ],
+      "counts": {
+        "error_lines": 3
+      }
+    },
+    "control_api_db": {
+      "kind": "vitest",
+      "group": "db_worker",
+      "failures": [],
+      "counts": {
+        "numTotalTestSuites": 1154,
+        "numFailedTestSuites": 2,
+        "numPassedTests": 3762,
+        "numFailedTests": 1,
+        "numPendingTests": 20,
+        "numTodoTests": 1
+      }
+    }
+  },
+  "counts_note": "counts are those of the baseline-writing run, informative only (never compared)"
+}

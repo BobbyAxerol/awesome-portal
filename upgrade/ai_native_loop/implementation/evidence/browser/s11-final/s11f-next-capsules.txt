@@ -1,0 +1,4 @@
+2026-10-25T02:23:42.859Z s11f-next-capsules@1440 a11y PASS · fixture steps=3 zod=23/0 unhandled=0
+2026-10-25T02:33:13.415Z s11f-next-capsules@1280 journey PASS · fixture steps=3 zod=23/0 unhandled=0
+2026-10-25T02:33:18.319Z s11f-next-capsules@1440 journey PASS · fixture steps=3 zod=23/0 unhandled=0
+2026-10-25T02:33:23.233Z s11f-next-capsules@1680 journey PASS · fixture steps=3 zod=23/0 unhandled=0

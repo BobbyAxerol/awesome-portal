@@ -1,0 +1,138 @@
+{
+  "schema_version": "ai_native.diagnostic_retrieval.v1",
+  "status": "PROPOSED · S11-C1 (A: §4.2, §10.3, CA-16) · expected sources and fields, checked by code; model quality NOT_RUN",
+  "scope_rule": "runs are the pinned RUN refs; an unpinned run or baseline is unresolved, never read",
+  "always_include": ["FAILED_RUNS", "REJECTED_CANDIDATES", "CONTRADICTING_EVIDENCE"],
+  "cases": [
+    {
+      "id": "DR-01",
+      "intent": "VERSION_IMPROVEMENT_WHY",
+      "question": "Why is the new version better than the previous one?",
+      "task_kind": "ANALYSIS",
+      "expected_sources": {
+        "research.list_runs": ["researchRunLibraryListV1"],
+        "research.read_lineage": ["researchAttemptLineageGetV1"],
+        "research.read_compare": ["researchCompareGetV1"],
+        "research.read_run_spec": ["researchRunRequestedSpecGetV1"],
+        "research.read_evidence": ["researchEvidenceHubGetV1"]
+      },
+      "expected_fields": [
+        "run_library_progress.run-library.RunLibraryResponse.items[*].status",
+        "compare_lineage.attempt-lineage.AttemptLineageResponse.attempts",
+        "compare_lineage.compare.CompareResponse.result.config_diff",
+        "data_requested_spec.progress.RunRequestedSpec.requested_spec",
+        "evidence_claims.evidence.EvidenceHub.metrics[*].value"
+      ],
+      "expected_absences": ["alpha_source_version.authorized_source_bytes_read.NOT_PUBLISHED"],
+      "must_not_conclude": "an improvement before the requested specs are compared (data, window, costs, engine, lane)"
+    },
+    {
+      "id": "DR-02",
+      "intent": "COST_VS_SIGNAL",
+      "question": "Is the result weak because of costs or because of the signal?",
+      "task_kind": "ANALYSIS",
+      "expected_sources": {
+        "research.read_evidence": ["researchEvidenceHubGetV1"],
+        "research.read_evidence_bundle": ["researchEvidenceHubGetV1", "researchCurrentSourceEvidenceGetV1"],
+        "research.read_run_spec": ["researchRunRequestedSpecGetV1"],
+        "research.read_compare": ["researchCompareGetV1"]
+      },
+      "expected_fields": [
+        "evidence_claims.evidence.EvidenceHub.core.native_execution.fees",
+        "evidence_claims.evidence.EvidenceHub.core.native_execution.funding",
+        "evidence_claims.evidence.EvidenceHub.metrics[*].value",
+        "evidence_claims.current-source.Evidence|LaneNotApplicable.enriched_analysis.facts.behaviour.turnover_notional",
+        "data_requested_spec.progress.RunRequestedSpec.requested_spec",
+        "compare_lineage.compare.CompareResponse.result.config_diff"
+      ],
+      "expected_absences": ["evidence_claims.funding_total.NOT_PUBLISHED"],
+      "must_not_conclude": "a funding-adjusted result or a gross return computed from published fees"
+    },
+    {
+      "id": "DR-03",
+      "intent": "NO_FILL_CAUSE",
+      "question": "Why are there no fills: sizing, timing or logic?",
+      "task_kind": "ANALYSIS",
+      "expected_sources": {
+        "research.read_evidence": ["researchEvidenceHubGetV1"],
+        "research.read_replay": ["researchReplayDetailGetV1", "researchCurrentSourceReplayGetV1", "researchCurrentSourceReplayTransitionsGetV1",
+          "researchCurrentSourceReplayChildAuditGetV1", "researchWindowObservationsGetV1", "researchNativeExecutionRecordsGetV1",
+          "researchWindowAnalyticsGetV1", "researchWindowCompareGetV1", "researchChildAuditCompanionGetV1", "researchFixedReplayObservationsGetV1"],
+        "research.read_run_spec": ["researchRunRequestedSpecGetV1"],
+        "research.list_runs": ["researchRunLibraryListV1"]
+      },
+      "expected_fields": [
+        "evidence_claims.evidence.EvidenceHub.core.native_execution.fills_count",
+        "evidence_claims.evidence.EvidenceHub.core.native_execution.orders_count",
+        "execution_replay_native.current-source.Replay|LaneNotApplicable.execution.counts.rejected_orders",
+        "evidence_claims.window-execution.WindowExecutionPage.rows[*].payload.record_kind",
+        "data_requested_spec.progress.RunRequestedSpec.requested_spec",
+        "run_library_progress.run-library.RunLibraryResponse.items[*].status"
+      ],
+      "expected_absences": ["execution_replay_native.audited_fills.NOT_PUBLISHED", "execution_replay_native.route_ledger.NOT_PUBLISHED"],
+      "must_not_conclude": "fills inferred from targets or signals"
+    },
+    {
+      "id": "DR-04",
+      "intent": "PARAMETER_SENSITIVITY",
+      "question": "Is the result sensitive to its parameters?",
+      "task_kind": "ANALYSIS",
+      "expected_sources": {
+        "research.read_search": ["researchSearchDetailGetV1", "researchCurrentSourceSearchGetV1"],
+        "research.read_freeze": ["researchFreezeDetailGetV1", "researchCurrentSourceFreezeGetV1"],
+        "research.read_split": ["researchSplitDetailGetV1", "researchCurrentSourceSplitGetV1"],
+        "research.read_evidence_bundle": ["researchEvidenceHubGetV1", "researchCurrentSourceEvidenceGetV1"]
+      },
+      "expected_fields": [
+        "search_trials.current-source.Search|LaneNotApplicable.ledger.trials[*]",
+        "search_trials.current-source.Search|LaneNotApplicable.diagnostics.importance",
+        "search_trials.current-source.Search|LaneNotApplicable.surface.interactions",
+        "freeze_selection.freeze.FreezeDetail.native_freeze.selection_evidence.plateau_score",
+        "split_folds.current-source.Split|LaneNotApplicable|SplitTerminalAbsence.fold_plan.folds",
+        "evidence_claims.current-source.Evidence|LaneNotApplicable.fold_verdicts"
+      ],
+      "expected_absences": [],
+      "must_not_conclude": "robustness from the selected trial alone, or every question as a tuning question"
+    },
+    {
+      "id": "DR-05",
+      "intent": "DISCRIMINATING_NEXT_TEST",
+      "question": "Which next test would tell the hypotheses apart?",
+      "task_kind": "EXPERIMENT",
+      "expected_sources": {
+        "research.read_capabilities": ["researchJourneyGetV1"],
+        "research.read_lineage": ["researchAttemptLineageGetV1"],
+        "research.read_run_spec": ["researchRunRequestedSpecGetV1"],
+        "research.read_split": ["researchSplitDetailGetV1", "researchCurrentSourceSplitGetV1"],
+        "research.list_runs": ["researchRunLibraryListV1"]
+      },
+      "expected_fields": [
+        "runtime_capabilities.foundation.JourneyResponse.descriptor",
+        "compare_lineage.attempt-lineage.AttemptLineageResponse.attempts",
+        "data_requested_spec.progress.RunRequestedSpec.requested_spec",
+        "split_folds.current-source.Split|LaneNotApplicable|SplitTerminalAbsence.fold_plan.folds",
+        "run_library_progress.run-library.RunLibraryResponse.items[*].status"
+      ],
+      "expected_absences": ["operation:researchRunSetupOptionsGetV1"],
+      "must_not_conclude": "a walk-forward as the default next test, or a window the platform did not suggest"
+    },
+    {
+      "id": "DR-06",
+      "intent": "PRIOR_ATTEMPTS",
+      "question": "Have we tried this direction already?",
+      "task_kind": "ANALYSIS",
+      "expected_sources": {
+        "research.list_runs": ["researchRunLibraryListV1"],
+        "research.read_lineage": ["researchAttemptLineageGetV1"],
+        "research.read_run_spec": ["researchRunRequestedSpecGetV1"]
+      },
+      "expected_fields": [
+        "run_library_progress.run-library.RunLibraryResponse.items[*].status",
+        "compare_lineage.attempt-lineage.AttemptLineageResponse.attempts",
+        "data_requested_spec.progress.RunRequestedSpec.requested_spec"
+      ],
+      "expected_absences": [],
+      "must_not_conclude": "that a direction was refuted because it was deprioritised or not run for budget, or that it is new because only the best runs were read"
+    }
+  ]
+}

@@ -159,6 +159,14 @@ export class HttpErrorFilter implements ExceptionFilter {
     }
     if (exception instanceof HttpException) {
       const status = exception.getStatus();
+      if (status === 503) {
+        // A3-E C2: a dependency that is not available is a service answer, never "Invalid request".
+        void reply.status(503).send({
+          error: { code: "SERVICE_UNAVAILABLE", message: "Service temporarily unavailable." },
+          request_id: requestId,
+        });
+        return;
+      }
       if (status !== 401 && status !== 403 && status !== 404) {
         this.logger.error(exception);
       }

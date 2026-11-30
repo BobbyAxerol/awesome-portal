@@ -1,0 +1,25 @@
+{
+  "schema_version": "ai_native.draft_revision_contract.v1",
+  "draft_id": "dft_z5bfwefyc5eri3mu5c6v",
+  "revision_id": "dr_fut4vpc4o2cgjsu2e64f",
+  "source_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "parse": {
+    "state": "NO_CONTRACT",
+    "reason_code": "CONTRACT_NOT_DECLARED",
+    "message": "The source declares no module-level ALPHA_CONTRACT.",
+    "line": null
+  },
+  "version_label": null,
+  "declaration": null,
+  "parameters": [],
+  "required_pins": [],
+  "pins_source": "PREVIEWS",
+  "spans": {
+    "contract": null,
+    "keys": {},
+    "entrypoint": null,
+    "located_by": "AI_NATIVE_PARSE"
+  },
+  "as_of_utc_ms": 1790600000008,
+  "etag": "\"an-contract-9a0028afdd1d9b60cb16dd6ee6bee651\""
+}

@@ -77,6 +77,7 @@ const CompareResolverRoute = lazyNamed(() => import("../../research/CompareRoute
 const LineageRoute = lazyNamed(() => import("../../research/LineageRoute"), "LineageRoute");
 const ReleaseCandidateRoute = lazyNamed(() => import("../../research/ReleaseCandidateRoute"), "ReleaseCandidateRoute");
 const ReleaseCandidatePackRoute = lazyNamed(() => import("../../research/ReleaseCandidateRoute"), "ReleaseCandidatePackRoute");
+const AiNativeModule = lazyNamed(() => import("../ai-native/AiNativeModule"), "AiNativeModule");
 
 function RunStatusBadge({ status }: { status: string | null }) {
   if (!status) return null;
@@ -264,7 +265,7 @@ function LegacyTabRedirect() {
 
 /** The Research Loop screens mounted through P20. */
 const RESEARCH_SCREEN =
-  /\/research\/quantbt(?:\/?$|\/(journey|atlas|alpha-import|alphas\/[^/]+\/(lineage|compare)|compare|release-candidates\/[^/]+|runs\/new|runs\/[^/]+\/(progress|evidence|split|search|freeze|execute|report|release-candidate)|runs)\/?$)/;
+  /\/research\/quantbt(?:\/?$|\/(journey|atlas|alpha-import|alphas\/[^/]+\/(lineage|compare)|compare|release-candidates\/[^/]+|runs\/new|runs\/[^/]+\/(progress|evidence|split|search|freeze|execute|report|release-candidate)|runs|ai-native(\/.*)?)\/?$)/;
 
 /** Research screens that draw their own HiFi frame (padding, max width): 01, 03, 04, 05, 06, 07, 08 (E2), 14 (E6). */
 const OWN_FRAME_SCREEN =
@@ -456,6 +457,7 @@ export function QuantBTModule() {
         <Route path="runs" element={<RunLibraryRoute />} />
         <Route path="runs/legacy" element={<LegacyScreenRedirect to={`${QUANTBT_ROOT}/runs`} />} />
         <Route path="runs/:runId/*" element={<RunWorkspace />} />
+        <Route path="ai-native/*" element={<AiNativeModule />} />
         <Route path=":tab" element={<LegacyTabRedirect />} />
         {/* The module opens on S01; the latest legacy run is one click away in it. */}
         {/* HiFi index.html opens the Journey Map: the QuantBT entry point is Screen 00, not the Run Library. */}

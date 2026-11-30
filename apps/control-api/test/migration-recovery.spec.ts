@@ -46,8 +46,8 @@ function copyPreRenameMigrationSlice(): void {
 /** The migration names in the order node-pg-migrate loads them off disk. */
 function migrationNamesInFileOrder(): string[] {
   return readdirSync(allMigrations)
-    .filter((filename) => filename.endsWith(".sql"))
-    .map((filename) => filename.slice(0, -".sql".length))
+    .filter((filename) => /\.(sql|js)$/.test(filename))
+    .map((filename) => filename.replace(/\.(sql|js)$/, ""))
     .sort();
 }
 

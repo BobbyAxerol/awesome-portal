@@ -2,7 +2,7 @@
  * F3 · S12 — 12-15 (read again + request id), 7_root (what-it-reads glyph strip),
  * FG 12-02 (tab aria-controls, deselect an open route row).
  */
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { MemoryRouter } from "react-router-dom";
@@ -23,12 +23,16 @@ const DOC = (
   JSON.parse(readFileSync(join(__dirname, "../../e2e/research-foundation/atlas.json"), "utf8")) as { atlas: AtlasDocument }
 ).atlas;
 
-function view(tab: AtlasTab, extra: Partial<React.ComponentProps<typeof EngineAtlas>> = {}) {
-  render(
+async function view(tab: AtlasTab, extra: Partial<React.ComponentProps<typeof EngineAtlas>> = {}) {
+  await act(async () => {
+    render(
     <MemoryRouter>
       <EngineAtlas doc={DOC} state={researchState({ kind: "ok", rowCount: 1 })} tab={tab} onTabChange={vi.fn()} {...extra} />
     </MemoryRouter>,
-  );
+    );
+    // Settle the real lazy formula dependency while React updates are owned by act.
+    await Promise.all([import("katex"), import("katex/dist/katex.min.css")]);
+  });
 }
 
 /** KaTeX is a lazy chunk: each Formula's state update lands after the data, so wait for it inside the test (N29-FE-01 §5). */
@@ -40,9 +44,9 @@ async function typeset() {
 }
 
 describe("F3 12-15 - a failed read keeps its request id and offers a re-read", () => {
-  it("503: Read again calls onRetry; the request id is printed", () => {
+  it("503: Read again calls onRetry; the request id is printed", async () => {
     const onRetry = vi.fn();
-    view("modes", {
+    await view("modes", {
       doc: null,
       state: { state: "unavailable", reason: "The Atlas could not be read.", mayRetry: true, retainsContent: false },
       requestId: "req_503",
@@ -53,8 +57,8 @@ describe("F3 12-15 - a failed read keeps its request id and offers a re-read", (
     expect(document.querySelector("[data-refusal-request]")?.getAttribute("data-refusal-request")).toBe("req_503");
   });
 
-  it("403: the request id is kept and there is no re-read", () => {
-    view("modes", {
+  it("403: the request id is kept and there is no re-read", async () => {
+    await view("modes", {
       doc: null,
       state: { state: "denied", reason: "No access.", mayRetry: false, retainsContent: false },
       requestId: "req_403",
@@ -65,7 +69,7 @@ describe("F3 12-15 - a failed read keeps its request id and offers a re-read", (
   });
 
   it("no request id is printed when the read succeeded", async () => {
-    view("modes", { requestId: "req_old" });
+    await view("modes", { requestId: "req_old" });
     await typeset();
     expect(document.querySelector("[data-request-id]")).toBeNull();
   });
@@ -100,7 +104,7 @@ describe("F3 12-15 - a failed read keeps its request id and offers a re-read", (
 
 describe("F3 7_root - what it reads is a strip of cells from the served inputs", () => {
   it("draws one cell per selection input, the server token as its tooltip", async () => {
-    view("modes");
+    await view("modes");
     await typeset();
     for (const mode of DOC.modes) {
       const card = document.querySelector(`[data-mode="${mode.mode_id}"]`) as HTMLElement;
@@ -122,8 +126,8 @@ describe("F3 7_root - what it reads is a strip of cells from the served inputs",
 });
 
 describe("F3 FG 12-02 - tabs and route rows", () => {
-  it("every tab names the panel it controls; the panel is labelled by the open tab", () => {
-    view("claims");
+  it("every tab names the panel it controls; the panel is labelled by the open tab", async () => {
+    await view("claims");
     const panel = document.querySelector('[role="tabpanel"]') as HTMLElement;
     for (const tab of screen.getAllByRole("tab")) expect(tab.getAttribute("aria-controls")).toBe(panel.id);
     const open = screen.getAllByRole("tab").find((t) => t.getAttribute("aria-selected") === "true")!;
@@ -131,28 +135,28 @@ describe("F3 FG 12-02 - tabs and route rows", () => {
     expect(screen.getByRole("tabpanel", { name: "Claims by contract" })).toBe(panel);
   });
 
-  it("clicking the open route again deselects it", () => {
+  it("clicking the open route again deselects it", async () => {
     const onLocationChange = vi.fn();
     const route = DOC.routes[0]!.route_id;
-    view("routes", { location: { mode: null, schedule: null, route, run: null }, onLocationChange });
+    await view("routes", { location: { mode: null, schedule: null, route, run: null }, onLocationChange });
     fireEvent.click(document.querySelector(`[data-route-link="${route}"]`) as HTMLElement);
     expect(onLocationChange).toHaveBeenCalledWith({ route: null });
     onLocationChange.mockClear();
     cleanup();
-    view("routes", { location: { mode: null, schedule: null, route: null, run: null }, onLocationChange });
+    await view("routes", { location: { mode: null, schedule: null, route: null, run: null }, onLocationChange });
     fireEvent.click(document.querySelector(`[data-route-link="${route}"]`) as HTMLElement);
     expect(onLocationChange).toHaveBeenCalledWith({ route });
   });
 
-  it("G7 2.4: the unbroken claim-qualifier token wraps instead of scrolling the claims tab sideways", () => {
-    view("claims");
+  it("G7 2.4: the unbroken claim-qualifier token wraps instead of scrolling the claims tab sideways", async () => {
+    await view("claims");
     const qualifiers = Array.from(document.querySelectorAll<HTMLElement>("[data-claim-qualifier]"));
     expect(qualifiers.length).toBeGreaterThan(0);
     for (const q of qualifiers) expect(q.className).toContain("[overflow-wrap:anywhere]");
   });
 
   it("the release block can shrink below 260px instead of overrunning", async () => {
-    view("modes");
+    await view("modes");
     await typeset();
     const html = document.querySelector("details")?.parentElement?.innerHTML ?? document.body.innerHTML;
     expect(html).not.toContain("min-w-[260px]");

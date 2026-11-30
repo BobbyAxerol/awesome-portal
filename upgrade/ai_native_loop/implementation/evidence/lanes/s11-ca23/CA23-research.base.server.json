@@ -1,0 +1,19 @@
+{
+  "schema_version": "ai_native.lane_receipt.v1",
+  "lane": "CA23-research",
+  "machine": "server Linux x86_64 node-v20.20.2",
+  "tree": "base",
+  "command": "npx vitest run test/research",
+  "exit_code": 0,
+  "files": 194,
+  "passed": 1799,
+  "failed": 0,
+  "skipped": 3,
+  "failing_files": [],
+  "file_counts": {
+    "passed": 192,
+    "failed": 0,
+    "skipped": 2
+  },
+  "source_format": "vitest-json"
+}

@@ -1,0 +1,112 @@
+{
+  "schema_version": "ai_native.memory-sample.v1",
+  "sample": "review-attempt-stale",
+  "runtime": "FIXTURE",
+  "label": "S7-2: a newer evidence revision of b.w2 was persisted after the attempt read it; the output stays visible as STALE.",
+  "responses": {
+    "aiNativeReviewGetV1": {
+      "schema_version": "ai_native.review_attempt_detail.v1",
+      "review_id": "rvw_rn5g7f4d3ysh2c45mk2l",
+      "session_id": "ses_nwoxwzrpggiykjjykkic",
+      "task_id": "tsk_tw4fme6v62umfio6ewv5",
+      "turn_id": "trn_f4njbjz7mfgijvtf5nos",
+      "ordinal": 1,
+      "scope": {
+        "experiment_id": "xpt_i2y4daxjdm6jvxbaik3o",
+        "plan_revision_id": "pl_kldbjlzhijecy3rrvhc3",
+        "node_id": null,
+        "run_ids": [
+          "rrun_11111111111111111111111111111111",
+          "rrun_22222222222222222222222222222222",
+          "rrun_33333333333333333333333333333333",
+          "rrun_55555555555555555555555555555555",
+          "rrun_66666666666666666666666666666666"
+        ],
+        "lane": "HISTORICAL"
+      },
+      "evidence_read": [
+        {
+          "run_id": "rrun_11111111111111111111111111111111",
+          "revision": "p13r1_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "readiness": "COMPLETE",
+          "availability_state": "AVAILABLE"
+        },
+        {
+          "run_id": "rrun_22222222222222222222222222222222",
+          "revision": "p13r1_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "readiness": "COMPLETE",
+          "availability_state": "AVAILABLE"
+        },
+        {
+          "run_id": "rrun_33333333333333333333333333333333",
+          "revision": "p13r1_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "readiness": "COMPLETE",
+          "availability_state": "AVAILABLE"
+        },
+        {
+          "run_id": "rrun_55555555555555555555555555555555",
+          "revision": "p13r1_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "readiness": "COMPLETE",
+          "availability_state": "AVAILABLE"
+        },
+        {
+          "run_id": "rrun_66666666666666666666666666666666",
+          "revision": "p13r1_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "readiness": "COMPLETE",
+          "availability_state": "AVAILABLE"
+        }
+      ],
+      "state": "STALE",
+      "state_reason_code": "EVIDENCE_REVISION_CHANGED",
+      "output": {
+        "observation_ids": [
+          "obs_xgs25vkchk2i4ml4unpd"
+        ],
+        "assessment_id": "asm_addwnfvuqp75335y6aql",
+        "decision_id": null,
+        "keep": [
+          {
+            "text": "b.w2 beats a.w2 on the matched window",
+            "refs": [
+              "obs_xgs25vkchk2i4ml4unpd"
+            ]
+          }
+        ],
+        "limits": [
+          {
+            "text": "w3 differs in fees; not comparable",
+            "refs": [
+              "rrun_66666666666666666666666666666666"
+            ]
+          }
+        ],
+        "next_test": {
+          "question": "Does RSI 9 hold on w3 with matched fees?",
+          "reason": "The only other window is confounded.",
+          "refs": [
+            "rrun_66666666666666666666666666666666"
+          ]
+        },
+        "checks": [
+          {
+            "check": "REF_RESOLVABLE",
+            "outcome": "PASS",
+            "code": null
+          },
+          {
+            "check": "HUB_REVISION_MATCH",
+            "outcome": "PASS",
+            "code": null
+          },
+          {
+            "check": "VALUE_MATCH",
+            "outcome": "PASS",
+            "code": null
+          }
+        ],
+        "prose": "UNVERIFIED"
+      },
+      "created_at_utc_ms": 1791000001000
+    }
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "schema_version": "ai_native.analysis_job.v1",
+  "analysis_id": "an_aaaaaaaaaaaaaaaaaaaa",
+  "attempt_id": "ana_aaaaaaaaaaaaaaaaaaaa",
+  "attempt_ordinal": 1,
+  "fencing_token": 1,
+  "workspace_id": "ws-main",
+  "spec": {
+    "question": "Spread of a 3-bar mean of a against b",
+    "kind": "FORMULA",
+    "definition_version": "formula.v1",
+    "inputs": {
+      "binding_ref": null,
+      "cursor_from": null,
+      "max_bars": null,
+      "series": {
+        "a": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6"
+        ],
+        "b": [
+          "0.5",
+          "0.5",
+          "1.5",
+          "2",
+          "2.5",
+          "3"
+        ]
+      },
+      "scalars": {
+        "k": "2"
+      }
+    },
+    "budget": {
+      "cpu_ms": 5000,
+      "wall_ms": 10000,
+      "memory_bytes": 536870912,
+      "output_bytes": 16777216
+    },
+    "seed": 7,
+    "cutoff_utc_ms": null,
+    "labels_allowed": false,
+    "parameters": {
+      "expression": "rolling_mean(a, 3) * k - b",
+      "output_name": "spread"
+    }
+  },
+  "labels_allowed": false,
+  "cutoff_utc_ms": null,
+  "seed": 7,
+  "bars": null,
+  "budget": {
+    "cpu_ms": 30000,
+    "wall_ms": 60000,
+    "memory_bytes": 536870912,
+    "output_bytes": 16777216,
+    "inline_rows_max": 2000,
+    "inline_bytes_max": 262144,
+    "stdout_bytes": 8192,
+    "stderr_bytes": 8192
+  },
+  "code": {
+    "definition_version": "formula.v1",
+    "rendered": "{\"definition_version\":\"formula.v1\",\"kind\":\"FORMULA\",\"parameters\":{\"expression\":\"rolling_mean(a, 3) * k - b\",\"output_name\":\"spread\"}}",
+    "digest": "sha256:aff56a2fc6cc2e4c5fb9bd4f6cdee600ba27b08ffc985e38f02dccb04fdeb273"
+  },
+  "issued_at_utc_ms": 1790000000000
+}

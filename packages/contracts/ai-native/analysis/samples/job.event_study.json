@@ -1,0 +1,940 @@
+{
+  "schema_version": "ai_native.analysis_job.v1",
+  "analysis_id": "an_aaaaaaaaaaaaaaaaaaaa",
+  "attempt_id": "ana_aaaaaaaaaaaaaaaaaaaa",
+  "attempt_ordinal": 1,
+  "fencing_token": 1,
+  "workspace_id": "ws-main",
+  "spec": {
+    "question": "Returns around bars that fall more than 1 %",
+    "kind": "EVENT_STUDY",
+    "definition_version": "event_study.v1",
+    "inputs": {
+      "binding_ref": "mkt_aaaaaaaaaaaaaaaaaaaa",
+      "cursor_from": "t:1708387200000",
+      "max_bars": 8192,
+      "series": {},
+      "scalars": {}
+    },
+    "budget": {
+      "cpu_ms": 30000,
+      "wall_ms": 60000,
+      "memory_bytes": 536870912,
+      "output_bytes": 16777216
+    },
+    "seed": null,
+    "cutoff_utc_ms": 1708560000000,
+    "labels_allowed": false,
+    "parameters": {
+      "predicate": {
+        "feature": "return",
+        "op": "<",
+        "value": "-0.01"
+      },
+      "overlap_policy": "NON_OVERLAPPING_FIRST_WINS",
+      "horizon_bars": 6,
+      "pre_bars": 3,
+      "price_definition": "CLOSE_TO_CLOSE"
+    }
+  },
+  "labels_allowed": false,
+  "cutoff_utc_ms": 1708560000000,
+  "seed": null,
+  "bars": {
+    "binding_ref": "mkt_aaaaaaaaaaaaaaaaaaaa",
+    "source_kind": "FIXTURE",
+    "symbol": "BTCUSDT",
+    "timeframe": "1h",
+    "interval_ms": 3600000,
+    "range_start_utc_ms": 1708387200000,
+    "range_end_exclusive_utc_ms": 1708732800000,
+    "scan_start_utc_ms": 1708387200000,
+    "bars": [
+      {
+        "t_open_utc_ms": 1708387200000,
+        "open": "44831.00",
+        "high": "45263.45",
+        "low": "44770.36",
+        "close": "45237.13",
+        "volume": "324.690",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708390800000,
+        "open": "45237.13",
+        "high": "45389.90",
+        "low": "45202.28",
+        "close": "45213.76",
+        "volume": "302.731",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708394400000,
+        "open": "45213.76",
+        "high": "45296.61",
+        "low": "45130.79",
+        "close": "45149.42",
+        "volume": "380.480",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708398000000,
+        "open": "45149.42",
+        "high": "45579.87",
+        "low": "45114.19",
+        "close": "45576.11",
+        "volume": "692.091",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708401600000,
+        "open": "45576.11",
+        "high": "45673.92",
+        "low": "45052.81",
+        "close": "45179.22",
+        "volume": "723.157",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708405200000,
+        "open": "45179.22",
+        "high": "45314.32",
+        "low": "44657.65",
+        "close": "44816.14",
+        "volume": "907.403",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708408800000,
+        "open": "44816.14",
+        "high": "44817.93",
+        "low": "44677.51",
+        "close": "44692.05",
+        "volume": "434.682",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708412400000,
+        "open": "44692.05",
+        "high": "44713.07",
+        "low": "44499.82",
+        "close": "44584.04",
+        "volume": "462.862",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708416000000,
+        "open": "44584.04",
+        "high": "44606.90",
+        "low": "44205.76",
+        "close": "44236.09",
+        "volume": "699.704",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708419600000,
+        "open": "44236.09",
+        "high": "44401.99",
+        "low": "44129.41",
+        "close": "44139.52",
+        "volume": "776.346",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708423200000,
+        "open": "44139.52",
+        "high": "44261.42",
+        "low": "43964.28",
+        "close": "44047.52",
+        "volume": "533.281",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708426800000,
+        "open": "44047.52",
+        "high": "44109.91",
+        "low": "43612.90",
+        "close": "43726.88",
+        "volume": "979.142",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708430400000,
+        "open": "43726.88",
+        "high": "43800.35",
+        "low": "43392.09",
+        "close": "43427.76",
+        "volume": "961.530",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708434000000,
+        "open": "43427.76",
+        "high": "43793.60",
+        "low": "43426.75",
+        "close": "43694.81",
+        "volume": "967.760",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708437600000,
+        "open": "43694.81",
+        "high": "43742.09",
+        "low": "43256.03",
+        "close": "43342.92",
+        "volume": "257.851",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708441200000,
+        "open": "43342.92",
+        "high": "43494.94",
+        "low": "43032.28",
+        "close": "43050.65",
+        "volume": "384.482",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708444800000,
+        "open": "43050.65",
+        "high": "43314.66",
+        "low": "43017.58",
+        "close": "43282.37",
+        "volume": "331.638",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708448400000,
+        "open": "43282.37",
+        "high": "43528.85",
+        "low": "43154.90",
+        "close": "43466.52",
+        "volume": "968.516",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708452000000,
+        "open": "43466.52",
+        "high": "43807.73",
+        "low": "43444.81",
+        "close": "43700.11",
+        "volume": "898.136",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708455600000,
+        "open": "43700.11",
+        "high": "43815.39",
+        "low": "43377.74",
+        "close": "43469.93",
+        "volume": "847.551",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708459200000,
+        "open": "43469.93",
+        "high": "43716.27",
+        "low": "43348.21",
+        "close": "43713.96",
+        "volume": "337.883",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708462800000,
+        "open": "43713.96",
+        "high": "43868.40",
+        "low": "43503.23",
+        "close": "43546.47",
+        "volume": "590.128",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708466400000,
+        "open": "43546.47",
+        "high": "43708.30",
+        "low": "43449.34",
+        "close": "43488.09",
+        "volume": "162.923",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708470000000,
+        "open": "43488.09",
+        "high": "43588.80",
+        "low": "43381.93",
+        "close": "43521.60",
+        "volume": "144.520",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708473600000,
+        "open": "43521.60",
+        "high": "43676.84",
+        "low": "43426.97",
+        "close": "43675.32",
+        "volume": "309.906",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708477200000,
+        "open": "43675.32",
+        "high": "43726.20",
+        "low": "43246.49",
+        "close": "43323.22",
+        "volume": "216.771",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708480800000,
+        "open": "43323.22",
+        "high": "43435.84",
+        "low": "42996.10",
+        "close": "43047.38",
+        "volume": "956.280",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708484400000,
+        "open": "43047.38",
+        "high": "43444.08",
+        "low": "43026.80",
+        "close": "43439.67",
+        "volume": "746.316",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708488000000,
+        "open": "43439.67",
+        "high": "43460.48",
+        "low": "43140.49",
+        "close": "43210.23",
+        "volume": "871.962",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708491600000,
+        "open": "43210.23",
+        "high": "43407.42",
+        "low": "43158.39",
+        "close": "43395.22",
+        "volume": "216.859",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708495200000,
+        "open": "43395.22",
+        "high": "43516.64",
+        "low": "42898.68",
+        "close": "43028.46",
+        "volume": "631.560",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708498800000,
+        "open": "43028.46",
+        "high": "43359.58",
+        "low": "42909.36",
+        "close": "43313.34",
+        "volume": "737.018",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708502400000,
+        "open": "43313.34",
+        "high": "43335.87",
+        "low": "43281.02",
+        "close": "43292.70",
+        "volume": "300.571",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708506000000,
+        "open": "43292.70",
+        "high": "43324.16",
+        "low": "43068.07",
+        "close": "43128.84",
+        "volume": "625.051",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708509600000,
+        "open": "43128.84",
+        "high": "43390.16",
+        "low": "43093.97",
+        "close": "43370.44",
+        "volume": "367.428",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708513200000,
+        "open": "43370.44",
+        "high": "43815.42",
+        "low": "43220.22",
+        "close": "43723.47",
+        "volume": "576.075",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708516800000,
+        "open": "43723.47",
+        "high": "44086.00",
+        "low": "43562.74",
+        "close": "43987.61",
+        "volume": "312.309",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708520400000,
+        "open": "43987.61",
+        "high": "44310.80",
+        "low": "43882.31",
+        "close": "44210.69",
+        "volume": "123.995",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708524000000,
+        "open": "44210.69",
+        "high": "44265.34",
+        "low": "43745.91",
+        "close": "43840.41",
+        "volume": "535.975",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708527600000,
+        "open": "43840.41",
+        "high": "44266.90",
+        "low": "43730.05",
+        "close": "44126.78",
+        "volume": "984.071",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708531200000,
+        "open": "44126.78",
+        "high": "44233.54",
+        "low": "44059.74",
+        "close": "44152.24",
+        "volume": "611.354",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708534800000,
+        "open": "44152.24",
+        "high": "44495.16",
+        "low": "44144.35",
+        "close": "44360.72",
+        "volume": "320.178",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708538400000,
+        "open": "44360.72",
+        "high": "44418.02",
+        "low": "44003.83",
+        "close": "44098.58",
+        "volume": "378.980",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708542000000,
+        "open": "44098.58",
+        "high": "44108.68",
+        "low": "43662.29",
+        "close": "43670.21",
+        "volume": "363.684",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708545600000,
+        "open": "43670.21",
+        "high": "44036.95",
+        "low": "43506.08",
+        "close": "43921.86",
+        "volume": "224.970",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708549200000,
+        "open": "43921.86",
+        "high": "44125.85",
+        "low": "43842.05",
+        "close": "44070.44",
+        "volume": "541.236",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708552800000,
+        "open": "44070.44",
+        "high": "44434.11",
+        "low": "44063.08",
+        "close": "44261.16",
+        "volume": "363.023",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708556400000,
+        "open": "44261.16",
+        "high": "44756.05",
+        "low": "44182.91",
+        "close": "44581.42",
+        "volume": "727.235",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708560000000,
+        "open": "44581.42",
+        "high": "44862.25",
+        "low": "44552.85",
+        "close": "44804.12",
+        "volume": "521.589",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708563600000,
+        "open": "44804.12",
+        "high": "45172.56",
+        "low": "44755.96",
+        "close": "45036.23",
+        "volume": "104.508",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708567200000,
+        "open": "45036.23",
+        "high": "45122.33",
+        "low": "44462.41",
+        "close": "44637.23",
+        "volume": "581.606",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708570800000,
+        "open": "44637.23",
+        "high": "44682.66",
+        "low": "44383.34",
+        "close": "44406.57",
+        "volume": "379.838",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708574400000,
+        "open": "44406.57",
+        "high": "44666.80",
+        "low": "44405.85",
+        "close": "44517.55",
+        "volume": "546.136",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708578000000,
+        "open": "44517.55",
+        "high": "44522.49",
+        "low": "43920.49",
+        "close": "44090.90",
+        "volume": "450.546",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708581600000,
+        "open": "44090.90",
+        "high": "44477.99",
+        "low": "44003.91",
+        "close": "44441.34",
+        "volume": "920.258",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708585200000,
+        "open": "44441.34",
+        "high": "44548.55",
+        "low": "44230.01",
+        "close": "44275.51",
+        "volume": "730.588",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708588800000,
+        "open": "44275.51",
+        "high": "44667.59",
+        "low": "44113.98",
+        "close": "44601.67",
+        "volume": "356.419",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708592400000,
+        "open": "44601.67",
+        "high": "44739.40",
+        "low": "44548.45",
+        "close": "44706.02",
+        "volume": "816.300",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708596000000,
+        "open": "44706.02",
+        "high": "44875.33",
+        "low": "44563.14",
+        "close": "44675.69",
+        "volume": "538.277",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708599600000,
+        "open": "44675.69",
+        "high": "44741.67",
+        "low": "44092.10",
+        "close": "44253.17",
+        "volume": "101.134",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708603200000,
+        "open": "44253.17",
+        "high": "44309.83",
+        "low": "44137.49",
+        "close": "44301.78",
+        "volume": "380.131",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708606800000,
+        "open": "44301.78",
+        "high": "44350.09",
+        "low": "44100.52",
+        "close": "44169.33",
+        "volume": "580.503",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708610400000,
+        "open": "44169.33",
+        "high": "44568.89",
+        "low": "44147.51",
+        "close": "44433.59",
+        "volume": "661.762",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708614000000,
+        "open": "44433.59",
+        "high": "44484.79",
+        "low": "44066.46",
+        "close": "44182.29",
+        "volume": "816.422",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708617600000,
+        "open": "44182.29",
+        "high": "44417.80",
+        "low": "44134.26",
+        "close": "44276.56",
+        "volume": "804.502",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708621200000,
+        "open": "44276.56",
+        "high": "44374.85",
+        "low": "43766.87",
+        "close": "43834.75",
+        "volume": "539.748",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708624800000,
+        "open": "43834.75",
+        "high": "44124.27",
+        "low": "43809.63",
+        "close": "44012.44",
+        "volume": "696.139",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708628400000,
+        "open": "44012.44",
+        "high": "44151.68",
+        "low": "43672.34",
+        "close": "43687.41",
+        "volume": "410.183",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708632000000,
+        "open": "43687.41",
+        "high": "44102.93",
+        "low": "43597.06",
+        "close": "44057.00",
+        "volume": "729.686",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708635600000,
+        "open": "44057.00",
+        "high": "44474.33",
+        "low": "43881.00",
+        "close": "44467.79",
+        "volume": "254.392",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708639200000,
+        "open": "44467.79",
+        "high": "44680.20",
+        "low": "44359.66",
+        "close": "44677.12",
+        "volume": "705.641",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708642800000,
+        "open": "44677.12",
+        "high": "45056.75",
+        "low": "44669.63",
+        "close": "44931.40",
+        "volume": "229.785",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708646400000,
+        "open": "44931.40",
+        "high": "45222.17",
+        "low": "44792.94",
+        "close": "45048.76",
+        "volume": "827.336",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708650000000,
+        "open": "45048.76",
+        "high": "45181.94",
+        "low": "44870.89",
+        "close": "45016.73",
+        "volume": "409.466",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708653600000,
+        "open": "45016.73",
+        "high": "45080.55",
+        "low": "44407.24",
+        "close": "44582.12",
+        "volume": "183.554",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708657200000,
+        "open": "44582.12",
+        "high": "44867.83",
+        "low": "44483.22",
+        "close": "44717.16",
+        "volume": "444.161",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708660800000,
+        "open": "44717.16",
+        "high": "45178.30",
+        "low": "44692.07",
+        "close": "45120.77",
+        "volume": "814.033",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708664400000,
+        "open": "45120.77",
+        "high": "45349.18",
+        "low": "45058.90",
+        "close": "45211.20",
+        "volume": "873.693",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708668000000,
+        "open": "45211.20",
+        "high": "45287.74",
+        "low": "44925.28",
+        "close": "44984.78",
+        "volume": "305.628",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708671600000,
+        "open": "44984.78",
+        "high": "45112.85",
+        "low": "44765.72",
+        "close": "44810.12",
+        "volume": "627.350",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708675200000,
+        "open": "44810.12",
+        "high": "44927.64",
+        "low": "44661.62",
+        "close": "44720.57",
+        "volume": "233.263",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708678800000,
+        "open": "44720.57",
+        "high": "44933.58",
+        "low": "44701.29",
+        "close": "44874.58",
+        "volume": "839.696",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708682400000,
+        "open": "44874.58",
+        "high": "45211.92",
+        "low": "44796.73",
+        "close": "45078.01",
+        "volume": "640.881",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708686000000,
+        "open": "45078.01",
+        "high": "45628.25",
+        "low": "44933.17",
+        "close": "45499.23",
+        "volume": "570.164",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708689600000,
+        "open": "45499.23",
+        "high": "45584.67",
+        "low": "45033.98",
+        "close": "45082.55",
+        "volume": "864.373",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708693200000,
+        "open": "45082.55",
+        "high": "45200.73",
+        "low": "44873.47",
+        "close": "44875.38",
+        "volume": "581.215",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708696800000,
+        "open": "44875.38",
+        "high": "45127.91",
+        "low": "44835.88",
+        "close": "45001.92",
+        "volume": "120.945",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708700400000,
+        "open": "45001.92",
+        "high": "45086.66",
+        "low": "44702.43",
+        "close": "44820.22",
+        "volume": "336.560",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708704000000,
+        "open": "44820.22",
+        "high": "45263.13",
+        "low": "44694.87",
+        "close": "45233.25",
+        "volume": "324.170",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708707600000,
+        "open": "45233.25",
+        "high": "45252.31",
+        "low": "44944.85",
+        "close": "45107.77",
+        "volume": "921.792",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708711200000,
+        "open": "45107.77",
+        "high": "45249.22",
+        "low": "45030.91",
+        "close": "45060.72",
+        "volume": "100.358",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708714800000,
+        "open": "45060.72",
+        "high": "45124.75",
+        "low": "44515.80",
+        "close": "44661.39",
+        "volume": "888.824",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708718400000,
+        "open": "44661.39",
+        "high": "45193.67",
+        "low": "44624.03",
+        "close": "45073.49",
+        "volume": "330.068",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708722000000,
+        "open": "45073.49",
+        "high": "45158.08",
+        "low": "44782.98",
+        "close": "44895.90",
+        "volume": "123.556",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708725600000,
+        "open": "44895.90",
+        "high": "45067.24",
+        "low": "44844.60",
+        "close": "44977.61",
+        "volume": "615.096",
+        "source_kind": "FIXTURE"
+      },
+      {
+        "t_open_utc_ms": 1708729200000,
+        "open": "44977.61",
+        "high": "45039.46",
+        "low": "44603.38",
+        "close": "44741.50",
+        "volume": "701.974",
+        "source_kind": "FIXTURE"
+      }
+    ],
+    "gaps": [],
+    "coverage": "COMPLETE",
+    "next_cursor": null,
+    "digest": "sha256:f49479fb86a08923244c7738480953364f209ddc965d5480d18e711eb9dd08c2",
+    "as_of_utc_ms": 1790000000000
+  },
+  "budget": {
+    "cpu_ms": 30000,
+    "wall_ms": 60000,
+    "memory_bytes": 536870912,
+    "output_bytes": 16777216,
+    "inline_rows_max": 2000,
+    "inline_bytes_max": 262144,
+    "stdout_bytes": 8192,
+    "stderr_bytes": 8192
+  },
+  "code": {
+    "definition_version": "event_study.v1",
+    "rendered": "{\"definition_version\":\"event_study.v1\",\"kind\":\"EVENT_STUDY\",\"parameters\":{\"horizon_bars\":6,\"overlap_policy\":\"NON_OVERLAPPING_FIRST_WINS\",\"pre_bars\":3,\"predicate\":{\"feature\":\"return\",\"op\":\"<\",\"value\":\"-0.01\"},\"price_definition\":\"CLOSE_TO_CLOSE\"}}",
+    "digest": "sha256:ff2b7b9fbe4880b9f72c37692d82957a3a6c7b5ba869e439ed27bce9beb5cfbd"
+  },
+  "issued_at_utc_ms": 1790000000000
+}

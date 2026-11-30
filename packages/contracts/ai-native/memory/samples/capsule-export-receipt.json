@@ -1,0 +1,22 @@
+{
+  "schema_version": "ai_native.memory-sample.v1",
+  "sample": "capsule-export-receipt",
+  "runtime": "FIXTURE",
+  "label": "S7-7: a refs-only capsule prepared for the workspace; provider egress NONE.",
+  "responses": {
+    "aiNativeCapsuleExportCreateV1": {
+      "schema_version": "ai_native.capsule_export.v1",
+      "capsule_id": "cap_njrhzti42kkq2rkslxna",
+      "manifest_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "ref_count": 6,
+      "redacted_count": 2,
+      "target": "WORKSPACE_DOWNLOAD",
+      "egress": {
+        "provider_egress": "NONE"
+      },
+      "actor_user_id": "usr_memory_a",
+      "created_at_utc_ms": 1791000002000,
+      "replayed": false
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "schema_version": "ai_native.provider-sample.v1",
+  "runtime": "FIXTURE",
+  "sample": "pricing-snapshot",
+  "label": "The pricing snapshot file format Bobby configures (synthetic prices for the priced sample; no price ships in the product).",
+  "responses": {},
+  "documents": {
+    "ai_native.pricing_snapshot.v1": {
+      "schema_version": "ai_native.pricing_snapshot.v1",
+      "pricing_ref": "pricing_snapshot_sample",
+      "version": "sample_v1",
+      "effective_from_utc_ms": 1790000000000,
+      "currency": "USD",
+      "scale": 6,
+      "per_million": {
+        "uncached_input": "1.000000",
+        "cache_read": "0.100000",
+        "cache_write_buckets": {},
+        "cache_write_default": "1.250000",
+        "output": "5.000000"
+      }
+    }
+  }
+}

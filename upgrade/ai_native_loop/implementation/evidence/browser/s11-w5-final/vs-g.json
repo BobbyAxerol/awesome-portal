@@ -1,0 +1,288 @@
+{
+  "label": "PASS · fixture",
+  "lane": "AI Native e2e · fixture · system Chrome · page.route stubs",
+  "rows": [
+    {
+      "key": "vs-g@1280",
+      "journey": "vs-g",
+      "title": "VS-G partial · exposure carried on the child (06), Branch never resets it; cutoff typed absence on 05; cutoff refusal and retrospective switch on 02 since S11-B4 (lane s11-write)",
+      "width": 1280,
+      "height": 800,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "G1 06 child draft: Context lists the parent's exposure unit and the same unit inherited by the child (never reset)",
+          "ms": 187,
+          "ok": true
+        },
+        {
+          "step": "G2 Branch: disabled with its reason, says the exposure is carried (no reset path offered)",
+          "ms": 36,
+          "ok": true
+        },
+        {
+          "step": "G3 05 Details: cutoff is a typed absence (NOT_RESOLVED), never a made-up date; no retrospective switch is drawn",
+          "ms": 254,
+          "ok": true
+        }
+      ],
+      "step_count": 3,
+      "settled": [
+        {
+          "state": "06 exposure inherited",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "05 cutoff absent",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [
+        "S11 (F15-28) · cutoff refusal: AI_NATIVE_ANALYSIS_CUTOFF_REFUSED since S11-B4 (service + gateway; ai-native-s11-b4.spec.ts); 05 still shows the cutoff as a typed absence in this memory scenario.",
+        "S11 (F15-28) · retrospective switch: the evaluation scope banner and its explicit switch live on 02 since S11-B4 / S11-A1 (lane s11-write); 05 draws none, as checked above.",
+        "UNREACHABLE · indirect exposure (note / summary / image captions): no sample carries an exposure of channel NOTE / SUMMARY / CAPTION."
+      ],
+      "findings": [],
+      "zod": {
+        "ok": 29,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 2,
+        "REGISTRY fixtures/registry.public.json": 2,
+        "REGISTRY fixtures/summary.healthy.json": 2,
+        "SHELL access self": 2,
+        "ENGINE activity": 2,
+        "ENGINE snapshot + FE_FIXTURE s7Fixture / s7aSnapshot (SAMPLE memory/*)": 2,
+        "ENGINE session list": 2,
+        "FE_FIXTURE s7aDraft()": 1,
+        "SAMPLE memory/profile-retracted-strength via s7Profile + BUILT exposure_units / inherited_exposures (AiNativeExposureUnit)": 2,
+        "SAMPLE memory/lineage-child": 1,
+        "FE_FIXTURE s7aValidation() as BUILT AiNativeValidationLatestSchema": 1,
+        "FE_FIXTURE draftRevision DR(2)": 1,
+        "FE_FIXTURE s7aRevisions()": 1,
+        "FE_FIXTURE s7aValidation()": 1,
+        "FE_FIXTURE draftRevision DR(1)": 1,
+        "SAMPLE memory/compaction-page": 1,
+        "BUILT AiNativeErrorSchema · branches off on this lane": 1,
+        "BUILT AiNativeErrorSchema · context v1 off on this lane": 1,
+        "FE_FIXTURE readFixture(available).exposures": 2,
+        "REPO e2e/research-foundation/run-library.json": 1,
+        "FE_FIXTURE evidenceHub(HUB_VALUES) (research contract)": 1,
+        "FE_FIXTURE requestedSpec() (research contract)": 1,
+        "SAMPLE memory/readout-available (review state per attempt)": 1
+      },
+      "unhandled": [],
+      "writes": [],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/branches · BUILT AiNativeErrorSchema · branches off on this lane",
+        "404 GET /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/evaluation-scope · BUILT AiNativeErrorSchema · context v1 off on this lane"
+      ]
+    },
+    {
+      "key": "vs-g@1440",
+      "journey": "vs-g",
+      "title": "VS-G partial · exposure carried on the child (06), Branch never resets it; cutoff typed absence on 05; cutoff refusal and retrospective switch on 02 since S11-B4 (lane s11-write)",
+      "width": 1440,
+      "height": 900,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "G1 06 child draft: Context lists the parent's exposure unit and the same unit inherited by the child (never reset)",
+          "ms": 213,
+          "ok": true
+        },
+        {
+          "step": "G2 Branch: disabled with its reason, says the exposure is carried (no reset path offered)",
+          "ms": 34,
+          "ok": true
+        },
+        {
+          "step": "G3 05 Details: cutoff is a typed absence (NOT_RESOLVED), never a made-up date; no retrospective switch is drawn",
+          "ms": 256,
+          "ok": true
+        }
+      ],
+      "step_count": 3,
+      "settled": [
+        {
+          "state": "06 exposure inherited",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "05 cutoff absent",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [
+        "S11 (F15-28) · cutoff refusal: AI_NATIVE_ANALYSIS_CUTOFF_REFUSED since S11-B4 (service + gateway; ai-native-s11-b4.spec.ts); 05 still shows the cutoff as a typed absence in this memory scenario.",
+        "S11 (F15-28) · retrospective switch: the evaluation scope banner and its explicit switch live on 02 since S11-B4 / S11-A1 (lane s11-write); 05 draws none, as checked above.",
+        "UNREACHABLE · indirect exposure (note / summary / image captions): no sample carries an exposure of channel NOTE / SUMMARY / CAPTION."
+      ],
+      "findings": [],
+      "zod": {
+        "ok": 29,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 2,
+        "REGISTRY fixtures/registry.public.json": 2,
+        "REGISTRY fixtures/summary.healthy.json": 2,
+        "SHELL access self": 2,
+        "ENGINE activity": 2,
+        "ENGINE snapshot + FE_FIXTURE s7Fixture / s7aSnapshot (SAMPLE memory/*)": 2,
+        "ENGINE session list": 2,
+        "FE_FIXTURE s7aDraft()": 1,
+        "SAMPLE memory/profile-retracted-strength via s7Profile + BUILT exposure_units / inherited_exposures (AiNativeExposureUnit)": 2,
+        "SAMPLE memory/lineage-child": 1,
+        "FE_FIXTURE s7aValidation() as BUILT AiNativeValidationLatestSchema": 1,
+        "FE_FIXTURE draftRevision DR(2)": 1,
+        "FE_FIXTURE s7aRevisions()": 1,
+        "FE_FIXTURE s7aValidation()": 1,
+        "FE_FIXTURE draftRevision DR(1)": 1,
+        "SAMPLE memory/compaction-page": 1,
+        "BUILT AiNativeErrorSchema · branches off on this lane": 1,
+        "BUILT AiNativeErrorSchema · context v1 off on this lane": 1,
+        "FE_FIXTURE readFixture(available).exposures": 2,
+        "REPO e2e/research-foundation/run-library.json": 1,
+        "FE_FIXTURE evidenceHub(HUB_VALUES) (research contract)": 1,
+        "FE_FIXTURE requestedSpec() (research contract)": 1,
+        "SAMPLE memory/readout-available (review state per attempt)": 1
+      },
+      "unhandled": [],
+      "writes": [],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/branches · BUILT AiNativeErrorSchema · branches off on this lane",
+        "404 GET /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/evaluation-scope · BUILT AiNativeErrorSchema · context v1 off on this lane"
+      ]
+    },
+    {
+      "key": "vs-g@1680",
+      "journey": "vs-g",
+      "title": "VS-G partial · exposure carried on the child (06), Branch never resets it; cutoff typed absence on 05; cutoff refusal and retrospective switch on 02 since S11-B4 (lane s11-write)",
+      "width": 1680,
+      "height": 1050,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "G1 06 child draft: Context lists the parent's exposure unit and the same unit inherited by the child (never reset)",
+          "ms": 197,
+          "ok": true
+        },
+        {
+          "step": "G2 Branch: disabled with its reason, says the exposure is carried (no reset path offered)",
+          "ms": 35,
+          "ok": true
+        },
+        {
+          "step": "G3 05 Details: cutoff is a typed absence (NOT_RESOLVED), never a made-up date; no retrospective switch is drawn",
+          "ms": 256,
+          "ok": true
+        }
+      ],
+      "step_count": 3,
+      "settled": [
+        {
+          "state": "06 exposure inherited",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "05 cutoff absent",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [
+        "S11 (F15-28) · cutoff refusal: AI_NATIVE_ANALYSIS_CUTOFF_REFUSED since S11-B4 (service + gateway; ai-native-s11-b4.spec.ts); 05 still shows the cutoff as a typed absence in this memory scenario.",
+        "S11 (F15-28) · retrospective switch: the evaluation scope banner and its explicit switch live on 02 since S11-B4 / S11-A1 (lane s11-write); 05 draws none, as checked above.",
+        "UNREACHABLE · indirect exposure (note / summary / image captions): no sample carries an exposure of channel NOTE / SUMMARY / CAPTION."
+      ],
+      "findings": [],
+      "zod": {
+        "ok": 29,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 2,
+        "REGISTRY fixtures/registry.public.json": 2,
+        "REGISTRY fixtures/summary.healthy.json": 2,
+        "SHELL access self": 2,
+        "ENGINE activity": 2,
+        "ENGINE snapshot + FE_FIXTURE s7Fixture / s7aSnapshot (SAMPLE memory/*)": 2,
+        "ENGINE session list": 2,
+        "FE_FIXTURE s7aDraft()": 1,
+        "SAMPLE memory/profile-retracted-strength via s7Profile + BUILT exposure_units / inherited_exposures (AiNativeExposureUnit)": 2,
+        "SAMPLE memory/lineage-child": 1,
+        "FE_FIXTURE s7aValidation() as BUILT AiNativeValidationLatestSchema": 1,
+        "FE_FIXTURE draftRevision DR(2)": 1,
+        "FE_FIXTURE s7aRevisions()": 1,
+        "FE_FIXTURE s7aValidation()": 1,
+        "FE_FIXTURE draftRevision DR(1)": 1,
+        "SAMPLE memory/compaction-page": 1,
+        "BUILT AiNativeErrorSchema · branches off on this lane": 1,
+        "BUILT AiNativeErrorSchema · context v1 off on this lane": 1,
+        "FE_FIXTURE readFixture(available).exposures": 2,
+        "REPO e2e/research-foundation/run-library.json": 1,
+        "FE_FIXTURE evidenceHub(HUB_VALUES) (research contract)": 1,
+        "FE_FIXTURE requestedSpec() (research contract)": 1,
+        "SAMPLE memory/readout-available (review state per attempt)": 1
+      },
+      "unhandled": [],
+      "writes": [],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/branches · BUILT AiNativeErrorSchema · branches off on this lane",
+        "404 GET /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/evaluation-scope · BUILT AiNativeErrorSchema · context v1 off on this lane"
+      ]
+    }
+  ]
+}

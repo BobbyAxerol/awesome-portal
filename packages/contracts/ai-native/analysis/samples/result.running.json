@@ -1,0 +1,16 @@
+{
+  "schema_version": "ai_native.analysis_result.v1",
+  "analysis_id": "an_aaaaaaaaaaaaaaaaaaaa",
+  "attempt_id": "ana_aaaaaaaaaaaaaaaaaaaa",
+  "fencing_token": 1,
+  "status": "RUNNING",
+  "terminal_reason": null,
+  "artifacts": [],
+  "stdout_tail": "",
+  "stderr_tail": "",
+  "usage": null,
+  "reproducibility": null,
+  "coverage": null,
+  "episode_set": null,
+  "failure": null
+}

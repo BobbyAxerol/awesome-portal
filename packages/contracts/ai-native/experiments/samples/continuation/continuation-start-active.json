@@ -1,0 +1,24 @@
+{
+  "schema_version": "ai_native.experiment-sample.v1",
+  "sample": "continuation-start-active",
+  "runtime": "REAL",
+  "label": "200 continuation acknowledgment of START by the approving person: ACTIVE with the next approved node; it never dispatches by itself (the open page steps it).",
+  "responses": {
+    "aiNativeExperimentContinuationV1": {
+      "schema_version": "ai_native.batch_continuation.v1",
+      "continuation": {
+        "continuation_id": "bcn_gaejd2btjpcbcvp5rzvu",
+        "experiment_id": "xpt_xwrb7m5pnle3yn3sd4yf",
+        "approval_id": "apv_qt6iue4hbypbowxfrjku",
+        "plan_revision_id": "pl_a5vizjys7y5k27la52sw",
+        "seq": 1,
+        "state": "ACTIVE",
+        "reason_code": null,
+        "next_node_id": "nod_m5gumr3t4sokuawjdc22",
+        "started_at_utc_ms": 1790900000000,
+        "stopped_at_utc_ms": null
+      },
+      "replayed": false
+    }
+  }
+}

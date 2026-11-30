@@ -1,0 +1,660 @@
+{
+  "label": "PASS · fixture",
+  "lane": "AI Native e2e · fixture · system Chrome · page.route stubs",
+  "rows": [
+    {
+      "key": "vs-a@1280",
+      "journey": "vs-a",
+      "title": "VS-A · 02 Path B: resolver → range → Analyze this → QUEUED → RUNNING → terminal → Expand → counterexamples → lesson gate",
+      "width": 1280,
+      "height": 800,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "A1 cold 02: source UNBOUND, chat and analysis usable",
+          "ms": 177,
+          "ok": true
+        },
+        {
+          "step": "A2 resolver: range outside the fixture → typed refusal with the available range (nothing resolved)",
+          "ms": 135,
+          "ok": true
+        },
+        {
+          "step": "A3 Use the available range → Resolve → FIXTURE bars drawn, gap listed",
+          "ms": 95,
+          "ok": true
+        },
+        {
+          "step": "A4 first Send creates the session with the MARKET pin and the agent answers",
+          "ms": 1899,
+          "ok": true
+        },
+        {
+          "step": "A5 Rectangle → brush bars 1..3 → Ask this range pins a UTC range ref (context.update)",
+          "ms": 183,
+          "ok": true
+        },
+        {
+          "step": "A6 Analyze this → 202 QUEUED card (position 1), never RUNNING before the server says so",
+          "ms": 118,
+          "ok": true
+        },
+        {
+          "step": "A7 polling: QUEUED → RUNNING → SUCCEEDED, each shown only after it was served",
+          "ms": 8347,
+          "ok": true
+        },
+        {
+          "step": "A8 Open code → Conversation · expanded (code digest kept, no rendered code) → Esc returns focus",
+          "ms": 75,
+          "ok": true
+        },
+        {
+          "step": "A9 Find counterexamples → POST episodes with the negated predicate on the same binding",
+          "ms": 60,
+          "ok": true
+        },
+        {
+          "step": "A10 Save lesson: disabled with the server-honest reason (no alpha pinned in VS-A)",
+          "ms": 3,
+          "ok": true
+        },
+        {
+          "step": "A11 05 for the same session: Save lesson absent with its reason; no Import, experiment or run request was issued",
+          "ms": 201,
+          "ok": true
+        }
+      ],
+      "step_count": 11,
+      "settled": [
+        {
+          "state": "02 cold",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "02 resolver refused",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "02 session bound",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "02 range asked",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "02 analysis QUEUED",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "02 analysis SUCCEEDED",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "02 expanded",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "02 counterexamples",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "05 after VS-A",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 0,
+            "implicitPolite": [
+              "div.an-status-line.mono · "
+            ],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [
+        "LIVE-REGION · 05 after VS-A: 0 polite live region(s), expected 1"
+      ],
+      "zod": {
+        "ok": 62,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 2,
+        "REGISTRY fixtures/registry.public.json": 2,
+        "REGISTRY fixtures/summary.healthy.json": 2,
+        "SHELL access self": 2,
+        "KNOWN 404 catalog-v2 (F6-21)": 1,
+        "ENGINE session list": 2,
+        "CONTRACT research-preflight.dataset-catalog": 1,
+        "BUILT AiNativeAnalysisErrorSchema": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · resolve": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · bars": 1,
+        "ENGINE session create": 1,
+        "ENGINE turn receipt": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · list": 5,
+        "ENGINE exposures": 4,
+        "ENGINE activity": 2,
+        "ENGINE snapshot": 5,
+        "ENGINE event stream": 3,
+        "ENGINE context patch": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · 202 QUEUED": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · staged read": 5,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · episode set": 1,
+        "REPO e2e/research-foundation/run-library.json": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/market-context/resolve 409",
+        "POST /api/v1/quantbt/ai-native/market-context/resolve 201",
+        "POST /api/v1/quantbt/ai-native/sessions 201",
+        "POST /api/v1/quantbt/ai-native/sessions/ses_widqi6fbgrdcigkpkzrm/messages 202",
+        "PATCH /api/v1/quantbt/ai-native/sessions/ses_widqi6fbgrdcigkpkzrm/context 200",
+        "POST /api/v1/quantbt/ai-native/analyses 202",
+        "POST /api/v1/quantbt/ai-native/market-context/mkt_aaaaaaaaaaaaaaaaaaab/episodes 200"
+      ],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)",
+        "409 POST /api/v1/quantbt/ai-native/market-context/resolve · BUILT AiNativeAnalysisErrorSchema"
+      ]
+    },
+    {
+      "key": "vs-a@1440",
+      "journey": "vs-a",
+      "title": "VS-A · 02 Path B: resolver → range → Analyze this → QUEUED → RUNNING → terminal → Expand → counterexamples → lesson gate",
+      "width": 1440,
+      "height": 900,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "A1 cold 02: source UNBOUND, chat and analysis usable",
+          "ms": 183,
+          "ok": true
+        },
+        {
+          "step": "A2 resolver: range outside the fixture → typed refusal with the available range (nothing resolved)",
+          "ms": 93,
+          "ok": true
+        },
+        {
+          "step": "A3 Use the available range → Resolve → FIXTURE bars drawn, gap listed",
+          "ms": 99,
+          "ok": true
+        },
+        {
+          "step": "A4 first Send creates the session with the MARKET pin and the agent answers",
+          "ms": 1888,
+          "ok": true
+        },
+        {
+          "step": "A5 Rectangle → brush bars 1..3 → Ask this range pins a UTC range ref (context.update)",
+          "ms": 220,
+          "ok": true
+        },
+        {
+          "step": "A6 Analyze this → 202 QUEUED card (position 1), never RUNNING before the server says so",
+          "ms": 127,
+          "ok": true
+        },
+        {
+          "step": "A7 polling: QUEUED → RUNNING → SUCCEEDED, each shown only after it was served",
+          "ms": 8339,
+          "ok": true
+        },
+        {
+          "step": "A8 Open code → Conversation · expanded (code digest kept, no rendered code) → Esc returns focus",
+          "ms": 77,
+          "ok": true
+        },
+        {
+          "step": "A9 Find counterexamples → POST episodes with the negated predicate on the same binding",
+          "ms": 76,
+          "ok": true
+        },
+        {
+          "step": "A10 Save lesson: disabled with the server-honest reason (no alpha pinned in VS-A)",
+          "ms": 3,
+          "ok": true
+        },
+        {
+          "step": "A11 05 for the same session: Save lesson absent with its reason; no Import, experiment or run request was issued",
+          "ms": 198,
+          "ok": true
+        }
+      ],
+      "step_count": 11,
+      "settled": [
+        {
+          "state": "02 cold",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "02 resolver refused",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "02 session bound",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "02 range asked",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "02 analysis QUEUED",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "02 analysis SUCCEEDED",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "02 expanded",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "02 counterexamples",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "05 after VS-A",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 0,
+            "implicitPolite": [
+              "div.an-status-line.mono · "
+            ],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [
+        "LIVE-REGION · 05 after VS-A: 0 polite live region(s), expected 1"
+      ],
+      "zod": {
+        "ok": 62,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 2,
+        "REGISTRY fixtures/registry.public.json": 2,
+        "REGISTRY fixtures/summary.healthy.json": 2,
+        "SHELL access self": 2,
+        "KNOWN 404 catalog-v2 (F6-21)": 1,
+        "ENGINE session list": 2,
+        "CONTRACT research-preflight.dataset-catalog": 1,
+        "BUILT AiNativeAnalysisErrorSchema": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · resolve": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · bars": 1,
+        "ENGINE session create": 1,
+        "ENGINE turn receipt": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · list": 5,
+        "ENGINE exposures": 4,
+        "ENGINE activity": 2,
+        "ENGINE snapshot": 5,
+        "ENGINE event stream": 3,
+        "ENGINE context patch": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · 202 QUEUED": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · staged read": 5,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · episode set": 1,
+        "REPO e2e/research-foundation/run-library.json": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/market-context/resolve 409",
+        "POST /api/v1/quantbt/ai-native/market-context/resolve 201",
+        "POST /api/v1/quantbt/ai-native/sessions 201",
+        "POST /api/v1/quantbt/ai-native/sessions/ses_2nnshknqhmzxpgwdjkun/messages 202",
+        "PATCH /api/v1/quantbt/ai-native/sessions/ses_2nnshknqhmzxpgwdjkun/context 200",
+        "POST /api/v1/quantbt/ai-native/analyses 202",
+        "POST /api/v1/quantbt/ai-native/market-context/mkt_aaaaaaaaaaaaaaaaaaab/episodes 200"
+      ],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)",
+        "409 POST /api/v1/quantbt/ai-native/market-context/resolve · BUILT AiNativeAnalysisErrorSchema"
+      ]
+    },
+    {
+      "key": "vs-a@1680",
+      "journey": "vs-a",
+      "title": "VS-A · 02 Path B: resolver → range → Analyze this → QUEUED → RUNNING → terminal → Expand → counterexamples → lesson gate",
+      "width": 1680,
+      "height": 1050,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "A1 cold 02: source UNBOUND, chat and analysis usable",
+          "ms": 174,
+          "ok": true
+        },
+        {
+          "step": "A2 resolver: range outside the fixture → typed refusal with the available range (nothing resolved)",
+          "ms": 92,
+          "ok": true
+        },
+        {
+          "step": "A3 Use the available range → Resolve → FIXTURE bars drawn, gap listed",
+          "ms": 93,
+          "ok": true
+        },
+        {
+          "step": "A4 first Send creates the session with the MARKET pin and the agent answers",
+          "ms": 1904,
+          "ok": true
+        },
+        {
+          "step": "A5 Rectangle → brush bars 1..3 → Ask this range pins a UTC range ref (context.update)",
+          "ms": 220,
+          "ok": true
+        },
+        {
+          "step": "A6 Analyze this → 202 QUEUED card (position 1), never RUNNING before the server says so",
+          "ms": 132,
+          "ok": true
+        },
+        {
+          "step": "A7 polling: QUEUED → RUNNING → SUCCEEDED, each shown only after it was served",
+          "ms": 8338,
+          "ok": true
+        },
+        {
+          "step": "A8 Open code → Conversation · expanded (code digest kept, no rendered code) → Esc returns focus",
+          "ms": 75,
+          "ok": true
+        },
+        {
+          "step": "A9 Find counterexamples → POST episodes with the negated predicate on the same binding",
+          "ms": 55,
+          "ok": true
+        },
+        {
+          "step": "A10 Save lesson: disabled with the server-honest reason (no alpha pinned in VS-A)",
+          "ms": 2,
+          "ok": true
+        },
+        {
+          "step": "A11 05 for the same session: Save lesson absent with its reason; no Import, experiment or run request was issued",
+          "ms": 198,
+          "ok": true
+        }
+      ],
+      "step_count": 11,
+      "settled": [
+        {
+          "state": "02 cold",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "02 resolver refused",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "02 session bound",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "02 range asked",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "02 analysis QUEUED",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "02 analysis SUCCEEDED",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "02 expanded",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "02 counterexamples",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "05 after VS-A",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 0,
+            "implicitPolite": [
+              "div.an-status-line.mono · "
+            ],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [
+        "LIVE-REGION · 05 after VS-A: 0 polite live region(s), expected 1"
+      ],
+      "zod": {
+        "ok": 62,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 2,
+        "REGISTRY fixtures/registry.public.json": 2,
+        "REGISTRY fixtures/summary.healthy.json": 2,
+        "SHELL access self": 2,
+        "KNOWN 404 catalog-v2 (F6-21)": 1,
+        "ENGINE session list": 2,
+        "CONTRACT research-preflight.dataset-catalog": 1,
+        "BUILT AiNativeAnalysisErrorSchema": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · resolve": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · bars": 1,
+        "ENGINE session create": 1,
+        "ENGINE turn receipt": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · list": 5,
+        "ENGINE exposures": 4,
+        "ENGINE activity": 2,
+        "ENGINE snapshot": 5,
+        "ENGINE event stream": 3,
+        "ENGINE context patch": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · 202 QUEUED": 1,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · staged read": 5,
+        "FE_FIXTURE analysis (marketBinding / barsPage / analysisDoc) · episode set": 1,
+        "REPO e2e/research-foundation/run-library.json": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/market-context/resolve 409",
+        "POST /api/v1/quantbt/ai-native/market-context/resolve 201",
+        "POST /api/v1/quantbt/ai-native/sessions 201",
+        "POST /api/v1/quantbt/ai-native/sessions/ses_y7op73whkelmf3mvmbme/messages 202",
+        "PATCH /api/v1/quantbt/ai-native/sessions/ses_y7op73whkelmf3mvmbme/context 200",
+        "POST /api/v1/quantbt/ai-native/analyses 202",
+        "POST /api/v1/quantbt/ai-native/market-context/mkt_aaaaaaaaaaaaaaaaaaab/episodes 200"
+      ],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)",
+        "409 POST /api/v1/quantbt/ai-native/market-context/resolve · BUILT AiNativeAnalysisErrorSchema"
+      ]
+    }
+  ]
+}

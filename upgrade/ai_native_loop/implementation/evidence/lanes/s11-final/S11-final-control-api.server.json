@@ -1,0 +1,108 @@
+{
+  "schema_version": "ai_native.lane_receipt.v1",
+  "lane": "S11-final-control-api-ai-native",
+  "machine": "server Linux x86_64 node-v20.20.2, PostgreSQL test cell 127.0.0.1:55432",
+  "tree": "S11 wave-5 merged tree (= the wave-5 code commits)",
+  "command": "TEST_DATABASE_URL=<test DB> npx vitest run test/ai-native",
+  "exit_code": 0,
+  "files": 98,
+  "passed": 1337,
+  "failed": 0,
+  "skipped": 17,
+  "todo": 1,
+  "unhandled_errors": 0,
+  "failing_files": [],
+  "skipped_or_todo": [
+    {
+      "file": "test/ai-native-batch-faults.spec.ts",
+      "status": "todo",
+      "title": "S6-B2 · run budget, actors and manual runs UXB-T088…T092 shared part NOT_RUN (BR-74, BR-12): Research scheduler admission of QuantBT runs, heavy-slot occupancy, run queue position, memory reservation and manual + AI contention"
+    },
+    {
+      "file": "test/ai-native-benchmark.spec.ts",
+      "status": "skipped",
+      "title": "AI Native S8-D1 · benchmark harness on the fixture lane gen_cost_benchmark.py: idempotent output, every real cell NOT_RUN · BR-10, verdicts NOT_MEASURED, no savings claim"
+    },
+    {
+      "file": "test/ai-native-bridge-conformance.spec.ts",
+      "status": "skipped",
+      "title": "bridge conformance · provider lane needs a registered adapter (AI_NATIVE_PROVIDER_ADAPTER, Bobby's module)"
+    },
+    {
+      "file": "test/ai-native-load.db.spec.ts",
+      "status": "skipped",
+      "title": "S9-L1 · IN_PROCESS_FIXTURE_TEST_DB lane (opt-in AI_NATIVE_LOAD_DB_ENVELOPE=BR-111) MIX N=10 keeps every DX-267 invariant on PostgreSQL (PASS · fixture, TEST_DB)"
+    },
+    {
+      "file": "test/ai-native-load.db.spec.ts",
+      "status": "skipped",
+      "title": "S9-L1 · IN_PROCESS_FIXTURE_TEST_DB lane (opt-in AI_NATIVE_LOAD_DB_ENVELOPE=BR-111) MIX N=20 keeps every DX-267 invariant on PostgreSQL (PASS · fixture, TEST_DB)"
+    },
+    {
+      "file": "test/ai-native-load.db.spec.ts",
+      "status": "skipped",
+      "title": "S9-L1 · IN_PROCESS_FIXTURE_TEST_DB lane (opt-in AI_NATIVE_LOAD_DB_ENVELOPE=BR-111) ANALYSIS N=10 cap=1 keeps every DX-267 invariant on PostgreSQL (PASS · fixture, TEST_DB)"
+    },
+    {
+      "file": "test/ai-native-load.db.spec.ts",
+      "status": "skipped",
+      "title": "S9-L1 · IN_PROCESS_FIXTURE_TEST_DB lane (opt-in AI_NATIVE_LOAD_DB_ENVELOPE=BR-111) ANALYSIS N=20 cap=1 keeps every DX-267 invariant on PostgreSQL (PASS · fixture, TEST_DB)"
+    },
+    {
+      "file": "test/ai-native-load.db.spec.ts",
+      "status": "skipped",
+      "title": "S9-L1 · IN_PROCESS_FIXTURE_TEST_DB lane (opt-in AI_NATIVE_LOAD_DB_ENVELOPE=BR-111) ANALYSIS N=10 cap=2 keeps every DX-267 invariant on PostgreSQL (PASS · fixture, TEST_DB)"
+    },
+    {
+      "file": "test/ai-native-load.db.spec.ts",
+      "status": "skipped",
+      "title": "S9-L1 · IN_PROCESS_FIXTURE_TEST_DB lane (opt-in AI_NATIVE_LOAD_DB_ENVELOPE=BR-111) ANALYSIS N=20 cap=2 keeps every DX-267 invariant on PostgreSQL (PASS · fixture, TEST_DB)"
+    },
+    {
+      "file": "test/ai-native-load.db.spec.ts",
+      "status": "skipped",
+      "title": "S9-L1 · IN_PROCESS_FIXTURE_TEST_DB lane (opt-in AI_NATIVE_LOAD_DB_ENVELOPE=BR-111) PROBE N=10 keeps every DX-267 invariant on PostgreSQL (PASS · fixture, TEST_DB)"
+    },
+    {
+      "file": "test/ai-native-load.db.spec.ts",
+      "status": "skipped",
+      "title": "S9-L1 · IN_PROCESS_FIXTURE_TEST_DB lane (opt-in AI_NATIVE_LOAD_DB_ENVELOPE=BR-111) PROBE N=20 keeps every DX-267 invariant on PostgreSQL (PASS · fixture, TEST_DB)"
+    },
+    {
+      "file": "test/ai-native-memory.spec.ts",
+      "status": "skipped",
+      "title": "S7-B1 · samples (zod + OpenAPI) regenerates the samples from the services"
+    },
+    {
+      "file": "test/ai-native-provider.spec.ts",
+      "status": "skipped",
+      "title": "S8-B1 · samples (zod + OpenAPI / JSON Schema) regenerates the samples from the services"
+    },
+    {
+      "file": "test/ai-native-s10-b1.spec.ts",
+      "status": "skipped",
+      "title": "S10-B1 · sample writer writes analysis cancel results, view selections and two invalidation events"
+    },
+    {
+      "file": "test/ai-native-s11-b1.spec.ts",
+      "status": "skipped",
+      "title": "S11-B1 · sample writer writes the contract reads, the cold entry, two latest-validation reads and an ANALYSIS-origin draft"
+    },
+    {
+      "file": "test/ai-native-s11-c4.spec.ts",
+      "status": "skipped",
+      "title": "S11-C4 · F5-04 / BR-25 / BR-69 / BR-77 consumer fixtures with provenance live comparison on a configured dev cell: window analytics and observations match their fixture's shape (NOT_RUN without a cell)"
+    },
+    {
+      "file": "test/ai-native-s11-f1.spec.ts",
+      "status": "skipped",
+      "title": "S11-F1 · samples (zod + OpenAPI) regenerates the samples from the services"
+    },
+    {
+      "file": "test/ai-native-s11-k1.spec.ts",
+      "status": "skipped",
+      "title": "S11-K1 · R2 sample (zod + OpenAPI) regenerates the sample from the profile service"
+    }
+  ],
+  "note": "counts from the final run (vitest exit 0); skip / todo titles from the JSON-reporter run of the same tree before the two lead test-only fixes (CA-04 page depth adds one passing test, CA-18 thunks), which change no skip or todo"
+}

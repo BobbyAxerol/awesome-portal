@@ -1,0 +1,114 @@
+{
+  "schema_version": "ai_native.memory-sample.v1",
+  "sample": "profile-retracted-strength",
+  "runtime": "FIXTURE",
+  "label": "06 context: a STRENGTH backed by a checked value; a retracted LIMIT keeps its body for the user with retracted.",
+  "responses": {
+    "aiNativeProfileGetV1": {
+      "schema_version": "ai_native.alpha_profile.v1",
+      "workspace_id": "ws_memory_a",
+      "alpha_id": "a-memory",
+      "profile_revision": null,
+      "observations": [
+        {
+          "kind": "OBSERVATION",
+          "record_id": "obs_327mtf72infe6m5qxxwm",
+          "workspace_id": "ws_memory_a",
+          "alpha_id": "a-memory",
+          "run_id": "rrun_11111111111111111111111111111111",
+          "session_id": null,
+          "assertion": "w1 looked noisy.",
+          "value": null,
+          "method": "Evidence Hub read",
+          "scope": {
+            "lane": "HISTORICAL",
+            "window": "w1",
+            "fold": null
+          },
+          "refs": [
+            {
+              "operation_id": "researchEvidenceHubGetV1",
+              "ref": {
+                "run_id": "rrun_11111111111111111111111111111111",
+                "lane": "HISTORICAL"
+              },
+              "receipt_read_at_utc_ms": 1791000000001
+            }
+          ],
+          "author": {
+            "actor_user_id": "usr_memory_a",
+            "source": "USER"
+          },
+          "review_status": "RECORDED",
+          "created_at_utc_ms": 1791000000021,
+          "role": "LIMIT",
+          "check": null,
+          "retracted": {
+            "retraction_id": "rtr_hhbwjkoz3ktmbw6qgihu",
+            "actor_user_id": "usr_memory_a",
+            "reason": "Wrong window cited.",
+            "at_utc_ms": 1791000000028
+          }
+        },
+        {
+          "kind": "OBSERVATION",
+          "record_id": "obs_i2dpnspo3xm4sbdw4hkp",
+          "workspace_id": "ws_memory_a",
+          "alpha_id": "a-memory",
+          "run_id": "rrun_11111111111111111111111111111111",
+          "session_id": null,
+          "assertion": "Net return of a.w1 is 3.1 %.",
+          "value": {
+            "state": "PRESENT",
+            "metric_id": "NET_RETURN_FRACTION",
+            "value_decimal": "0.031",
+            "unit": "FRACTION",
+            "evidence_ref": "rrun_11111111111111111111111111111111@p13r1_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa#HISTORICAL/metrics/NET_RETURN_FRACTION"
+          },
+          "method": "Evidence Hub read",
+          "scope": {
+            "lane": "HISTORICAL",
+            "window": "w1",
+            "fold": null
+          },
+          "refs": [
+            {
+              "operation_id": "researchEvidenceHubGetV1",
+              "ref": {
+                "run_id": "rrun_11111111111111111111111111111111",
+                "lane": "HISTORICAL"
+              },
+              "receipt_read_at_utc_ms": 1791000000001
+            }
+          ],
+          "author": {
+            "actor_user_id": "usr_memory_a",
+            "source": "USER"
+          },
+          "review_status": "RECORDED",
+          "created_at_utc_ms": 1791000000014,
+          "role": "STRENGTH",
+          "check": {
+            "method": "HUB_REVISION_MATCH",
+            "revision": "p13r1_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "checked_at_utc_ms": 1791000000007
+          },
+          "retracted": null
+        }
+      ],
+      "assessments": [],
+      "decisions": [],
+      "exposures": [],
+      "as_of_utc_ms": 1791000000035,
+      "complete": true,
+      "continuation": null,
+      "etag": "\"an-profile-14ff77e2a2522ec9efe32511c5e4033a\"",
+      "strengths": [
+        "obs_i2dpnspo3xm4sbdw4hkp"
+      ],
+      "limits": [],
+      "exposure_units": [],
+      "inherited_exposures": []
+    }
+  }
+}

@@ -1,0 +1,44 @@
+[
+  {
+    "schema_version": "ai_native.agent_bridge.request.v1",
+    "task_id": "task_example",
+    "turn_id": "turn_quota",
+    "attempt_id": "attempt_01",
+    "request_key": "turn_quota:attempt_01",
+    "actor_context_ref": "actor_context_server_resolved",
+    "connection_ref": "approved_connection_ref",
+    "model_profile_ref": "profile_test_adapter_a",
+    "instruction_pack_ref": "instruction_pack_versioned_ref",
+    "context_manifest_ref": "context_manifest_frozen_ref",
+    "message_bundle_ref": "message_bundle_ref",
+    "tool_catalog_ref": "approved_tool_catalog_ref",
+    "budget_ref": "model_budget_ref",
+    "policy_revision": "policy_revision_ref"
+  },
+  {
+    "schema_version": "ai_native.agent_bridge.event.v1",
+    "event_id": "evt_quota_001",
+    "turn_id": "turn_quota",
+    "attempt_id": "attempt_01",
+    "sequence": 1,
+    "step_index": 0,
+    "emitted_at": "2026-10-19T09:00:56Z",
+    "type": "turn.failed",
+    "payload": {
+      "error": {
+        "schema_version": "ai_native.agent_bridge.error.v1",
+        "code": "QUOTA_EXCEEDED",
+        "retryable": false,
+        "consumer_action": "WAIT_USER",
+        "side_effect_state": "NONE_DISPATCHED",
+        "auto_fallback": false,
+        "retry_after_seconds": null,
+        "tool_call_id": null,
+        "provider_request_ref": "preq_quota_s0",
+        "raw_error_ref": "raw_error_redacted_quota",
+        "message_safe": "Connection quota reached. No automatic fallback to another account or paid API.",
+        "occurred_at": "2026-10-19T09:00:55Z"
+      }
+    }
+  }
+]

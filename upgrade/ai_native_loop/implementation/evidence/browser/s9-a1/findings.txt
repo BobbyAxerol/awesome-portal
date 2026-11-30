@@ -1,0 +1,27 @@
+1440 · LIVE-REGION · 05 after VS-A: 0 polite live region(s), expected 1
+a11y · vs-c · BUG-S9-A1-1 · 04 outcome unknown · scrollable-region-focusable (serious) · shell/AiNativeShell.tsx:354 dock tabpanel scrolls with no focusable content (04 dock, 06 dock)
+a11y · vs-d · BUG-S9-A1-1 · 06 decision proposed · scrollable-region-focusable (serious) · shell/AiNativeShell.tsx:354 dock tabpanel scrolls with no focusable content (04 dock, 06 dock)
+a11y · vs-d · BUG-S9-A1-1 · 06 decision accepted · scrollable-region-focusable (serious) · shell/AiNativeShell.tsx:354 dock tabpanel scrolls with no focusable content (04 dock, 06 dock)
+a11y · vs-d · BUG-S9-A1-1 · 06 child draft · scrollable-region-focusable (serious) · shell/AiNativeShell.tsx:354 dock tabpanel scrolls with no focusable content (04 dock, 06 dock)
+a11y · vs-d · BUG-S9-A1-1 · 06 registered · scrollable-region-focusable (serious) · shell/AiNativeShell.tsx:354 dock tabpanel scrolls with no focusable content (04 dock, 06 dock)
+a11y · vs-d-reject · BUG-S9-A1-1 · 06 decision proposed · scrollable-region-focusable (serious) · shell/AiNativeShell.tsx:354 dock tabpanel scrolls with no focusable content (04 dock, 06 dock)
+a11y · vs-d-reject · BUG-S9-A1-1 · 06 decision rejected · scrollable-region-focusable (serious) · shell/AiNativeShell.tsx:354 dock tabpanel scrolls with no focusable content (04 dock, 06 dock)
+1440 · LIVE-REGION · 01 evidence card: 0 polite live region(s), expected 1
+1440 · LIVE-REGION · 01 after Back: 0 polite live region(s), expected 1
+a11y · vs-g · BUG-S9-A1-1 · 06 exposure inherited · scrollable-region-focusable (serious) · shell/AiNativeShell.tsx:354 dock tabpanel scrolls with no focusable content (04 dock, 06 dock)
+a11y · 00 · LIVE-REGION · 0 polite live region(s) in the tab, expected 1
+a11y · 03 · DISABLED-REASON · 2 disabled control(s) without a reason: button "clear cursor" · button "previous hunk"
+fonts-routes · /research/quantbt/ai-native/read-results/ses_aaaaaaaaaaaaaaaaaaaa · BUG-S9-A1-4 · flag off: blank page, React #300 (hook after early return in ReadResults.tsx:722 vs :502)
+fonts-routes · /research/quantbt/ai-native/read-results/javascript%3Aalert(1) · BUG-S9-A1-4 · hostile session id on 05: blank page, React #300 (still same origin, nothing executed)
+1280 · LIVE-REGION · 05 after VS-A: 0 polite live region(s), expected 1
+1440 · LIVE-REGION · 05 after VS-A: 0 polite live region(s), expected 1
+1680 · LIVE-REGION · 05 after VS-A: 0 polite live region(s), expected 1
+1280 · LIVE-REGION · 01 evidence card: 0 polite live region(s), expected 1
+1280 · LIVE-REGION · 01 after Back: 0 polite live region(s), expected 1
+1440 · LIVE-REGION · 01 evidence card: 0 polite live region(s), expected 1
+1440 · LIVE-REGION · 01 after Back: 0 polite live region(s), expected 1
+1680 · LIVE-REGION · 01 evidence card: 0 polite live region(s), expected 1
+1680 · LIVE-REGION · 01 after Back: 0 polite live region(s), expected 1
+1440 · LIVE-REGION · 05 after VS-A: 0 polite live region(s), expected 1
+a11y · vs-a · BUG-S9-A1-3 · 02 expanded · scrollable-region-focusable (serious) · screens/AnalysisCard.tsx:427 expanded code block scrolls with no focusable content (02 Expand)
+a11y · vs-a · BUG-S9-A1-2 · 05 after VS-A · scrollable-region-focusable (serious) · shell/AiNativeShell.tsx:379 agent tabpanel scrolls with no focusable content (05 S2 mode, no readout)

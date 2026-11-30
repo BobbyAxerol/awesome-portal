@@ -81,6 +81,7 @@ def require_copy(label: str, fragment: str, mode: str) -> dict | None:
 migrations = require_copy("migrations", "apps/control-api/migrations", "0755")
 schema_copy = require_copy("native schema SQL", "current-human-candidate.sql", "0644")
 package_copy = require_copy("package.json", "apps/control-api/package.json", "0644")
+templates_copy = require_copy("ai-native templates", "packages/contracts/ai-native/templates", "0644")
 
 # A directory COPY with --chmod=0755 also makes every file 0755; migrations are
 # data, so files must be normalised to 0644 afterwards.
@@ -109,6 +110,18 @@ if schema_copy is not None:
     if "./native-schema/" not in schema_copy["args"][-1]:
         fail("native-schema: the SQL must still land at ./native-schema/current-human-candidate.sql (path read by current-human-schema.ts).")
 
+if templates_copy is not None:
+    templates_created = any(
+        line.upper().startswith("RUN ")
+        and re.search(r"mkdir\s+-m\s*0?755\b", line)
+        and "packages/contracts/ai-native/templates" in line
+        for line in runtime[: templates_copy["position"]]
+    )
+    if not templates_created:
+        fail("ai-native templates: directory must be created before the COPY with `mkdir -m 0755`.")
+    if "/packages/contracts/ai-native/templates/" not in templates_copy["args"][-1]:
+        fail("ai-native templates: must land at /packages/contracts/ai-native/templates/ (DEFAULT_TEMPLATE_DIR).")
+
 # --- Private input: never touched, never widened -----------------------------
 bootstrap = copies("bootstrap-users.yaml")
 if len(bootstrap) != 1:
@@ -124,7 +137,7 @@ SECRET_HINT = re.compile(
     r"bootstrap-users|secret|credential|\.env|\.jwt|\.pem|\.key|keyring|private|trust|token",
     re.IGNORECASE,
 )
-NON_SECRET_DESTINATIONS = ("migrations", "native-schema", "package.json")
+NON_SECRET_DESTINATIONS = ("migrations", "native-schema", "package.json", "templates")
 
 
 def other_bits(mode: str) -> int:

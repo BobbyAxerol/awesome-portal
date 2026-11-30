@@ -1,0 +1,270 @@
+[
+  {
+    "schema_version": "ai_native.agent_bridge.request.v1",
+    "task_id": "task_example",
+    "turn_id": "turn_question_reply",
+    "attempt_id": "attempt_01",
+    "request_key": "turn_question_reply:attempt_01",
+    "actor_context_ref": "actor_context_server_resolved",
+    "connection_ref": "approved_connection_ref",
+    "model_profile_ref": "profile_test_adapter_a",
+    "instruction_pack_ref": "instruction_pack_versioned_ref",
+    "context_manifest_ref": "context_manifest_frozen_ref",
+    "message_bundle_ref": "message_bundle_ref",
+    "tool_catalog_ref": "approved_tool_catalog_ref",
+    "budget_ref": "model_budget_ref",
+    "policy_revision": "policy_revision_ref"
+  },
+  {
+    "schema_version": "ai_native.agent_bridge.event.v1",
+    "event_id": "evt_question_reply_001",
+    "turn_id": "turn_question_reply",
+    "attempt_id": "attempt_01",
+    "sequence": 1,
+    "step_index": 0,
+    "emitted_at": "2026-10-19T09:00:29Z",
+    "type": "turn.started",
+    "payload": {
+      "model_profile_ref": "profile_test_adapter_a",
+      "capability_revision": "cap_rev_0001",
+      "bridge_version": "bridge_test_0.1.0",
+      "provider_request_ref": "preq_question_reply_s0",
+      "continuation_of": "NONE"
+    }
+  },
+  {
+    "schema_version": "ai_native.agent_bridge.event.v1",
+    "event_id": "evt_question_reply_002",
+    "turn_id": "turn_question_reply",
+    "attempt_id": "attempt_01",
+    "sequence": 2,
+    "step_index": 0,
+    "emitted_at": "2026-10-19T09:00:30Z",
+    "type": "text.delta",
+    "payload": {
+      "block_index": 0,
+      "text": "Can chon dieu can kiem truoc."
+    }
+  },
+  {
+    "schema_version": "ai_native.agent_bridge.event.v1",
+    "event_id": "evt_question_reply_003",
+    "turn_id": "turn_question_reply",
+    "attempt_id": "attempt_01",
+    "sequence": 3,
+    "step_index": 0,
+    "emitted_at": "2026-10-19T09:00:31Z",
+    "type": "interaction.requested",
+    "payload": {
+      "schema_version": "ai_native.user_interaction.v1",
+      "interaction_id": "interaction_example",
+      "task_id": "task_example",
+      "revision": 1,
+      "kind": "clarification",
+      "status": "AWAITING_USER",
+      "title": "Chon dieu can kiem truoc",
+      "questions": [
+        {
+          "id": "research_focus",
+          "type": "single_choice",
+          "options": [
+            {
+              "id": "gate_timing",
+              "label": "Do tre cua volatility gate"
+            },
+            {
+              "id": "entry_timing",
+              "label": "Do tre cua entry filter"
+            }
+          ],
+          "allow_free_text": true,
+          "required": false
+        }
+      ],
+      "effect": "CONTEXT_ONLY"
+    }
+  },
+  {
+    "schema_version": "ai_native.agent_bridge.event.v1",
+    "event_id": "evt_question_reply_004",
+    "turn_id": "turn_question_reply",
+    "attempt_id": "attempt_01",
+    "sequence": 4,
+    "step_index": 0,
+    "emitted_at": "2026-10-19T09:00:33Z",
+    "type": "usage.updated",
+    "payload": {
+      "receipt": {
+        "schema_version": "ai_native.agent_bridge.usage_receipt.v1",
+        "receipt_id": "rcpt_question_reply_s0_r1",
+        "turn_id": "turn_question_reply",
+        "attempt_id": "attempt_01",
+        "provider_request_ref": "preq_question_reply_s0",
+        "model_profile_ref": "profile_test_adapter_a",
+        "usage_revision": 1,
+        "marker": "FINAL",
+        "mapping_version": "usage_mapping_test_v1",
+        "usage_schema_ref": "test_adapter.usage.v1",
+        "availability": "REPORTED",
+        "cache_outcome": "NO_READ_NO_WRITE",
+        "quantities": {
+          "ordinary_input_tokens": 1250,
+          "cache_read_input_tokens": 0,
+          "cache_write_input_tokens": 0,
+          "cache_write_buckets": [],
+          "input_total_tokens": 1250,
+          "output_tokens": 70,
+          "reasoning_tokens_in_output": null
+        },
+        "category_basis": {
+          "ordinary_input": "REPORTED",
+          "cache_read": "CONFIRMED_ABSENT",
+          "cache_write": "CONFIRMED_ABSENT",
+          "output": "REPORTED"
+        },
+        "cost": {
+          "state": "PRICEABLE_BY_SNAPSHOT",
+          "pricing_ref": "pricing_snapshot_example_ref"
+        },
+        "raw_usage_ref": "raw_usage_redacted_question_reply_s0_r1",
+        "recorded_at": "2026-10-19T09:00:32Z"
+      }
+    }
+  },
+  {
+    "schema_version": "ai_native.agent_bridge.event.v1",
+    "event_id": "evt_question_reply_005",
+    "turn_id": "turn_question_reply",
+    "attempt_id": "attempt_01",
+    "sequence": 5,
+    "step_index": 0,
+    "emitted_at": "2026-10-19T09:00:34Z",
+    "type": "turn.completed",
+    "payload": {
+      "terminal_reason": "AWAITING_INTERACTION",
+      "pending_tool_call_ids": [],
+      "pending_interaction_id": "interaction_example",
+      "final_usage_receipt_id": null,
+      "notices": []
+    }
+  },
+  {
+    "schema_version": "ai_native.agent_bridge.interaction_result.v1",
+    "interaction_id": "interaction_example",
+    "task_id": "task_example",
+    "turn_id": "turn_question_reply",
+    "attempt_id": "attempt_01",
+    "expected_revision": 1,
+    "request_key": "interaction_example:1",
+    "actor_context_ref": "actor_context_server_resolved",
+    "response": {
+      "kind": "ANSWERED",
+      "answers": [
+        {
+          "question_id": "research_focus",
+          "option_ids": [
+            "gate_timing"
+          ],
+          "free_text": null
+        }
+      ]
+    },
+    "effect": "CONTEXT_ONLY",
+    "responded_at": "2026-10-19T09:00:35Z"
+  },
+  {
+    "schema_version": "ai_native.agent_bridge.event.v1",
+    "event_id": "evt_question_reply_006",
+    "turn_id": "turn_question_reply",
+    "attempt_id": "attempt_01",
+    "sequence": 6,
+    "step_index": 1,
+    "emitted_at": "2026-10-19T09:00:36Z",
+    "type": "turn.started",
+    "payload": {
+      "model_profile_ref": "profile_test_adapter_a",
+      "capability_revision": "cap_rev_0001",
+      "bridge_version": "bridge_test_0.1.0",
+      "provider_request_ref": "preq_question_reply_s1",
+      "continuation_of": "INTERACTION_RESULT"
+    }
+  },
+  {
+    "schema_version": "ai_native.agent_bridge.event.v1",
+    "event_id": "evt_question_reply_007",
+    "turn_id": "turn_question_reply",
+    "attempt_id": "attempt_01",
+    "sequence": 7,
+    "step_index": 1,
+    "emitted_at": "2026-10-19T09:00:37Z",
+    "type": "text.delta",
+    "payload": {
+      "block_index": 0,
+      "text": "Se doc evidence ve do tre gate o w1. Chua tao run QuantBT nao."
+    }
+  },
+  {
+    "schema_version": "ai_native.agent_bridge.event.v1",
+    "event_id": "evt_question_reply_008",
+    "turn_id": "turn_question_reply",
+    "attempt_id": "attempt_01",
+    "sequence": 8,
+    "step_index": 1,
+    "emitted_at": "2026-10-19T09:00:39Z",
+    "type": "usage.updated",
+    "payload": {
+      "receipt": {
+        "schema_version": "ai_native.agent_bridge.usage_receipt.v1",
+        "receipt_id": "rcpt_question_reply_s1_r1",
+        "turn_id": "turn_question_reply",
+        "attempt_id": "attempt_01",
+        "provider_request_ref": "preq_question_reply_s1",
+        "model_profile_ref": "profile_test_adapter_a",
+        "usage_revision": 1,
+        "marker": "FINAL",
+        "mapping_version": "usage_mapping_test_v1",
+        "usage_schema_ref": "test_adapter.usage.v1",
+        "availability": "REPORTED",
+        "cache_outcome": "NO_READ_NO_WRITE",
+        "quantities": {
+          "ordinary_input_tokens": 1400,
+          "cache_read_input_tokens": 0,
+          "cache_write_input_tokens": 0,
+          "cache_write_buckets": [],
+          "input_total_tokens": 1400,
+          "output_tokens": 55,
+          "reasoning_tokens_in_output": null
+        },
+        "category_basis": {
+          "ordinary_input": "REPORTED",
+          "cache_read": "CONFIRMED_ABSENT",
+          "cache_write": "CONFIRMED_ABSENT",
+          "output": "REPORTED"
+        },
+        "cost": {
+          "state": "PRICEABLE_BY_SNAPSHOT",
+          "pricing_ref": "pricing_snapshot_example_ref"
+        },
+        "raw_usage_ref": "raw_usage_redacted_question_reply_s1_r1",
+        "recorded_at": "2026-10-19T09:00:38Z"
+      }
+    }
+  },
+  {
+    "schema_version": "ai_native.agent_bridge.event.v1",
+    "event_id": "evt_question_reply_009",
+    "turn_id": "turn_question_reply",
+    "attempt_id": "attempt_01",
+    "sequence": 9,
+    "step_index": 1,
+    "emitted_at": "2026-10-19T09:00:40Z",
+    "type": "turn.completed",
+    "payload": {
+      "terminal_reason": "END_TURN",
+      "pending_tool_call_ids": [],
+      "pending_interaction_id": null,
+      "final_usage_receipt_id": "rcpt_question_reply_s1_r1",
+      "notices": []
+    }
+  }
+]

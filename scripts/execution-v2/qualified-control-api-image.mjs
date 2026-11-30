@@ -19,6 +19,7 @@ const testCommand = value => typeof value === 'string' && /^npm test(?: --(?: te
 const safePath = value => typeof value === 'string' && value.length < 4096 && !value.startsWith('/') &&
   value.split('/').every(part => part && part !== '.' && part !== '..' && /^[A-Za-z0-9._-]+$/.test(part));
 const imageInput = path => path === dockerPath || path === bootstrap ||
+  path.startsWith('packages/contracts/ai-native/templates/') ||
   /^apps\/control-api\/(src\/|migrations\/|package(?:-lock)?\.json$|tsconfig(?:\.build)?\.json$)/.test(path);
 function git(root, args) {
   const result = spawnSync('git', ['-C', root, ...args], { encoding: null, maxBuffer: 32 * 1048576 });
@@ -113,7 +114,8 @@ export function exportQualifiedBuild({ sourceRoot, sourceTree, workDir, outputDi
     if (total > 128 * 1048576 || !sourcePaths.includes(`${app}src/${path.replace(/\.js$/, '.ts')}`)) refuse();
     return { path, bytes }; });
   const contextPaths = sourcePaths.filter(path => path === dockerPath || path === bootstrap || path === `${app}package.json` ||
-    path === `${app}package-lock.json` || path.startsWith(`${app}migrations/`) || path === `${app}src/execution-v2/current-human-candidate.sql`);
+    path === `${app}package-lock.json` || path.startsWith(`${app}migrations/`) || path === `${app}src/execution-v2/current-human-candidate.sql` ||
+    path.startsWith('packages/contracts/ai-native/templates/'));
   const files = contextPaths.map(path => ({ path, bytes: frozen(path) })).concat(dist.map(({ path, bytes }) => ({ path: `dist/${path}`, bytes })));
   const receipt = { schema_version: schema, source_tree: sourceTree, source_inputs: inputs,
     source_inputs_sha256: sha(canonical(inputs)), node_image: nodeImage, toolchain, qualification,

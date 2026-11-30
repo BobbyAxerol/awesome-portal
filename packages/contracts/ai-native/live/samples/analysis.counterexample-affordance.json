@@ -1,0 +1,302 @@
+{
+  "schema_version": "ai_native.analysis.v1",
+  "analysis_id": "an_wl24xc7t37pbp7axmeih",
+  "workspace_id": "ws_s11k4_a",
+  "session_id": "ses_narsvz6ckllw6ycufcwm",
+  "task_id": null,
+  "origin": "USER",
+  "spec": {
+    "question": "Episode scan: body_ratio > 0.8",
+    "inputs": {
+      "binding_ref": "mkt_3r2qi6tsdldtovwtp4re",
+      "cursor_from": null,
+      "max_bars": null,
+      "series": {},
+      "scalars": {}
+    },
+    "budget": {
+      "cpu_ms": 30000,
+      "wall_ms": 60000,
+      "memory_bytes": 536870912,
+      "output_bytes": 16777216
+    },
+    "seed": null,
+    "cutoff_utc_ms": null,
+    "labels_allowed": false,
+    "kind": "EPISODES",
+    "definition_version": "episodes.v1",
+    "parameters": {
+      "predicate": {
+        "feature": "body_ratio",
+        "op": ">",
+        "value": "0.8"
+      },
+      "overlap_policy": "NON_OVERLAPPING_FIRST_WINS",
+      "horizon_bars": 4
+    }
+  },
+  "spec_digest": "sha256:3ea19b84b895ab831bbf224e01613f85b5124c5698e842a7d5b987526fb812c5",
+  "code": {
+    "definition_version": "episodes.v1",
+    "digest": "sha256:22604960ec36065d04643cc62ae1de89ffdb3225ae094855d5ac77d57da96a43",
+    "image": "ai_native_analysis (apps/portal/backend/src/portal_api/ai_native)",
+    "rendered": "{\"definition_version\":\"episodes.v1\",\"kind\":\"EPISODES\",\"parameters\":{\"horizon_bars\":4,\"overlap_policy\":\"NON_OVERLAPPING_FIRST_WINS\",\"predicate\":{\"feature\":\"body_ratio\",\"op\":\">\",\"value\":\"0.8\"}}}"
+  },
+  "source_kind": "FIXTURE",
+  "labels_allowed": false,
+  "status": "SUCCEEDED",
+  "attempts": [
+    {
+      "attempt_id": "ana_jvt7aoa43w62q34av3mr",
+      "ordinal": 1,
+      "runner": "IN_PROCESS_TS",
+      "status": "SUCCEEDED",
+      "terminal_reason": null,
+      "queue_position": null,
+      "reservation_ref": null,
+      "transitions": [
+        {
+          "status": "QUEUED",
+          "at_utc_ms": 1792911627237,
+          "reason_code": null
+        },
+        {
+          "status": "RUNNING",
+          "at_utc_ms": 1792911627237,
+          "reason_code": null
+        },
+        {
+          "status": "SUCCEEDED",
+          "at_utc_ms": 1792911627237,
+          "reason_code": null
+        }
+      ],
+      "stdout_tail": "",
+      "stderr_tail": "",
+      "usage": {
+        "elapsed_ms": 0,
+        "cpu_ms": 0,
+        "rss_peak_bytes": 434880512,
+        "io_read_bytes": null,
+        "io_write_bytes": null
+      },
+      "reproducibility": null,
+      "coverage": {
+        "state": "COMPLETE",
+        "bars_scanned": 96,
+        "next_cursor": null
+      },
+      "bars_digest": "sha256:f49479fb86a08923244c7738480953364f209ddc965d5480d18e711eb9dd08c2",
+      "enforcement": null,
+      "created_at_utc_ms": 1792911627237,
+      "started_at_utc_ms": 1792911627237,
+      "ended_at_utc_ms": 1792911627237
+    }
+  ],
+  "artifacts": [
+    {
+      "artifact_id": "art_7pcrup435tbduo75yehu",
+      "attempt_id": "ana_jvt7aoa43w62q34av3mr",
+      "artifact_key": "events",
+      "kind": "TABLE",
+      "schema_version": "ai_native.artifact.table.v1",
+      "title": "Matched events",
+      "state": "READY",
+      "columns": [
+        "t_utc_ms",
+        "index",
+        "feature_value",
+        "forward_return",
+        "label_available"
+      ],
+      "rows_count": 6,
+      "digest": "sha256:432961bac722f66fd56dccf9ebcfde68209cc2db2758f901f2b48e3ce170c5e4",
+      "size_bytes": 724,
+      "inline_rows": [
+        {
+          "t_utc_ms": 1708387200000,
+          "index": 0,
+          "feature_value": "0.8236427427041721",
+          "forward_return": null,
+          "label_available": false
+        },
+        {
+          "t_utc_ms": 1708408800000,
+          "index": 6,
+          "feature_value": "0.8837060247827806",
+          "forward_return": null,
+          "label_available": false
+        },
+        {
+          "t_utc_ms": 1708484400000,
+          "index": 27,
+          "feature_value": "0.9401121549079802",
+          "forward_return": null,
+          "label_available": false
+        },
+        {
+          "t_utc_ms": 1708509600000,
+          "index": 34,
+          "feature_value": "0.8156926297309292",
+          "forward_return": null,
+          "label_available": false
+        },
+        {
+          "t_utc_ms": 1708542000000,
+          "index": 43,
+          "feature_value": "0.9596317121799395",
+          "forward_return": null,
+          "label_available": false
+        },
+        {
+          "t_utc_ms": 1708660800000,
+          "index": 76,
+          "feature_value": "0.830080414618577",
+          "forward_return": null,
+          "label_available": false
+        }
+      ],
+      "next_cursor": null,
+      "coverage": "COMPLETE",
+      "truncated": false,
+      "not_persisted_reason": null,
+      "created_at_utc_ms": 1792911627237
+    }
+  ],
+  "estimate": {
+    "cpu_ms": 296,
+    "wall_ms": 1592,
+    "memory_bytes": 67305472,
+    "output_bytes": 90112,
+    "bars": 96
+  },
+  "usage": {
+    "elapsed_ms": 0,
+    "cpu_ms": 0,
+    "rss_peak_bytes": 434880512,
+    "io_read_bytes": null,
+    "io_write_bytes": null
+  },
+  "coverage": "COMPLETE",
+  "episode_set": {
+    "schema_version": "ai_native.episode_set.v1",
+    "binding_ref": "mkt_3r2qi6tsdldtovwtp4re",
+    "definition_version": "episodes.v1",
+    "predicate": {
+      "feature": "body_ratio",
+      "op": ">",
+      "value": "0.8"
+    },
+    "overlap_policy": "NON_OVERLAPPING_FIRST_WINS",
+    "horizon_bars": 4,
+    "labels_allowed": false,
+    "counts": {
+      "candidate": 96,
+      "matched": 8,
+      "eligible": 6,
+      "labeled": 0,
+      "censored": 0,
+      "overlap_dropped": 2
+    },
+    "scanned_range": {
+      "start_inclusive_utc_ms": 1708387200000,
+      "end_exclusive_utc_ms": 1708732800000,
+      "bars_scanned": 96
+    },
+    "excluded_gaps": [],
+    "events": [
+      {
+        "t_utc_ms": 1708387200000,
+        "index": 0,
+        "feature_value": "0.8236427427041721",
+        "forward": {
+          "horizon_bars": 4,
+          "price_definition": "CLOSE_TO_CLOSE",
+          "return": null,
+          "label_available": false
+        }
+      },
+      {
+        "t_utc_ms": 1708408800000,
+        "index": 6,
+        "feature_value": "0.8837060247827806",
+        "forward": {
+          "horizon_bars": 4,
+          "price_definition": "CLOSE_TO_CLOSE",
+          "return": null,
+          "label_available": false
+        }
+      },
+      {
+        "t_utc_ms": 1708484400000,
+        "index": 27,
+        "feature_value": "0.9401121549079802",
+        "forward": {
+          "horizon_bars": 4,
+          "price_definition": "CLOSE_TO_CLOSE",
+          "return": null,
+          "label_available": false
+        }
+      },
+      {
+        "t_utc_ms": 1708509600000,
+        "index": 34,
+        "feature_value": "0.8156926297309292",
+        "forward": {
+          "horizon_bars": 4,
+          "price_definition": "CLOSE_TO_CLOSE",
+          "return": null,
+          "label_available": false
+        }
+      },
+      {
+        "t_utc_ms": 1708542000000,
+        "index": 43,
+        "feature_value": "0.9596317121799395",
+        "forward": {
+          "horizon_bars": 4,
+          "price_definition": "CLOSE_TO_CLOSE",
+          "return": null,
+          "label_available": false
+        }
+      },
+      {
+        "t_utc_ms": 1708660800000,
+        "index": 76,
+        "feature_value": "0.830080414618577",
+        "forward": {
+          "horizon_bars": 4,
+          "price_definition": "CLOSE_TO_CLOSE",
+          "return": null,
+          "label_available": false
+        }
+      }
+    ],
+    "coverage": "COMPLETE",
+    "next_cursor": null,
+    "analysis_id": "an_wl24xc7t37pbp7axmeih",
+    "as_of_utc_ms": 1792911627237
+  },
+  "cursor": null,
+  "created_at_utc_ms": 1792911627237,
+  "updated_at_utc_ms": 1792911627237,
+  "available_actions": [
+    {
+      "action_id": "analysis.find_counterexamples",
+      "target_ref": "an_wl24xc7t37pbp7axmeih",
+      "context_revision": 3,
+      "enabled": true,
+      "reason_code": "AI_NATIVE_REASON_NONE",
+      "required_inputs": [
+        "predicate",
+        "scan",
+        "idempotency_key"
+      ],
+      "approval_requirement": "NONE",
+      "effect_class": "ANALYZE_BOUNDED",
+      "cost_summary": null,
+      "navigation_target": null
+    }
+  ],
+  "etag": "W/\"aian_0cca5b457e418e0e18793f21e3df96a3809a6fd6\""
+}

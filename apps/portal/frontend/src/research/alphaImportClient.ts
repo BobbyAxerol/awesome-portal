@@ -94,6 +94,9 @@ function query(workspaceId?: string, extra?: Record<string, string>): string {
   return text ? `?${text}` : "";
 }
 
+/** A3 C3: the pages `registryAll` reads at most (200 rows each, the server's page): 5 000 versions, then it says it stopped. */
+export const REGISTRY_MAX_PAGES = 25;
+
 export const alphaImportApi = {
   /** `cursor` is the server's opaque `next_cursor`, sent back exactly as served and never parsed. */
   registry: (workspaceId?: string, alphaId?: string, cursor?: string) =>
@@ -101,7 +104,31 @@ export const alphaImportApi = {
       `${BASE}${query(workspaceId, { ...(alphaId ? { alpha_id: alphaId } : {}), ...(cursor ? { cursor } : {}) })}`,
     ),
 
-  parse: (body: ParseRequest) =>
+  /**
+   * A3 C3 (DX-374): every registry page for one workspace, in served order, following `next_cursor` (sent back verbatim)
+   * until the server says the list is complete or `maxPages` pages were read. New Run read only the first page, so the
+   * built-in alpha (registered first, served last) fell off once a workspace held more versions than one page.
+   * One row per `alpha_version_id`, at the position it was first served: a version a later page repeats (the list moved
+   * between two reads) is not listed twice. `complete: false` means pages were left unread; a failed page fails the read.
+   */
+  registryAll: async (workspaceId?: string, maxPages = REGISTRY_MAX_PAGES): Promise<{ entries: RegistryEntry[]; complete: boolean }> => {
+    const entries: RegistryEntry[] = [];
+    const seen = new Set<string>();
+    let cursor: string | undefined;
+    for (let page = 0; page < maxPages; page += 1) {
+      const response = await alphaImportApi.registry(workspaceId, undefined, cursor);
+      for (const entry of response.entries) {
+        if (seen.has(entry.alpha_version_id)) continue;
+        seen.add(entry.alpha_version_id);
+        entries.push(entry);
+      }
+      if (!response.next_cursor) return { entries, complete: true };
+      cursor = response.next_cursor;
+    }
+    return { entries, complete: false };
+  },
+
+  parse:(body: ParseRequest) =>
     call<SourceResponse>(`${BASE}/import/parse`, { method: "POST", body: JSON.stringify(body) }),
 
   gates: (body: GatesRequest) =>

@@ -43,6 +43,22 @@ const GATE_NAMES = [
   "no-lookahead-static-scan",
 ] as const;
 
+/** A3 U-R3: the import bound (`research.import_sources` CHECK 1…262 144 bytes); a caller may ask for less. */
+export const RESEARCH_REGISTERED_SOURCE_MAX_BYTES = 256 * 1024;
+
+/** A3 U-R3 (BR-11) · server-only answer of `registeredSource`; `code_digest` is the version's immutable sha256 (hex). */
+export type ResearchRegisteredAlphaSource =
+  | {
+      state: "AVAILABLE"; alpha_id: string; alpha_version_id: string; source_digest: string; byte_length: number; source_text: string;
+      entrypoint: string; lifecycle_state: string; registered_at_utc_ms: number; origin: "ALPHA_IMPORT"; retention: "RETAINED_WITH_VERSION";
+    }
+  | { state: "NOT_PUBLISHED"; alpha_id: string; alpha_version_id: string; code_digest: string; reason_code: "SOURCE_NOT_STORED" }
+  | {
+      state: "REFUSED"; alpha_id: string; alpha_version_id: string; code_digest: string;
+      reason_code: "SOURCE_RETENTION_GONE" | "SOURCE_DIGEST_MISMATCH" | "SOURCE_TOO_LARGE" | "SOURCE_NOT_UTF8";
+      byte_length?: number; max_bytes?: number;
+    };
+
 /**
  * This is deliberately the exact predicate enforced by `activate`, not a UI
  * hint derived from object lifecycle. The controller proves workspace
@@ -326,6 +342,46 @@ export class ResearchAlphaImportService {
       }
       throw error;
     }
+  }
+
+  /**
+   * A3 U-R3 (BR-11): the source text of one registered AlphaVersion of this
+   * workspace, server-only (no Research route; AI Native serves it under its
+   * own ACL). Members read; a forbidden workspace keeps the scoped 403, an
+   * unknown version or one of another alpha (when `alphaId` is given; a
+   * version id is unique in its workspace) is the existing neutral 404.
+   * Typed outcomes, never a partial or guessed text: a version with no bound
+   * source row (the installed built-in kernel, a pre-P07 registration) has no
+   * stored bytes here (`SOURCE_NOT_STORED`, its
+   * code digest given); a bound source row that is gone, bytes whose sha256
+   * is not the version's code digest, bytes over `maxBytes` or not UTF-8
+   * are REFUSED with their reason and no text.
+   */
+  async registeredSource(
+    scope: ResearchScope, input: { alphaId?: string | null; alphaVersionId: string; maxBytes?: number },
+  ): Promise<ResearchRegisteredAlphaSource> {
+    const maxBytes = Math.min(input.maxBytes ?? RESEARCH_REGISTERED_SOURCE_MAX_BYTES, RESEARCH_REGISTERED_SOURCE_MAX_BYTES);
+    const row = await this.repository.loadRegisteredAlphaSource(scope, { alphaVersionId: input.alphaVersionId });
+    if (!row || (input.alphaId != null && row.alphaId !== input.alphaId)) {
+      throw new ResearchAlphaImportError("RESEARCH_ALPHA_IMPORT_SOURCE_NOT_FOUND", "Alpha source was not found.", 404);
+    }
+    const ids = { alpha_id: row.alphaId, alpha_version_id: row.alphaVersionId };
+    if (!row.hasSourceRef) return { state: "NOT_PUBLISHED", ...ids, code_digest: row.codeDigest, reason_code: "SOURCE_NOT_STORED" };
+    if (row.sourceBytes === null || row.sourceDigest === null) return { state: "REFUSED", ...ids, code_digest: row.codeDigest, reason_code: "SOURCE_RETENTION_GONE" };
+    const actual = createHash("sha256").update(row.sourceBytes).digest("hex");
+    if (actual !== row.sourceDigest || actual !== row.codeDigest) {
+      return { state: "REFUSED", ...ids, code_digest: row.codeDigest, reason_code: "SOURCE_DIGEST_MISMATCH" };
+    }
+    if (row.sourceBytes.byteLength > maxBytes) {
+      return { state: "REFUSED", ...ids, code_digest: row.codeDigest, reason_code: "SOURCE_TOO_LARGE", byte_length: row.sourceBytes.byteLength, max_bytes: maxBytes };
+    }
+    let text: string;
+    try { text = new TextDecoder("utf-8", { fatal: true }).decode(row.sourceBytes); }
+    catch { return { state: "REFUSED", ...ids, code_digest: row.codeDigest, reason_code: "SOURCE_NOT_UTF8" }; }
+    return {
+      state: "AVAILABLE", ...ids, source_digest: actual, byte_length: row.sourceBytes.byteLength, source_text: text, entrypoint: row.entrypoint,
+      lifecycle_state: row.lifecycleState, registered_at_utc_ms: row.registeredAt.getTime(), origin: "ALPHA_IMPORT", retention: "RETAINED_WITH_VERSION",
+    };
   }
 
   private registryCursorCodec(): KeysetCursorCodec {

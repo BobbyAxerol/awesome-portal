@@ -1,0 +1,269 @@
+{
+  "schema_version": "ai_native.provider-sample.v1",
+  "runtime": "FIXTURE",
+  "sample": "axis-consent-missing",
+  "label": "Snapshot after a pre-start EGRESS_CONSENT_REQUIRED: axis lists WORKSPACE_REFERENCE, provider.consent enabled, EGRESS_CONSENT attention, retry waits for consent.",
+  "responses": {
+    "aiNativeSessionSnapshotGetV1": {
+      "schema_version": "ai_native.session_snapshot.v1",
+      "session_id": "ses_jax5axniey4yk2henb2n",
+      "view_context_id": null,
+      "snapshot_revision": 3,
+      "event_cursor": 6,
+      "server_time_utc_ms": 1792000000055,
+      "observed_at_utc_ms": 1792000000035,
+      "workspace_id": "ws_prov",
+      "context": {
+        "revision": 1,
+        "mode": "ASK",
+        "manifest": {
+          "actor": {
+            "state": "BOUND",
+            "ref": "workspace:ws_prov",
+            "digest": "sha256:46ada54a3e5cb955b00548d0db3273f015620b2469c9989c4e2598c4963678cc",
+            "summary": "Authenticated actor in this workspace"
+          },
+          "intent": {
+            "state": "BOUND",
+            "ref": "mode:ask",
+            "digest": "sha256:4ea82c6e6b93cb963ecf8a485ec5f9ca52e248422ede626266183c6e2e30a2c4",
+            "summary": "Ask mode"
+          },
+          "source": {
+            "state": "UNBOUND",
+            "ref": null,
+            "digest": null,
+            "summary": null
+          },
+          "data": {
+            "state": "UNBOUND",
+            "ref": null,
+            "digest": null,
+            "summary": null
+          },
+          "runtime": {
+            "state": "UNBOUND",
+            "ref": null,
+            "digest": null,
+            "summary": null
+          },
+          "parameter": {
+            "state": "UNBOUND",
+            "ref": null,
+            "digest": null,
+            "summary": null
+          },
+          "evaluation": {
+            "state": "UNBOUND",
+            "ref": null,
+            "digest": null,
+            "summary": null
+          },
+          "evidence": {
+            "state": "UNBOUND",
+            "ref": null,
+            "digest": null,
+            "summary": null
+          },
+          "ui": {
+            "state": "UNBOUND",
+            "ref": null,
+            "digest": null,
+            "summary": null
+          },
+          "instruction": {
+            "state": "BOUND",
+            "ref": "core-policy:0.1.0",
+            "digest": "sha256:4b7052f8cc8011f00201ae2ef4bb4dc7174aa9bdca768896bf947994b25a0c1d",
+            "summary": "core-policy@0.1.0"
+          }
+        },
+        "pinned_refs": []
+      },
+      "selected": {
+        "task_id": "tsk_runvfu4watjyqyhix3qh",
+        "turn_id": "trn_jjuidoh7owtlb6ikhjhk",
+        "run_ref": null,
+        "lane": null,
+        "revision": null
+      },
+      "axes": {
+        "task": "WAITING_INPUT",
+        "approval": "NONE",
+        "plan": null,
+        "node": null,
+        "run": null,
+        "evidence": "UNBOUND",
+        "review": "NOT_REQUESTED",
+        "proposal": null,
+        "draft_validation": "NOT_CHECKED",
+        "provider": {
+          "state": "TEST_ADAPTER",
+          "model_profile_ref": "profile_test_adapter_a",
+          "runtime_label": "TEST_ADAPTER",
+          "selection_source": "ONLY_ADMITTED",
+          "consent_missing_classes": [
+            "WORKSPACE_REFERENCE"
+          ],
+          "egress_policy_digest": "sha256:ab83015ea21c35a9e20a0d62fbc259fe47e21a66900926ad3e5ec093219ff679"
+        }
+      },
+      "counts": {
+        "turns": 2,
+        "tasks_active": 1,
+        "interactions_awaiting": 0
+      },
+      "available_actions": [
+        {
+          "context_revision": 1,
+          "approval_requirement": "NONE",
+          "cost_summary": null,
+          "navigation_target": null,
+          "action_id": "conversation.send",
+          "target_ref": null,
+          "enabled": true,
+          "reason_code": "AI_NATIVE_REASON_NONE",
+          "required_inputs": [
+            "text"
+          ],
+          "effect_class": "CHAT"
+        },
+        {
+          "context_revision": 1,
+          "approval_requirement": "NONE",
+          "cost_summary": null,
+          "navigation_target": null,
+          "action_id": "context.update",
+          "target_ref": null,
+          "enabled": true,
+          "reason_code": "AI_NATIVE_REASON_NONE",
+          "required_inputs": [
+            "expected_revision"
+          ],
+          "effect_class": "READ_AUTHORIZED"
+        },
+        {
+          "context_revision": 1,
+          "approval_requirement": "NONE",
+          "cost_summary": null,
+          "navigation_target": null,
+          "action_id": "tasks.control",
+          "target_ref": "tsk_runvfu4watjyqyhix3qh",
+          "enabled": true,
+          "reason_code": "AI_NATIVE_REASON_NONE",
+          "required_inputs": [
+            "control"
+          ],
+          "effect_class": "TASK_CONTROL"
+        },
+        {
+          "context_revision": 1,
+          "approval_requirement": "NONE",
+          "cost_summary": null,
+          "navigation_target": null,
+          "action_id": "interactions.reply",
+          "target_ref": null,
+          "enabled": false,
+          "reason_code": "AI_NATIVE_REASON_INTERACTION_STALE",
+          "reason_detail": "no question is waiting for an answer",
+          "required_inputs": [
+            "answers"
+          ],
+          "effect_class": "CONTEXT_ONLY"
+        },
+        {
+          "context_revision": 1,
+          "approval_requirement": "NONE",
+          "cost_summary": null,
+          "navigation_target": {
+            "target_key": "ai_native_loop",
+            "ref": null
+          },
+          "action_id": "navigation.resolve",
+          "target_ref": null,
+          "enabled": true,
+          "reason_code": "AI_NATIVE_REASON_NONE",
+          "required_inputs": [],
+          "effect_class": "READ_AUTHORIZED"
+        },
+        {
+          "context_revision": 1,
+          "approval_requirement": "NONE",
+          "cost_summary": null,
+          "navigation_target": null,
+          "action_id": "turns.retry",
+          "target_ref": "trn_jjuidoh7owtlb6ikhjhk",
+          "enabled": false,
+          "reason_code": "AI_NATIVE_REASON_EGRESS_CONSENT_REQUIRED",
+          "required_inputs": [
+            "idempotency_key"
+          ],
+          "effect_class": "CHAT",
+          "reason_detail": "allow WORKSPACE_REFERENCE first"
+        },
+        {
+          "context_revision": 1,
+          "approval_requirement": "CONFIRMATION",
+          "cost_summary": null,
+          "navigation_target": null,
+          "effect_class": "EXPORT_NEW_PROVIDER",
+          "action_id": "provider.select",
+          "target_ref": null,
+          "enabled": false,
+          "reason_code": "AI_NATIVE_REASON_SINGLE_PROVIDER",
+          "reason_detail": "one provider profile is admitted by policy",
+          "required_inputs": [
+            "model_profile_ref",
+            "idempotency_key"
+          ]
+        },
+        {
+          "context_revision": 1,
+          "approval_requirement": "CONFIRMATION",
+          "cost_summary": null,
+          "navigation_target": null,
+          "effect_class": "EXPORT_NEW_PROVIDER",
+          "action_id": "provider.consent",
+          "target_ref": "profile_test_adapter_a",
+          "enabled": true,
+          "reason_code": "AI_NATIVE_REASON_NONE",
+          "required_inputs": [
+            "classes",
+            "idempotency_key"
+          ]
+        },
+        {
+          "context_revision": 1,
+          "approval_requirement": "CONFIRMATION",
+          "cost_summary": null,
+          "navigation_target": null,
+          "effect_class": "EXPORT_NEW_PROVIDER",
+          "action_id": "provider.consent_revoke",
+          "target_ref": null,
+          "enabled": false,
+          "reason_code": "AI_NATIVE_REASON_NOT_IN_PHASE",
+          "reason_detail": "no valid consent to revoke",
+          "required_inputs": [
+            "idempotency_key"
+          ]
+        }
+      ],
+      "pending_attention": [
+        {
+          "kind": "PROVIDER_FAILED",
+          "ref": "att_3btoslizxbpboewazbos"
+        },
+        {
+          "kind": "EGRESS_CONSENT",
+          "ref": "profile_test_adapter_a"
+        }
+      ],
+      "artifact_refs": [],
+      "usage_summary": {
+        "availability": "UNKNOWN",
+        "input_total_tokens": null,
+        "output_tokens": null
+      }
+    }
+  }
+}

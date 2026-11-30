@@ -44,6 +44,8 @@ type Call = { url: string; headers: Record<string, string> };
 function server(answers: Answer[]) {
   const calls: Call[] = [];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    /* W3A (QF-05-14): the route's AI Native availability read is not a lineage request; answered off, so no origins read follows. */
+    if (String(input).startsWith("/api/v1/quantbt/ai-native/")) return new Response(JSON.stringify({ error: { code: "AI_NATIVE_NOT_ENABLED" } }), { status: 404, headers: { "content-type": "application/json" } });
     calls.push({ url: String(input), headers: (init?.headers ?? {}) as Record<string, string> });
     const answer = answers.length > 1 ? answers.shift()! : answers[0]!;
     if (answer.status === 304) return new Response(null, { status: 304 });

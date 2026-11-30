@@ -1,0 +1,20 @@
+{
+  "schema_version": "ai_native.lane_receipt.v1",
+  "lane": "R1-scope-guard",
+  "machine": "darwin-arm64 node-v24.11.1 python-3.13.3 (Mac, 18 cpu)",
+  "tree": "pushed@7fa9910b (7818d563..HEAD, 90 commits)",
+  "command": "git diff --name-status -M -z 7818d563..HEAD -- . ':(exclude)upgrade/ai_native_loop/hifi' ':(exclude)upgrade/ai_native_loop/AI_NATIVE_LOOP_V4_5_UX_BACKEND_CONTRACT_UPGRADE_GUIDE_V1_1_VI.md' ':(exclude)upgrade/ai_native_loop/implementation/scope' > range.ns; git diff 7818d563..HEAD -- . ':(exclude)upgrade/ai_native_loop/hifi' ':(exclude)upgrade/ai_native_loop/AI_NATIVE_LOOP_V4_5_UX_BACKEND_CONTRACT_UPGRADE_GUIDE_V1_1_VI.md' ':(exclude)upgrade/ai_native_loop/implementation/scope' > range.patch; python3 -I upgrade/ai_native_loop/implementation/scope/scope_check.py --manifest upgrade/ai_native_loop/implementation/scope/SCOPE_MANIFEST.yaml --allow-hunks upgrade/ai_native_loop/implementation/scope/approved_hunks.json --diff range.ns --patch range.patch",
+  "exit_code": 0,
+  "files": 588,
+  "passed": 588,
+  "failed": 0,
+  "skipped": 0,
+  "failing_files": [],
+  "file_counts": {
+    "passed": 588,
+    "failed": 0,
+    "skipped": 0
+  },
+  "source_format": "scope_check-table",
+  "note": "pack import (BR-02) and the scope policy files excluded as in bootstrap.sh step 5 / DX-59; shared wiring rows additive_wiring PASS (app.module.ts, config.ts, QuantBTModule.tsx, QuantBTSubnav.tsx, frontend tsconfig.json, contracts package.json, contracts-snapshot.json, R2 ledger); CLAUDE.md editable PASS (branch CLAUDE.md section 9, commit 7)"
+}

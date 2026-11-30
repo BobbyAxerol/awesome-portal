@@ -1,0 +1,36 @@
+# AI Native worker packaging manifest (S11-B3, BR-47 / F6-09; status PROPOSED).
+#
+# Decision DX-S11-B3-5: the worker image is a source-tree image of this
+# directory — the image copies exactly the files this manifest ships (checked
+# by `python3 -I -B package_check.py`) and runs the launchers with
+# `python3 -I -B`. The backend root packaging (`apps/portal/backend/pyproject.toml`)
+# is not changed and not used for the worker. The same manifest builds a
+# wheel with setuptools when an image prefers one; no dependency is declared
+# (standard library only, numpy optional). The image build itself is a
+# proposal block in the S11-B3 as-built (Dockerfiles are control-plane files).
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ai-native-worker"
+version = "0.1.0"
+description = "AI Native analysis / preview worker, sandbox runtime, file staging transport worker and staging cleanup"
+requires-python = ">=3.10"
+dependencies = []
+
+[tool.setuptools]
+packages = ["ai_native_analysis", "ai_native_preview", "ai_native_runtime"]
+py-modules = ["worker", "preview", "sandbox_exec", "transport_worker", "cleanup_staging", "package_check"]
+
+[tool.setuptools.package-data]
+ai_native_analysis = ["contract/*.json", "contract/README.md"]
+ai_native_preview = ["contract/*.json", "contract/README.md"]
+ai_native_runtime = ["config/*.json"]
+
+[tool.ai-native-worker]
+image = "source-tree"
+launchers = ["worker.py", "preview.py", "sandbox_exec.py", "transport_worker.py", "cleanup_staging.py"]
+# Shipped beside the code but not importable.
+documents = ["README.md", "pyproject.toml"]

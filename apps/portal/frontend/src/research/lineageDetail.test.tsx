@@ -63,6 +63,7 @@ import {
 } from "./lineageClient";
 import { forgetRunLabels, rememberRunLabel } from "./runLabels";
 import { PortalApiError } from "../lib/api";
+import { resetAiNativeAvailability } from "../features/ai-native/state/entryAvailability";
 
 afterEach(() => {
   cleanup();
@@ -70,6 +71,7 @@ afterEach(() => {
   /* D1: the run-label registry outlives a render, so one case seeding it
      must not decide what the next case sees. */
   forgetRunLabels();
+  resetAiNativeAvailability(); // W3A: the route's shared availability read must not resolve into the next case
 });
 
 /* ---------------------------------------------------------------- fixtures */
@@ -321,6 +323,8 @@ type Call = { url: string; method: string; headers: Record<string, string>; cred
 function server(answers: Answer[] = [{ status: 200, body: lineage() }]) {
   const calls: Call[] = [];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    /* W3A (QF-05-14): the route's AI Native availability read is not a lineage request; answered off, so no origins read follows. */
+    if (String(input).startsWith("/api/v1/quantbt/ai-native/")) return new Response(JSON.stringify({ error: { code: "AI_NATIVE_NOT_ENABLED" } }), { status: 404, headers: { "content-type": "application/json" } });
     calls.push({
       url: String(input),
       method: (init?.method ?? "GET").toUpperCase(),

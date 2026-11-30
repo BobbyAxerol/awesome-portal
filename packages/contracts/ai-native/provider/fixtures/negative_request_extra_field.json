@@ -1,0 +1,27 @@
+{
+  "label": "negative",
+  "probe": "request with a field outside request.v1",
+  "kind": "DOCUMENT",
+  "expected": {
+    "zod": false,
+    "ajv": false,
+    "outcome": "REQUEST_REFUSED_NOTHING_SENT"
+  },
+  "document": {
+    "schema_version": "ai_native.agent_bridge.request.v1",
+    "task_id": "task_example",
+    "turn_id": "turn_plain_text",
+    "attempt_id": "attempt_01",
+    "request_key": "turn_plain_text:attempt_01",
+    "actor_context_ref": "actor_context_server_resolved",
+    "connection_ref": "approved_connection_ref",
+    "model_profile_ref": "profile_test_adapter_a",
+    "instruction_pack_ref": "instruction_pack_versioned_ref",
+    "context_manifest_ref": "context_manifest_frozen_ref",
+    "message_bundle_ref": "message_bundle_ref",
+    "tool_catalog_ref": "approved_tool_catalog_ref",
+    "budget_ref": "model_budget_ref",
+    "policy_revision": "policy_revision_ref",
+    "provider_continuation": "opaque_provider_state"
+  }
+}

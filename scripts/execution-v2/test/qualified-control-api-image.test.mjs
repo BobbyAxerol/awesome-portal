@@ -27,13 +27,14 @@ function fixture(t) {
     'apps/control-api/src/execution-v2/current-human-candidate.sql': 'SELECT 2;',
     'deploy/images/control-api.Dockerfile': dockerfile,
     'deploy/control-api/bootstrap-users.yaml': 'users: []\n',
+    'packages/contracts/ai-native/templates/index.json': '{"templates":[]}\n',
     'scripts/control-api-test.sh': '#!/bin/sh\n# Synthetic TEST_ONLY gate, not an actual gate receipt.\n',
   };
   for (const path of required) sources[`apps/control-api/src/${path}.ts`] = `export const name = ${JSON.stringify(path)};\n`;
   for (const [path, bytes] of Object.entries(sources)) {
     put(sourceRoot, path, bytes);
     if (path.startsWith('apps/control-api/')) put(workDir, path.slice('apps/control-api/'.length), bytes);
-    else if (path === 'deploy/control-api/bootstrap-users.yaml') put(workDir, path, bytes);
+    else if (path === 'deploy/control-api/bootstrap-users.yaml' || path.startsWith('packages/contracts/ai-native/templates/')) put(workDir, path, bytes);
   }
   for (const path of required) put(workDir, `dist/${path}.js`, `"use strict";exports.name=${JSON.stringify(path)};\n`);
   put(workDir, '.qualified-control-api-toolchain.json', JSON.stringify({ node_version: 'v22.23.2', typescript_version: '5.9.3',

@@ -23,7 +23,7 @@ import {
   RESEARCH_JOURNEY_DESCRIPTOR_REVISION,
   RESEARCH_JOURNEY_DESCRIPTOR_SHA256,
   RESEARCH_JOURNEY_SCHEMA_VERSION,
-} from "./journey.descriptor.v5";
+} from "./journey.descriptor.v6"; // A3-G (B2): revision 6 adds the AI Native Loop cards
 import { ResearchMetadataRepository } from "./repository";
 import { researchPortalAdmission } from "./portal-admission";
 import { presentResearchAtlas, RESEARCH_ATLAS_PRESENTATION_REVISION } from "./atlas-presentation";

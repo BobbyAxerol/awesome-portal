@@ -1,0 +1,53 @@
+{
+  "schema_version": "ai_native.memory-sample.v1",
+  "sample": "decision-accept-conflict",
+  "runtime": "FIXTURE",
+  "label": "06 recover: the profile moved since the proposal was reviewed; 409 with the merge view.",
+  "responses": {},
+  "error": {
+    "status": 409,
+    "body": {
+      "error": {
+        "code": "PROFILE_REVISION_CONFLICT",
+        "message": "The profile moved since this decision was reviewed; read the decisions accepted since and decide again."
+      },
+      "request_id": "req-sample-0001",
+      "current_profile_revision": "prv_lfh5ultytfxbm4jxfibn",
+      "merge_view": {
+        "accepted_since": [
+          {
+            "kind": "DECISION",
+            "record_id": "dcn_ubokbzfukvlbd7dsl5ql",
+            "workspace_id": "ws_memory_a",
+            "alpha_id": "a-memory",
+            "decision": "PAUSE",
+            "rationale": "Wait for a matched w3.",
+            "refs": [],
+            "assessment_ids": [],
+            "state": "ACCEPTED",
+            "proposed_by": {
+              "actor_user_id": "usr_memory_a",
+              "source": "USER"
+            },
+            "accepted_by": {
+              "actor_user_id": "usr_memory_a",
+              "source": "USER"
+            },
+            "accepted_at_utc_ms": 1791000000217,
+            "profile_revision": "prv_lfh5ultytfxbm4jxfibn",
+            "created_at_utc_ms": 1791000000210,
+            "rejected": null,
+            "proposed_effects": {
+              "update_research_priority": true,
+              "mark_hypothesis_rejected": false,
+              "mutate_alpha_source": false,
+              "start_new_runs": false
+            },
+            "would_supersede_decision_id": null,
+            "retracted": null
+          }
+        ]
+      }
+    }
+  }
+}

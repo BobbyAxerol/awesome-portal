@@ -1,0 +1,21 @@
+{
+  "schema_version": "ai_native.template_index.v1",
+  "templates": [
+    {
+      "template_id": "sma-regime-example@1.0.0",
+      "title": "SMA crossover with a volatility gate (illustrative template)",
+      "file": "sma_regime_example.py",
+      "source_digest": "sha256:03bd222551a803c56cc05e52dbbe549800350262d785a81fad928f03dd768652",
+      "byte_length": 1739,
+      "origin_path": "upgrade/ai_native_loop/examples/sma_regime_example.py"
+    },
+    {
+      "template_id": "sma-regime-example@1.1.0",
+      "title": "SMA crossover with a volatility gate, sized by weight (illustrative template)",
+      "file": "sma_regime_weight.py",
+      "source_digest": "sha256:51509246236defc4c022b496bdbef7dee08dcbbc692bb49637398c60f170ffac",
+      "byte_length": 2038,
+      "origin_path": "upgrade/ai_native_loop/examples/sma_regime_example.py (notional 1000 -> weight 1, A3-C F10a)"
+    }
+  ]
+}

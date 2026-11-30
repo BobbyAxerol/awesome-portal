@@ -1,0 +1,396 @@
+{
+  "label": "PASS · fixture",
+  "lane": "AI Native e2e · fixture · system Chrome · page.route stubs",
+  "rows": [
+    {
+      "key": "s10-proposals@1280",
+      "journey": "s10-proposals",
+      "title": "S10 · 05 agent proposals → Accept / Retract → core idea draft → Approve core (CAS) → Context rows",
+      "width": 1280,
+      "height": 800,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "P1 05: two agent proposals, Accept offered; the core reads NOT_RECORDED",
+          "ms": 146,
+          "ok": true
+        },
+        {
+          "step": "P2 Accept proposal → modal (safe button focused) → one POST → the acceptance row from the re-read profile",
+          "ms": 100,
+          "ok": true
+        },
+        {
+          "step": "P3 Retract the other proposal with a reason → tombstone, body kept, no Accept",
+          "ms": 101,
+          "ok": true
+        },
+        {
+          "step": "P4 core idea: write → Save draft entry (one POST) → select → Approve core against no revision → rows",
+          "ms": 156,
+          "ok": true
+        },
+        {
+          "step": "P5 Context tab names the approved core idea",
+          "ms": 33,
+          "ok": true
+        }
+      ],
+      "step_count": 5,
+      "settled": [
+        {
+          "state": "05 agent proposals",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "05 proposal accepted",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "05 proposal retracted",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "05 core approved",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "05 context core",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 25,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "FE_FIXTURE readFixture(available).exposures": 2,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE s7Fixture / s7aSnapshot (SAMPLE memory/*)": 2,
+        "ENGINE session list": 1,
+        "REPO e2e/research-foundation/run-library.json": 1,
+        "FE_FIXTURE evidenceHub(HUB_VALUES) (research contract)": 1,
+        "FE_FIXTURE requestedSpec() (research contract)": 1,
+        "SAMPLE memory/profile-retracted-strength via s7Profile + BUILT S10-B2 proposals / acceptance / core (zod)": 5,
+        "SAMPLE memory/readout-available (review state per attempt)": 3,
+        "BUILT AiNativeRecordAcceptanceSchema (S10-B2)": 1,
+        "ENGINE event stream": 1,
+        "BUILT AiNativeRecordRetractionSchema (S7-5)": 1,
+        "BUILT AiNativeCoreEntrySchema (S10-B2)": 1,
+        "BUILT AiNativeCoreApproveResultSchema (S10-B2)": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/profile-records/obs_erljnpsh3vw4z5vwbrcx/accept 200",
+        "POST /api/v1/quantbt/ai-native/profile-records/obs_dicx5vodwoa6pbn553jz/retract 200",
+        "POST /api/v1/quantbt/ai-native/profiles/a-memory/core-entries 201",
+        "POST /api/v1/quantbt/ai-native/profiles/a-memory/core/approve 200"
+      ],
+      "console_errors": [],
+      "refusals": []
+    },
+    {
+      "key": "s10-proposals@1440",
+      "journey": "s10-proposals",
+      "title": "S10 · 05 agent proposals → Accept / Retract → core idea draft → Approve core (CAS) → Context rows",
+      "width": 1440,
+      "height": 900,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "P1 05: two agent proposals, Accept offered; the core reads NOT_RECORDED",
+          "ms": 147,
+          "ok": true
+        },
+        {
+          "step": "P2 Accept proposal → modal (safe button focused) → one POST → the acceptance row from the re-read profile",
+          "ms": 106,
+          "ok": true
+        },
+        {
+          "step": "P3 Retract the other proposal with a reason → tombstone, body kept, no Accept",
+          "ms": 101,
+          "ok": true
+        },
+        {
+          "step": "P4 core idea: write → Save draft entry (one POST) → select → Approve core against no revision → rows",
+          "ms": 157,
+          "ok": true
+        },
+        {
+          "step": "P5 Context tab names the approved core idea",
+          "ms": 35,
+          "ok": true
+        }
+      ],
+      "step_count": 5,
+      "settled": [
+        {
+          "state": "05 agent proposals",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "05 proposal accepted",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "05 proposal retracted",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "05 core approved",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "05 context core",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 25,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "FE_FIXTURE readFixture(available).exposures": 2,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE s7Fixture / s7aSnapshot (SAMPLE memory/*)": 2,
+        "ENGINE session list": 1,
+        "REPO e2e/research-foundation/run-library.json": 1,
+        "FE_FIXTURE evidenceHub(HUB_VALUES) (research contract)": 1,
+        "FE_FIXTURE requestedSpec() (research contract)": 1,
+        "SAMPLE memory/profile-retracted-strength via s7Profile + BUILT S10-B2 proposals / acceptance / core (zod)": 5,
+        "SAMPLE memory/readout-available (review state per attempt)": 3,
+        "BUILT AiNativeRecordAcceptanceSchema (S10-B2)": 1,
+        "ENGINE event stream": 1,
+        "BUILT AiNativeRecordRetractionSchema (S7-5)": 1,
+        "BUILT AiNativeCoreEntrySchema (S10-B2)": 1,
+        "BUILT AiNativeCoreApproveResultSchema (S10-B2)": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/profile-records/obs_jnel5o5qx7i7wfhryoha/accept 200",
+        "POST /api/v1/quantbt/ai-native/profile-records/obs_2huwv4ppdtx3dghbsral/retract 200",
+        "POST /api/v1/quantbt/ai-native/profiles/a-memory/core-entries 201",
+        "POST /api/v1/quantbt/ai-native/profiles/a-memory/core/approve 200"
+      ],
+      "console_errors": [],
+      "refusals": []
+    },
+    {
+      "key": "s10-proposals@1680",
+      "journey": "s10-proposals",
+      "title": "S10 · 05 agent proposals → Accept / Retract → core idea draft → Approve core (CAS) → Context rows",
+      "width": 1680,
+      "height": 1050,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "P1 05: two agent proposals, Accept offered; the core reads NOT_RECORDED",
+          "ms": 171,
+          "ok": true
+        },
+        {
+          "step": "P2 Accept proposal → modal (safe button focused) → one POST → the acceptance row from the re-read profile",
+          "ms": 107,
+          "ok": true
+        },
+        {
+          "step": "P3 Retract the other proposal with a reason → tombstone, body kept, no Accept",
+          "ms": 102,
+          "ok": true
+        },
+        {
+          "step": "P4 core idea: write → Save draft entry (one POST) → select → Approve core against no revision → rows",
+          "ms": 157,
+          "ok": true
+        },
+        {
+          "step": "P5 Context tab names the approved core idea",
+          "ms": 33,
+          "ok": true
+        }
+      ],
+      "step_count": 5,
+      "settled": [
+        {
+          "state": "05 agent proposals",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "05 proposal accepted",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "05 proposal retracted",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "05 core approved",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "05 context core",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 25,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "FE_FIXTURE readFixture(available).exposures": 2,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + FE_FIXTURE s7Fixture / s7aSnapshot (SAMPLE memory/*)": 2,
+        "ENGINE session list": 1,
+        "REPO e2e/research-foundation/run-library.json": 1,
+        "FE_FIXTURE evidenceHub(HUB_VALUES) (research contract)": 1,
+        "FE_FIXTURE requestedSpec() (research contract)": 1,
+        "SAMPLE memory/profile-retracted-strength via s7Profile + BUILT S10-B2 proposals / acceptance / core (zod)": 5,
+        "SAMPLE memory/readout-available (review state per attempt)": 3,
+        "BUILT AiNativeRecordAcceptanceSchema (S10-B2)": 1,
+        "ENGINE event stream": 1,
+        "BUILT AiNativeRecordRetractionSchema (S7-5)": 1,
+        "BUILT AiNativeCoreEntrySchema (S10-B2)": 1,
+        "BUILT AiNativeCoreApproveResultSchema (S10-B2)": 1
+      },
+      "unhandled": [],
+      "writes": [
+        "POST /api/v1/quantbt/ai-native/profile-records/obs_xxsdad54ulvmkr7ojxs7/accept 200",
+        "POST /api/v1/quantbt/ai-native/profile-records/obs_hgde2u4zqhehg4opi2ei/retract 200",
+        "POST /api/v1/quantbt/ai-native/profiles/a-memory/core-entries 201",
+        "POST /api/v1/quantbt/ai-native/profiles/a-memory/core/approve 200"
+      ],
+      "console_errors": [],
+      "refusals": []
+    }
+  ]
+}

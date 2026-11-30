@@ -8,15 +8,24 @@
  * clicking through attempts never grows the history stack.
  */
 
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 
+import { useAiNativeAvailability, useRunOrigins } from "../features/ai-native/state/entryAvailability"; // W3A (QF-05-14)
 import { LineageScreen } from "./LineageDetail";
 import { useLineage } from "./useLineage";
 
 function LineageContainer({ alphaId }: { alphaId: string }) {
   const [params, setParams] = useSearchParams();
-  const controller = useLineage(alphaId, { workspaceId: params.get("workspace_id") || undefined });
+  const workspaceId = params.get("workspace_id") || undefined;
+  const controller = useLineage(alphaId, { workspaceId });
+  /* W3A (QF-05-14): one origins read for the lineage's primary runs (at most 50, as on a Run Library page), none while AI Native is known to be off. */
+  const availability = useAiNativeAvailability();
+  const runIds = useMemo(
+    () => (controller.lineage?.attempts ?? []).map((attempt) => attempt.primary_run.run_id).filter((id): id is string => id !== null),
+    [controller.lineage],
+  );
+  const origins = useRunOrigins(runIds, availability, workspaceId);
   const [initial] = useState(() => ({
     av: params.get("av"),
     attempt: params.get("attempt"),
@@ -63,6 +72,7 @@ function LineageContainer({ alphaId }: { alphaId: string }) {
       initialProbes={initial.probes}
       onSelectAttempt={onSelectAttempt}
       onProbesChange={onProbesChange}
+      aiNative={{ availability, origins }}
     />
   );
 }

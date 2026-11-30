@@ -1,0 +1,19 @@
+{
+  "schema_version": "ai_native.lane_receipt.v1",
+  "lane": "R4-contracts",
+  "machine": "darwin-arm64 node-v24.11.1 python-3.13.3 (Mac, 18 cpu)",
+  "tree": "s9@7fa9910b+Q2",
+  "command": "cd packages/contracts && npx vitest run --reporter=default --reporter=json --outputFile.json=<raw>",
+  "exit_code": 0,
+  "files": 77,
+  "passed": 1147,
+  "failed": 0,
+  "skipped": 0,
+  "failing_files": [],
+  "file_counts": {
+    "passed": 77,
+    "failed": 0,
+    "skipped": 0
+  },
+  "source_format": "vitest-json"
+}

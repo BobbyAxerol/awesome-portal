@@ -2,6 +2,9 @@ import { readFileSync } from "fs";
 import { z } from "zod";
 import { AUTH_MODES } from "./domain";
 import {executionRecipes} from "./research/execution-recipes";
+// S8-B1 (DX-238): the egress policy setting is parsed at boot.
+import { refineEgressPolicySetting } from "./ai-native/provider/egress";
+import { refineTestAdapterEgressPolicySetting } from "./ai-native/provider/egress"; // A3-W3B (QF-SH-33)
 
 const ServiceOriginSchema = z
   .string()
@@ -204,6 +207,196 @@ const EnvSchema = z.object({
   // intent already recorded (PENDING/UNKNOWN reconciliation) keep running
   // with it off, so intake can be stopped without stranding an outcome.
   FEATURE_RESEARCH_RELEASE_CANDIDATE_PUBLICATION: z.enum(["true", "false"]).default("false"),
+  // AI Native ANX-01 conversation workflow (sessions, turns, events). Off:
+  // every /api/v1/quantbt/ai-native route answers 404 AI_NATIVE_NOT_ENABLED
+  // and no outbox worker runs. It never creates, approves or cancels a run.
+  FEATURE_AI_NATIVE: z.enum(["true", "false"]).default("false"),
+  // Dev only: replay the bridge contract fixtures instead of a provider.
+  FEATURE_AI_NATIVE_FIXTURE_BRIDGE: z.enum(["true", "false"]).default("false"),
+  // Dev only: serve labelled FIXTURE reads instead of Research. Since S2
+  // (DX-75) it governs every AI Native research reader, not only evidence;
+  // a deployment is REAL or FIXTURE as a whole, never mixed per session.
+  FEATURE_AI_NATIVE_FIXTURE_EVIDENCE: z.enum(["true", "false"]).default("false"),
+  // S3-B1 (ANX-03): market context bindings, bounded bars, episode scans and
+  // analysis jobs. Off independently of FEATURE_AI_NATIVE: every analysis
+  // route answers 404 AI_NATIVE_ANALYSIS_NOT_ENABLED, the four analysis tools
+  // refuse, and no outbox flush or worker runs. It never reads a registered
+  // alpha, never opens a network socket for a job and never grants compute.
+  FEATURE_AI_NATIVE_ANALYSIS: z.enum(["true", "false"]).default("false"),
+  // Dev / test cells only: run the Python worker package as a local
+  // subprocess (`python3 -I -m ai_native_analysis.run_job`) instead of
+  // publishing jobs to a transport. The container is the real sandbox (BR).
+  FEATURE_AI_NATIVE_ANALYSIS_LOCAL_RUNNER: z.enum(["true", "false"]).default("false"),
+  AI_NATIVE_ANALYSIS_WORKER_DIR: z.string().min(1).max(1_024).default("apps/portal/backend/src/portal_api/ai_native"),
+  AI_NATIVE_ANALYSIS_PYTHON: z.string().regex(/^[A-Za-z0-9_./-]{1,256}$/).default("python3"),
+  // Root of finalized analysis artifacts (staging under `<root>/staging`).
+  // Empty: staged artifacts are recorded NOT_PERSISTED; inline rows still land.
+  AI_NATIVE_ARTIFACT_ROOT: z.string().max(1_024).default(""),
+  // A4-D (QA-07): the claim fence of two or more separate worker replicas on the file staging transport (migration 205):
+  // a stale holder's claim is taken over by another fresh replica and its late result is refused. Off: the S11 single claim.
+  AI_NATIVE_WORKER_TAKEOVER: z.enum(["true", "false"]).default("false"),
+  // DX-97 per-session allowance; beyond it an `approval` interaction is opened.
+  AI_NATIVE_ANALYSIS_ALLOWANCE_ANALYSES: z.coerce.number().int().min(0).max(100).default(5),
+  AI_NATIVE_ANALYSIS_ALLOWANCE_CPU_MS: z.coerce.number().int().min(0).max(3_600_000).default(300_000),
+  // DX-96 analysis_v1 profile: active attempts per cell (V11 §19.2 default 1).
+  AI_NATIVE_ANALYSIS_MAX_ACTIVE: z.coerce.number().int().min(1).max(8).default(1),
+  // S4-B1 (ANX-04, DX-128): workspace drafts, immutable revisions, proposals
+  // and restore, plus the draft.read / draft.propose_change tools. Needs
+  // FEATURE_AI_NATIVE. Off: every drafts route answers 404
+  // AI_NATIVE_DRAFTS_NOT_ENABLED and both tools refuse typed. It never
+  // registers, activates or previews anything and never reads research bytes.
+  FEATURE_AI_NATIVE_DRAFTS: z.enum(["true", "false"]).default("false"),
+  // S4-B2 (ANX-04, DX-119…DX-123, DX-128): previews of a draft revision or
+  // proposal through the S3 job machinery and the preview sandbox, plus the
+  // preview.request tool. Needs FEATURE_AI_NATIVE and FEATURE_AI_NATIVE_DRAFTS.
+  // Off: routes 12-14 answer 404 AI_NATIVE_PREVIEW_NOT_ENABLED and the tool
+  // refuses typed; editor and history keep working. Never a QuantBT result.
+  FEATURE_AI_NATIVE_PREVIEW: z.enum(["true", "false"]).default("false"),
+  // S4-B2 (DX-124, DX-125, DX-129): Check candidate (upstream parse + gates),
+  // Register DRAFT (upstream register, never activate) and the sources picker,
+  // plus authoring.read_validation. Needs FEATURE_AI_NATIVE and
+  // FEATURE_AI_NATIVE_DRAFTS. Off: routes 15-19 answer 404
+  // AI_NATIVE_AUTHORING_NOT_ENABLED and the tool refuses typed.
+  FEATURE_AI_NATIVE_AUTHORING: z.enum(["true", "false"]).default("false"),
+  // S4-B2 (DX-120, Q-01): interpreter of the preview launcher. Empty (default)
+  // = AI_NATIVE_ANALYSIS_PYTHON and the DEFINITION_FILE loader only; set it to
+  // the portal backend runtime to let the job prefer RESEARCH_CHILD (BR-50).
+  AI_NATIVE_PREVIEW_PYTHON: z.union([z.literal(""), z.string().regex(/^[A-Za-z0-9_./-]{1,256}$/)]).default(""),
+  // S4-B2 (DX-119, Q-05 [SUY RA]): preview jobs per session (a reused preview runs no job and is not counted).
+  AI_NATIVE_PREVIEW_ALLOWANCE: z.coerce.number().int().min(0).max(1_000).default(30),
+  // S5-B1 (ANX-05, DX-155): experiments, immutable plan revisions, compile
+  // (user route), the experiments.prepare / experiments.read tools and the
+  // snapshot plan / approval / node / run / evidence axes. Needs
+  // FEATURE_AI_NATIVE. Off: routes 1-5 answer 404
+  // AI_NATIVE_EXPERIMENTS_NOT_ENABLED and both tools refuse typed. It never
+  // creates, approves or dispatches a QuantBT run by itself.
+  FEATURE_AI_NATIVE_EXPERIMENTS: z.enum(["true", "false"]).default("false"),
+  // S5-B1 (DX-145, DX-155): approve (route 6), retry_dispatch and the replay
+  // step of reconcile. Needs FEATURE_AI_NATIVE_EXPERIMENTS. Off: those answer
+  // 404 AI_NATIVE_DISPATCH_NOT_ENABLED; reads, run-id verify and lookup keep
+  // working, so admitted runs stay monitored. In REAL runtime approve also
+  // needs FEATURE_RESEARCH_RUN_PRODUCER, _IMPORTED_EXECUTION and _PROGRESS
+  // (409 DISPATCH_DEPENDENCY_REQUIRED, nothing persisted).
+  FEATURE_AI_NATIVE_DISPATCH: z.enum(["true", "false"]).default("false"),
+  // Dev only (DX-156): dispatch serves the canonical packages/contracts
+  // fixtures labelled FIXTURE instead of the run authority; a session never
+  // mixes REAL and FIXTURE plans.
+  FEATURE_AI_NATIVE_FIXTURE_RUNS: z.enum(["true", "false"]).default("false"),
+  // DX-145, Q-05 [SUY RA]: server bound of an approval (a request can only shorten it).
+  AI_NATIVE_APPROVAL_TTL_MS: z.coerce.number().int().min(60_000).max(86_400_000).default(1_800_000),
+  // DX-151, Q-05 [SUY RA]: approvals per session; refunded only for FAILED_BEFORE_ADMISSION with nothing sent.
+  AI_NATIVE_PROBE_ALLOWANCE: z.coerce.number().int().min(0).max(100).default(3),
+  // Q-02, Q-05 [SUY RA]: the approve request awaits the synchronous dispatch at most this long, then answers OUTCOME_UNKNOWN.
+  AI_NATIVE_DISPATCH_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(120_000).default(30_000),
+  // DX-146, Q-05 [SUY RA]: lease of a dispatch command (fencing token CAS); no principal is held with it (Q-02).
+  AI_NATIVE_DISPATCH_LEASE_MS: z.coerce.number().int().min(5_000).max(600_000).default(60_000),
+  // S6-B1 (ANX-06, DX-187): batch compile, steer, remaining plan (routes 10, 11),
+  // Run the rest, pause / resume, revoke (routes 12-14, S6-B2) and AI-side
+  // pacing of every approve / dispatch. Needs FEATURE_AI_NATIVE_EXPERIMENTS
+  // (dispatch parts also FEATURE_AI_NATIVE_DISPATCH). Off: those answer 404
+  // AI_NATIVE_BATCH_NOT_ENABLED and S5 behaviour holds; batch history stays
+  // readable and reconcilable. It never continues a batch by itself.
+  FEATURE_AI_NATIVE_BATCH: z.enum(["true", "false"]).default("false"),
+  // S6-B1 (DX-180, lead answer Q-05): in-04 cancel of a linked run (route 15,
+  // REAL runtime only). Needs FEATURE_AI_NATIVE_EXPERIMENTS. Off: 404
+  // AI_NATIVE_RUN_CANCEL_NOT_ENABLED and the S5 copy `cancel run ·
+  // NOT_AVAILABLE · Run Progress only`. Turning it on is an owner decision.
+  FEATURE_AI_NATIVE_RUN_CANCEL: z.enum(["true", "false"]).default("false"),
+  // Q-02 (S6 lead answer) [SUY RA]: active AI runs per actor per workspace before a new node waits (never the governor, BR-74).
+  AI_NATIVE_BATCH_MAX_ACTIVE: z.coerce.number().int().min(1).max(8).default(1),
+  // Q-08 [SUY RA]: nodes of one batch revision (3 configs x 3 window sets); more is 422 BATCH_SPEC_INVALID.
+  AI_NATIVE_BATCH_MAX_NODES: z.coerce.number().int().min(1).max(9).default(9),
+  // Q-09 [SUY RA]: session run budget, reserved + charged new runs (derived from rows); over it approve refuses with nothing persisted.
+  AI_NATIVE_BATCH_RUN_BUDGET: z.coerce.number().int().min(0).max(100).default(8),
+  // DX-187 [SUY RA]: bound of each progress.read(user) a pacing verdict makes in the request; unreadable counts as active.
+  AI_NATIVE_PACING_READ_TIMEOUT_MS: z.coerce.number().int().min(100).max(30_000).default(5_000),
+  // S7-B1 (ANX-07, DX-199): readout read, research lineage, decision reject,
+  // record retract, the agent proposal tools, the Hub value check of a saved
+  // lesson, observation roles and exposure units. Needs FEATURE_AI_NATIVE.
+  // Off: those answer 404 AI_NATIVE_READOUT_NOT_ENABLED and the S2 profile
+  // behaviour holds byte for byte. It never accepts a decision by itself.
+  FEATURE_AI_NATIVE_READOUT: z.enum(["true", "false"]).default("false"),
+  // S7-B1 (DX-202…DX-204): Request / Retry review (a model turn on the
+  // existing turn worker, zero QuantBT runs) and the reviews.submit tool.
+  // Needs FEATURE_AI_NATIVE_READOUT. Off: 404 AI_NATIVE_REVIEWS_NOT_ENABLED.
+  // There is no automatic review (Q-03).
+  FEATURE_AI_NATIVE_REVIEWS: z.enum(["true", "false"]).default("false"),
+  // S7-B2 (DX-214…DX-219): instruction packs v0.2, task tool subsets,
+  // compaction, cache policy hints and prefix diagnostics. Off: the ANX-01
+  // context plan byte for byte.
+  FEATURE_AI_NATIVE_CONTEXT_V1: z.enum(["true", "false"]).default("false"),
+  // S7-B2 (DX-220): refs-only capsule export to the workspace. Needs
+  // FEATURE_AI_NATIVE_READOUT. Off: 404 AI_NATIVE_CAPSULES_NOT_ENABLED.
+  FEATURE_AI_NATIVE_CAPSULES: z.enum(["true", "false"]).default("false"),
+  // Q-16 [SUY RA]: review attempts per (session, scope); over it 409 REVIEW_BUDGET_EXHAUSTED with nothing written.
+  AI_NATIVE_REVIEW_MAX_ATTEMPTS_PER_SCOPE: z.coerce.number().int().min(1).max(20).default(3),
+  // DX-202 [SUY RA]: bound of the evidence readiness reads a review request (and a value check) makes in the request.
+  AI_NATIVE_REVIEW_EVIDENCE_TIMEOUT_MS: z.coerce.number().int().min(100).max(30_000).default(5_000),
+  // DX-216 [SUY RA] (S7-B2): eligible dropped turns since the last compaction before a COMPACTION checkpoint is written.
+  AI_NATIVE_COMPACTION_MIN_DROPPED_TURNS: z.coerce.number().int().min(1).max(200).default(8),
+  // DX-220 [SUY RA] (S7-B2): refs of one capsule manifest; more is 422 CAPSULE_TOO_LARGE.
+  AI_NATIVE_CAPSULE_MAX_REFS: z.coerce.number().int().min(1).max(256).default(64),
+  // S8-B1 (ANX-08, DX-233): the validating boundary on the bound bridge, the
+  // capability read, the provider snapshot axis, per-attempt provider binding
+  // and actor context, the egress policy + consent + provider switch and the
+  // typed provider failures. Needs FEATURE_AI_NATIVE. Off: the S7 behaviour
+  // byte for byte and every S8 route answers 404 AI_NATIVE_PROVIDER_NOT_ENABLED.
+  FEATURE_AI_NATIVE_PROVIDER: z.enum(["true", "false"]).default("false"),
+  // S8-B1 (DX-234): bind the in-process adapter registered under
+  // AI_NATIVE_PROVIDER_ADAPTER (Bobby's PR). Needs FEATURE_AI_NATIVE_PROVIDER
+  // and refuses boot together with FEATURE_AI_NATIVE_FIXTURE_BRIDGE
+  // (AI_NATIVE_BRIDGE_CONFLICT); on with no adapter = typed absence.
+  FEATURE_AI_NATIVE_PROVIDER_ADAPTER: z.enum(["true", "false"]).default("false"),
+  // S8-D1 (DX-246…DX-248): usage facts, cost-or-unknown, metrics and actor
+  // totals. Needs FEATURE_AI_NATIVE. Off: the S7 usage read byte for byte.
+  FEATURE_AI_NATIVE_USAGE_V2: z.enum(["true", "false"]).default("false"),
+  // DX-238 [SUY RA]: ai_native.egress_policy.v1 JSON (ordered first-match rules); "" = no
+  // operator rule, so no REAL_PROVIDER profile is admitted. Invalid → boot refuses with the parse path.
+  AI_NATIVE_EGRESS_POLICY: z.string().max(65_536).default("").superRefine(refineEgressPolicySetting),
+  // DX-236 [SUY RA]: deployment default model profile ("" = none); never a fallback when it is not admitted.
+  AI_NATIVE_DEFAULT_MODEL_PROFILE: z.union([z.literal(""), z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$/)]).default(""),
+  // DX-236 [SUY RA]: capability cache per (workspace, actor, egress digest); dropped on AUTH_REVOKED, consent or preference change.
+  AI_NATIVE_CAPABILITY_TTL_MS: z.coerce.number().int().min(1_000).max(3_600_000).default(60_000),
+  // DX-235 [SUY RA]: bound of every non-stream bridge call; a timeout is PROVIDER_UNAVAILABLE and the boundary never retries.
+  AI_NATIVE_BRIDGE_CALL_TIMEOUT_MS: z.coerce.number().int().min(100).max(120_000).default(15_000),
+  // DX-247 [SUY RA]: Bobby-configured ai_native.pricing_snapshot.v1 file ("" = every cost UNKNOWN PRICING_NOT_CONFIGURED).
+  AI_NATIVE_PRICING_SNAPSHOT_PATH: z.string().max(1_024).default(""),
+  // DX-248 [SUY RA]: window of the actor usage read (31 days).
+  AI_NATIVE_USAGE_ACTOR_WINDOW_MS: z.coerce.number().int().min(60_000).max(31_622_400_000).default(2_678_400_000),
+  // S11-B4 (BR-85): research branches (a child session from a settled turn
+  // of a parent, exposure inherited, never reset). Needs FEATURE_AI_NATIVE
+  // and FEATURE_AI_NATIVE_CONTEXT_V1. Off: 404 AI_NATIVE_BRANCHES_NOT_ENABLED
+  // and every exposure read stays the S10 read byte for byte.
+  FEATURE_AI_NATIVE_BRANCHES: z.enum(["true", "false"]).default("false"),
+  // S11-B4 (BR-83): capsule manifest import (validated, digest-checked,
+  // redacted, stored as untrusted reference data, never instructions). Needs
+  // FEATURE_AI_NATIVE_CAPSULES. Off: 404 AI_NATIVE_CAPSULE_IMPORT_NOT_ENABLED.
+  FEATURE_AI_NATIVE_CAPSULE_IMPORT: z.enum(["true", "false"]).default("false"),
+  // S11-B4 (BR-116) [SUY RA]: capsule retention window the list reports against (0 = no retention policy configured; nothing is ever deleted).
+  AI_NATIVE_CAPSULE_RETENTION_MS: z.coerce.number().int().min(0).max(31_622_400_000).default(0),
+  // S11-K2 (A: 5.5): a question card (clarification, suggestion, analysis approval) left AWAITING_USER this long expires: status EXPIRED, its
+  // task STOPPED (INTERACTION_EXPIRED), no answer recorded, nothing granted. Swept on the turn worker tick and re-checked on reply. 0 = no expiry.
+  AI_NATIVE_INTERACTION_TTL_MS: z.coerce.number().int().min(0).max(2_678_400_000).default(86_400_000),
+  // S12 P3 (A2 §12.1, §12.5): what fills the provider adapter slot behind the validating boundary while FEATURE_AI_NATIVE_PROVIDER_ADAPTER is on.
+  // NATIVE (default) = the native adapter module's registration (none → typed PROVIDER_ADAPTER_NOT_REGISTERED); TEST_ADAPTER = the scripted
+  // test adapter (inference replaced, no egress; boot-refused without the adapter flag, in paper / live and with an egress policy set).
+  AI_NATIVE_PROVIDER_ADAPTER_MODE: z.enum(["NATIVE", "TEST_ADAPTER"]).default("NATIVE"),
+  // S12-P10 (F12, DX-344): the no-restart off switch: while this absolute path exists, AI Native answers as with the flag off and its
+  // background passes stop; nothing restarts, so a run in flight keeps posting to control-api. Empty = no switch.
+  AI_NATIVE_RUNTIME_OFF_FILE: z.string().max(512).regex(/^(\/[A-Za-z0-9._\/-]+)?$/).default(""),
+  // S12-P10 (DX-340): a dev-cell hook of the test adapter only: the first review of a pinned ALPHA whose id starts with this prefix plays the
+  // scripted model failure (review_model_error), so the browser lane can drive Retry review. Empty = off; boot-refused outside TEST_ADAPTER.
+  AI_NATIVE_TEST_ADAPTER_REVIEW_FAIL_FIRST_ALPHA_PREFIX: z.string().regex(/^([a-z0-9][a-z0-9-]{0,39})?$/).default(""),
+  // S12-P23 (QF-GW-38, the kit's O1): a dev-cell hook of the test adapter only: its capability document declares this exchange loop, so the
+  // refusal of a second orchestrator is reached on a real cell. Empty = off; boot-refused outside TEST_ADAPTER.
+  AI_NATIVE_TEST_ADAPTER_EXCHANGE_LOOP_MODE: z.enum(["", "SDK_LOOP_WITH_GATEWAY_CALLBACK"]).default(""),
+  // A3-W3B (QF-SH-32): a dev-cell hook of the test adapter only: its capability document also lists this second scripted TEST_ADAPTER
+  // profile (own entry, same in-process connection), so provider.select has two admitted profiles. Empty = off; boot-refused outside TEST_ADAPTER.
+  AI_NATIVE_TEST_ADAPTER_SECOND_PROFILE: z.enum(["", "profile_test_adapter_b"]).default(""),
+  // A3-W3B (QF-SH-33, QF-SH-34): a dev-cell hook of the test adapter only: an egress policy whose every rule names runtime_label TEST_ADAPTER
+  // (it can only narrow the in-process rule, e.g. one class CONSENT_REQUIRED), so the person's consent and revoke are reached on a cell.
+  // AI_NATIVE_EGRESS_POLICY stays empty under TEST_ADAPTER. Empty = off; boot-refused outside TEST_ADAPTER.
+  AI_NATIVE_TEST_ADAPTER_EGRESS_POLICY: z.string().max(65_536).default("").superRefine(refineTestAdapterEgressPolicySetting),
   QUERY_CURSOR_ACTIVE_KEY_ID: z.string().regex(/^[A-Za-z0-9_-]{1,32}$/).default("query-k1"),
   QUERY_CURSOR_KEYS_JSON: z.preprocess(
     (value) => (value === "" ? undefined : value),
@@ -583,6 +776,39 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ControlApiConf
   for (const id of config.EXECUTION_PAPER_READ_ALLOWED_PROFILE_IDS ?? []) {
     if (!paperProfileServable(config, id)) {
       throw new Error(`EXECUTION_PAPER_READ_ALLOWED_PROFILE_IDS names ${id}, which is not enabled and wired on this stack`);
+    }
+  }
+  // S8-B1 (DX-233, DX-234): a deployment never mixes fixture and real turns, and no adapter egress exists without the provider policy.
+  if (config.FEATURE_AI_NATIVE_PROVIDER_ADAPTER === "true" && config.FEATURE_AI_NATIVE_FIXTURE_BRIDGE === "true") {
+    throw new Error("AI_NATIVE_BRIDGE_CONFLICT: FEATURE_AI_NATIVE_PROVIDER_ADAPTER and FEATURE_AI_NATIVE_FIXTURE_BRIDGE are mutually exclusive");
+  }
+  if (config.FEATURE_AI_NATIVE_PROVIDER_ADAPTER === "true" && config.FEATURE_AI_NATIVE_PROVIDER !== "true") {
+    throw new Error("FEATURE_AI_NATIVE_PROVIDER_ADAPTER=true requires FEATURE_AI_NATIVE_PROVIDER=true");
+  }
+  // S12 P3 (A2 §12.1, QE-T076): the test adapter mode rides the adapter slot, only in an isolated local cell (S12-P9, DX-337: not
+  // research / sandbox / paper / live), never with an egress policy.
+  if (config.AI_NATIVE_TEST_ADAPTER_REVIEW_FAIL_FIRST_ALPHA_PREFIX !== "" && config.AI_NATIVE_PROVIDER_ADAPTER_MODE !== "TEST_ADAPTER") {
+    throw new Error("AI_NATIVE_TEST_ADAPTER_HOOK_WITHOUT_TEST_ADAPTER: AI_NATIVE_TEST_ADAPTER_REVIEW_FAIL_FIRST_ALPHA_PREFIX needs AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER");
+  }
+  if (config.AI_NATIVE_TEST_ADAPTER_EXCHANGE_LOOP_MODE !== "" && config.AI_NATIVE_PROVIDER_ADAPTER_MODE !== "TEST_ADAPTER") {
+    throw new Error("AI_NATIVE_TEST_ADAPTER_HOOK_WITHOUT_TEST_ADAPTER: AI_NATIVE_TEST_ADAPTER_EXCHANGE_LOOP_MODE needs AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER");
+  }
+  // A3-W3B (QF-SH-32, QF-SH-33): the two hooks of this round, like the two above.
+  if (config.AI_NATIVE_TEST_ADAPTER_SECOND_PROFILE !== "" && config.AI_NATIVE_PROVIDER_ADAPTER_MODE !== "TEST_ADAPTER") {
+    throw new Error("AI_NATIVE_TEST_ADAPTER_HOOK_WITHOUT_TEST_ADAPTER: AI_NATIVE_TEST_ADAPTER_SECOND_PROFILE needs AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER");
+  }
+  if (config.AI_NATIVE_TEST_ADAPTER_EGRESS_POLICY !== "" && config.AI_NATIVE_PROVIDER_ADAPTER_MODE !== "TEST_ADAPTER") {
+    throw new Error("AI_NATIVE_TEST_ADAPTER_HOOK_WITHOUT_TEST_ADAPTER: AI_NATIVE_TEST_ADAPTER_EGRESS_POLICY needs AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER");
+  }
+  if (config.AI_NATIVE_PROVIDER_ADAPTER_MODE === "TEST_ADAPTER") {
+    if (config.FEATURE_AI_NATIVE_PROVIDER_ADAPTER !== "true") {
+      throw new Error("AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER requires FEATURE_AI_NATIVE_PROVIDER_ADAPTER=true");
+    }
+    if (config.PORTAL_ENV !== "local") {
+      throw new Error(`AI_NATIVE_TEST_ADAPTER_NOT_ALLOWED: AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER is refused in PORTAL_ENV=${config.PORTAL_ENV}`);
+    }
+    if (config.AI_NATIVE_EGRESS_POLICY !== "") {
+      throw new Error("AI_NATIVE_TEST_ADAPTER_EGRESS_POLICY_SET: AI_NATIVE_PROVIDER_ADAPTER_MODE=TEST_ADAPTER needs AI_NATIVE_EGRESS_POLICY empty (no egress)");
     }
   }
   if (config.EXECUTION_DATABASE_URL) {

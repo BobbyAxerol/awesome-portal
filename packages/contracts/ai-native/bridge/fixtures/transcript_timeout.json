@@ -1,0 +1,179 @@
+[
+  {
+    "schema_version": "ai_native.agent_bridge.request.v1",
+    "task_id": "task_example",
+    "turn_id": "turn_timeout",
+    "attempt_id": "attempt_01",
+    "request_key": "turn_timeout:attempt_01",
+    "actor_context_ref": "actor_context_server_resolved",
+    "connection_ref": "approved_connection_ref",
+    "model_profile_ref": "profile_test_adapter_a",
+    "instruction_pack_ref": "instruction_pack_versioned_ref",
+    "context_manifest_ref": "context_manifest_frozen_ref",
+    "message_bundle_ref": "message_bundle_ref",
+    "tool_catalog_ref": "approved_tool_catalog_ref",
+    "budget_ref": "model_budget_ref",
+    "policy_revision": "policy_revision_ref"
+  },
+  {
+    "schema_version": "ai_native.agent_bridge.event.v1",
+    "event_id": "evt_timeout_001",
+    "turn_id": "turn_timeout",
+    "attempt_id": "attempt_01",
+    "sequence": 1,
+    "step_index": 0,
+    "emitted_at": "2026-10-19T09:00:46Z",
+    "type": "turn.started",
+    "payload": {
+      "model_profile_ref": "profile_test_adapter_a",
+      "capability_revision": "cap_rev_0001",
+      "bridge_version": "bridge_test_0.1.0",
+      "provider_request_ref": "preq_timeout_s0",
+      "continuation_of": "NONE"
+    }
+  },
+  {
+    "schema_version": "ai_native.agent_bridge.event.v1",
+    "event_id": "evt_timeout_002",
+    "turn_id": "turn_timeout",
+    "attempt_id": "attempt_01",
+    "sequence": 2,
+    "step_index": 0,
+    "emitted_at": "2026-10-19T09:00:47Z",
+    "type": "tool.call.completed",
+    "payload": {
+      "tool_call_id": "tc_read_t1",
+      "name": "research.read_evidence",
+      "arguments": {
+        "evidence_ref": "evidence_ref_server_resolvable"
+      },
+      "arguments_complete": true
+    }
+  },
+  {
+    "schema_version": "ai_native.agent_bridge.event.v1",
+    "event_id": "evt_timeout_003",
+    "turn_id": "turn_timeout",
+    "attempt_id": "attempt_01",
+    "sequence": 3,
+    "step_index": 0,
+    "emitted_at": "2026-10-19T09:00:49Z",
+    "type": "usage.updated",
+    "payload": {
+      "receipt": {
+        "schema_version": "ai_native.agent_bridge.usage_receipt.v1",
+        "receipt_id": "rcpt_timeout_s0_r1",
+        "turn_id": "turn_timeout",
+        "attempt_id": "attempt_01",
+        "provider_request_ref": "preq_timeout_s0",
+        "model_profile_ref": "profile_test_adapter_a",
+        "usage_revision": 1,
+        "marker": "FINAL",
+        "mapping_version": "usage_mapping_test_v1",
+        "usage_schema_ref": "test_adapter.usage.v1",
+        "availability": "REPORTED",
+        "cache_outcome": "NO_READ_NO_WRITE",
+        "quantities": {
+          "ordinary_input_tokens": 1300,
+          "cache_read_input_tokens": 0,
+          "cache_write_input_tokens": 0,
+          "cache_write_buckets": [],
+          "input_total_tokens": 1300,
+          "output_tokens": 35,
+          "reasoning_tokens_in_output": null
+        },
+        "category_basis": {
+          "ordinary_input": "REPORTED",
+          "cache_read": "CONFIRMED_ABSENT",
+          "cache_write": "CONFIRMED_ABSENT",
+          "output": "REPORTED"
+        },
+        "cost": {
+          "state": "PRICEABLE_BY_SNAPSHOT",
+          "pricing_ref": "pricing_snapshot_example_ref"
+        },
+        "raw_usage_ref": "raw_usage_redacted_timeout_s0_r1",
+        "recorded_at": "2026-10-19T09:00:48Z"
+      }
+    }
+  },
+  {
+    "schema_version": "ai_native.agent_bridge.event.v1",
+    "event_id": "evt_timeout_004",
+    "turn_id": "turn_timeout",
+    "attempt_id": "attempt_01",
+    "sequence": 4,
+    "step_index": 0,
+    "emitted_at": "2026-10-19T09:00:50Z",
+    "type": "turn.completed",
+    "payload": {
+      "terminal_reason": "AWAITING_TOOL_RESULTS",
+      "pending_tool_call_ids": [
+        "tc_read_t1"
+      ],
+      "pending_interaction_id": null,
+      "final_usage_receipt_id": null,
+      "notices": []
+    }
+  },
+  {
+    "schema_version": "ai_native.agent_bridge.tool_result.v1",
+    "turn_id": "turn_timeout",
+    "attempt_id": "attempt_01",
+    "tool_call_id": "tc_read_t1",
+    "request_key": "turn_timeout:attempt_01:tc_read_t1",
+    "outcome": "SUCCEEDED",
+    "operation_receipt_ref": "op_receipt_read_t1",
+    "produced_at": "2026-10-19T09:00:51Z",
+    "output": {
+      "kind": "INLINE_BOUNDED",
+      "content": "evidence summary excerpt (bounded, untrusted)",
+      "artifact_ref": null,
+      "truncated": false,
+      "content_trust": "UNTRUSTED_TOOL_OUTPUT"
+    }
+  },
+  {
+    "schema_version": "ai_native.agent_bridge.event.v1",
+    "event_id": "evt_timeout_005",
+    "turn_id": "turn_timeout",
+    "attempt_id": "attempt_01",
+    "sequence": 5,
+    "step_index": 1,
+    "emitted_at": "2026-10-19T09:00:52Z",
+    "type": "turn.started",
+    "payload": {
+      "model_profile_ref": "profile_test_adapter_a",
+      "capability_revision": "cap_rev_0001",
+      "bridge_version": "bridge_test_0.1.0",
+      "provider_request_ref": "preq_timeout_s1",
+      "continuation_of": "TOOL_RESULTS"
+    }
+  },
+  {
+    "schema_version": "ai_native.agent_bridge.event.v1",
+    "event_id": "evt_timeout_006",
+    "turn_id": "turn_timeout",
+    "attempt_id": "attempt_01",
+    "sequence": 6,
+    "step_index": 1,
+    "emitted_at": "2026-10-19T09:00:54Z",
+    "type": "turn.failed",
+    "payload": {
+      "error": {
+        "schema_version": "ai_native.agent_bridge.error.v1",
+        "code": "TIMEOUT",
+        "retryable": true,
+        "consumer_action": "RECONCILE_RECEIPTS_FIRST",
+        "side_effect_state": "TOOL_RESULTS_COMMITTED",
+        "auto_fallback": false,
+        "retry_after_seconds": null,
+        "tool_call_id": null,
+        "provider_request_ref": "preq_timeout_s1",
+        "raw_error_ref": "raw_error_redacted_timeout",
+        "message_safe": "Provider did not answer within the step deadline. Tool results were already accepted; read receipts before any retry.",
+        "occurred_at": "2026-10-19T09:00:53Z"
+      }
+    }
+  }
+]

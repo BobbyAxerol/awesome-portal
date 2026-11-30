@@ -132,6 +132,11 @@ async def _joined_retention_thread(
 # on the first refusal (seen on the preview's first retained run).
 START_ACK_WINDOW_SECONDS = 15.0
 START_ACK_RETRY_SECONDS = 0.25
+# F12 (A3 §11.5): when Control API is not answering at all (a restart), the
+# gate waits longer, still inside the 60 s local and 90 s P06 leases, and
+# refreshes the local lease while it waits.
+START_ACK_OUTAGE_WINDOW_SECONDS = 45.0
+START_ACK_KEEPALIVE_SECONDS = 5.0
 
 RESEARCH_IDENTITY_ARTIFACTS = (
     "research/requested-spec.json",
@@ -145,14 +150,42 @@ async def _await_start_acknowledged(
     *,
     window_seconds: float = START_ACK_WINDOW_SECONDS,
     retry_seconds: float = START_ACK_RETRY_SECONDS,
+    outage_window_seconds: float = START_ACK_OUTAGE_WINDOW_SECONDS,
+    keepalive: Callable[[], Any] | None = None,
+    monotonic: Callable[[], float] = time.monotonic,
+    sleep: Callable[[float], Awaitable[Any]] = asyncio.sleep,
 ) -> bool:
-    deadline = time.monotonic() + window_seconds
+    started = monotonic()
+    next_keepalive = started + START_ACK_KEEPALIVE_SECONDS
+    outage = False
     while True:
         if await relay.flush():
             return True
-        if time.monotonic() >= deadline:
+        outage = outage or bool(getattr(relay, "last_flush_unreachable", False))
+        now = monotonic()
+        if now - started >= (outage_window_seconds if outage else window_seconds):
             return False
-        await asyncio.sleep(retry_seconds)
+        if keepalive is not None and now >= next_keepalive:
+            keepalive()
+            next_keepalive = now + START_ACK_KEEPALIVE_SECONDS
+        await sleep(retry_seconds)
+
+
+async def _flush_terminal_progress(
+    relay: Any,
+    *,
+    monotonic: Callable[[], float] = time.monotonic,
+    sleep: Callable[[float], Awaitable[Any]] = asyncio.sleep,
+) -> bool:
+    """A3 closing (F12, qe-a3w2b-restart-run): the terminal event waits out a Control API outage.
+
+    A run that ends while Control API restarts used to try one flush; the journalled
+    `run_completed` never reached Control API, its lease expired and the run ended
+    FAILED. The terminal flush now waits through an outage like the start
+    acknowledgement (bounded by the outage window); a refusal is an answer and is
+    not waited on.
+    """
+    return await _await_start_acknowledged(relay, window_seconds=0.0, monotonic=monotonic, sleep=sleep)
 
 
 class _ProgressJournalRecoveryRequired(DurableRunError):
@@ -445,7 +478,14 @@ class DurableQuantWorker:
                     # P05 reserve requires a RUNNING P06 lease. A source
                     # journal alone is not authority: wait for its exact
                     # start event to be accepted before executing the child.
-                    if progress_relay is None or not await _await_start_acknowledged(progress_relay):
+                    def keep_local_lease() -> None:
+                        current = self._registry.attempt(run_id, attempt.run_attempt_id)
+                        if current is not None and current.lease_token == lease_token:
+                            self._registry.heartbeat(current, lease_token=lease_token, lease_seconds=self._lease_seconds)
+
+                    if progress_relay is None or not await _await_start_acknowledged(
+                        progress_relay, keepalive=keep_local_lease
+                    ):
                         raise ResearchRetainedReceiptError("P05 start lease was not acknowledged")
                 if progress_relay is not None:
                     progress_relay_stop = asyncio.Event()
@@ -757,6 +797,7 @@ class DurableQuantWorker:
             if progress_journal is not None:
                 if progress_relay is not None:
                     try:
+                        await _flush_terminal_progress(progress_relay)  # then the flush below finds nothing left, or makes one last try
                         await progress_relay.flush()
                     except ResearchProgressRelayError:
                         # The fsync'd journal is the recovery authority. A
@@ -827,6 +868,7 @@ class DurableQuantWorker:
             if progress_journal is not None and should_write_terminal_progress:
                 try:
                     if progress_relay is not None:
+                        await _flush_terminal_progress(progress_relay)  # then the flush below finds nothing left, or makes one last try
                         await progress_relay.flush()
                 except (ResearchProgressError, ResearchProgressRelayError):
                     logger.warning("P11 terminal progress event was journalled but could not be relayed", exc_info=True)

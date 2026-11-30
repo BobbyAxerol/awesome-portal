@@ -1,0 +1,240 @@
+{
+  "label": "PASS · fixture",
+  "lane": "AI Native e2e · fixture · system Chrome · page.route stubs",
+  "rows": [
+    {
+      "key": "s11-provider-incompatible@1280",
+      "journey": "s11-provider-incompatible",
+      "title": "S11 · 01 provider capabilities-incompatible: conformance-visible state in the provider details · usage totals ACTOR, then WORKSPACE answered with the actor's own totals and the reason",
+      "width": 1280,
+      "height": 800,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "P1 01 Context → provider details: the capability state in the server's words",
+          "ms": 236,
+          "ok": true
+        },
+        {
+          "step": "P2 usage totals: ACTOR read; WORKSPACE answered with the actor's own totals and the reason (never a made-up workspace total)",
+          "ms": 55,
+          "ok": true
+        }
+      ],
+      "step_count": 2,
+      "settled": [
+        {
+          "state": "01 provider state",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "01 usage totals",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 19,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "BUILT AiNativeErrorSchema · context v1 off on this lane": 1,
+        "KNOWN 404 catalog-v2 (F6-21)": 1,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + SAMPLE provider/capabilities-two-admitted (provider axis and rows)": 1,
+        "ENGINE session list": 1,
+        "CONTRACT research-preflight.dataset-catalog": 1,
+        "REPO e2e/research-foundation/run-library.json": 1,
+        "SAMPLE provider/capabilities-incompatible#aiNativeProviderCapabilitiesGetV1": 1,
+        "SAMPLE provider/consent-page#aiNativeEgressConsentListV1": 1,
+        "SAMPLE provider/usage-v2-unknown#aiNativeUsageGetV1 (session id re-keyed)": 1,
+        "BUILT AiNativeUsageTotalsSchema from SAMPLE provider/actor-usage (S11-B4)": 2,
+        "SAMPLE provider/actor-usage#aiNativeActorUsageGetV1": 1
+      },
+      "unhandled": [],
+      "writes": [],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/brief · BUILT AiNativeErrorSchema · context v1 off on this lane",
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)"
+      ]
+    },
+    {
+      "key": "s11-provider-incompatible@1440",
+      "journey": "s11-provider-incompatible",
+      "title": "S11 · 01 provider capabilities-incompatible: conformance-visible state in the provider details · usage totals ACTOR, then WORKSPACE answered with the actor's own totals and the reason",
+      "width": 1440,
+      "height": 900,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "P1 01 Context → provider details: the capability state in the server's words",
+          "ms": 228,
+          "ok": true
+        },
+        {
+          "step": "P2 usage totals: ACTOR read; WORKSPACE answered with the actor's own totals and the reason (never a made-up workspace total)",
+          "ms": 54,
+          "ok": true
+        }
+      ],
+      "step_count": 2,
+      "settled": [
+        {
+          "state": "01 provider state",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "01 usage totals",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 19,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "BUILT AiNativeErrorSchema · context v1 off on this lane": 1,
+        "KNOWN 404 catalog-v2 (F6-21)": 1,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + SAMPLE provider/capabilities-two-admitted (provider axis and rows)": 1,
+        "ENGINE session list": 1,
+        "CONTRACT research-preflight.dataset-catalog": 1,
+        "REPO e2e/research-foundation/run-library.json": 1,
+        "SAMPLE provider/capabilities-incompatible#aiNativeProviderCapabilitiesGetV1": 1,
+        "SAMPLE provider/consent-page#aiNativeEgressConsentListV1": 1,
+        "SAMPLE provider/usage-v2-unknown#aiNativeUsageGetV1 (session id re-keyed)": 1,
+        "BUILT AiNativeUsageTotalsSchema from SAMPLE provider/actor-usage (S11-B4)": 2,
+        "SAMPLE provider/actor-usage#aiNativeActorUsageGetV1": 1
+      },
+      "unhandled": [],
+      "writes": [],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/brief · BUILT AiNativeErrorSchema · context v1 off on this lane",
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)"
+      ]
+    },
+    {
+      "key": "s11-provider-incompatible@1680",
+      "journey": "s11-provider-incompatible",
+      "title": "S11 · 01 provider capabilities-incompatible: conformance-visible state in the provider details · usage totals ACTOR, then WORKSPACE answered with the actor's own totals and the reason",
+      "width": 1680,
+      "height": 1050,
+      "result": "PASS · fixture",
+      "failure": null,
+      "steps": [
+        {
+          "step": "P1 01 Context → provider details: the capability state in the server's words",
+          "ms": 236,
+          "ok": true
+        },
+        {
+          "step": "P2 usage totals: ACTOR read; WORKSPACE answered with the actor's own totals and the reason (never a made-up workspace total)",
+          "ms": 55,
+          "ok": true
+        }
+      ],
+      "step_count": 2,
+      "settled": [
+        {
+          "state": "01 provider state",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        },
+        {
+          "state": "01 usage totals",
+          "common": {
+            "placeholders": [],
+            "banned": [],
+            "nonMono": [],
+            "polite": 1,
+            "implicitPolite": [],
+            "overflow": 0
+          }
+        }
+      ],
+      "notes": [],
+      "findings": [],
+      "zod": {
+        "ok": 19,
+        "fail": 0,
+        "failures": []
+      },
+      "origins": {
+        "SHELL auth context (pinned values)": 1,
+        "REGISTRY fixtures/registry.public.json": 1,
+        "REGISTRY fixtures/summary.healthy.json": 1,
+        "SHELL access self": 1,
+        "BUILT AiNativeErrorSchema · context v1 off on this lane": 1,
+        "KNOWN 404 catalog-v2 (F6-21)": 1,
+        "ENGINE activity": 1,
+        "ENGINE snapshot + SAMPLE provider/capabilities-two-admitted (provider axis and rows)": 1,
+        "ENGINE session list": 1,
+        "CONTRACT research-preflight.dataset-catalog": 1,
+        "REPO e2e/research-foundation/run-library.json": 1,
+        "SAMPLE provider/capabilities-incompatible#aiNativeProviderCapabilitiesGetV1": 1,
+        "SAMPLE provider/consent-page#aiNativeEgressConsentListV1": 1,
+        "SAMPLE provider/usage-v2-unknown#aiNativeUsageGetV1 (session id re-keyed)": 1,
+        "BUILT AiNativeUsageTotalsSchema from SAMPLE provider/actor-usage (S11-B4)": 2,
+        "SAMPLE provider/actor-usage#aiNativeActorUsageGetV1": 1
+      },
+      "unhandled": [],
+      "writes": [],
+      "console_errors": [],
+      "refusals": [
+        "404 GET /api/v1/quantbt/ai-native/sessions/ses_aaaaaaaaaaaaaaaaaaaa/brief · BUILT AiNativeErrorSchema · context v1 off on this lane",
+        "404 GET /api/v1/research/datasets/catalog-v2 · KNOWN 404 catalog-v2 (F6-21)"
+      ]
+    }
+  ]
+}

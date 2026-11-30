@@ -22,6 +22,7 @@
  */
 
 import { useEntryRef, useReadout } from "./chartLife";
+import { aiNativeEntryPath, ENTRY_LINK_TITLES } from "../features/ai-native/state/returnContext"; // A3-G (AP-03)
 import { lineageHref } from "./LineageLink";
 import { ResearchScopedLineageLink as LineageLink, ResearchScopedLink as RouterLink } from "./ResearchScopedLink";
 import { ParameterSpaceTable, rowsFromEntries } from "./ParameterSpaceTable";
@@ -45,7 +46,7 @@ import {
   SymbolFacts,
   TimeframeChips,
   UnavailableDatasets,
-} from "./DataDeclaration";
+} from "./DataDeclarationView";
 import {
   type FoldPlan,
   type PreflightEstimate,
@@ -3533,6 +3534,14 @@ export function NewRun(props: NewRunProps) {
           <div className="flex flex-wrap gap-3 text-[10px] font-semibold" style={{ color: "var(--accent)" }}>
             <Link to="/research/quantbt/runs" data-link="run-library" title="Back to the Run Library">← Run Library</Link>
             <Link to="/research/quantbt/alpha-import" data-link="alpha-import" title="Import a new alpha version, then come back here">Import a version</Link>
+            {/* A3-G (AP-03, U-R7): with an alpha picked, 06 opens on it; otherwise 01 cold. Back returns to New Run; nothing is created by the link. */}
+            <Link
+              to={draft.alphaId ? aiNativeEntryPath("ai_native_next", { alpha: draft.alphaId, from: "new_run" }) : aiNativeEntryPath("ai_native_start", { from: "new_run" })}
+              data-link="ai-native"
+              title={draft.alphaId ? ENTRY_LINK_TITLES.next_version : "opens 01 Start Research · nothing is created until your first Send"}
+            >
+              {draft.alphaId ? "Plan the next version in AI Native" : "Start in AI Native"}
+            </Link>
             {onStartOver && !draftIsEmpty(draft) ? (
               <button type="button" className="no-print text-[10px] font-semibold" style={{ color: "var(--accent)" }} data-action="start-over" title={draftPersistenceAvailable === false ? "Discard the current declaration and open a blank form" : "Drop the saved draft and open a blank form"} onClick={onStartOver}>
                 Start over
