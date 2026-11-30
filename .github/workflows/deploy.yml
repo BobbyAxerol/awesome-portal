@@ -284,7 +284,8 @@ jobs:
             deploy/compose.execution-current-source.yaml \
             deploy/compose.execution-local-projection.yaml \
             deploy/compose.execution-manager-analytics.yaml \
-            deploy/compose.execution-manager-realtime.yaml; do
+            deploy/compose.execution-manager-realtime.yaml \
+            deploy/compose.research-progress.yaml; do
             scp_deploy \
               -P "${DEPLOY_PORT}" "${compose_file}" \
               "${DEPLOY_USER}@${DEPLOY_HOST}:${DEPLOY_PATH}/releases/${SOURCE_COMMIT}/compose/${compose_file##*/}"
@@ -301,6 +302,13 @@ jobs:
             "${DEPLOY_USER}@${DEPLOY_HOST}:${DEPLOY_PATH}/releases/${SOURCE_COMMIT}/compose/postgres/portal.conf"
           ssh_deploy -p "${DEPLOY_PORT}" "${DEPLOY_USER}@${DEPLOY_HOST}" \
             "chmod 0644 '${DEPLOY_PATH}/releases/${SOURCE_COMMIT}/compose/postgres/portal.conf'"
+          ssh_deploy -p "${DEPLOY_PORT}" "${DEPLOY_USER}@${DEPLOY_HOST}" \
+            "install -d -m 0755 '${DEPLOY_PATH}/releases/${SOURCE_COMMIT}/compose/deploy/research-preview'"
+          scp_deploy \
+            -P "${DEPLOY_PORT}" deploy/research-preview/seccomp-research-child.json \
+            "${DEPLOY_USER}@${DEPLOY_HOST}:${DEPLOY_PATH}/releases/${SOURCE_COMMIT}/compose/deploy/research-preview/seccomp-research-child.json"
+          ssh_deploy -p "${DEPLOY_PORT}" "${DEPLOY_USER}@${DEPLOY_HOST}" \
+            "chmod 0644 '${DEPLOY_PATH}/releases/${SOURCE_COMMIT}/compose/deploy/research-preview/seccomp-research-child.json'"
           scp_deploy \
             -P "${DEPLOY_PORT}" \
             scripts/prepare-stable-release-takeover.py \
@@ -353,6 +361,7 @@ jobs:
             "${next_compose_dir}/compose.execution-local-projection.yaml"
             "${next_compose_dir}/compose.execution-manager-analytics.yaml"
             "${next_compose_dir}/compose.execution-manager-realtime.yaml"
+            "${next_compose_dir}/compose.research-progress.yaml"
           )
           for compose_file in "${next_compose_files[@]}"; do
             test -f "${compose_file}"
@@ -472,6 +481,7 @@ jobs:
           compose_next exec -T roadmap-task-board-api python -c \
             "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/ready', timeout=3)" \
             < /dev/null
+          compose_next exec -T portal-web sh -c 'nginx -t && nginx -s reload' < /dev/null
 
           marker_next="${DEPLOY_PATH}/.deployed-release.env.next"
           umask 077
