@@ -7,7 +7,12 @@
 # creates no service, and cannot enable a browser route by itself.
 services:
   portal-api:
+    depends_on:
+      portal-nats:
+        condition: service_healthy
     environment:
+      NATS_URL: ${NATS_URL:-nats://portal-nats:4222}
+      PORTAL_FEATURE_RESEARCH_RUN_PRODUCER: ${PORTAL_FEATURE_RESEARCH_RUN_PRODUCER:-false}
       PORTAL_FEATURE_RESEARCH_FULL02_PROFILE: ${PORTAL_FEATURE_RESEARCH_FULL02_PROFILE:-false}
       PORTAL_FEATURE_RESEARCH_FULL03_PROFILE: ${PORTAL_FEATURE_RESEARCH_FULL03_PROFILE:-false}
       PORTAL_FEATURE_RESEARCH_FULL04_PROFILE: ${PORTAL_FEATURE_RESEARCH_FULL04_PROFILE:-false}
@@ -35,6 +40,12 @@ services:
       FEATURE_RESEARCH_IMPORTED_EXECUTION: ${CONTROL_API_FEATURE_RESEARCH_IMPORTED_EXECUTION:-false}
       # RS-02 retained current-source reads/ingest; WFO_PROFILE requires it.
       FEATURE_RESEARCH_CURRENT_SOURCE: ${CONTROL_API_FEATURE_RESEARCH_CURRENT_SOURCE:-false}
+      # P12 persisted Run Library BFF reader (independent of P10/P11 worker flags).
+      FEATURE_RESEARCH_RUN_LIBRARY: ${CONTROL_API_FEATURE_RESEARCH_RUN_LIBRARY:-false}
+      # Retained artifact byte verification and optional What-If / VN observed profiles.
+      FEATURE_RESEARCH_ARTIFACT_BYTE_VERIFY: ${CONTROL_API_FEATURE_RESEARCH_ARTIFACT_BYTE_VERIFY:-false}
+      FEATURE_RESEARCH_WHATIF: ${CONTROL_API_FEATURE_RESEARCH_WHATIF:-false}
+      FEATURE_RESEARCH_VN_OBSERVED_PROFILE: ${CONTROL_API_FEATURE_RESEARCH_VN_OBSERVED_PROFILE:-false}
       # P13 is a read-only same-origin Hub over already immutable terminal
       # receipts. It neither starts a worker nor changes P10/P11 flags.
       FEATURE_RESEARCH_EVIDENCE: ${CONTROL_API_FEATURE_RESEARCH_EVIDENCE:-false}
@@ -100,6 +111,8 @@ services:
       PORTAL_FEATURE_RESEARCH_FULL06_PROFILE: ${PORTAL_FEATURE_RESEARCH_FULL06_PROFILE:-false}
       PORTAL_RECIPE_QUALIFICATION_PROFILE_ID: ${PORTAL_RECIPE_QUALIFICATION_PROFILE_ID:-}
       PORTAL_FEATURE_RESEARCH_IMPORTED_EXECUTION: ${PORTAL_FEATURE_RESEARCH_IMPORTED_EXECUTION:-false}
+      PORTAL_FEATURE_RESEARCH_WHATIF: ${PORTAL_FEATURE_RESEARCH_WHATIF:-false}
+      PORTAL_FEATURE_RESEARCH_VN_OBSERVED_PROFILE: ${PORTAL_FEATURE_RESEARCH_VN_OBSERVED_PROFILE:-false}
       CONTROL_API_INTERNAL_URL: ${CONTROL_API_INTERNAL_URL:-http://control-api:4000}
       # Production base compose requires this value. The local fallback only
       # preserves the existing disposable-development default so `config -q`

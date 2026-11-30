@@ -703,6 +703,49 @@ def test_w4_refusal_detail_names_gate_and_field_path() -> None:
     assert refusal_detail(default, {"protocol": "advanced"})["field_path"] == ["walk_forward"]
 
 
+def test_br_s02_22_total_retained_trial_budget_refuses_without_snapshot_leak(tmp_path: Path) -> None:
+    from portal_api.services.research_preflight_snapshot import PREFLIGHT_MAXIMUM_RETAINED_TOTAL_TRIALS
+
+    assert PREFLIGHT_MAXIMUM_RETAINED_TOTAL_TRIALS == 6_400
+    authority = ResearchPreflightSnapshotService(
+        provider=MutableHistoricalProvider(frame(rows=24 * 140)),
+        snapshots=SnapshotStore(tmp_path / "snapshots"),
+        engine_catalog=ResearchEngineCatalogService(REGISTRY_ROOT),
+    )
+
+    def _causal_spec(*, end_exclusive: str, trials: int, schedule: str = "per_fold_causal") -> dict[str, object]:
+        spec = advanced_spec(
+            split_mode="2026-01-11T00:00:00",
+            end_exclusive=end_exclusive,
+            inner={"split_frequency": "single", "window_mode": "expanding", "train_window": "12h", "min_folds": 1},
+        )
+        spec["optimization_schedule"] = schedule
+        spec["optuna_trials"] = trials
+        return spec
+
+    # 17 weekly folds x 400 trials = 6,800 > 6,400 -> fail-closed with zero snapshot writes
+    over_budget = _causal_spec(end_exclusive="2026-05-10T00:00:00", trials=400)
+    before = authority.snapshots.list()
+    error = refusal(lambda: authority.build(payload(over_budget)))
+    assert (error.code, error.field_path, error.gate) == (
+        "RESEARCH_PREFLIGHT_RESOURCE_REFUSED",
+        ("optuna_trials",),
+        "resource_ceiling",
+    )
+    assert "total trial budget" in str(error)
+    assert authority.snapshots.list() == before
+
+    # Exact boundary (16 weekly folds x 400 trials = 6,400) and global schedule stay admitted
+    at_budget = _causal_spec(end_exclusive="2026-05-03T00:00:00", trials=400)
+    ok_boundary = authority.build(payload(at_budget))
+    assert len(ok_boundary["topology"]["folds"]) == 16
+
+    global_same_span = _causal_spec(end_exclusive="2026-05-10T00:00:00", trials=400, schedule="global")
+    global_same_span["walk_forward"].pop("inner")
+    ok_global = authority.build(payload(global_same_span))
+    assert len(ok_global["topology"]["folds"]) == 17
+
+
 # W4 · CG-P08-04 research dataset catalog -------------------------------------
 
 

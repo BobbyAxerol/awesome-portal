@@ -1,0 +1,96 @@
+{
+  "baseline_commit": "00e835b6c732f17601e55e41f6c8bf5f70f8b292",
+  "baseline_ref": "00e835b6c",
+  "changed_files_by_surface": {},
+  "flows": {
+    "QB-F1": {
+      "changed_surfaces": [],
+      "depends_on": [
+        "strategy_kernel",
+        "research_contracts",
+        "research_backend",
+        "research_frontend"
+      ],
+      "reason": "All dependent surfaces are bit-for-bit identical to baseline.",
+      "title": "Alpha Import & Strategy Validation",
+      "verdict": "REUSED_VERIFIED"
+    },
+    "QB-F2": {
+      "changed_surfaces": [],
+      "depends_on": [
+        "engine_pin",
+        "strategy_kernel",
+        "research_contracts",
+        "research_backend",
+        "research_frontend"
+      ],
+      "reason": "All dependent surfaces are bit-for-bit identical to baseline.",
+      "title": "Preflight & Run Create (Full-sample / WFO / Split)",
+      "verdict": "REUSED_VERIFIED"
+    },
+    "QB-F3": {
+      "changed_surfaces": [],
+      "depends_on": [
+        "engine_pin",
+        "strategy_kernel",
+        "research_backend",
+        "research_frontend"
+      ],
+      "reason": "All dependent surfaces are bit-for-bit identical to baseline.",
+      "title": "Live Run Execution, Progress Console & Artifact Persistence",
+      "verdict": "REUSED_VERIFIED"
+    },
+    "QB-F4": {
+      "changed_surfaces": [],
+      "depends_on": [
+        "engine_pin",
+        "research_contracts",
+        "research_backend",
+        "research_frontend"
+      ],
+      "reason": "All dependent surfaces are bit-for-bit identical to baseline.",
+      "title": "Evidence Hub, Metrics/Series, Report & Cross-Fold Replay Continuity",
+      "verdict": "REUSED_VERIFIED"
+    },
+    "QB-F5": {
+      "changed_surfaces": [],
+      "depends_on": [
+        "research_contracts",
+        "research_backend",
+        "research_frontend"
+      ],
+      "reason": "All dependent surfaces are bit-for-bit identical to baseline.",
+      "title": "Compare Runs & Search / Trial Scope",
+      "verdict": "REUSED_VERIFIED"
+    },
+    "QB-F6": {
+      "changed_surfaces": [],
+      "depends_on": [
+        "strategy_kernel",
+        "research_contracts",
+        "research_backend",
+        "research_frontend"
+      ],
+      "reason": "All dependent surfaces are bit-for-bit identical to baseline.",
+      "title": "Freeze, Release Candidate & R1 Governance Handoff",
+      "verdict": "REUSED_VERIFIED"
+    }
+  },
+  "overall_identical": true,
+  "schema_version": "portal.quantbt-surface-fingerprint.v1",
+  "summary": {
+    "reused_verified": 6,
+    "reverify_required": 0,
+    "total_flows": 6
+  },
+  "surface_status": {
+    "engine_pin": "UNCHANGED",
+    "research_backend": "UNCHANGED",
+    "research_contracts": "UNCHANGED",
+    "research_frontend": "UNCHANGED",
+    "strategy_kernel": "UNCHANGED"
+  },
+  "target_commit": "a403a7ee643cc42d83f238d6581826725acff5e7",
+  "target_ref": "a403a7ee6",
+  "worktree_included": false
+}
