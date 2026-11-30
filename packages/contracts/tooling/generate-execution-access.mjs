@@ -68,7 +68,7 @@ const preview=obj({schema_version:{const:'portal.access-preview.v1'},allowed:{ty
 const eligibilityActions=['alpha.read','portfolio.read','portfolio.read_restricted','portfolio.discover_linked','account.read','binding.read','audit.read',
   'governance.r1.read','governance.r2.read','governance.canary.read','governance.live.read',
   'governance.r1.decide','governance.r2.decide','governance.canary.decide','governance.live.decide',
-  'maintenance.read','development.read','capital.fund','capital.initial_grant','capital.top_up','capital.immediate_decrease',
+  'maintenance.read','development.read','capital.fund','capital.return_capital','capital.initial_grant','capital.top_up','capital.immediate_decrease',
   'capital.recall_partial','capital.recall_full','capital.adjust_target_budget','capital.set_root_limit',
   'capital.apply_pending','capital.cancel_remaining','deployment.register'];
 const eligibilityReasons=['FAMILY_CHECK_REQUIRED','NO_CURRENT_PERMISSION','POLICY_PENDING','FIELD_POLICY_PENDING','ACTION_TARGET_UNSUPPORTED'];
@@ -86,7 +86,7 @@ const eligibilityRules={
   'governance.r1.decide':['GOVERNANCE_PLAN',null],'governance.r2.decide':['GOVERNANCE_PLAN',null],
   'governance.canary.decide':['GOVERNANCE_PLAN',null],'governance.live.decide':['GOVERNANCE_PLAN',null],
   'maintenance.read':['TECHNICAL_READ_SCOPE',false],'development.read':['TECHNICAL_READ_SCOPE',false],
-  'capital.fund':['CAPITAL_PREVIEW',true],'capital.initial_grant':['CAPITAL_PREVIEW',true],
+  'capital.fund':['CAPITAL_PREVIEW',true],'capital.return_capital':['CAPITAL_PREVIEW',true],'capital.initial_grant':['CAPITAL_PREVIEW',true],
   'capital.top_up':['CAPITAL_PREVIEW',true],'capital.immediate_decrease':['CAPITAL_PREVIEW',true],
   'capital.recall_partial':['CAPITAL_PREVIEW',true],'capital.recall_full':['CAPITAL_PREVIEW',true],
   'capital.adjust_target_budget':['CAPITAL_PREVIEW',true],'capital.set_root_limit':['CAPITAL_PREVIEW',true],
@@ -105,7 +105,7 @@ const eligibilityKinds={
     .map(action=>[action,['PORTFOLIO','DEPLOYMENT']])),
   ...Object.fromEntries(['maintenance.read','development.read'].map(action=>[action,
     ['ROOT','PORTFOLIO','DEPLOYMENT','ACCOUNT','ALPHA','ALPHA_VERSION','BINDING']])),
-  ...Object.fromEntries(['capital.fund','capital.initial_grant','capital.top_up','capital.immediate_decrease',
+  ...Object.fromEntries(['capital.fund','capital.return_capital','capital.initial_grant','capital.top_up','capital.immediate_decrease',
     'capital.recall_partial','capital.recall_full','capital.adjust_target_budget','capital.set_root_limit']
     .map(action=>[action,['ROOT','PORTFOLIO','DEPLOYMENT']])),
   'capital.apply_pending':['PORTFOLIO','DEPLOYMENT'],'capital.cancel_remaining':['PORTFOLIO','DEPLOYMENT'],

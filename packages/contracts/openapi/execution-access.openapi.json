@@ -245,7 +245,7 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 1024,
-              "pattern": "^(?:alpha\\.read|portfolio\\.read|portfolio\\.read_restricted|portfolio\\.discover_linked|account\\.read|binding\\.read|audit\\.read|governance\\.r1\\.read|governance\\.r2\\.read|governance\\.canary\\.read|governance\\.live\\.read|governance\\.r1\\.decide|governance\\.r2\\.decide|governance\\.canary\\.decide|governance\\.live\\.decide|maintenance\\.read|development\\.read|capital\\.fund|capital\\.initial_grant|capital\\.top_up|capital\\.immediate_decrease|capital\\.recall_partial|capital\\.recall_full|capital\\.adjust_target_budget|capital\\.set_root_limit|capital\\.apply_pending|capital\\.cancel_remaining|deployment\\.register)(?:,(?:alpha\\.read|portfolio\\.read|portfolio\\.read_restricted|portfolio\\.discover_linked|account\\.read|binding\\.read|audit\\.read|governance\\.r1\\.read|governance\\.r2\\.read|governance\\.canary\\.read|governance\\.live\\.read|governance\\.r1\\.decide|governance\\.r2\\.decide|governance\\.canary\\.decide|governance\\.live\\.decide|maintenance\\.read|development\\.read|capital\\.fund|capital\\.initial_grant|capital\\.top_up|capital\\.immediate_decrease|capital\\.recall_partial|capital\\.recall_full|capital\\.adjust_target_budget|capital\\.set_root_limit|capital\\.apply_pending|capital\\.cancel_remaining|deployment\\.register)){0,15}$(?![\\s\\S])",
+              "pattern": "^(?:alpha\\.read|portfolio\\.read|portfolio\\.read_restricted|portfolio\\.discover_linked|account\\.read|binding\\.read|audit\\.read|governance\\.r1\\.read|governance\\.r2\\.read|governance\\.canary\\.read|governance\\.live\\.read|governance\\.r1\\.decide|governance\\.r2\\.decide|governance\\.canary\\.decide|governance\\.live\\.decide|maintenance\\.read|development\\.read|capital\\.fund|capital\\.return_capital|capital\\.initial_grant|capital\\.top_up|capital\\.immediate_decrease|capital\\.recall_partial|capital\\.recall_full|capital\\.adjust_target_budget|capital\\.set_root_limit|capital\\.apply_pending|capital\\.cancel_remaining|deployment\\.register)(?:,(?:alpha\\.read|portfolio\\.read|portfolio\\.read_restricted|portfolio\\.discover_linked|account\\.read|binding\\.read|audit\\.read|governance\\.r1\\.read|governance\\.r2\\.read|governance\\.canary\\.read|governance\\.live\\.read|governance\\.r1\\.decide|governance\\.r2\\.decide|governance\\.canary\\.decide|governance\\.live\\.decide|maintenance\\.read|development\\.read|capital\\.fund|capital\\.return_capital|capital\\.initial_grant|capital\\.top_up|capital\\.immediate_decrease|capital\\.recall_partial|capital\\.recall_full|capital\\.adjust_target_budget|capital\\.set_root_limit|capital\\.apply_pending|capital\\.cancel_remaining|deployment\\.register)){0,15}$(?![\\s\\S])",
               "allOf": [
                 {
                   "not": {
@@ -335,6 +335,11 @@
                 {
                   "not": {
                     "pattern": "(?:^|,)capital\\.fund(?:,[^,]+)*,capital\\.fund(?:,|$)"
+                  }
+                },
+                {
+                  "not": {
+                    "pattern": "(?:^|,)capital\\.return_capital(?:,[^,]+)*,capital\\.return_capital(?:,|$)"
                   }
                 },
                 {
@@ -606,7 +611,7 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 1024,
-              "pattern": "^(?:alpha\\.read|portfolio\\.read|portfolio\\.read_restricted|portfolio\\.discover_linked|account\\.read|binding\\.read|audit\\.read|governance\\.r1\\.read|governance\\.r2\\.read|governance\\.canary\\.read|governance\\.live\\.read|governance\\.r1\\.decide|governance\\.r2\\.decide|governance\\.canary\\.decide|governance\\.live\\.decide|maintenance\\.read|development\\.read|capital\\.fund|capital\\.initial_grant|capital\\.top_up|capital\\.immediate_decrease|capital\\.recall_partial|capital\\.recall_full|capital\\.adjust_target_budget|capital\\.set_root_limit|capital\\.apply_pending|capital\\.cancel_remaining|deployment\\.register)(?:,(?:alpha\\.read|portfolio\\.read|portfolio\\.read_restricted|portfolio\\.discover_linked|account\\.read|binding\\.read|audit\\.read|governance\\.r1\\.read|governance\\.r2\\.read|governance\\.canary\\.read|governance\\.live\\.read|governance\\.r1\\.decide|governance\\.r2\\.decide|governance\\.canary\\.decide|governance\\.live\\.decide|maintenance\\.read|development\\.read|capital\\.fund|capital\\.initial_grant|capital\\.top_up|capital\\.immediate_decrease|capital\\.recall_partial|capital\\.recall_full|capital\\.adjust_target_budget|capital\\.set_root_limit|capital\\.apply_pending|capital\\.cancel_remaining|deployment\\.register)){0,15}$(?![\\s\\S])",
+              "pattern": "^(?:alpha\\.read|portfolio\\.read|portfolio\\.read_restricted|portfolio\\.discover_linked|account\\.read|binding\\.read|audit\\.read|governance\\.r1\\.read|governance\\.r2\\.read|governance\\.canary\\.read|governance\\.live\\.read|governance\\.r1\\.decide|governance\\.r2\\.decide|governance\\.canary\\.decide|governance\\.live\\.decide|maintenance\\.read|development\\.read|capital\\.fund|capital\\.return_capital|capital\\.initial_grant|capital\\.top_up|capital\\.immediate_decrease|capital\\.recall_partial|capital\\.recall_full|capital\\.adjust_target_budget|capital\\.set_root_limit|capital\\.apply_pending|capital\\.cancel_remaining|deployment\\.register)(?:,(?:alpha\\.read|portfolio\\.read|portfolio\\.read_restricted|portfolio\\.discover_linked|account\\.read|binding\\.read|audit\\.read|governance\\.r1\\.read|governance\\.r2\\.read|governance\\.canary\\.read|governance\\.live\\.read|governance\\.r1\\.decide|governance\\.r2\\.decide|governance\\.canary\\.decide|governance\\.live\\.decide|maintenance\\.read|development\\.read|capital\\.fund|capital\\.return_capital|capital\\.initial_grant|capital\\.top_up|capital\\.immediate_decrease|capital\\.recall_partial|capital\\.recall_full|capital\\.adjust_target_budget|capital\\.set_root_limit|capital\\.apply_pending|capital\\.cancel_remaining|deployment\\.register)){0,15}$(?![\\s\\S])",
               "allOf": [
                 {
                   "not": {
@@ -696,6 +701,11 @@
                 {
                   "not": {
                     "pattern": "(?:^|,)capital\\.fund(?:,[^,]+)*,capital\\.fund(?:,|$)"
+                  }
+                },
+                {
+                  "not": {
+                    "pattern": "(?:^|,)capital\\.return_capital(?:,[^,]+)*,capital\\.return_capital(?:,|$)"
                   }
                 },
                 {
@@ -3241,6 +3251,7 @@
           "maintenance.read",
           "development.read",
           "capital.fund",
+          "capital.return_capital",
           "capital.initial_grant",
           "capital.top_up",
           "capital.immediate_decrease",
@@ -3301,7 +3312,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 1024,
-            "pattern": "^(?:alpha\\.read|portfolio\\.read|portfolio\\.read_restricted|portfolio\\.discover_linked|account\\.read|binding\\.read|audit\\.read|governance\\.r1\\.read|governance\\.r2\\.read|governance\\.canary\\.read|governance\\.live\\.read|governance\\.r1\\.decide|governance\\.r2\\.decide|governance\\.canary\\.decide|governance\\.live\\.decide|maintenance\\.read|development\\.read|capital\\.fund|capital\\.initial_grant|capital\\.top_up|capital\\.immediate_decrease|capital\\.recall_partial|capital\\.recall_full|capital\\.adjust_target_budget|capital\\.set_root_limit|capital\\.apply_pending|capital\\.cancel_remaining|deployment\\.register)(?:,(?:alpha\\.read|portfolio\\.read|portfolio\\.read_restricted|portfolio\\.discover_linked|account\\.read|binding\\.read|audit\\.read|governance\\.r1\\.read|governance\\.r2\\.read|governance\\.canary\\.read|governance\\.live\\.read|governance\\.r1\\.decide|governance\\.r2\\.decide|governance\\.canary\\.decide|governance\\.live\\.decide|maintenance\\.read|development\\.read|capital\\.fund|capital\\.initial_grant|capital\\.top_up|capital\\.immediate_decrease|capital\\.recall_partial|capital\\.recall_full|capital\\.adjust_target_budget|capital\\.set_root_limit|capital\\.apply_pending|capital\\.cancel_remaining|deployment\\.register)){0,15}$(?![\\s\\S])",
+            "pattern": "^(?:alpha\\.read|portfolio\\.read|portfolio\\.read_restricted|portfolio\\.discover_linked|account\\.read|binding\\.read|audit\\.read|governance\\.r1\\.read|governance\\.r2\\.read|governance\\.canary\\.read|governance\\.live\\.read|governance\\.r1\\.decide|governance\\.r2\\.decide|governance\\.canary\\.decide|governance\\.live\\.decide|maintenance\\.read|development\\.read|capital\\.fund|capital\\.return_capital|capital\\.initial_grant|capital\\.top_up|capital\\.immediate_decrease|capital\\.recall_partial|capital\\.recall_full|capital\\.adjust_target_budget|capital\\.set_root_limit|capital\\.apply_pending|capital\\.cancel_remaining|deployment\\.register)(?:,(?:alpha\\.read|portfolio\\.read|portfolio\\.read_restricted|portfolio\\.discover_linked|account\\.read|binding\\.read|audit\\.read|governance\\.r1\\.read|governance\\.r2\\.read|governance\\.canary\\.read|governance\\.live\\.read|governance\\.r1\\.decide|governance\\.r2\\.decide|governance\\.canary\\.decide|governance\\.live\\.decide|maintenance\\.read|development\\.read|capital\\.fund|capital\\.return_capital|capital\\.initial_grant|capital\\.top_up|capital\\.immediate_decrease|capital\\.recall_partial|capital\\.recall_full|capital\\.adjust_target_budget|capital\\.set_root_limit|capital\\.apply_pending|capital\\.cancel_remaining|deployment\\.register)){0,15}$(?![\\s\\S])",
             "allOf": [
               {
                 "not": {
@@ -3391,6 +3402,11 @@
               {
                 "not": {
                   "pattern": "(?:^|,)capital\\.fund(?:,[^,]+)*,capital\\.fund(?:,|$)"
+                }
+              },
+              {
+                "not": {
+                  "pattern": "(?:^|,)capital\\.return_capital(?:,[^,]+)*,capital\\.return_capital(?:,|$)"
                 }
               },
               {
@@ -3950,6 +3966,28 @@
               "properties": {
                 "action": {
                   "const": "capital.fund"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "properties": {
+                "family_check": {
+                  "const": "CAPITAL_PREVIEW"
+                },
+                "step_up_required": {
+                  "const": true
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "capital.return_capital"
                 }
               },
               "required": [
@@ -4682,6 +4720,21 @@
                   "properties": {
                     "action": {
                       "const": "capital.fund"
+                    }
+                  },
+                  "required": [
+                    "action"
+                  ]
+                },
+                "minContains": 0,
+                "maxContains": 1
+              },
+              {
+                "contains": {
+                  "type": "object",
+                  "properties": {
+                    "action": {
+                      "const": "capital.return_capital"
                     }
                   },
                   "required": [
@@ -6323,6 +6376,87 @@
                     "if": {
                       "properties": {
                         "action": {
+                          "const": "capital.return_capital"
+                        }
+                      },
+                      "required": [
+                        "action"
+                      ]
+                    },
+                    "then": {
+                      "properties": {
+                        "reason_class": {
+                          "not": {
+                            "const": "ACTION_TARGET_UNSUPPORTED"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "actions": {
+                  "items": {
+                    "if": {
+                      "properties": {
+                        "action": {
+                          "const": "capital.return_capital"
+                        }
+                      },
+                      "required": [
+                        "action"
+                      ]
+                    },
+                    "then": {
+                      "properties": {
+                        "permission": {
+                          "const": "UNAVAILABLE"
+                        },
+                        "reason_class": {
+                          "enum": [
+                            "ACTION_TARGET_UNSUPPORTED",
+                            "POLICY_PENDING"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "resource": {
+                  "properties": {
+                    "kind": {
+                      "enum": [
+                        "ROOT",
+                        "PORTFOLIO",
+                        "DEPLOYMENT"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                }
+              },
+              "required": [
+                "resource"
+              ]
+            },
+            "then": {
+              "properties": {
+                "actions": {
+                  "items": {
+                    "if": {
+                      "properties": {
+                        "action": {
                           "const": "capital.initial_grant"
                         }
                       },
@@ -7196,7 +7330,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 1024,
-            "pattern": "^(?:alpha\\.read|portfolio\\.read|portfolio\\.read_restricted|portfolio\\.discover_linked|account\\.read|binding\\.read|audit\\.read|governance\\.r1\\.read|governance\\.r2\\.read|governance\\.canary\\.read|governance\\.live\\.read|governance\\.r1\\.decide|governance\\.r2\\.decide|governance\\.canary\\.decide|governance\\.live\\.decide|maintenance\\.read|development\\.read|capital\\.fund|capital\\.initial_grant|capital\\.top_up|capital\\.immediate_decrease|capital\\.recall_partial|capital\\.recall_full|capital\\.adjust_target_budget|capital\\.set_root_limit|capital\\.apply_pending|capital\\.cancel_remaining|deployment\\.register)(?:,(?:alpha\\.read|portfolio\\.read|portfolio\\.read_restricted|portfolio\\.discover_linked|account\\.read|binding\\.read|audit\\.read|governance\\.r1\\.read|governance\\.r2\\.read|governance\\.canary\\.read|governance\\.live\\.read|governance\\.r1\\.decide|governance\\.r2\\.decide|governance\\.canary\\.decide|governance\\.live\\.decide|maintenance\\.read|development\\.read|capital\\.fund|capital\\.initial_grant|capital\\.top_up|capital\\.immediate_decrease|capital\\.recall_partial|capital\\.recall_full|capital\\.adjust_target_budget|capital\\.set_root_limit|capital\\.apply_pending|capital\\.cancel_remaining|deployment\\.register)){0,15}$(?![\\s\\S])",
+            "pattern": "^(?:alpha\\.read|portfolio\\.read|portfolio\\.read_restricted|portfolio\\.discover_linked|account\\.read|binding\\.read|audit\\.read|governance\\.r1\\.read|governance\\.r2\\.read|governance\\.canary\\.read|governance\\.live\\.read|governance\\.r1\\.decide|governance\\.r2\\.decide|governance\\.canary\\.decide|governance\\.live\\.decide|maintenance\\.read|development\\.read|capital\\.fund|capital\\.return_capital|capital\\.initial_grant|capital\\.top_up|capital\\.immediate_decrease|capital\\.recall_partial|capital\\.recall_full|capital\\.adjust_target_budget|capital\\.set_root_limit|capital\\.apply_pending|capital\\.cancel_remaining|deployment\\.register)(?:,(?:alpha\\.read|portfolio\\.read|portfolio\\.read_restricted|portfolio\\.discover_linked|account\\.read|binding\\.read|audit\\.read|governance\\.r1\\.read|governance\\.r2\\.read|governance\\.canary\\.read|governance\\.live\\.read|governance\\.r1\\.decide|governance\\.r2\\.decide|governance\\.canary\\.decide|governance\\.live\\.decide|maintenance\\.read|development\\.read|capital\\.fund|capital\\.return_capital|capital\\.initial_grant|capital\\.top_up|capital\\.immediate_decrease|capital\\.recall_partial|capital\\.recall_full|capital\\.adjust_target_budget|capital\\.set_root_limit|capital\\.apply_pending|capital\\.cancel_remaining|deployment\\.register)){0,15}$(?![\\s\\S])",
             "allOf": [
               {
                 "not": {
@@ -7286,6 +7420,11 @@
               {
                 "not": {
                   "pattern": "(?:^|,)capital\\.fund(?:,[^,]+)*,capital\\.fund(?:,|$)"
+                }
+              },
+              {
+                "not": {
+                  "pattern": "(?:^|,)capital\\.return_capital(?:,[^,]+)*,capital\\.return_capital(?:,|$)"
                 }
               },
               {
@@ -7831,6 +7970,28 @@
               "properties": {
                 "action": {
                   "const": "capital.fund"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "properties": {
+                "family_check": {
+                  "const": "CAPITAL_PREVIEW"
+                },
+                "step_up_required": {
+                  "const": true
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "capital.return_capital"
                 }
               },
               "required": [
@@ -8881,6 +9042,21 @@
                         "properties": {
                           "action": {
                             "const": "capital.fund"
+                          }
+                        },
+                        "required": [
+                          "action"
+                        ]
+                      },
+                      "minContains": 0,
+                      "maxContains": 1
+                    },
+                    {
+                      "contains": {
+                        "type": "object",
+                        "properties": {
+                          "action": {
+                            "const": "capital.return_capital"
                           }
                         },
                         "required": [
@@ -10469,6 +10645,87 @@
                             "properties": {
                               "action": {
                                 "const": "capital.fund"
+                              }
+                            },
+                            "required": [
+                              "action"
+                            ]
+                          },
+                          "then": {
+                            "properties": {
+                              "permission": {
+                                "const": "UNAVAILABLE"
+                              },
+                              "reason_class": {
+                                "enum": [
+                                  "ACTION_TARGET_UNSUPPORTED",
+                                  "POLICY_PENDING"
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "resource": {
+                        "properties": {
+                          "kind": {
+                            "enum": [
+                              "ROOT",
+                              "PORTFOLIO",
+                              "DEPLOYMENT"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "resource"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "actions": {
+                        "items": {
+                          "if": {
+                            "properties": {
+                              "action": {
+                                "const": "capital.return_capital"
+                              }
+                            },
+                            "required": [
+                              "action"
+                            ]
+                          },
+                          "then": {
+                            "properties": {
+                              "reason_class": {
+                                "not": {
+                                  "const": "ACTION_TARGET_UNSUPPORTED"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "else": {
+                    "properties": {
+                      "actions": {
+                        "items": {
+                          "if": {
+                            "properties": {
+                              "action": {
+                                "const": "capital.return_capital"
                               }
                             },
                             "required": [

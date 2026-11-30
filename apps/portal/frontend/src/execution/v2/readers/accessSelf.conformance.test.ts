@@ -11,14 +11,14 @@
  *     navigation bodies, digest-checked) plus the schemas' own `examples`: all
  *     schema-valid, all read. The closed words, the action -> family/step-up
  *     table and the four feature names the reader holds are compared with the
- *     schema's enums and its 28 `if/then` blocks, so a word added to the
+ *     schema's enums and its 29 `if/then` blocks, so a word added to the
  *     contract fails here, not on a screen.
  * L1  state matrices, the schema as oracle (reader accepts <=> schema valid):
  *       A  one eligibility row, pairwise: action x permission x reason x copy key
  *          x grant_ref x authority x step-up x family
  *       B  permission x reason x copy key x grant_ref x authority, full
  *       C  rows per body: 0, 1, 16, 17 x repeated action x unknown action
- *       H  action x resource kind x answer (28 x 8 x 5): the target-kind rules
+ *       H  action x resource kind x answer (29 x 8 x 5): the target-kind rules
  *       D  navigation: read mode x the state/authority of each of the 4 features
  *       E  navigation: every order of the four features (only one is the contract)
  *       F  requests: action count x repeat x unknown x selector -> URL or null
@@ -203,7 +203,7 @@ describe("L0 · canonical, verbatim", () => {
     expect(MAX_ELIGIBILITY_ACTIONS).toBe(((loadSchema(OPENAPI).components as Draft).schemas.AccessEligibility.properties.actions.maxItems));
   });
 
-  it("the action -> family and step-up table is the schema's 28 if/then blocks", () => {
+  it("the action -> family and step-up table is the schema's 29 if/then blocks", () => {
     const blocks = ((loadSchema(OPENAPI).components as Draft).schemas.AccessEligibilityRow.allOf as Draft[]).filter((entry) => entry.if?.properties?.action?.const !== undefined);
     expect(blocks).toHaveLength(ELIGIBILITY_ACTIONS.length);
     const fromSchema: Record<string, { family: string; stepUp: boolean | null }> = {};
@@ -213,7 +213,7 @@ describe("L0 · canonical, verbatim", () => {
     expect(fromSchema).toEqual(JSON.parse(JSON.stringify(ELIGIBILITY_ACTION_RULES)));
   });
 
-  it("the action -> resource-kind table is the schema's 28 target rules, word for word (nothing derived)", () => {
+  it("the action -> resource-kind table is the schema's 29 target rules, word for word (nothing derived)", () => {
     expect(TARGET_RULES).toHaveLength(ELIGIBILITY_ACTIONS.length);
     expect(Object.keys(KINDS_FROM_SCHEMA).sort()).toEqual([...ELIGIBILITY_ACTIONS].sort());
     expect(JSON.parse(JSON.stringify(ELIGIBILITY_ACTION_KINDS))).toEqual(KINDS_FROM_SCHEMA);
@@ -295,7 +295,7 @@ describe("L1 · matrix A · one eligibility row, pairwise", () => {
   });
 });
 
-describe("L1 · matrix H · action x resource kind x permission/reason (28 x 8 x 6)", () => {
+describe("L1 · matrix H · action x resource kind x permission/reason (29 x 8 x 6)", () => {
   // From the contract's sentence, not from the schema: a supported kind never answers ACTION_TARGET_UNSUPPORTED;
   // an unsupported kind answers UNAVAILABLE with ACTION_TARGET_UNSUPPORTED or POLICY_PENDING and nothing else, never ALLOWED.
   const ANSWERS = [
@@ -308,12 +308,12 @@ describe("L1 · matrix H · action x resource kind x permission/reason (28 x 8 x
   const cells = ELIGIBILITY_ACTIONS.flatMap((action) => ACCESS_RESOURCE_KINDS.flatMap((kind) => ANSWERS.map((answer) => ({ action, kind, answer }))));
 
   it("prints the matrix size and how many cells each side accepts", () => {
-    expect(cells).toHaveLength(28 * 8 * 5);
+    expect(cells).toHaveLength(29 * 8 * 5);
     const accepted = cells.filter((c) => accept(supports(c.action, c.kind), c.answer.name));
     console.info(`accessSelf H (action x kind x answer): ${cells.length} cells, ${accepted.length} accepted`);
-    // 28 actions x 5 kinds' worth of supported cells (4 answers each) + unsupported cells (2 answers each).
+    // 29 actions x 5 kinds' worth of supported cells (4 answers each) + unsupported cells (2 answers each).
     const supportedPairs = ELIGIBILITY_ACTIONS.reduce((n, a) => n + ACCESS_RESOURCE_KINDS.filter((k) => supports(a, k)).length, 0);
-    expect(accepted).toHaveLength(supportedPairs * 4 + (28 * 8 - supportedPairs) * 2);
+    expect(accepted).toHaveLength(supportedPairs * 4 + (29 * 8 - supportedPairs) * 2);
   });
 
   it("USER supports no action: every action on a USER is UNAVAILABLE with ACTION_TARGET_UNSUPPORTED or POLICY_PENDING", () => {
@@ -416,7 +416,7 @@ describe("L1 · matrix C · rows per body", () => {
     ["one", distinct(1)],
     ["sixteen distinct", distinct(16)],
     ["seventeen distinct", distinct(17)],
-    ["all twenty-eight", distinct(28)],
+    ["all twenty-nine", distinct(29)],
     ["two, the same action", ["portfolio.read", "portfolio.read"]],
     ["sixteen with one repeated", [...distinct(15), "alpha.read"]],
     ["one unknown action", ["portfolio.write"]],

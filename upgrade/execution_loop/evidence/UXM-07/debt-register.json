@@ -1,7 +1,7 @@
 {
   "phase": "UXM-07",
-  "updated": "2026-10-23",
-  "reconciled_at_head": "799effc8",
+  "updated": "2026-12-01",
+  "reconciled_at_head": "5f4cd54a3",
   "open": [
     {
       "id": "DEBT-UXM07-008",
@@ -15,10 +15,10 @@
     {
       "id": "DEBT-UXM07-011",
       "title": "Readers for self-eligibility/self-navigation/currency exist but are not wired",
-      "where": "Done: readers 4b12bb0c, W1/W3 a68f17a6, self-only route 9c90e68a, projection times 84f0ee53, W2 9d0eb97f (tokens are the served feature ids), W6 b2e00eea (Portfolio 360 Actions rail asks the self-eligibility batch once, only while open and with a workspace in the address, for PORTFOLIO x initial_grant, top_up, recall_partial, recall_full, adjust_target_budget; ALLOWED is a sentence, never an enabled button; tests in portfolio/railEligibility.test.tsx). Remaining: (a) access/index.tsx still prints \"Not published (FE-015)\" for per-action eligibility: the Access page asks per resource and action and has neither, so it deliberately does not read; \"Not read yet by this screen\" is Bobby's to approve; (b) controls with no action in the 28-action vocabulary keep Not published (FE-015) with the missing item named: Return capital, Lock allocation, Deploy version (Portfolio rail), Rotate credential (Account 360, REVISE_BINDING family not commissioned), acknowledge/mitigate/resolve (Operations); (c) the cockpit StepUpBlock has no caller: no cockpit decision names a capital action; (d) the lab double answers the rail question with a typed 404 (the canonical fixture states a different question, and the double invents no row), so the lab shows the unavailable state only; the other states are pinned in unit tests built from the canonical batch case.",
+      "where": "Done: readers 4b12bb0c, W1/W3 a68f17a6, self-only route 9c90e68a, projection times 84f0ee53, W2 9d0eb97f (tokens are the served feature ids), W6 b2e00eea (Portfolio 360 Actions rail asks the self-eligibility batch once, only while open and with a workspace in the address, for PORTFOLIO x initial_grant, top_up, recall_partial, recall_full, adjust_target_budget; ALLOWED is a sentence, never an enabled button; tests in portfolio/railEligibility.test.tsx). Remaining: (a) access/index.tsx still prints \"Not published (FE-015)\" for per-action eligibility: the Access page asks per resource and action and has neither, so it deliberately does not read; \"Not read yet by this screen\" is Bobby's to approve; (b) controls with no action in the 29-action vocabulary keep Not published (FE-015) with the missing item named: Lock allocation, Deploy version (Portfolio rail), Rotate credential (Account 360, REVISE_BINDING family not commissioned), acknowledge/mitigate/resolve (Operations); (c) the cockpit StepUpBlock has no caller: no cockpit decision names a capital action; (d) the lab double answers the rail question with a typed 404 (the canonical fixture states a different question, and the double invents no row), so the lab shows the unavailable state only; the other states are pinned in unit tests built from the canonical batch case.",
       "consequence": "FE-037 stays provisional until Codex answers Q1-Q5 in consumer-review-self-contracts-2026-10-19.md; wiring plan W1-W8 is documented, not built. Navigation projection must stay menu-only (RK-1). Wording decision owed (Bobby/Codex): the Access cell 'Not published (FE-015)' for per-action eligibility may be stale now that portal.self-eligibility.v1 is published; proposed 'Not read yet by this screen' until the route is served and wired.",
       "owner": "Bobby (Access cell wording) and Codex/PM (missing eligibility actions); Claude for the rest",
-      "status": "NARROWED (W6 wired on the Portfolio rail; typed absences listed)",
+      "status": "NARROWED (2026-12-01: W6 wired; capital.return_capital added; lock/deploy/rotate_credential remain)",
       "next_action": "Codex/PM: say which actions (if any) cover return, lock, deploy-version, binding credential rotation and the operator writes, or confirm none; and which approval gate carries a capital action for the cockpit step-up. Bobby: Access cell wording and the proposed reason-class copy used on the rail. Claude: wire each new action when published; re-run the rail tests."
     },
     {
@@ -143,12 +143,12 @@
     },
     {
       "id": "DEBT-UXM07-042",
-      "title": "Eligibility vocabulary has no action for several rail and operator controls",
-      "where": "readers/accessSelf.ts ELIGIBILITY_ACTION_RULES (28 actions): no action for returning capital (capital.return_capital exists in ACCESS_ACTIONS but not in the eligibility vocabulary), locking an allocation, starting a version on an account (deployment.register registers an instance), rotating a binding credential (REVISE_BINDING, COMMAND_FAMILY_NOT_COMMISSIONED), acknowledge/mitigate/resolve an incident",
-      "consequence": "Those controls cannot say why they are off from a server fact; they keep Not published (FE-015) with the missing item named.",
+      "title": "Eligibility vocabulary has no action for lock and deploy controls (capital.return_capital closed)",
+      "where": "Closed for returning capital (2026-12-01): capital.return_capital added to ROW_ACTIONS/RULES (self-eligibility.ts), CAPITAL_STEP_UP_ACTIONS (step-up-family.ts), execution-access.openapi.json, readers/accessSelf.ts (29 actions), and portfolio/railEligibility.ts (RAIL_ELIGIBILITY_MAP.return). Remaining: lock and deploy controls still have no dedicated action in ACCESS_ACTIONS.",
+      "consequence": "Return capital now queries self-eligibility cleanly; Lock allocation and Deploy version stay Not published (FE-015).",
       "proposed": "Codex/PM publish an action (and its family) for each control they want eligibility for, or confirm that none exists.",
       "owner": "Codex / PM (vocabulary); Claude wires on publish",
-      "status": "PARTIAL_SOURCE_DELIVERY (2026-10-22: incident advisory published; other controls remain explicitly NOT_COMMISSIONED; consumer/install pending)",
+      "status": "NARROWED (2026-12-01: capital.return_capital delivered; lock/deploy remain pending ACCESS_ACTIONS)",
       "opened": "2026-10-21",
       "next_action": "Codex source support: GET /operations/incidents/:incident_id/eligibility, executionIncidentActionEligibilityGetV1 / IncidentActionEligibility; canonical open/mitigation_ready/resolution_ready/resolved fixtures. Existing Portal ADMIN workflow only, exact POST hash/version checks and SCOPED_V2 refusal retained. Actual TypeScript build, disposable incident HTTP/workflow4/4, existing boundary4/4, fresh migrations/restore and exact cell cleanup PASS 2026-10-22. Claude consumes sibling route in existing rail, not maintenance.execute or a new grant action. Return capital, allocation lock, deployment activation and credential rotation remain NOT_COMMISSIONED as CODEX_DEBT030_042_DISPOSITION_2026-10-21.md; never alias recall/register to them. Receipt: evidence/ELP2-10/CLAUDE_LOCAL_BACKEND_SUPPORT_2026-10-22.md. Source-only; runtime/consumer/browser pending."
     },
@@ -221,13 +221,13 @@
     },
     {
       "id": "DEBT-UXM07-050",
-      "title": "Fleet Archived tab content, Fleet Map view and the Since-your-last-visit digest are not built (Archived Alphas is a Fleet lens in the V2 Screens artifact, not a screen)",
-      "where": "V2 Screens artifact X7Aqzz9rEA4Q51C7ifnKAQ; Fleet \"Archived list: Not available\"; see HIFI_LOWFI_GAP_AUDIT_2026-10-22.md section 5",
+      "title": "Fleet Archived tab content and Since-your-last-visit digest are not built (FleetMap built)",
+      "where": "FleetMap.tsx exists at apps/portal/frontend/src/execution/v2/screens/fleet/FleetMap.tsx (closure verified 2026-12-01); Archived Alphas tab content and the Since-your-last-visit digest remain unbuilt (see HIFI_LOWFI_GAP_AUDIT_2026-10-22.md section 5).",
       "consequence": "The Archived lens, heat map and digest drawn in the artifact are absent. Sidebar and Waivers/Exit Reviews placement already match the artifact.",
       "proposed": "Build the Archived lens, Map view and digest on fixture with per-cell unavailable states; real data waits on the archive and feed contracts.",
       "opened": "2026-10-22",
       "owner": "Claude (build, fixture-only); Bobby (go)",
-      "status": "OPEN (found 2026-10-22; not previously tracked) || UPDATE 2026-10-23 (closeout §7): the Fleet Map is implemented independently of the still-open Archived lens and the since-last-visit digest (digest needs a persisted user-scoped baseline, FE-CAT-5; absence is typed until it exists)."
+      "status": "NARROWED (2026-12-01: FleetMap.tsx implemented; Archived lens and digest remain open)"
     },
     {
       "id": "DEBT-UXM07-051",
@@ -241,13 +241,13 @@
     },
     {
       "id": "DEBT-UXM07-052",
-      "title": "Accounts list reads two resources per row (N+1) for Physical equity, Virtual headroom and Check",
-      "where": "src/execution/v2/screens/account/reads.ts (listRowFacts), ROW_FACTS_CAP=20, concurrency 4",
+      "title": "Accounts list falls back to per-row reads (N+1) only when upstream list_figures are omitted",
+      "where": "FE consumer (AccountsList.tsx / listFactsFromFigures) and BE batch reader (createRetainedBindingFinancialBatchSource wired in app.module.ts:521, execution_binding_projection.list_figures) verified at 25 rows (> ROW_FACTS_CAP=20) with 0 N+1 calls in listFigures.test.tsx and manager-binding-figures.spec.ts. Runtime population remains blocked strictly on upstream Edge/TS BINDING_FINANCIAL_REFRESH_SOURCE inputs (N28 binding.full-exposure-population + broker_account_sync_effective.native_equity; see FE_CAT_4_BINDINGS_LIST_FIGURES_2026-10-23.md — wallet_balance/internal balances must never substitute for native_equity).",
       "consequence": "Up to 40 extra reads per list view; rows beyond 20 show a typed absence and the footer says so. Acceptable on the fixture lane, not at real scale.",
       "proposed": "Backend request: add physical_equity, virtual_used, headroom and check (or an aggregate per binding) to the bindings list row, and per-environment counts for the ALL/ISSUES/REAL-FUNDED/PAPER/TESTNET tabs. Then delete listRowFacts.",
       "opened": "2026-10-22",
       "owner": "Codex (contract); Claude (consumer)",
-      "status": "OPEN"
+      "status": "NARROWED (2026-12-01: FE + BE batch reader delivered & verified at >20 rows; blocked only on upstream Edge/TS source)"
     },
     {
       "id": "DEBT-UXM07-053",

@@ -663,7 +663,7 @@ describe("C3 current self projection — canonical TEST_ONLY schemas, never inst
     expect(normalized.actions).toEqual(["portfolio.read", "capital.top_up"]);
     for (const actions of ["", "*", "portfolio.read,", "portfolio.read,portfolio.read",
       "portfolio.read,capital.top_up,portfolio.read", "portfolio.read, capital.top_up", "portfolio.read\n",
-      "capital.return_capital", "execution.accounts.read", ROW_ACTIONS.slice(0, 17).join(","),
+      "capital.preview", "execution.accounts.read", ROW_ACTIONS.slice(0, 17).join(","),
       ["portfolio.read", "capital.top_up"]]) {
       const value = { ...good, actions };
       expect(validates("AccessEligibilityQuery", value), JSON.stringify(actions)).toBe(false);

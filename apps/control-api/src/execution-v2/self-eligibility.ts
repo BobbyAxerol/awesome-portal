@@ -38,7 +38,7 @@ export const ROW_ACTIONS = ["alpha.read", "portfolio.read", "portfolio.read_rest
   "portfolio.discover_linked", "account.read", "binding.read", "audit.read",
   "governance.r1.read", "governance.r2.read", "governance.canary.read", "governance.live.read",
   "governance.r1.decide", "governance.r2.decide", "governance.canary.decide", "governance.live.decide",
-  "maintenance.read", "development.read", "capital.fund", "capital.initial_grant", "capital.top_up",
+  "maintenance.read", "development.read", "capital.fund", "capital.return_capital", "capital.initial_grant", "capital.top_up",
   "capital.immediate_decrease", "capital.recall_partial", "capital.recall_full",
   "capital.adjust_target_budget", "capital.set_root_limit", "capital.apply_pending",
   "capital.cancel_remaining", "deployment.register"] as const satisfies readonly AccessAction[];
@@ -154,7 +154,7 @@ export const RULES: Readonly<Record<RowAction, Rule>> = {
   "governance.r1.decide": governancePlan, "governance.r2.decide": governancePlan,
   "governance.canary.decide": governancePlan, "governance.live.decide": governancePlan,
   "maintenance.read": technical, "development.read": technical,
-  "capital.fund": capital, "capital.initial_grant": capital, "capital.top_up": capital,
+  "capital.fund": capital, "capital.return_capital": capital, "capital.initial_grant": capital, "capital.top_up": capital,
   "capital.immediate_decrease": capital, "capital.recall_partial": capital, "capital.recall_full": capital,
   "capital.adjust_target_budget": capital, "capital.set_root_limit": capital,
   "capital.apply_pending": { kinds: ["PORTFOLIO", "DEPLOYMENT"], family: "PENDING_CONTROL_PREVIEW", stepUp: true },

@@ -65,7 +65,7 @@ export const ELIGIBILITY_FAMILY_CHECKS = [
 export type EligibilityFamilyCheck = (typeof ELIGIBILITY_FAMILY_CHECKS)[number];
 
 /**
- * The 28 actions the projection answers (`AccessEligibilityAction`), each with
+ * The 29 actions the projection answers (`AccessEligibilityAction`), each with
  * the family the follow-up check belongs to and whether that follow-up needs a
  * step-up. `null` is "not determined by the action" (the governance decide
  * actions: the plan decides) and is kept as a typed absence, not as `false`.
@@ -89,6 +89,7 @@ export const ELIGIBILITY_ACTION_RULES = {
   "maintenance.read": { family: "TECHNICAL_READ_SCOPE", stepUp: false },
   "development.read": { family: "TECHNICAL_READ_SCOPE", stepUp: false },
   "capital.fund": { family: "CAPITAL_PREVIEW", stepUp: true },
+  "capital.return_capital": { family: "CAPITAL_PREVIEW", stepUp: true },
   "capital.initial_grant": { family: "CAPITAL_PREVIEW", stepUp: true },
   "capital.top_up": { family: "CAPITAL_PREVIEW", stepUp: true },
   "capital.immediate_decrease": { family: "CAPITAL_PREVIEW", stepUp: true },
@@ -105,7 +106,7 @@ export const ELIGIBILITY_ACTIONS = Object.keys(ELIGIBILITY_ACTION_RULES) as read
 
 /**
  * Which resource kinds each action is compatible with: the target rules Codex
- * published in `AccessEligibility.allOf` (d0789674; 28 `if kind in [...]` blocks,
+ * published in `AccessEligibility.allOf` (d0789674 + DEBT-UXM07-042; 29 `if kind in [...]` blocks,
  * from the producer's `RULES[action].kinds`). Request-target compatibility only,
  * never resource existence or a permit. Held here as a typed copy because the
  * schema states it as an `if/then/else` per action; `accessSelf.conformance.test.ts`
@@ -136,6 +137,7 @@ export const ELIGIBILITY_ACTION_KINDS = {
   "maintenance.read": ["ROOT", "PORTFOLIO", "DEPLOYMENT", "ACCOUNT", "ALPHA", "ALPHA_VERSION", "BINDING"],
   "development.read": ["ROOT", "PORTFOLIO", "DEPLOYMENT", "ACCOUNT", "ALPHA", "ALPHA_VERSION", "BINDING"],
   "capital.fund": ["ROOT", "PORTFOLIO", "DEPLOYMENT"],
+  "capital.return_capital": ["ROOT", "PORTFOLIO", "DEPLOYMENT"],
   "capital.initial_grant": ["ROOT", "PORTFOLIO", "DEPLOYMENT"],
   "capital.top_up": ["ROOT", "PORTFOLIO", "DEPLOYMENT"],
   "capital.immediate_decrease": ["ROOT", "PORTFOLIO", "DEPLOYMENT"],

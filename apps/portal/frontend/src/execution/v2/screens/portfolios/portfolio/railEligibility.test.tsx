@@ -8,7 +8,7 @@
  * What the rail may and may not do, each pinned:
  * - ask only while it is open and the address names a workspace, exactly one question, never polled;
  * - word the server's rows (ALLOWED / UNAVAILABLE reason classes) and NEVER enable a control, whatever the rows say;
- * - keep "Not published: per-row eligibility and the reason a control is off" for the three controls with no action in the vocabulary, naming the missing item;
+ * - keep "Not published: per-row eligibility and the reason a control is off" for the two controls with no action in the vocabulary, naming the missing item;
  * - show nothing of an old scope, a refused read, a body for another question, a shape it does not read or an expired body;
  * - retry only on the user's word.
  */
@@ -120,12 +120,12 @@ const openedRail = () => screen.findByRole("complementary", { name: "Actions" })
 const settled = (name: string, text: string | RegExp) => waitFor(() => expect(reasonOf(name)).toMatch(text));
 
 describe("the table", () => {
-  it("asks about five distinct capital actions and none twice; three controls have no action of their own", () => {
+  it("asks about six distinct capital actions and none twice; two controls have no action of their own", () => {
     expect(RAIL_ELIGIBILITY_ACTIONS).toEqual([
-      "capital.initial_grant", "capital.top_up", "capital.recall_partial", "capital.recall_full", "capital.adjust_target_budget",
+      "capital.initial_grant", "capital.top_up", "capital.recall_partial", "capital.recall_full", "capital.adjust_target_budget", "capital.return_capital",
     ]);
     expect(new Set(RAIL_ELIGIBILITY_ACTIONS).size).toBe(RAIL_ELIGIBILITY_ACTIONS.length);
-    expect(Object.entries(RAIL_ELIGIBILITY_MAP).filter(([, m]) => m.actions.length === 0).map(([id]) => id)).toEqual(["return", "lock", "deploy"]);
+    expect(Object.entries(RAIL_ELIGIBILITY_MAP).filter(([, m]) => m.actions.length === 0).map(([id]) => id)).toEqual(["lock", "deploy"]);
     // The vocabulary really has these actions and they take a PORTFOLIO (the reader would refuse otherwise).
     for (const action of RAIL_ELIGIBILITY_ACTIONS) expect(ELIGIBILITY_ACTION_RULES[action]).toBeDefined();
   });
@@ -151,9 +151,9 @@ describe("when it asks", () => {
     mount(none, "?sel=rail:actions");
     await openedRail();
     expect(none).not.toHaveBeenCalled();
-    // The three controls with a mapping say what happened; the three without keep their typed absence.
-    for (const name of ["Grant budget", "Recall budget", "Set target budget"]) expect(reasonOf(name)).toMatch(/names no workspace/);
-    for (const name of ["Return capital", "Lock allocation", "Deploy version"]) expect(reasonOf(name)).toContain("Not published: per-row eligibility and the reason a control is off");
+    // The four controls with a mapping say what happened; the two without keep their typed absence.
+    for (const name of ["Grant budget", "Recall budget", "Set target budget", "Return capital"]) expect(reasonOf(name)).toMatch(/names no workspace/);
+    for (const name of ["Lock allocation", "Deploy version"]) expect(reasonOf(name)).toContain("Not published: per-row eligibility and the reason a control is off");
   });
 
   it("asks one question when the rail opens, with the page's workspace and environment, and does not poll", async () => {
@@ -197,18 +197,18 @@ describe("what it says", () => {
     expect(reasonOf("Set target budget")).toContain("Target budget: you hold a current grant");
   });
 
-  it("an ALLOWED row offers a REVIEW of published figures and nothing else: no apply, no submit, no reserve; the three controls with no action stay off", async () => {
+  it("an ALLOWED row offers a REVIEW of published figures and nothing else: no apply, no submit, no reserve; the two controls with no action stay off", async () => {
     const everything = Object.fromEntries(RAIL_ELIGIBILITY_ACTIONS.map((a) => [a, "ALLOWED"])) as Partial<Record<EligibilityAction, Answer>>;
     mount(vi.fn(async () => read(body({ answers: everything }))));
     await openedRail();
     await settled("Grant budget", /you hold a current grant/);
-    for (const [name, review] of [["Grant budget", "Review grant"], ["Recall budget", "Review recall"], ["Set target budget", "Review target"]] as const) {
+    for (const [name, review] of [["Grant budget", "Review grant"], ["Recall budget", "Review recall"], ["Set target budget", "Review target"], ["Return capital", "Review return"]] as const) {
       expect(within(item(name)).getByText("Review available"), name).toBeTruthy();
       expect(control(name).textContent, name).toBe(review);
       expect(control(name).disabled, name).toBe(false);
       expect(reasonOf(name), name).toContain(RAIL_PREVIEW_NOTE);
     }
-    for (const name of ["Return capital", "Lock allocation", "Deploy version"] as const) {
+    for (const name of ["Lock allocation", "Deploy version"] as const) {
       expect(control(name).disabled, name).toBe(true);
       expect(reasonOf(name).length, name).toBeGreaterThan(0);
     }
@@ -231,11 +231,11 @@ describe("what it says", () => {
     expect(screen.queryByTestId("rail-review")).toBeNull();
   });
 
-  it("the three controls with no action keep Not published: per-row eligibility and the reason a control is off and name what is missing, whatever the batch says", async () => {
-    mount(vi.fn(async () => read(body({ answers: { "capital.initial_grant": "ALLOWED" } }))));
+  it("the two controls with no action keep Not published: per-row eligibility and the reason a control is off and name what is missing, whatever the batch says", async () => {
+    mount(vi.fn(async () => read(body({ answers: { "capital.initial_grant": "ALLOWED", "capital.return_capital": "NO_CURRENT_PERMISSION" } }))));
     await openedRail();
     await settled("Grant budget", /you hold a current grant/);
-    expect(reasonOf("Return capital")).toBe("Not published: per-row eligibility and the reason a control is off. The eligibility vocabulary has no action for returning capital.");
+    expect(reasonOf("Return capital")).toContain(ELIGIBILITY_REASON_COPY.NO_CURRENT_PERMISSION);
     expect(reasonOf("Lock allocation")).toContain("locking an allocation");
     expect(reasonOf("Deploy version")).toContain("deployment.register registers an instance");
   });

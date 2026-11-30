@@ -30,8 +30,9 @@ describe("one list, two readers: the step-up-requiring actions and the proofs ea
   });
   it("a command action accepts the command proofs; everything else (including access mutations and unknown names) only the access proof", () => {
     for (const action of CAPITAL_STEP_UP_ACTIONS) expect(stepUpProofsFor(action)).toEqual(COMMAND_STEP_UP_PROOFS);
+    expect(CAPITAL_STEP_UP_ACTIONS).toContain("capital.return_capital");
     for (const action of ["access.grant", "access.revoke", "access.propose", "users.manage_status", "owner.recovery", "safety.halt",
-      "capital.preview", "capital.return_capital", "governance.live.decide"] as AccessAction[])
+      "capital.preview", "governance.live.decide"] as AccessAction[])
       expect(stepUpProofsFor(action), action).toEqual(ACCESS_STEP_UP_PROOFS);
     expect(stepUpProofsFor("not.an.action" as AccessAction)).toEqual(ACCESS_STEP_UP_PROOFS);
     expect([...COMMAND_STEP_UP_PROOFS].sort()).toEqual([...STEP_UP_FAMILIES].sort());

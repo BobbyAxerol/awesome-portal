@@ -109,4 +109,26 @@ describe.skipIf(!url)("Accounts list committed figures and authorized snapshot c
     const result = await query.listWithSnapshot(bindingsResource(), actor, {}, read);
     expect(result.snapshot!.counts).toBeUndefined();
   });
+
+  it("DEBT-UXM07-052: serves >20 rows with committed list_figures in one projection read with zero source fanout", async () => {
+    const { createRetainedBindingFinancialBatchSource } = await import("../src/manager-lists/binding-financial-batch");
+    const rows = Array.from({ length: 25 }, (_, index) => binding(`b_${String(index).padStart(2, "0")}`));
+    await write(rows);
+    const source = { relation: vi.fn(() => { throw new Error("unexpected source fanout"); }) };
+    const service = new ManagerListsService(
+      repository,
+      source as unknown as ExecutionProductReadSource,
+      config,
+      createRetainedBindingFinancialBatchSource(),
+    );
+    const result = await service.bindings(
+      { workspaceId: "ws_accounts", user: { userId: "usr_bobby", role: "ADMIN" },
+        session: { sessionId: "ses_bobby", sessionVersion: 1 } } as any,
+      { environment: "paper", limit: 25, sort: "binding_id:asc" },
+    ) as any;
+    expect(result.page.total_count).toBe(25);
+    expect(result.page.rows).toHaveLength(25);
+    expect(result.page.rows.every((row: any) => row.figures?.native_equity?.[0]?.value === "414010.400000000000000001")).toBe(true);
+    expect(source.relation).not.toHaveBeenCalled();
+  });
 });

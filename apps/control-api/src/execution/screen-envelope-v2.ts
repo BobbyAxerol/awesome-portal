@@ -17,6 +17,12 @@
 /** Content negotiation, so V2 adds no route and inherits every guard V1 has. */
 export const SCREEN_V2_MEDIA_TYPE = "application/vnd.portal.execution.screen.v2+json";
 
+/**
+ * A38.9: a V2 `EMPTY` panel must carry a typed reason_code distinguishing
+ * verified zero rows from an unmeasured source, while V1 stays untouched.
+ */
+export const EMPTY_PANEL_VERIFIED_REASON = "SOURCE_EMPTY_VERIFIED";
+
 export function wantsScreenV2(accept: string | string[] | undefined): boolean {
   const header = Array.isArray(accept) ? accept.join(",") : accept ?? "";
   return header.includes(SCREEN_V2_MEDIA_TYPE);
@@ -43,7 +49,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  */
 export function screenEnvelopeV2From(v1: unknown): unknown {
   if (!isRecord(v1) || !isRecord(v1.panels) || !isRecord(v1.data)) return v1;
-  const panels = v1.panels;
+  const panels: Record<string, unknown> = {};
+  for (const [panelKey, panelValue] of Object.entries(v1.panels)) {
+    if (isRecord(panelValue) && panelValue.state === "EMPTY" && (panelValue.reason_code === null || panelValue.reason_code === undefined)) {
+      panels[panelKey] = { ...panelValue, reason_code: EMPTY_PANEL_VERIFIED_REASON };
+    } else {
+      panels[panelKey] = panelValue;
+    }
+  }
   const data = v1.data;
 
   const keys = Object.keys(v1);

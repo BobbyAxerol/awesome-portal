@@ -20,7 +20,7 @@ export type StepUpFamily = typeof STEP_UP_FAMILIES[number];
 
 /** Exactly the actions whose producing route demands a fresh step-up and whose authority is a capital/command
  * grant. Pinned by test to `RULES[action].stepUp === true` in self-eligibility.ts (one list, two readers). */
-export const CAPITAL_STEP_UP_ACTIONS = ["capital.fund", "capital.initial_grant", "capital.top_up",
+export const CAPITAL_STEP_UP_ACTIONS = ["capital.fund", "capital.return_capital", "capital.initial_grant", "capital.top_up",
   "capital.immediate_decrease", "capital.recall_partial", "capital.recall_full", "capital.adjust_target_budget",
   "capital.set_root_limit", "capital.apply_pending", "capital.cancel_remaining", "deployment.register",
 ] as const satisfies readonly AccessAction[];

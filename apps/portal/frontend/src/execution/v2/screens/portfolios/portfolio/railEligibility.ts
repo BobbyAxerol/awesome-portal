@@ -9,12 +9,12 @@
  *   step-up freshness and command readiness are all `NOT_CHECKED`, and the rail has no preview (FE-020) and no submit. Every control
  *   therefore stays off whatever the rows say; the rail prints the row as a SENTENCE under the control and never enables it;
  * - `UNAVAILABLE` is the server's own reason class, worded below. It is never a guess from a 403;
- * - a control whose action is not in the 28-action eligibility vocabulary keeps its typed absence ("Not published", FE-015) with the
+ * - a control whose action is not in the 29-action eligibility vocabulary keeps its typed absence ("Not published", FE-015) with the
  *   exact missing item, instead of borrowing a neighbour's row.
  *
  * The control -> action table is this file's only judgement. It is conservative on purpose: a control gets a row only where the
  * action name is the control's own meaning (grant = initial grant and top up, recall = partial and full recall, target = adjust
- * target budget). Return, Lock and Deploy have no action of their own in the vocabulary and say so.
+ * target budget, return = return capital). Lock and Deploy have no action of their own in the vocabulary and say so.
  */
 import type { EligibilityAction, EligibilityUnavailableReason } from "../../../readers/accessSelf";
 import type { BatchEligibilityRow } from "../../../readers/accessSelfBatch";
@@ -33,7 +33,7 @@ export const RAIL_ELIGIBILITY_MAP: Readonly<Record<RailControlId, RailMapping>> 
   grant: { actions: ["capital.initial_grant", "capital.top_up"], missing: null },
   recall: { actions: ["capital.recall_partial", "capital.recall_full"], missing: null },
   target: { actions: ["capital.adjust_target_budget"], missing: null },
-  return: { actions: [], missing: "The eligibility vocabulary has no action for returning capital." },
+  return: { actions: ["capital.return_capital"], missing: null },
   lock: { actions: [], missing: "The eligibility vocabulary has no action for locking an allocation." },
   deploy: { actions: [], missing: "The eligibility vocabulary has no action for starting a version on an account (deployment.register registers an instance)." },
 };
@@ -48,6 +48,7 @@ const ACTION_WORD: Readonly<Partial<Record<EligibilityAction, string>>> = {
   "capital.recall_partial": "Partial recall",
   "capital.recall_full": "Full recall",
   "capital.adjust_target_budget": "Target budget",
+  "capital.return_capital": "Return capital",
 };
 
 /** PROPOSED copy for the server's reason classes (consumer-review-self-contracts section 8); not yet approved by Bobby. */

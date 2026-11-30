@@ -25,6 +25,7 @@ export const CODE_NAMES: Readonly<Record<string, string>> = {
   N16B_RUNTIME_ACTIVATION_PENDING: "Runtime activation pending",
   N27_COMMAND_TRANSPORT_NOT_ACTIVATED: "Command transport not active",
   R1_APPROVAL_REQUIRED: "R1 approval required",
+  SOURCE_EMPTY_VERIFIED: "No records in source",
 };
 
 /** The published sampling methods, in the words of what each keeps. A method not here reads `method not stated`. */

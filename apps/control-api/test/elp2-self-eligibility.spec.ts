@@ -382,10 +382,17 @@ describe("C3 self projection PRIVATE synthetic pure proposal / NOT_RUN", () => {
     expect(navigationInput.safeParse({ workspace_id: WS, environment: "paper", [field]: "TEST_ONLY:untrusted" }).success).toBe(false);
   });
   it("rejects unknown action/environment, duplicate and over-limit action sets", () => {
-    for (const actions of [["owner.recovery"], ["capital.return_capital"], ["execution.accounts.read"],
+    for (const actions of [["owner.recovery"], ["capital.preview"], ["execution.accounts.read"],
       ["portfolio.read", "portfolio.read"], ROW_ACTIONS.slice(0, 17), []])
       expect(eligibilityInput.safeParse({ ...input(), actions }).success).toBe(false);
     expect(eligibilityInput.safeParse({ ...input(), environment: "all" }).success).toBe(false);
+  });
+  it("accepts capital.return_capital on ROOT/PORTFOLIO/DEPLOYMENT and requires step-up", () => {
+    expect(ROW_ACTIONS).toContain("capital.return_capital");
+    expect(RULES["capital.return_capital"]).toEqual({ kinds: ["ROOT", "PORTFOLIO", "DEPLOYMENT"], family: "CAPITAL_PREVIEW", stepUp: true });
+    expect(eligibilityInput.safeParse({ ...input(), actions: ["capital.return_capital"] }).success).toBe(true);
+    const f = fixture([grant("TEST_ONLY:ret", { action: "capital.return_capital" })]);
+    expect(row(f, "capital.return_capital")).toMatchObject({ permission: "ALLOWED", step_up_required: true, family_check: "CAPITAL_PREVIEW" });
   });
   it("actual strict GET query normalizes one exact target and finite actions", () => {
     expect(eligibilityQuery.parse({ workspace_id: WS, environment: "paper", resource_kind: "PORTFOLIO",
