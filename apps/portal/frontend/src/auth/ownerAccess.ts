@@ -26,9 +26,22 @@ export type OwnerState = "OWNER" | "NOT_OWNER" | "OWNER_ANCHOR_UNCLAIMED";
 
 const OWNER_STATES: readonly OwnerState[] = ["OWNER", "NOT_OWNER", "OWNER_ANCHOR_UNCLAIMED"];
 
+/** Server-derived FE-015 role preset labels (`GET /api/admin/access/self`). Never inferred client-side. */
+export const PORTAL_ROLE_PRESETS = [
+  "OWNER",
+  "MANAGER",
+  "REVIEWER",
+  "CUSTOM",
+  "STANDARD_USER",
+] as const;
+
+export type PortalRolePreset = (typeof PORTAL_ROLE_PRESETS)[number];
+
 export interface OwnerAccess {
   userId: string;
   isOwner: boolean;
+  /** Server-derived FE-015 role preset when published by `/api/admin/access/self`. */
+  rolePreset?: PortalRolePreset;
   /**
    * `OWNER_ANCHOR_UNCLAIMED` is a different operational fact from
    * `NOT_OWNER`: nobody holds the anchor yet, rather than somebody else does.
@@ -54,6 +67,7 @@ export type OwnerAccessState =
 interface RawAccess {
   user_id?: unknown;
   is_owner?: unknown;
+  role_preset?: unknown;
   owner_state?: unknown;
   capabilities?: unknown;
 }
@@ -75,9 +89,15 @@ export function readOwnerAccess(raw: RawAccess): OwnerAccess {
       : isOwner
         ? "OWNER"
         : "NOT_OWNER";
+  const presetRaw = raw.role_preset;
+  const rolePreset =
+    typeof presetRaw === "string" && PORTAL_ROLE_PRESETS.includes(presetRaw as PortalRolePreset)
+      ? (presetRaw as PortalRolePreset)
+      : undefined;
   return {
     userId: typeof raw.user_id === "string" ? raw.user_id : "",
     isOwner,
+    ...(rolePreset ? { rolePreset } : {}),
     ownerState,
     capabilities: Array.isArray(raw.capabilities)
       ? raw.capabilities.filter((entry): entry is string => typeof entry === "string")

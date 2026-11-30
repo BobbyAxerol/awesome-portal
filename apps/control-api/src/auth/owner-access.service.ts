@@ -22,10 +22,46 @@ import { GovernanceGrantsRepository } from "../repos/governance-grants";
  * holds the entire finite namespace, because §20.3 assigns every capability to
  * the owner initially and A4-3 delegates outward from there.
  */
+/** Server-derived FE-015 role preset labels; informational summary of server authority, never client-editable. */
+export const PORTAL_ROLE_PRESETS = [
+  "OWNER",
+  "MANAGER",
+  "REVIEWER",
+  "CUSTOM",
+  "STANDARD_USER",
+] as const;
+
+export type PortalRolePreset = (typeof PORTAL_ROLE_PRESETS)[number];
+
+/** Derives a single deterministic role preset from the server's anchor & active capability grant set. */
+export function deriveRolePreset(input: {
+  isOwner: boolean;
+  capabilities: readonly string[];
+}): PortalRolePreset {
+  if (input.isOwner) return "OWNER";
+  const caps = new Set(input.capabilities);
+  if (
+    caps.has("administration.profile_access.manage") ||
+    caps.has("administration.users.manage")
+  ) {
+    return "MANAGER";
+  }
+  const govCaps = [...caps].filter((c) => c.startsWith("governance."));
+  if (govCaps.some((c) => c.endsWith(".decide"))) {
+    return "CUSTOM";
+  }
+  if (govCaps.some((c) => c.endsWith(".read"))) {
+    return "REVIEWER";
+  }
+  return "STANDARD_USER";
+}
+
 export interface EffectiveAccess {
   userId: string;
   /** True only when the anchor exists and names exactly this user. */
   isOwner: boolean;
+  /** Server-derived FE-015 preset summarising anchor ownership & held capability class. */
+  rolePreset?: PortalRolePreset;
   /** The finite §20.3 set this caller holds, `*.read` implied from `*.decide`. */
   capabilities: PortalCapability[];
   /**
@@ -83,6 +119,7 @@ export class OwnerAccessService {
       return {
         userId,
         isOwner: true,
+        rolePreset: "OWNER",
         capabilities: [...PORTAL_CAPABILITIES].sort(),
         ownerState: "OWNER",
         scopes: Object.fromEntries(PORTAL_CAPABILITIES.map((c) => [c, [null]])),
@@ -116,6 +153,7 @@ export class OwnerAccessService {
     return {
       userId,
       isOwner: false,
+      rolePreset: deriveRolePreset({ isOwner: false, capabilities }),
       capabilities,
       ownerState: anchorReadable && anchorUserId === null ? "OWNER_ANCHOR_UNCLAIMED" : "NOT_OWNER",
       scopes,

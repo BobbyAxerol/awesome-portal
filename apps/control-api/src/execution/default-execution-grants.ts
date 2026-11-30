@@ -18,7 +18,7 @@ export function parseGrantEnvironments(raw: string | undefined): ExecutionEnviro
 }
 
 export async function provisionDefaultExecutionGrant(core: Pool, cfg: ControlApiConfig,
-  input: { username: string; environments?: readonly ExecutionEnvironment[]; revoke?: boolean; termDays?: number }) {
+  input: { username: string; environments?: readonly ExecutionEnvironment[]; revoke?: boolean; termDays?: number; actorUserId?: string }) {
   const workspace = cfg.EXECUTION_LOCAL_PROJECTION_WORKSPACE_ID;
   if (!defaultWorkspaceGrantsEnabled(cfg) || !workspace || !/^[A-Za-z0-9._-]{1,64}$/.test(input.username))
     throw new Error("DR30_GRANT_REFUSED");
@@ -34,7 +34,9 @@ export async function provisionDefaultExecutionGrant(core: Pool, cfg: ControlApi
       AND NOT must_change_password AND archived_at IS NULL FOR SHARE`, [input.username]);
     if (owner.rowCount !== 1 || viewer.rowCount !== 1) throw new Error("DR30_ACTIVE_OWNER_AND_VIEWER_REQUIRED");
     const ownerId = String(owner.rows[0].user_id), viewerId = String(viewer.rows[0].user_id);
+    const actorId = input.actorUserId ?? ownerId;
     if (ownerId === viewerId) throw new Error("DR30_OWNER_NEEDS_NO_GRANT");
+    if (actorId !== ownerId && actorId === viewerId) throw new Error("DR30_SELF_GRANT_NOT_ALLOWED");
     const owned = await client.query("SELECT 1 FROM workspaces WHERE workspace_id=$1 AND owner_user_id=$2", [workspace, ownerId]);
     if (owned.rowCount !== 1) throw new Error("DR30_OWNER_WORKSPACE_REQUIRED");
     let kind: "ISSUED" | "RENEWED" | "REVOKED";
@@ -53,12 +55,12 @@ export async function provisionDefaultExecutionGrant(core: Pool, cfg: ControlApi
           execution_environments) VALUES($1,$2,$3,now(),now(),now()+make_interval(days=>$4),$5::text[])
         ON CONFLICT (workspace_id,user_id) DO UPDATE SET issued_by=EXCLUDED.issued_by, term_started_at=now(),
           expires_at=now()+make_interval(days=>$4), revoked_at=NULL, execution_environments=EXCLUDED.execution_environments`,
-        [workspace, viewerId, ownerId, termDays, [...environments]]);
+        [workspace, viewerId, actorId, termDays, [...environments]]);
       kind = before.rowCount ? "RENEWED" : "ISSUED";
     }
-    // The audit actor is the real owner; the subject is the viewer. Never a secret, never a session token.
+    // The audit actor is the owner (or delegated manager); the subject is the viewer. Never a secret, never a session token.
     await client.query(`INSERT INTO product_audit_events(event_id,event_type,actor_user_id,workspace_id,result,metadata_json)
-      VALUES($1,$2,$3,$4,'SUCCESS',$5::jsonb)`, ["evt_" + randomUUID(), `DR30_DEFAULT_EXECUTION_GRANT_${kind}`, ownerId, workspace,
+      VALUES($1,$2,$3,$4,'SUCCESS',$5::jsonb)`, ["evt_" + randomUUID(), `DR30_DEFAULT_EXECUTION_GRANT_${kind}`, actorId, workspace,
       JSON.stringify({ viewer_user_id: viewerId, scope: "DEFAULT_EXECUTION_READ_ONLY", environments, term_days: termDays,
         membership_changes: 0, writes: false })]);
     await client.query("COMMIT");

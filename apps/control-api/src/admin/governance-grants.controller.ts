@@ -20,7 +20,7 @@ import {
   GovernanceGrantsService,
   GrantDeniedError,
 } from "./governance-grants.service";
-import { OwnerAccessGuard } from "./owner-access.guard";
+import { AllowDelegatedManager, OwnerAccessGuard } from "./owner-access.guard";
 
 /**
  * A4-3 · `/api/admin/profile-access` — who may decide what.
@@ -64,6 +64,7 @@ function grantFailure(error: unknown): AuthError {
   );
 }
 
+@AllowDelegatedManager("administration.profile_access.manage")
 @UseGuards(OwnerAccessGuard)
 @Controller("/api/admin/profile-access")
 export class GovernanceGrantsController {

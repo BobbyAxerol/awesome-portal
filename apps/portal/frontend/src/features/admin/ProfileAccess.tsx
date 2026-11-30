@@ -53,7 +53,13 @@ interface PendingChange {
 
 export function ProfileAccess() {
   const { access } = useSession();
-  const owner = isOwnerAccess(access);
+  const owner =
+    isOwnerAccess(access) ||
+    (access.kind === "ready" &&
+      access.access.rolePreset === "MANAGER" &&
+      access.access.capabilities.includes("administration.profile_access.manage"));
+  const selfUserId = access.kind === "ready" ? access.access.userId : null;
+  const selfIsOwner = access.kind === "ready" && access.access.isOwner;
   const queryClient = useQueryClient();
 
   const [search, setSearch] = useState("");
@@ -120,16 +126,17 @@ export function ProfileAccess() {
   const rows = useMemo(() => {
     const all = policy.data ?? [];
     const needle = search.trim().toLowerCase();
-    // The owner is deliberately absent from the grid: their authority is the
-    // anchor, so there is no cell here that could change it.
-    const delegable = all.filter((account) => !account.isOwner);
+    // The owner is deliberately absent from the grid, and a delegated manager cannot edit their own grants.
+    const delegable = all.filter(
+      (account) => !account.isOwner && (selfIsOwner || account.userId !== selfUserId),
+    );
     if (!needle) return delegable;
     return delegable.filter(
       (account) =>
         account.username.toLowerCase().includes(needle) ||
         account.displayName.toLowerCase().includes(needle),
     );
-  }, [policy.data, search]);
+  }, [policy.data, search, selfIsOwner, selfUserId]);
 
   const ownerRow = (policy.data ?? []).find((account) => account.isOwner) ?? null;
   const current = stepUpState.data ?? { state: "REQUIRED" as const, expiresAt: null };
@@ -157,7 +164,7 @@ export function ProfileAccess() {
     );
   }
 
-  if (!access.access.isOwner) {
+  if (!owner) {
     return (
       <div className="space-y-4">
         <SectionHeading title="Profile & Access" />

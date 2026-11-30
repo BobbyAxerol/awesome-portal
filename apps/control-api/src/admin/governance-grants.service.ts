@@ -6,6 +6,7 @@ import { accessDigest } from "../execution-v2/access-policy";
 
 import { AuthService } from "../auth/auth.service";
 import { OwnerAccessService } from "../auth/owner-access.service";
+import type { ControlApiConfig } from "../config";
 import { PortalUser, randomId } from "../domain";
 import {
   GovernanceGrantsRepository,
@@ -98,8 +99,56 @@ export class GovernanceGrantsService {
     private readonly auth: AuthService,
     private readonly ownerAccess: OwnerAccessService,
     private readonly authorityMutations?: CurrentHumanMutations,
+    private readonly config?: Pick<ControlApiConfig, "FEATURE_EXECUTION_DELEGATED_MANAGER_ADMIN">,
   ) {
     this.grants = new GovernanceGrantsRepository(pool);
+  }
+
+  private delegatedManagerEnabled(): boolean {
+    return this.config?.FEATURE_EXECUTION_DELEGATED_MANAGER_ADMIN === "true";
+  }
+
+  private async isAuthorizedManageActor(
+    grantsRepo: GovernanceGrantsRepository,
+    actorUserId: string,
+    ownerUserId: string | null,
+  ): Promise<boolean> {
+    if (ownerUserId !== null && ownerUserId === actorUserId) return true;
+    if (ownerUserId === null || !this.delegatedManagerEnabled()) return false;
+    const active = await grantsRepo.activeGrantsFor(actorUserId);
+    return active.some(
+      (grant) => grant.capability === "administration.profile_access.manage" && grant.workspaceId === null,
+    );
+  }
+
+  private revokeRefusalForActor(
+    actorUserId: string,
+    ownerUserId: string | null,
+    existing: CapabilityGrant,
+  ): GrantDeniedError | null {
+    if (ownerUserId !== null && actorUserId === ownerUserId) return null;
+    if (existing.capability.startsWith("administration.")) {
+      return new GrantDeniedError(
+        "CAPABILITY_NOT_DELEGABLE",
+        "Only the Portal owner may revoke an administration capability.",
+        403,
+      );
+    }
+    if (ownerUserId !== null && existing.granteeUserId === ownerUserId) {
+      return new GrantDeniedError(
+        "OWNER_ANCHOR_PROTECTED",
+        "The Portal owner's authority cannot be modified here.",
+        422,
+      );
+    }
+    if (existing.granteeUserId === actorUserId) {
+      return new GrantDeniedError(
+        "SELF_GRANT_REFUSED",
+        "You cannot revoke your own capability grant.",
+        422,
+      );
+    }
+    return null;
   }
 
   // ------------------------------------------------------------------ read
@@ -161,7 +210,9 @@ export class GovernanceGrantsService {
         actor.sessionVersion === request.actor.sessionVersion &&
         await tx.sessions.lockActiveLease(request.sessionId, actor.userId, actor.sessionVersion);
       const ownerUserId = await tx.grants.lockOwnerAnchorUserId();
-      if (!authorized || ownerUserId !== actor?.userId) {
+      const actorAllowed = authorized && actor !== null &&
+        await this.isAuthorizedManageActor(tx.grants, actor.userId, ownerUserId);
+      if (!actorAllowed || !actor) {
         const denial = new GrantDeniedError("CURRENT_ACTOR_AUTHORITY_REQUIRED", "Access denied.", 403);
         await this.recordRedactedRefusal(tx, request, keyDigest, fingerprint, denial, actor?.userId ?? null, false, false);
         return { denial };
@@ -334,6 +385,16 @@ export class GovernanceGrantsService {
       };
     }
 
+    const ownerUserId = (await tx.anchor.ownerAnchor())?.userId ?? null;
+    const managerDenial = this.revokeRefusalForActor(request.actor.userId, ownerUserId, existing);
+    if (managerDenial) {
+      await this.record(
+        tx, request, fingerprint, existing, existing, "DENIED", managerDenial.reasonCode,
+        existing.granteeUserId, existing.capability, managerDenial.status,
+      );
+      return { denial: managerDenial };
+    }
+
     const revoked = await tx.grants.revokeGrant({
       grantId: existing.grantId,
       expectedRevision: request.expectedRevision ?? -1,
@@ -400,19 +461,28 @@ export class GovernanceGrantsService {
     }
 
     const workspaceId = request.workspaceId ?? null;
+    // `administration.*` is owner-only by default (A4 §20.3); when S7 delegated
+    // Manager admin is enabled, the Portal owner alone may delegate Portal-wide
+    // `administration.*` capabilities, and a delegated Manager may never grant them.
+    if (capability.startsWith("administration.")) {
+      if (!this.delegatedManagerEnabled() || ownerUserId === null || request.actor.userId !== ownerUserId) {
+        return new GrantDeniedError(
+          "CAPABILITY_NOT_DELEGABLE",
+          "Administration capabilities stay with the Portal owner in this release.",
+        );
+      }
+      if (workspaceId !== null) {
+        return new GrantDeniedError(
+          "CAPABILITY_NOT_DELEGABLE",
+          "Administration capabilities apply Portal-wide and cannot be workspace-scoped.",
+        );
+      }
+    }
+
     if (workspaceId !== null && !(await tx.workspaces.isMember(workspaceId, grantee.userId))) {
       return new GrantDeniedError(
         "GRANTEE_NOT_IN_WORKSPACE",
         `${grantee.username} is not a member of that workspace. A grant says what somebody may do, never where they may go.`,
-      );
-    }
-
-    // `administration.*` is owner-only in A4 by §20.3. Delegating it would be
-    // delegating the ability to delegate, which this phase does not do.
-    if (capability.startsWith("administration.")) {
-      return new GrantDeniedError(
-        "CAPABILITY_NOT_DELEGABLE",
-        "Administration capabilities stay with the Portal owner in this release.",
       );
     }
     return null;
@@ -503,10 +573,14 @@ export class GovernanceGrantsService {
           request_digest: `sha256:${fingerprintOf(request)}`, target_id: request.grantId ?? request.granteeUserId ?? null }, {
           authorize: async client => {
             const actor = await new UsersRepository(client).lockById(request.actor.userId);
+            const grantsRepo = new GovernanceGrantsRepository(client);
+            const ownerUserId = await grantsRepo.lockOwnerAnchorUserId();
+            const actorAllowed = actor !== null &&
+              await this.isAuthorizedManageActor(grantsRepo, actor.userId, ownerUserId);
             if (!actor || actor.status !== "ACTIVE" || actor.archivedAt || actor.mustChangePassword
               || actor.sessionVersion !== request.actor.sessionVersion
               || !await new SessionsRepository(client).lockActiveLease(request.sessionId, actor.userId, actor.sessionVersion)
-              || await new GovernanceGrantsRepository(client).lockOwnerAnchorUserId() !== actor.userId)
+              || !actorAllowed)
               throw new GrantDeniedError("CURRENT_ACTOR_AUTHORITY_REQUIRED", "Access denied.", 403);
             if (!await new AccountLifecycleRepository(client).lockActiveStepUpExpiry(request.sessionId, actor.userId, ACCESS_STEP_UP_PROOFS))
               throw new GrantDeniedError("STEP_UP_REQUIRED", "Re-enter your password before changing access.", 403);

@@ -22,7 +22,7 @@ import {
   LifecycleRequest,
 } from "./account-lifecycle.service";
 import { isPagedRoster, RosterQueryError } from "./account-roster-page";
-import { OwnerAccessGuard } from "./owner-access.guard";
+import { AllowDelegatedManager, OwnerAccessGuard } from "./owner-access.guard";
 
 /**
  * A4-2 · `/api/admin/accounts` — the owner account control plane.
@@ -127,6 +127,7 @@ export class AccountLifecycleController {
    * Any of `limit`, `cursor`, `q`, `role`, `state`: one keyset page (BE-P23),
    * the same body plus `page` and `counts`.
    */
+  @AllowDelegatedManager("administration.users.manage", "administration.profile_access.manage")
   @Header("Cache-Control", "no-store")
   @Get()
   async roster(@Req() request: OwnerRequest, @Query() query: unknown) {
@@ -151,6 +152,7 @@ export class AccountLifecycleController {
     }
   }
 
+  @AllowDelegatedManager("administration.users.manage", "administration.profile_access.manage")
   @Header("Cache-Control", "no-store")
   @Get("/:user_id")
   async detail(@Param("user_id") userId: string) {

@@ -561,8 +561,9 @@ export class AppModule implements OnApplicationShutdown {
             db: Pool,
             auth: AuthService,
             ownerAccess: OwnerAccessService,
-          ) => new GovernanceGrantsService(db, auth, ownerAccess, dependencies.currentHumanMutations),
-          inject: [CONTROL_API_POOL, AuthService, OwnerAccessService],
+            cfg: ControlApiConfig,
+          ) => new GovernanceGrantsService(db, auth, ownerAccess, dependencies.currentHumanMutations, cfg),
+          inject: [CONTROL_API_POOL, AuthService, OwnerAccessService, CONTROL_API_CONFIG],
         },
         {
           provide: OwnProfileProjection,

@@ -1,7 +1,7 @@
 import { Controller, Get, Header, Inject, Req, UseGuards } from "@nestjs/common";
 import type { FastifyRequest } from "fastify";
 
-import { OwnerAccessService } from "../auth/owner-access.service";
+import { deriveRolePreset, OwnerAccessService } from "../auth/owner-access.service";
 import { SessionGuard } from "../facade/session.guard";
 import type { PortalUser } from "../domain";
 
@@ -35,6 +35,7 @@ export class OwnerAccessController {
       record_authority: "PORTAL_CONTROL",
       user_id: access.userId,
       is_owner: access.isOwner,
+      role_preset: access.rolePreset ?? deriveRolePreset(access),
       /*
        * `OWNER_ANCHOR_UNCLAIMED` is reported to an authenticated caller on
        * purpose. "Nobody is the owner yet" and "you are not the owner" are

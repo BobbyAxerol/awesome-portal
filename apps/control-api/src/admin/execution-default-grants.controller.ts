@@ -10,7 +10,7 @@ import { CONTROL_API_CONFIG, CONTROL_API_POOL } from "../tokens";
 import { defaultWorkspaceGrantsEnabled, EXECUTION_ENVIRONMENTS } from "../execution/default-execution-workspace";
 import { listDefaultExecutionGrants, listGrantCandidates, MAX_GRANT_TERM_DAYS, parseGrantEnvironments, provisionDefaultExecutionGrant } from "../execution/default-execution-grants";
 import { AccountLifecycleService } from "./account-lifecycle.service";
-import { OwnerAccessGuard } from "./owner-access.guard";
+import { AllowDelegatedManager, OwnerAccessGuard } from "./owner-access.guard";
 
 /** `/api/admin/execution-grants` — owner-only HTTP face of the DR-30 default execution grants.
  * It calls the SAME `provisionDefaultExecutionGrant` the `execution-default-grant` CLI calls (no second implementation), so
@@ -41,6 +41,7 @@ const REFUSALS: Record<string, [string, string, number]> = {
   DR30_TERM_OUT_OF_RANGE: ["TERM_OUT_OF_RANGE", `The term must be between 1 and ${MAX_GRANT_TERM_DAYS} days.`, 422],
   DR30_ACTIVE_OWNER_AND_VIEWER_REQUIRED: ["ACCOUNT_NOT_ELIGIBLE", "That account does not exist, is not active, or has not finished activation.", 404],
   DR30_OWNER_NEEDS_NO_GRANT: ["OWNER_NEEDS_NO_GRANT", "The owner already has access and needs no grant.", 422],
+  DR30_SELF_GRANT_NOT_ALLOWED: ["SELF_GRANT_NOT_ALLOWED", "You cannot issue, renew, or revoke a grant for yourself.", 422],
   DR30_OWNER_WORKSPACE_REQUIRED: ["EXECUTION_WORKSPACE_NOT_OWNED", "The execution workspace is not owned by the active owner.", 409],
   DR30_GRANT_REFUSED: ["GRANT_REFUSED", "This grant cannot be issued.", 422],
 };
@@ -51,6 +52,7 @@ function failure(error: unknown): AuthError {
   return new AuthError("EXECUTION_GRANT_OPERATION_FAILED", "The access change could not be completed.", 500);
 }
 
+@AllowDelegatedManager("administration.profile_access.manage", "administration.users.manage")
 @UseGuards(DefaultGrantsFlagGuard, OwnerAccessGuard)
 @Controller("/api/admin/execution-grants")
 export class ExecutionDefaultGrantsController {
@@ -98,7 +100,7 @@ export class ExecutionDefaultGrantsController {
       const existing = (await listDefaultExecutionGrants(this.pool, this.config, parsed.data.username)).find(row => row.status === "ACTIVE");
       if (existing) throw new AuthError("GRANT_ALREADY_ACTIVE", "This account already has an active grant. Renew it instead.", 409);
       return this.present(await provisionDefaultExecutionGrant(this.pool, this.config,
-        { username: parsed.data.username, environments: parseGrantEnvironments(parsed.data.environments.join(",")), termDays: parsed.data.term_days }));
+        { username: parsed.data.username, environments: parseGrantEnvironments(parsed.data.environments.join(",")), termDays: parsed.data.term_days, actorUserId: request.portalUser.userId }));
     } catch (error) { throw failure(error); }
   }
 
@@ -112,7 +114,7 @@ export class ExecutionDefaultGrantsController {
       const existing = (await listDefaultExecutionGrants(this.pool, this.config, name.data)).find(row => row.status === "ACTIVE");
       if (!existing) throw new AuthError("GRANT_NOT_ACTIVE", "This account has no active grant to renew. Issue a new one.", 404);
       return this.present(await provisionDefaultExecutionGrant(this.pool, this.config,
-        { username: name.data, environments: parseGrantEnvironments(parsed.data.environments.join(",")), termDays: parsed.data.term_days }));
+        { username: name.data, environments: parseGrantEnvironments(parsed.data.environments.join(",")), termDays: parsed.data.term_days, actorUserId: request.portalUser.userId }));
     } catch (error) { throw failure(error); }
   }
 
@@ -122,7 +124,7 @@ export class ExecutionDefaultGrantsController {
     const name = UsernameParam.safeParse(username);
     if (!name.success) throw new AuthError("INVALID_REQUEST", "Invalid access change.", 422);
     await this.mutationPreconditions(request);
-    try { return this.present(await provisionDefaultExecutionGrant(this.pool, this.config, { username: name.data, revoke: true })); }
+    try { return this.present(await provisionDefaultExecutionGrant(this.pool, this.config, { username: name.data, revoke: true, actorUserId: request.portalUser.userId })); }
     catch (error) { throw failure(error); }
   }
 }

@@ -10,6 +10,7 @@ import {
   ACCESS_DOUBLE_WORKSPACES, answerAccessEffective, answerProfileAccessPolicy, policyAccounts, PROFILE_ACCESS_ACTIVITY_ROUTE, PROFILE_ACCESS_POLICY_ROUTE,
 } from "../../../../../e2e/bffDoubleAccess";
 import { answerFixtureRequest, V2_OPTIONS } from "../../../../../e2e/bffAnswerer";
+import type { PortalRolePreset } from "../../../../auth/ownerAccess";
 import { profileAccess, GOVERNANCE_GATES } from "../../../../features/admin/profileAccessApi";
 import AccessSelfView, { ACCESS_PATH, type AccessSelfViewProps } from "./index";
 import { doRows, LIVE_CLOSED_NOTE } from "./model";
@@ -21,14 +22,20 @@ const ME = "usr_me";
 const NOW = Date.UTC(2026, 9, 18, 12, 4);
 const OWNER_CAPS = ["administration.profile_access.manage", "governance.r2.decide", "governance.r2.read", "governance.live.decide", "governance.live.read", "governance.r1.decide", "governance.r1.read"];
 
-function signIn(options: { capabilities?: Iterable<string>; owner?: boolean; exp?: number; username?: string | null } = {}) {
+function signIn(options: { capabilities?: Iterable<string>; owner?: boolean; rolePreset?: PortalRolePreset; exp?: number; username?: string | null } = {}) {
   session.current = {
     principal: options.username === null
       ? null
       : { principalId: "p_me", username: options.username ?? "stan", role: "x", sessionId: "s", mustChangePassword: false, authnMethods: [], issuedAt: "", exp: options.exp ?? 0 },
     access: {
       kind: "ready",
-      access: { userId: ME, isOwner: options.owner ?? false, ownerState: options.owner ? "OWNER" : "NOT_OWNER", capabilities: [...(options.capabilities ?? [])] },
+      access: {
+        userId: ME,
+        isOwner: options.owner ?? false,
+        ...(options.rolePreset ? { rolePreset: options.rolePreset } : {}),
+        ownerState: options.owner ? "OWNER" : "NOT_OWNER",
+        capabilities: [...(options.capabilities ?? [])],
+      },
     },
   };
 }
@@ -107,12 +114,28 @@ describe("the four tiles", () => {
     expect(screen.getByTestId("acc-session-end").textContent).toBe("Session end not published");
   });
 
-  it("Role preset stays Not available", async () => {
+  it("Role preset stays Not available when absent, and prints server preset when published", async () => {
     mount();
     await granted();
     const tile = screen.getByText("Role preset").closest(".exec-acc-kpi") as HTMLElement;
     expect(tile.querySelector(".exec-acc-kpi-value")?.textContent).toBe("Not available");
     expect(tile.textContent).not.toMatch(/FE-\d{3}/);
+
+    cleanup();
+    signIn({ owner: true, rolePreset: "OWNER", username: "bobby", capabilities: OWNER_CAPS });
+    mount();
+    await granted();
+    const ownerTile = screen.getByText("Role preset").closest(".exec-acc-kpi") as HTMLElement;
+    expect(ownerTile.querySelector(".exec-acc-kpi-value")?.textContent).toBe("Owner");
+  });
+
+  it("FE-015: delegated Manager (stan) sees Role preset: Manager and opens Manage grants when profile_access.manage is held", async () => {
+    signIn({ owner: false, rolePreset: "MANAGER", username: "stan", capabilities: ["administration.profile_access.manage"] });
+    mount({ manage: <p data-testid="matrix">matrix</p>, readStepUp: async () => ({ state: "REQUIRED", expiresAt: null }) }, `${ACCESS_PATH}?view=manage`);
+    const head = await screen.findByTestId("acc-manage-head");
+    await waitFor(() => expect(head.textContent).toContain("Step-up required"));
+    expect(screen.getByTestId("acc-manage-presets").textContent).toContain("Role preset: Manager");
+    expect(screen.getByTestId("matrix")).toBeTruthy();
   });
 });
 

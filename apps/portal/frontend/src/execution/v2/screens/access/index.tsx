@@ -16,6 +16,7 @@
 import { useId, useMemo, type KeyboardEvent, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 
+import type { PortalRolePreset } from "../../../../auth/ownerAccess";
 import { useSession } from "../../../../auth/session";
 import { SELF_ENTRY_PATH } from "../../../../app/selfNavView";
 import type { UtcEpochMs } from "../../../screenDataContract";
@@ -83,6 +84,18 @@ export interface AccessSelfViewProps {
   readStepUp?: ReadStepUp;
 }
 
+const ROLE_PRESET_LABELS: Record<PortalRolePreset, string> = {
+  OWNER: "Owner",
+  MANAGER: "Manager",
+  REVIEWER: "Reviewer",
+  CUSTOM: "Custom",
+  STANDARD_USER: "Standard user",
+};
+
+function rolePresetLabel(preset: PortalRolePreset | undefined): string | null {
+  return preset ? ROLE_PRESET_LABELS[preset] : null;
+}
+
 /** Longest value that still reads at the 24/32 mono kpi size; a longer one (a long username) takes the 12/16 mono id role. */
 const KPI_VALUE_MAX_CHARS = 12;
 
@@ -114,12 +127,15 @@ export default function AccessSelfView({ manage, sessionWorkspaceId = null, now,
 
   const session = access.kind === "ready" ? access.access : null;
   const capabilities = useMemo(() => new Set(session?.capabilities ?? []), [session]);
-  // The admin policy matrix (V1 `ProfileAccess`) is reachable here only for the owner who also HOLDS the admin capability, read
-  // from the same session answer. Fail closed: a session that did not load, an owner flag without the capability, a capability
-  // without the owner flag, and `?view=manage` written by hand all leave the self-view alone. Every other link to this path (the
-  // many "My access" links) lands on the self-view; none of them can open the matrix. `manage` also stays a prop, so no admin
-  // surface exists unless the route's mount passes one.
-  const canManage = manage !== undefined && session?.isOwner === true && holds(capabilities, { allOf: [ADMIN_CAPABILITY.profileAccessManage] });
+  // The admin policy matrix (V1 `ProfileAccess`) is reachable here only for the owner (or a server-declared `MANAGER`
+  // preset) who also HOLDS `administration.profile_access.manage`, read from the same session answer. Fail closed: a session
+  // that did not load, capabilities without owner/MANAGER preset, and `?view=manage` written by hand all leave the self-view
+  // alone. `manage` also stays a prop, so no admin surface exists unless the route's mount passes one.
+  const canManage =
+    manage !== undefined &&
+    (session?.isOwner === true || session?.rolePreset === "MANAGER") &&
+    holds(capabilities, { allOf: [ADMIN_CAPABILITY.profileAccessManage] });
+  const presetLabel = rolePresetLabel(session?.rolePreset);
   const tab: Tab = canManage && url.value.view === "manage" ? "manage" : "self";
   // Owner step-up for grant changes: asked only where the Manage grants tab exists (the read is owner-only).
   const manageStep = useManageStepUp(canManage, readStepUp);
@@ -314,8 +330,10 @@ export default function AccessSelfView({ manage, sessionWorkspaceId = null, now,
         </div>
         <div className="exec-acc-kpi">
           <dt>Role preset</dt>
-          <KpiValue text="Not available" absent />
-          <dd className="exec-acc-kpi-note">Access is shown by capability (Owner: Portal Core)</dd>
+          <KpiValue text={presetLabel ?? "Not available"} absent={presetLabel === null} />
+          <dd className="exec-acc-kpi-note">
+            {presetLabel !== null ? "Derived by the Portal from your access" : "Access is shown by capability (Owner: Portal Core)"}
+          </dd>
           <dd className="exec-acc-kpi-note" data-testid="acc-owner-note">
             {ownerWord ?? (access.kind === "loading" ? "Loading" : "Owner state not available")}
             {session ? ` · ${session.capabilities.length} ${session.capabilities.length === 1 ? "capability" : "capabilities"} held` : ""}
@@ -555,8 +573,10 @@ export default function AccessSelfView({ manage, sessionWorkspaceId = null, now,
                 {manageStep === null ? <Flag kind="unknown" size="sm" label="Step-up state not read" /> : null}
               </div>
               <p className="exec-acc-manage-line" data-testid="acc-manage-presets">
-                Role preset: Not available
-                <GapWhy name="Why role presets are not available" rows={[withOwner(gapTitle(ACCESS_FE.reasons, "Role preset"), ACCESS_FE.reasons)]} next={null} />
+                Role preset: {presetLabel ?? "Not available"}
+                {presetLabel === null ? (
+                  <GapWhy name="Why role presets are not available" rows={[withOwner(gapTitle(ACCESS_FE.reasons, "Role preset"), ACCESS_FE.reasons)]} next={null} />
+                ) : null}
                 <span> · Access is granted per gate below: see and decide, one account at a time.</span>
               </p>
               <p className="exec-acc-manage-line" data-testid="acc-manage-intro">

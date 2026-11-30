@@ -6,7 +6,7 @@ import { AuthError } from "../auth/auth.service";
 import type { PortalUser } from "../domain";
 import { AccountLifecycleService } from "./account-lifecycle.service";
 import { lifecycleFailure } from "./account-lifecycle.controller";
-import { OwnerAccessGuard } from "./owner-access.guard";
+import { AllowDelegatedManager, OwnerAccessGuard } from "./owner-access.guard";
 
 const StepUpSchema = z.object({
   password: z.string().min(1).max(256),
@@ -24,6 +24,7 @@ interface OwnerRequest extends FastifyRequest {
  * account: it is the owner proving, again, that they are present — not a
  * change to anybody's record.
  */
+@AllowDelegatedManager("administration.profile_access.manage", "administration.users.manage")
 @UseGuards(OwnerAccessGuard)
 @Controller("/api/admin/step-up")
 export class OwnerStepUpController {

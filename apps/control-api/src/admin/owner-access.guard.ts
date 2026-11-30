@@ -4,12 +4,14 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
+  SetMetadata,
   UnauthorizedException,
 } from "@nestjs/common";
 import type { FastifyRequest } from "fastify";
 
 import { AuthService } from "../auth/auth.service";
 import { OwnerAccessService, type EffectiveAccess } from "../auth/owner-access.service";
+import type { PortalCapability } from "../repos/owner-access";
 import type { ControlApiConfig } from "../config";
 import { CONTROL_API_CONFIG } from "../tokens";
 import { sessionTokenFrom } from "../auth/cookies";
@@ -17,6 +19,13 @@ import {
   MUTATION_SECURITY_MESSAGE,
   mutationSecurityDenial,
 } from "../auth/mutation-security";
+
+const DELEGATED_MANAGER_CAPABILITIES_KEY = "portal:delegated_manager_capabilities";
+
+/** Marks a controller or handler as reachable by a delegated Portal Manager holding one of `capabilities`
+ * when `FEATURE_EXECUTION_DELEGATED_MANAGER_ADMIN === "true"`. Ignored when owner anchor is unclaimed. */
+export const AllowDelegatedManager = (...capabilities: readonly PortalCapability[]) =>
+  SetMetadata(DELEGATED_MANAGER_CAPABILITIES_KEY, capabilities);
 
 /**
  * A4-1 · the one guard every owner-only administration route stands behind.
@@ -134,12 +143,28 @@ export class OwnerAccessGuard implements CanActivate {
 
     const access = await this.ownerAccess.effectiveAccess(user.userId);
     if (!access.isOwner) {
-      await deny(access.ownerState, user.userId);
-      // One message for "not the owner" and for "nobody is the owner yet". The
-      // distinction is real and is reported on /access/self to an authenticated
-      // caller; it is not spent here, where it would tell a prober whether the
-      // Portal has an owner to attack.
-      throw new ForbiddenException("Access denied.");
+      const handlerCaps = Reflect.getMetadata(
+        DELEGATED_MANAGER_CAPABILITIES_KEY,
+        context.getHandler(),
+      ) as readonly PortalCapability[] | undefined;
+      const classCaps = Reflect.getMetadata(
+        DELEGATED_MANAGER_CAPABILITIES_KEY,
+        context.getClass(),
+      ) as readonly PortalCapability[] | undefined;
+      const delegatedCapabilities = handlerCaps ?? classCaps ?? [];
+      const delegatedAllowed =
+        this.config.FEATURE_EXECUTION_DELEGATED_MANAGER_ADMIN === "true" &&
+        access.ownerState === "NOT_OWNER" &&
+        delegatedCapabilities.length > 0 &&
+        delegatedCapabilities.some((cap) => access.capabilities.includes(cap));
+      if (!delegatedAllowed) {
+        await deny(access.ownerState, user.userId);
+        // One message for "not the owner" and for "nobody is the owner yet". The
+        // distinction is real and is reported on /access/self to an authenticated
+        // caller; it is not spent here, where it would tell a prober whether the
+        // Portal has an owner to attack.
+        throw new ForbiddenException("Access denied.");
+      }
     }
 
     if (mutation) {

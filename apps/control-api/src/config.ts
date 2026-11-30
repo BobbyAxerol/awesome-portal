@@ -493,6 +493,8 @@ const EnvSchema = z.object({
   FEATURE_EXECUTION_LOCAL_PROJECTION: z.enum(["true", "false"]).default("false"),
   /** DR-30: read-only default execution workspace for users holding a scoped review grant. Off = today's behaviour. */
   FEATURE_EXECUTION_DEFAULT_WORKSPACE_GRANTS: z.enum(["true", "false"]).default("false"),
+  /** S7: opt-in delegated Portal Manager authority (`stan`), dark by default until owner activation. */
+  FEATURE_EXECUTION_DELEGATED_MANAGER_ADMIN: z.enum(["true", "false"]).default("false"),
   EXECUTION_READ_PROFILE: z.enum(["source_current_v1", "retained_review_v1", "native_manager_review_v1"]).default("source_current_v1"),
   // EDS-06 stays storage/change-window gated even when the source projection
   // itself is active. Browser reads are a later, per-screen cutover.
