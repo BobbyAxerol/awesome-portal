@@ -2,6 +2,7 @@ import { Pool, PoolClient } from "pg";
 import type {ServerResponse} from "node:http";
 import { AuthService } from "../auth/auth.service";
 import { hintUserAuthorityChanged } from "../auth/stream-revocation-hints";
+import { notifyStreamRevocationHint } from "../auth/stream-revocation-pg";
 import { withTransaction } from "../db/pool";
 import { randomId } from "../domain";
 import { UsersRepository } from "../repos/users";
@@ -925,9 +926,13 @@ export class ExecutionAccessService {
         apply:db=>this.revokeManagerDomainOn(db,doc,requestDigest,true,subjects),
         terminal:receipts=>({outcome:"APPLIED",receipt_ref:accessDigest(receipts.map(r=>r.receipt_id)),reason_code:null}),
       });
-      // Committed. In-process stream hint for each grantee whose grant was revoked or narrowed. The official CLI runs in its own
-      // process with no stream listener, so there this is a no-op and a running server relies on its per-poll recheck (BE-P18).
-      for(const subject of subjects)hintUserAuthorityChanged(this.auth,subject);
+      // Committed. Emit both the in-process stream hint and a best-effort PG NOTIFY on
+      // STREAM_REVOCATION_CHANNEL so CLI-originated revokes reach running servers hosting
+      // PgStreamRevocationBridge; the <= 5 s per-poll recheck remains the fail-closed backstop.
+      for (const subject of subjects) {
+        hintUserAuthorityChanged(this.auth, subject);
+        await notifyStreamRevocationHint(this.pool, "USER_AUTHORITY_CHANGED", subject);
+      }
       return receipts;
     }catch(error){throw this.managerRevokeFailure(error);}
   }

@@ -2,6 +2,25 @@ import { randomUUID } from "node:crypto";
 import type { Notification, Pool, PoolClient } from "pg";
 import { StreamRevocationHints, STREAM_HINT_MAX_ID_LENGTH, type StreamRevocationHintPublisher } from "./stream-revocation-hints";
 
+/** Best-effort cross-process revocation notify for short-lived CLI callers
+ * (DEBT-UXM07-027). Never throws and never gates the committed revoke;
+ * running streams keep their per-poll fence regardless of delivery. */
+export async function notifyStreamRevocationHint(
+  pool: Pick<Pool, "query">,
+  kind: HintKind,
+  subjectId: string,
+): Promise<boolean> {
+  if (!validId(subjectId)) return false;
+  const payload = JSON.stringify({ version: 1, origin: randomUUID(), kind, subject_id: subjectId });
+  if (Buffer.byteLength(payload, "utf8") > STREAM_REVOCATION_PAYLOAD_BYTES) return false;
+  try {
+    await pool.query({ text: "SELECT pg_notify($1, $2)", values: [STREAM_REVOCATION_CHANNEL, payload] });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Notification payload contains only the same opaque app IDs already used by
  * the in-process hint. Never a cookie, credential, policy body or target row.
  * This channel is advisory and not an authority or a durable event ledger. */

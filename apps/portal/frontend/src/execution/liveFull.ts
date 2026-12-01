@@ -276,10 +276,13 @@ export function readLiveFullOperations(raw: unknown): LiveFullOperations | null 
   const withheldRows: ("positions" | "orders")[] = [];
   const figures = Object.hasOwn(root, "source_figures") ? readSourceFigures(root.source_figures) : null;
 
+  const LIVE_SOURCE_PANEL_KEYS = ["internal", "broker", "difference"] as const;
   const panelsRaw = obj(root.source_panels) ?? {};
   const panels: Record<string, LivePanel> = {};
-  for (const [key, value] of Object.entries(panelsRaw)) {
-    panels[key] = readLivePanel(value, key);
+  for (const key of LIVE_SOURCE_PANEL_KEYS) {
+    if (Object.hasOwn(panelsRaw, key)) {
+      panels[key] = readLivePanel(panelsRaw[key], key);
+    }
   }
 
   /** THE STRIP, for a row collection: a BROKER-authored one loses its rows and total while suppression is on. */

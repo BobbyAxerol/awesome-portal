@@ -99,3 +99,7 @@ Nguyên tắc: một người ghi cho mỗi vùng file; nhận qua `git show <sh
 | Preview 8095 (fixture overlay trên `/api/v1/execution/`) | **Claude** (FIXTURE_LAB, build từ cây sạch) | Đã xác nhận: đường dẫn execution đi tới fixture-BFF theo thiết kế. Cắt sang route thật cần Claude nhận route/consumer riêng; chưa làm |
 
 Hàng §10 đã cập nhật theo bảng §5 của landing review: pager slice, kiểu giờ, `title=`, baseline V2 (46 ảnh) là **SOURCE/FIXTURE delivered** (`a13b4fa6`, `5bc040f6`, `97454777`, `fe84ee69`); `HOOK_RESULT` có thật; BE-P13 PG đã chạy; BE-P15/16/17 là nguồn đã implement, chưa qualified; Alpha/Deployment series không mở theo quyết định Bobby.
+
+## 12. Trạng thái đối chiếu hiện hành (2026-12-01 · DEBT-UXM07-038)
+- Các hàng ở §10 giữ nguyên làm mốc lịch sử tại thời điểm 2026-10-20/21; không đọc §10 như sổ nợ đang mở hiện hành.
+- Trạng thái đã đối chiếu hiện hành (các mục S3/R2/UXM-07 đã đóng vs các mục còn chặn bởi Core/Edge/TS) xem tại [DEBT_RECONCILIATION_2026-10-21.md](../UXM-07/DEBT_RECONCILIATION_2026-10-21.md) và [debt-register.json](../UXM-07/debt-register.json).
