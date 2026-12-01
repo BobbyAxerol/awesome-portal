@@ -63,11 +63,13 @@ export class MarketContextService {
   async latest(principal: MarketContextPrincipal, request: MarketContextLatestRequest) {
     await this.legacyTransport(principal);
     this.assertActivated("managerMarketContextLatestV1", request.environment);
-    const response = await this.currentSource.fixedPathForNamedOperation(
-      principal,
-      request.environment,
-      marketLatestPolicy(request.environment, request),
-    );
+    const policy = marketLatestPolicy(request.environment, request);
+    const okxPaperProfileId = request.environment === "paper" && request.venue === "OKX"
+      ? marketContextProfileBinding(request.environment, request.venue).profileId
+      : undefined;
+    const response = okxPaperProfileId !== undefined
+      ? await this.currentSource.fixedPathForNamedOperation(principal, request.environment, policy, okxPaperProfileId)
+      : await this.currentSource.fixedPathForNamedOperation(principal, request.environment, policy);
     await this.legacyTransport(principal, true);
     return translateMarketLatest(response, request);
   }
@@ -75,11 +77,13 @@ export class MarketContextService {
   async candles(principal: MarketContextPrincipal, request: MarketContextCandlesRequest) {
     await this.legacyTransport(principal);
     this.assertActivated("managerMarketContextCandlesV1", request.environment);
-    const response = await this.currentSource.fixedPathForNamedOperation(
-      principal,
-      request.environment,
-      marketCandlesPolicy(request.environment, request),
-    );
+    const policy = marketCandlesPolicy(request.environment, request);
+    const okxPaperProfileId = request.environment === "paper" && request.venue === "OKX"
+      ? marketContextProfileBinding(request.environment, request.venue).profileId
+      : undefined;
+    const response = okxPaperProfileId !== undefined
+      ? await this.currentSource.fixedPathForNamedOperation(principal, request.environment, policy, okxPaperProfileId)
+      : await this.currentSource.fixedPathForNamedOperation(principal, request.environment, policy);
     await this.legacyTransport(principal, true);
     return translateMarketCandles(response, request);
   }
@@ -109,7 +113,7 @@ export class MarketContextService {
 
 export function translateMarketLatest(response: unknown, request: MarketContextLatestRequest) {
   const operation = marketContextOperation("managerMarketContextLatestV1");
-  const source = sourceEnvelope(response, operation.operationId, request.environment, "latest");
+  const source = sourceEnvelope(response, operation.operationId, request.environment, "latest", request.venue);
   const data = asObject(source.data);
   const items = asArray(data.items, operation.maximumItems).map((item) => {
     const observation = asObject(item);
@@ -136,7 +140,7 @@ export function translateMarketLatest(response: unknown, request: MarketContextL
     authority: "PORTAL_CONTROL_API",
     logical_operation_id: operation.operationId,
     environment: request.environment,
-    profile_id: marketContextProfileBinding(request.environment).profileId,
+    profile_id: marketContextProfileBinding(request.environment, request.venue).profileId,
     provenance: {
       source_contract_revision: operation.sourceContractRevision,
       history_semantics: "CURRENT_MARKET_OBSERVATION_NO_REPLAY_CLAIM",
@@ -151,7 +155,7 @@ export function translateMarketLatest(response: unknown, request: MarketContextL
 
 export function translateMarketCandles(response: unknown, request: MarketContextCandlesRequest) {
   const operation = marketContextOperation("managerMarketContextCandlesV1");
-  const source = sourceEnvelope(response, operation.operationId, request.environment, "candles");
+  const source = sourceEnvelope(response, operation.operationId, request.environment, "candles", request.venue);
   const data = asObject(source.data);
   if (
     boundedString(data.venue, 96) !== request.venue ||
@@ -194,7 +198,7 @@ export function translateMarketCandles(response: unknown, request: MarketContext
     authority: "PORTAL_CONTROL_API",
     logical_operation_id: operation.operationId,
     environment: request.environment,
-    profile_id: marketContextProfileBinding(request.environment).profileId,
+    profile_id: marketContextProfileBinding(request.environment, request.venue).profileId,
     provenance: {
       source_contract_revision: operation.sourceContractRevision,
       history_semantics: "BOUNDED_PROVIDER_SERIES_NO_REPLAY_CLAIM",
@@ -222,9 +226,10 @@ function sourceEnvelope(
   operationId: MarketContextOperationId,
   environment: MaximumDataEnvironment,
   operationKind: "latest" | "candles",
+  venue?: string,
 ): Record<string, unknown> {
   const bff = asObject(response);
-  const profile = marketContextProfileBinding(environment);
+  const profile = marketContextProfileBinding(environment, venue);
   if (
     bff.schema_version !== "portal.execution.current-source-bff.v2" ||
     bff.authority !== "PORTAL_CONTROL_API" ||

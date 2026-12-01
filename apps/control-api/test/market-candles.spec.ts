@@ -208,4 +208,61 @@ describe("market candles controller", () => {
     expect(marketContext.candles).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ environment: "paper", pointLimit: 10 }));
     expect(value).toMatchObject({ state: "READY", source_authority: "TRADING_SYSTEM_DATA_LAYER", source: { kind: "data_layer" }, candles: [{ o: "1", c: "1.5" }] });
   });
+
+  it("B2-6: routes OKX SWAP through MarketContextService in data_layer mode and rejects malformed OKX instruments without public fallback", async () => {
+    const source = {
+      schema_version: "portal.execution.market-context.candles.v1",
+      logical_operation_id: "managerMarketContextCandlesV1",
+      environment: "paper",
+      source_health: { as_of_ms: T0 + 7_200_000 },
+      range: { venue: "OKX", instrument: "ETH-USDT-SWAP", interval: "1h" },
+      coverage: "UNKNOWN",
+      state: "POPULATED",
+      candles: [{ open_ms: T0, close_ms: T0 + 3_599_999, open: "2500", high: "2520", low: "2490", close: "2510", volume: "10.5" }],
+    };
+    const marketContext = { candles: vi.fn(async () => source) };
+    const publicCandles = { candles: vi.fn() };
+    const controller = new ExecutionMarketCandlesController(
+      publicCandles as never,
+      marketContext as never,
+      { isMember: vi.fn(async () => true) } as never,
+      testConfig({ EXECUTION_MARKET_CANDLES_SOURCE: "data_layer" }),
+    );
+    const request = { portalUser: { userId: "usr_bobby" }, portalSession: {}, portalWorkspaceId: "ws_test" } as never;
+    const okx = await controller.get(request, {
+      environment: "paper", venue: "OKX", market: "SWAP", symbol: "ETH-USDT-SWAP",
+      interval: "1h", from_ms: T0, to_ms: T0 + 7_200_000, limit: 10,
+    });
+    expect(publicCandles.candles).not.toHaveBeenCalled();
+    expect(marketContext.candles).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      environment: "paper", venue: "OKX", instrument: "ETH-USDT-SWAP", pointLimit: 10,
+    }));
+    expect(okx).toMatchObject({
+      state: "READY",
+      source_authority: "TRADING_SYSTEM_DATA_LAYER",
+      source: { kind: "data_layer", venue: "OKX", market: "SWAP", instrument: "ETH-USDT-SWAP" },
+      candles: [{ o: "2500", c: "2510" }],
+    });
+
+    const malformed = await controller.get(request, {
+      environment: "paper", venue: "OKX", symbol: "ETHUSDT", interval: "1h", from_ms: T0, to_ms: T0 + 7_200_000, limit: 10,
+    });
+    expect(malformed).toMatchObject({
+      state: "UNAVAILABLE",
+      reason_code: "MARKET_CONTEXT_INSTRUMENT_INVALID",
+      retryable: false,
+      source: { kind: "data_layer", venue: "OKX", market: "SWAP" },
+    });
+
+    const sandboxOkx = await controller.get(request, {
+      environment: "sandbox", venue: "OKX", market: "SWAP", symbol: "ETH-USDT-SWAP",
+      interval: "1h", from_ms: T0, to_ms: T0 + 7_200_000, limit: 10,
+    });
+    expect(sandboxOkx).toMatchObject({
+      state: "UNAVAILABLE",
+      reason_code: "MARKET_CONTEXT_VENUE_UNSUPPORTED",
+      retryable: false,
+      source: { kind: "data_layer", venue: "OKX", market: "SWAP", instrument: "ETH-USDT-SWAP" },
+    });
+  });
 });

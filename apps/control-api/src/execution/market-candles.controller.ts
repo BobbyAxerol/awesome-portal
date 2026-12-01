@@ -17,6 +17,7 @@ import {
   MarketCandlesError,
   marketContextToCandlesEnvelope,
 } from "./market-candles.service";
+import { isValidMarketContextInstrument } from "./market-context.registry";
 import { MarketContextService } from "./market-context.service";
 
 /** `ETHUSDT` (Binance shape) or `ETH-USDT-SWAP` (OKX shape). */
@@ -76,7 +77,12 @@ export class ExecutionMarketCandlesController {
       limit: query.data.limit,
     } as const;
     if (this.config.EXECUTION_MARKET_CANDLES_SOURCE !== "data_layer") return this.candles.candles(input);
-    if (input.venue !== "BINANCE") return dataLayerUnavailable(input, Date.now(), "MARKET_CONTEXT_VENUE_UNSUPPORTED");
+    if (input.venue === "OKX" && query.data.environment !== "paper") {
+      return dataLayerUnavailable(input, Date.now(), "MARKET_CONTEXT_VENUE_UNSUPPORTED");
+    }
+    if (!isValidMarketContextInstrument(input.venue, input.symbol)) {
+      return dataLayerUnavailable(input, Date.now(), "MARKET_CONTEXT_INSTRUMENT_INVALID");
+    }
     if (input.fromMs === null || input.toMs === null || input.toMs <= input.fromMs) {
       return dataLayerUnavailable(input, Date.now(), "MARKET_CONTEXT_RANGE_REQUIRED");
     }

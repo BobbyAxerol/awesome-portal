@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   EMPTY_PANEL_VERIFIED_REASON,
+  SCREEN_ENVELOPE_BOUNDS,
   SCREEN_V2_MEDIA_TYPE,
+  screenEnvelopeBoundsFor,
   screenEnvelopeV2From,
   wantsScreenV2,
 } from "../src/execution/screen-envelope-v2";
@@ -90,5 +92,25 @@ describe("screenEnvelopeV2From — A38.9 EMPTY reason_code & V1 isolation", () =
       }
     }
     expect(wantsScreenV2(SCREEN_V2_MEDIA_TYPE)).toBe(true);
+  });
+
+  it("attaches explicit maximum_page_rows and maximum_response_bytes envelope_bounds on V2 screens without mutating V1", () => {
+    const cases: Array<[string, { maximum_page_rows: number; maximum_response_bytes: number }]> = [
+      ["execution.paper-overview.v1", { maximum_page_rows: 200, maximum_response_bytes: 16_777_216 }],
+      ["execution.full-blotter.v1", { maximum_page_rows: 100, maximum_response_bytes: 1_048_576 }],
+      ["execution.sandbox-overview.v1", { maximum_page_rows: 200, maximum_response_bytes: 1_048_576 }],
+      ["execution.live-overview.v1", { maximum_page_rows: 200, maximum_response_bytes: 1_048_576 }],
+    ];
+    for (const [v1Schema, expected] of cases) {
+      const v1 = { schema_version: v1Schema, panels: { p: panel("READY", null, [{ id: 1 }]) }, data: { p: [{ id: 1 }] } };
+      const v2 = screenEnvelopeV2From(v1) as Record<string, any>;
+      expect("envelope_bounds" in v1).toBe(false);
+      expect(v2.envelope_bounds).toEqual(expected);
+      expect(SCREEN_ENVELOPE_BOUNDS[v2.schema_version]).toEqual(expected);
+    }
+    expect(screenEnvelopeBoundsFor("execution.unknown-screen.v2")).toEqual({
+      maximum_page_rows: 200,
+      maximum_response_bytes: 1_048_576,
+    });
   });
 });

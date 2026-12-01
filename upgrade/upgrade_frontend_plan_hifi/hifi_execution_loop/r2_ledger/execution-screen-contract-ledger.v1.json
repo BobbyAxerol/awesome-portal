@@ -2,7 +2,7 @@
  "schema": "execution-screen-contract-ledger.v1",
  "generated_at": "2026-09-10",
  "measured_on": "dev stack (compose project portal, 127.0.0.1:8080) at feat/execution-loop-next",
- "finding_no_bounds": "No screen BFF envelope declares maximum_page_rows or maximum_response_bytes. The 1 MB bound in the runtime manifest belongs to the maximum-data intake operation, not to these screens.",
+ "finding_no_bounds": "Resolved (Debt-3, 2026-12-01): all 10 named operations now record explicit declared_page_bound and declared_response_byte_bound aligned with code limits (MAXIMUM_DATA_INTAKE_V1 / PAPER_HISTORY_BYTE_POLICY / list query schemas), and V2 screen envelopes emit envelope_bounds via screenEnvelopeV2From without altering V1 shapes.",
  "finding_compression_off": "nginx.conf ships with '#gzip on;' commented out and no response carries Content-Encoding, so every byte above is sent uncompressed.",
  "operations": [
   {
@@ -26,8 +26,8 @@
     "p99": 1270.4,
     "max": 1270.4
    },
-   "declared_page_bound": null,
-   "declared_response_byte_bound": null,
+   "declared_page_bound": 200,
+   "declared_response_byte_bound": 16777216,
    "freshness_budget": "UNDECLARED (envelope carries freshness=AGING but no budget)",
    "owner": "codex",
    "test_owner": "claude",
@@ -36,7 +36,11 @@
     "negotiated_on": "application/vnd.portal.execution.screen.v2+json",
     "identity_bytes": 784162,
     "gzip_bytes_on_the_wire": 57481,
-    "duplicate_collection_pairs": 0
+    "duplicate_collection_pairs": 0,
+    "envelope_bounds": {
+     "maximum_page_rows": 200,
+     "maximum_response_bytes": 16777216
+    }
    }
   },
   {
@@ -60,8 +64,8 @@
     "p99": 1702.0,
     "max": 1702.0
    },
-   "declared_page_bound": null,
-   "declared_response_byte_bound": null,
+   "declared_page_bound": 100,
+   "declared_response_byte_bound": 1048576,
    "freshness_budget": "UNDECLARED (envelope carries freshness=AGING but no budget)",
    "owner": "codex",
    "test_owner": "claude",
@@ -70,7 +74,11 @@
     "negotiated_on": "application/vnd.portal.execution.screen.v2+json",
     "identity_bytes": 220385,
     "gzip_bytes_on_the_wire": 21557,
-    "duplicate_collection_pairs": 0
+    "duplicate_collection_pairs": 0,
+    "envelope_bounds": {
+     "maximum_page_rows": 100,
+     "maximum_response_bytes": 1048576
+    }
    }
   },
   {
@@ -94,8 +102,8 @@
     "p99": 34.1,
     "max": 34.1
    },
-   "declared_page_bound": null,
-   "declared_response_byte_bound": null,
+   "declared_page_bound": 200,
+   "declared_response_byte_bound": 1048576,
    "freshness_budget": "UNDECLARED (envelope carries freshness=AGING but no budget)",
    "owner": "codex",
    "test_owner": "claude",
@@ -104,7 +112,11 @@
     "negotiated_on": "application/vnd.portal.execution.screen.v2+json",
     "identity_bytes": 19826,
     "gzip_bytes_on_the_wire": 2517,
-    "duplicate_collection_pairs": 0
+    "duplicate_collection_pairs": 0,
+    "envelope_bounds": {
+     "maximum_page_rows": 200,
+     "maximum_response_bytes": 1048576
+    }
    }
   },
   {
@@ -128,8 +140,8 @@
     "p99": 42.4,
     "max": 42.4
    },
-   "declared_page_bound": null,
-   "declared_response_byte_bound": null,
+   "declared_page_bound": 200,
+   "declared_response_byte_bound": 1048576,
    "freshness_budget": "UNDECLARED (envelope carries freshness=AGING but no budget)",
    "owner": "codex",
    "test_owner": "claude",
@@ -138,7 +150,11 @@
     "negotiated_on": "application/vnd.portal.execution.screen.v2+json",
     "identity_bytes": 6496,
     "gzip_bytes_on_the_wire": 1301,
-    "duplicate_collection_pairs": 0
+    "duplicate_collection_pairs": 0,
+    "envelope_bounds": {
+     "maximum_page_rows": 200,
+     "maximum_response_bytes": 1048576
+    }
    }
   },
   {
@@ -162,8 +178,8 @@
     "p99": 917.7,
     "max": 917.7
    },
-   "declared_page_bound": null,
-   "declared_response_byte_bound": null,
+   "declared_page_bound": 50,
+   "declared_response_byte_bound": 1048576,
    "freshness_budget": "UNDECLARED (envelope carries freshness=AGING but no budget)",
    "owner": "codex",
    "test_owner": "claude"
@@ -189,8 +205,8 @@
     "p99": 547.7,
     "max": 547.7
    },
-   "declared_page_bound": null,
-   "declared_response_byte_bound": null,
+   "declared_page_bound": 50,
+   "declared_response_byte_bound": 1048576,
    "freshness_budget": "UNDECLARED (envelope carries freshness=AGING but no budget)",
    "owner": "codex",
    "test_owner": "claude"
@@ -216,8 +232,8 @@
     "p99": 861.8,
     "max": 861.8
    },
-   "declared_page_bound": null,
-   "declared_response_byte_bound": null,
+   "declared_page_bound": 100,
+   "declared_response_byte_bound": 1048576,
    "freshness_budget": "UNDECLARED (envelope carries freshness=AGING but no budget)",
    "owner": "codex",
    "test_owner": "claude"
@@ -243,8 +259,8 @@
     "p99": 20.3,
     "max": 20.3
    },
-   "declared_page_bound": null,
-   "declared_response_byte_bound": null,
+   "declared_page_bound": 200,
+   "declared_response_byte_bound": 1048576,
    "freshness_budget": "UNDECLARED (envelope carries freshness=AGING but no budget)",
    "owner": "codex",
    "test_owner": "claude"
@@ -270,8 +286,8 @@
     "p99": 14.3,
     "max": 14.3
    },
-   "declared_page_bound": null,
-   "declared_response_byte_bound": null,
+   "declared_page_bound": 200,
+   "declared_response_byte_bound": 1048576,
    "freshness_budget": "UNDECLARED (envelope carries freshness=AGING but no budget)",
    "owner": "codex",
    "test_owner": "claude"
@@ -297,8 +313,8 @@
     "p99": 14.7,
     "max": 14.7
    },
-   "declared_page_bound": null,
-   "declared_response_byte_bound": null,
+   "declared_page_bound": 200,
+   "declared_response_byte_bound": 1048576,
    "freshness_budget": "UNDECLARED (envelope carries freshness=AGING but no budget)",
    "owner": "codex",
    "test_owner": "claude"

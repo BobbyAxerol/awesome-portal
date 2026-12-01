@@ -195,7 +195,9 @@ export function dataLayerUnavailable(query: MarketCandlesQuery, now: number, rea
     interval_ms: MARKET_CANDLE_INTERVAL_MS[query.interval],
     state: "UNAVAILABLE",
     reason_code: reason,
-    retryable: reason !== "MARKET_CONTEXT_VENUE_UNSUPPORTED" && reason !== "MARKET_CONTEXT_RANGE_REQUIRED",
+    retryable: reason !== "MARKET_CONTEXT_VENUE_UNSUPPORTED"
+      && reason !== "MARKET_CONTEXT_RANGE_REQUIRED"
+      && reason !== "MARKET_CONTEXT_INSTRUMENT_INVALID",
     fetched_at_ms: null,
     read_at_ms: now,
     coverage: { from_ms: query.fromMs, to_ms: query.toMs, requested_limit: query.limit, returned_count: 0, truncated: false, pages: 0 },

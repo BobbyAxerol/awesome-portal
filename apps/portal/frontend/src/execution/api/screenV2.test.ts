@@ -54,6 +54,13 @@ describe("screen V2 adapter", () => {
     expect(out.schema_version).toBe("execution.paper-overview.v1");
   });
 
+  it("strips V2 envelope_bounds metadata when normalising back to V1 closed keys", () => {
+    const withBounds = { ...v2, envelope_bounds: { maximum_page_rows: 200, maximum_response_bytes: 16_777_216 } };
+    const out = normaliseScreenBody(withBounds) as Record<string, unknown>;
+    expect(out.envelope_bounds).toBeUndefined();
+    expect(out.schema_version).toBe("execution.paper-overview.v1");
+  });
+
   it("fails closed when a body claims V2 without carrying the shape", () => {
     expect(normaliseScreenBody({ schema_version: "x.v2", panels: {} })).toBeNull();
   });

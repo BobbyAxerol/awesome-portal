@@ -886,8 +886,8 @@
     },
     {
       "table": "execution_authoritative_event_entities",
-      "writer_owner": "NEEDS_CODEX_REVIEW",
-      "ingress": "UNREACHED",
+      "writer_owner": "PORTAL_PROJECTION",
+      "ingress": "EDS11R5_EVENT_LEDGER_DORMANT_SINK",
       "verbs": {
         "insert": 1,
         "update": 0,
@@ -897,15 +897,15 @@
       "readers": 0,
       "rows_dev": 0,
       "rows_stable": 0,
-      "retention": "UNDECLARED",
-      "disposal_decision": "PENDING_OWNER",
-      "note": "write method exists but the call graph does not reach a controller or worker",
-      "reached_via": "-"
+      "retention": "DORMANT_AWAITING_EDS11R5_EVENT_TAIL_COMMISSIONING",
+      "disposal_decision": "NO_AUTOMATIC_DELETE",
+      "note": "AuthoritativeEventLedgerRepository registered in app.module.ts:826; dormant EDS-11R5 event-ledger sink awaiting Edge event-tail commissioning (kept fail-closed until source commissioned).",
+      "reached_via": "app.module.ts:826 (AuthoritativeEventLedgerRepository)"
     },
     {
       "table": "execution_authoritative_event_entries",
-      "writer_owner": "NEEDS_CODEX_REVIEW",
-      "ingress": "UNREACHED",
+      "writer_owner": "PORTAL_PROJECTION",
+      "ingress": "EDS11R5_EVENT_LEDGER_DORMANT_SINK",
       "verbs": {
         "insert": 1,
         "update": 0,
@@ -915,15 +915,15 @@
       "readers": 3,
       "rows_dev": 0,
       "rows_stable": 0,
-      "retention": "UNDECLARED",
-      "disposal_decision": "PENDING_OWNER",
-      "note": "write method exists but the call graph does not reach a controller or worker",
-      "reached_via": "-"
+      "retention": "DORMANT_AWAITING_EDS11R5_EVENT_TAIL_COMMISSIONING",
+      "disposal_decision": "NO_AUTOMATIC_DELETE",
+      "note": "AuthoritativeEventLedgerRepository registered in app.module.ts:826; dormant EDS-11R5 event-ledger sink awaiting Edge event-tail commissioning (kept fail-closed until source commissioned).",
+      "reached_via": "app.module.ts:826 (AuthoritativeEventLedgerRepository)"
     },
     {
       "table": "execution_authoritative_event_streams",
-      "writer_owner": "NEEDS_CODEX_REVIEW",
-      "ingress": "UNREACHED",
+      "writer_owner": "PORTAL_PROJECTION",
+      "ingress": "EDS11R5_EVENT_LEDGER_DORMANT_SINK",
       "verbs": {
         "insert": 1,
         "update": 4,
@@ -933,10 +933,10 @@
       "readers": 2,
       "rows_dev": 0,
       "rows_stable": 0,
-      "retention": "UNDECLARED",
-      "disposal_decision": "PENDING_OWNER",
-      "note": "write method exists but the call graph does not reach a controller or worker",
-      "reached_via": "-"
+      "retention": "DORMANT_AWAITING_EDS11R5_EVENT_TAIL_COMMISSIONING",
+      "disposal_decision": "NO_AUTOMATIC_DELETE",
+      "note": "AuthoritativeEventLedgerRepository registered in app.module.ts:826; dormant EDS-11R5 event-ledger sink awaiting Edge event-tail commissioning (kept fail-closed until source commissioned).",
+      "reached_via": "app.module.ts:826 (AuthoritativeEventLedgerRepository)"
     },
     {
       "table": "execution_binding_projection",
@@ -955,24 +955,6 @@
       "disposal_decision": "PENDING_OWNER",
       "note": "local mirror/projection of Trading System facts",
       "reached_via": "manager-lists.controller.ts"
-    },
-    {
-      "table": "execution_command_center_pins",
-      "writer_owner": "RETIRED_PENDING_REMOVAL",
-      "ingress": "NO_WRITE_SQL",
-      "verbs": {
-        "insert": 0,
-        "update": 0,
-        "delete": 0,
-        "read": 1
-      },
-      "readers": 1,
-      "rows_dev": 0,
-      "rows_stable": 0,
-      "retention": "UNDECLARED",
-      "disposal_decision": "PENDING_OWNER",
-      "note": "read path exists, no INSERT/UPDATE/DELETE in production src \u2014 owner decision required (A38.8)",
-      "reached_via": "-"
     },
     {
       "table": "execution_command_plans_f0",
@@ -2280,8 +2262,8 @@
     },
     {
       "table": "workspace_members",
-      "writer_owner": "NEEDS_CODEX_REVIEW",
-      "ingress": "UNREACHED",
+      "writer_owner": "PORTAL_WORKFLOW",
+      "ingress": "PORTAL_BOOTSTRAP_AND_WORKSPACE_PROVISIONING",
       "verbs": {
         "insert": 1,
         "update": 0,
@@ -2291,15 +2273,15 @@
       "readers": 3,
       "rows_dev": 4,
       "rows_stable": 3,
-      "retention": "UNDECLARED",
-      "disposal_decision": "PENDING_OWNER",
-      "note": "write method exists but the call graph does not reach a controller or worker",
-      "reached_via": "-"
+      "retention": "MEMBERSHIP_LIFETIME",
+      "disposal_decision": "CASCADE_ON_MEMBERSHIP_USER_OR_WORKSPACE_REMOVAL",
+      "note": "Call graph verified: WorkspacesRepository.ensurePersonal (repos/workspaces.ts) and retained workspace provisioning CLI (cli/execution-store.ts -> retained-workspace.ts).",
+      "reached_via": "WorkspacesRepository.ensurePersonal; cli/execution-store.ts"
     },
     {
       "table": "workspaces",
-      "writer_owner": "NEEDS_CODEX_REVIEW",
-      "ingress": "UNREACHED",
+      "writer_owner": "PORTAL_WORKFLOW",
+      "ingress": "PORTAL_BOOTSTRAP_AND_WORKSPACE_PROVISIONING",
       "verbs": {
         "insert": 1,
         "update": 0,
@@ -2309,10 +2291,10 @@
       "readers": 2,
       "rows_dev": 3,
       "rows_stable": 3,
-      "retention": "UNDECLARED",
-      "disposal_decision": "PENDING_OWNER",
-      "note": "write method exists but the call graph does not reach a controller or worker",
-      "reached_via": "-"
+      "retention": "WORKSPACE_LIFETIME",
+      "disposal_decision": "NO_AUTOMATIC_DELETE",
+      "note": "Call graph verified: WorkspacesRepository.ensurePersonal / createPersonal (apps/control-api/src/repos/workspaces.ts) and retained workspace provisioning CLI (src/cli/execution-store.ts -> retained-workspace.ts).",
+      "reached_via": "WorkspacesRepository.ensurePersonal; cli/execution-store.ts"
     },
     {
       "table": "portal_ordinary_profile_authority",
@@ -2371,5 +2353,27 @@
   ],
   "views_note": "PostgreSQL reports four views in public. They are read by the control-api, so they are listed; a view never has its own writer.",
   "code_inventory_updated_at": "2026-09-12",
-  "runtime_counts_note": "rows_dev/rows_stable remain the 2026-09-10 observations, not a deployment claim for BE-R2-8. New tables have null counts until deployment."
+  "runtime_counts_note": "rows_dev/rows_stable remain the 2026-09-10 observations, not a deployment claim for BE-R2-8. New tables have null counts until deployment.",
+  "retired_and_dropped_tables": [
+    {
+      "table": "execution_command_center_pins",
+      "writer_owner": "RETIRED_AND_DROPPED_BY_MIGRATION_029",
+      "ingress": "NO_WRITE_SQL",
+      "verbs": {
+        "insert": 0,
+        "update": 0,
+        "delete": 0,
+        "read": 1
+      },
+      "readers": 1,
+      "rows_dev": 0,
+      "rows_stable": 0,
+      "retention": "UNDECLARED",
+      "disposal_decision": "DROPPED_IN_MIGRATION_029",
+      "note": "Table dropped by migration 029; removed from active tables inventory and zero SQL references remain in apps/control-api/src/.",
+      "reached_via": "-",
+      "migration": "1723680000029_drop-command-center-pins.sql",
+      "verified_absent_in": "apps/control-api/test/command-center.spec.ts:553"
+    }
+  ]
 }

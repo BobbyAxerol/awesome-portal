@@ -83,6 +83,17 @@ describe("EDS-11R4 Market Context current-source BFF", () => {
     expect(() => marketCandlesPath({
       venue: "BINANCE", instrument: "BTCUSDT", interval: "7m", fromMs: 1_000, toMs: 2_000, pointLimit: 200,
     })).toThrow(/MARKET_QUERY_INVALID/);
+    expect(marketLatestPath({ venue: "OKX", instrument: "ETH-USDT-SWAP" })).toBe(
+      "/internal/v2/manager/market/latest?venue=OKX&instrument=ETH-USDT-SWAP",
+    );
+    expect(marketCandlesPath({
+      venue: "OKX", instrument: "ETH-USDT-SWAP", interval: "1h", fromMs: 1_000, toMs: 2_000, pointLimit: 200,
+    })).toBe(
+      "/internal/v2/manager/market/candles?venue=OKX&instrument=ETH-USDT-SWAP&interval=1h&from_ms=1000&to_ms=2000&point_limit=200",
+    );
+    expect(() => marketCandlesPath({
+      venue: "OKX", instrument: "ETHUSDT", interval: "1h", fromMs: 1_000, toMs: 2_000, pointLimit: 200,
+    })).toThrow(/MARKET_QUERY_INVALID/);
     expect(MARKET_CONTEXT_INTERVALS).toContain("1M");
     expect(MARKET_CONTEXT_MAXIMUM_VISUAL_CANDLES).toBe(2_000);
   });
@@ -185,6 +196,30 @@ describe("EDS-11R4 Market Context current-source BFF", () => {
       source_health: { completeness: "POLL_BOUNDED" },
       candles: [{ open: "100", high: "110", low: "90", close: "105", volume: "12.500" }],
     });
+
+    const okxCandles = translateMarketCandles({
+      ...candlesEnvelope(),
+      profile_id: "PAPER_OKX_SWAP",
+      source: {
+        ...(candlesEnvelope().source as Record<string, unknown>),
+        profile_id: "PAPER_OKX_SWAP",
+        data: {
+          operation_id: "managerMarketContextCandlesV1",
+          venue: "OKX", instrument: "ETH-USDT-SWAP", interval: "1h", coverage: "UNKNOWN", sampling: "SOURCE_BOUNDED",
+          items: [{ open_ms: 1_000, close_ms: 1_999, open: "2500", high: "2520", low: "2490", close: "2510", volume: "10.5" }],
+        },
+      },
+    }, {
+      environment: "paper", venue: "OKX", instrument: "ETH-USDT-SWAP", interval: "1h",
+      fromMs: 1_000, toMs: 3_000, pointLimit: 2,
+    });
+    expect(okxCandles).toMatchObject({
+      schema_version: "portal.execution.market-context.candles.v1",
+      profile_id: "PAPER_OKX_SWAP",
+      state: "POPULATED",
+      range: { venue: "OKX", instrument: "ETH-USDT-SWAP", interval: "1h" },
+      candles: [{ open: "2500", close: "2510" }],
+    });
   });
 
   it("keeps source-empty authoritative and rejects drifted or malformed source truth", () => {
@@ -265,6 +300,19 @@ describe("EDS-11R4 Market Context current-source BFF", () => {
       ...policy,
       fixedPath: policy.fixedPath.replace("venue=BINANCE", "venue=OKX"),
     })).toThrow(/EDS11R4_MARKET_OPERATION_POLICY_INVALID/);
+    const okxPolicy = marketCandlesPolicy("paper", {
+      venue: "OKX", instrument: "ETH-USDT-SWAP", interval: "1m", fromMs: 1_000, toMs: 2_000, pointLimit: 200,
+    });
+    await expect(proxy.fixedPathForNamedOperation(principal, "paper", okxPolicy, "PAPER_OKX_SWAP")).resolves.toEqual({ ok: true });
+    expect(request).toHaveBeenLastCalledWith(
+      expect.objectContaining({ principalId: user.userId }),
+      "paper",
+      "EDS11R_MARKET_CONTEXT_BFF",
+      expect.stringContaining("venue=OKX"),
+      okxPolicy,
+      expect.objectContaining({ screenId: "EDS11R_MARKET_CONTEXT_BFF" }),
+      "PAPER_OKX_SWAP",
+    );
     expect(() => proxy.fixedPathForNamedOperation(principal, "paper", {
       ...policy,
       fixedPath: policy.fixedPath.replace("interval=1m", "interval=7m"),
@@ -273,6 +321,82 @@ describe("EDS-11R4 Market Context current-source BFF", () => {
       ...policy,
       fixedPath: policy.fixedPath.replace("point_limit=200", "point_limit=2001"),
     })).toThrow(/EDS11R4_MARKET_OPERATION_POLICY_INVALID/);
+  });
+
+  it("routes OKX paper reads to PAPER_OKX_SWAP transport and rejects OKX on non-paper environments", async () => {
+    const calls: Array<{ args: unknown[] }> = [];
+    const fakeProxy = {
+      fixedPathForNamedOperation: vi.fn(async (...args: unknown[]) => {
+        calls.push({ args });
+        const policy = args[2] as { operationId: string };
+        if (policy.operationId === "managerMarketContextLatestV1") {
+          return {
+            ...latestEnvelope(),
+            profile_id: "PAPER_OKX_SWAP",
+            source: {
+              ...(latestEnvelope().source as Record<string, unknown>),
+              profile_id: "PAPER_OKX_SWAP",
+              data: {
+                operation_id: "managerMarketContextLatestV1",
+                items: [{
+                  venue: "OKX", instrument: "ETH-USDT-SWAP", value: "2510.25",
+                  observation_kind: "MARK", observed_at_ms: 1_788_566_400_000,
+                  quote_currency: "USDT", provider: "data-layer-v2",
+                }],
+              },
+            },
+          };
+        }
+        return {
+          ...candlesEnvelope(),
+          profile_id: "PAPER_OKX_SWAP",
+          source: {
+            ...(candlesEnvelope().source as Record<string, unknown>),
+            profile_id: "PAPER_OKX_SWAP",
+            data: {
+              operation_id: "managerMarketContextCandlesV1",
+              venue: "OKX", instrument: "ETH-USDT-SWAP", interval: "1h",
+              coverage: "UNKNOWN", sampling: "SOURCE_BOUNDED",
+              items: [{ open_ms: 1_000, close_ms: 1_999, open: "2500", high: "2520", low: "2490", close: "2510", volume: "10.5" }],
+            },
+          },
+        };
+      }),
+    };
+    const service = new MarketContextService(
+      fakeProxy as unknown as ExecutionCurrentSourceProxy,
+      { FEATURE_EXECUTION_MARKET_CONTEXT: "true" } as ControlApiConfig,
+    );
+    vi.spyOn(service as unknown as { assertActivated: () => void }, "assertActivated").mockImplementation(() => {});
+
+    await expect(service.latest(principal, {
+      environment: "paper", venue: "OKX", instrument: "ETH-USDT-SWAP",
+    })).resolves.toMatchObject({ profile_id: "PAPER_OKX_SWAP", state: "POPULATED" });
+    expect(fakeProxy.fixedPathForNamedOperation).toHaveBeenNthCalledWith(
+      1,
+      principal,
+      "paper",
+      expect.objectContaining({ operationId: "managerMarketContextLatestV1" }),
+      "PAPER_OKX_SWAP",
+    );
+
+    await expect(service.candles(principal, {
+      environment: "paper", venue: "OKX", instrument: "ETH-USDT-SWAP",
+      interval: "1h", fromMs: 1_000, toMs: 3_000, pointLimit: 200,
+    })).resolves.toMatchObject({ profile_id: "PAPER_OKX_SWAP", state: "POPULATED" });
+    expect(fakeProxy.fixedPathForNamedOperation).toHaveBeenNthCalledWith(
+      2,
+      principal,
+      "paper",
+      expect.objectContaining({ operationId: "managerMarketContextCandlesV1" }),
+      "PAPER_OKX_SWAP",
+    );
+
+    await expect(service.candles(principal, {
+      environment: "sandbox", venue: "OKX", instrument: "ETH-USDT-SWAP",
+      interval: "1h", fromMs: 1_000, toMs: 3_000, pointLimit: 200,
+    })).rejects.toThrow(/EDS11R4_MARKET_QUERY_INVALID:venue/);
+    expect(calls).toHaveLength(2);
   });
 });
 

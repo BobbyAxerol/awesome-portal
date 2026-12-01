@@ -60,7 +60,7 @@
     {
       "id": "n29_acceptance",
       "file": "services/portal-execution-edge-rs/contracts/n29-product-acceptance-v1/product-acceptance.v1.json",
-      "sha256": "sha256:160130e0d6c7360c990f16ef33cdf6643a7f960913a49ddf378ced6c5d24cafe"
+      "sha256": "sha256:14dc343f00475fed4ea6e5e348a1b48bbd86366c90d7cbd8f0cdbaeee0734b11"
     },
     {
       "id": "n29_debt",
@@ -140,7 +140,7 @@
     {
       "id": "current_source_proxy",
       "file": "apps/control-api/src/execution/current-source.proxy.ts",
-      "sha256": "sha256:8e4f38087ef3953bbfc26ab28f80a8ae632a47b3bb0099fbd9e2b7dbb25fb00e"
+      "sha256": "sha256:baa87b2ce20c156bf843a2d076b862afe19ab7e844b776e2d2a19ea55b5db948"
     },
     {
       "id": "manager_v2_contract_decoder",
@@ -200,17 +200,17 @@
     {
       "id": "market_context_service",
       "file": "apps/control-api/src/execution/market-context.service.ts",
-      "sha256": "sha256:d0aea00a0bf45a49c12b30927f0916017a7f952815ba74b7fd96086387df2fec"
+      "sha256": "sha256:ac73cc9ca8c64935a01d2502230668f7732977a21d25aa8ea4370de97d69b47a"
     },
     {
       "id": "market_context_chart_bff",
       "file": "apps/control-api/src/execution/market-candles.controller.ts",
-      "sha256": "sha256:4f8c27beab4cfb27068a980041aa84175c7361d5d23d2175be932fb88604b0d8"
+      "sha256": "sha256:01a1ae6f8d93617d21ee1063221f35ed4fc3f4a1f714cc9db4eafb6d106612d0"
     },
     {
       "id": "market_context_chart_translator",
       "file": "apps/control-api/src/execution/market-candles.service.ts",
-      "sha256": "sha256:589494a4f046fbc851a9c8c5b9e55a51b3066bbfb4dc37aeb093d171d06a9f47"
+      "sha256": "sha256:275bdbae255073a78c6d01972377c6f90345f538e0123ca63c75f9490665f53c"
     },
     {
       "id": "market_context_adapter",

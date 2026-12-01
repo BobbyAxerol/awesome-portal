@@ -46,7 +46,8 @@ describe("snapshotEquitySeries", () => {
     expect(series!.undated).toBe(1);
     const reason = snapshotPartialReason("EDS07_DURABLE_MIRROR_READS_DISABLED", series!);
     expect(reason).toContain("account_equity_snapshots (not TS-qualified)");
-    expect(reason).toContain("EDS07_DURABLE_MIRROR_READS_DISABLED");
+    expect(reason).toContain("Durable history mirror reads are disabled");
+    expect(reason).not.toContain("EDS07_DURABLE_MIRROR_READS_DISABLED");
     expect(reason).toContain("1 snapshot shared a timestamp");
     expect(reason).toContain("1 snapshot had no readable time");
   });

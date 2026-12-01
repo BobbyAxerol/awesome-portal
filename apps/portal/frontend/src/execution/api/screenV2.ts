@@ -59,7 +59,7 @@ export function normaliseScreenBody(body: unknown): unknown {
   const panels = envelope.panels;
   const context = envelope.screen_context;
   if (!isRecord(panels) || !isRecord(context)) return null;
-  const { screen_context: _context, ...head } = envelope;
+  const { screen_context: _context, envelope_bounds: _bounds, ...head } = envelope;
   return {
     ...head,
     schema_version: String(envelope.schema_version).replace(/\.v2$/, ".v1"),

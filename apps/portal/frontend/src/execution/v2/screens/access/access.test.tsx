@@ -670,7 +670,7 @@ describe("send capital commands comes from the self-eligibility batch asked abou
     expect(whyText(cell(exportRow, "Why"))).not.toContain("FE-016");
   });
 
-  it("asks once, about ROOT and the eight root capital actions, and prints Allowed with the step-up fact", async () => {
+  it("asks once, about ROOT and the nine root capital actions, and prints Allowed with the step-up fact", async () => {
     const api = batchApi(allowed);
     mount({ fetchImpl: fetchWithRootAllow(), api: api as never }, workspace("available"));
     await granted();
@@ -679,10 +679,10 @@ describe("send capital commands comes from the self-eligibility batch asked abou
     const request = api.getSelfEligibilityBatch.mock.calls[0]![0];
     expect(request.workspaceId).toBe(ACCESS_DOUBLE_WORKSPACES.available);
     expect(request.resources).toEqual([{ kind: "ROOT", id: "root_TEST_ONLY" }]);
-    expect(request.actions).toHaveLength(8);
+    expect(request.actions).toHaveLength(9);
     const row = await capitalRowIn();
     expect(cell(row, "Status").textContent).toContain("Step-up required");
-    expect(cell(row, "Why").textContent).toContain("8 of 8 capital commands");
+    expect(cell(row, "Why").textContent).toContain("9 of 9 capital commands");
     expect(cell(row, "Why").textContent).toContain("checked again when it is sent");
   });
 

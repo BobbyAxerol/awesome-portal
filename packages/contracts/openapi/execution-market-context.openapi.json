@@ -11,7 +11,7 @@
     "/api/v1/execution/market/latest": {
       "get": {
         "operationId": "executionMarketContextLatestV1",
-        "description": "Returns at most 200 Paper current market observations for BINANCE and one exact instrument. This is a current observation, never an event replay or correction feed.",
+        "description": "Returns at most 200 Paper current market observations for BINANCE or OKX and one exact instrument. This is a current observation, never an event replay or correction feed.",
         "parameters": [
           { "$ref": "#/components/parameters/Workspace" },
           { "$ref": "#/components/parameters/Environment" },
@@ -76,8 +76,8 @@
       }
     },
     "schemas": {
-      "Token": { "type": "string", "minLength": 2, "maxLength": 30, "pattern": "^[A-Z0-9]{2,30}$" },
-      "Venue": { "const": "BINANCE" },
+      "Token": { "type": "string", "minLength": 2, "maxLength": 30, "pattern": "^(?:[A-Z0-9]{2,30}|[A-Z0-9]{2,12}-[A-Z0-9]{2,8}-SWAP)$" },
+      "Venue": { "type": "string", "enum": ["BINANCE", "OKX"] },
       "Interval": { "enum": ["1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "6h", "8h", "12h", "1d", "3d", "1w", "1M"] },
       "UtcMilliseconds": { "type": "integer", "minimum": 0, "maximum": 8640000000000000 },
       "LatestResponse": { "$ref": "../schemas/execution-market-context.v1.schema.json#/$defs/LatestResponse" },

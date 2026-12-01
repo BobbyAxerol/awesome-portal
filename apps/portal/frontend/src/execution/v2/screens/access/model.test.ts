@@ -107,9 +107,9 @@ describe("the design's action rows (DEBT-UXM07-051)", () => {
     expect(capitalRow(root([unavailable("capital.fund", "POLICY_PENDING")])).reason).toBe("Access policy isn't active for your workspace yet");
   });
 
-  it("the eight capital actions that accept a ROOT are the ones asked", () => {
+  it("the nine capital actions that accept a ROOT are the ones asked", () => {
     expect([...ROOT_CAPITAL_ACTIONS]).toEqual([
-      "capital.fund", "capital.initial_grant", "capital.top_up", "capital.immediate_decrease",
+      "capital.fund", "capital.return_capital", "capital.initial_grant", "capital.top_up", "capital.immediate_decrease",
       "capital.recall_partial", "capital.recall_full", "capital.adjust_target_budget", "capital.set_root_limit",
     ]);
   });

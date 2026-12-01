@@ -11,7 +11,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Returns at most 200 Paper current market observations for BINANCE and one exact instrument. This is a current observation, never an event replay or correction feed. */
+        /** @description Returns at most 200 Paper current market observations for BINANCE or OKX and one exact instrument. This is a current observation, never an event replay or correction feed. */
         get: operations["executionMarketContextLatestV1"];
         put?: never;
         post?: never;
@@ -43,8 +43,8 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         Token: string;
-        /** @constant */
-        Venue: "BINANCE";
+        /** @enum {string} */
+        Venue: "BINANCE" | "OKX";
         /** @enum {unknown} */
         Interval: "1m" | "3m" | "5m" | "15m" | "30m" | "1h" | "2h" | "4h" | "6h" | "8h" | "12h" | "1d" | "3d" | "1w" | "1M";
         UtcMilliseconds: number;
@@ -69,7 +69,7 @@ export interface components {
                 history_semantics?: "BOUNDED_PROVIDER_SERIES_NO_REPLAY_CLAIM";
             };
             range: {
-                venue: components["schemas"]["Venue"];
+                venue: components["schemas"]["$defs-Venue"];
                 instrument: components["schemas"]["Token"];
                 interval: components["schemas"]["Interval"];
                 from_ms: components["schemas"]["UtcMilliseconds"];
@@ -106,8 +106,8 @@ export interface components {
             logical_operation_id: string;
             /** @constant */
             environment: "paper";
-            /** @constant */
-            profile_id: "PAPER_BINANCE_USDM";
+            /** @enum {unknown} */
+            profile_id: "PAPER_BINANCE_USDM" | "PAPER_OKX_SWAP";
             provenance: {
                 /** @constant */
                 source_contract_revision: "trading-system.portal-execution.market-context.v1";
@@ -119,9 +119,11 @@ export interface components {
             /** @enum {unknown} */
             state: "POPULATED" | "AUTHORITATIVE_EMPTY";
         };
+        /** @enum {unknown} */
+        "$defs-Venue": "BINANCE" | "OKX";
         Decimal: string;
         Observation: {
-            venue: components["schemas"]["Venue"];
+            venue: components["schemas"]["$defs-Venue"];
             instrument: components["schemas"]["Token"];
             value: components["schemas"]["Decimal"];
             /** @enum {unknown} */

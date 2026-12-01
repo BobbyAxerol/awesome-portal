@@ -6,26 +6,35 @@ import { SessionGuard } from "../facade/session.guard";
 import { WorkspacesRepository } from "../repos/workspaces";
 import { MarketContextError, MarketContextService } from "./market-context.service";
 import {
+  isValidMarketContextInstrument,
   MARKET_CONTEXT_INTERVALS,
   MARKET_CONTEXT_MAXIMUM_CANDLE_RANGE_MS,
   MARKET_CONTEXT_MAXIMUM_VISUAL_CANDLES,
-  MARKET_CONTEXT_VENUE,
+  MARKET_CONTEXT_VENUES,
 } from "./market-context.registry";
 
 const WorkspaceQuery = z.string().trim().min(1).max(96).optional();
-const MarketInstrumentQuery = z.string().regex(/^[A-Z0-9]{2,30}$/);
-const LatestQuerySchema = z.object({
+const BaseLatestQuerySchema = z.object({
   workspace_id: WorkspaceQuery,
   environment: z.enum(["paper", "sandbox", "live"]).default("paper"),
-  venue: z.literal(MARKET_CONTEXT_VENUE),
-  instrument: MarketInstrumentQuery,
+  venue: z.enum(MARKET_CONTEXT_VENUES),
+  instrument: z.string().min(2).max(30),
 }).strict();
-const CandlesQuerySchema = LatestQuerySchema.extend({
+const LatestQuerySchema = BaseLatestQuerySchema.superRefine((value, context) => {
+  if (!isValidMarketContextInstrument(value.venue, value.instrument)) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["instrument"], message: `Invalid instrument for ${value.venue}` });
+  }
+});
+const CandlesQuerySchema = BaseLatestQuerySchema.extend({
   interval: z.enum(MARKET_CONTEXT_INTERVALS),
   from_ms: z.coerce.number().int().min(0).max(8_640_000_000_000_000),
   to_ms: z.coerce.number().int().min(0).max(8_640_000_000_000_000),
   point_limit: z.coerce.number().int().min(1).max(MARKET_CONTEXT_MAXIMUM_VISUAL_CANDLES).default(200),
-}).strict();
+}).strict().superRefine((value, context) => {
+  if (!isValidMarketContextInstrument(value.venue, value.instrument)) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["instrument"], message: `Invalid instrument for ${value.venue}` });
+  }
+});
 
 interface MarketContextRequest extends FastifyRequest {
   portalUser: PortalUser;

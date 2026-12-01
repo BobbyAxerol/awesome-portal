@@ -3,7 +3,7 @@
  * ROOT?" (DEBT-UXM07-051, FE-015/068).
  *
  * `portal.self-eligibility-batch.v2` is asked per resource. Access has no portfolio or deployment, but the caller's own grants can
- * name a root (`ROOT_SCOPE`, `root_id`), and the eight capital actions that accept the kind ROOT can be asked about it. That is all
+ * name a root (`ROOT_SCOPE`, `root_id`), and the nine capital actions that accept the kind ROOT can be asked about it. That is all
  * this read answers: a root-level grant. A portfolio-level capital delegate gets "no root-level grant" here and is answered on the
  * portfolio's own Actions rail. The 20 other actions need a PORTFOLIO, DEPLOYMENT, ACCOUNT, ALPHA or BINDING id this page does not
  * have, so they are not asked.

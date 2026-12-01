@@ -23,6 +23,33 @@ export const SCREEN_V2_MEDIA_TYPE = "application/vnd.portal.execution.screen.v2+
  */
 export const EMPTY_PANEL_VERIFIED_REASON = "SOURCE_EMPTY_VERIFIED";
 
+export interface ScreenEnvelopeBounds {
+  readonly maximum_page_rows: number;
+  readonly maximum_response_bytes: number;
+}
+
+const DEFAULT_SCREEN_ENVELOPE_BOUNDS: ScreenEnvelopeBounds = Object.freeze({
+  maximum_page_rows: 200,
+  maximum_response_bytes: 1_048_576,
+});
+
+/**
+ * Explicit BFF screen bounds declared on V2 screen envelopes (Debt-3 / R2 ledger),
+ * aligned with `PAPER_HISTORY_BYTE_POLICY` (16 MiB) and `MAXIMUM_DATA_INTAKE_V1` (1 MiB / 200 rows).
+ */
+export const SCREEN_ENVELOPE_BOUNDS: Readonly<Record<string, ScreenEnvelopeBounds>> = Object.freeze({
+  "execution.paper-overview.v2": Object.freeze({ maximum_page_rows: 200, maximum_response_bytes: 16_777_216 }),
+  "execution.full-blotter.v2": Object.freeze({ maximum_page_rows: 100, maximum_response_bytes: 1_048_576 }),
+  "execution.sandbox-overview.v2": Object.freeze({ maximum_page_rows: 200, maximum_response_bytes: 1_048_576 }),
+  "execution.live-overview.v2": Object.freeze({ maximum_page_rows: 200, maximum_response_bytes: 1_048_576 }),
+});
+
+export function screenEnvelopeBoundsFor(schemaVersion: unknown): ScreenEnvelopeBounds {
+  return typeof schemaVersion === "string" && schemaVersion in SCREEN_ENVELOPE_BOUNDS
+    ? SCREEN_ENVELOPE_BOUNDS[schemaVersion]!
+    : DEFAULT_SCREEN_ENVELOPE_BOUNDS;
+}
+
 export function wantsScreenV2(accept: string | string[] | undefined): boolean {
   const header = Array.isArray(accept) ? accept.join(",") : accept ?? "";
   return header.includes(SCREEN_V2_MEDIA_TYPE);
@@ -76,7 +103,13 @@ export function screenEnvelopeV2From(v1: unknown): unknown {
   const schemaVersion = typeof head.schema_version === "string" && head.schema_version.endsWith(".v1")
     ? `${head.schema_version.slice(0, -3)}.v2` : head.schema_version;
 
-  return { ...head, schema_version: schemaVersion, panels, screen_context: context };
+  return {
+    ...head,
+    schema_version: schemaVersion,
+    envelope_bounds: screenEnvelopeBoundsFor(schemaVersion),
+    panels,
+    screen_context: context,
+  };
 }
 
 export interface ScreenResponseMetrics {

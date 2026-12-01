@@ -40,6 +40,8 @@ export const MARKET_CONTEXT_MAXIMUM_CANDLE_RANGE_MS = 366 * 24 * 60 * 60 * 1_000
  * into a provider query surface.
  */
 export const MARKET_CONTEXT_VENUE = "BINANCE";
+export const MARKET_CONTEXT_VENUES = Object.freeze(["BINANCE", "OKX"] as const);
+export type MarketContextVenue = (typeof MARKET_CONTEXT_VENUES)[number];
 export const MARKET_CONTEXT_INTERVALS = Object.freeze([
   "1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "6h", "8h", "12h",
   "1d", "3d", "1w", "1M",
@@ -47,8 +49,15 @@ export const MARKET_CONTEXT_INTERVALS = Object.freeze([
 export const MARKET_CONTEXT_MAXIMUM_VISUAL_CANDLES = 2_000;
 /** The Edge clamps this source provider's raw page request to this bound. */
 export const MARKET_CONTEXT_DATA_LAYER_MAXIMUM_RAW_CANDLES = 1_500;
-const INSTRUMENT = /^[A-Z0-9]{2,30}$/;
+const BINANCE_INSTRUMENT = /^[A-Z0-9]{2,30}$/;
+const OKX_SWAP_INSTRUMENT = /^[A-Z0-9]{2,12}-[A-Z0-9]{2,8}-SWAP$/;
 const INTERVALS = new Set<string>(MARKET_CONTEXT_INTERVALS);
+
+export function isValidMarketContextInstrument(venue: string, instrument: string): boolean {
+  if (venue === "BINANCE") return BINANCE_INSTRUMENT.test(instrument);
+  if (venue === "OKX") return OKX_SWAP_INSTRUMENT.test(instrument);
+  return false;
+}
 
 const REGISTRY = Object.freeze({
   managerMarketContextLatestV1: Object.freeze({
@@ -77,9 +86,17 @@ export function marketContextOperation(operationId: MarketContextOperationId): M
   return REGISTRY[operationId];
 }
 
-export function marketContextProfileBinding(environment: MaximumDataEnvironment) {
+export function marketContextProfileBinding(environment: MaximumDataEnvironment, venue?: string) {
   const profile = MAXIMUM_DATA_INTAKE_V1.profiles.find((candidate) => candidate.environment === environment);
   if (!profile) throw new Error(`EDS11R4 market context environment is not accepted: ${environment}`);
+  if (venue === "OKX") {
+    if (environment !== "paper") throw invalidQuery("venue");
+    return Object.freeze({
+      ...profile,
+      profileId: "PAPER_OKX_SWAP" as const,
+      audience: "portal-execution-edge-paper-okx",
+    });
+  }
   return profile;
 }
 
@@ -88,7 +105,7 @@ export function marketLatestPolicy(
   query: MarketLatestQuery,
 ): CurrentSourceFixedPathOperationPolicy {
   const operation = REGISTRY.managerMarketContextLatestV1;
-  return fixedPathPolicy(operation, environment, marketLatestPath(query));
+  return fixedPathPolicy(operation, environment, marketLatestPath(query), query.venue);
 }
 
 export function marketCandlesPolicy(
@@ -96,12 +113,12 @@ export function marketCandlesPolicy(
   query: MarketCandlesQuery,
 ): CurrentSourceFixedPathOperationPolicy {
   const operation = REGISTRY.managerMarketContextCandlesV1;
-  return fixedPathPolicy(operation, environment, marketCandlesPath(query));
+  return fixedPathPolicy(operation, environment, marketCandlesPath(query), query.venue);
 }
 
 export function marketLatestPath(query: MarketLatestQuery): string {
   assertVenue(query.venue);
-  assertInstrument(query.instrument);
+  assertInstrument(query.venue, query.instrument);
   return `/internal/v2/manager/market/latest?${new URLSearchParams({
     venue: query.venue,
     instrument: query.instrument,
@@ -110,7 +127,7 @@ export function marketLatestPath(query: MarketLatestQuery): string {
 
 export function marketCandlesPath(query: MarketCandlesQuery): string {
   assertVenue(query.venue);
-  assertInstrument(query.instrument);
+  assertInstrument(query.venue, query.instrument);
   if (!INTERVALS.has(query.interval)) throw invalidQuery("interval");
   if (
     !Number.isSafeInteger(query.fromMs) ||
@@ -136,6 +153,7 @@ function fixedPathPolicy(
   operation: MarketContextOperation,
   environment: MaximumDataEnvironment,
   fixedPath: string,
+  venue?: string,
 ): CurrentSourceFixedPathOperationPolicy {
   return Object.freeze({
     operationId: operation.operationId,
@@ -143,17 +161,17 @@ function fixedPathPolicy(
     adapterRevision: operation.sourceContractRevision,
     maximumResponseBytes: operation.maximumResponseBytes,
     sourceMaximumConcurrency: operation.sourceMaximumConcurrency,
-    profileMaximumConcurrency: marketContextProfileBinding(environment).maximumObservedConcurrency,
+    profileMaximumConcurrency: marketContextProfileBinding(environment, venue).maximumObservedConcurrency,
     fixedPath,
   });
 }
 
 function assertVenue(value: string): void {
-  if (value !== MARKET_CONTEXT_VENUE) throw invalidQuery("venue");
+  if (!(MARKET_CONTEXT_VENUES as readonly string[]).includes(value)) throw invalidQuery("venue");
 }
 
-function assertInstrument(value: string): void {
-  if (!INSTRUMENT.test(value)) throw invalidQuery("instrument");
+function assertInstrument(venue: string, value: string): void {
+  if (!isValidMarketContextInstrument(venue, value)) throw invalidQuery("instrument");
 }
 
 function invalidQuery(field: string): Error {

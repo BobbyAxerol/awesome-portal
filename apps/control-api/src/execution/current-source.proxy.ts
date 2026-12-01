@@ -11,10 +11,11 @@ import {
   MANAGER_V2_READ_RESOURCE,
 } from "./delegation";
 import {
+  isValidMarketContextInstrument,
   MARKET_CONTEXT_INTERVALS,
   MARKET_CONTEXT_MAXIMUM_CANDLE_RANGE_MS,
   MARKET_CONTEXT_MAXIMUM_VISUAL_CANDLES,
-  MARKET_CONTEXT_VENUE,
+  MARKET_CONTEXT_VENUES,
 } from "./market-context.registry";
 import {
   ExecutionSharedReadRepository,
@@ -35,7 +36,6 @@ const CANARY_SCREEN = "EXECUTION_CANARY_CONTROL_ROOM_SCREEN";
 const MANAGER_RELATION_PAGE_PATH = /^\/internal\/v2\/manager\/relations\/public\/[a-z][a-z0-9_]{1,127}$/;
 const MAXIMUM_MANAGER_PAGE_LIMIT = 200;
 const MAXIMUM_ADAPTIVE_MANAGER_PAGE_ATTEMPTS = 8;
-const MARKET_CONTEXT_INSTRUMENT = /^[A-Z0-9]{2,30}$/;
 const MARKET_CONTEXT_INTERVAL_SET = new Set<string>(MARKET_CONTEXT_INTERVALS);
 
 const N17B_PAPER_RELATIONS = Object.freeze({
@@ -870,12 +870,24 @@ export class ExecutionCurrentSourceProxy implements OnApplicationShutdown {
     principal: CurrentSourcePrincipal,
     environment: Exclude<CurrentSourceEnvironment, "canary">,
     policy: CurrentSourceFixedPathOperationPolicy,
+    profileId?: string,
   ): Promise<unknown> {
     // Market Context has exactly two sealed operations. Their 1 MiB / 8 MiB
     // response bounds are part of that fixed contract, not permission to
     // enlarge the generic Manager relation response ceiling.
     const maximumResponseBytes = assertMarketContextFixedPathPolicy(policy);
     assertNamedOperationPolicy(policy, policy.sourceId, this.config, maximumResponseBytes);
+    if (profileId !== undefined) {
+      return this.request(
+        browserIdentity(principal),
+        environment,
+        EDS11R_MARKET_CONTEXT_GATEWAY_CONTEXT.screenId,
+        policy.fixedPath,
+        policy,
+        EDS11R_MARKET_CONTEXT_GATEWAY_CONTEXT,
+        profileId,
+      );
+    }
     return this.request(
       browserIdentity(principal),
       environment,
@@ -1513,7 +1525,12 @@ function assertMarketContextFixedPathPolicy(
   }
   const venue = parsed.searchParams.get("venue");
   const instrument = parsed.searchParams.get("instrument");
-  if (venue !== MARKET_CONTEXT_VENUE || instrument === null || !MARKET_CONTEXT_INSTRUMENT.test(instrument)) {
+  if (
+    venue === null ||
+    !(MARKET_CONTEXT_VENUES as readonly string[]).includes(venue) ||
+    instrument === null ||
+    !isValidMarketContextInstrument(venue, instrument)
+  ) {
     throw new CurrentSourceProxyError("EDS11R4_MARKET_OPERATION_POLICY_INVALID", 500);
   }
   if (!latest) {
