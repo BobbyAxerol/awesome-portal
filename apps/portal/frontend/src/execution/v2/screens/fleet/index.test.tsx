@@ -170,10 +170,9 @@ describe("identity table", () => {
       expect(row.querySelector("td:not([data-l='Allocation']):not([data-l='Net PnL']):not([data-l='Equity 30D']):not([data-l='In stage']) button")).toBeNull();
     }
     expect(document.body.textContent).toContain("Readiness");
-    // One line names Compare and Window; the toolbar draws no dead button for them (UX audit A).
-    expect(screen.queryByRole("button", { name: "Compare" })).toBeNull();
+    // Compare and Map are active; Window and Readiness remain in the typed absence line.
     expect(screen.queryByRole("button", { name: "Window" })).toBeNull();
-    expect(document.querySelector(".exec-fleet-unpub")?.textContent).toContain("Compare");
+    expect(document.querySelector(".exec-fleet-unpub")?.textContent).toContain("Window");
   });
 
   it("draws the stage hue and a mini spine from the published current stage alone", async () => {
@@ -190,20 +189,21 @@ describe("identity table", () => {
     expect(nodes).not.toContain("done");
   });
 
-  it("a deep link to Map explains itself and offers the Table; it asks nothing", async () => {
+  it("renders Equal-size map in fleet-read mode when ?view=map is active, and opens Drawer on tile click", async () => {
     const { api, getAlphaFleet } = makeApi();
     mount(api, "/execution/fleet?view=map");
-    // The Map segment is gone (the gap is a muted dash; the reason and its owner are in the accessible name); the deep link still names itself once.
-    expect(screen.getAllByText("Map").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByRole("img", { name: /Not published: map.*owner: TS\/Edge\/Core/ }).length).toBeGreaterThan(0);
-    expect(getAlphaFleet).not.toHaveBeenCalled();
-    // The Map toggle is typed: present, disabled, with its reason (audit A3), not a control that does nothing silently.
+    const eqMap = await screen.findByTestId("fleet-equal-map", undefined, SLOW);
+    expect(eqMap.textContent).toContain("Equal-size map · Fleet read");
+    expect(getAlphaFleet).toHaveBeenCalled();
     const toggle = screen.getByRole("button", { name: "Map" }) as HTMLButtonElement;
-    expect(toggle.disabled).toBe(true);
-    expect(document.getElementById(toggle.getAttribute("aria-describedby")!)?.textContent).toContain("Not published: map");
-    fireEvent.click(screen.getByRole("button", { name: "Back to Table" }));
+    expect(toggle.disabled).toBe(false);
+    expect(toggle.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(within(eqMap).getByRole("button", { name: /Carry A/ }));
+    expect(await screen.findByRole("complementary", { name: "Carry A" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Table" }));
     await loaded();
-    expect(where()).toBe("/execution/fleet");
+    expect(search().get("view")).toBeNull();
+    expect(where()).toBe("/execution/fleet?sel=alpha_a");
   });
 });
 
@@ -583,6 +583,15 @@ describe("Columns popup and chip focus (a11y)", () => {
     expect(document.activeElement).toBe(screen.getByRole("searchbox", { name: "Search alpha" }));
   });
 
+  it("drawer spine fits without min-width overflow, deployments table uses fixed layout, and Owner column avoids mid-word wrap", () => {
+    const blocksCss = readFileSync(resolve(__dirname, "../../css/blocks.css"), "utf8");
+    const fleetCss = readFileSync(resolve(__dirname, "../../css/fleet.css"), "utf8");
+    expect(blocksCss).toContain('.exec-dock .exec-blk-spine[data-variant="compact"] .exec-blk-spine-list');
+    expect(fleetCss).toContain("table-layout: fixed;");
+    expect(fleetCss).toContain("min-width: 112px;");
+    expect(fleetCss).not.toMatch(/td\[data-l="Owner"\],\s*\n\s*\.exec-fleet-reasons/);
+  });
+
   it("the chip list keeps its list box (not display: contents) and the cross has a 24px hit area", () => {
     const css = readFileSync(resolve(__dirname, "../../css/fleet.css"), "utf8");
     const rule = (selector: string) => css.match(new RegExp(`${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\{([^}]*)\\}`))?.[1] ?? "";
@@ -596,13 +605,13 @@ describe("Columns popup and chip focus (a11y)", () => {
 describe("active filter chips (FL-8)", () => {
   const chips = () => within(screen.getByRole("list", { name: "Active filters" })).getAllByRole("listitem").map((li) => li.textContent);
 
-  it("shows no chip row content but the URL disclosure when nothing filters", async () => {
+  it("omits empty filter chips row and removes the developer URL disclosure when nothing filters", async () => {
     const { api } = makeApi();
     mount(api);
     await loaded();
     expect(screen.queryByRole("list", { name: "Active filters" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Clear all" })).toBeNull();
-    expect(screen.getByText("URL")).toBeTruthy();
+    expect(document.querySelector(".exec-fleet-url")).toBeNull();
   });
 
   it("one chip per filter in the URL, named as the kit names them", async () => {
@@ -649,11 +658,27 @@ describe("active filter chips (FL-8)", () => {
     expect(search().get("hide")).toBe("owner");
   });
 
-  it("the URL disclosure prints the query the page is at", async () => {
+  it("selecting 2 alphas via row checkboxes activates Compare (2) without opening the drawer, and Venue + OptionFilter chevron filter rows", async () => {
     const { api } = makeApi();
-    mount(api, "/execution/fleet?stage=paper&owner=Bobby-001");
+    mount(api);
     await loaded();
-    expect(screen.getByText("URL").closest("details")?.textContent).toContain("?stage=paper&owner=Bobby-001");
+
+    // OptionFilter chevron opens owner dropdown and selects Lan-002
+    fireEvent.click(screen.getByRole("button", { name: "Show Owner options" }));
+    const listbox = screen.getByRole("listbox", { name: "Owner options" });
+    fireEvent.click(within(listbox).getByRole("option", { name: "Lan-002" }));
+    await waitFor(() => expect(search().get("owner")).toBe("Lan-002"), SLOW);
+    fireEvent.click(screen.getByRole("button", { name: "Clear owner" }));
+    await waitFor(() => expect(search().get("owner")).toBeNull(), SLOW);
+
+    // Selecting 2 checkboxes enables Compare (2) link without opening the drawer
+    const boxes = within(table()).getAllByRole("checkbox") as HTMLInputElement[];
+    expect(boxes).toHaveLength(5);
+    fireEvent.click(boxes[0]!);
+    fireEvent.click(boxes[1]!);
+    expect(screen.queryByRole("complementary")).toBeNull();
+    const compareLink = screen.getByRole("link", { name: "Compare (2)" });
+    expect(compareLink.getAttribute("href")).toContain("/deployments/compare?kind=alpha&in=alpha_a%2Calpha_b&from=fleet");
   });
 });
 
@@ -740,13 +765,14 @@ describe("drawer", () => {
     expect(within(drawer).getByText("Deployment attention")).toBeTruthy();
   });
 
-  it("Compare is disabled with its reason, and the link keeps the context params", async () => {
+  it("Compare link in drawer routes to alpha compare with context params and without sel", async () => {
     const { api } = makeApi();
     mount(api, "/execution/fleet?sel=alpha_a&window=30d&workspace_id=ws_1");
     const drawer = await screen.findByRole("complementary", { name: "Carry A" });
-    const compare = within(drawer).getByRole("button", { name: "Compare" }) as HTMLButtonElement;
-    expect(compare.disabled).toBe(true);
-    expect(document.getElementById(compare.getAttribute("aria-describedby")!)?.textContent).toBe("Not published: compare");
+    const compare = within(drawer).getByRole("link", { name: "Compare" });
+    expect(compare.getAttribute("href")).toContain("/deployments/compare?kind=alpha&in=alpha_a&from=fleet");
+    expect(compare.getAttribute("href")).toContain("window=30d");
+    expect(compare.getAttribute("href")).toContain("workspace_id=ws_1");
     const href = within(drawer).getByRole("link", { name: "Open Alpha 360" }).getAttribute("href")!;
     expect(href.startsWith("/deployments/alphas/alpha_a?")).toBe(true);
     expect(href).toContain("window=30d");
@@ -914,14 +940,14 @@ describe("board view", () => {
     };
   };
 
-  it("the Board button is a real toggle that writes view=board, and Table clears it; the Map toggle is typed (disabled, with its reason) while the dataset is not published", async () => {
+  it("the Board button is a real toggle that writes view=board, and Table clears it; the Map toggle stays active via the Equal-size fleet-read fallback", async () => {
     const { api } = makeApi();
     mount(api);
     await loaded();
     const boardBtn = screen.getByRole("button", { name: "Board" });
     expect(boardBtn.getAttribute("aria-pressed")).toBe("false");
     expect(boardBtn.hasAttribute("disabled")).toBe(false);
-    expect((screen.getByRole("button", { name: "Map" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Map" }) as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(boardBtn);
     await board();
     expect(search().get("view")).toBe("board");

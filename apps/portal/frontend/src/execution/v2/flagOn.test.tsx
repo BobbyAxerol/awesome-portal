@@ -43,7 +43,7 @@ afterEach(() => {
 });
 
 describe("V2 shell flag on", () => {
-  it("renders the context bar inside the surface, after the banner, before the children", async () => {
+  it("renders the context bar inside the surface before the children, omitting PreviewBanner under V2 shell", async () => {
     const { PreviewFrame } = await import("../ExecutionPreviewRoute");
     let container!: HTMLElement;
     await act(async () => {
@@ -56,9 +56,7 @@ describe("V2 shell flag on", () => {
     await waitFor(() => expect(container.querySelector(".exec-ctxbar")).not.toBeNull());
     const surface = container.querySelector(".exec-surface")!;
     expect(surface.contains(container.querySelector(".exec-ctxbar"))).toBe(true);
-    const order = [...surface.children].map((el) => el.className || el.tagName);
-    expect(order.findIndex((c) => String(c).includes("exec-preview-banner")))
-      .toBeLessThan(order.findIndex((c) => String(c).includes("exec-ctxbar")));
+    expect(container.querySelector(".exec-preview-banner")).toBeNull();
     expect(screen.getByTestId("child")).toBeTruthy();
   });
 
@@ -206,7 +204,8 @@ describe("S3 stage screens flag on", () => {
 
   it("a stage list route (no deployment id) is not a V2 stage screen, whatever the keys", async () => {
     const container = await mountApp(`shell,${S3_KEYS.join(",")}`, "/deployments/paper");
-    await waitFor(() => expect(container.querySelector(".exec-preview-banner")).not.toBeNull());
+    await waitFor(() => expect(container.querySelector('[data-v1="PaperOverview"]')).not.toBeNull());
+    expect(container.querySelector(".exec-preview-banner")).toBeNull();
     expect(roots(container)).toEqual([]);
   });
 

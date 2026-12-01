@@ -602,10 +602,10 @@ describe("capability", () => {
     expect(names()).toHaveLength(6);
   });
 
-  it("offers no Export: a control that cannot act is not drawn (UX audit A)", async () => {
+  it("offers an active CSV Export button for the loaded portfolio rows", async () => {
     mount(makeApi().api);
     await loaded();
-    expect(screen.queryByRole("button", { name: "Export" })).toBeNull();
+    expect((screen.getByRole("button", { name: "Export" }) as HTMLButtonElement).disabled).toBe(false);
     expect(document.body.textContent).not.toContain("Export is not available yet.");
   });
 });

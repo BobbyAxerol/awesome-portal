@@ -11,7 +11,7 @@
  * Keyboard: the select is native; the text field commits on Enter, on leaving the field and on picking a suggestion, and Escape
  * puts back the committed value. An empty field clears the filter.
  */
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState, type FocusEvent } from "react";
 
 export interface OptionFilterProps {
   /** Accessible name and the word before "all" (`Owner`). */
@@ -39,11 +39,23 @@ export function resolveTyped(text: string, options: readonly { value: string; la
 
 export function OptionFilter({ name, value, options, complete, limit, disabled, title, describedBy, onChange }: OptionFilterProps) {
   const listId = useId();
+  const menuId = useId();
+  const wrap = useRef<HTMLSpanElement>(null);
+  const [open, setOpen] = useState(false);
   const shown = (current: string | null) => (current === null ? "" : options.find((option) => option.value === current)?.label ?? current);
   // The field shows the committed filter; it follows the URL (a chip cleared, a link opened) but never a new options array.
   const committed = shown(value);
   const [text, setText] = useState(committed);
   useEffect(() => setText(committed), [committed]);
+
+  useEffect(() => {
+    if (!open) return;
+    const away = (event: MouseEvent) => {
+      if (wrap.current && event.target instanceof Node && !wrap.current.contains(event.target)) setOpen(false);
+    };
+    document.addEventListener("mousedown", away);
+    return () => document.removeEventListener("mousedown", away);
+  }, [open]);
 
   if (complete) {
     return (
@@ -66,14 +78,25 @@ export function OptionFilter({ name, value, options, complete, limit, disabled, 
     const next = resolveTyped(raw, options);
     if (next !== value) onChange(next);
   };
+  const pick = (next: string | null, label: string) => {
+    setOpen(false);
+    setText(label);
+    if (next !== value) onChange(next);
+  };
+  const leave = (event: FocusEvent) => {
+    const to = event.relatedTarget;
+    if (to instanceof Node && wrap.current && !wrap.current.contains(to)) setOpen(false);
+  };
+
   return (
-    <>
+    <span className="exec-fleet-pop exec-fleet-combo" ref={wrap} onBlur={leave}>
       <input
         className="exec-fleet-input exec-fleet-typed"
         type="text"
         role="combobox"
         aria-label={name}
-        aria-expanded={false}
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
         aria-autocomplete="list"
         autoComplete="off"
         list={listId}
@@ -89,19 +112,69 @@ export function OptionFilter({ name, value, options, complete, limit, disabled, 
           if (options.some((option) => option.label === event.target.value)) commit(event.target.value);
         }}
         onKeyDown={(event) => {
-          if (event.key === "Enter") commit(text);
-          if (event.key === "Escape" && text !== shown(value)) {
-            // A pending edit is undone by this Esc; the drawer behind must not also close.
-            event.preventDefault();
-            event.stopPropagation();
-            setText(shown(value));
+          if (event.key === "Enter") {
+            setOpen(false);
+            commit(text);
+          }
+          if (event.key === "Escape") {
+            if (open) {
+              event.preventDefault();
+              event.stopPropagation();
+              setOpen(false);
+            } else if (text !== shown(value)) {
+              // A pending edit is undone by this Esc; the drawer behind must not also close.
+              event.preventDefault();
+              event.stopPropagation();
+              setText(shown(value));
+            }
           }
         }}
         onBlur={() => commit(text)}
       />
+      <button
+        type="button"
+        className="exec-fleet-combo-btn"
+        aria-label={`Show ${name} options`}
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
+        disabled={disabled}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => setOpen((v) => !v)}
+      >
+        ▾
+      </button>
+      {open ? (
+        <div id={menuId} className="exec-fleet-menu" role="listbox" aria-label={`${name} options`}>
+          <button
+            type="button"
+            className="exec-fleet-menuitem exec-fleet-menuopt"
+            role="option"
+            aria-selected={value === null}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => pick(null, "")}
+          >
+            {name}: all
+          </button>
+          {options.length === 0 ? (
+            <span className="exec-fleet-note">Type a value or load rows first.</span>
+          ) : options.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              className="exec-fleet-menuitem exec-fleet-menuopt"
+              role="option"
+              aria-selected={value === option.value}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => pick(option.value, option.label)}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
       <datalist id={listId}>
         {options.map((option) => <option key={option.value} value={option.label} />)}
       </datalist>
-    </>
+    </span>
   );
 }

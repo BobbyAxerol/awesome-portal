@@ -285,7 +285,8 @@ jobs:
             deploy/compose.execution-local-projection.yaml \
             deploy/compose.execution-manager-analytics.yaml \
             deploy/compose.execution-manager-realtime.yaml \
-            deploy/compose.research-progress.yaml; do
+            deploy/compose.research-progress.yaml \
+            deploy/compose.ai-native.yaml; do
             scp_deploy \
               -P "${DEPLOY_PORT}" "${compose_file}" \
               "${DEPLOY_USER}@${DEPLOY_HOST}:${DEPLOY_PATH}/releases/${SOURCE_COMMIT}/compose/${compose_file##*/}"
@@ -362,6 +363,7 @@ jobs:
             "${next_compose_dir}/compose.execution-manager-analytics.yaml"
             "${next_compose_dir}/compose.execution-manager-realtime.yaml"
             "${next_compose_dir}/compose.research-progress.yaml"
+            "${next_compose_dir}/compose.ai-native.yaml"
           )
           for compose_file in "${next_compose_files[@]}"; do
             test -f "${compose_file}"

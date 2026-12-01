@@ -552,6 +552,13 @@ button.exec-blk-spine-btn:hover {
 .exec-blk-spine[data-variant="compact"] .exec-blk-spine-list {
   min-width: 400px;
 }
+.exec-dock .exec-blk-spine[data-variant="compact"] .exec-blk-spine-list {
+  min-width: 0;
+}
+.exec-dock .exec-blk-spine[data-variant="compact"] .exec-blk-spine-short {
+  letter-spacing: 0;
+  font-size: 10px;
+}
 /* At phone width the six stages share the row (about 50px each) instead of scrolling the last three out of sight. */
 @media (max-width: 660px) {
   .exec-blk-spine[data-variant="compact"] .exec-blk-spine-list {

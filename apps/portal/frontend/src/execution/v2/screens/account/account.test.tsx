@@ -132,14 +132,13 @@ describe("Accounts list", () => {
     expect(flags).toEqual(["ok", "stale", "attention"]);
   });
 
-  it("keeps the design's Physical equity, Σ Virtual · Headroom and Check columns, the subtitle, the sleeves count and the Export note; each figure is published or a typed absence, never a dash or a zero", async () => {
+  it("keeps the design's Physical equity, Σ Virtual · Headroom and Check columns, the subtitle, the sleeves count and an active CSV Export button", async () => {
     stubFetch();
     const { container } = mount("/deployments/accounts");
     const rows = bodyRows(await loadedList());
     expect(screen.getByText("Venue bindings and the sleeves on them")).toBeTruthy();
-    const note = screen.getByText(/Export is not available yet/);
-    expect(within(note).getByRole("link", { name: "My access" }).getAttribute("href")).toContain("/administration/profile-access");
-    expect((screen.getByRole("button", { name: "Export" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByText(/Export is not available yet/)).toBeNull();
+    expect((screen.getByRole("button", { name: "Export" }) as HTMLButtonElement).disabled).toBe(false);
     // The sparse default publishes no wallet balance: physical equity and the check are typed absences with their reason.
     await waitFor(() => expect(cell(rows[0]!, "Σ Virtual · Headroom")).toContain("197,500.00"), SLOW);
     expect(cell(rows[0]!, "Σ Virtual · Headroom")).toContain("Headroom 13,880.25");
@@ -1440,13 +1439,11 @@ describe("Accounts list: WP-F2 strip and URL", () => {
     expect(within(strip as HTMLElement).getByRole("button", { name: /Issues only/ })).toBeTruthy();
   });
 
-  it("the URL disclosure shows the address that reopens this exact view", async () => {
+  it("does not render the developer URL disclosure on product Accounts view", async () => {
     stubFetch();
     mount("/deployments/accounts?venue=BINANCE");
     await loadedList();
-    const url = document.querySelector(".exec-acct-url")!;
-    fireEvent.click(within(url as HTMLElement).getByText("URL"));
-    expect(url.textContent).toContain("/deployments/accounts?venue=BINANCE");
+    expect(document.querySelector(".exec-acct-url")).toBeNull();
   });
 });
 

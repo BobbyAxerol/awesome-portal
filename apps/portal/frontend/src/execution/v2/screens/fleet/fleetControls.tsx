@@ -218,13 +218,11 @@ export interface FilterChip {
 export interface FilterChipsProps {
   chips: readonly FilterChip[];
   onClearAll(): void;
-  /** The query string the page is at, shown in the URL disclosure. */
-  urlText: string;
   /** Where focus goes when no chip is left to take it (the search box); without it focus is not moved. */
   onFocusFallback?(): void;
 }
 
-export function FilterChips({ chips, onClearAll, urlText, onFocusFallback }: FilterChipsProps) {
+export function FilterChips({ chips, onClearAll, onFocusFallback }: FilterChipsProps) {
   const buttons = useRef(new Map<string, HTMLButtonElement>());
   // Set when a clear is clicked: the chip order as it was and which chip went. The next render has the new chips.
   const pending = useRef<{ order: readonly string[]; cleared: string | null } | null>(null);
@@ -254,32 +252,28 @@ export function FilterChips({ chips, onClearAll, urlText, onFocusFallback }: Fil
     onClearAll();
   };
 
+  if (chips.length === 0) return null;
+
   return (
     <div className="exec-fleet-chiprow">
-      {chips.length > 0 ? (
-        <ul className="exec-fleet-chips" role="list" aria-label="Active filters">
-          {chips.map((chip) => (
-            <li key={chip.id} className="exec-fleet-chip">
-              <span>{chip.name}: {chip.value}</span>
-              <button
-                ref={(node) => {
-                  if (node) buttons.current.set(chip.id, node);
-                  else buttons.current.delete(chip.id);
-                }}
-                type="button"
-                className="exec-fleet-chipx"
-                aria-label={`Clear ${chip.name}`}
-                onClick={() => clearOne(chip)}
-              >✕</button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {chips.length > 0 ? <button type="button" className="exec-fleet-link" onClick={clearAll}>Clear all</button> : null}
-      <details className="exec-fleet-url">
-        <summary>URL</summary>
-        <code className="exec-fleet-urltext">{urlText}</code>
-      </details>
+      <ul className="exec-fleet-chips" role="list" aria-label="Active filters">
+        {chips.map((chip) => (
+          <li key={chip.id} className="exec-fleet-chip">
+            <span>{chip.name}: {chip.value}</span>
+            <button
+              ref={(node) => {
+                if (node) buttons.current.set(chip.id, node);
+                else buttons.current.delete(chip.id);
+              }}
+              type="button"
+              className="exec-fleet-chipx"
+              aria-label={`Clear ${chip.name}`}
+              onClick={() => clearOne(chip)}
+            >✕</button>
+          </li>
+        ))}
+      </ul>
+      <button type="button" className="exec-fleet-link" onClick={clearAll}>Clear all</button>
     </div>
   );
 }

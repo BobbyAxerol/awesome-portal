@@ -189,8 +189,8 @@ describe("envLockFor (D6)", () => {
     expect(envLockFor("EXECUTION_ALPHA_360_SCREEN", { hasAlphaId: false }, none)).toBeUndefined();
   });
 
-  it("Compare has its own screen id and is locked while the compare flag is on; the portfolios route is never locked", () => {
-    expect(envLockFor("EXECUTION_COMPARE_SCREEN", {}, all)).toBeDefined();
+  it("Compare and Portfolio 360 keep the environment switcher unlocked because both read ?env", () => {
+    expect(envLockFor("EXECUTION_COMPARE_SCREEN", {}, all)).toBeUndefined();
     expect(envLockFor("EXECUTION_COMPARE_SCREEN", {}, none)).toBeUndefined();
     expect(envLockFor("EXECUTION_PORTFOLIO_360_SCREEN", {}, all)).toBeUndefined();
   });

@@ -17,7 +17,7 @@
  * rows already loaded, and the count line says so.
  */
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import type { ExecutionApi } from "../../../api/ports";
 import { PanelState } from "../../../components/states";
@@ -31,9 +31,10 @@ import { BindingDrawer } from "./BindingDrawer";
 import { StateFlag, CredentialFlag, Dash, Updated, Value } from "./parts";
 import { factKey, useBindingPages, useRowFacts } from "./reads";
 import {
-  ACCESS_PATH, CREDENTIAL_FILTERS, ENV_TABS, ROW_CAP, ROW_FACTS_CAP, accountHref, checkOf, freshnessFlag, humanize, inScope, matchesCredential,
+  CREDENTIAL_FILTERS, ENV_TABS, ROW_CAP, ROW_FACTS_CAP, accountHref, checkOf, freshnessFlag, humanize, inScope, matchesCredential,
   readCredentialFilter, timeOf, toBindingRow, updatedAgo, UPDATED_STALE_MINUTES, type BindingEnv, type BindingRow, type ListRowFacts,
 } from "./model";
+import { downloadCsv } from "../../csvExport";
 import { GapWhy } from "../../blocks";
 
 const SEARCH_DEBOUNCE_MS = 300;
@@ -57,7 +58,6 @@ const BEYOND_REST = `Physical and virtual figures the list does not publish are 
 export function AccountsList({ api, binding = null, capabilities }: AccountsListProps) {
   const url = useExecUrlState();
   const [params, setParams] = useSearchParams();
-  const location = useLocation();
   const { selection, select, close } = useDockSelection();
   const mode = useDockMode();
   const panelId = useId();
@@ -417,17 +417,27 @@ export function AccountsList({ api, binding = null, capabilities }: AccountsList
               </select>
             </label>
             {filtered ? <button type="button" className="exec-acct-btn" onClick={clearFilters}>Clear all</button> : null}
-            <span className="exec-acct-export">
-              <button type="button" className="exec-acct-btn" disabled aria-describedby={`${panelId}-export`}>Export</button>
-              <span id={`${panelId}-export`} className="exec-acct-note">Export is not available yet · <Link className="exec-acct-link" to={withContext(ACCESS_PATH, params)}>My access</Link></span>
-            </span>
+            <button
+              type="button"
+              className="exec-acct-btn"
+              disabled={visible.length === 0}
+              title="Export loaded bindings to CSV"
+              onClick={() => downloadCsv(
+                `accounts-${env}.csv`,
+                ["Binding ID", "Venue", "Account ID", "State", "Credential", "Updated"],
+                visible.map((row) => [
+                  row.bindingId,
+                  row.venue,
+                  row.accountId,
+                  row.state.label,
+                  row.credential.label,
+                  row.updatedAt === null ? "" : formatAsOf(row.updatedAt),
+                ]),
+              )}
+            >
+              Export
+            </button>
           </div>
-
-          {/* The scope of this view is the address: the same link opens the same list (audit 8 #9). */}
-          <details className="exec-acct-url">
-            <summary>URL</summary>
-            <p className="exec-acct-mono">{location.pathname}{location.search}</p>
-          </details>
 
           {chips.length > 0 ? (
             <div className="exec-acct-chips" aria-label="Active filters">
@@ -465,7 +475,6 @@ export function AccountsList({ api, binding = null, capabilities }: AccountsList
                       {pages.loadingMore ? "Loading" : "Load more"}
                     </button>
                   ) : null}
-                  <span className="exec-acct-note exec-acct-scrollhint">Scroll sideways for the other columns</span>
                   {factsCapped ? <span className="exec-acct-note">{beyond}</span> : null}
                   {pages.nextCursor && capped ? <span className="exec-acct-note">Showing the first {ROW_CAP} rows. Narrow the filters to see the rest.</span> : null}
                 </div>

@@ -45,7 +45,7 @@ import {
 import type { ManagerDatasetQuery } from "../../../api/managerDatasetQuery";
 import { useManagerDataset } from "../manager/useManagerDataset";
 import { PartitionFigures, groupsByPortfolio, publishes, rowCountsByPortfolio, servesDataset } from "./PartitionFigures";
-import { EXPORT_REASON } from "./fe";
+import { downloadCsv } from "../../csvExport";
 import { FilterChips, RangeFilters, type FilterChip } from "./RangeFilters";
 import { applyServerOrder, groupAsk } from "./serverOrder";
 import { RANGES, SCORE_KEYS, SCORE_MISSING, SCORE_STATE_PARAM, readRangeState, rangeText, writeRange, type Range, type RangeId } from "./registerMetrics";
@@ -419,10 +419,28 @@ export default function PortfolioListScreen({ api, capabilities, routes = DEFAUL
               </div>
             </details>
             <button type="button" className="exec-pf-btn" aria-pressed={compact} onClick={() => setLocal("density", compact ? null : "compact")}>Compact</button>
-            <span className="exec-pf-exportline" data-testid="export-line">
-              <GapWhy className="exec-blk-np-word" gap="D20" text="Export: not available yet" name="Export: not available yet, reason" rows={[EXPORT_REASON]} next={null} />
-              {" · "}<Link to={withContext(routes.access, params)}>My access</Link>
-            </span>
+            <button
+              type="button"
+              className="exec-pf-btn"
+              disabled={visible.length === 0}
+              title="Export loaded portfolios to CSV"
+              onClick={() => downloadCsv(
+                `portfolios-${url.value.env}-${url.value.window}.csv`,
+                ["Portfolio ID", "Name", "Manager", "Domain", "Base Currency", "Allocated Capital", "Deployments", "State"],
+                visible.map((row) => [
+                  row.portfolioId,
+                  row.label,
+                  row.owner ?? "",
+                  row.domainLabel,
+                  row.baseCurrency,
+                  row.allocated.map((a) => `${a.value} ${a.currency}`).join("; "),
+                  row.deploymentCount,
+                  row.health?.state === "PUBLISHED" ? row.health.value : row.stateLabel,
+                ]),
+              )}
+            >
+              Export
+            </button>
           </div>
           {narrow && params.get("hide") === null ? (
             <p className="exec-pf-note" data-testid="narrow-hidden">
@@ -441,7 +459,7 @@ export default function PortfolioListScreen({ api, capabilities, routes = DEFAUL
             </div>
           ) : null}
           <p className="exec-pf-basis" data-testid="basis-text">
-            Basis: {url.value.env === "live" ? "Real-funded" : url.value.env === "paper" ? "Paper" : "Sandbox"} · one economic partition per figure, one currency each, never summed · Net PnL, Return, Drawdown and Score follow the {url.value.window === "ALL" ? "ALL window (not published yet)" : `${url.value.window} window`}; Economic capital and Allocated capital are current.
+            {url.value.env === "live" ? "Real-funded" : url.value.env === "paper" ? "Paper" : "Sandbox"} · per currency, never summed · Net PnL, Return, Drawdown and Score follow the {url.value.window === "ALL" ? "ALL window (not published yet)" : `${url.value.window} window`}.
           </p>
 
           {sortFallsBack ? (

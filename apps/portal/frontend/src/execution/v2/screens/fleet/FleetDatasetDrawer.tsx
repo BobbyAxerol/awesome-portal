@@ -18,7 +18,7 @@ import { withContext } from "../../urlState";
 import { ENVIRONMENT_LABEL, inStageOf, lifecycleFlagOf, stageViewOf } from "./fleetDatasetModel";
 import { QbtsCell } from "./FleetDatasetTable";
 import { PartitionFigures } from "./PartitionFigures";
-import { alphaHref, FE, healthView, humanize, notPublished } from "./fleetModel";
+import { alphaHref, healthView, humanize } from "./fleetModel";
 import { spineStage } from "./FleetTable";
 import { formatInstant } from "../../boundary";
 
@@ -56,10 +56,20 @@ export function FleetDatasetDrawer({ rowKey, row, loading, mode, onClose }: Flee
       Open Alpha 360
     </Link>
   );
+  const compare = alphaId === null ? (
+    <DockAction label="Compare" reason="Open a loaded row to compare." />
+  ) : (
+    <Link
+      className="exec-dock-btn exec-fleet-open"
+      to={withContext(withOrigin(`/deployments/compare?kind=alpha&in=${encodeURIComponent(alphaId)}`, { kind: "fleet" }, params), params)}
+    >
+      Compare
+    </Link>
+  );
   const actions = (
     <>
       {open}
-      <DockAction label="Compare" reason={notPublished(FE.compare)} />
+      {compare}
     </>
   );
 

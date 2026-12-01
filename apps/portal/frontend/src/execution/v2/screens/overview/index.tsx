@@ -474,7 +474,18 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
       <header className="exec-ov-head">
         <div>
           <h1 className="exec-ov-title">{heading}</h1>
-          <p className="exec-ov-scope" data-testid="overview-scope">Environment and window apply to NAV, Net PnL, Return and the chart. Lists and counts are current. Scope: every portfolio you may see. Basis: each currency on its own, never converted or summed. NAV is the fund series the server publishes for one currency; it is not a sum of the Portfolios rows.</p>
+          <p className="exec-ov-scope" data-testid="overview-scope">
+            Environment and window apply to fund series and chart; lists are current.{" "}
+            <GapWhy
+              name="Scope & basis"
+              rows={[
+                "Scope: every portfolio you may see.",
+                "Basis: each currency on its own, never converted or summed.",
+                "NAV is the fund series the server publishes for one currency, not a sum of the Portfolios rows.",
+              ]}
+              next={null}
+            />
+          </p>
         </div>
         <div className="exec-ov-chips">
           <Flag kind={flag.kind} label={mode === "busy" ? `Busy, ${needs?.items.length ?? 0} ranked` : flag.label} size="sm" />

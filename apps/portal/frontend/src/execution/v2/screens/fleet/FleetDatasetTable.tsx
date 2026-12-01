@@ -148,15 +148,18 @@ export interface FleetDatasetTableProps {
   selectedKey?: string | null;
   /** A click or Enter on the row opens the peek; the name stays a link to the alpha. */
   onOpen?(row: ManagerRow): void;
-  /** Row selection for Compare: only with an explicit capability. Absent, the checkboxes are disabled and name why (aria-describedby). */
+  /** Row selection for Compare: when `onToggleAlpha` is given, active checkboxes drive Compare selected. */
   selectionReasonId?: string;
+  selectedAlphas?: ReadonlySet<string>;
+  onToggleAlpha?(alphaId: string): void;
+  maxCompare?: number;
   /** The table's accessible name. The Fleet's own is "Alpha fleet"; a list of one portfolio or account names its scope. */
   label?: string;
 }
 
 export function FleetDatasetTable({
   rows, metricKeys = null, showEnvironment = false, shownOptional, hidden, offeredSorts = null, basisPinned = false, sorts = [], onSort,
-  equityScalar = "value", sparks, datasetEnvironment, hrefFor, empty, selectedKey, onOpen, selectionReasonId, groupFields = [], groups = [], label = "Alpha fleet",
+  equityScalar = "value", sparks, datasetEnvironment, hrefFor, empty, selectedKey, onOpen, selectionReasonId, selectedAlphas, onToggleAlpha, maxCompare = 4, groupFields = [], groups = [], label = "Alpha fleet",
 }: FleetDatasetTableProps) {
   const scalar = equityScalarOf(equityScalar);
   const carried = metricKeys === null || metricKeys.includes("score");
@@ -178,7 +181,7 @@ export function FleetDatasetTable({
         </span>
       </span>
     ),
-    owner: (row) => row.ownerUserId,
+    owner: (row) => (row.ownerUserId === null ? null : <span title={row.ownerUserId}>{row.ownerUserId}</span>),
     portfolio: (row) => <PortfolioCell row={row} owner={!(shownOptional?.has("owner") ?? false)} />,
     stage: (row) => <StageCell row={row} />,
     "in-stage": (row) => <InStageCell row={row} />,
@@ -243,10 +246,29 @@ export function FleetDatasetTable({
   };
 
   const columns: CardsColumn<ManagerRow>[] = [];
-  if (selectionReasonId !== undefined && shownOptional?.has("select")) {
+  if ((onToggleAlpha !== undefined || selectionReasonId !== undefined) && shownOptional?.has("select")) {
     columns.push({
-      key: "select", label: "Select",
-      render: (row) => <input type="checkbox" disabled aria-describedby={selectionReasonId} aria-label={`Select ${row.name ?? row.alphaId} for compare`} />,
+      key: "select",
+      label: "Select",
+      render: (row) => {
+        if (onToggleAlpha === undefined) {
+          return <input type="checkbox" disabled aria-describedby={selectionReasonId} aria-label={`Select ${row.name ?? row.alphaId} for compare`} />;
+        }
+        const checked = selectedAlphas?.has(row.alphaId) ?? false;
+        const full = !checked && (selectedAlphas?.size ?? 0) >= maxCompare;
+        return (
+          <input
+            type="checkbox"
+            className="exec-fleet-check"
+            checked={checked}
+            disabled={full}
+            title={full ? `At most ${maxCompare} alphas can be compared` : undefined}
+            aria-label={`Select ${row.name ?? row.alphaId} for compare`}
+            onClick={(event) => event.stopPropagation()}
+            onChange={() => onToggleAlpha(row.alphaId)}
+          />
+        );
+      },
     });
   }
   for (const spec of DATASET_COLUMNS) {
@@ -310,7 +332,7 @@ export function FleetDatasetTable({
   return (
     <CardsTable
       label={label}
-      className={selectionReasonId !== undefined && shownOptional?.has("select") ? "exec-fleet-dataset exec-fleet-sel" : "exec-fleet-dataset"}
+      className={(onToggleAlpha !== undefined || selectionReasonId !== undefined) && shownOptional?.has("select") ? "exec-fleet-dataset exec-fleet-sel" : "exec-fleet-dataset"}
       columns={entryColumns}
       rows={entries}
       rowKey={(entry) => entry.key}

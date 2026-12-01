@@ -68,7 +68,7 @@
     "n28_registry_sha256": "sha256:5da6a38bb88dceb36e596b57744ccc9e0806c742b3b4a751b106bef4abcff544",
     "n28_owner_request_sha256": "sha256:d194aa076443121b2028adaacbfee389e987fd68a75d330ba33bb4781d7cf300",
     "screen_bff_catalogue_sha256": "sha256:8cf2a5f0a6f6c8d5c9ceb264dbf4a0a111a1c38e8189d491d364b80c32362e3e",
-    "frontend_product_route_sha256": "sha256:50ed786cc695105a9b967b3b7d87cefde71f6aec20711a7a3e7dfb4b2969cd88",
+    "frontend_product_route_sha256": "sha256:48bd9ae1ad48f61c63512997179ac0161a554938b60d76c608b009909a426ef3",
     "frontend_product_boundary_test_sha256": "sha256:21bfb8d31497310a9478a225402990c2eaafaf426f0faa8f4efa1b57dde5701c",
     "frontend_consumer_return_packet_sha256": "sha256:dd566764d0980bd1453aa831914eae6f366c85973f3e2ed3ac379d19a38f5dc8",
     "frontend_consumer_evidence_sha256": "sha256:05509658533aff6460b9ddc152200515a9d7ece2d52a7f863bd13eb8fc666785",

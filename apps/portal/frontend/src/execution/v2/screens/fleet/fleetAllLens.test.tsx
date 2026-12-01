@@ -295,7 +295,8 @@ describe("when the dataset does not answer ALL, nothing is faked", () => {
     expect(document.querySelector("[data-source='fleet']")?.textContent).toBe("Fleet read · alphas");
     expect(screen.queryByTestId("env-coverage")).toBeNull();
     expect(screen.queryByTestId("money-provenance")).toBeNull();
-    expect((screen.getByRole("button", { name: "Map" }) as HTMLButtonElement).disabled).toBe(true);
+    // Equal-size fleet-read Map fallback stays available even when the Manager dataset does not serve ALL.
+    expect((screen.getByRole("button", { name: "Map" }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   it("a page answered with another environment's rows is refused, not drawn", async () => {

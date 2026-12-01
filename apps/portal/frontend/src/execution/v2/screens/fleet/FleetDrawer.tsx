@@ -9,7 +9,7 @@
 import type { ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
-import { DockAction, Drawer, type DockMode } from "../../Drawer";
+import { Drawer, type DockMode } from "../../Drawer";
 import { JourneySpine } from "../../blocks";
 import { Flag } from "../../Flag";
 import { withOrigin } from "../../backTo";
@@ -48,7 +48,12 @@ export function FleetDrawer({ alphaId, row, loading, mode, onClose }: FleetDrawe
   const actions = (
     <>
       {open}
-      <DockAction label="Compare" reason={notPublished(FE.compare)} />
+      <Link
+        className="exec-dock-btn exec-fleet-open"
+        to={withContext(withOrigin(`/deployments/compare?kind=alpha&in=${encodeURIComponent(alphaId)}`, { kind: "fleet" }, params), params)}
+      >
+        Compare
+      </Link>
     </>
   );
 
@@ -119,7 +124,7 @@ export function FleetDrawer({ alphaId, row, loading, mode, onClose }: FleetDrawe
               <tbody>
                 {row.deployments.items.map((d) => (
                   <tr key={d.id}>
-                    <td className="exec-fleet-mono">{d.id}</td>
+                    <td className="exec-fleet-mono" title={d.id}>{d.id}</td>
                     <td>{d.stage}</td>
                     <td>{d.venue}</td>
                     <td>{d.state}</td>

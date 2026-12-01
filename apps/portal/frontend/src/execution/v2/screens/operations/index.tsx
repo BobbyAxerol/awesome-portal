@@ -660,7 +660,6 @@ function OperationsInner({
                         incidentTo={incidentTo}
                         empty={emptyNode}
                       />
-                      <p className="exec-ops-scrollhint">Scroll sideways inside the table to reach Display and Next.</p>
                       <div className="exec-ops-foot">
                         <span>
                           {number(ready.rows.length)} of {number(page.filteredCount)} matching · {number(page.totalCount)} in scope

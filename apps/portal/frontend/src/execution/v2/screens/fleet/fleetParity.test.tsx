@@ -164,8 +164,11 @@ describe("research layout: Manager columns and facets are present without the Ma
       expect(dash?.textContent, label).toBe("—");
       expect(dash?.getAttribute("title")).toContain("Manager dataset");
     }
-    const facets = within(screen.getByTestId("list-facets")).getAllByRole("button");
-    expect(facets).toHaveLength(5);
-    for (const facet of facets) expect((facet as HTMLButtonElement).disabled).toBe(true);
+    const listFacets = screen.getByTestId("list-facets");
+    expect((within(listFacets).getByRole("button", { name: "Venue" }) as HTMLButtonElement).disabled).toBe(false);
+    expect((within(listFacets).getByRole("button", { name: "Export" }) as HTMLButtonElement).disabled).toBe(false);
+    expect((within(listFacets).getByRole("button", { name: "Source, not available" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((within(listFacets).getByRole("button", { name: "Ranges, not available" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((within(listFacets).getByRole("button", { name: "Compare selected" }) as HTMLButtonElement).disabled).toBe(true);
   });
 });

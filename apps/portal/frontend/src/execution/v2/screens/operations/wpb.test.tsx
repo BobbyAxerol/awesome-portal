@@ -411,10 +411,10 @@ describe("wave 2: unknown ids, honest reads, settled rows", () => {
     expect(rowOf(t, /pf_TEST_ONLY_canary/).textContent).not.toContain("Delivery:");
   });
 
-  it("the table says it scrolls inside its panel, and the narrowing selects sit on their own row after Lens, Range and Source", async () => {
+  it("drops the permanent sideways-scroll hint and keeps the narrowing selects on their own row after Lens, Range and Source", async () => {
     mount();
     await table();
-    expect(screen.getByText("Scroll sideways inside the table to reach Display and Next.")).toBeTruthy();
+    expect(screen.queryByText(/Scroll sideways inside the table/)).toBeNull();
     const rows = document.querySelectorAll(".exec-ops-tool");
     expect(rows).toHaveLength(2);
     expect(within(rows[0] as HTMLElement).getByRole("group", { name: "Range" })).toBeTruthy();

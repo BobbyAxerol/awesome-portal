@@ -161,12 +161,39 @@ export interface FleetTableProps {
   freshness?: RowFreshness | null;
   /** The Equity 30D series per alpha id once the read settled (`null`: no read was made, so nothing is said). */
   sparks?: ReadonlyMap<string, EquitySpark> | null;
+  /** Row checkboxes for Alpha Compare (2 to 4 alphas). */
+  selectedAlphas?: ReadonlySet<string>;
+  onToggleAlpha?(alphaId: string): void;
+  maxCompare?: number;
 }
 
-export function FleetTable({ rows, selectedKey, onOpen, empty, hidden, freshness, sparks = null }: FleetTableProps) {
+export function FleetTable({ rows, selectedKey, onOpen, empty, hidden, freshness, sparks = null, selectedAlphas, onToggleAlpha, maxCompare = 4 }: FleetTableProps) {
   const all: readonly (CardsColumn<FleetRow> & { key: "alpha" | FleetColumnKey })[] = [
-    { key: "alpha", label: "Alpha", render: (row) => <AlphaCell row={row} /> },
-    { key: "owner", label: "Owner", render: (row) => (row.owner === null || row.owner === "Not available" ? <Dash why="The read published no owner for this alpha." /> : row.owner) },
+    {
+      key: "alpha",
+      label: "Alpha",
+      render: (row) => {
+        if (onToggleAlpha === undefined) return <AlphaCell row={row} />;
+        const checked = selectedAlphas?.has(row.alphaId) ?? false;
+        const full = !checked && (selectedAlphas?.size ?? 0) >= maxCompare;
+        return (
+          <span className="exec-fleet-alphacell">
+            <input
+              type="checkbox"
+              className="exec-fleet-check"
+              checked={checked}
+              disabled={full}
+              title={full ? `At most ${maxCompare} alphas can be compared` : undefined}
+              aria-label={`Select ${row.label} for compare`}
+              onClick={(event) => event.stopPropagation()}
+              onChange={() => onToggleAlpha(row.alphaId)}
+            />
+            <AlphaCell row={row} />
+          </span>
+        );
+      },
+    },
+    { key: "owner", label: "Owner", render: (row) => (row.owner === null || row.owner === "Not available" ? <Dash why="The read published no owner for this alpha." /> : <span title={row.owner}>{row.owner}</span>) },
     {
       key: "portfolios",
       label: "Portfolios",

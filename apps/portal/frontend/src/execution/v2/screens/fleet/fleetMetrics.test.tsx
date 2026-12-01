@@ -471,16 +471,19 @@ describe("guide 8.2 / 8.3 · groups, density, selection, KPIs", () => {
     expect(container.querySelector(".exec-cards-wrap")).not.toBeNull();
   });
 
-  it("row checkboxes exist only as disabled, each pointing at the one typed reason; Compare is a typed disabled button", async () => {
+  it("row checkboxes select 2 to 4 alphas to activate Compare (2) and Export CSV is enabled", async () => {
     const { api } = harness();
     mount(api);
     await loaded();
     const boxes = within(table()).getAllByRole("checkbox") as HTMLInputElement[];
     expect(boxes).toHaveLength(5);
-    const reasonId = boxes[0]!.getAttribute("aria-describedby")!;
-    expect(boxes.every((box) => box.disabled && box.getAttribute("aria-describedby") === reasonId)).toBe(true);
-    expect(document.getElementById(reasonId)!.textContent).toBe("Comparing 2 to 4 alphas is not available: Not published: compare.");
+    expect(boxes.every((box) => !box.disabled)).toBe(true);
     expect((screen.getByRole("button", { name: "Compare selected" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Export" }) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(boxes[0]!);
+    fireEvent.click(boxes[1]!);
+    const compareLink = screen.getByRole("link", { name: "Compare (2)" });
+    expect(compareLink.getAttribute("href")).toContain("/deployments/compare?kind=alpha&in=a-1%2Ca-2&from=fleet");
   });
 
   it("the KPI strip has the design's tiles; the two lifecycle ones are typed absences with their request ids", async () => {

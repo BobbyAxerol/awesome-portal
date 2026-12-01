@@ -36,22 +36,24 @@
  */
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import type { ExecutionApi } from "../../../api/ports";
 import { PanelState } from "../../../components/states";
 import { useDockMode, useDockSelection } from "../../Drawer";
-import { AbsentValue, GapWhy, Kpi, KpiStrip } from "../../blocks";
+import { GapWhy, Kpi, KpiStrip } from "../../blocks";
 import { Flag } from "../../Flag";
 import type { FlagKind } from "../../flagKinds";
 import { isV2Screen } from "../../flags";
 import { FleetStreamChip } from "../../fleetStream/FleetStreamChip";
 import type { FleetSessionDeps } from "../../fleetStream/fleetStreamSession";
 import { withOrigin } from "../../backTo";
+import { downloadCsv } from "../../csvExport";
 import { serializeUrlParams, useExecUrlState, withContext } from "../../urlState";
 import { PHONE_QUERY } from "../../usePhoneRows";
 import { useMediaQuery } from "../../useMediaQuery";
 import { MANAGER_STATEMENT_SCOPE } from "../../readers/managerDataset";
+import { COMPARE_MAX, COMPARE_MIN } from "../portfolios/selection";
 import { ColumnsMenu, FilterChips, MultiPick, type FilterChip } from "./fleetControls";
 import { OptionFilter } from "./OptionFilter";
 import { FleetBoard } from "./FleetBoard";
@@ -60,6 +62,7 @@ import { FleetDatasetDrawer } from "./FleetDatasetDrawer";
 import { FleetDatasetTable } from "./FleetDatasetTable";
 import { FleetDomainChips } from "./FleetDomainChips";
 import { FleetEnvironmentCoverage } from "./FleetEnvironmentCoverage";
+import { FleetEqualMap } from "./FleetEqualMap";
 import { BasisSelect, DatasetColumnsMenu, DensityToggle, EquityScalarSelect, EvidenceSelect, RangeFilter, rangeText } from "./FleetMetricControls";
 import {
   BASIS_PARAM, DATASET_COLUMNS, OPTIONAL_SHOWN_PARAM, askableSorts, basisOf, basisOptions, relabelBasis, cycleSort, equityScalarOf, evidenceOf, parseRanges, parseShownOptional, parseSorts,
@@ -71,7 +74,7 @@ import { FleetDrawer } from "./FleetDrawer";
 import { FleetTable } from "./FleetTable";
 import {
   FE_STAGE_ENTRY, datasetCountLine, datasetGroupOptions, datasetKey, datasetQuery, datasetScopeOf, datasetSortOptions, groupFieldOf,
-  groupLabel, healthWord, moneyProvenanceRows, parseHealths, serializeHealths, type DatasetFilters,
+  groupLabel, healthWord, moneyProvenanceRows, parseHealths, serializeHealths, stageViewOf, type DatasetFilters,
 } from "./fleetDatasetModel";
 import { useDatasetPublication, useFleetDataset } from "./useFleetDataset";
 import { useDatasetOptions } from "./useFleetOptions";
@@ -133,7 +136,7 @@ const DATASET_COLUMNS_OPTIONAL: ReadonlySet<string> = new Set(DATASET_COLUMNS.fi
 /** A sort field in the words of its column. */
 const sortLabel = (field: string): string => (field === "return_30d_pct" ? "Return 30D" : DATASET_COLUMNS.find((column) => column.sortField === field)?.label ?? field);
 
-const NOT_PUBLISHED_LIST = [FE.group, FE.map, FE.window, FE.readiness, FE.compare, FE.archived];
+const NOT_PUBLISHED_LIST = [FE.group, FE.window, FE.readiness, FE.archived];
 
 function mergeSeen(current: readonly string[], next: readonly string[]): readonly string[] {
   const merged = [...new Set([...current, ...next])].sort((a, b) => a.localeCompare(b));
@@ -150,6 +153,17 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
   const mode = useDockMode();
   const reasonId = useId();
   const searchId = useId();
+  const [selectedAlphas, setSelectedAlphas] = useState<string[]>([]);
+  const selectedSet = useMemo(() => new Set(selectedAlphas), [selectedAlphas]);
+  const toggleCompareAlpha = useCallback((alphaId: string) => {
+    setSelectedAlphas((current) =>
+      current.includes(alphaId)
+        ? current.filter((id) => id !== alphaId)
+        : current.length >= COMPARE_MAX
+          ? current
+          : [...current, alphaId],
+    );
+  }, []);
 
   const { q, stage, sort, view, tab } = url.value;
   const owner = params.get("owner")?.trim() || null;
@@ -243,16 +257,21 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
   const allMode = datasetMode && scope !== null && scope.environment === "ALL";
   const streamOn = streamFlag && datasetMode && scope !== null && scope.environment !== "ALL";
 
-  const read = useFleetRead(api, !archived && (tableView || boardView) && !datasetMode && !waitingForDataset, key, (after) => fleetQuery(filters, after));
+  const read = useFleetRead(api, !archived && (tableView || boardView || mapView) && !datasetMode && !waitingForDataset, key, (after) => fleetQuery(filters, after));
   // The counts' own read: one row, no filter, only while the dataset is the table's source (the fleet read above is then not made). Its
   // summary is the whole authorized scope whatever the lens or the filters; a failed read leaves the strip with typed absences.
   const countsRead = useFleetRead(api, datasetMode, "counts", () => ({ limit: 1 }));
 
   /* ── derived rows ─────────────────────────────────────────────────── */
   const loaded = useMemo(() => read.items.map(toFleetRow), [read.items]);
-  // The fleet read has no portfolio parameter: in this lens the Portfolio filter narrows the rows already loaded (the dataset lens filters on the server).
+  // The fleet read has no portfolio or venue parameter: in this lens these filters narrow the rows already loaded (the dataset lens filters on the server).
   const listPortfolios = useMemo(() => (datasetMode ? [] : portfolios), [datasetMode, portfolios]);
+  const listVenues = useMemo(() => (datasetMode ? [] : venues), [datasetMode, venues]);
   const listPortfolioOptions = useMemo(() => [...new Set(loaded.flatMap((row) => row.portfolios))].sort((a, b) => a.localeCompare(b)), [loaded]);
+  const listVenueOptions = useMemo(
+    () => [...new Set(loaded.flatMap((row) => row.deployments.items.map((d) => d.venue).filter(Boolean)))].sort((a, b) => a.localeCompare(b)),
+    [loaded],
+  );
   // Equity 30D of the fleet-read table: the environments of the lens (Real-funded is the live book), read once the rows are on screen.
   const sparkEnvironments = useMemo<readonly SparkEnvironment[] | null>(
     () => (lens === "paper" ? ["paper"] : lens === "sandbox" ? ["sandbox"] : lens === "real" ? ["live"] : null),
@@ -260,8 +279,16 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
   );
   const equitySparks = useFleetEquitySparks(api, !datasetMode && !archived && tableView && read.state.phase === "ready", sparkEnvironments);
   const visible = useMemo(
-    () => loaded.filter((row) => inStages(row, stage) && (listPortfolios.length === 0 || row.portfolios.some((name) => listPortfolios.includes(name)))).slice(0, ROW_CAP),
-    [loaded, stage, listPortfolios],
+    () =>
+      loaded
+        .filter(
+          (row) =>
+            inStages(row, stage)
+            && (listPortfolios.length === 0 || row.portfolios.some((name) => listPortfolios.includes(name)))
+            && (listVenues.length === 0 || row.deployments.items.some((d) => listVenues.includes(d.venue))),
+        )
+        .slice(0, ROW_CAP),
+    [loaded, stage, listPortfolios, listVenues],
   );
   const datasetRows = useMemo(() => dataset.rows.slice(0, ROW_CAP), [dataset.rows]);
   // Rows per stage over the whole filtered query, from the server's stage_presence groups (board lanes state their total, never 0 for "not loaded").
@@ -324,9 +351,6 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
   const offeredFields = offered === null ? null : offered.sortFields;
   const askable = useMemo(() => askableSorts(sorts, offeredFields, basis !== null), [sorts, offeredFields, basis]);
   const sparks = useFleetSparks(api, datasetMode && tableView, datasetRows, scope === null ? "ALL" : scope.environment, workspaceId, dataset.first === null ? null : dataset.first.lineage.revision, profileId);
-  const selectionReasonId = useId();
-  const mapReasonId = useId();
-  const exportReasonId = useId();
   // RV-09: the whole authorized population when the dataset published it (a group list over the whole filtered query); otherwise only
   // the rows loaded so far, which is worded as such and never offered as complete.
   const published_ = useDatasetOptions(api, datasetMode, scope, workspaceId, offered === null ? null : offered.groupFields, profileId);
@@ -454,7 +478,7 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
   const commitNow = () => url.set({ q: text.trim() === "" ? null : text.trim(), sel: null }, { replace: true });
 
   const metricFiltered = ranges.length > 0 || portfolios.length > 0 || venues.length > 0 || sources.length > 0 || version !== null || lifecycleFilter !== null || evidence !== null;
-  const filtered = q !== null || owner !== null || health !== null || stage.length > 0 || (datasetMode && metricFiltered) || listPortfolios.length > 0;
+  const filtered = q !== null || owner !== null || health !== null || stage.length > 0 || (datasetMode && metricFiltered) || listPortfolios.length > 0 || listVenues.length > 0;
   // One chip per thing the URL filters by, as the HIFI #chips row; each clears only itself.
   const chips: FilterChip[] = [];
   if (archived) chips.push({ id: "lens", name: "lens", value: "Archived", clear: () => pickLens("all") });
@@ -469,6 +493,7 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
   if (owner !== null) chips.push({ id: "owner", name: "owner", value: owner, clear: () => setLocal("owner", "") });
   if (health !== null) chips.push({ id: "health", name: "health", value: datasetMode ? healths.map(healthWord).join(", ") : healthView(health).label, clear: () => setLocal("health", "") });
   if (listPortfolios.length > 0) chips.push({ id: "portfolio", name: "portfolio", value: listPortfolios.join(", "), clear: () => setMany({ portfolio: null }) });
+  if (listVenues.length > 0) chips.push({ id: "venue", name: "venue", value: listVenues.join(", "), clear: () => setMany({ venue: null }) });
   if (datasetMode) {
     if (portfolios.length > 0) chips.push({ id: "portfolio", name: "portfolio", value: portfolios.join(", "), clear: () => setMany({ portfolio: null }) });
     if (venues.length > 0) chips.push({ id: "venue", name: "venue", value: venues.join(", "), clear: () => setMany({ venue: null }) });
@@ -483,7 +508,6 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
     if (basis !== null) chips.push({ id: "basis", name: "basis", value: basis.label, clear: () => setMany({ basis: null }) });
   }
   if (q !== null) chips.push({ id: "q", name: "search", value: q, clear: () => url.set({ q: null, sel: null }, { replace: true }) });
-  const urlText = params.toString() === "" ? "No parameters" : `?${decodeURIComponent(params.toString().replace(/\+/g, " "))}`;
   const customStage = lens === null;
   // The words that name the table's population in the counts line: the lens, or the stages when the URL names a set that is no lens.
   const scopeWords = lens !== null && lens !== "all" ? lensLabel(lens) : stage.length === 0 ? "all environments, each separate" : stage.map((s) => stageLabel(s)).join(", ");
@@ -526,6 +550,7 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
       return `${visible.length} ${customStage ? "selected-stage" : lensLabel(lens!)} of ${read.items.length} loaded, ${filteredCount} on the server. The server filters one stage at a time, so this lens is narrowed on the loaded rows.`;
     }
     if (listPortfolios.length > 0) return `${visible.length} of ${read.items.length} loaded in ${listPortfolios.join(", ")}, ${filteredCount} on the server. The server has no portfolio filter, so this one narrows the loaded rows.`;
+    if (listVenues.length > 0) return `${visible.length} of ${read.items.length} loaded on ${listVenues.join(", ")}, ${filteredCount} on the server. The server narrows the loaded rows by venue here.`;
     const scope = filteredCount !== totalCount ? `, ${totalCount} in your scope` : "";
     const head = capped && visible.length >= ROW_CAP ? `Top ${visible.length} of ${filteredCount}` : `${visible.length} of ${filteredCount}`;
     return `${head} ${filteredCount === 1 ? "alpha" : "alphas"}${scope}`;
@@ -533,7 +558,7 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
 
   /* ONE chip says where the table comes from and what a row is: the two sources count different things. */
   const sourceChip = (() => {
-    if (archived || (mapView && !datasetMode) || waitingForDataset) return null;
+    if (archived || waitingForDataset) return null;
     if (datasetMode) {
       return (
         <span className="exec-fleet-source" role="status" data-source="dataset" title={datasetNote ?? "One row per alpha version in a portfolio, filtered and grouped by the server"}>
@@ -577,15 +602,7 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
 
   // Group by is a control only when the dataset can group; otherwise the gap is one word on this line, not a disabled select.
   const canGroup = datasetMode && groupOptions.some((option) => option.field !== null);
-  const unpublishedList = datasetMode ? [...(canGroup ? [] : [FE.group]), FE.window, FE.readiness, ...(dataset.first?.stageTimingPublished === true ? [] : [FE_STAGE_ENTRY]), FE.compare, FE.archived] : NOT_PUBLISHED_LIST;
-  const unpublishedView = (fact: { fe: string; what: string }) => (
-    <div className="exec-fleet-nppanel" role="status">
-      <strong>{fact.what}</strong>
-      <p>
-        <AbsentValue gap={fact.fe} reason={`${notPublished(fact)} (owner: TS/Edge/Core manager dataset — not published yet).`} />
-      </p>
-    </div>
-  );
+  const unpublishedList = datasetMode ? [...(canGroup ? [] : [FE.group]), FE.window, FE.readiness, ...(dataset.first?.stageTimingPublished === true ? [] : [FE_STAGE_ENTRY]), FE.archived] : NOT_PUBLISHED_LIST;
 
   const countsNote = !archived && datasetMode ? (
             <p className="exec-fleet-counts-src" data-testid="counts-source" title={countsRead.envelope?.sourceAsOf ? `${COUNTS_SOURCE_TITLE} Counts as of ${formatInstant(countsRead.envelope.sourceAsOf)}.` : COUNTS_SOURCE_TITLE}>
@@ -612,11 +629,7 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
           <span className="exec-fleet-seg" role="group" aria-label="View">
             <button type="button" className="exec-fleet-segbtn" aria-pressed={tableView} onClick={() => url.set({ view: null })}>Table</button>
             <button type="button" className="exec-fleet-segbtn" aria-pressed={boardView} onClick={() => url.set({ view: "board" })}>Board</button>
-            {/* The Map exists only where the Manager dataset is the source: its tiles are sized by the published allocation. A control that cannot work stays out (DEBT-048). */}
-            {published && !forceFleet
-              ? <button type="button" className="exec-fleet-segbtn" aria-pressed={mapView} onClick={() => url.set({ view: "map" })}>Map</button>
-              : <button type="button" className="exec-fleet-segbtn" aria-pressed="false" disabled aria-describedby={mapReasonId} title={notPublished(FE.map)}>Map</button>}
-            <span id={mapReasonId} className="exec-fleet-sr">{notPublished(FE.map)}. The Map reads the Manager dataset, which is not published here.</span>
+            <button type="button" className="exec-fleet-segbtn" aria-pressed={mapView} onClick={() => url.set({ view: "map" })}>Map</button>
           </span>
           {sourceChip}
           {streamOn && scope !== null ? (
@@ -838,14 +851,65 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
             ) : (
               <MultiPick name="Portfolio" complete={false} options={mergeSeen(seenFacets.portfolio, portfolios).map((value) => ({ value, label: value }))} selected={portfolios} onChange={(next) => setMany({ portfolio: serializeHealths(next) })} />
             );
-            // The research layout's facet row, present when the Manager dataset is not: disabled controls whose reason is in their tooltip, so the
-            // page has its full shape and nothing pretends to filter.
+            const exportCurrent = () => {
+              if (datasetMode) {
+                downloadCsv(
+                  `alpha-fleet-dataset-${scope?.environment ?? "all"}.csv`,
+                  ["Alpha", "Alpha ID", "Version", "Environment", "Owner", "Portfolio", "Stage", "Health", "Venue", "Lifecycle"],
+                  datasetRows.map((row) => [
+                    row.name ?? row.alphaId,
+                    row.alphaId,
+                    row.alphaVersionId,
+                    row.environment ?? "",
+                    row.ownerUserId ?? "",
+                    row.portfolioId,
+                    stageViewOf(row).label,
+                    row.health === null ? "" : healthView(row.health).label,
+                    row.venue ?? "",
+                    row.lifecycle ?? "",
+                  ]),
+                );
+                return;
+              }
+              downloadCsv(
+                `alpha-fleet-${lens ?? "all"}.csv`,
+                ["Alpha", "Alpha ID", "Version", "Owner", "Portfolios", "Stage", "Health", "Deployments", "Updated"],
+                visible.map((row) => [
+                  row.label,
+                  row.alphaId,
+                  row.version,
+                  row.owner ?? "",
+                  row.portfolios.join("; "),
+                  row.stage,
+                  row.health.label,
+                  row.deployments.count,
+                  row.updatedAt,
+                ]),
+              );
+            };
+            const compareAction = selectedAlphas.length >= COMPARE_MIN ? (
+              <Link
+                className="exec-fleet-btn exec-fleet-open"
+                data-variant="primary"
+                to={withContext(withOrigin(`/deployments/compare?kind=alpha&in=${selectedAlphas.map(encodeURIComponent).join(",")}`, { kind: "fleet" }, params), params)}
+              >
+                Compare ({selectedAlphas.length})
+              </Link>
+            ) : datasetMode && !shownOptional.has("select") ? (
+              <button type="button" className="exec-fleet-btn" onClick={() => setDatasetColumn("select", true)}>Compare selected</button>
+            ) : (
+              <button type="button" className="exec-fleet-select" disabled title="Select 2 to 4 alphas in the table to compare">Compare selected</button>
+            );
             const MANAGER_FACET_WHY = "Needs the Manager dataset, which is not published to this read yet.";
             const listFacets = archived || datasetMode ? null : (
               <div className="exec-fleet-tool2" role="group" aria-label="Metric filters" data-testid="list-facets">
-                {["Venue: all", "Source: all", "Ranges", "Compare selected", "Export"].map((label) => (
+                <MultiPick name="Venue" complete={false} options={mergeSeen(listVenueOptions, venues).map((value) => ({ value, label: value }))} selected={venues} onChange={(next) => setMany({ venue: serializeHealths(next) })} />
+                {["Source: all", "Ranges"].map((label) => (
                   <button key={label} type="button" className="exec-fleet-select" disabled title={MANAGER_FACET_WHY} aria-label={`${label.replace(": all", "")}, not available`}>{label}</button>
                 ))}
+                {compareAction}
+                {selectedAlphas.length > 0 ? <button type="button" className="exec-fleet-link" onClick={() => setSelectedAlphas([])}>Clear selection</button> : null}
+                <button type="button" className="exec-fleet-btn" disabled={visible.length === 0} title="Export loaded alphas to CSV" onClick={exportCurrent}>Export</button>
               </div>
             );
             const metricFilters = archived || !datasetMode ? listFacets : (
@@ -884,22 +948,19 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
             );
             const sortbar = archived || !datasetMode || gridless ? null : (
             <div className="exec-fleet-sortbar" data-testid="sortbar">
-              {sorts.length === 0
-                ? <span>Server order. Click a column header to sort; again to reverse; again to remove. Up to three keys, in the order you click them.</span>
-                : (
-                  <>
-                    <span>Sorted by {sorts.map((key, index) => `${sortLabel(key.field)} ${key.dir === "asc" ? "ascending" : "descending"}${sorts.length > 1 ? ` (${index + 1})` : ""}`).join(", then ")}. Empty values go last in both directions.</span>
-                    <button type="button" className="exec-fleet-link" onClick={() => setSorts([])}>Clear sort</button>
-                  </>
-                )}
+              {sorts.length > 0 ? (
+                <>
+                  <span>Sorted by {sorts.map((key, index) => `${sortLabel(key.field)} ${key.dir === "asc" ? "ascending" : "descending"}${sorts.length > 1 ? ` (${index + 1})` : ""}`).join(", then ")}. Empty values go last in both directions.</span>
+                  <button type="button" className="exec-fleet-link" onClick={() => setSorts([])}>Clear sort</button>
+                </>
+              ) : null}
               {basis === null && seenBasis.length > 0
                 ? <span className="exec-fleet-note" data-testid="money-sort-hint">Alloc, PNL and Equity 30D (and Unrealized and Balance when shown) sort inside one economic partition: choose a Basis to enable their headers.</span>
                 : null}
               {askable.unaskable.map(({ key, why }) => <span key={key.field} className="exec-fleet-np">{sortLabel(key.field)} is not applied: {why}</span>)}
-              <button type="button" className="exec-fleet-btn" disabled aria-describedby={selectionReasonId}>Compare selected</button>
-              <button type="button" className="exec-fleet-btn" disabled aria-describedby={exportReasonId}>Export</button>
-              <span id={exportReasonId} className="exec-fleet-note">Export reflects the filter, snapshot, fields, basis and as-of, and is reauthorized when made: Not published (export action).</span>
-              <span id={selectionReasonId} className="exec-fleet-note">Comparing 2 to 4 alphas is not available: {notPublished(FE.compare)}.</span>
+              {compareAction}
+              {selectedAlphas.length > 0 ? <button type="button" className="exec-fleet-link" onClick={() => setSelectedAlphas([])}>Clear selection</button> : null}
+              <button type="button" className="exec-fleet-btn" disabled={datasetRows.length === 0} title="Export loaded rows to CSV" onClick={exportCurrent}>Export</button>
             </div>
             );
             if (archived) return null;
@@ -937,7 +998,7 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
               </>
             );
           })()}
-          {archived ? null : <FilterChips chips={chips} onClearAll={clearFilters} urlText={urlText} onFocusFallback={focusSearch} />}
+          {archived ? null : <FilterChips chips={chips} onClearAll={clearFilters} onFocusFallback={focusSearch} />}
           {/* Tied to every disabled control by aria-describedby: the visible words are the names, the ids are in the title and the hidden text. The Archived lens has no list to filter, so its panel says the one thing and this line is for assistive tech only. */}
           {archived ? (
             <p id={reasonId} className="exec-fleet-sr">
@@ -946,17 +1007,16 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
             </p>
           ) : (
             <>
-              {/* One line above the table: what the domain chips spell, the counts in a few words, and the button that opens every explanatory sentence below, word for word. */}
               <div className="exec-fleet-notesline" data-testid="notes-line">
-                {(datasetMode || !archived) && tableView ? (
-                  <span className="exec-fleet-legend-line" data-testid="domain-legend">Domain: <b>REAL</b> Real-funded · <b>PAPER</b> Paper · <b>SIM</b> Sandbox. Never added across domains.</span>
-                ) : null}
                 {datasetMode && !phone ? <span>Counts: Fleet read, whole scope. Table: Manager dataset{dataset.total === null || dataset.total === undefined ? "" : `, ${dataset.total} rows`}.</span> : null}
                 <button type="button" className="exec-fleet-link" aria-expanded={notesOpen} aria-controls={`${searchId}-notes`} onClick={() => setNotesOpen((open) => !open)} data-testid="notes-toggle">
                   Notes<span aria-hidden="true">{notesOpen ? " \u25b4" : " \u25be"}</span>
                 </button>
               </div>
               <div id={`${searchId}-notes`} className="exec-fleet-notes" data-testid="notes-panel" hidden={!notesOpen} ref={setNotesHost}>
+                {(datasetMode || !archived) && (tableView || mapView) ? (
+                  <p className="exec-fleet-legend-line" data-testid="domain-legend">Domain: <b>REAL</b> Real-funded · <b>PAPER</b> Paper · <b>SIM</b> Sandbox. Never added across domains.</p>
+                ) : null}
                 {countsNote}
                 <p id={reasonId} className="exec-fleet-unpub">
                   No data: {unpublishedList.map((fact) => fact.what).join(", ")}
@@ -980,10 +1040,13 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
                 </p>
               </div>
             ) : mapView && !datasetMode ? (
-              <>
-                {unpublishedView(FE.map)}
-                <button type="button" className="exec-fleet-btn" onClick={() => url.set({ view: null })}>Back to Table</button>
-              </>
+              read.state.phase === "loading" || read.state.phase === "idle" ? (
+                <PanelState status="loading" />
+              ) : read.state.phase === "error" ? (
+                <PanelState status={read.state.status} reason={read.state.reason} />
+              ) : visible.length === 0 ? emptyBlock : (
+                <FleetEqualMap rows={visible} selectedKey={selection} onOpen={(row) => select(row.alphaId)} />
+              )
             ) : datasetMode ? (
               dataset.state.phase === "loading" || dataset.state.phase === "idle" ? (
                 <PanelState status="loading" />
@@ -1048,8 +1111,6 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
                       />
                     )
                   ) : (
-                    <>
-                    <p className="exec-fleet-scrollhint" data-testid="scroll-hint">More columns sit to the right: scroll the table sideways (the Alpha column stays).</p>
                     <FleetDatasetTable
                       rows={datasetRows}
                       groupFields={datasetFilters === null ? [] : [datasetFilters.group, datasetFilters.then ?? null].filter((field): field is NonNullable<typeof field> => field !== null)}
@@ -1064,7 +1125,9 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
                       equityScalar={equityScalar}
                       sparks={sparks}
                       datasetEnvironment={scope === null ? undefined : scope.environment}
-                      selectionReasonId={selectionReasonId}
+                      selectedAlphas={selectedSet}
+                      onToggleAlpha={toggleCompareAlpha}
+                      maxCompare={COMPARE_MAX}
                       metricKeys={dataset.first === null ? null : dataset.first.queryOptions.metricKeys}
                       hrefFor={(row) => withContext(withOrigin(alphaHref(row.alphaId), { kind: "fleet" }, params), params)}
                       selectedKey={selection}
@@ -1072,7 +1135,6 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
                       onOpen={(row) => { if (row.rowKey.length <= SEL_MAX) select(row.rowKey); }}
                       empty={emptyBlock}
                     />
-                    </>
                   )}
                   <div className="exec-fleet-foot">
                     <span className="exec-fleet-count-line" role="status" aria-live="polite">{countLine}</span>
@@ -1122,6 +1184,9 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
                     hidden={hiddenColumns}
                     freshness={fresh}
                     sparks={equitySparks.settled ? equitySparks.byAlpha : null}
+                    selectedAlphas={selectedSet}
+                    onToggleAlpha={toggleCompareAlpha}
+                    maxCompare={COMPARE_MAX}
                     selectedKey={selection}
                     onOpen={(row) => select(row.alphaId)}
                     empty={emptyBlock}

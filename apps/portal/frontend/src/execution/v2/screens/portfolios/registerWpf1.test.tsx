@@ -41,13 +41,10 @@ describe("page head and toolbar", () => {
     expect(screen.getByText(/As of 22 Aug/)).toBeTruthy();
   });
 
-  it("the export is a sentence behind a disclosure with the one D20 sentence and a link to My access, never a dead button", async () => {
+  it("renders an active Export CSV button when portfolio rows are loaded", async () => {
     await ready(makeApi().api);
-    const line = screen.getByTestId("export-line");
-    expect(screen.queryByRole("button", { name: /^Export$/ })).toBeNull();
-    fireEvent.click(within(line).getByRole("button", { name: "Export: not available yet, reason" }));
-    expect(line.textContent).toContain("Export is not available yet.");
-    expect(within(line).getByRole("link", { name: "My access" }).getAttribute("href")).toContain("/administration/profile-access");
+    expect(screen.queryByTestId("export-line")).toBeNull();
+    expect((screen.getByRole("button", { name: /^Export$/ }) as HTMLButtonElement).disabled).toBe(false);
   });
 });
 

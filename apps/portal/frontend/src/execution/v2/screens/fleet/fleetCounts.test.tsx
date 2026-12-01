@@ -231,8 +231,8 @@ describe("dataset rows: the mini spine, the lifecycle flag, the peek", () => {
     expect(drawer.textContent).not.toMatch(/\bdays?\b/);
     const open = within(drawer).getByRole("link", { name: "Open Alpha 360" });
     expect(open.getAttribute("href")).toMatch(/^\/deployments\/alphas\/a-000/);
-    // Compare is disabled with its request id, never hidden
-    expect(drawer.textContent).toContain("Not published: compare");
+    const compare = within(drawer).getByRole("link", { name: "Compare" });
+    expect(compare.getAttribute("href")).toMatch(/^\/deployments\/compare\?kind=alpha&in=a-000/);
     expect(first.getAttribute("aria-current")).toBe("true");
     fireEvent.keyDown(document, { key: "Escape" });
     await waitFor(() => expect(search().get("sel")).toBeNull());

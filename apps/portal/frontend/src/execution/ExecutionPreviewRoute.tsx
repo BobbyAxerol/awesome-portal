@@ -312,8 +312,8 @@ export function envLockFor(screenId: string, context: EnvLockContext = {}, isV2:
       // A 360 reads per environment; only the list route (no alpha id) is the Fleet.
       return context.hasAlphaId !== true && isV2("fleet") ? NO_ENV_LOCK : undefined;
     case "EXECUTION_COMPARE_SCREEN":
-      // Compare reads the portfolio list and one series read, neither filtered by environment (registry rev 9, DEBT-UXM07-006).
-      return isV2("compare") ? NO_ENV_LOCK : undefined;
+      // Portfolio and Alpha Compare both read `env` from the URL context bar.
+      return undefined;
     case "EXECUTION_ADMIN_ACTION_DRAWER_SCREEN":
       return isV2("admin") ? NO_ENV_LOCK : undefined;
     case "EXECUTION_OPERATIONS_QUEUE_SCREEN":
@@ -350,7 +350,7 @@ export function PreviewFrame({ screenId, profile, envLock, windowLock, children 
           delivery_profile "fixture" for these screens — stale metadata whose
           amendment is codex's (consolidated request); shown in the inspector
           as drift, never used to pick a data source. */}
-      <PreviewBanner profile="http" screenId={screenId} registryWord={profile} />
+      {!(V2ContextBar && EXECUTION_V2_SHELL) ? <PreviewBanner profile="http" screenId={screenId} registryWord={profile} /> : null}
       {V2ContextBar && EXECUTION_V2_SHELL ? <Suspense fallback={null}><V2ContextBar envLock={envLock === undefined ? envLockFor(screenId) : envLock} windowLock={windowLock === undefined ? windowLockFor(screenId) : windowLock} /></Suspense> : null}
       <Fragment key={refreshEpoch}>{children}</Fragment>
     </ExecutionSurface>

@@ -1,8 +1,8 @@
 {
   "phase": "UXM-07",
   "updated": "2026-12-01",
-  "reconciled_at_head": "8da9d14e2",
-  "reconciliation_note": "Portal Debt-4/5/6 closures (DEBT-UXM07-018, 027, 038, 043) applied on feat/neon4-v17-debt-4-6-portal-20261201 off 8da9d14e2",
+  "reconciled_at_head": "0127652f4",
+  "reconciliation_note": "Portal UX-1 (NEW-UX-01..03) and AN-ACCEPT-1 packaging (deploy/compose.ai-native.yaml wired into .github/workflows/deploy.yml) reconciled on feat/neon4-v17-ux1-an-accept-20261201 off 0127652f4; previous Debt-4/5/6 closures preserved on feat/neon4-v17-debt-4-6-portal-20261201",
   "open": [
     {
       "id": "DEBT-UXM07-008",
@@ -175,7 +175,7 @@
       "proposed": "Restore the columns/rows with per-cell 'Not available · reason' and 'Pending · policy not set' for score; window selectors; Fleet tabs All/Live/Canary/Sandbox/Paper. Fixture-only, no invented figures.",
       "opened": "2026-10-22",
       "owner": "Claude (build, fixture-only); Bobby (go)",
-      "status": "IN PROGRESS 2026-10-22 (late): Overview, Portfolios, Fleet restored and now read the Manager dataset (per-partition, simulated keys in the populated lane: see SIMULATED_DATA_REGISTER_2026-10-22.md). Fleet Map built. Not done: Overview basis/scope selectors, Fleet Group/Then, Allocation domain (BQ-FLEET-ALLOC), real Edge keys. || UPDATE 2026-10-23 (closeout §7): Fleet Group/Then is implemented (59462c672, `then=` in the URL, two-field group_by) and the Accounts baselines are recorded (v2-accounts-list cells). Overview basis/scope selectors are NOT built by decision: the closeout accepts the current semantics (every authorized portfolio, each currency separately, no conversion, FE-CAT-6). Still open: Allocation domain (FE-CAT-7), real Edge keys."
+      "status": "IN PROGRESS 2026-10-22 (late): Overview, Portfolios, Fleet restored and now read the Manager dataset (per-partition, simulated keys in the populated lane: see SIMULATED_DATA_REGISTER_2026-10-22.md). Fleet Map built. Not done: Overview basis/scope selectors, Fleet Group/Then, Allocation domain (BQ-FLEET-ALLOC), real Edge keys. || UPDATE 2026-10-23 (closeout §7): Fleet Group/Then is implemented (59462c672, `then=` in the URL, two-field group_by) and the Accounts baselines are recorded (v2-accounts-list cells). Overview basis/scope selectors are NOT built by decision: the closeout accepts the current semantics (every authorized portfolio, each currency separately, no conversion, FE-CAT-6). Still open: Allocation domain (FE-CAT-7), real Edge keys. || UPDATE 2026-12-01 (feat/neon4-v17-ux1-an-accept-20261201): Fleet Health/Owner/Lifecycle OptionFilter popovers, Venue filter in fleet-read mode, Compare env unlock + Fleet/drawer Compare triggers, and loaded-rows CSV Export activated; Allocation domain (FE-CAT-7) and real Edge/TS Manager dataset keys remain open."
     },
     {
       "id": "DEBT-UXM07-050",
@@ -185,7 +185,7 @@
       "proposed": "Build the Archived lens, Map view and digest on fixture with per-cell unavailable states; real data waits on the archive and feed contracts.",
       "opened": "2026-10-22",
       "owner": "Claude (build, fixture-only); Bobby (go)",
-      "status": "NARROWED (2026-12-01: FleetMap.tsx implemented; Archived lens and digest remain open)"
+      "status": "NARROWED (2026-12-01: FleetMap.tsx implemented; Archived lens and digest remain open) || UPDATE 2026-12-01 (NEW-UX-02): Equal-size Map view fallback (`FleetEqualMap.tsx`) activated in fleet-read mode when `?view=map`; Archived lens and Since-your-last-visit digest remain open pending archive/feed contracts."
     },
     {
       "id": "DEBT-UXM07-051",
@@ -195,7 +195,7 @@
       "proposed": "One pass per screen: restore the element with 'Not available' and its reason, update tests and baseline. Order by manager value: Portfolio 360, Alpha 360, Compare, Operations, Blotter, Account 360, Incident, Access, Users, Admin. Trade replay and Accounts list need a design decision and a baseline first.",
       "opened": "2026-10-22",
       "owner": "Claude (build, fixture-only); Bobby (go, order)",
-      "status": "IN PROGRESS 2026-10-22 (late): Portfolio 360, Alpha 360, Compare, Operations (health strip, Intent/Display columns), Incident (sections), Account 360 (tiles, drawdown panel), Blotter (columns), Access (13 actions, Role preset), Users (columns, actions), Admin (detail panel) restored by subagents and merged; baselines re-recording. Not done: Trade replay as a standalone screen (feasible, design decision), Accounts list baseline, ops-drawer design frame is mis-exported. || UPDATE 2026-10-23 (closeout §7): the Accounts list baseline is recorded and the two Accounts defects (native equity vs wallet, scoped row-facts cache) are fixed in ea537a9ba. Trade replay stays a design decision."
+      "status": "IN PROGRESS 2026-10-22 (late): Portfolio 360, Alpha 360, Compare, Operations (health strip, Intent/Display columns), Incident (sections), Account 360 (tiles, drawdown panel), Blotter (columns), Access (13 actions, Role preset), Users (columns, actions), Admin (detail panel) restored by subagents and merged; baselines re-recording. Not done: Trade replay as a standalone screen (feasible, design decision), Accounts list baseline, ops-drawer design frame is mis-exported. || UPDATE 2026-10-23 (closeout §7): the Accounts list baseline is recorded and the two Accounts defects (native equity vs wallet, scoped row-facts cache) are fixed in ea537a9ba. Trade replay stays a design decision. || UPDATE 2026-12-01 (NEW-UX-01, NEW-UX-03): Fleet drawer compact `JourneySpine` and `.exec-fleet-deptable` horizontal overflow fixed, `Owner` mid-word wrap removed, duplicate V2 `<PreviewBanner>` hidden when `V2ContextBar` mounts, and permanent `Scroll sideways` / `► URL` / redundant copy removed; standalone Trade replay stays open by design decision."
     },
     {
       "id": "DEBT-UXM07-052",
@@ -575,6 +575,42 @@
       "opened": "2026-10-21",
       "resolution": "2026-12-01 (feat/neon4-v17-debt-4-6-portal-20261201): write-side validation `accessWriteText` / `grantSelector` / `grantChange` / `accessRevoke` / `accessPreview` / `accessProposal` in `apps/control-api/src/execution-v2/access.contract.ts` pinned by dedicated regression suite `apps/control-api/test/debt043-access-write-text.spec.ts` (15/15 PASS via `primus-build --wait`, alongside `elp2-access-policy.spec.ts` 69/69 PASS and BE `tsc -p tsconfig.build.json --noEmit` PASS). Stored read schema `accessText` remains backward-compatible for historical rows. Explicit residual: `commandCurrency` producer parity and production/stable DB row audit remain separate / external (Core/Runtime).",
       "closed_by": "feat/neon4-v17-debt-4-6-portal-20261201"
+    },
+    {
+      "id": "NEW-UX-01",
+      "title": "Alpha Fleet drawer horizontal overflow and OWNER column mid-word wrap",
+      "where": "apps/portal/frontend/src/execution/v2/css/blocks.css (.exec-dock .exec-blk-spine[data-variant='compact'] .exec-blk-spine-list), apps/portal/frontend/src/execution/v2/css/fleet.css (.exec-fleet-deptable fixed layout/widths, td[data-l='Owner'] nowrap ellipsis, .exec-fleet-alphacell)",
+      "consequence": "Drawer lifecycle spine (`LIVE` node) and `Deployments` table (`State`/`Health` columns) no longer clip horizontally at 360-384px drawer width, and `OWNER` identifiers (`SBX_SANDBOX`) render with clean ellipsis instead of breaking mid-word.",
+      "proposed": "Compact dock spine spacing/min-width, fixed column widths on `.exec-fleet-deptable`, and `white-space: nowrap; text-overflow: ellipsis` on `Owner` cell.",
+      "owner": "Portal (Neon4-v17)",
+      "status": "CLOSED 2026-12-01",
+      "opened": "2026-12-01",
+      "resolution": "2026-12-01 (feat/neon4-v17-ux1-an-accept-20261201): scoped `.exec-dock .exec-blk-spine[data-variant='compact'] .exec-blk-spine-list` to `min-width: 0` in `blocks.css` with tighter node font/spacing; applied `table-layout: fixed` column proportions to `.exec-fleet-deptable` and nowrap ellipsis to `td[data-l='Owner']` in `fleet.css`. Verified via `primus-build --wait` (`tsc --noEmit` PASS; 64/64 targeted FE Vitest files, 2404/2404 tests PASS).",
+      "closed_by": "feat/neon4-v17-ux1-an-accept-20261201"
+    },
+    {
+      "id": "NEW-UX-02",
+      "title": "Activate inactive FE-only Execution V2 controls (Compare env/Fleet compare, interactive filter popovers, Venue filter, loaded-rows CSV Export, Equal-size Map fallback)",
+      "where": "apps/portal/frontend/src/execution/ExecutionPreviewRoute.tsx, apps/portal/frontend/src/execution/v2/csvExport.ts (+ csvExport.test.ts), apps/portal/frontend/src/execution/v2/screens/fleet/{FleetDrawer,FleetDatasetDrawer,FleetTable,FleetDatasetTable,FleetEqualMap,OptionFilter,index}.tsx, apps/portal/frontend/src/execution/v2/screens/portfolios/index.tsx, apps/portal/frontend/src/execution/v2/screens/account/AccountsList.tsx",
+      "consequence": "Compare route honors the ContextBar Environment switcher; Fleet drawer `Compare` and toolbar `Compare selected` (`2-4` alpha checkboxes inside the Alpha cell / optional Select column) route cleanly to `/execution/compare?kind=alphas&ids=...`; `Health`/`Owner`/`Lifecycle` OptionFilters open interactive `▾` popovers; `Venue: all` works in fleet-read mode; `Alpha Fleet`, `Portfolios`, and `Accounts` export loaded rows to formula-safe RFC-4180 CSV; `?view=map` renders `FleetEqualMap` grouped by primary portfolio in fleet-read mode.",
+      "proposed": "Enable FE-only filtering, multi-alpha Compare entry points, loaded-row CSV download, and Equal-size Map fallback without fabricating unpublished metrics.",
+      "owner": "Portal (Neon4-v17)",
+      "status": "CLOSED 2026-12-01",
+      "opened": "2026-12-01",
+      "resolution": "2026-12-01 (feat/neon4-v17-ux1-an-accept-20261201): unlocked `EXECUTION_COMPARE_SCREEN` env switcher in `ExecutionPreviewRoute.tsx`, added shared `downloadCsv` (`csvExport.ts`) with CSV formula neutralization, added `FleetEqualMap.tsx`, added chevron popover listbox in `OptionFilter.tsx`, and activated Fleet Compare checkboxes (`FleetTable.tsx` inside `.exec-fleet-alphacell`, `FleetDatasetTable.tsx`), `Venue: all` fleet-read filter, and `Export` buttons across Fleet/Portfolios/Accounts. Verified via `primus-build --wait` (`tsc --noEmit` PASS; 64/64 targeted FE Vitest files, 2404/2404 tests PASS).",
+      "closed_by": "feat/neon4-v17-ux1-an-accept-20261201"
+    },
+    {
+      "id": "NEW-UX-03",
+      "title": "Execution V2 copy diet (hide V2 duplicate preview banner, remove URL disclosures, scroll hints, and redundant explanatory prose)",
+      "where": "apps/portal/frontend/src/execution/ExecutionPreviewRoute.tsx, apps/portal/frontend/src/execution/v2/screens/fleet/{fleetControls,index}.tsx, apps/portal/frontend/src/execution/v2/screens/overview/index.tsx, apps/portal/frontend/src/execution/v2/screens/portfolios/index.tsx, apps/portal/frontend/src/execution/v2/screens/account/AccountsList.tsx, apps/portal/frontend/src/execution/v2/screens/operations/index.tsx",
+      "consequence": "V2 shell screens no longer duplicate the preview banner above `V2ContextBar` (V1 flag-off banner unchanged); raw `► URL` disclosures, permanent `Scroll sideways` paragraphs, and redundant ContextBar-duplicating prose are removed while preserving required `GapWhy` disclosures, domain legend inside collapsed `Notes ▾`, and all V1 flag-off / `titleAbsence` / `shellText.hygiene` contracts.",
+      "proposed": "Trim redundant V2 UI copy while keeping V1 flag-off and typed-absence semantics intact.",
+      "owner": "Portal (Neon4-v17)",
+      "status": "CLOSED 2026-12-01",
+      "opened": "2026-12-01",
+      "resolution": "2026-12-01 (feat/neon4-v17-ux1-an-accept-20261201): hid `<PreviewBanner>` when `V2ContextBar && EXECUTION_V2_SHELL` renders (V1 untouched), removed `► URL` disclosures (`fleetControls.tsx`, `AccountsList.tsx`) and permanent `Scroll sideways` paragraphs (`fleet/index.tsx`, `AccountsList.tsx`, `operations/index.tsx`), moved `domain-legend` into `#notes`, and tightened `Overview`/`Portfolios`/`sortbar` copy. Verified via `primus-build --wait` (`tsc --noEmit` PASS; `flagOff`, `flagOn`, `previewBanner`, `titleAbsence`, `shellText.hygiene`, `routeContract`, `contextBar.routes`, `fleet`, `compare`, `account`, `overview`, `portfolios`, `operations` — 64/64 files, 2404/2404 tests PASS).",
+      "closed_by": "feat/neon4-v17-ux1-an-accept-20261201"
     }
   ],
   "followup_after": "89f561c4"
