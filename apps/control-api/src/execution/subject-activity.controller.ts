@@ -20,6 +20,7 @@ const PageQuery = z.object({
   limit: z.coerce.number().int().min(1).max(500).default(200),
   after: z.string().min(1).max(4096).optional(),
   workspace_id: z.string().trim().min(1).max(96).optional(),
+  profile_id: z.string().trim().regex(/^PAPER_[A-Z0-9_]{2,120}$/).optional(),
 }).strict();
 
 interface SubjectActivityHttpRequest extends FastifyRequest {
@@ -71,7 +72,7 @@ export class ExecutionSubjectActivityController {
     const subjectId = SubjectIdSchema.safeParse(rawSubjectId);
     const relation = rawRelation === "orders" || rawRelation === "fills" ? rawRelation as SubjectActivityRelation : null;
     const query = PageQuery.safeParse(rawQuery);
-    if (!subjectId.success || !relation || !query.success) {
+    if (!subjectId.success || !relation || !query.success || (query.data.profile_id !== undefined && query.data.environment !== "paper")) {
       throw new AuthError("EDS12_SUBJECT_ACTIVITY_QUERY_INVALID", "The subject activity request is not valid.", 400);
     }
     const workspaceId = query.data.workspace_id ?? this.config.EXECUTION_LOCAL_PROJECTION_WORKSPACE_ID ?? request.portalWorkspaceId;
@@ -91,6 +92,7 @@ export class ExecutionSubjectActivityController {
           relation,
           limit: query.data.limit,
           after: query.data.after ?? null,
+          ...(query.data.profile_id !== undefined ? { profileId: query.data.profile_id } : {}),
         },
       );
     } catch (error) {

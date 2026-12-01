@@ -34,6 +34,7 @@ import { unsupportedText } from "../../readers/dispatch";
 import { EVICTED_REASON, useScopedCacheEviction } from "../../scopedEviction";
 import type { ExecEnv } from "../../urlState";
 import { isScopedPage, scopedPageAsActivity } from "./scopedBook";
+import { selectedPaperProfile } from "../../../paperProfile";
 import { legacyResource, type AlphaResource } from "./view";
 
 export type { AlphaResource } from "./view";
@@ -184,7 +185,8 @@ export const useStageDrift = (api: ExecutionApi, alphaId: string, enabled: boole
   useRead(api, enabled, `drift:${alphaId}`, (scoped) => scoped.getStageDrift(alphaId));
 
 export function useEquityChart(api: ExecutionApi, alphaId: string, env: ExecEnv, workspaceId: string | null, enabled: boolean): Read<FinancialChartPayload> {
-  return useRead(api, enabled, `equity:${alphaId}:${env}`, (scoped) =>
+  const paperProfile = env === "paper" ? (selectedPaperProfile() ?? "") : "";
+  return useRead(api, enabled, `equity:${alphaId}:${env}:${paperProfile}:${workspaceId ?? ""}`, (scoped) =>
     scoped.getFinancialChart({
       environment: env,
       subjectKind: "alpha",
@@ -294,10 +296,11 @@ export function useReplayCandles(api: ExecutionApi, query: ReplayCandleQuery | n
       ? Promise.resolve({ ok: false, status: "unavailable", reason: "No symbol or range to read candles for." })
       : scoped.getMarketCandles({ environment: query.env, venue: query.venue, symbol: query.symbol, interval: query.interval, fromMs: query.fromMs, toMs: query.toMs, limit: query.limit }),
   );
+  const contextFromMs = query === null ? 0 : Math.max(query.fromMs, query.toMs - 365 * 86_400_000);
   const context = useRead<MarketContextCandles>(api, query !== null, `context:${key}`, (scoped) =>
     query === null
       ? Promise.resolve({ ok: false, status: "unavailable", reason: "No symbol or range to read candles for." })
-      : scoped.getMarketContextCandles({ environment: query.env, venue: query.venue, instrument: query.symbol, interval: query.interval, fromMs: query.fromMs, toMs: query.toMs, pointLimit: Math.min(2000, query.limit) }),
+      : scoped.getMarketContextCandles({ environment: query.env, venue: query.venue, instrument: query.symbol, interval: query.interval, fromMs: contextFromMs, toMs: query.toMs, pointLimit: Math.min(2000, query.limit) }),
   );
   return { venue, context };
 }

@@ -285,4 +285,19 @@ describe("v1.6 Replay gaps: the controller keeps typed codes and names the envir
       code: "EDS12_SUBJECT_ACTIVITY_NOT_ACTIVATED", status: 503, message: expect.stringContaining("not published"),
     });
   });
+
+  it("resolves dual-Paper profile_id on paper and rejects unknown profile_id or non-paper profile_id", async () => {
+    const { service: read, repository } = service({
+      FEATURE_EXECUTION_CURRENT_SOURCE_PAPER: "true",
+      FEATURE_EXECUTION_CURRENT_SOURCE_PAPER_OKX: "true",
+      EXECUTION_EDGE_PAPER_PROFILE_ID: "PAPER_BINANCE_USDM",
+      EXECUTION_EDGE_PAPER_OKX_PROFILE_ID: "PAPER_OKX_SWAP",
+      EXECUTION_PAPER_READ_ALLOWED_PROFILE_IDS: ["PAPER_OKX_SWAP"],
+    });
+    await read.read({ workspaceId, userId: "usr_bobby" }, { environment: "paper", subjectKind: "alpha", subjectId: "adaptive_hma_cpp_00115m", relation: "orders", limit: 1, profileId: "PAPER_OKX_SWAP" });
+    expect(repository.snapshot).toHaveBeenCalledWith(workspaceId, "paper", "PAPER_OKX_SWAP");
+    await expect(read.read({ workspaceId, userId: "usr_bobby" }, { environment: "paper", subjectKind: "alpha", subjectId: "adaptive_hma_cpp_00115m", relation: "orders", limit: 1, profileId: "PAPER_UNKNOWN" })).rejects.toMatchObject({ code: "EDS12_SUBJECT_ACTIVITY_QUERY_INVALID", status: 400 });
+    const { controller } = make(true);
+    await expect(controller.alpha(request, "a1", "orders", { environment: "live", profile_id: "PAPER_OKX_SWAP" })).rejects.toMatchObject({ code: "EDS12_SUBJECT_ACTIVITY_QUERY_INVALID", status: 400 });
+  });
 });

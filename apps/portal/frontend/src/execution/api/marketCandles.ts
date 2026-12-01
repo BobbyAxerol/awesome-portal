@@ -16,8 +16,12 @@ export const MARKET_VENUES = ["BINANCE", "OKX"] as const;
 export type MarketVenue = (typeof MARKET_VENUES)[number];
 export const MARKET_OF_VENUE: Record<MarketVenue, "USDM" | "SWAP"> = { BINANCE: "USDM", OKX: "SWAP" };
 
-export const marketVenueOf = (venue: string | null | undefined): MarketVenue | null =>
-  venue && (MARKET_VENUES as readonly string[]).includes(venue.toUpperCase()) ? (venue.toUpperCase() as MarketVenue) : null;
+export function marketVenueOf(venue: string | null | undefined): MarketVenue | null {
+  const upper = (venue ?? "").trim().toUpperCase();
+  if (/^BINANCE($|[_-])/.test(upper)) return "BINANCE";
+  if (/^OKX($|[_-])/.test(upper)) return "OKX";
+  return null;
+}
 
 /**
  * The Trading System does not publish a strategy's bar interval (checked

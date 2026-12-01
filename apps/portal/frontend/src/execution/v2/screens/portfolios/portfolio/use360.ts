@@ -68,7 +68,7 @@ export function usePortfolioReads(api: ExecutionApi, portfolioId: string, enable
   const chart = useRead(
     api,
     enabled && envKnown,
-    `chart|${portfolioId}|${selected}|${range?.fromMs ?? "all"}`,
+    `chart|${portfolioId}|${selected}|${selected === "paper" ? (paperProfile ?? "") : ""}|${range?.fromMs ?? "all"}|${range?.toMs ?? "all"}`,
     (scoped) => scoped.getFinancialChart({
       environment: selected,
       subjectKind: "portfolio",

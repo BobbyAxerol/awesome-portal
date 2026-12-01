@@ -169,7 +169,9 @@ function legacyView(envelope: ProfileEnvelope, item: AlphaResourceItem | null, a
     workspaceId: envelope.workspaceId,
     scope: null,
     withheld: null,
-    equitySnapshots: envelope.data.account_equity ?? [],
+    equitySnapshots: (envelope.data.account_equity?.length ?? 0) > 0
+      ? (envelope.data.account_equity ?? [])
+      : (envelope.data.performance ?? []),
     // The same walk as the replay's `venueOf(item, env)`: the first deployment in the book whose venue the Portal can read klines from.
     venueOf: (env) => {
       if (item === null) return null;
@@ -366,12 +368,12 @@ function scopedView(scoped: AlphaResourceScoped, alphaId: string): AlphaView {
     workspaceId: scoped.workspaceId,
     scope: scopeLabelOf(scoped),
     withheld: bounded ? (scoped.bounded?.reasonCode ?? BOUNDED_REASON) : null,
-    equitySnapshots: rowsOf(scoped, "account_equity").map((row) => ({
+    equitySnapshots: (rowsOf(scoped, "account_equity").length > 0 ? rowsOf(scoped, "account_equity") : rowsOf(scoped, "performance")).map((row) => ({
       mode: row.book,
       account_id: cellText(row, "account_id"),
       deployment_id: cellText(row, "deployment_id"),
       currency: cellText(row, "currency"),
-      ts_ms: cellInstant(row, "ts_ms") ?? cellInstant(row, "ts"),
+      ts_ms: cellInstant(row, "ts_ms") ?? cellInstant(row, "ts") ?? cellInstant(row, "created_at_ms") ?? cellInstant(row, "created_at"),
       equity: cellDecimal(row, "equity"),
     })),
     venueOf: (env) => {

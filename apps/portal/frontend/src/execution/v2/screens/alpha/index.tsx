@@ -497,5 +497,5 @@ export default function AlphaScreen(props: AlphaScreenProps) {
   const url = useExecUrlState();
   // Only the V2 key opens the page: a V1 label (`Trade+Replay`) first goes through Alpha 360's own rewrite to the V2 key.
   // QA3 R2-04: a gap is the words "Not available" with its reason and request id behind a disclosure, never a ticket id on the page.
-  return <CompactGaps>{url.value.tab === "replay" ? <AlphaReplay api={props.api} alphaId={props.alphaId} /> : <Alpha360 {...props} />}</CompactGaps>;
+  return <CompactGaps>{url.value.tab === "replay" ? <AlphaReplay api={props.api} alphaId={props.alphaId} workspaceId={props.workspaceId} /> : <Alpha360 {...props} />}</CompactGaps>;
 }

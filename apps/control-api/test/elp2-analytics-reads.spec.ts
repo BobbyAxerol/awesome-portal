@@ -163,6 +163,7 @@ describe("ELP2 scoped analytics and history boundaries", () => {
     const f = fixture();
     const result = await f.service.equitySparklines(principal, "paper");
     expect(result.series).toEqual({ "str-own": [10, 11] });
+    expect((result as { alpha_series?: Record<string, number[]> }).alpha_series).toEqual({ [own.alpha_id]: [10, 11] });
     expect(f.repository.snapshot).not.toHaveBeenCalled();
     expect(f.repository.rawSnapshot).toHaveBeenCalledWith(WORKSPACE, "paper", PROFILE);
     const scope = (f.repository.timeSeriesDailyCloses.mock.calls[0][4] as { scope: Parameters<typeof scopeReadPopulation>[0] }).scope;

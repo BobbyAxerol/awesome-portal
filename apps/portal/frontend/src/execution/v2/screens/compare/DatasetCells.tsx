@@ -21,11 +21,12 @@ import { PartitionFigures, partitionTag } from "../fleet/PartitionFigures";
 import { humanize } from "../fleet/fleetModel";
 import type { DatasetReadState } from "../manager/useManagerDataset";
 import { PF_FE, type Unpublished } from "../portfolios/fe";
+import { bandOf, truncateDecimal } from "../portfolios/registerMetrics";
 
 /** The words of a gap, without its request id (QA3 R2-04: a ticket id is never printed where a reader looks; the id stays in `data-gap` and the disclosure). */
 const npText = (_gap: Unpublished): string => "Not published";
 import { Absent } from "../portfolios/format";
-import { ScoreList } from "../portfolios/ScoreCell";
+import { ScoreBandChip, ScoreList } from "../portfolios/ScoreCell";
 import { SCORE_KEYS } from "../portfolios/registerMetrics";
 
 export interface DatasetCellContext {
@@ -104,6 +105,23 @@ export function ScoreCell({ id, ctx }: { id: string; ctx: DatasetCellContext }):
     return <ScoreList list={onBasis(own.economicPartitions, ctx.currency).shown} />;
   }
   const scores = state.value.scores;
+  const published = SCORE_SLOTS.flatMap(([label, key]) => {
+    const slot = scores[key];
+    return slot.kind === "value" ? [{ label, slot }] : [];
+  });
+  if (published.length > 0) {
+    return (
+      <span className="exec-cmpr-lines">
+        {published.map(({ label, slot }) => (
+          <span key={label} className="exec-cmpr-line" title={`${label}: ${slot.exact}${slot.provisional ? " (provisional)" : ""}`}>
+            {published.length > 1 ? <span className="exec-pf-dim">{label} </span> : null}
+            <span className="exec-mgr-num">{truncateDecimal(slot.exact)}</span> <ScoreBandChip band={bandOf(slot.exact)} />
+            {slot.provisional ? <span className="exec-pf-prov">Provisional</span> : null}
+          </span>
+        ))}
+      </span>
+    );
+  }
   const words = SCORE_SLOTS.map(([label, key]) => ({ label, word: slotWord(scores[key]) }));
   const same = words.every((entry) => entry.word === words[0]!.word);
   const text = same ? words[0]!.word : words.map((entry) => `${entry.label}: ${entry.word}`).join(" · ");

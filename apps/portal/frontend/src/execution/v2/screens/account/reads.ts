@@ -16,6 +16,7 @@ import type { BindingDetailRead, BindingItem, ManagerListEnvelope, ProfileEnvelo
 import type { FinancialChartPayload, FinancialMetric } from "../../../api/financialChart";
 import type { SubjectActivityPage } from "../../../api/subjectActivity";
 import type { PanelStatus } from "../../../contracts";
+import { selectedPaperProfile } from "../../../paperProfile";
 import { ROW_FACTS_CAP, bindingQuery, listRowFacts, mergeBindings, type BindingEnv, type ListRowFacts } from "./model";
 
 export type ReadState<T> =
@@ -118,9 +119,11 @@ export const useAccountEquity = (
   workspaceId: string | null,
   enabled: boolean,
   metric: FinancialMetric = "equity",
-) =>
-  useRead<FinancialChartPayload>(api, `${metric}:${accountId}:${environment ?? ""}:${workspaceId ?? ""}`, enabled && environment !== null, (scopedApi) =>
+) => {
+  const paperProfile = environment === "paper" ? (selectedPaperProfile() ?? "") : "";
+  return useRead<FinancialChartPayload>(api, `${metric}:${accountId}:${environment ?? ""}:${paperProfile}:${workspaceId ?? ""}`, enabled && environment !== null, (scopedApi) =>
     scopedApi.getFinancialChart({ environment: environment ?? "live", subjectKind: "account", subjectId: accountId, metric, workspaceId }));
+};
 
 /* ── keyset-paged subject activity (one relation at a time) ──────────────── */
 

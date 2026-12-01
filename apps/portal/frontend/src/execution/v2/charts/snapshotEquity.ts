@@ -24,6 +24,10 @@ export interface SnapshotEquityOptions {
   environment?: "paper" | "sandbox" | "live" | null;
   /** Source relation name printed in the partial-state disclosure. */
   sourceName?: string;
+  /** Row property holding the plotted decimal string (defaults to `"equity"`). */
+  valueField?: string;
+  /** Boundary decimal unit for `valueField` (defaults to `"money"`). */
+  valueUnit?: "money" | "pct";
 }
 
 export interface SnapshotEquitySeries {
@@ -71,6 +75,8 @@ export function snapshotEquitySeries(
 ): readonly SnapshotEquitySeries[] {
   if (!Array.isArray(rows) || rows.length === 0) return [];
   const sourceName = options.sourceName ?? "account_equity_snapshots";
+  const valueField = options.valueField ?? "equity";
+  const valueUnit = options.valueUnit ?? "money";
   const wantAccount = options.accountId ? options.accountId.trim() : null;
   const wantCurrency = options.currency ? options.currency.trim().toUpperCase() : null;
   const wantEnv = options.environment ? options.environment.toLowerCase() : null;
@@ -118,9 +124,9 @@ export function snapshotEquitySeries(
     let unreadable = 0;
     let drawable = 0;
     const points: SeriesPoint[] = unique.map(({ t, row }) => {
-      const raw = row.equity;
+      const raw = row[valueField];
       if (raw === undefined || raw === null) return { t, v: null };
-      if (readDecimal(raw, { unit: "money" }) === null) {
+      if (readDecimal(raw, { unit: valueUnit }) === null) {
         unreadable += 1;
         return { t, v: null };
       }

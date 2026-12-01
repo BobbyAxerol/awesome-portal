@@ -46,7 +46,9 @@ export const MARKET_CANDLES_MAX_LIMIT = 6000;
 const BINANCE_PAGE = 1500;
 const BINANCE_PATH = "/fapi/v1/klines";
 const OKX_PATH = "/api/v5/market/history-candles";
+const OKX_RECENT_PATH = "/api/v5/market/candles";
 const OKX_PAGE = 100;
+const OKX_MAX_PAGES = 12;
 const OKX_BAR: Record<MarketCandleInterval, string> = { "1m": "1m", "5m": "5m", "15m": "15m", "30m": "30m", "1h": "1H", "4h": "4H", "1d": "1Dutc" };
 const CACHE_TTL_MS = 30_000;
 const BUDGET_PER_MINUTE = 60;
@@ -117,12 +119,13 @@ export function marketContextToCandlesEnvelope(
   const range = object(source.range);
   const sourceHealth = object(source.source_health);
   const rows = Array.isArray(source.candles) ? source.candles : null;
+  const expectedInstrument = query.venue === "OKX" ? okxInstrument(query.symbol) : query.symbol;
   if (
     source.schema_version !== "portal.execution.market-context.candles.v1" ||
     source.logical_operation_id !== "managerMarketContextCandlesV1" ||
     source.environment === undefined ||
     range.venue !== query.venue ||
-    range.instrument !== query.symbol ||
+    range.instrument !== expectedInstrument ||
     range.interval !== query.interval ||
     !rows
   ) {
@@ -154,7 +157,7 @@ export function marketContextToCandlesEnvelope(
       venue: query.venue,
       market: MARKET_OF_VENUE[query.venue],
       endpoint: "portal-execution-edge:/internal/v2/manager/market/candles",
-      instrument: query.symbol,
+      instrument: expectedInstrument,
       note: "Trading System Data Layer candles through the Portal mTLS Manager adapter; bounded provider series, not lifecycle replay.",
     },
     symbol: query.symbol,
@@ -180,6 +183,7 @@ export function marketContextToCandlesEnvelope(
 
 /** A typed chart payload when Data Layer is selected but its exact BFF cannot answer. */
 export function dataLayerUnavailable(query: MarketCandlesQuery, now: number, reason: string): MarketCandlesEnvelope {
+  const expectedInstrument = query.venue === "OKX" ? okxInstrument(query.symbol) : query.symbol;
   return {
     schema_version: "portal.execution.market-candles.v1",
     logical_operation_id: "executionMarketCandlesV1",
@@ -187,7 +191,7 @@ export function dataLayerUnavailable(query: MarketCandlesQuery, now: number, rea
     source_authority: "TRADING_SYSTEM_DATA_LAYER",
     source: {
       kind: "data_layer", venue: query.venue, market: MARKET_OF_VENUE[query.venue],
-      endpoint: "portal-execution-edge:/internal/v2/manager/market/candles", instrument: query.symbol,
+      endpoint: "portal-execution-edge:/internal/v2/manager/market/candles", instrument: expectedInstrument,
       note: "Trading System Data Layer is selected; no public-venue fallback is made for this request.",
     },
     symbol: query.symbol,
@@ -239,7 +243,11 @@ export function okxInstrument(symbol: string): string {
 }
 
 class VenueReply {
-  constructor(readonly kind: "candles" | "symbol_unknown" | "rate_limited" | "venue_error" | "malformed", readonly candles: MarketCandle[] = []) {}
+  constructor(
+    readonly kind: "candles" | "symbol_unknown" | "rate_limited" | "venue_error" | "malformed",
+    readonly candles: MarketCandle[] = [],
+    readonly truncated = false,
+  ) {}
 }
 
 @Injectable()
@@ -286,9 +294,9 @@ export class ExecutionMarketCandlesService {
         default: {
           const candles = reply.candles;
           const last = candles[candles.length - 1] ?? null;
-          // the read filled its limit and the window still has room on one side
+          // the read filled its limit or hit the venue page cap while the window still has room on one side
           const first = candles[0] ?? null;
-          const truncated = candles.length >= query.limit && ((query.toMs !== null && last !== null && last.close_t < query.toMs) || (query.fromMs !== null && first !== null && first.t > query.fromMs));
+          const truncated = reply.truncated || (candles.length >= query.limit && ((query.toMs !== null && last !== null && last.close_t < query.toMs) || (query.fromMs !== null && first !== null && first.t > query.fromMs)));
           body = this.envelope(query, now, {
             state: candles.length === 0 ? "EMPTY" : "READY",
             reason_code: candles.length === 0 ? "MARKET_CANDLES_NONE_IN_WINDOW" : null,
@@ -374,12 +382,14 @@ export class ExecutionMarketCandlesService {
     const intervalMs = MARKET_CANDLE_INTERVAL_MS[query.interval];
     const collected: MarketCandle[] = [];
     let after = (query.toMs ?? now) + 1;
-    const maxPages = Math.ceil(query.limit / OKX_PAGE);
+    const requestedPages = Math.ceil(query.limit / OKX_PAGE);
+    const maxPages = Math.min(requestedPages, OKX_MAX_PAGES);
+    let stoppedByCap = false;
     for (let i = 0; i < maxPages; i += 1) {
       const params = new URLSearchParams({ instId, bar: OKX_BAR[query.interval], after: String(after), limit: String(Math.min(OKX_PAGE, query.limit - collected.length)) });
       if (query.fromMs !== null) params.set("before", String(query.fromMs - 1));
       const response = await this.get(`${this.config.EXECUTION_PUBLIC_MARKET_CANDLES_OKX_ORIGIN}${OKX_PATH}?${params.toString()}`, now);
-      if (response === null) return collected.length > 0 ? new VenueReply("candles", collected) : null;
+      if (response === null) return collected.length > 0 ? new VenueReply("candles", collected, true) : null;
       page();
       if (!response.ok) return new VenueReply(response.status === 429 ? "rate_limited" : "venue_error");
       const raw = (await response.json().catch(() => null)) as { code?: unknown; data?: unknown } | null;
@@ -396,8 +406,33 @@ export class ExecutionMarketCandlesService {
       if (oldest >= after) break; // no progress — the venue repeated itself
       after = oldest;
       if (collected.length >= query.limit || (query.fromMs !== null && oldest <= query.fromMs) || rows.length < OKX_PAGE) break;
+      if (i === maxPages - 1 && requestedPages > OKX_MAX_PAGES) stoppedByCap = true;
     }
-    return new VenueReply("candles", collected.slice(-query.limit));
+    const targetTailMs = query.toMs ?? now;
+    const latestCollectedMs = collected[collected.length - 1]?.t ?? null;
+    const missingLiveTail = latestCollectedMs !== null ? latestCollectedMs < targetTailMs - intervalMs : query.fromMs !== null;
+    if ((query.toMs === null || query.toMs >= now - intervalMs * 2) && missingLiveTail) {
+      const recentParams = new URLSearchParams({ instId, bar: OKX_BAR[query.interval], limit: String(OKX_PAGE) });
+      const recentRes = await this.get(`${this.config.EXECUTION_PUBLIC_MARKET_CANDLES_OKX_ORIGIN}${OKX_RECENT_PATH}?${recentParams.toString()}`, now);
+      if (recentRes?.ok) {
+        page();
+        const recentRaw = (await recentRes.json().catch(() => null)) as { code?: unknown; data?: unknown } | null;
+        if (recentRaw && typeof recentRaw === "object" && recentRaw.code === "0") {
+          const recentRows = readOkxCandles(recentRaw.data, intervalMs);
+          if (recentRows) {
+            const byT = new Map<number, MarketCandle>(collected.map((c) => [c.t, c]));
+            for (const row of recentRows) {
+              if ((query.fromMs === null || row.t >= query.fromMs) && (query.toMs === null || row.t <= query.toMs)) {
+                byT.set(row.t, row);
+              }
+            }
+            const merged = [...byT.values()].sort((a, b) => a.t - b.t);
+            return new VenueReply("candles", merged.slice(-query.limit), stoppedByCap);
+          }
+        }
+      }
+    }
+    return new VenueReply("candles", collected.slice(-query.limit), stoppedByCap);
   }
 
   private coverage(query: MarketCandlesQuery, candles: MarketCandle[], pages: number, truncated: boolean): MarketCandlesEnvelope["coverage"] {

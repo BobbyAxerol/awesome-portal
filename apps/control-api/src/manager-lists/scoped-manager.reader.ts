@@ -1,4 +1,4 @@
-import { ControlApiConfig, querySigningKeys } from "../config";
+import { ControlApiConfig, paperReadProfileId, querySigningKeys } from "../config";
 import { accessDigest } from "../execution-v2/access-policy";
 import { projectionRowVisible } from "../execution-v2/read-projection";
 import { epochMsFrom } from "../execution-v2/record-detail";
@@ -266,8 +266,11 @@ export class ScopedManagerReader {
     if(!result.success)fail("EXECUTION_READ_AUTHORITY_UNAVAILABLE",503);return result.data;
   }
   private profile(environment: ProjectionEnvironment): string {
-    const id = environment === "paper" ? this.config.EXECUTION_EDGE_PAPER_PROFILE_ID : environment === "sandbox" ?
-      this.config.EXECUTION_EDGE_SANDBOX_PROFILE_ID : this.config.EXECUTION_EDGE_LIVE_PROFILE_ID;
+    const id = environment === "paper"
+      ? (paperReadProfileId(this.config) ?? this.config.EXECUTION_EDGE_PAPER_PROFILE_ID)
+      : environment === "sandbox"
+        ? this.config.EXECUTION_EDGE_SANDBOX_PROFILE_ID
+        : this.config.EXECUTION_EDGE_LIVE_PROFILE_ID;
     if (!id) fail("EXECUTION_READ_AUTHORITY_UNAVAILABLE", 503);
     return id;
   }

@@ -263,7 +263,7 @@ function Loaded({ api, accountId, profile, inferredPaperProfile, staleReason, re
               {sleeve ? (
                 <>
                   <EquityBlock api={api} accountId={accountId} environment={environment} workspaceId={profile.workspaceId} currency={currency} profile={profile} />
-                  <DrawdownBlock api={api} accountId={accountId} environment={environment} workspaceId={profile.workspaceId} currency={currency} />
+                  <DrawdownBlock api={api} accountId={accountId} environment={environment} workspaceId={profile.workspaceId} currency={currency} profile={profile} />
                 </>
               ) : null}
             </>

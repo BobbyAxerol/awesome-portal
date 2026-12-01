@@ -11,6 +11,7 @@
  */
 import { useMemo, useState, type ReactNode } from "react";
 
+import type { ManagerDatasetWindowQuery } from "../../../api/managerDatasetQuery";
 import type { ExecutionApi } from "../../../api/ports";
 import { PanelSkeleton, PanelState } from "../../../components/states";
 import { NaWhy, SectionPanel } from "../../blocks";
@@ -38,14 +39,21 @@ const TONES = ["series", "series-2", "series-3", "series-4"] as const;
 const GLYPHS = ["circle", "square", "diamond", "triangle"] as const;
 const CHIP_CAP = 100;
 
-const queryFor = (id: string | undefined, environment: ManagerEnvironment) => (id === undefined ? null : ({ surface: "ALPHA" as const, id, environment, limit: 50 }));
+const queryFor = (id: string | undefined, environment: ManagerEnvironment, window?: ManagerDatasetWindowQuery) =>
+  (id === undefined ? null : ({ surface: "ALPHA" as const, id, environment, ...(window !== undefined ? { window } : {}), limit: 50 }));
 
 /** Four fixed slots (a compare holds at most four picks), as the portfolio side does: a slot with no id makes no request. */
-function useAlphaDatasets(api: ExecutionApi, enabled: boolean, ids: readonly string[], environment: ManagerEnvironment): ReadonlyMap<string, DatasetReadState> {
-  const a = useManagerDataset(api, enabled && ids[0] !== undefined, queryFor(ids[0], environment));
-  const b = useManagerDataset(api, enabled && ids[1] !== undefined, queryFor(ids[1], environment));
-  const c = useManagerDataset(api, enabled && ids[2] !== undefined, queryFor(ids[2], environment));
-  const d = useManagerDataset(api, enabled && ids[3] !== undefined, queryFor(ids[3], environment));
+function useAlphaDatasets(
+  api: ExecutionApi,
+  enabled: boolean,
+  ids: readonly string[],
+  environment: ManagerEnvironment,
+  window?: ManagerDatasetWindowQuery,
+): ReadonlyMap<string, DatasetReadState> {
+  const a = useManagerDataset(api, enabled && ids[0] !== undefined, queryFor(ids[0], environment, window));
+  const b = useManagerDataset(api, enabled && ids[1] !== undefined, queryFor(ids[1], environment, window));
+  const c = useManagerDataset(api, enabled && ids[2] !== undefined, queryFor(ids[2], environment, window));
+  const d = useManagerDataset(api, enabled && ids[3] !== undefined, queryFor(ids[3], environment, window));
   return useMemo(() => {
     const out = new Map<string, DatasetReadState>();
     [a, b, c, d].forEach((state, index) => { const id = ids[index]; if (id !== undefined) out.set(id, state); });
@@ -132,7 +140,7 @@ export function AlphaCompare({ api, enabled, env, picks, onPicks, windowLabel, w
   const seriesRead = useManagerSeries(api, enabled && seriesQuery !== null, seriesQuery);
   const fleet = useRead(api, enabled, `compare-alpha-fleet|${env}`, (scoped) => scoped.getAlphaFleet({ environment: env, limit: CHIP_CAP }));
   const items = fleet.phase === "ready" ? fleet.value.page.rows : fleet.phase === "loading" || fleet.phase === "error" ? fleet.last?.page.rows ?? null : null;
-  const reads = useAlphaDatasets(api, enabled, picks, env);
+  const reads = useAlphaDatasets(api, enabled, picks, env, window);
   const [filter, setFilter] = useState("");
   if (items === null) return fleet.phase === "error" ? <PanelState status={fleet.status} reason={fleet.reason} /> : <PanelSkeleton label="Loading the alphas" />;
 

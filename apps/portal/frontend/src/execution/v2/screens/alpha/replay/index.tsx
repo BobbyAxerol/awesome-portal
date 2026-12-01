@@ -45,9 +45,11 @@ export interface AlphaReplayProps {
   alphaId: string;
   /** `order:<id>` or `fill:<id>`; the URL's `focus` is read when this is absent. */
   focus?: string | null;
+  /** Carried to reads that accept `workspace_id`; the URL's value wins. */
+  workspaceId?: string | null;
 }
 
-export default function AlphaReplay({ api, alphaId, focus }: AlphaReplayProps) {
+export default function AlphaReplay({ api, alphaId, focus, workspaceId }: AlphaReplayProps) {
   const url = useExecUrlState();
   const [params, setParams] = useSearchParams();
   // Design preview (hi-fi "Candles available / Candles not available"): `candles=none` skips the venue read and shows the typed absence.
@@ -62,11 +64,12 @@ export default function AlphaReplay({ api, alphaId, focus }: AlphaReplayProps) {
   const ordersHref = linkTo(`/deployments/alphas/${encodeURIComponent(alphaId)}?tab=orders`);
   const back = replayBack(params, ordersHref);
 
-  const explicitWs = url.value.workspace_id ?? null;
+  const explicitWs = url.value.workspace_id ?? workspaceId ?? null;
   const resource = useAlphaResource(api, alphaId, explicitWs);
   // The same view as Alpha 360: the replay reads the resource for its label, deployments and venue, whichever body arrived.
   const view = resource.phase === "ready" ? alphaViewOf(resource.value, alphaId) : null;
-  const env = chooseEnv(url.value.env, view?.envs ?? []);
+  const defaultedEnv = params.get("env") === null && view !== null && view.present && view.envs.length === 0 ? "paper" : null;
+  const env = defaultedEnv ?? chooseEnv(url.value.env, view?.envs ?? []);
   const settled = resource.phase === "ready" || resource.phase === "error";
   const book = useSubjectBook(api, alphaId, env, settled, explicitWs);
   const label = view?.titleWithVersion ?? alphaId;

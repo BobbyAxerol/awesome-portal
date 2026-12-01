@@ -68,7 +68,10 @@ export const ms = (iso: string | null | undefined): number | null => {
   const t = Date.parse(iso);
   return Number.isFinite(t) ? t : null;
 };
-const symbolOf = (row: Record<string, unknown>): string | null => str(row.symbol) ?? (str(row.instrument_id)?.split(".")[0] ?? null);
+const symbolOf = (row: Record<string, unknown>): string | null => {
+  const raw = str(row.symbol) ?? str(row.instrument_id);
+  return raw ? raw.split(".")[0] || null : null;
+};
 
 export function readReplayOrders(rows: readonly Record<string, unknown>[]): ReplayOrder[] {
   const seen = new Set<string>();

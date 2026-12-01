@@ -580,7 +580,7 @@ export function createHttpApi({ policy, signal, readScope = {} }: HttpApiOptions
   // R-3: the same route, read by `schema_version` (legacy v1 envelope or the SCOPED_V2 raw-facts body); the legacy method above is unchanged.
   const getAlpha360ResourceVersioned = (alphaId: string, options: { workspaceId?: string } = {}) =>
     readVersioned(
-      `/resources/alphas/${encodeURIComponent(alphaId)}${options.workspaceId ? `?workspace_id=${encodeURIComponent(options.workspaceId)}` : ""}`,
+      withPaperProfile(`/resources/alphas/${encodeURIComponent(alphaId)}${options.workspaceId ? `?workspace_id=${encodeURIComponent(options.workspaceId)}` : ""}`),
       readAlphaResourceByVersion,
       "The alpha resource",
     );
@@ -655,9 +655,17 @@ export function createHttpApi({ policy, signal, readScope = {} }: HttpApiOptions
       const series = root && typeof root.series === "object" && root.series !== null ? root.series as Record<string, unknown> : null;
       if (!series) return null;
       const out: Record<string, readonly number[]> = {};
-      for (const [key, value] of Object.entries(series)) {
-        if (Array.isArray(value) && value.every((n) => typeof n === "number" && Number.isFinite(n))) out[key] = value as number[];
-      }
+      const collect = (source: Record<string, unknown> | null) => {
+        if (!source) return;
+        for (const [key, value] of Object.entries(source)) {
+          if (Array.isArray(value) && value.every((n) => typeof n === "number" && Number.isFinite(n))) out[key] = value as number[];
+        }
+      };
+      collect(series);
+      const alphaSeries = root && typeof root.alpha_series === "object" && root.alpha_series !== null && !Array.isArray(root.alpha_series)
+        ? root.alpha_series as Record<string, unknown>
+        : null;
+      collect(alphaSeries);
       return out;
     }, "The fleet equity sparklines");
 
@@ -738,10 +746,14 @@ export function createHttpApi({ policy, signal, readScope = {} }: HttpApiOptions
     );
     return !result.ok && refusal !== null ? unavailable(`The Manager dataset ${refusal}.`) : result;
   };
+  const subjectPath = (query: SubjectActivityQuery): string => {
+    const path = subjectActivityPath(query);
+    return query.environment === "paper" ? withPaperProfile(path) : path;
+  };
   const getSubjectActivity = (query: SubjectActivityQuery): Promise<Result<SubjectActivityPage>> =>
-    readGet(subjectActivityPath(query), readSubjectActivity, "The retained subject activity");
+    readGet(subjectPath(query), readSubjectActivity, "The retained subject activity");
   const getSubjectActivityVersioned = (query: SubjectActivityQuery) =>
-    readVersioned(subjectActivityPath(query), readSubjectRecordsByVersion, "The retained subject activity");
+    readVersioned(subjectPath(query), readSubjectRecordsByVersion, "The retained subject activity");
   const listParameters = (query: object) => {
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(query) as Array<[string, string | number | undefined]>) {

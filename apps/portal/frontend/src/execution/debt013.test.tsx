@@ -27,10 +27,11 @@ describe("trade replay prices are exact text, never a coerced number", () => {
     expect(orders[0]?.qty).toBe("1");
     const fills = readReplayFills([
       { fill_id: "f1", price: 101.5, trade_time: "2026-10-17T12:00:00Z" },
-      { fill_id: "f2", price: "101.5", trade_time: "2026-10-17T12:00:00Z" },
+      { fill_id: "f2", price: "101.5", symbol: "BTC-USDT-SWAP.OKX", trade_time: "2026-10-17T12:00:00Z" },
     ]);
     expect(fills.map((f) => f.fillId)).toEqual(["f2"]);
     expect(fills[0]?.price).toBe("101.5");
+    expect(fills[0]?.symbol).toBe("BTC-USDT-SWAP");
   });
 });
 

@@ -611,6 +611,54 @@
       "opened": "2026-12-01",
       "resolution": "2026-12-01 (feat/neon4-v17-ux1-an-accept-20261201): hid `<PreviewBanner>` when `V2ContextBar && EXECUTION_V2_SHELL` renders (V1 untouched), removed `► URL` disclosures (`fleetControls.tsx`, `AccountsList.tsx`) and permanent `Scroll sideways` paragraphs (`fleet/index.tsx`, `AccountsList.tsx`, `operations/index.tsx`), moved `domain-legend` into `#notes`, and tightened `Overview`/`Portfolios`/`sortbar` copy. Verified via `primus-build --wait` (`tsc --noEmit` PASS; `flagOff`, `flagOn`, `previewBanner`, `titleAbsence`, `shellText.hygiene`, `routeContract`, `contextBar.routes`, `fleet`, `compare`, `account`, `overview`, `portfolios`, `operations` — 64/64 files, 2404/2404 tests PASS).",
       "closed_by": "feat/neon4-v17-ux1-an-accept-20261201"
+    },
+    {
+      "id": "NEW-DATA-01",
+      "title": "Trade Replay & OKX /venue-candles alignment, Paper default env without deployments, venue/symbol normalization, MarketCandlesError HTTP mapping, and >1Y market-context clamp",
+      "where": "apps/control-api/src/execution/{market-candles.controller.ts,market-candles.service.ts}, apps/control-api/src/http-error.filter.ts, apps/portal/frontend/src/execution/api/marketCandles.ts, apps/portal/frontend/src/execution/components/tradeReplayModel.ts, apps/portal/frontend/src/execution/v2/screens/alpha/{index.tsx,useAlphaReads.ts,replay/index.tsx,replay/ReplayView.tsx}",
+      "consequence": "Invalid queries/non-member workspaces return typed 400/404 instead of 500; OKX venue pagination is capped cleanly (`OKX_MAX_PAGES=12`), supplements missing live tail bars via `/api/v5/market/candles`, and translates OKX instruments deterministically in `data_layer` mode while keeping request `symbol`; FE `marketVenueOf` normalizes `BINANCE*`/`OKX*`, `symbolOf` strips `.VENUE`, `<AlphaReplay>` receives `workspaceId`, defaults unplaced resources with no `?env=` to `paper`, falls back venue via `-SWAP`/`selectedPaperProfile`, and clamps `/market/candles` `fromMs` to <=365d.",
+      "proposed": "Align BE OKX `/venue-candles` + `HttpErrorFilter` and FE Trade Replay env/venue/symbol/window normalization with regression tests.",
+      "owner": "Portal (Neon4-v17)",
+      "status": "CLOSED 2026-12-01",
+      "opened": "2026-12-01",
+      "resolution": "2026-12-01 (feat/neon4-v17-data-replay-metrics-fix-20261202): implemented BE & FE Trade Replay and OKX `/venue-candles` fixes (`HttpErrorFilter` handles `MarketCandlesError`, OKX pagination cap + live `/candles` supplement + `expectedInstrument` check in `data_layer`, `marketVenueOf`/`symbolOf` normalization, `AlphaReplay` `workspaceId` & unplaced `paper` default, `ReplayView` venue fallback, and `useReplayCandles` 365d clamp). Verified via `primus-build --wait`: BE `market-candles.spec.ts` 15/15 PASS, FE `tsc --noEmit` PASS, `marketCandles.test.ts` + `debt013.test.tsx` + `alpha/replay/` PASS.",
+      "closed_by": "feat/neon4-v17-data-replay-metrics-fix-20261202"
+    },
+    {
+      "id": "NEW-DATA-02",
+      "title": "Paper profile scoping across subject-activity, policyRiskFacts, scoped-manager, command-center, and FE API/cache keys",
+      "where": "apps/control-api/src/execution/subject-activity.{controller,service}.ts, apps/control-api/src/paper-read/paper-read.service.ts, apps/control-api/src/manager-lists/scoped-manager.reader.ts, apps/control-api/src/command-center/command-center.repository.ts, apps/portal/frontend/src/execution/api/httpApi.ts, apps/portal/frontend/src/execution/v2/screens/{alpha/useAlphaReads.ts,account/reads.ts,portfolios/portfolio/use360.ts}",
+      "consequence": "Paper-scoped `subject-activity` validates optional allowlisted `profile_id` (400 `EDS12_SUBJECT_ACTIVITY_QUERY_INVALID` on non-paper/unknown profile); `policyRiskFacts`, `scoped-manager.reader.ts`, and `command-center.repository.ts` resolve active `paperReadProfileId(config)` and namespaced policy/risk keys; FE `getAlpha360ResourceVersioned`, paper `getSubjectActivity*`, and equity/chart read cache keys propagate and key by selected Paper profile.",
+      "proposed": "Propagate allowlisted Paper `profile_id` across BE readers and FE HTTP client/cache keys without altering `getManagerDataset`/`getManagerSeries` contracts.",
+      "owner": "Portal (Neon4-v17)",
+      "status": "CLOSED 2026-12-01",
+      "opened": "2026-12-01",
+      "resolution": "2026-12-01 (feat/neon4-v17-data-replay-metrics-fix-20261202): added `profile_id` query validation via `resolvePaperReadProfile` on `subject-activity`, wired `paperReadProfileId` & namespaced policy/risk keys in `paper-read.service.ts`/`scoped-manager.reader.ts`/`command-center.repository.ts`, wrapped versioned alpha & paper subject-activity calls with `withPaperProfile` in `httpApi.ts`, and keyed `useEquityChart`/`useAccountEquity`/`use360` by `paperProfile`. Verified via `primus-build --wait`: BE `subject-activity.spec.ts` 13/13, `paper-read.spec.ts` 48/48, `paper-profile-selector.spec.ts` 5/5, `paper-policy-risk-facts.spec.ts` 29/29, `okx-workbench-account360-wiring.spec.ts` 11/11 PASS; FE `alphaVersionedPort.test.ts` & `paperProfile.port.test.ts` PASS.",
+      "closed_by": "feat/neon4-v17-data-replay-metrics-fix-20261202"
+    },
+    {
+      "id": "NEW-DATA-03",
+      "title": "Execution V2 metrics, alpha_series sparklines, Account 360 drawdown fallback, CapitalCard statement fallback/allocation merge, and Compare window/ScoreCell fixes",
+      "where": "apps/control-api/src/execution/local-query-analytics.service.ts, apps/portal/frontend/src/execution/api/httpApi.ts, apps/portal/frontend/src/execution/v2/charts/snapshotEquity.ts, apps/portal/frontend/src/execution/v2/screens/{fleet/useFleetEquitySparks.ts,alpha/view.ts,account/{Account360.tsx,model.ts,readPanels.tsx},portfolios/{capitalModel.ts,portfolio/Overview.tsx},compare/{AlphaCompare.tsx,DatasetCells.tsx}}",
+      "consequence": "`getEquitySparklines` merges canonical `alpha_series` over `series` and parses scientific-notation decimals cleanly; Alpha `equitySnapshots` falls back to `performance` when `account_equity` is empty; `listRowFacts` supports single-bucket Paper bindings without `broker_sync`; `DrawdownBlock` falls back to `account_equity_snapshots.drawdown` when unavailable/empty without overriding wrong-metric errors; `CapitalCard`/`capitalModel` support `net_economic_assignments`/`recall_applied`/`pending_amount` and group `allocation` merge; `AlphaCompare` forwards `window` and `ScoreCell` displays published score values.",
+      "proposed": "Fix V2 Portal display & wiring gaps while preserving all fail-closed KPI and wrong-metric contracts.",
+      "owner": "Portal (Neon4-v17)",
+      "status": "CLOSED 2026-12-01",
+      "opened": "2026-12-01",
+      "resolution": "2026-12-01 (feat/neon4-v17-data-replay-metrics-fix-20261202): implemented all BE/FE metrics & chart fallbacks while preserving `overview.test.tsx`, `portfolio.test.tsx`, and `account.test.tsx` fail-closed guards. Verified via `primus-build --wait`: BE `tsc -p tsconfig.build.json --noEmit` + 12/12 non-PG specs (198/198 tests) PASS; FE `tsc --noEmit` PASS, targeted FE suite 132/133 files (3898/3899 tests) + `compare/` 5/5 files (122/122 tests) PASS.",
+      "closed_by": "feat/neon4-v17-data-replay-metrics-fix-20261202"
+    },
+    {
+      "id": "NEW-DATA-04",
+      "title": "Compose PORTAL_FEATURE_RESEARCH_VN_OBSERVED_PROFILE parity & QB-TEST-1 multi-year QuantBT live HMD verification",
+      "where": "deploy/compose.research-progress.yaml, deploy/research-preview/compose.research-preview.yaml, apps/portal/backend/tests/test_{historical_data_real,research_wfo_real_hmd,research_temporal_executor_real_hmd}.py",
+      "consequence": "Compose overlays explicitly wire `PORTAL_FEATURE_RESEARCH_VN_OBSERVED_PROFILE` on `portal-api` (`3/3` `unified-preview-config.test.mjs` PASS); live canonical HMD `crypto-binance-1m` verified with `primus-historical-market-data==0.1.0rc3` (`5/5` real-HMD pytest PASS in `21.85s` + `delta-rsi-polynomial-alpha` `BTCUSDT 1h` `2020-01-14..2026-11-29` `60,288` bars, `0` missing bars, load `1.0338s`, backtest `2.8463s`, `1,050` trades).",
+      "proposed": "Close Compose flag gap and verify QuantBT long-range backtest path (`QB-TEST-1`) independently of upstream `DATA-1`.",
+      "owner": "Portal (Neon4-v17)",
+      "status": "CLOSED 2026-12-01",
+      "opened": "2026-12-01",
+      "resolution": "2026-12-01 (feat/neon4-v17-data-replay-metrics-fix-20261202): added `PORTAL_FEATURE_RESEARCH_VN_OBSERVED_PROFILE` to both Compose overlays (`unified-preview-config.test.mjs` 3/3 PASS) and executed `QB-TEST-1` cleanly on live read-only HMD via `/usr/local/bin/primus-build --wait`.",
+      "closed_by": "feat/neon4-v17-data-replay-metrics-fix-20261202"
     }
   ],
   "followup_after": "89f561c4"

@@ -61,7 +61,7 @@ export function budgetUse(list: readonly ManagerPartitionedMetrics[]): readonly 
   for (const entry of list) {
     const used = valueOf(entry.metrics.get("allocation"));
     const limit = valueOf(entry.metrics.get("current_budget"));
-    const recalling = valueOf(entry.metrics.get("recalling"));
+    const recalling = valueOf(entry.metrics.get("recalling") ?? entry.metrics.get("recall_applied") ?? entry.metrics.get("pending_amount"));
     if (!entry.metrics.has("allocation") && !entry.metrics.has("current_budget")) continue;
     let note: string | null = null;
     let usedPct: number | null = null;

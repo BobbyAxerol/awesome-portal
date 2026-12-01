@@ -26,6 +26,7 @@ import { PortalDerivationError } from "./execution/portal-derivations.service";
 import { DurableFinancialReadError } from "./execution/durable-financial.repository";
 import { FinancialQueryCursorError } from "./execution/financial-query-cursor.repository";
 import { FinancialChartError } from "./execution/financial-chart.service";
+import { MarketCandlesError } from "./execution/market-candles.service";
 import { MarketContextError } from "./execution/market-context.service";
 import { LocalRealtimeError } from "./execution/profile-realtime.service";
 import { ResearchMetadataError } from "./research/contracts";
@@ -101,6 +102,7 @@ export class HttpErrorFilter implements ExceptionFilter {
       exception instanceof DurableFinancialReadError ||
       exception instanceof FinancialQueryCursorError ||
       exception instanceof FinancialChartError ||
+      exception instanceof MarketCandlesError ||
       exception instanceof MarketContextError ||
       exception instanceof LocalRealtimeError ||
       exception instanceof ResearchMetadataError ||

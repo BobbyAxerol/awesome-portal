@@ -131,4 +131,18 @@ describe("the Alphas tab", () => {
     await waitFor(() => expect(screen.getAllByTestId("end-tag")).toHaveLength(2), { timeout: 4000 });
     for (const tag of screen.getAllByTestId("end-tag")) expect(tag.textContent ?? "").toMatch(/(?:^|[^\d])(?:0|-[\d,]+\.\d+)%|%/);
   });
+
+  it("forwards the selected window into getManagerDataset requests on AlphaCompare", async () => {
+    const lane = startPreviewLane();
+    render(
+      <MemoryRouter initialEntries={["/deployments/compare?kind=alpha&window=30d&in=alpha_scale_001,alpha_scale_006"]}>
+        <CompareScreen api={lane.api} />
+      </MemoryRouter>,
+    );
+    const table = within(await screen.findByRole("table", { name: "Alpha metrics" }, { timeout: 4000 }));
+    await waitFor(() => expect(table.getAllByText(/USDT/).length).toBeGreaterThan(3), { timeout: 4000 });
+    const datasetCalls = lane.callsTo("/manager/alphas/");
+    expect(datasetCalls.length).toBeGreaterThanOrEqual(2);
+    expect(datasetCalls.every((call) => new URL(call, "http://fixture.test").searchParams.get("window") === JSON.stringify("30D"))).toBe(true);
+  });
 });

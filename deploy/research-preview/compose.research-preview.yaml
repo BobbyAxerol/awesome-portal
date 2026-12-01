@@ -41,6 +41,7 @@ services:
       # P10 intake (POST /api/runs) validates the trial count too: it needs the
       # same preview-only long-WFO flag and PORTAL_ENV guard as the worker.
       PORTAL_FEATURE_RESEARCH_PREVIEW_LONG_WFO: ${PORTAL_FEATURE_RESEARCH_PREVIEW_LONG_WFO:-false}
+      PORTAL_FEATURE_RESEARCH_VN_OBSERVED_PROFILE: ${PORTAL_FEATURE_RESEARCH_VN_OBSERVED_PROFILE:-false}
       PORTAL_ENV: ${PORTAL_ENV:-research}
       NATS_URL: nats://portal-nats:4222
     depends_on:
@@ -111,6 +112,7 @@ services:
       # admitted trial count under the 1800/3600 s child limits. The worker
       # refuses the flag unless PORTAL_ENV=local.
       PORTAL_FEATURE_RESEARCH_PREVIEW_LONG_WFO: ${PORTAL_FEATURE_RESEARCH_PREVIEW_LONG_WFO:-false}
+      PORTAL_FEATURE_RESEARCH_VN_OBSERVED_PROFILE: ${PORTAL_FEATURE_RESEARCH_VN_OBSERVED_PROFILE:-false}
       PORTAL_ENV: ${PORTAL_ENV:-research}
     # security_opt now lives in deploy/compose.research-progress.yaml (same three
     # entries); repeating it here made compose reject the duplicate list items.

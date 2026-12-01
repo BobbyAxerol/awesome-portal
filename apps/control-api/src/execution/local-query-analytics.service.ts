@@ -553,12 +553,34 @@ export class LocalQueryAnalyticsService {
       byStrategyDay.set(row.strategyId, days_);
     }
     const series: Record<string, number[]> = {};
+    const alpha_series: Record<string, number[]> = {};
+    const alphaByStrategy = new Map<string, string>();
+    for (const row of context.snapshot.document.relations["manager.strategies:strategies"]?.items ?? []) {
+      const sid = row.fields.strategy_id;
+      const aid = row.fields.alpha_id;
+      if (typeof sid === "string" && sid.length > 0 && typeof aid === "string" && aid.length > 0) {
+        alphaByStrategy.set(sid, aid);
+      }
+    }
+    const byAlphaDay = new Map<string, Map<string, number>>();
+    for (const row of closes) {
+      const value = Number(row.value);
+      if (!Number.isFinite(value)) continue;
+      const alphaId = alphaByStrategy.get(row.strategyId) ?? row.strategyId;
+      const alphaDays = byAlphaDay.get(alphaId) ?? new Map<string, number>();
+      alphaDays.set(row.day, (alphaDays.get(row.day) ?? 0) + value);
+      byAlphaDay.set(alphaId, alphaDays);
+    }
     for (const [strategyId, dayMap] of byStrategyDay) {
       const points = [...dayMap.entries()].sort((left, right) => left[0].localeCompare(right[0])).map(([, value]) => value);
       // A single point draws no line; the row says so rather than showing a dot.
       if (points.length > 1) series[strategyId] = points;
     }
-    return this.finish(context, { series, days, basis: "PORTAL_SGP_HISTORY_MIRROR" });
+    for (const [alphaId, dayMap] of byAlphaDay) {
+      const points = [...dayMap.entries()].sort((left, right) => left[0].localeCompare(right[0])).map(([, value]) => value);
+      if (points.length > 1) alpha_series[alphaId] = points;
+    }
+    return this.finish(context, { series, alpha_series, days, basis: "PORTAL_SGP_HISTORY_MIRROR" });
   }
 
   /**

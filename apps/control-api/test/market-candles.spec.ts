@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { ExecutionMarketCandlesController } from "../src/execution/market-candles.controller";
-import { ExecutionMarketCandlesService, okxInstrument, readKlines, readOkxCandles } from "../src/execution/market-candles.service";
+import { ExecutionMarketCandlesService, MarketCandlesError, okxInstrument, readKlines, readOkxCandles } from "../src/execution/market-candles.service";
+import { HttpErrorFilter } from "../src/http-error.filter";
 import { testConfig } from "./harness";
 
 const KLINE = (t: number, o: string, h: string, l: string, c: string) => [t, o, h, l, c, "12.5", t + 3_599_999, "31250.0", 42, "6.1", "15200.0", "0"];
@@ -244,8 +245,17 @@ describe("market candles controller", () => {
       candles: [{ o: "2500", c: "2510" }],
     });
 
-    const malformed = await controller.get(request, {
+    // Test normalization of ETHUSDT -> ETH-USDT-SWAP in data_layer mode and malformed instrument rejection.
+    const ethUsdtNormalized = await controller.get(request, {
       environment: "paper", venue: "OKX", symbol: "ETHUSDT", interval: "1h", from_ms: T0, to_ms: T0 + 7_200_000, limit: 10,
+    });
+    expect(marketContext.candles).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({
+      environment: "paper", venue: "OKX", instrument: "ETH-USDT-SWAP", pointLimit: 10,
+    }));
+    expect(ethUsdtNormalized).toMatchObject({ state: "READY", symbol: "ETHUSDT", source: { instrument: "ETH-USDT-SWAP" } });
+
+    const malformed = await controller.get(request, {
+      environment: "paper", venue: "OKX", symbol: "ETHBTC", interval: "1h", from_ms: T0, to_ms: T0 + 7_200_000, limit: 10,
     });
     expect(malformed).toMatchObject({
       state: "UNAVAILABLE",
@@ -264,5 +274,42 @@ describe("market candles controller", () => {
       retryable: false,
       source: { kind: "data_layer", venue: "OKX", market: "SWAP", instrument: "ETH-USDT-SWAP" },
     });
+  });
+
+  it("supplements OKX history-candles with active recent /api/v5/market/candles bars when near now", async () => {
+    const { svc } = service();
+    const okxRow = (t: number, c: string) => [String(t), "2500.0", "2510.0", "2490.0", c, "50", "1", "1", "0"];
+    const H = 3_600_000;
+    svc.setFetch(async (url) => {
+      if (url.includes("/market/history-candles")) {
+        return { ok: true, status: 200, json: async () => ({ code: "0", data: [okxRow(NOW - 3 * H, "2501.0")] }) };
+      }
+      return { ok: true, status: 200, json: async () => ({ code: "0", data: [okxRow(NOW, "2505.0"), okxRow(NOW - H, "2503.0")] }) };
+    });
+    const body = await svc.candles({ venue: "OKX", symbol: "ETH-USDT-SWAP", interval: "1h", fromMs: NOW - 4 * H, toMs: NOW, limit: 10 }, NOW);
+    expect(body.state).toBe("READY");
+    expect(body.candles.map((c) => c.t)).toEqual([NOW - 3 * H, NOW - H, NOW]);
+  });
+
+  it("maps MarketCandlesError to HTTP status via HttpErrorFilter", () => {
+    const filter = new HttpErrorFilter();
+    let sentStatus = 0;
+    let sentBody: unknown = null;
+    const reply = {
+      status(code: number) { sentStatus = code; return reply; },
+      send(body: unknown) { sentBody = body; return reply; },
+    };
+    const host = {
+      switchToHttp: () => ({
+        getRequest: () => ({ headers: { "x-request-id": "req_mc" }, url: "/api/v1/execution/market/venue-candles", method: "GET" }),
+        getResponse: () => reply,
+      }),
+    };
+    filter.catch(new MarketCandlesError("MARKET_CANDLES_QUERY_INVALID", 400), host as never);
+    expect(sentStatus).toBe(400);
+    expect(sentBody).toMatchObject({ error: { code: "MARKET_CANDLES_QUERY_INVALID" }, request_id: "req_mc" });
+    filter.catch(new MarketCandlesError("WORKSPACE_NOT_FOUND", 404), host as never);
+    expect(sentStatus).toBe(404);
+    expect(sentBody).toMatchObject({ error: { code: "WORKSPACE_NOT_FOUND" }, request_id: "req_mc" });
   });
 });

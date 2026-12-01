@@ -16,6 +16,7 @@ import {
   MARKET_VENUES,
   MarketCandlesError,
   marketContextToCandlesEnvelope,
+  okxInstrument,
 } from "./market-candles.service";
 import { isValidMarketContextInstrument } from "./market-context.registry";
 import { MarketContextService } from "./market-context.service";
@@ -33,6 +34,7 @@ const QuerySchema = z.object({
   from_ms: UTC_MS.optional(),
   to_ms: UTC_MS.optional(),
   limit: z.coerce.number().int().min(1).max(MARKET_CANDLES_MAX_LIMIT).default(500),
+  workspace_id: z.string().trim().min(1).max(96).optional(),
 }).strict().superRefine((value, context) => {
   if (value.market !== undefined && value.market !== MARKET_OF_VENUE[value.venue]) {
     context.addIssue({ code: z.ZodIssueCode.custom, path: ["market"], message: `${value.venue} serves ${MARKET_OF_VENUE[value.venue]} only` });
@@ -77,16 +79,17 @@ export class ExecutionMarketCandlesController {
       limit: query.data.limit,
     } as const;
     if (this.config.EXECUTION_MARKET_CANDLES_SOURCE !== "data_layer") return this.candles.candles(input);
+    const resolvedSymbol = input.venue === "OKX" ? okxInstrument(input.symbol) : input.symbol;
     if (input.venue === "OKX" && query.data.environment !== "paper") {
       return dataLayerUnavailable(input, Date.now(), "MARKET_CONTEXT_VENUE_UNSUPPORTED");
     }
-    if (!isValidMarketContextInstrument(input.venue, input.symbol)) {
+    if (!isValidMarketContextInstrument(input.venue, resolvedSymbol)) {
       return dataLayerUnavailable(input, Date.now(), "MARKET_CONTEXT_INSTRUMENT_INVALID");
     }
     if (input.fromMs === null || input.toMs === null || input.toMs <= input.fromMs) {
       return dataLayerUnavailable(input, Date.now(), "MARKET_CONTEXT_RANGE_REQUIRED");
     }
-    const workspaceId = request.portalWorkspaceId;
+    const workspaceId = query.data.workspace_id ?? request.portalWorkspaceId;
     if (!(await this.workspaces.isMember(workspaceId, request.portalUser.userId))) {
       throw new MarketCandlesError("WORKSPACE_NOT_FOUND", 404);
     }
@@ -95,7 +98,7 @@ export class ExecutionMarketCandlesController {
       {
         environment: query.data.environment,
         venue: input.venue,
-        instrument: input.symbol,
+        instrument: resolvedSymbol,
         interval: input.interval,
         fromMs: input.fromMs,
         toMs: input.toMs,

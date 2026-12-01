@@ -16,6 +16,23 @@ export type EquitySpark =
 const DECIMAL = /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/;
 const ALL: readonly SparkEnvironment[] = ["paper", "sandbox", "live"];
 
+/** Format finite JS numbers cleanly without scientific notation (`1e-7` -> `"0.0000001"`). */
+function plainNumberText(n: number): string | null {
+  if (!Number.isFinite(n)) return null;
+  if (Object.is(n, -0) || n === 0) return "0";
+  const raw = String(n);
+  if (!/[eE]/.test(raw)) return raw;
+  const match = /^(-?)(\d+)(?:\.(\d+))?[eE]([+-]?\d+)$/.exec(raw);
+  if (!match) return null;
+  const [, sign = "", intPart = "", fracPart = "", expStr = "0"] = match;
+  const digits = `${intPart}${fracPart}`;
+  const exp = Number(expStr) - fracPart.length;
+  if (exp >= 0) return `${sign}${digits}${"0".repeat(exp)}`;
+  const pos = digits.length + exp;
+  if (pos > 0) return `${sign}${digits.slice(0, pos)}.${digits.slice(pos)}`.replace(/\.?0+$/, "");
+  return `${sign}0.${"0".repeat(-pos)}${digits}`.replace(/0+$/, "") || "0";
+}
+
 /** `lens` is the environments the table is narrowed to; `null` means every environment (each read apart). */
 export function useFleetEquitySparks(
   api: ExecutionApi, enabled: boolean, environments: readonly SparkEnvironment[] | null,
@@ -48,8 +65,8 @@ export function useFleetEquitySparks(
   for (const id of alphaIds) {
     const found = [...state.reads.entries()].flatMap(([environment, read]) => (typeof read !== "string" && read[id] !== undefined ? [{ environment, points: read[id]! }] : []));
     if (found.length !== 1) { byAlpha.set(id, { kind: "absent", reason: "SERIES_IN_MORE_THAN_ONE_ENVIRONMENT" }); continue; }
-    const values = found[0]!.points.map((point) => String(point));
-    byAlpha.set(id, values.length > 1 && values.every((value) => DECIMAL.test(value))
+    const values = found[0]!.points.map(plainNumberText);
+    byAlpha.set(id, values.length > 1 && values.every((value): value is string => value !== null && DECIMAL.test(value))
       ? { kind: "series", values, environment: found[0]!.environment }
       : { kind: "absent", reason: "SERIES_TOO_SHORT_OR_NOT_DECIMAL" });
   }

@@ -170,7 +170,7 @@
     {
       "id": "subject_activity_bff",
       "file": "apps/control-api/src/execution/subject-activity.service.ts",
-      "sha256": "sha256:8f572d25dd8605f0f682596567e97925891b5b65287a339a5bd0604bb42bee6c"
+      "sha256": "sha256:9c5d5fc4b967229d3d668d50559142deb9904a15f4f0e4101867f854f02e0729"
     },
     {
       "id": "subject_activity_ui",
@@ -205,12 +205,12 @@
     {
       "id": "market_context_chart_bff",
       "file": "apps/control-api/src/execution/market-candles.controller.ts",
-      "sha256": "sha256:01a1ae6f8d93617d21ee1063221f35ed4fc3f4a1f714cc9db4eafb6d106612d0"
+      "sha256": "sha256:10d1d4d561bc575559698cec631d737f1d62ee1f65c0fa21c058e3c09e29efd2"
     },
     {
       "id": "market_context_chart_translator",
       "file": "apps/control-api/src/execution/market-candles.service.ts",
-      "sha256": "sha256:275bdbae255073a78c6d01972377c6f90345f538e0123ca63c75f9490665f53c"
+      "sha256": "sha256:c48ef6f181755c1de7b8f176cbc76b287f7b7201f1f44b94f14691b79afdf215"
     },
     {
       "id": "market_context_adapter",

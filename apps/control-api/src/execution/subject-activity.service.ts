@@ -1,5 +1,5 @@
 import { Inject, Injectable, Optional } from "@nestjs/common";
-import { ControlApiConfig, PAPER_OKX_PROFILE_ID, paperOkxReady, paperReadProfileId, querySigningKeys } from "../config";
+import { ControlApiConfig, PAPER_OKX_PROFILE_ID, paperOkxReady, paperReadProfileId, querySigningKeys, resolvePaperReadProfile } from "../config";
 import { localProfileReadable, projectionExpired, retainedReview } from "./retained-read-profile";
 import { KeysetCursorCodec, QueryContractError, queryFingerprint } from "../query";
 import { CONTROL_API_CONFIG } from "../tokens";
@@ -69,6 +69,7 @@ export interface SubjectActivityRequest {
   readonly limit?: number;
   /** Portal-signed continuation; never an Edge/Manager cursor. */
   readonly after?: string | null;
+  readonly profileId?: string;
 }
 
 export class SubjectActivityError extends Error {
@@ -113,10 +114,14 @@ export class ExecutionSubjectActivityService {
    * separate; a denied V2 capability never falls back to the old resolver. */
   async readAuthorized(principal:ReadScopePrincipal,request:SubjectActivityRequest) {
     if(!this.scopes)throw new ExecutionReadScopeError("EXECUTION_READ_AUTHORITY_UNAVAILABLE",503);
-    validateRequest(request);this.assertEnabled(request.environment);
+    validateRequest(request);
+    if(request.profileId!==undefined&&request.environment!=="paper")
+      throw new SubjectActivityError("EDS12_SUBJECT_ACTIVITY_QUERY_INVALID",400);
+    const profileId=profileIdFor(this.config,request.environment,request.profileId);
+    if(profileId===null)throw new SubjectActivityError("EDS12_SUBJECT_ACTIVITY_QUERY_INVALID",400);
+    this.assertEnabled(request.environment,profileId);
     if(principal.workspaceId!==this.config.EXECUTION_LOCAL_PROJECTION_WORKSPACE_ID)
       throw new ExecutionReadScopeError("EXECUTION_READ_NOT_AVAILABLE",404);
-    const profileId=profileIdFor(this.config,request.environment);
     if(!profileId)throw new ExecutionReadScopeError("EXECUTION_READ_PUBLICATION_NOT_QUALIFIED",503);
     const metadata=await this.repository.snapshotMetadata(principal.workspaceId,request.environment,profileId);
     const key=relationKey(request.relation);
@@ -190,12 +195,16 @@ export class ExecutionSubjectActivityService {
     request: SubjectActivityRequest,
   ): Promise<Record<string, unknown>> {
     validateRequest(request);
-    this.assertEnabled(request.environment);
+    if (request.profileId !== undefined && request.environment !== "paper") {
+      throw new SubjectActivityError("EDS12_SUBJECT_ACTIVITY_QUERY_INVALID", 400);
+    }
+    const profileId = profileIdFor(this.config, request.environment, request.profileId);
+    if (profileId === null) throw new SubjectActivityError("EDS12_SUBJECT_ACTIVITY_QUERY_INVALID", 400);
+    this.assertEnabled(request.environment, profileId);
     const workspaceId = this.config.EXECUTION_LOCAL_PROJECTION_WORKSPACE_ID;
     if (!workspaceId || principal.workspaceId !== workspaceId) {
       throw new SubjectActivityError("EDS12_SUBJECT_ACTIVITY_WORKSPACE_NOT_FOUND", 404);
     }
-    const profileId = profileIdFor(this.config, request.environment);
     if (!profileId) throw new SubjectActivityError("EDS12_SUBJECT_ACTIVITY_PROFILE_NOT_CONFIGURED", 503);
     const snapshot = await this.repository.snapshot(workspaceId, request.environment, profileId);
     if (!snapshot) throw new SubjectActivityError("EDS12_SUBJECT_ACTIVITY_PROJECTION_NOT_READY", 503);
@@ -267,11 +276,11 @@ export class ExecutionSubjectActivityService {
     };
   }
 
-  private assertEnabled(environment: ProjectionEnvironment): void {
+  private assertEnabled(environment: ProjectionEnvironment, profileId?: string): void {
     if (
       this.config.FEATURE_EXECUTION_LOCAL_PROJECTION !== "true" ||
       (!durableMirrorReadEnabled(this.config) && !retainedReview(this.config)) ||
-      !profileEnabled(this.config, environment)
+      !profileEnabled(this.config, environment, profileId)
     ) {
       throw new SubjectActivityError("EDS12_SUBJECT_ACTIVITY_NOT_ACTIVATED", 503);
     }
@@ -338,16 +347,18 @@ function validateRequest(request: SubjectActivityRequest): void {
   }
 }
 
-function profileIdFor(config: ControlApiConfig, environment: ProjectionEnvironment): string | undefined {
-  // Paper resolves through the one Paper read profile (OKX when it is the stack's read profile), like every other product read.
-  return environment === "paper" ? (paperReadProfileId(config) ?? config.EXECUTION_EDGE_PAPER_PROFILE_ID)
-    : environment === "sandbox" ? config.EXECUTION_EDGE_SANDBOX_PROFILE_ID
-      : config.EXECUTION_EDGE_LIVE_PROFILE_ID;
+function profileIdFor(config: ControlApiConfig, environment: ProjectionEnvironment, requestedProfileId?: string): string | undefined | null {
+  if (environment === "paper") {
+    if (requestedProfileId !== undefined) return resolvePaperReadProfile(config, requestedProfileId);
+    return paperReadProfileId(config) ?? config.EXECUTION_EDGE_PAPER_PROFILE_ID;
+  }
+  return environment === "sandbox" ? config.EXECUTION_EDGE_SANDBOX_PROFILE_ID
+    : config.EXECUTION_EDGE_LIVE_PROFILE_ID;
 }
 
-function profileEnabled(config: ControlApiConfig, environment: ProjectionEnvironment): boolean {
+function profileEnabled(config: ControlApiConfig, environment: ProjectionEnvironment, profileId?: string): boolean {
   // An OKX-only stack has the Binance Paper flag off: its Paper read profile is enabled through the OKX flag.
-  if (environment === "paper" && !retainedReview(config) && paperReadProfileId(config) === PAPER_OKX_PROFILE_ID && paperOkxReady(config)) return true;
+  if (environment === "paper" && !retainedReview(config) && (profileId ?? paperReadProfileId(config)) === PAPER_OKX_PROFILE_ID && paperOkxReady(config)) return true;
   return localProfileReadable(config, environment);
 }
 

@@ -111,19 +111,59 @@ export function EquityBlock({ api, accountId, environment, workspaceId, currency
  * else the one that names no currency (a ratio); a payload that echoes another metric is not a drawdown and says so. Nothing
  * is derived from the equity series here.
  */
-export function DrawdownBlock({ api, accountId, environment, workspaceId, currency }: EquityBlockProps) {
+export function DrawdownBlock({ api, accountId, environment, workspaceId, currency, profile }: EquityBlockProps) {
   const read = useAccountEquity(api, accountId, environment, workspaceId, true, "drawdown").state;
   const aside = "Internal ledger · this sleeve";
+  const snapshotFallback = (exactReason: string | null) => {
+    const series = snapshotEquitySeries(profile?.data.account_equity, {
+      accountId,
+      currency,
+      environment,
+      sourceName: "account_equity_snapshots",
+      valueField: "drawdown",
+      valueUnit: "pct",
+    });
+    const chosen = series[0] ?? null;
+    if (chosen === null) return null;
+    const segments = environment !== null && environment !== "live" && chosen.points.length > 0
+      ? [{ kind: "simulated" as const, from: chosen.points[0]!.t, to: chosen.points[chosen.points.length - 1]!.t }]
+      : undefined;
+    return (
+      <SectionPanel title="Drawdown" aside="Observed snapshots · not TS-qualified">
+        <ChartTools label="Account drawdown" columns={[{ key: "drawdown", label: "Observed drawdown", points: chosen.points, unit: "pct", currency: chosen.currency ?? undefined }]}>
+          <EquityPanel
+            label="Account drawdown"
+            seriesName="Observed drawdown"
+            points={chosen.points}
+            unit="pct"
+            currency={chosen.currency ?? undefined}
+            state={{ kind: "partial", reason: snapshotPartialReason(exactReason, chosen) }}
+            segments={segments}
+            height={140}
+          />
+        </ChartTools>
+      </SectionPanel>
+    );
+  };
   if (environment === null) {
     return <SectionPanel title="Drawdown" aside={aside}><PanelState status="unavailable" reason="The account resource did not say which environment it is in, so no series was asked for." /></SectionPanel>;
   }
   if (read.phase === "loading" || read.phase === "idle") return <SectionPanel title="Drawdown" aside={aside}><PanelState status="loading" /></SectionPanel>;
-  if (read.phase === "error") return <SectionPanel title="Drawdown" aside={aside}><PanelState status={read.status} reason={plainReason(read.reason).text} /></SectionPanel>;
+  if (read.phase === "error") {
+    const fallback = snapshotFallback(read.reason);
+    if (fallback !== null) return fallback;
+    return <SectionPanel title="Drawdown" aside={aside}><PanelState status={read.status} reason={plainReason(read.reason).text} /></SectionPanel>;
+  }
   const chart = read.value;
-  const series = chart.metric !== null && chart.metric !== "drawdown"
+  const wrongMetric = chart.metric !== null && chart.metric !== "drawdown";
+  const series = wrongMetric
     ? null
     : chart.series.find((entry) => currency !== null && entry.currency === currency) ?? chart.series.find((entry) => entry.currency === null) ?? null;
   const model = equityModel(series === null ? { ...chart, series: [] } : { ...chart, series: [series] }, series?.currency ?? null);
+  if (!wrongMetric && model.points.length === 0) {
+    const fallback = snapshotFallback(model.state.kind === "unavailable" ? (model.state.reason ?? null) : null);
+    if (fallback !== null) return fallback;
+  }
   // A series that names no currency is a ratio; it is drawn in percent by moving the decimal point two places (exact, no float).
   const asPercent = series !== null && series.currency === null;
   const points = asPercent ? model.points.map((p) => ({ t: p.t, v: p.v === null ? null : ratioToPercent(p.v) })) : model.points;

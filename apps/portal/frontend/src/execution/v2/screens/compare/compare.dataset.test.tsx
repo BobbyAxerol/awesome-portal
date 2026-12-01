@@ -158,4 +158,32 @@ describe("metric rows from the Manager dataset", () => {
     expect(cell("NAV", "Yen-Carry").textContent).toContain("—");
     expect(whyText(cell("NAV", "Yen-Carry"))).toContain("not on the comparison basis");
   });
+
+  it("ScoreCell renders a published score slot value and band instead of printing 'Available'", async () => {
+    const base = datasetApi().api;
+    const api: ExecutionApi = {
+      ...base,
+      async getManagerDataset(query) {
+        const res = await base.getManagerDataset(query);
+        if (!res.ok) return res;
+        return {
+          ...res,
+          value: {
+            ...res.value,
+            scores: {
+              ...res.value.scores,
+              directNav: { kind: "value", status: "provisional", exact: "78.42", zero: false, provisional: true },
+            },
+          },
+        };
+      },
+    };
+    mount(api, `?in=${PF.satellite},${ORBIT}`);
+    await settled();
+    const scoreTd = cell("Score", "Satellite");
+    expect(scoreTd.textContent).toContain("78.42");
+    expect(scoreTd.textContent).toContain("Good");
+    expect(scoreTd.textContent).toContain("Provisional");
+    expect(scoreTd.textContent).not.toContain("Available");
+  });
 });

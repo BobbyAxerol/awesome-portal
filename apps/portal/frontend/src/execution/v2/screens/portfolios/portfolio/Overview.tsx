@@ -214,18 +214,18 @@ const OTHER_GAPS: readonly UnavailableFact[] = UNPUBLISHED_OVERVIEW.filter((fact
  * (approved, allocated, recalling, headroom), one line per economic partition and never totalled; then the allocation bar. A row no
  * partition publishes says so with its id (FE-017); nothing is summed or derived from another figure here.
  */
-const CASH_ROWS: readonly { label: string; key?: string; nav?: true; total?: true; signed?: true }[] = [
+const CASH_ROWS: readonly { label: string; key?: string; altKeys?: readonly string[]; nav?: true; total?: true; signed?: true }[] = [
   { label: "Initial funds", key: "initial_funds" },
   { label: "Added funds", key: "added_funds" },
   { label: "Returned", key: "returned_capital" },
-  { label: "Net external flows", key: "net_external_flows", total: true },
+  { label: "Net external flows", key: "net_external_flows", altKeys: ["net_economic_assignments"], total: true },
   { label: "Net PnL", key: "net_pnl", signed: true },
   { label: "NAV", nav: true, total: true },
 ];
-const BUDGET_ROWS: readonly { label: string; key: string }[] = [
+const BUDGET_ROWS: readonly { label: string; key: string; altKeys?: readonly string[] }[] = [
   { label: "Approved", key: "current_budget" },
   { label: "Allocated", key: "allocation" },
-  { label: "Recalling", key: "recalling" },
+  { label: "Recalling", key: "recalling", altKeys: ["recall_applied", "pending_amount"] },
   { label: "Headroom", key: "headroom" },
 ];
 /** Statement keys the dataset publishes beyond the hi-fi rows, each with a row of its own (one line per economic partition, never totalled). */
@@ -239,26 +239,67 @@ const datasetOf = (ctx: TabCtx) => {
   return read.phase === "ready" ? read.value : read.phase === "loading" || read.phase === "error" ? read.last : null;
 };
 
+const partKey = (p: ManagerPartitionedMetrics["partition"]) =>
+  `${p.economicDomain}|${p.currency}|${p.basis}|${p.nativeProfileRef}`;
+
+function mergeAllocationStatements(
+  statements: readonly ManagerPartitionedMetrics[],
+  fallbackAlloc: readonly ManagerPartitionedMetrics[] | null,
+): readonly ManagerPartitionedMetrics[] {
+  if (publishes(statements, "allocation") || fallbackAlloc === null) return statements;
+  const allocByPart = new Map<string, ManagerPartitionedMetrics>();
+  for (const entry of fallbackAlloc) allocByPart.set(partKey(entry.partition), entry);
+  const seen = new Set<string>();
+  const merged = statements.map((entry) => {
+    const key = partKey(entry.partition);
+    seen.add(key);
+    if (entry.metrics.has("allocation")) return entry;
+    const allocMetric = allocByPart.get(key)?.metrics.get("allocation");
+    if (!allocMetric) return entry;
+    const nextMetrics = new Map(entry.metrics);
+    nextMetrics.set("allocation", allocMetric);
+    return { ...entry, metrics: nextMetrics };
+  });
+  for (const entry of fallbackAlloc) {
+    const key = partKey(entry.partition);
+    if (!seen.has(key) && entry.metrics.has("allocation")) merged.push(entry);
+  }
+  return merged;
+}
+
 function CapitalCard({ ctx }: { ctx: TabCtx }) {
-  const statements = datasetOf(ctx)?.capitalStatements ?? [];
-  const row = (label: string, key: string | undefined, nav: boolean, total: boolean, signed: boolean) => (
-    <tr key={label} data-total={total ? "true" : undefined}>
-      <th scope="row">{label}</th>
-      <td>{nav ? <NavFigure ctx={ctx} withNote={false} /> : key !== undefined && publishes(statements, key) ? <PartitionFigures list={statements} metricKey={key} signed={signed} labels="several" unit="caption" /> : <Np fact={PF_FE.statements} />}</td>
-    </tr>
-  );
+  const dataset = datasetOf(ctx);
+  const statements = dataset?.capitalStatements ?? [];
+  const hasStatementAlloc = publishes(statements, "allocation");
+  const fallbackAlloc = hasStatementAlloc ? null : figureSource(dataset, "allocation", ctx.identity.portfolioId);
+  const barStatements = mergeAllocationStatements(statements, fallbackAlloc);
+  const row = (label: string, key: string | undefined, altKeys: readonly string[] | undefined, nav: boolean, total: boolean, signed: boolean) => {
+    const resolvedKey = key === undefined ? undefined : publishes(statements, key) ? key : altKeys?.find((k) => publishes(statements, k));
+    const useAllocFallback = resolvedKey === undefined && key === "allocation" && !hasStatementAlloc && fallbackAlloc !== null;
+    return (
+      <tr key={label} data-total={total ? "true" : undefined}>
+        <th scope="row">{label}</th>
+        <td>
+          {nav ? <NavFigure ctx={ctx} withNote={false} />
+            : resolvedKey !== undefined ? <PartitionFigures list={statements} metricKey={resolvedKey} signed={signed} labels="several" unit="caption" />
+              : useAllocFallback ? <PartitionFigures list={fallbackAlloc!} metricKey="allocation" signed={signed} labels="several" unit="caption" />
+                : <Np fact={PF_FE.statements} />}
+        </td>
+      </tr>
+    );
+  };
   return (
     <SectionPanel title="Capital" aside="Statements">
       <table className="exec-pf-captable exec-pf-statements" aria-label="Capital statements">
         <tbody>
           <tr className="exec-pf-grp"><th scope="colgroup" colSpan={2}>Cash flows</th></tr>
-          {CASH_ROWS.map((r) => row(r.label, r.key, r.nav === true, r.total === true, r.signed === true))}
-          {STATEMENT_ROWS.filter((r) => publishes(statements, r.key)).map((r) => row(r.label, r.key, false, false, false))}
+          {CASH_ROWS.map((r) => row(r.label, r.key, r.altKeys, r.nav === true, r.total === true, r.signed === true))}
+          {STATEMENT_ROWS.filter((r) => publishes(statements, r.key)).map((r) => row(r.label, r.key, undefined, false, false, false))}
           <tr className="exec-pf-grp"><th scope="colgroup" colSpan={2}>Budget, not cash</th></tr>
-          {BUDGET_ROWS.map((r) => row(r.label, r.key, false, false, false))}
+          {BUDGET_ROWS.map((r) => row(r.label, r.key, r.altKeys, false, false, false))}
         </tbody>
       </table>
-      <BudgetBar list={statements} title="Allocated of approved budget" />
+      <BudgetBar list={barStatements} title="Allocated of approved budget" />
       <p className="exec-pf-note exec-pf-source">
         By funding source: <GapWhy className="exec-blk-np-word" gap="FE-032" text={"\u2014"} name="No value, reason (funding source)" rows={["No per-source attribution is published for the portfolio's capital (owner: TS/Edge capital statements)."]} />
       </p>

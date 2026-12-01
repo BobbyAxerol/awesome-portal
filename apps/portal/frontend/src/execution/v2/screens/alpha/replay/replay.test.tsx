@@ -261,4 +261,32 @@ describe("states", () => {
     // UI review D12: the reason is plain words and the server\'s exact words sit in the closed Details line, so two nodes carry it.
     expect((await screen.findAllByText(/outside your slice/)).length).toBeGreaterThan(0);
   });
+
+  it("defaults to paper env when deployments list no book and falls back to OKX venue for -SWAP symbols", async () => {
+    const { callsTo } = mount("/replay", (path, query) => {
+      if (path === `/resources/alphas/${ALPHA_DOUBLE_ID}`) {
+        const body = structuredClone(answerAlpha("GET", path, query)!.body) as { data: { alpha: { stages: unknown[]; deployments: unknown[] }; deployments: unknown[] } };
+        body.data.alpha.stages = [];
+        body.data.alpha.deployments = [];
+        body.data.deployments = [];
+        return { status: 200, body };
+      }
+      if (path.endsWith("/orders") || path.endsWith("/fills")) {
+        const body = structuredClone(answerAlpha("GET", path, new URLSearchParams("environment=paper"))!.body) as { records: { values: Record<string, unknown> }[] };
+        for (const rec of body.records) rec.values.symbol = "BTC-USDT-SWAP";
+        return { status: 200, body };
+      }
+      if (path === "/market/venue-candles") {
+        return answerAlpha("GET", path, new URLSearchParams("environment=paper&venue=BINANCE&symbol=BTCUSDT&interval=1h"));
+      }
+      return undefined;
+    });
+    await settled();
+    await waitFor(() => expect(callsTo("venue-candles").length).toBeGreaterThan(0));
+    const params = new URL(callsTo("venue-candles")[0]!, "http://portal.test").searchParams;
+    expect(params.get("environment")).toBe("paper");
+    expect(params.get("venue")).toBe("OKX");
+    expect(params.get("market")).toBe("SWAP");
+    expect(params.get("symbol")).toBe("BTC-USDT-SWAP");
+  });
 });

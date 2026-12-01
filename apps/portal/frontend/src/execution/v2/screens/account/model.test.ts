@@ -20,7 +20,7 @@ import { loadCanonical } from "../../testkit/loadCanonical";
 import {
   ACCOUNT_CAPABILITY, ACCOUNT_NEEDS, FE, PAGE_LIMIT, ROW_CAP, absentCodeFor, accountHref, activityRows, ageAtRead, updatedAgo, balanceFacts, bindingQuery, branchOf, brokerFacts,
   capitalRows, chooseCurrency, countMetric, coverageFlag, credentialView, deploymentHref, diffFacts, equityModel, freshnessFlag, headroomFacts,
-  isNegative, ledgerPnl, marginFacts, matchesCredential, mergeBindings, metricOf, notPublished, notPublishedReason, populationOf, readAccountView,
+  isNegative, ledgerPnl, listRowFacts, marginFacts, matchesCredential, mergeBindings, metricOf, notPublished, notPublishedReason, populationOf, readAccountView,
   readCredentialFilter, readTab, rowIsIssue, readViewMode, resourceReason, resourceStatus, sleeveRows, stateView, syncView, timeOf, toBindingRow, triadModel,
   checkOf, compareDecimals, inScope, ROTATE_FALLBACK_REASON, rotateCredential, type AccountView,
 } from "./model";
@@ -715,5 +715,18 @@ describe("what the Issues lens counts (QA4 R4-04)", () => {
   it("within physical, with fine words, is not an issue; a wrong word still is", () => {
     expect(rowIsIssue(toBindingRow(item("100000.00", "80000.50")))).toBe(false);
     expect(rowIsIssue(toBindingRow({ ...item("100000.00", "80000.50"), credentialState: "EXPIRED" }))).toBe(true);
+  });
+
+  it("listRowFacts falls back to a single exposure bucket on Paper bindings without broker_sync currency", () => {
+    const exposure = {
+      accountCount: 1,
+      expectedAccountCount: 1,
+      buckets: [{ currency: "USDT", used: "12000.00", headroom: "88000.00" }],
+    } as unknown as BindingExposure;
+    const facts = listRowFacts(null, exposure);
+    expect(facts.currency).toBe("USDT");
+    expect(facts.virtual).toMatchObject({ kind: "value", decimal: { full: "12000.00" } });
+    expect(facts.headroom).toMatchObject({ kind: "value", decimal: { full: "88000.00" } });
+    expect(facts.sleeves).toBe(1);
   });
 });

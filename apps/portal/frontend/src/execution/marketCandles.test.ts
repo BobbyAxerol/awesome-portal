@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { fittingInterval, marketCandlesPath, readMarketCandles } from "./api/marketCandles";
+import { fittingInterval, marketCandlesPath, marketVenueOf, readMarketCandles } from "./api/marketCandles";
 
 const T0 = Date.UTC(2026, 6, 18, 22, 0, 0);
 const RAW = {
@@ -37,5 +37,13 @@ describe("market candles reader", () => {
     expect(fittingInterval(30 * 86_400_000, "1m")).toBe("15m");
     expect(fittingInterval(400 * 86_400_000, "1h")).toBe("4h");
     expect(fittingInterval(2000 * 86_400_000, "1h")).toBe("1d");
+  });
+  it("normalizes BINANCE* and OKX* venue identifiers while refusing unsupported venues", () => {
+    expect(marketVenueOf("BINANCE")).toBe("BINANCE");
+    expect(marketVenueOf("BINANCE_USDM")).toBe("BINANCE");
+    expect(marketVenueOf("okx_swap")).toBe("OKX");
+    expect(marketVenueOf("OKX-SWAP")).toBe("OKX");
+    expect(marketVenueOf("DNSE")).toBeNull();
+    expect(marketVenueOf("")).toBeNull();
   });
 });

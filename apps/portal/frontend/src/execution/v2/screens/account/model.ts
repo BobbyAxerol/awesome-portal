@@ -1198,8 +1198,9 @@ export function checkOf(physical: Metric | null | undefined, virtual: Metric | n
 /** One row's facts from the two reads. A read that is missing contributes nothing (the cell says so). */
 export function listRowFacts(profile: ProfileEnvelope | null, exposure: BindingExposure | null): ListRowFacts {
   const broker = profile === null ? null : brokerFacts(profile, null);
-  const currency = broker?.currency ?? null;
-  const bucket = exposure === null || currency === null ? null : exposure.buckets.find((entry) => entry.currency === currency) ?? null;
+  const singleBucket = exposure !== null && exposure.buckets.length === 1 ? exposure.buckets[0]! : null;
+  const currency = broker?.currency ?? singleBucket?.currency ?? null;
+  const bucket = exposure === null ? null : (currency === null ? null : exposure.buckets.find((entry) => entry.currency === currency) ?? null) ?? singleBucket;
   const money = (value: unknown) => (typeof value === "string" ? metricOf(value, "money") : value === null ? metricOf(null, "money") : undefined);
   return {
     // Physical equity is the venue's native equity; the wallet balance is a different figure (Account 360 prints both) and is never a fallback.

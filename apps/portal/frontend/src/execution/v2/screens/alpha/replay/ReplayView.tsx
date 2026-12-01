@@ -15,6 +15,7 @@ import { Link } from "react-router-dom";
 import type { MarketCandleInterval, MarketVenue } from "../../../../api/marketCandles";
 import type { ExecutionApi } from "../../../../api/ports";
 import type { TradeReplayEventsProps } from "../../../../components/TradeReplayEvents";
+import { selectedPaperProfile } from "../../../../paperProfile";
 import { ReplayPanel, type ReplayChip } from "../../../blocks";
 import { ENV_LABEL, type ExecEnv } from "../../../urlState";
 import { ms } from "../../../../components/tradeReplayModel";
@@ -63,7 +64,17 @@ export function ReplayView({ api, alphaId, alphaLabel, env, venueOf, book, focus
   const [chosen, setChosen] = useState<MarketCandleInterval | null>(null);
   const wanted = chosen ?? choice.interval;
   const range = useMemo(() => replayRange(book.orders, book.fills, symbol), [book.orders, book.fills, symbol]);
-  const venue = venueOf(env);
+  const venue = useMemo(() => {
+    const direct = venueOf(env);
+    if (direct !== null) return direct;
+    if (symbol && /-SWAP$/i.test(symbol)) return "OKX";
+    if (env === "paper") {
+      const profile = selectedPaperProfile();
+      if (profile && /^PAPER_OKX/i.test(profile)) return "OKX";
+      if (profile && /^PAPER_BINANCE/i.test(profile)) return "BINANCE";
+    }
+    return null;
+  }, [venueOf, env, symbol]);
   const window = range === null ? null : candleWindow(range, wanted);
   const query = !candlesOff && symbol !== null && venue !== null && window !== null
     ? { env, symbol, venue, interval: window.interval, fromMs: window.fromMs, toMs: window.toMs, limit: window.limit }

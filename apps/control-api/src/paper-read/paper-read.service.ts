@@ -441,13 +441,15 @@ export class PaperReadService {
    * access-policy wave grants their vocabulary.
    */
   private async policyRiskFacts(principal: PaperPrincipal, deployment: Record<string, unknown>): Promise<Record<string, unknown>> {
-    if (!this.projection || !this.projectionWorkspaceId || !this.paperProfileId || !this.historyScopes) return {};
+    const profileId = this.profileOf(principal) ?? this.paperProfileId;
+    if (!this.projection || !this.projectionWorkspaceId || !profileId || !this.historyScopes) return {};
     if (principal.workspaceId !== this.projectionWorkspaceId) return {};
     try {
       if (await this.historyScopes.selectionMode(principal) !== "LEGACY_COMPATIBILITY") return {};
-      const snapshot = await this.projection.snapshot(this.projectionWorkspaceId, "paper", this.paperProfileId);
+      const snapshot = await this.projection.snapshot(this.projectionWorkspaceId, "paper", profileId);
       const relations = snapshot?.document.relations;
-      const policies = relations?.account_policies, risks = relations?.risk_profiles;
+      const policies = relations?.["manager.current.account-policies:account_policies"] ?? relations?.account_policies;
+      const risks = relations?.["manager.current.risk-profiles:risk_profiles"] ?? relations?.risk_profiles;
       if (!policies || !risks || policies.availability !== "AVAILABLE" || risks.availability !== "AVAILABLE") return {};
       return joinPolicyRisk(deployment, policies.items.map((row) => row.fields), risks.items.map((row) => row.fields));
     } catch {
