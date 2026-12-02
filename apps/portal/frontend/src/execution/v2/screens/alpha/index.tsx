@@ -83,6 +83,7 @@ import AlphaReplay from "./replay";
 import { useAlphaLifecycle,
   useActivityRollup,
   useAlphaResource,
+  useDrawdownFallbackChart,
   useEquityChart,
   useObservedFeed,
   useStageDrift,
@@ -199,12 +200,14 @@ function Alpha360({ api, alphaId, workspaceId }: AlphaScreenProps) {
   const timeline = useMemo(() => ({ ...timelineRead, read: asked(timelineRead.read) }), [timelineRead, noBook]); // eslint-disable-line react-hooks/exhaustive-deps
   const bookRead = useSubjectBook(api, alphaId, env, settled && (tab === "orders" || tab === "activity" || tab === "replay"), explicitWs);
   const book = useMemo(() => ({ ...bookRead, ordersState: asked(bookRead.ordersState), fillsState: asked(bookRead.fillsState) }), [bookRead, noBook]); // eslint-disable-line react-hooks/exhaustive-deps
+  const perfView: PerformanceView = PERFORMANCE_VIEWS.find((v) => v.id === url.value.view)?.id ?? "act";
   // WP-K: the alpha's published DRAWDOWN series (FE-025) for the pane under the equity chart. Asked only on the Performance tab, over the page's window: the Max drawdown tile reads the same window, so the tile and the pane state one figure (QA2 R2-04).
   const drawdownQuery = useMemo<ManagerSeriesQuery>(
     () => ({ environment: env, metric: "DRAWDOWN", window: url.value.window, subjects: [{ subjectType: "ALPHA", subjectId: alphaId }], ...(explicitWs ? { workspaceId: explicitWs } : {}) }),
     [env, alphaId, explicitWs, url.value.window],
   );
   const drawdown = useManagerSeries(api, settled && tab === "performance", drawdownQuery);
+  const observedDrawdownRead = useDrawdownFallbackChart(api, alphaId, env, wsId, settled && tab === "performance" && perfView === "act");
   // R2-04: when the pane has a series, the tile is that series' lowest point, so the tile and the strip cannot state two figures.
   const ddLow = drawdownLowOf(drawdown);
 
@@ -249,7 +252,6 @@ function Alpha360({ api, alphaId, workspaceId }: AlphaScreenProps) {
     tabRefs.current[key]?.focus();
     openTab(key);
   };
-  const perfView: PerformanceView = PERFORMANCE_VIEWS.find((v) => v.id === url.value.view)?.id ?? "act";
   // R-C (fixture lane): a projection is ONE deployment's. It is asked for the deployment the page names, else for the only deployment of the book
   // in view; with several it is not asked (no deployment is picked for the reader, and nothing is summed across them).
   const bookRows = view?.rows.filter((r) => (r.env ?? (r.stage === "paper" ? "paper" : r.stage === "sandbox" ? "sandbox" : r.stage === "canary" || r.stage === "live" ? "live" : null)) === env) ?? [];
@@ -459,7 +461,7 @@ function Alpha360({ api, alphaId, workspaceId }: AlphaScreenProps) {
 
             <div role="tabpanel" id={panelId} aria-labelledby={inMore ? undefined : tabId(tab)} aria-label={inMore ? ALPHA_MORE_TABS.find((t) => t.key === tab)?.label : undefined} className="exec-alp2-panel">
               {tab === "performance" ? (
-                <PerformanceTab readAsOf={view?.asOfMs ?? undefined} timeline={timeline} drawdown={drawdown} venues={lifecycle?.venueNetPnl ?? null} life={life} rows={rows} noTotals={view?.money.published === false ? view.money.reason : null} dataset={dataset} names={names} env={env} equity={equity} drift={drift} inputs={inputs} paths={paths} view={perfView} onView={(next) => url.set({ view: next === "act" ? null : next })} />
+                <PerformanceTab readAsOf={view?.asOfMs ?? undefined} timeline={timeline} drawdown={drawdown} observedDrawdown={drawdown.phase === "error" ? asked(observedDrawdownRead) : undefined} venues={lifecycle?.venueNetPnl ?? null} life={life} rows={rows} noTotals={view?.money.published === false ? view.money.reason : null} dataset={dataset} names={names} env={env} equity={equity} drift={drift} inputs={inputs} paths={paths} view={perfView} onView={(next) => url.set({ view: next === "act" ? null : next })} />
               ) : null}
               {tab === "performance" && perfView === "act" ? <EquityProjectionSection state={projection} /> : null}
               {tab === "deployments" ? (

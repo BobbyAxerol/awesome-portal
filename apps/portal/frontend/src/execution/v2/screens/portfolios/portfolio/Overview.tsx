@@ -33,7 +33,8 @@ import { BudgetBar, ShareBar } from "../CapitalBlocks";
 import { PerformanceCard } from "./Performance";
 import type { TabCtx } from "./ctx";
 import { FlowRibbonChips, FlowRibbonLanes, FlowRibbonNotes, useRibbonLanes } from "./FlowRibbon";
-import { NO_DEPLOYMENT_IN_PROFILE, chartState, equitySeries, serverEnvelope } from "./model";
+import { NO_DEPLOYMENT_IN_PROFILE, capitalRows, chartState, equitySeries, serverEnvelope } from "./model";
+import { ENVIRONMENT_LABEL } from "../../fleet/fleetDatasetModel";
 import { InternalLink, PfKpi, PfKpiStrip, ReadGate } from "./parts";
 
 import "../../../css/portfolios.css";
@@ -370,6 +371,10 @@ export function Overview({ ctx }: { ctx: TabCtx }) {
     fund: datasetOf(ctx),
     grouped: contributorsRead,
   });
+  const selectedCapital = ctx.reads.capital[ctx.reads.selected];
+  const capitalAllocations = identity.allocationByCurrency.length === 0 && selectedCapital.phase === "ready" && selectedCapital.value.data !== null
+    ? capitalRows(selectedCapital.value.data).flatMap((row) => (row.allocated !== null ? [{ currency: row.currency, value: row.allocated }] : []))
+    : [];
   return (
     <div className="exec-pf-stack">
       {simulated ? <p className="exec-pf-banner" data-tone="info">Part of this portfolio is simulated capital (Paper and Sandbox). That part is never added to the Real-funded figures.</p> : null}
@@ -391,9 +396,13 @@ export function Overview({ ctx }: { ctx: TabCtx }) {
           <PfKpi label="Allocated (current)" note="Of the approved budget · same statement as Capital">
             <PartitionFigures list={datasetOf(ctx)?.capitalStatements ?? []} metricKey="allocation" labels="several" unit="caption" />
           </PfKpi>
-        ) : (
+        ) : identity.allocationByCurrency.length > 0 || capitalAllocations.length === 0 ? (
           <PfKpi label="Allocated, all books" note="Real-funded and Simulated together: the resource's own figure">
             <MoneyList entries={identity.allocationByCurrency} empty={<Absent reason="no allocation published" />} />
+          </PfKpi>
+        ) : (
+          <PfKpi label={`Allocated, ${ENVIRONMENT_LABEL[ctx.reads.selected]}`} note="Per currency from server capital derivation (multi-allocation portfolio)">
+            <MoneyList entries={capitalAllocations} empty={<Absent reason="no allocation published" />} />
           </PfKpi>
         )}
         <PfKpi label="Deployments" note={`${alphaCount} ${alphaCount === 1 ? "alpha" : "alphas"} · ${accounts.length} ${accounts.length === 1 ? "account" : "accounts"}${identity.holdingsCount !== null ? ` · ${identity.holdingsCount} holdings` : ""}`}>{deployments.length === 0 && ctx.resource.unavailableBranches.includes(NO_DEPLOYMENT_IN_PROFILE)

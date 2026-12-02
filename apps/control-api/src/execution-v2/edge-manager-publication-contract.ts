@@ -2,7 +2,7 @@ import { z } from "zod";
 import { accessDigest } from "./access-digest";
 import { accessResource } from "./access.contract";
 import { executionEnvironment, financialStage, utcMilliseconds, opaqueRevision } from "./foundation.contract";
-import { managerFact, managerMember, managerQuality, managerTuple } from "./manager-model.contract";
+import { managerFact, managerIdentitySupersede, managerMember, managerQuality, managerTuple } from "./manager-model.contract";
 import { currentReadLinkage, readBindingLineage, readStrategyLineage } from "./read-publication";
 
 /**
@@ -108,6 +108,7 @@ export const managerPublicationDocument = z.object({
   population_coverage: z.enum(["COMPLETE_FOR_DATASET_WINDOW", "PARTIAL"]),
   census: publicationCensus,
   facts: z.array(managerFact).max(20_000),
+  identity_supersedes: z.array(managerIdentitySupersede).max(10_000).optional(),
   quality: managerQuality,
   cut: z.object({ as_of_ms: utcMilliseconds, facts_through_ms: utcMilliseconds.nullable(), observed_at_ms: utcMilliseconds,
     recorded_through_ms: utcMilliseconds, source_epoch: text, source_sequence: counter }).strict(),

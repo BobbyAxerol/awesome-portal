@@ -16,6 +16,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { ManagerDatasetQuery } from "../../../api/managerDatasetQuery";
 import type { ExecutionApi } from "../../../api/ports";
 import { PanelState } from "../../../components/states";
+import type { PanelStatus } from "../../../contracts";
 import type { ManagerEnvironment, ManagerRow, ManagerSortField } from "../../readers/managerDataset";
 import { FleetDatasetTable } from "../fleet/FleetDatasetTable";
 import { datasetCountLine } from "../fleet/fleetDatasetModel";
@@ -41,6 +42,8 @@ export interface ScopedFleetTableProps {
   emptyText: ReactNode;
   /** Said when `environment` is `null`. */
   noEnvironmentText: ReactNode;
+  /** Optional fallback when the Manager dataset read errors (e.g., 503 while source-dark). */
+  fallback?: (error: { status: Exclude<PanelStatus, "ok">; reason: string }) => ReactNode;
   /** The table's accessible name (default: the scope's own, e.g. "Alphas in this portfolio"). */
   label?: string;
 }
@@ -54,7 +57,7 @@ export function scopedFleetQuery(scope: ScopedFleetScope, environment: ManagerEn
   return query;
 }
 
-export function ScopedFleetTable({ api, scope, environment, workspaceId, hrefFor, emptyText, noEnvironmentText, label }: ScopedFleetTableProps) {
+export function ScopedFleetTable({ api, scope, environment, workspaceId, hrefFor, emptyText, noEnvironmentText, fallback, label }: ScopedFleetTableProps) {
   const serves = servesDataset(api);
   const enabled = serves && environment !== null;
   const [sorts, setSorts] = useState<readonly SortKey[]>([]);
@@ -75,7 +78,10 @@ export function ScopedFleetTable({ api, scope, environment, workspaceId, hrefFor
   if (!serves) return <PanelState status="unavailable" reason="The Manager dataset is not part of this port, so the alpha list is not available." />;
   if (environment === null) return <p className="exec-fleet-note" data-testid="scoped-fleet-gap">{noEnvironmentText}</p>;
   if (dataset.state.phase === "idle" || dataset.state.phase === "loading") return <PanelState status="loading" />;
-  if (dataset.state.phase === "error") return <PanelState status={dataset.state.status} reason={dataset.state.reason} />;
+  if (dataset.state.phase === "error") {
+    if (fallback) return <>{fallback({ status: dataset.state.status, reason: dataset.state.reason })}</>;
+    return <PanelState status={dataset.state.status} reason={dataset.state.reason} />;
+  }
 
   const capped = dataset.rows.length >= ROW_CAP;
   const count = datasetCountLine(rows.length, dataset.rows.length, dataset.total, dataset.nextCursor !== null, capped);

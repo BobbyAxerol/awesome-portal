@@ -52,8 +52,8 @@ import type { FlagKind } from "../../flagKinds";
 import { profileLabel } from "../../profileLabel";
 import { isInternalPath, useExecUrlState, withContext } from "../../urlState";
 import {
-  FE_CAPITAL_EVENTS, FE_DIGEST, FE_MONEY, KIND_FLAG, currencyFacts, fleetCellGroups, humanize, modeOf,
-  needsAttention, openIncidents, stageCounts, streamSentence, todayRows, triageRows, type CurrencyFact,
+  FE_CAPITAL_EVENTS, FE_DIGEST, FE_MONEY, KIND_FLAG, currencyFacts, fleetCellGroups, groupedTodayRows, humanize, modeOf,
+  needsAttention, openIncidents, stageCounts, streamSentence, triageRows, type CurrencyFact,
 } from "./overviewModel";
 import type { ManagerSeriesQuery } from "../../readers/managerSeries";
 import { ManagerSeriesPanel } from "../series/ManagerSeriesPanel";
@@ -417,7 +417,7 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
   const operations = reads.operations.phase === "ready" ? reads.operations.value : null;
   const unacknowledged = operations !== null && operations !== "unsupported" ? operations.page.filteredCount : null;
   const { deployments: cells, issues } = fleetCellGroups(snapshot?.fleet ?? null);
-  const today = todayRows(snapshot?.today ?? null);
+  const today = groupedTodayRows(snapshot?.today ?? null);
   const ctx = (href: string) => withContext(canonicalHref(href) ?? href, params);
   // A href the server published is data, not ours: anything that is not an app path (absolute URL, scheme,
   // protocol-relative, control characters) is dropped and its row renders as plain text, never as a link.
@@ -679,6 +679,7 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
                 <li key={item.id} title={item.label}>
                   <span className="exec-ov-sub">{item.kind ? humanize(item.kind) : <AbsentValue reason="The schedule published no kind for this item." />}</span>{" "}
                   {item.href && (item.kind === "CONDITION_EXPIRY" || serverTo(item.href) !== null) ? <Link className="exec-ov-link" to={item.kind === "CONDITION_EXPIRY" ? ctx("/governance/waivers") : serverTo(item.href)!} title={item.label}>{item.label}</Link> : item.label}
+                  {item.count > 1 ? <span className="exec-ov-sub"> {"\u00d7"}{item.count}</span> : null}
                 </li>
               ))}
             </ul>

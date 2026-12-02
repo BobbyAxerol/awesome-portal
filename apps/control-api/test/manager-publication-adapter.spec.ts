@@ -161,6 +161,26 @@ describe("mapping and the persist gate (real sample)", () => {
     expect(adapted.publication.authority.resources.some(r => r.kind === "USER")).toBe(false);
   });
 
+  it("Wave D: accepts members[].owner_principal and document.identity_supersedes on wire payloads while preserving legacy hashes when absent", () => {
+    const legacy = adapt(make());
+    const waveD = adapt(make(d => {
+      d.census.members[0]!.owner_principal = { issuer: "https://keycloak.primusspark.com/realms/main", subject: "sub-uuid-1" };
+      d.census.members[1]!.owner_principal = null;
+      d.identity_supersedes = [{
+        from_tuple: { ...TUPLES[0]!, alpha_id: "inst-alpha-canonical", alpha_version_id: "ts-unpinned:tok-1" },
+        to_tuple: TUPLES[0]!,
+        association_id: "assoc-req-digest-1",
+      }];
+    }));
+    expect(waveD.state).toBe("NEW");
+    expect(waveD.document.members[0]!.owner_principal).toEqual({ issuer: "https://keycloak.primusspark.com/realms/main", subject: "sub-uuid-1" });
+    expect(waveD.document.members[1]!.owner_principal).toBeNull();
+    expect(waveD.document.identity_supersedes).toHaveLength(1);
+    expect(waveD.document.identity_supersedes![0]!.association_id).toBe("assoc-req-digest-1");
+    expect(legacy.document).not.toHaveProperty("identity_supersedes");
+    gate(waveD);
+  });
+
   it("S6 Q4: migrating a tuple (alpha_id + alpha_version_id) from ts-unpinned:* (PROVISIONAL) to Portal-pinned (VERIFIED) advances revision cleanly", () => {
     const first = adapt(make()).document;
     const oldTuple = TUPLES[0]!;

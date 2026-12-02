@@ -199,6 +199,21 @@ export function useEquityChart(api: ExecutionApi, alphaId: string, env: ExecEnv,
   );
 }
 
+/** Observed drawdown fallback from `/views/equity-chart?metric=drawdown`, requested only when the Manager DRAWDOWN series fails. */
+export function useDrawdownFallbackChart(api: ExecutionApi, alphaId: string, env: ExecEnv, workspaceId: string | null, enabled: boolean): Read<FinancialChartPayload> {
+  const paperProfile = env === "paper" ? (selectedPaperProfile() ?? "") : "";
+  return useRead(api, enabled, `drawdown-fallback:${alphaId}:${env}:${paperProfile}:${workspaceId ?? ""}`, (scoped) =>
+    scoped.getFinancialChart({
+      environment: env,
+      subjectKind: "alpha",
+      subjectId: alphaId,
+      metric: "drawdown",
+      viewportPx: typeof window === "undefined" ? undefined : window.innerWidth,
+      workspaceId,
+    }),
+  );
+}
+
 export const useActivityRollup = (api: ExecutionApi, alphaId: string, env: ExecEnv, enabled: boolean): Read<AlphaActivity> =>
   useRead(api, enabled, `activity:${alphaId}:${env}`, (scoped) => scoped.getAlphaActivity(alphaId, env));
 
@@ -286,6 +301,16 @@ export interface ReplayCandleQuery {
   limit: number;
 }
 
+/** Normalize compact venue symbols (e.g. OKX `BCHUSDTSWAP`) to Data Layer canonical form (`BCH-USDT-SWAP`). */
+export function normalizeMarketContextInstrument(venue: string, symbol: string): string {
+  const trimmed = symbol.trim();
+  if (venue.toUpperCase() === "OKX" && !trimmed.includes("-")) {
+    const match = /^([A-Za-z0-9]+)(USDT|USD|USDC)(SWAP)$/i.exec(trimmed);
+    if (match) return `${match[1]!.toUpperCase()}-${match[2]!.toUpperCase()}-SWAP`;
+  }
+  return trimmed;
+}
+
 /**
  * Venue public klines and the Trading System's own bars for one symbol. Two
  * sources, never merged: the replay names which one it drew.
@@ -301,7 +326,7 @@ export function useReplayCandles(api: ExecutionApi, query: ReplayCandleQuery | n
   const context = useRead<MarketContextCandles>(api, query !== null, `context:${key}`, (scoped) =>
     query === null
       ? Promise.resolve({ ok: false, status: "unavailable", reason: "No symbol or range to read candles for." })
-      : scoped.getMarketContextCandles({ environment: query.env, venue: query.venue, instrument: query.symbol, interval: query.interval, fromMs: contextFromMs, toMs: query.toMs, pointLimit: Math.min(2000, query.limit) }),
+      : scoped.getMarketContextCandles({ environment: query.env, venue: query.venue, instrument: normalizeMarketContextInstrument(query.venue, query.symbol), interval: query.interval, fromMs: contextFromMs, toMs: query.toMs, pointLimit: Math.min(2000, query.limit) }),
   );
   return { venue, context };
 }

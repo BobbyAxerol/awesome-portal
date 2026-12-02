@@ -166,5 +166,9 @@ describe("Portfolio 360 Alphas tab is the Alpha Fleet table", () => {
     mount(refused.api);
     await waitFor(() => expect(screen.getByRole("tabpanel").textContent).toMatch(/unavailable|503|could not/i), SLOW);
     expect(screen.queryByRole("table", { name: /^Alphas in portfolio / })).toBeNull();
+    // When the Manager dataset is 503 and the portfolio carries observed deployments, fall back honestly instead of a blank error wall.
+    const observedTable = await screen.findByRole("table", { name: "Observed alphas in this portfolio" }, SLOW);
+    expect(rows(observedTable).length).toBeGreaterThan(0);
+    expect(within(observedTable).getAllByRole("link").some((a) => /^\/deployments\/alphas\//.test(new URL(a.getAttribute("href")!, "http://x").pathname))).toBe(true);
   });
 });

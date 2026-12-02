@@ -188,7 +188,7 @@
 }
 .exec-fleet-combo-btn:hover:not(:disabled) {
   color: var(--ink);
-  background: var(--surface-1);
+  background: var(--paper-raised);
 }
 .exec-fleet-combo-btn:disabled {
   color: var(--ink-faint);
@@ -262,7 +262,7 @@
   cursor: pointer;
 }
 .exec-fleet-eqmap-tile[data-tone="ok"] { border-left: 3px solid var(--f-ok); }
-.exec-fleet-eqmap-tile[data-tone="attention"] { border-left: 3px solid var(--f-warn); }
+.exec-fleet-eqmap-tile[data-tone="attention"] { border-left: 3px solid var(--f-attention); }
 .exec-fleet-eqmap-tile[data-selected="true"] {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
@@ -594,7 +594,6 @@
   table-layout: fixed;
   border-collapse: collapse;
   font: var(--exec-font-data);
-  font-size: 11px;
   color: var(--ink-soft);
 }
 .exec-fleet-deptable th {

@@ -12,7 +12,7 @@ import { BUSINESS_READ_FIELDS } from "../src/execution-v2/read-fields";
 import { scopeReadPopulation } from "../src/execution-v2/read-scope";
 import { EXECUTION_PUBLICATION_CATALOGUE } from "../src/execution-v2/publication-source.generated";
 import type { DatasetPublication } from "../src/execution-v2/publication.contract";
-import { managerModelDocument, managerModelQuery, managerMetric, managerFact, managerMoneyFields, managerPercentFields,
+import { managerModelDocument, managerModelQuery, managerMetric, managerFact, managerMember, managerMoneyFields, managerPercentFields,
   type ManagerFact, type ManagerMember, type ManagerMetric, type ManagerModelDocument } from "../src/execution-v2/manager-model.contract";
 import { compareManagerDecimals, dedupeManagerFacts, managerPartitionKey, queryManagerModel } from "../src/execution-v2/manager-model";
 import { prepareManagerProjection } from "../src/execution-v2/manager-model.store";
@@ -840,5 +840,25 @@ describe("BE-B1 emitted effective_at_ms, per-deployment allocation time and the 
     expect(managerFact.safeParse(winRate(OWN, "w", "50")).success).toBe(true);
     for (const [value, ok] of [["0", true], ["0.0", true], ["58.3", true], ["100", true], ["100.00", true], ["100.01", false], ["1000", false], ["-1", false], ["-0.5", false]] as const)
       expect(managerPercentWithinZeroToHundred(value), value).toBe(ok);
+  });
+
+  it("Wave D: accepts optional nullable owner_principal on members and optional identity_supersedes on managerModelDocument while staying strict", async () => {
+    const base = member(OWN, "Wave D");
+    expect(managerMember.safeParse(base).success).toBe(true);
+    expect(managerMember.safeParse({ ...base, owner_principal: null }).success).toBe(true);
+    expect(managerMember.safeParse({ ...base, owner_principal: { issuer: "https://auth.example", subject: "sub-1" } }).success).toBe(true);
+    expect(managerMember.safeParse({ ...base, owner_principal: { issuer: "https://auth.example", subject: "sub-1", extra: "nope" } }).success).toBe(false);
+
+    const f = await fixture({ full: true });
+    const withSupersedes = {
+      ...f.doc,
+      identity_supersedes: [{
+        from_tuple: { ...OWN, alpha_id: "inst-canonical", alpha_version_id: "ts-unpinned:tok-1" },
+        to_tuple: OWN,
+        association_id: "req-digest-1",
+      }],
+    };
+    expect(managerModelDocument.safeParse(withSupersedes).success).toBe(true);
+    expect(managerModelDocument.safeParse({ ...withSupersedes, unknown_top: 1 }).success).toBe(false);
   });
 });

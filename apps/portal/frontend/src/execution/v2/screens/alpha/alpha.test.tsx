@@ -288,6 +288,22 @@ describe("Performance", () => {
     expect(screen.getByTestId("readout-value").textContent).toBe("40,812.00 USDT");
   });
 
+  it("falls back to observed /views/equity-chart?metric=drawdown snapshots (negated from fraction to percent) when Manager DRAWDOWN errors", async () => {
+    mount(`/deployments/alphas/${ALPHA_DOUBLE_ID}`, (path, q) => {
+      if (path !== "/views/equity-chart" || q.get("metric") !== "drawdown") return undefined;
+      const base = answerAlpha("GET", path, q)!;
+      const body = structuredClone(base.body) as { metric: string; panel: { data: { series: Array<{ id: string; points: [number, string | null][] }> } } };
+      body.metric = "drawdown";
+      const pts = body.panel.data.series[0]!.points;
+      body.panel.data.series[0]!.points = pts.map(([t], idx) => [t, idx === pts.length - 1 ? "0.0079" : "0"]);
+      return { status: 200, body };
+    });
+    await ready();
+    expect(await screen.findByTestId("drawdown-pane")).toBeTruthy();
+    expect(screen.getByTestId("drawdown-caption").textContent).toContain("Observed snapshots · not TS-qualified");
+    expect(document.body.textContent).toContain("-0.79%");
+  });
+
   it("Forward simulated lists each stage's own path, with no column of Return gaps", async () => {
     mount();
     await ready();

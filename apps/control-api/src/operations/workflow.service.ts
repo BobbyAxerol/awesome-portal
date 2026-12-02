@@ -98,6 +98,7 @@ const operationQueueResource: PostgresListResource<OperationQueueRow, ReturnType
       enumValues: ["INFO", "WARNING", "ERROR", "CRITICAL"],
     },
     target_type: { column: "target_type", kind: "text", operators: ["eq"] },
+    target_id: { column: "target_id", kind: "text", operators: ["eq"] },
     command_key: { column: "command_key", kind: "text", operators: ["eq"] },
     assigned_to_user_id: { column: "assigned_to_user_id", kind: "text", operators: ["eq"] },
   },
@@ -115,7 +116,7 @@ function listQuery(query: OperationQueueQuery, actorUserId: string): RawKeysetQu
   const filters: RawFilterInput[] = [];
   for (const field of [
     "triage_state", "environment", "source_status", "verification_result",
-    "severity", "target_type", "command_key",
+    "severity", "target_type", "target_id", "command_key",
   ] as const) {
     const value = query[field];
     if (value !== undefined) filters.push({ field, op: "eq", value });

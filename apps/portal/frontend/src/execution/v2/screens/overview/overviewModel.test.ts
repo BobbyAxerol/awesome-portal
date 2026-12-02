@@ -11,7 +11,7 @@ import { canonicalDigest, loadCanonical } from "../../testkit/loadCanonical";
 import { ABSENT, dimension, pairwise, coverage, describeCoverage, type Draft } from "../../testkit/matrix";
 import { decimalCases, enumCases, leaked, pollutionCases, prototypeIsClean, requiredCases, rootCases } from "../../testkit/negative";
 import {
-  ageLabel, currencyFacts, fleetCells, modeOf, needsAttention, openIncidents, stageCounts, streamSentence, todayRows, triageRows,
+  ageLabel, currencyFacts, fleetCells, groupedTodayRows, modeOf, needsAttention, openIncidents, stageCounts, streamSentence, todayRows, triageRows,
 } from "./overviewModel";
 
 const VARIANTS = ["busy", "empty", "partial", "stale", "unavailable"] as const;
@@ -122,9 +122,27 @@ describe("fleet cells and today", () => {
     expect(fleetCells(snapshotOf("busy").fleet).find((c) => c.label === "Live")!.value).toBe(42);
     expect(fleetCells(null)).toEqual([]);
   });
-  it("today is the panel's items in order", () => {
+  it("today is the panel's items in order, and groupedTodayRows collapses duplicate entries with a count", () => {
     expect(todayRows(snapshotOf("busy").today).map((i) => i.kind)).toEqual(["REVIEW_DUE", "CONDITION_EXPIRY", "VERIFIED_OPERATION"]);
     expect(todayRows(null)).toEqual([]);
+    expect(groupedTodayRows(null)).toEqual([]);
+    const base = snapshotOf("busy").today!;
+    const template = base.items[0]!;
+    const dupes = Array.from({ length: 15 }, (_, idx) => ({
+      ...template,
+      id: `op_${idx}`,
+      kind: "VERIFIED_OPERATION" as const,
+      label: "CANCEL dep1 TERMINAL",
+      href: "/execution/operations",
+    }));
+    const panel = {
+      ...base,
+      items: [...dupes, { ...template, id: "u1", kind: "REVIEW_DUE" as const, label: "Review Alpha", href: "/governance/approvals/AP-1/r1" }],
+    };
+    const grouped = groupedTodayRows(panel);
+    expect(grouped).toHaveLength(2);
+    expect(grouped[0]).toMatchObject({ label: "CANCEL dep1 TERMINAL", count: 15 });
+    expect(grouped[1]).toMatchObject({ label: "Review Alpha", count: 1 });
   });
 });
 

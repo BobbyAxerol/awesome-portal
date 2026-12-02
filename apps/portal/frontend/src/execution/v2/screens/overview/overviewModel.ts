@@ -268,8 +268,29 @@ export function fleetCellGroups(panel: FleetPanel | null): { deployments: FleetC
   return { deployments: cells.filter((c) => c.code === null || !ISSUE_CODES.includes(c.code)), issues: cells.filter((c) => c.code !== null && ISSUE_CODES.includes(c.code)) };
 }
 
+export interface GroupedTodayItem {
+  readonly id: string;
+  readonly kind: string | null;
+  readonly label: string;
+  readonly href: string | null;
+  readonly count: number;
+}
+
 export function todayRows(panel: TodayPanel | null): TodayPanel["items"] {
   return panel === null ? [] : panel.items.slice(0, ROW_CAP);
+}
+
+/** Group repeated identical Today entries (e.g. identical CANCEL terminal rows) while preserving order of first appearance. */
+export function groupedTodayRows(panel: TodayPanel | null): readonly GroupedTodayItem[] {
+  if (panel === null) return [];
+  const groups = new Map<string, { id: string; kind: string | null; label: string; href: string | null; count: number }>();
+  for (const item of panel.items) {
+    const key = `${item.kind ?? ""}\u0000${item.label}\u0000${item.href ?? ""}`;
+    const existing = groups.get(key);
+    if (existing) existing.count += 1;
+    else groups.set(key, { id: item.id, kind: item.kind, label: item.label, href: item.href, count: 1 });
+  }
+  return [...groups.values()].slice(0, ROW_CAP);
 }
 
 /** QUIET is "nothing needs you" with the read time; it is only claimed when the server's panel says ready and empty. */

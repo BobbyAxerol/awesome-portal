@@ -136,6 +136,24 @@ describe("Overview", () => {
     expect(tile("Allocated, all books")).not.toContain("not a window");
   });
 
+  it("falls back to the selected environment capital derivation when the portfolio resource omits allocation_by_currency (multi-allocation portfolio)", async () => {
+    const api = makeApi((_m, path) => {
+      if (path !== `/resources/portfolios/${PF.core}`) return undefined;
+      const base = answerPortfolios("GET", path, new URLSearchParams());
+      if (!base || base.status !== 200) return base;
+      const body = structuredClone(base.body) as { data?: { portfolio?: { allocation_by_currency?: unknown[] } } };
+      if (body.data?.portfolio) body.data.portfolio.allocation_by_currency = [];
+      return { ...base, body };
+    }).api;
+    mount(api, "?env=live", PF.core);
+    await ready();
+    const strip = screen.getByRole("group", { name: "Portfolio identity" });
+    await waitFor(() => expect(within(strip).getByText("Allocated, Real-funded")).toBeTruthy());
+    const allocatedTile = within(strip).getByText("Allocated, Real-funded").closest("div")!.textContent ?? "";
+    expect(allocatedTile).toContain("460,000.00");
+    expect(allocatedTile).toContain("USDT");
+  });
+
   it("keeps NAV, Net PnL, Return and Drawdown as tiles and Capital and Concentration as panels, each Not published with its id; one line names Funding source, lanes and Score", async () => {
     mount(makeApi().api);
     await ready();

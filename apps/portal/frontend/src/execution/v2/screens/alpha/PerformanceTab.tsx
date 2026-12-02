@@ -25,9 +25,10 @@ import type { StageDrift } from "../../../hifiInsight";
 import { CardsTable, type CardsColumn } from "../../cardsTable";
 import { Flag } from "../../Flag";
 import { NaWhy, NotAvailableLine, SectionPanel } from "../../blocks";
-import { ChartTools, DivBars, EquityPanel, Spark, type DivBarRow } from "../../charts";
+import { ChartTools, DivBars, EquityPanel, Spark, type DivBarRow, type SeriesPoint } from "../../charts";
 import { ENV_LABEL, type ExecEnv } from "../../urlState";
-import { chartPointsOf, seriesCaptionShort, unavailableChart } from "../series/seriesModel";
+import { readUtcEpochMs } from "../../../screenDataContract";
+import { chartPointsOf, seriesCaptionShort, shiftDecimalTwo, unavailableChart } from "../series/seriesModel";
 import type { SeriesReadState } from "../series/useManagerSeries";
 import type { DrawdownInput } from "../../charts/EquityPanel";
 import type { EvidenceSection } from "../../readers/approvalEvidence";
@@ -72,6 +73,8 @@ export interface PerformanceTabProps {
   timeline?: PagedRead<ObservedTimeline>;
   /** The alpha's DRAWDOWN series read (`execution-manager-series.v1`, subject ALPHA). Absent when the caller does not ask for it: the pane keeps its typed absence. */
   drawdown?: SeriesReadState;
+  /** Observed snapshot drawdown fallback (`/views/equity-chart?metric=drawdown`) used only when Manager DRAWDOWN fails (e.g., 503 while source-dark). */
+  observedDrawdown?: Read<FinancialChartPayload>;
   /** Net PnL per venue from the lifecycle read (WP-K); `null`/absent keeps the section off. */
   venues?: EvidenceSection<readonly LifecycleVenuePnl[]> | null;
   life?: { events: readonly LifeEvent[]; missing: readonly EventKind[]; spans?: readonly StageSpan[]; future?: number };
@@ -100,6 +103,41 @@ function drawdownOf(read: SeriesReadState | undefined): { input: DrawdownInput; 
   return { input: { kind: "series", points: chartPointsOf(entry) }, caption: seriesCaptionShort(series.metric, entry) };
 }
 
+/** Convert an observed snapshot drawdown fraction (`0.00044873` = 0.044873%) into a non-positive percent string for `EquityPanel` (`<= 0`). */
+function observedDrawdownPercent(exact: string): string | null {
+  const shifted = shiftDecimalTwo(exact);
+  if (shifted === null) return null;
+  if (!/[1-9]/.test(shifted)) return "0";
+  return shifted.startsWith("-") ? shifted : `-${shifted}`;
+}
+
+/** Observed drawdown fallback from `account_equity_snapshots` when Manager DRAWDOWN is unavailable. Never fabricates from equity. */
+function observedDrawdownOf(read: Read<FinancialChartPayload> | undefined, preferredCurrency: string | null): { input: DrawdownInput; caption: string } | null {
+  if (read === undefined || read.phase !== "ready" || read.value.metric !== "drawdown" || read.value.series.length === 0) return null;
+  const candidates = read.value.series.map((s) => {
+    const points: SeriesPoint[] = [];
+    let drawable = 0;
+    for (const [t, raw] of s.points) {
+      const ms = readUtcEpochMs(t);
+      if (ms === null) continue;
+      if (raw === null) {
+        points.push({ t: ms, v: null });
+        continue;
+      }
+      const pct = observedDrawdownPercent(raw);
+      if (pct !== null) drawable += 1;
+      points.push({ t: ms, v: pct });
+    }
+    return { currency: s.currency, points, drawable };
+  }).filter((c) => c.drawable >= 2);
+  if (candidates.length === 0) return null;
+  const chosen = candidates.find((c) => preferredCurrency !== null && c.currency === preferredCurrency) ?? candidates[0]!;
+  return {
+    input: { kind: "series", points: chosen.points },
+    caption: `Observed snapshots · not TS-qualified (account_equity_snapshots${chosen.currency ? ` · ${chosen.currency}` : ""})`,
+  };
+}
+
 /** The lowest point of the published DRAWDOWN series, as the pane draws it; `null` when the series is not ready or has no readable point. */
 export function drawdownLowOf(read: SeriesReadState | undefined): string | null {
   if (read === undefined || read.phase !== "ready") return null;
@@ -113,8 +151,9 @@ export function drawdownLowOf(read: SeriesReadState | undefined): string | null 
   return low;
 }
 
-function ActualFacet({ env, equity, inputs, drift, rb, drawdown, readAsOf }: Pick<PerformanceTabProps, "env" | "equity" | "inputs" | "drift" | "drawdown" | "readAsOf"> & { rb: RibbonData }) {
-  const dd = drawdownOf(drawdown);
+function ActualFacet({ env, equity, inputs, drift, rb, drawdown, observedDrawdown, readAsOf }: Pick<PerformanceTabProps, "env" | "equity" | "inputs" | "drift" | "drawdown" | "observedDrawdown" | "readAsOf"> & { rb: RibbonData }) {
+  const observedDd = drawdown?.phase === "error" ? observedDrawdownOf(observedDrawdown, inputs[0]?.currency ?? null) : null;
+  const dd = observedDd ?? drawdownOf(drawdown);
   const loading = equity.phase === "loading" || equity.phase === "idle" || (inputs.length === 0 && drift.phase === "loading");
   if (loading) return <PanelState status="loading" />;
   if (inputs.length === 0) {
@@ -262,7 +301,7 @@ export function PerformanceTab(props: PerformanceTabProps) {
           </span>
         }
       >
-        {view === "act" ? <ActualFacet env={env} equity={props.equity} inputs={props.inputs} drift={props.drift} rb={rb} drawdown={props.drawdown} readAsOf={props.readAsOf} /> : null}
+        {view === "act" ? <ActualFacet env={env} equity={props.equity} inputs={props.inputs} drift={props.drift} rb={rb} drawdown={props.drawdown} observedDrawdown={props.observedDrawdown} readAsOf={props.readAsOf} /> : null}
         {view === "sim" ? <SimulatedFacet paths={props.paths} drift={props.drift} /> : null}
         {view === "oos" ? <OosFacet /> : null}
       </SectionPanel>

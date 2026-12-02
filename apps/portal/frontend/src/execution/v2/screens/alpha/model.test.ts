@@ -16,6 +16,7 @@ import {
   deploymentHref, isAlphaTab, loadedOrderCounts, numberToDecimal, orderFlag, positionRows, reconciliationRows, replayHref, ribbonEvents, spineStageOf, stageBands,
   stagePath, stagePaths,
 } from "./model";
+import { normalizeMarketContextInstrument } from "./useAlphaReads";
 import { alphaHttpApi, serveAlphaDouble } from "./testApi";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -314,5 +315,11 @@ describe("resource rows", () => {
     expect(inputs[0]!.basis).toContain("not TS-qualified");
     expect(inputs[0]!.points.map((p) => p.v)).toEqual(["10000.00", "10050.25"]);
     expect(inputs[0]!.state.kind).toBe("partial");
+  });
+
+  it("normalizes compact OKX perpetual symbols for Data Layer market-context candles without altering already canonical or Binance symbols", () => {
+    expect(normalizeMarketContextInstrument("OKX", "BCHUSDTSWAP")).toBe("BCH-USDT-SWAP");
+    expect(normalizeMarketContextInstrument("OKX", "BTC-USDT-SWAP")).toBe("BTC-USDT-SWAP");
+    expect(normalizeMarketContextInstrument("BINANCE", "BTCUSDT")).toBe("BTCUSDT");
   });
 });

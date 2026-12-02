@@ -74,8 +74,15 @@ export const managerFact = z.object({ fact_id: text, revision: opaqueRevision, s
   classification: z.enum(["ECONOMIC", "BUDGET", "INTERNAL_TRANSFER", "CUSTODY"]),
   transfer_pair_ref: text.nullable(), counterpart_portfolio_id: text.nullable(),
 }).strict();
+export const managerOwnerPrincipal = z.object({ issuer: text, subject: text }).strict();
+export const managerIdentitySupersede = z.object({
+  from_tuple: managerTuple,
+  to_tuple: managerTuple,
+  association_id: text,
+}).strict();
 export const managerMember = z.object({ tuple: managerTuple, stage: financialStage,
-  name: text.nullable(), owner_user_id: text.nullable(), lifecycle: text.nullable(), venue: text.nullable(),
+  name: text.nullable(), owner_user_id: text.nullable(), owner_principal: managerOwnerPrincipal.nullable().optional(),
+  lifecycle: text.nullable(), venue: text.nullable(),
   health: text.nullable(), source_state: text.nullable(), binding_ref: text.nullable(),
   assignment_revision: text, owner_revision: text, binding_revision: text,
   valid_from_ms: utcMilliseconds, valid_to_ms: utcMilliseconds.nullable() }).strict();
@@ -89,6 +96,7 @@ export const managerModelDocument = z.object({ schema_version: z.literal("portal
   source_set_digest: publicationDigest, as_of_ms: utcMilliseconds, recorded_through_ms: utcMilliseconds,
   facts_through_ms: utcMilliseconds.nullable(), observed_at_ms: utcMilliseconds,
   source_quality: managerQuality, members: z.array(managerMember).max(10_000), facts: z.array(managerFact).max(20_000),
+  identity_supersedes: z.array(managerIdentitySupersede).max(10_000).optional(),
   stage_transitions: z.array(z.object({ alpha_id: text, alpha_version_id: text, portfolio_id: text,
     environment: executionEnvironment, stage: financialStage, entered_at_ms: utcMilliseconds,
     exited_at_ms: utcMilliseconds.nullable(), source_revision: opaqueRevision }).strict()).max(10_000).optional(),

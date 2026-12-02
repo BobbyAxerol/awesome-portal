@@ -957,6 +957,15 @@ describe("EX-BE-05b/F0 execution operations foundation", () => {
     expect(previous.statusCode).toBe(200);
     expect(previous.json().page.rows.map((item: { operation_id: string }) => item.operation_id))
       .toEqual(first.json().page.rows.map((item: { operation_id: string }) => item.operation_id));
+
+    const filteredTarget = await inject(
+      bobby,
+      `/api/v1/execution/operations?workspace_id=${workspaceId}` +
+      "&target_type=ACCOUNT&target_id=paper-account-1&limit=10",
+    );
+    expect(filteredTarget.statusCode).toBe(200);
+    expect(filteredTarget.json().page.rows).toHaveLength(1);
+    expect(filteredTarget.json().page.rows[0].target).toEqual({ type: "ACCOUNT", id: "paper-account-1" });
   });
 
   it("preserves native F0 source microseconds and round-trips same-millisecond HTTP queue pages", async () => {
