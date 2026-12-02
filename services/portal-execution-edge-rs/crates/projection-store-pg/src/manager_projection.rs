@@ -8,9 +8,9 @@ use execution_contracts::{CanonicalId, SourceAuthority, SourceCompleteness, Sour
 use futures_util::TryStreamExt as _;
 use manager_projection::FEEDS;
 use projection_core::{
-    canonical_digest, semantic_state_digest, ProjectionEntityKey, ProjectionEntityKind,
-    ProjectionObservation, ProjectionOperation, ProjectionScope, ProjectionSnapshot,
-    SnapshotCompleteness, SourceSequenceSemantics,
+    canonical_digest, canonical_digest_of_values, semantic_state_digest, ProjectionEntityKey,
+    ProjectionEntityKind, ProjectionObservation, ProjectionOperation, ProjectionScope,
+    ProjectionSnapshot, SnapshotCompleteness, SourceSequenceSemantics,
 };
 use serde::{Deserialize, Serialize};
 use sqlx::{Postgres, Row, Transaction};
@@ -48,13 +48,11 @@ const REQUIRED_SNAPSHOT_KINDS: [&str; 8] = [
 pub fn manager_snapshot_semantic_digest(
     observations: &[ProjectionObservation],
 ) -> Result<String, StoreError> {
-    canonical_digest(
-        &observations
-            .iter()
-            .map(manager_observation_semantic_value)
-            .collect::<Vec<_>>(),
-    )
-    .map_err(StoreError::from)
+    // Streamed element by element: byte-identical to `canonical_digest` of the collected array, without the
+    // full copy of the kind's observations that `collect` plus `to_value` and `canonicalize` made.
+    Ok(canonical_digest_of_values(
+        observations.iter().map(manager_observation_semantic_value),
+    ))
 }
 
 /// Computes the idempotency identity for one Manager snapshot fact. Transport
@@ -203,7 +201,9 @@ impl PgProjectionStore {
         if let Some(row) = &latest {
             if row.try_get::<String, _>("source_input_digest")? == input.source_input_digest
                 && row.try_get::<String, _>("state_digest")?
-                    == semantic_state_digest(&load_entities_tx(&mut transaction, epoch_id).await?)?
+                    == semantic_state_digest(
+                        &load_digest_entities_tx(&mut transaction, epoch_id).await?,
+                    )?
             {
                 if row.try_get::<String, _>("profile_id")? != input.profile_id
                     || row.try_get::<String, _>("catalogue_digest")? != input.catalogue_digest
@@ -356,7 +356,7 @@ impl PgProjectionStore {
     /// # Errors
     ///
     /// Rejects invalid TTL/owner/scope, non-writable epochs and active owners.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
     pub async fn acquire_manager_projection_lease(
         &self,
         scope: &ProjectionScope,
@@ -398,15 +398,41 @@ impl PgProjectionStore {
             let persisted_fence = required_fence(row.try_get("fencing_token")?)?;
             if persisted_expiry > now {
                 if row.try_get::<Uuid, _>("epoch_id")? != epoch_id
-                    || row.try_get::<Uuid, _>("lease_id")? != lease_id
                     || row.try_get::<String, _>("owner_digest")? != owner_digest
                 {
                     return Err(StoreError::ManagerProjectionLeaseBusy);
                 }
-                (
-                    lease_grant(scope, epoch_id, lease_id, persisted_fence, persisted_expiry),
-                    true,
-                )
+                if row.try_get::<Uuid, _>("lease_id")? == lease_id {
+                    (
+                        lease_grant(scope, epoch_id, lease_id, persisted_fence, persisted_expiry),
+                        true,
+                    )
+                } else {
+                    // Same owner identity and epoch with a different lease id: a restarted process
+                    // reclaiming the lease of its own dead incarnation. The fencing token is bumped so the
+                    // old incarnation's proof is refused from now on.
+                    let fence = persisted_fence
+                        .checked_add(1)
+                        .ok_or(StoreError::NumericOverflow)?;
+                    sqlx::query(
+                        "UPDATE portal_projection.manager_projection_leases
+                         SET lease_id=$4,fencing_token=$5,acquired_at=$6,renewed_at=$6,expires_at=$7,updated_at=$6
+                         WHERE workspace_id=$1 AND environment=$2 AND source_scope_id=$3",
+                    )
+                    .bind(scope.workspace_id.as_str())
+                    .bind(&scope.environment)
+                    .bind(MANAGER_PROJECTION_SOURCE_SCOPE)
+                    .bind(lease_id)
+                    .bind(i64_from_u64(fence)?)
+                    .bind(now)
+                    .bind(expires_at)
+                    .execute(&mut *transaction)
+                    .await?;
+                    (
+                        lease_grant(scope, epoch_id, lease_id, fence, expires_at),
+                        false,
+                    )
+                }
             } else {
                 let fence = persisted_fence
                     .checked_add(1)
@@ -629,6 +655,7 @@ impl PgProjectionStore {
             feed_reads,
             committed_at,
             false,
+            None,
         )
         .await
     }
@@ -659,6 +686,39 @@ impl PgProjectionStore {
             feed_reads,
             committed_at,
             true,
+            None,
+        )
+        .await
+    }
+
+    /// Like [`Self::commit_manager_projection_poll_without_absence_authority`], but a prior entity may be
+    /// absent from the poll when its OWN stored fields are outside the retention window that starts at
+    /// `retention_cutoff` (`manager_projection::outside_retention_window_stored`): it is retired with the
+    /// ordinary tombstone. Any other absence still fails closed with `ManagerProjectionMissingAbsenceAuthority`.
+    /// `None` is exactly the strict method.
+    ///
+    /// # Errors
+    /// As the strict method.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn commit_manager_projection_poll_with_retention_absence(
+        &self,
+        scope: &ProjectionScope,
+        epoch_id: Uuid,
+        proof: ManagerProjectionLeaseProof,
+        input: &ManagerSnapshotCommitInput,
+        feed_reads: &BTreeMap<String, DateTime<Utc>>,
+        committed_at: DateTime<Utc>,
+        retention_cutoff: Option<DateTime<Utc>>,
+    ) -> Result<ManagerSnapshotCommitReceipt, StoreError> {
+        self.commit_manager_projection_snapshot_inner(
+            scope,
+            epoch_id,
+            proof,
+            input,
+            feed_reads,
+            committed_at,
+            true,
+            retention_cutoff,
         )
         .await
     }
@@ -673,6 +733,7 @@ impl PgProjectionStore {
         feed_reads: &BTreeMap<String, DateTime<Utc>>,
         committed_at: DateTime<Utc>,
         reject_unproven_absence: bool,
+        retention_cutoff: Option<DateTime<Utc>>,
     ) -> Result<ManagerSnapshotCommitReceipt, StoreError> {
         validate_snapshot_input(scope, input)?;
         validate_manager_feed_reads(input, feed_reads, committed_at)?;
@@ -698,18 +759,23 @@ impl PgProjectionStore {
             )
             .await?;
         validate_manager_occurrence_tx(&mut transaction, epoch_id, &input.cycle_id).await?;
-        let current =
-            load_manager_current_tx(&mut transaction, epoch_id, input.snapshot.entity_kind).await?;
+        let current = load_manager_current_tx(
+            &mut transaction,
+            epoch_id,
+            input.snapshot.entity_kind,
+            retention_cutoff,
+        )
+        .await?;
         if reject_unproven_absence {
             let observed = validated
                 .observations
                 .iter()
                 .map(|observation| observation.entity.entity_id.as_str())
                 .collect::<BTreeSet<_>>();
-            if current
-                .keys()
-                .any(|entity_id| !observed.contains(entity_id.as_str()))
-            {
+            // An absent prior entity is acceptable only with a retention proof from its own stored fields.
+            if current.iter().any(|(entity_id, prior)| {
+                !observed.contains(entity_id.as_str()) && !prior.retired_by_window
+            }) {
                 return Err(StoreError::ManagerProjectionMissingAbsenceAuthority);
             }
         }
@@ -862,8 +928,8 @@ impl PgProjectionStore {
                 }
             }
         }
-        let entities = load_entities_tx(&mut transaction, epoch_id).await?;
-        let state_digest = semantic_state_digest(&entities)?;
+        let state_digest =
+            semantic_state_digest(&load_digest_entities_tx(&mut transaction, epoch_id).await?)?;
         sqlx::query(
             "INSERT INTO portal_projection.snapshots
              (epoch_id,snapshot_id,entity_kind,completeness,expected_count,applied_count,
@@ -1258,8 +1324,9 @@ impl PgProjectionStore {
         if blockers != 0 {
             return Err(StoreError::EpochHasUnresolvedBlockers);
         }
-        let entities = load_entities_tx(&mut transaction, candidate_epoch_id).await?;
-        let actual = semantic_state_digest(&entities)?;
+        let actual = semantic_state_digest(
+            &load_digest_entities_tx(&mut transaction, candidate_epoch_id).await?,
+        )?;
         if actual != expected_state_digest {
             return Err(StoreError::ParityMismatch);
         }
@@ -1469,6 +1536,8 @@ struct ManagerCurrentEntity {
     semantic_digest: String,
     source_feed: Option<String>,
     source_read_at: DateTime<Utc>,
+    /// True only when a retention cutoff was given AND this entity's stored fields are outside it.
+    retired_by_window: bool,
 }
 
 pub(crate) fn validate_manager_feed_observations(
@@ -1577,6 +1646,7 @@ async fn load_manager_current_tx(
     transaction: &mut Transaction<'_, Postgres>,
     epoch_id: Uuid,
     kind: ProjectionEntityKind,
+    retention_cutoff: Option<DateTime<Utc>>,
 ) -> Result<BTreeMap<String, ManagerCurrentEntity>, StoreError> {
     let mut rows = sqlx::query(
         "SELECT * FROM portal_projection.entities WHERE epoch_id=$1 AND entity_kind=$2
@@ -1603,12 +1673,19 @@ async fn load_manager_current_tx(
             .get("source_feed")
             .and_then(serde_json::Value::as_str)
             .map(str::to_owned);
+        let retired_by_window = match (retention_cutoff, source_feed.as_deref()) {
+            (Some(cutoff), Some(feed)) => entity.payload.get("fields").is_some_and(|fields| {
+                manager_projection::outside_retention_window_stored(feed, fields, cutoff)
+            }),
+            _ => false,
+        };
         current.insert(
             entity.entity.entity_id.as_str().to_owned(),
             ManagerCurrentEntity {
                 semantic_digest: digest,
                 source_feed,
                 source_read_at: entity.source_read_at,
+                retired_by_window,
             },
         );
     }
@@ -1677,7 +1754,9 @@ async fn reuse_manager_projection_cycle_tx(
         return Err(StoreError::ManagerProjectionCommitCollision);
     }
     let state_digest: String = row.try_get("state_digest")?;
-    if state_digest != semantic_state_digest(&load_entities_tx(transaction, epoch_id).await?)? {
+    if state_digest
+        != semantic_state_digest(&load_digest_entities_tx(transaction, epoch_id).await?)?
+    {
         return Err(StoreError::ManagerProjectionSnapshotRejected);
     }
     upsert_manager_projection_heartbeat_tx(
@@ -1728,7 +1807,10 @@ async fn seal_manager_projection_cycle_tx(
     {
         return Err(StoreError::ManagerProjectionCycleIncomplete);
     }
-    let entities = load_entities_tx(transaction, epoch_id).await?;
+    // Digest columns only for the whole epoch (the payload jsonb is the bulk of the bytes); the payload-bearing
+    // rows are decoded one entity kind at a time and only for the source-input check, so peak memory is the
+    // largest kind, not the whole epoch.
+    let entities = load_digest_entities_tx(transaction, epoch_id).await?;
     if input.cycle_id.as_str().starts_with(OCCURRENCE_PREFIX)
         && entities.len() != input.record_count
     {
@@ -1737,9 +1819,9 @@ async fn seal_manager_projection_cycle_tx(
     if input.cycle_id.as_str().starts_with(OCCURRENCE_PREFIX) {
         for row in &rows {
             let kind: String = row.try_get("entity_kind")?;
-            let values: Vec<_> = entities
+            let values: Vec<_> = load_entities_of_kind_tx(transaction, epoch_id, &kind)
+                .await?
                 .iter()
-                .filter(|entity| entity.entity.kind.as_str() == kind)
                 .map(manager_projected_semantic_value)
                 .collect();
             if canonical_digest(&values)? != row.try_get::<String, _>("source_input_digest")? {
@@ -2036,19 +2118,45 @@ fn tombstone_observation(
     })
 }
 
-async fn load_entities_tx(
+/// Entities for the semantic state digest only. `semantic_state_digest` reads the payload DIGEST column and
+/// never the payload, so the jsonb payload is not fetched (it is the bulk of the bytes); the digest is
+/// byte-identical to the one over fully loaded entities (test `light_entities_digest_equals_full_entities_digest`).
+async fn load_digest_entities_tx(
     transaction: &mut Transaction<'_, Postgres>,
     epoch_id: Uuid,
 ) -> Result<Vec<projection_core::ProjectedEntity>, StoreError> {
     let mut rows = sqlx::query(
-        "SELECT * FROM portal_projection.entities
+        "SELECT epoch_id,projection_sequence,entity_kind,entity_id,source_authority,as_of,source_read_at,
+                projected_at,source_event_ts,source_created_at,source_event_id,source_sequence,
+                source_sequence_semantics,source_completeness,poll_interval_ms,adapter_version,
+                capability_snapshot_id,payload_digest,'null'::jsonb AS payload
+         FROM portal_projection.entities
          WHERE epoch_id=$1 ORDER BY entity_kind,entity_id LIMIT 80001",
     )
     .bind(epoch_id)
     .fetch(&mut **transaction);
-    // The existing epoch digest needs decoded entities, not a second retained
-    // population of payload-bearing SQL rows. This vector is still bounded
-    // by record count; streaming is not a bound on its payload bytes or RSS.
+    let mut entities = Vec::new();
+    while let Some(row) = rows.try_next().await? {
+        if entities.len() == MAXIMUM_MANAGER_RECORDS {
+            return Err(StoreError::InvalidManagerProjectionSnapshot);
+        }
+        entities.push(super::row_to_entity(&row)?);
+    }
+    Ok(entities)
+}
+
+async fn load_entities_of_kind_tx(
+    transaction: &mut Transaction<'_, Postgres>,
+    epoch_id: Uuid,
+    kind: &str,
+) -> Result<Vec<projection_core::ProjectedEntity>, StoreError> {
+    let mut rows = sqlx::query(
+        "SELECT * FROM portal_projection.entities
+         WHERE epoch_id=$1 AND entity_kind=$2 ORDER BY entity_id LIMIT 80001",
+    )
+    .bind(epoch_id)
+    .bind(kind)
+    .fetch(&mut **transaction);
     let mut entities = Vec::new();
     while let Some(row) = rows.try_next().await? {
         if entities.len() == MAXIMUM_MANAGER_RECORDS {
@@ -2078,7 +2186,7 @@ fn lease_grant(
 fn profile_matches(environment: &str, profile_id: &str) -> bool {
     matches!(
         (environment, profile_id),
-        ("paper", "PAPER_BINANCE_USDM")
+        ("paper", "PAPER_BINANCE_USDM" | "PAPER_OKX_SWAP")
             | ("sandbox", "SANDBOX_BINANCE_USDM")
             | ("live", "LIVE_BINANCE_USDM")
     )

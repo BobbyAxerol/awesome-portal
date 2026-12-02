@@ -150,12 +150,12 @@
     {
       "id": "market_context_rust_adapter",
       "file": "services/portal-execution-edge-rs/crates/manager-extension-contract/src/lib.rs",
-      "sha256": "sha256:a95bce3da952419c5fc724f1869324053541beb4dbcae7ef0ac74a38739113c8"
+      "sha256": "sha256:44e3099db01c12b1bd4fd8c05886aebbcbf8b8029fd5b35f125a5c2705abf9e4"
     },
     {
       "id": "manager_projection",
       "file": "services/portal-execution-edge-rs/crates/manager-projection/src/lib.rs",
-      "sha256": "sha256:c8c1a47d3ccfc704ba5277d0c8b521dc0187757cca48b95ad9ae4673c9e6453c"
+      "sha256": "sha256:39de461073d1677af23f2b7c14c0231f70c2fd805251381507679903bf5fca46"
     },
     {
       "id": "frontend_execution_route",

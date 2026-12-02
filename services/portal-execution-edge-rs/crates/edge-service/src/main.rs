@@ -32,7 +32,7 @@ use analytics::{
     ManagerQueryAnalyticsFact, ManagerQueryAnalyticsInput, PopulationCompleteness,
 };
 use axum::{
-    extract::{Path as AxumPath, Query, State},
+    extract::{Path as AxumPath, Query, RawQuery, State},
     http::{
         header::{AUTHORIZATION, RETRY_AFTER},
         HeaderMap, HeaderValue, StatusCode,
@@ -61,7 +61,9 @@ use manager_compat_authority::{
     ManagerCompatibilityAuthority, ManagerRequestContext, DELEGATED_RESOURCE,
     SOURCE_DB_IDENTITY_MISMATCH_CODE,
 };
-use manager_extension_contract::{ManagerExtensionRead, ManagerExtensionRequest};
+use manager_extension_contract::{
+    ExtensionContractError, ManagerExtensionRead, ManagerExtensionRequest,
+};
 use manager_projection::ManagerMaterializationLimits;
 use manager_v2_client::{
     ManagerV2Client, ManagerV2ClientConfig, ManagerV2ClientError, ManagerV2ClientLimits,
@@ -231,6 +233,10 @@ struct EdgeConfig {
     /// Opt-in source-fact JSON bounds; not allocator/RSS or SQL working-set limits.
     manager_projection_materialization_limits: Option<ManagerMaterializationLimits>,
     manager_projection_s1_source_id: Option<String>,
+    /// Recent window of the accumulating projection feeds in days; 0 = off (full history), which is the default.
+    manager_projection_retention_days: u32,
+    /// Ceiling on SOURCE pages read per feed and cycle (200 rows per page); 1..=1000, default 400.
+    manager_projection_maximum_feed_pages: usize,
     manager_event_ledger_enabled: RuntimeGate,
     manager_event_ledger_reanchor_authorized: RuntimeGate,
     manager_event_ledger_admission_file: Option<PathBuf>,
@@ -427,6 +433,15 @@ impl EdgeConfig {
         {
             return Err(ConfigError::Invalid("EDGE_MANAGER_PROJECTION_S1_SOURCE_ID"));
         }
+        let manager_projection_retention_days = u32::try_from(bounded_usize(
+            "EDGE_MANAGER_PROJECTION_RETENTION_DAYS",
+            0,
+            0,
+            3_650,
+        )?)
+        .map_err(|_| ConfigError::Invalid("EDGE_MANAGER_PROJECTION_RETENTION_DAYS"))?;
+        let manager_projection_maximum_feed_pages =
+            bounded_usize("EDGE_MANAGER_PROJECTION_MAXIMUM_FEED_PAGES", 400, 1, 1_000)?;
         let manager_event_ledger_enabled =
             RuntimeGate::from(strict_boolean("EDGE_MANAGER_EVENT_LEDGER_ENABLED", false)?);
         if manager_event_ledger_enabled.is_enabled() && !manager_v2_read_enabled.is_enabled() {
@@ -508,6 +523,8 @@ impl EdgeConfig {
             manager_projection_class_intervals,
             manager_projection_materialization_limits,
             manager_projection_s1_source_id,
+            manager_projection_retention_days,
+            manager_projection_maximum_feed_pages,
             manager_event_ledger_enabled,
             manager_event_ledger_reanchor_authorized,
             manager_event_ledger_admission_file,
@@ -1220,6 +1237,7 @@ fn private_router(state: AppState) -> Router {
             "/internal/v2/manager/market/latest",
             get(manager_market_latest),
         )
+        .route("/internal/v2/manager/publication", get(manager_publication))
         .route(
             "/internal/v2/manager/market/candles",
             get(manager_market_candles),
@@ -1726,12 +1744,39 @@ fn manager_projection_authorize(
         .current_source_map
         .screen(screen_id)
         .map_err(|error| current_source_mapping_error(&error))?;
-    if claims.profile_id.as_deref() != Some(binding.manager_profile_id.as_str())
-        || state.manager_v2_profile_id.as_deref() != Some(binding.manager_profile_id.as_str())
-    {
+    let accepted = accepted_projection_profile(
+        &state.environment,
+        binding.manager_profile_id.as_str(),
+        state.manager_v2_profile_id.as_deref(),
+    )
+    .ok_or_else(|| StatusCode::FORBIDDEN.into_response())?;
+    if claims.profile_id.as_deref() != Some(accepted) {
         return Err(StatusCode::FORBIDDEN.into_response());
     }
     Ok(())
+}
+
+/// Manager profiles, besides the compiled current-source binding of the environment, that may read the
+/// Portal-owned projection (N25 query-analytics). Exact `(environment, profile)` tuples only, never a prefix.
+const EXTRA_PROJECTION_PROFILES: [(&str, &str); 1] = [("paper", "PAPER_OKX_SWAP")];
+
+/// The profile a projection read is authorised for: the Edge's own bound profile, and only when it is the
+/// compiled binding of the environment or an exact allow-listed tuple for that environment.
+fn accepted_projection_profile<'a>(
+    environment: &str,
+    binding_profile: &'a str,
+    bound_profile: Option<&'a str>,
+) -> Option<&'a str> {
+    let bound = bound_profile?;
+    if bound == binding_profile
+        || EXTRA_PROJECTION_PROFILES
+            .iter()
+            .any(|(env, profile)| *env == environment && *profile == bound)
+    {
+        Some(bound)
+    } else {
+        None
+    }
 }
 
 fn current_execution_profile(environment: &str) -> Option<ExecutionProfile> {
@@ -2019,6 +2064,48 @@ async fn manager_market_latest(
             _ => None,
         },
     )
+}
+
+/// Relays the one fixed Manager publication page.  No argument exists: any
+/// query string is refused, the Edge validates the envelope and byte bound and
+/// carries the TS document unchanged (no revision stamping, no store).
+async fn manager_publication(
+    State(state): State<AppState>,
+    RawQuery(query): RawQuery,
+    headers: HeaderMap,
+) -> Response {
+    let access = match manager_extension_request_client(&state, &headers) {
+        Ok(access) => access,
+        Err(response) => return response,
+    };
+    if query.is_some_and(|query| !query.is_empty()) {
+        return manager_problem(
+            StatusCode::BAD_REQUEST,
+            "MANAGER_PUBLICATION_QUERY_INVALID",
+            "The Manager publication read takes no query arguments.",
+        );
+    }
+    let request = ManagerExtensionRequest::publication();
+    let read =
+        admitted_manager_extension_execute(&state, access.profile_id, access.client, &request)
+            .await;
+    if matches!(
+        &read,
+        Err(ManagerExtensionDispatchError::Client(
+            ManagerV2ClientError::ResponseTooLarge
+                | ManagerV2ClientError::Extension(ExtensionContractError::PublicationTooLarge)
+        ))
+    ) {
+        return manager_problem(
+            StatusCode::BAD_GATEWAY,
+            "MANAGER_PUBLICATION_RESPONSE_TOO_LARGE",
+            "The Manager publication is above the single-page byte bound.",
+        );
+    }
+    manager_extension_read_response(read, |read| match read {
+        ManagerExtensionRead::Publication(envelope) => Some(envelope.into_wire()),
+        _ => None,
+    })
 }
 
 /// Relays one bounded current OHLCV range.  Query range and cardinality stay
@@ -2932,7 +3019,7 @@ async fn binding_exposure(
     AxumPath(binding_id): AxumPath<String>,
     headers: HeaderMap,
 ) -> Response {
-    let Ok(binding_id) = screen_identifier(binding_id) else {
+    let Ok(binding_id) = binding_identifier(binding_id) else {
         return StatusCode::BAD_REQUEST.into_response();
     };
     let resource = format!(
@@ -4115,6 +4202,43 @@ fn screen_identifier(raw: String) -> Result<CanonicalId, StatusCode> {
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-'))
     {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    CanonicalId::parse(raw).map_err(|_| StatusCode::BAD_REQUEST)
+}
+
+/// Binding identifier for `account-broker-360/:binding_id/exposure` only.
+///
+/// A plain identifier keeps the exact `screen_identifier` rule.  A composite
+/// virtual-account binding id joins 2..=8 segments with `@`
+/// (`va@v1@paper@okx@<name>@<hash>`); every segment is
+/// `[A-Za-z0-9][A-Za-z0-9._-]{0,126}` and `..` is refused.  The whole value
+/// stays within 128 bytes.  Everything else (percent, slash, backslash,
+/// semicolon, query/fragment marks, whitespace, control bytes, non-ASCII) is
+/// outside the byte set and is refused before the id reaches the authz
+/// resource string or the store.  Other screen routes are not widened.
+fn binding_identifier(raw: String) -> Result<CanonicalId, StatusCode> {
+    if !raw.contains('@') {
+        return screen_identifier(raw);
+    }
+    if raw.len() > 128 || raw.contains("..") {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    let mut segments = 0_usize;
+    for segment in raw.split('@') {
+        segments += 1;
+        let bytes = segment.as_bytes();
+        let valid = !bytes.is_empty()
+            && bytes.len() <= 127
+            && bytes[0].is_ascii_alphanumeric()
+            && bytes
+                .iter()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-'));
+        if !valid {
+            return Err(StatusCode::BAD_REQUEST);
+        }
+    }
+    if !(2..=8).contains(&segments) {
         return Err(StatusCode::BAD_REQUEST);
     }
     CanonicalId::parse(raw).map_err(|_| StatusCode::BAD_REQUEST)
@@ -5998,6 +6122,89 @@ mod tests {
         assert_eq!(response.status(), StatusCode::FORBIDDEN);
     }
 
+    #[test]
+    fn accepted_projection_profile_is_an_exact_allow_list() {
+        let binance = "PAPER_BINANCE_USDM";
+        let okx = "PAPER_OKX_SWAP";
+        assert_eq!(
+            accepted_projection_profile("paper", binance, Some(binance)),
+            Some(binance)
+        );
+        assert_eq!(
+            accepted_projection_profile("paper", binance, Some(okx)),
+            Some(okx)
+        );
+        for (environment, bound) in [
+            ("paper", "PAPER_OKX"),
+            ("paper", "PAPER_OKX_SWAP "),
+            ("paper", "paper_okx_swap"),
+            ("paper", "SANDBOX_BINANCE_USDM"),
+            ("paper", "PAPER_DNSE_VNM"),
+            ("sandbox", okx),
+            ("live", okx),
+        ] {
+            let binding = match environment {
+                "sandbox" => "SANDBOX_BINANCE_USDM",
+                "live" => "LIVE_BINANCE_USDM",
+                _ => binance,
+            };
+            assert_eq!(
+                accepted_projection_profile(environment, binding, Some(bound)),
+                None
+            );
+        }
+        assert_eq!(accepted_projection_profile("paper", binance, None), None);
+        assert_eq!(
+            accepted_projection_profile(
+                "sandbox",
+                "SANDBOX_BINANCE_USDM",
+                Some("SANDBOX_BINANCE_USDM")
+            ),
+            Some("SANDBOX_BINANCE_USDM")
+        );
+        assert_eq!(
+            accepted_projection_profile("live", "LIVE_BINANCE_USDM", Some("LIVE_BINANCE_USDM")),
+            Some("LIVE_BINANCE_USDM")
+        );
+    }
+
+    #[tokio::test]
+    async fn manager_projection_gate_binds_claims_to_the_edge_profile_for_okx_and_binance() {
+        let signer = delegation_test_signer();
+        let screen_id = "EXECUTION_ALPHA_360_SCREEN";
+        let resource = format!("{CURRENT_SOURCE_RESOURCE_PREFIX}{screen_id}:read");
+        for (edge_profile, claim_profile, allowed) in [
+            ("PAPER_OKX_SWAP", "PAPER_OKX_SWAP", true),
+            ("PAPER_BINANCE_USDM", "PAPER_BINANCE_USDM", true),
+            ("PAPER_BINANCE_USDM", "PAPER_OKX_SWAP", false),
+            ("PAPER_OKX_SWAP", "PAPER_BINANCE_USDM", false),
+            ("PAPER_OKX_SWAP", "PAPER_UNKNOWN_SWAP", false),
+            ("PAPER_UNKNOWN_SWAP", "PAPER_UNKNOWN_SWAP", false),
+            ("PAPER_OKX_SWAP", "SANDBOX_BINANCE_USDM", false),
+        ] {
+            let verifier = DelegationVerifier::from_jwks_json(
+                &signer.jwks,
+                "portal-control-api",
+                "portal-execution-edge-paper",
+                60,
+                3,
+            )
+            .unwrap();
+            let mut state = disabled_manager_state(verifier);
+            state.manager_v2_profile_id = Some(edge_profile.to_owned());
+            let mut claims = manager_claims(Utc::now().timestamp(), &resource);
+            claims.profile_id = Some(claim_profile.to_owned());
+            let token = signed_manager_claims(&signer, &claims);
+            let mut headers = HeaderMap::new();
+            headers.insert(AUTHORIZATION, format!("Bearer {token}").parse().unwrap());
+            assert_eq!(
+                manager_projection_authorize(&state, &headers, screen_id).is_ok(),
+                allowed,
+                "edge={edge_profile} claims={claim_profile}"
+            );
+        }
+    }
+
     #[tokio::test]
     async fn n15b_current_source_screen_is_exact_and_unbound_source_stays_dark() {
         let signer = delegation_test_signer();
@@ -6519,6 +6726,58 @@ mod tests {
         assert!(screen_identifier("../other".to_owned()).is_err());
         assert!(screen_identifier("id:other".to_owned()).is_err());
         assert!(screen_identifier("x".repeat(129)).is_err());
+        // The generic screen identifier never accepts '@': only the binding route widens.
+        assert!(screen_identifier("va@v1@paper@okx@name@hash".to_owned()).is_err());
+    }
+
+    #[test]
+    fn binding_identifier_accepts_composite_ids_and_refuses_everything_else() {
+        let ok = |raw: &str| binding_identifier(raw.to_owned()).is_ok();
+        // Legacy plain ids keep the old rule exactly.
+        assert!(ok("PF_1.alpha-2"));
+        assert!(ok("_legacy-leading"));
+        assert!(!ok(""));
+        assert!(!ok("id:other"));
+        // Composite ids: 2..=8 segments.
+        assert!(ok("va@v1@paper@okx@alpha-1@0a1b2c3d"));
+        assert!(ok("a@b"));
+        assert!(ok("a@b@c@d@e@f@g@h"));
+        assert!(!ok("a@b@c@d@e@f@g@h@i"));
+        // Segment shape.
+        assert!(!ok("@a"));
+        assert!(!ok("a@"));
+        assert!(!ok("a@@b"));
+        assert!(!ok("a@.b"));
+        assert!(!ok("a@_b"));
+        assert!(!ok("a@-b"));
+        assert!(ok("a@b.c_d-e"));
+        assert!(!ok("a@b..c"));
+        assert!(!ok("a..b@c"));
+        // Forbidden bytes.
+        for bad in [
+            "a@b%40c",
+            "a@b/c",
+            "a@b\\c",
+            "a@b;c",
+            "a@b?c",
+            "a@b#c",
+            "a@b c",
+            "a@b\tc",
+            "a@b\nc",
+            "a@b\u{0}c",
+            "a@b:c",
+            "a@bé",
+            " a@b",
+            "a@b ",
+        ] {
+            assert!(!ok(bad), "{bad:?} must be refused");
+        }
+        // Bounds: 128 bytes total, 127 per segment.
+        let long_segment = "x".repeat(127);
+        assert!(ok(&format!("a@{}", &long_segment[..126])));
+        assert!(!ok(&format!("a@{long_segment}")));
+        assert!(!ok(&format!("{}@{}", "x".repeat(64), "y".repeat(64))));
+        assert!(ok(&format!("{}@{}", "x".repeat(64), "y".repeat(63))));
     }
 
     #[test]

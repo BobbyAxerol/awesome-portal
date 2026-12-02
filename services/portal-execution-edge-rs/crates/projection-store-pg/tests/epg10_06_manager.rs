@@ -69,9 +69,13 @@ struct Fixture {
     epoch: Uuid,
     lease: ManagerProjectionLeaseGrant,
     catalogue: String,
+    profile_id: &'static str,
 }
 impl Fixture {
     async fn new() -> Self {
+        Self::with_profile("PAPER_BINANCE_USDM").await
+    }
+    async fn with_profile(profile_id: &'static str) -> Self {
         assert_eq!(std::env::var("EPG10_TEST_ONLY").as_deref(), Ok("1"));
         let url = std::env::var("TEST_PROJECTION_DATABASE_URL")
             .expect("owned disposable PG required; never skip");
@@ -129,12 +133,13 @@ impl Fixture {
             epoch,
             lease,
             catalogue,
+            profile_id,
         }
     }
     fn cycle(&self, view: &View, step: i64) -> ManagerCycleCommitInput {
         ManagerCycleCommitInput {
             cycle_id: id("unresolved"),
-            profile_id: "PAPER_BINANCE_USDM".to_owned(),
+            profile_id: self.profile_id.to_owned(),
             catalogue_digest: self.catalogue.clone(),
             source_input_digest: hash(&(ADAPTER, &self.catalogue, view)),
             feed_count: 13,
@@ -369,6 +374,283 @@ async fn manager_recurrence_restores_full_snapshot_oracle() {
     assert_ne!(last.cycle_id, first.cycle_id);
     assert_eq!((applied, removed), (1, 0));
     assert_eq!(f.journal_count().await, 130);
+}
+
+#[tokio::test]
+async fn okx_paper_profile_commits_and_reads_back_through_the_store() {
+    let f = Fixture::with_profile("PAPER_OKX_SWAP").await;
+    let a = rows(16);
+    let (cycle, _, applied, removed) = f.commit(&a, 1).await;
+    assert_eq!((applied, removed), (16, 0));
+    assert_eq!(cycle.profile_id, "PAPER_OKX_SWAP");
+    let stored: Vec<String> = sqlx::query_scalar(
+        "SELECT profile_id FROM portal_projection.manager_projection_cycles WHERE epoch_id=$1",
+    )
+    .bind(f.epoch)
+    .fetch_all(&f.pool)
+    .await
+    .unwrap();
+    assert_eq!(stored, vec!["PAPER_OKX_SWAP".to_owned()]);
+    let commits: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM portal_projection.manager_projection_commits WHERE epoch_id=$1 AND profile_id='PAPER_OKX_SWAP'",
+    )
+    .bind(f.epoch)
+    .fetch_one(&f.pool)
+    .await
+    .unwrap();
+    assert!(commits > 0);
+    // assert_oracle inside commit() already read every row back through load_entity.
+    let mut wrong = f.cycle(&a, 2);
+    wrong.profile_id = "PAPER_OKX_USDM".to_owned();
+    assert!(f
+        .store
+        .manager_projection_cycle_id(&f.scope, f.epoch, f.lease.proof(), &wrong)
+        .await
+        .is_err());
+}
+
+#[tokio::test]
+async fn lease_same_owner_reclaims_other_owner_busy_expired_taken_and_stale_writer_refused() {
+    let f = Fixture::new().await;
+    let owner = hash(&"TEST_ONLY.owner");
+    let ttl = Duration::from_secs(300);
+    let old = f.lease.proof();
+    // same lease id again: idempotent AlreadyHeld, same fence
+    match f
+        .store
+        .acquire_manager_projection_lease(&f.scope, f.epoch, old.lease_id, &owner, ttl)
+        .await
+        .unwrap()
+    {
+        ManagerProjectionLeaseAcquireOutcome::AlreadyHeld(grant) => {
+            assert_eq!(grant.proof().fencing_token, old.fencing_token);
+        }
+        ManagerProjectionLeaseAcquireOutcome::Acquired(_) => {
+            panic!("same lease id must be AlreadyHeld")
+        }
+    }
+    // another owner is busy
+    assert!(matches!(
+        f.store
+            .acquire_manager_projection_lease(
+                &f.scope,
+                f.epoch,
+                Uuid::now_v7(),
+                &hash(&"TEST_ONLY.other"),
+                ttl
+            )
+            .await,
+        Err(StoreError::ManagerProjectionLeaseBusy)
+    ));
+    // same owner, new lease id (restarted process): reclaims with a higher fence
+    let reclaimed = match f
+        .store
+        .acquire_manager_projection_lease(&f.scope, f.epoch, Uuid::now_v7(), &owner, ttl)
+        .await
+        .unwrap()
+    {
+        ManagerProjectionLeaseAcquireOutcome::Acquired(grant) => grant,
+        ManagerProjectionLeaseAcquireOutcome::AlreadyHeld(_) => {
+            panic!("a new lease id is a new grant")
+        }
+    };
+    assert_eq!(reclaimed.proof().fencing_token, old.fencing_token + 1);
+    assert_ne!(reclaimed.proof().lease_id, old.lease_id);
+    // the old incarnation is a stale writer now
+    assert!(matches!(
+        f.store
+            .release_manager_projection_lease(&f.scope, f.epoch, old)
+            .await,
+        Err(StoreError::ManagerProjectionLeaseLost)
+    ));
+    let view = rows(2);
+    let mut stale_cycle = f.cycle(&view, 1);
+    stale_cycle.cycle_id = id("unresolved");
+    assert!(f
+        .store
+        .manager_projection_cycle_id(&f.scope, f.epoch, old, &stale_cycle)
+        .await
+        .is_err());
+    // release, then a different owner takes the expired lease with a still higher fence; releasing twice is refused
+    f.store
+        .release_manager_projection_lease(&f.scope, f.epoch, reclaimed.proof())
+        .await
+        .unwrap();
+    assert!(matches!(
+        f.store
+            .release_manager_projection_lease(&f.scope, f.epoch, reclaimed.proof())
+            .await,
+        Err(StoreError::ManagerProjectionLeaseLost)
+    ));
+    let taken = match f
+        .store
+        .acquire_manager_projection_lease(
+            &f.scope,
+            f.epoch,
+            Uuid::now_v7(),
+            &hash(&"TEST_ONLY.other"),
+            ttl,
+        )
+        .await
+        .unwrap()
+    {
+        ManagerProjectionLeaseAcquireOutcome::Acquired(grant) => grant,
+        ManagerProjectionLeaseAcquireOutcome::AlreadyHeld(_) => {
+            panic!("expired lease must be taken")
+        }
+    };
+    assert_eq!(
+        taken.proof().fencing_token,
+        reclaimed.proof().fencing_token + 1
+    );
+}
+
+#[tokio::test]
+async fn state_digest_over_digest_columns_equals_digest_over_full_entities() {
+    // commit() seals with the digest-column loader and then asserts the receipt against an oracle built from
+    // fully loaded entities (load_entity, payload included): byte-identical digests on the same data.
+    let f = Fixture::new().await;
+    let mut view = rows(64);
+    for payload in view.values_mut() {
+        payload["note"] = json!("x".repeat(4096));
+    }
+    let (_, receipt, applied, _) = f.commit(&view, 1).await;
+    assert_eq!(applied, 64);
+    assert!(receipt.state_digest.starts_with("sha256:"));
+    let (_, again, applied, _) = f.commit(&view, 2).await;
+    assert_eq!(applied, 0);
+    assert_eq!(again.state_digest, receipt.state_digest);
+}
+
+fn order_row(updated_at: &str, status: &str) -> Value {
+    json!({
+        "change_label": "PORTAL_PROJECTION_DELTA",
+        "source_feed": "manager.order",
+        "source_relation": "public.orders",
+        "fields": {
+            "updated_at": {"kind": "TIMESTAMP", "value": updated_at},
+            "status": {"kind": "TEXT", "value": status},
+        },
+    })
+}
+
+/// One poll of every kind; the Order kind goes through the retention-absence method with `cutoff`.
+async fn retention_poll(
+    f: &Fixture,
+    view: &View,
+    step: i64,
+    cutoff: Option<DateTime<Utc>>,
+) -> Result<(usize, usize, String), StoreError> {
+    let cycle = f.resolve(view, step).await;
+    let (mut applied, mut removed) = (0, 0);
+    for kind in KINDS {
+        let input = f.snapshot(view, &cycle, kind);
+        let committed_at = cycle.source_read_at + TimeDelta::milliseconds(100);
+        let receipt = if kind == ProjectionEntityKind::Order {
+            f.store
+                .commit_manager_projection_poll_with_retention_absence(
+                    &f.scope,
+                    f.epoch,
+                    f.lease.proof(),
+                    &input,
+                    &BTreeMap::new(),
+                    committed_at,
+                    cutoff,
+                )
+                .await?
+        } else {
+            f.store
+                .commit_manager_projection_snapshot(
+                    &f.scope,
+                    f.epoch,
+                    f.lease.proof(),
+                    &input,
+                    committed_at,
+                )
+                .await?
+        };
+        if !receipt.already_durable {
+            applied += receipt.applied_count;
+            removed += receipt.removed_count;
+        }
+    }
+    let sealed = f.seal(&cycle).await;
+    Ok((applied, removed, sealed.state_digest))
+}
+
+#[tokio::test]
+async fn retention_window_retires_only_entities_whose_stored_fields_are_outside_it() {
+    let f = Fixture::new().await;
+    let cutoff = DateTime::parse_from_rfc3339("2026-11-18T00:00:00Z")
+        .unwrap()
+        .with_timezone(&Utc);
+    let (old, recent) = ("2026-11-01T00:00:00Z", "2026-11-24T00:00:00Z");
+    let full: View = BTreeMap::from([
+        ("TEST_ONLY.order.0000".to_owned(), order_row(old, "FILLED")),
+        (
+            "TEST_ONLY.order.0001".to_owned(),
+            order_row(old, "CANCELED"),
+        ),
+        (
+            "TEST_ONLY.order.0002".to_owned(),
+            order_row(recent, "FILLED"),
+        ),
+        ("TEST_ONLY.order.0003".to_owned(), order_row(old, "NEW")),
+    ]);
+    let (_, first, _, _) = f.commit(&full, 1).await;
+    let before = f.xmin().await;
+    let journal_before = f.journal_count().await;
+    let omit = |keys: &[&str]| -> View {
+        let mut view = full.clone();
+        for key in keys {
+            view.remove(*key);
+        }
+        view
+    };
+    let missing = |result: Result<(usize, usize, String), StoreError>| {
+        matches!(
+            result,
+            Err(StoreError::ManagerProjectionMissingAbsenceAuthority)
+        )
+    };
+    // (b) an entity INSIDE the window that vanishes stays unproven, (d) an old order that is not terminal too,
+    // (c) without a cutoff the behaviour is the strict one even for an old terminal order.
+    assert!(missing(
+        retention_poll(&f, &omit(&["TEST_ONLY.order.0002"]), 2, Some(cutoff)).await
+    ));
+    assert!(missing(
+        retention_poll(&f, &omit(&["TEST_ONLY.order.0003"]), 2, Some(cutoff)).await
+    ));
+    assert!(missing(
+        retention_poll(&f, &omit(&["TEST_ONLY.order.0000"]), 2, None).await
+    ));
+    assert!(missing(
+        retention_poll(
+            &f,
+            &omit(&["TEST_ONLY.order.0000", "TEST_ONLY.order.0002"]),
+            2,
+            Some(cutoff)
+        )
+        .await
+    ));
+    assert_eq!(f.xmin().await, before);
+    assert_eq!(f.journal_count().await, journal_before);
+    f.assert_oracle(&full, &first.state_digest).await;
+    // (a) the two old terminal orders leave the window: retired by the ordinary tombstone
+    let retained = omit(&["TEST_ONLY.order.0000", "TEST_ONLY.order.0001"]);
+    let (applied, removed, digest) = retention_poll(&f, &retained, 3, Some(cutoff))
+        .await
+        .unwrap();
+    assert_eq!((applied, removed), (0, 2));
+    assert_eq!(f.journal_count().await, journal_before + 2);
+    f.assert_oracle(&retained, &digest).await;
+    // repeating the same poll is a no-op with the same state digest (deterministic, replayable)
+    let (applied, removed, again) = retention_poll(&f, &retained, 4, Some(cutoff))
+        .await
+        .unwrap();
+    assert_eq!((applied, removed), (0, 0));
+    assert_eq!(again, digest);
+    assert_eq!(f.journal_count().await, journal_before + 2);
 }
 
 #[tokio::test]
@@ -1396,6 +1678,7 @@ async fn source_health_rollback_invalidates_retained_proof_until_full_recovery()
         epoch: next_epoch,
         lease: next_lease,
         catalogue: old.catalogue.clone(),
+        profile_id: old.profile_id,
     };
     let next_attempt = next
         .store
@@ -2821,4 +3104,33 @@ async fn manager_empty_fast_account_feed_deletes_without_borrowing_slow_policy_c
     assert_eq!(semantic_state_digest(&[kept]).unwrap(), sealed.state_digest);
     assert_eq!(f.xmin().await.get(policy), before.get(policy));
     assert_eq!(f.journal_count().await, 3);
+}
+
+fn hwm_kib() -> u64 {
+    std::fs::read_to_string("/proc/self/status")
+        .unwrap()
+        .lines()
+        .find_map(|l| l.strip_prefix("VmHWM:"))
+        .and_then(|v| v.trim().trim_end_matches("kB").trim().parse().ok())
+        .unwrap()
+}
+
+/// Peak-RSS probe: `RSS_PROBE_ROWS=13000 cargo test ... rss_probe -- --ignored --nocapture`.
+#[tokio::test]
+#[ignore = "measurement only"]
+async fn rss_probe() {
+    let n: usize = std::env::var("RSS_PROBE_ROWS").unwrap().parse().unwrap();
+    let f = Fixture::new().await;
+    let mut view = rows(n);
+    for (i, (_, payload)) in view.iter_mut().enumerate() {
+        payload["note"] = json!(format!("{i:0>1000}")); // ~1 KiB per record, like the OKX epoch (14 MB / 12.9k)
+    }
+    let before = hwm_kib();
+    let cycle = f.resolve(&view, 1).await;
+    f.commit_snapshots(&view, &cycle).await;
+    let _ = f.seal(&cycle).await;
+    println!(
+        "RSS_PROBE rows={n} VmHWM_before={before}KiB VmHWM_after={}KiB",
+        hwm_kib()
+    );
 }

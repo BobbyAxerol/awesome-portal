@@ -16,8 +16,7 @@ use manager_projection::{
     ManagerFeedKeyGuard, ManagerFeedSnapshot, ManagerMaterializationError,
     ManagerMaterializationLimits, ManagerProjectionCycle, ManagerProjectionFact,
     ManagerProjectionFeed, ManagerProjectionProfile, ManagerProjectionSource, ProjectionMapError,
-    FEEDS, MANAGER_PROJECTION_ADAPTER_VERSION, MAXIMUM_CYCLE_RECORDS, MAXIMUM_FEED_PAGES,
-    MAXIMUM_FEED_RECORDS,
+    FEEDS, MANAGER_PROJECTION_ADAPTER_VERSION, MAXIMUM_CYCLE_RECORDS, MAXIMUM_FEED_RECORDS,
 };
 use manager_v2_client::{ManagerV2Client, ManagerV2ClientConfig, ManagerV2ClientError};
 use manager_v2_contract::{
@@ -152,13 +151,30 @@ impl ManagerProjectionFeedCache {
                 || snapshot.profile != profile
                 || snapshot.catalogue_digest != catalogue_digest
             {
-                return Err(ManagerProjectionCommandError::CycleMetadataDrift);
+                return Err(drift(format!(
+                    "refresh feed={} known_feed={} profile_match={} catalogue_match={}",
+                    snapshot.feed.feed_id,
+                    FEEDS.contains(&snapshot.feed),
+                    snapshot.profile == profile,
+                    snapshot.catalogue_digest == catalogue_digest
+                )));
             }
             if let Some(previous) = next.feeds.get(snapshot.feed.feed_id) {
                 match (&previous.source_snapshot, &snapshot.source_snapshot) {
                     (Some(old), Some(new)) if new.follows(old) => {}
                     (None, None) => {}
-                    _ => return Err(ManagerProjectionCommandError::CycleMetadataDrift),
+                    (old, new) => {
+                        return Err(drift(format!(
+                            "refresh feed={} source_snapshot old_present={} new_present={} follows={}",
+                            snapshot.feed.feed_id,
+                            old.is_some(),
+                            new.is_some(),
+                            match (old, new) {
+                                (Some(old), Some(new)) => new.follows(old).to_string(),
+                                _ => "n/a".to_owned(),
+                            }
+                        )));
+                    }
                 }
             }
             next.feeds.insert(snapshot.feed.feed_id, Arc::new(snapshot));
@@ -303,6 +319,16 @@ async fn run_once_mode(
     let source_attempt = store
         .begin_manager_source_attempt(&scope, Duration::from_millis(grace_ms))
         .await?;
+    // The lease of this cycle, kept outside the cycle future so an error path can release it (a lease left
+    // held by a failed cycle would otherwise block the next cycle until its TTL expires).
+    let held_lease: std::sync::Mutex<
+        Option<(Uuid, projection_store_pg::ManagerProjectionLeaseProof)>,
+    > = std::sync::Mutex::new(None);
+    let cycle_started = std::time::Instant::now();
+    // One retention cutoff for the whole cycle: it is both the filter of every feed read and the absence proof
+    // handed to the store, so a row that left the window is retired and nothing else may vanish.
+    let cycle_retention_cutoff =
+        retention_cutoff(config.manager_projection_retention_days, Utc::now());
     let outcome: Result<ProjectionCycleAttempt, ManagerProjectionCommandError> = async {
         let source_ca = read_nonempty_bytes(&config.source_ca_file)?;
         let identity_path = config
@@ -360,6 +386,7 @@ async fn run_once_mode(
                 )
             })
             .transpose()?;
+        let mut load_stats = CycleLoadStats::default();
         let refreshed_feeds = load_feeds(
             &store,
             config,
@@ -371,8 +398,11 @@ async fn run_once_mode(
             &refreshed_classes,
             config.manager_projection_class_intervals,
             materialization_budget.as_mut(),
+            &mut load_stats,
+            cycle_retention_cutoff,
         )
         .await?;
+        let loaded_at = cycle_started.elapsed();
         // Only install the updated cache after the complete candidate has passed
         // projection persistence/lease validation. A failure leaves the last
         // complete state intact and cannot publish a partial class as truth.
@@ -388,6 +418,7 @@ async fn run_once_mode(
                 config.manager_projection_class_intervals.fastest(),
             )?
             .build()?;
+        let built_at = cycle_started.elapsed();
         let feed_observations: BTreeMap<_, _> = candidate_cache
             .feeds
             .iter()
@@ -431,6 +462,9 @@ async fn run_once_mode(
             ManagerProjectionLeaseAcquireOutcome::Acquired(grant)
             | ManagerProjectionLeaseAcquireOutcome::AlreadyHeld(grant) => grant,
         };
+        if let Ok(mut held) = held_lease.lock() {
+            *held = Some((epoch.epoch_id, lease.proof()));
+        }
         let occurrence = store
             .manager_projection_cycle_id(
                 &scope,
@@ -448,8 +482,18 @@ async fn run_once_mode(
                 },
             )
             .await?;
-        let cycle = cycle.bind_durable_cycle_id(occurrence)?;
-        commit_cycle(&store, &scope, epoch.epoch_id, lease.proof(), &cycle).await?;
+        let mut cycle = cycle.bind_durable_cycle_id(occurrence)?;
+        let snapshot_count = cycle.snapshots.len();
+        commit_cycle(
+            &store,
+            &scope,
+            epoch.epoch_id,
+            lease.proof(),
+            &mut cycle,
+            cycle_retention_cutoff,
+        )
+        .await?;
+        let committed_at = cycle_started.elapsed();
         let cycle_receipt = store
             .commit_manager_projection_cycle_with_source_health(
                 &scope,
@@ -486,6 +530,24 @@ async fn run_once_mode(
             } else {
                 (false, None)
             };
+        let sealed_at = cycle_started.elapsed();
+        info!(
+            retention_days = config.manager_projection_retention_days,
+            maximum_feed_pages = config.manager_projection_maximum_feed_pages,
+            pages_read = load_stats.pages,
+            rows_read = load_stats.rows_read,
+            rows_retained = load_stats.rows_retained,
+            records_in_cycle = cycle.record_count,
+            load_ms = loaded_at.as_millis(),
+            build_ms = (built_at - loaded_at).as_millis(),
+            commit_ms = (committed_at - built_at).as_millis(),
+            seal_ms = (sealed_at - committed_at).as_millis(),
+            "N24 Manager projection cycle phases"
+        );
+        // Taken before the release: after this point the error path must not release a second time.
+        if let Ok(mut held) = held_lease.lock() {
+            held.take();
+        }
         store
             .release_manager_projection_lease(&scope, epoch.epoch_id, lease.proof())
             .await?;
@@ -499,7 +561,7 @@ async fn run_once_mode(
                 cycle_id: cycle.cycle_id.as_str().to_owned(),
                 catalogue_digest,
                 feed_count: cycle.feed_count,
-                snapshot_count: cycle.snapshots.len(),
+                snapshot_count,
                 record_count: cycle.record_count,
                 state_digest: cycle_receipt.state_digest,
                 activated,
@@ -512,6 +574,16 @@ async fn run_once_mode(
     }
     .await;
     if outcome.is_err() {
+        let pending = held_lease.lock().ok().and_then(|mut held| held.take());
+        if let Some((epoch_id, proof)) = pending {
+            // Best effort: the lease may already be expired or replaced, which is fine.
+            if let Err(error) = store
+                .release_manager_projection_lease(&scope, epoch_id, proof)
+                .await
+            {
+                warn!(error = %error, "N24 could not release the lease of a failed cycle");
+            }
+        }
         match store
             .record_manager_source_failure_for_active_scope(&source_attempt)
             .await
@@ -847,6 +919,7 @@ pub async fn run_forever(config: &EdgeConfig) -> Result<(), ManagerProjectionCom
                     cycle_id = report.cycle_id,
                     record_count = report.record_count,
                     activated = report.activated,
+                    retention_days = config.manager_projection_retention_days,
                     classes = ?refreshed_classes,
                     "N24 Manager projection cadence cycle committed"
                 );
@@ -905,7 +978,11 @@ async fn load_catalogue(
             let digest = envelope.meta().catalogue_sha256().as_str().to_owned();
             let catalogue = envelope.into_data();
             if catalogue.catalogue_revision().as_str() != digest {
-                return Err(ManagerProjectionCommandError::CycleMetadataDrift);
+                return Err(drift(format!(
+                    "catalogue revision {} != meta catalogue_sha256 {}",
+                    catalogue.catalogue_revision().as_str(),
+                    digest
+                )));
             }
             Ok((catalogue, digest))
         }
@@ -934,7 +1011,11 @@ async fn load_and_validate_capabilities(
         ManagerRead::Available(ManagerPayload::Capabilities(envelope)) => {
             require_complete_source(envelope.meta())?;
             if envelope.meta().catalogue_sha256().as_str() != catalogue_digest {
-                return Err(ManagerProjectionCommandError::CycleMetadataDrift);
+                return Err(drift(format!(
+                    "capabilities meta catalogue_sha256 {} != catalogue {}",
+                    envelope.meta().catalogue_sha256().as_str(),
+                    catalogue_digest
+                )));
             }
             authority.validate_capabilities(envelope.data())?;
             Ok(())
@@ -956,6 +1037,8 @@ async fn load_feeds(
     classes: &[FeedClass],
     class_intervals: ManagerProjectionClassIntervals,
     mut materialization_budget: Option<&mut ManagerFactJsonBudget>,
+    stats: &mut CycleLoadStats,
+    window_cutoff: Option<DateTime<Utc>>,
 ) -> Result<Vec<ManagerFeedSnapshot>, ManagerProjectionCommandError> {
     if classes.is_empty() {
         return Err(ManagerProjectionCommandError::NoFeedClassesRequested);
@@ -979,6 +1062,8 @@ async fn load_feeds(
                 .map_err(|_| ManagerProjectionCommandError::InvalidPollInterval)?,
             remaining,
             materialization_budget.as_deref_mut(),
+            stats,
+            window_cutoff,
         )
         .await?;
         record_count = record_count
@@ -990,7 +1075,7 @@ async fn load_feeds(
     Ok(feeds)
 }
 
-#[allow(clippy::too_many_arguments)] // Feed collection shares the exact cycle bindings above.
+#[allow(clippy::too_many_arguments, clippy::too_many_lines)] // Feed collection shares the exact cycle bindings above.
 async fn load_feed(
     store: &PgProjectionStore,
     config: &EdgeConfig,
@@ -1003,6 +1088,8 @@ async fn load_feed(
     poll_interval_ms: i64,
     remaining_cycle_records: usize,
     mut materialization_budget: Option<&mut ManagerFactJsonBudget>,
+    stats: &mut CycleLoadStats,
+    window_cutoff: Option<DateTime<Utc>>,
 ) -> Result<ManagerFeedSnapshot, ManagerProjectionCommandError> {
     let mut cursor: Option<OpaqueCursor> = None;
     let mut seen_cursors = BTreeSet::new();
@@ -1013,9 +1100,13 @@ async fn load_feed(
     let mut oldest_page_boundary: Option<(DateTime<Utc>, DateTime<Utc>)> = None;
     loop {
         page_count += 1;
-        if page_count > MAXIMUM_FEED_PAGES {
-            return Err(ManagerProjectionCommandError::PageBoundExceeded);
-        }
+        check_feed_bounds(
+            page_count,
+            config.manager_projection_maximum_feed_pages,
+            0,
+            usize::MAX,
+        )?;
+        stats.pages += 1;
         let request = match feed.source {
             ManagerProjectionSource::Named(kind) => authority.projection_request(
                 catalogue,
@@ -1054,16 +1145,21 @@ async fn load_feed(
             config.manager_projection_s1_source_id.as_deref(),
         )?;
         accumulate_page_boundary(&mut oldest_page_boundary, meta.as_of(), source_read_at)?;
+        // Recent window: rows outside it are dropped page by page, before anything is accumulated, so the
+        // worker holds only the window (the pages are still all read: the Manager has no time filter).
+        stats.rows_read += records.len();
+        let records = apply_retention_window(records, feed, window_cutoff);
+        stats.rows_retained += records.len();
         let next_count = facts
             .len()
             .checked_add(records.len())
             .ok_or(ManagerProjectionCommandError::FeedBoundExceeded)?;
-        if next_count > MAXIMUM_FEED_RECORDS {
-            return Err(ManagerProjectionCommandError::FeedBoundExceeded);
-        }
-        if next_count > remaining_cycle_records {
-            return Err(ManagerProjectionCommandError::CycleBoundExceeded);
-        }
+        check_feed_bounds(
+            page_count,
+            config.manager_projection_maximum_feed_pages,
+            next_count,
+            remaining_cycle_records,
+        )?;
         for record in &records {
             // Named pages can decode any relation in the catalogue; the TS
             // feed contract binds each projection to one backing relation.
@@ -1087,8 +1183,8 @@ async fn load_feed(
             // The last page proves completeness, not that earlier pages were
             // observed at its later timestamp. Use conservative feed-wide
             // boundaries without claiming a transactional source snapshot.
-            let (oldest_as_of, oldest_read_at) =
-                oldest_page_boundary.ok_or(ManagerProjectionCommandError::CycleMetadataDrift)?;
+            let (oldest_as_of, oldest_read_at) = oldest_page_boundary
+                .ok_or_else(|| drift("final page without any accumulated page boundary"))?;
             let mut snapshot = ManagerFeedSnapshot::from_manager_meta(
                 feed,
                 profile,
@@ -1128,7 +1224,9 @@ fn accumulate_page_boundary(
     // Validate each pair before taking minima: otherwise one valid older
     // page could hide a different page whose source time is in the future.
     if as_of > source_read_at {
-        return Err(ManagerProjectionCommandError::CycleMetadataDrift);
+        return Err(drift(format!(
+            "page as_of {as_of} is after source_read_at {source_read_at}"
+        )));
     }
     *boundary = Some(match *boundary {
         Some((oldest_as_of, oldest_read_at)) => {
@@ -1223,6 +1321,61 @@ fn page_result(
     }
 }
 
+/// Counts of one cycle's source reads, logged once per cycle so growth is visible without a debugger.
+#[derive(Debug, Default, Clone, Copy)]
+struct CycleLoadStats {
+    pages: usize,
+    rows_read: usize,
+    rows_retained: usize,
+}
+
+/// The per-page bounds of one feed: the page ceiling counts SOURCE pages read, the feed and cycle caps count
+/// RETAINED rows (rows outside the retention window are not counted).
+fn check_feed_bounds(
+    page_count: usize,
+    maximum_pages: usize,
+    retained_total: usize,
+    remaining_cycle_records: usize,
+) -> Result<(), ManagerProjectionCommandError> {
+    if page_count > maximum_pages {
+        return Err(ManagerProjectionCommandError::PageBoundExceeded);
+    }
+    if retained_total > MAXIMUM_FEED_RECORDS {
+        return Err(ManagerProjectionCommandError::FeedBoundExceeded);
+    }
+    if retained_total > remaining_cycle_records {
+        return Err(ManagerProjectionCommandError::CycleBoundExceeded);
+    }
+    Ok(())
+}
+
+/// Start of the retention window, or `None` when it is off (0 days).
+fn retention_cutoff(days: u32, now: DateTime<Utc>) -> Option<DateTime<Utc>> {
+    (days > 0).then(|| now - chrono::TimeDelta::days(i64::from(days)))
+}
+
+fn apply_retention_window(
+    records: Vec<ManagerRecord>,
+    feed: ManagerProjectionFeed,
+    cutoff: Option<DateTime<Utc>>,
+) -> Vec<ManagerRecord> {
+    let Some(cutoff) = cutoff else {
+        return records;
+    };
+    records
+        .into_iter()
+        .filter(|record| {
+            !manager_projection::outside_retention_window(feed.feed_id, record.fields(), cutoff)
+        })
+        .collect()
+}
+
+/// Drift error with a static-site description built only from non-secret facts
+/// (relation/profile/venue identifiers, digests, counts, timestamps; never payloads).
+fn drift(detail: impl Into<String>) -> ManagerProjectionCommandError {
+    ManagerProjectionCommandError::CycleMetadataDrift(detail.into())
+}
+
 #[allow(clippy::too_many_arguments)] // All immutable request bindings are checked together.
 fn validate_m0_page(
     meta: &ManagerMeta,
@@ -1239,7 +1392,10 @@ fn validate_m0_page(
     );
     let Some(snapshot) = meta.source_snapshot() else {
         return if expected_source.is_some() && is_m0 {
-            Err(ManagerProjectionCommandError::CycleMetadataDrift)
+            Err(drift(format!(
+                "m0 relation {} page has no source_snapshot but a source pin is expected",
+                feed.source.relation_id()
+            )))
         } else {
             Ok(())
         };
@@ -1247,20 +1403,55 @@ fn validate_m0_page(
     let scope_matches = match (&snapshot.scope, snapshot.relation.as_str()) {
         (None, "public.portfolios") => true,
         (Some(scope), "public.account_balances") => {
-            scope.mode == profile.environment() && scope.venue == "BINANCE"
+            scope.mode == profile.environment() && scope.venue == profile.venue()
         }
         _ => false,
     };
-    if snapshot.relation != feed.source.relation_id()
-        || expected_source != Some(snapshot.source_id.as_str())
-        || !scope_matches
-        || snapshot.status != "COMPLETE"
-        || snapshot.reason.is_some()
-        || snapshot.total_in_scope != count as u64
-        || page_count != 1
-        || has_next
-    {
-        return Err(ManagerProjectionCommandError::CycleMetadataDrift);
+    let mut failed: Vec<String> = Vec::new();
+    if snapshot.relation != feed.source.relation_id() {
+        failed.push(format!(
+            "relation snapshot={} feed={}",
+            snapshot.relation,
+            feed.source.relation_id()
+        ));
+    }
+    if expected_source != Some(snapshot.source_id.as_str()) {
+        failed.push(format!(
+            "source_id snapshot={} expected={}",
+            snapshot.source_id,
+            expected_source.unwrap_or("none")
+        ));
+    }
+    if !scope_matches {
+        failed.push(format!(
+            "scope snapshot={:?} expected_mode={} expected_venue={} relation={}",
+            snapshot.scope.as_ref().map(|s| (&s.mode, &s.venue)),
+            profile.environment(),
+            profile.venue(),
+            snapshot.relation
+        ));
+    }
+    if snapshot.status != "COMPLETE" || snapshot.reason.is_some() {
+        failed.push(format!(
+            "status={} reason={:?}",
+            snapshot.status, snapshot.reason
+        ));
+    }
+    if snapshot.total_in_scope != count as u64 {
+        failed.push(format!(
+            "total_in_scope={} records={count}",
+            snapshot.total_in_scope
+        ));
+    }
+    if page_count != 1 || has_next {
+        failed.push(format!("page_count={page_count} has_next={has_next}"));
+    }
+    if !failed.is_empty() {
+        return Err(drift(format!(
+            "m0 feed={}: {}",
+            feed.feed_id,
+            failed.join("; ")
+        )));
     }
     Ok(())
 }
@@ -1286,7 +1477,20 @@ fn validate_page_meta(
                 || previous.catalogue_sha256() != current.catalogue_sha256()
         })
     {
-        return Err(ManagerProjectionCommandError::CycleMetadataDrift);
+        return Err(drift(format!(
+            "page meta profile_id={} expected={}; catalogue_sha256={} revision={}; as_of={} completeness={:?} has_next={has_next} previous_as_of={:?}; previous_profile_or_catalogue_differs={}",
+            current.profile_id(),
+            profile.profile_id(),
+            current.catalogue_sha256().as_str(),
+            catalogue.catalogue_revision().as_str(),
+            current.as_of(),
+            current.completeness(),
+            previous.map(ManagerMeta::as_of),
+            previous.is_some_and(|previous| {
+                previous.profile_id() != current.profile_id()
+                    || previous.catalogue_sha256() != current.catalogue_sha256()
+            })
+        )));
     }
     Ok(())
 }
@@ -1309,7 +1513,10 @@ fn require_complete_source(meta: &ManagerMeta) -> Result<(), ManagerProjectionCo
     if meta.completeness() == Completeness::Complete {
         Ok(())
     } else {
-        Err(ManagerProjectionCommandError::CycleMetadataDrift)
+        Err(drift(format!(
+            "catalogue/capabilities completeness={:?} (Complete required)",
+            meta.completeness()
+        )))
     }
 }
 
@@ -1326,44 +1533,93 @@ fn valid_page_shape(
         )
 }
 
+/// The per-kind commit inputs of a built cycle, produced lazily. Each kind snapshot is MOVED out of the cycle
+/// into its commit input (no clone) and the input is dropped by the caller right after that kind committed, so
+/// the cycle holds one kind's observations less after every commit instead of all kinds until the cycle ends,
+/// and the clone that doubled the committing kind is gone. Order, content and digests are exactly those of the
+/// former `for snapshot in &cycle.snapshots` loop with `snapshot.clone()`.
+struct SnapshotCommitInputs {
+    cycle_id: execution_contracts::CanonicalId,
+    profile_id: String,
+    catalogue_digest: String,
+    snapshot_poll_intervals: BTreeMap<projection_core::ProjectionEntityKind, i64>,
+    snapshot_source_read_ats: BTreeMap<projection_core::ProjectionEntityKind, DateTime<Utc>>,
+    remaining: std::vec::IntoIter<projection_core::ProjectionSnapshot>,
+}
+
+impl SnapshotCommitInputs {
+    /// Takes the snapshots out of the cycle; the cycle keeps its identity and metadata.
+    fn drain(cycle: &mut BuiltProjectionCycle) -> Self {
+        Self {
+            cycle_id: cycle.cycle_id.clone(),
+            profile_id: cycle.profile.profile_id().to_owned(),
+            catalogue_digest: cycle.catalogue_digest.clone(),
+            snapshot_poll_intervals: cycle.snapshot_poll_intervals.clone(),
+            snapshot_source_read_ats: cycle.snapshot_source_read_ats.clone(),
+            remaining: std::mem::take(&mut cycle.snapshots).into_iter(),
+        }
+    }
+
+    #[cfg(test)]
+    fn remaining(&self) -> usize {
+        self.remaining.len()
+    }
+}
+
+impl Iterator for SnapshotCommitInputs {
+    type Item = Result<ManagerSnapshotCommitInput, ManagerProjectionCommandError>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        let snapshot = self.remaining.next()?;
+        Some((|| {
+            let poll_interval_ms = *self
+                .snapshot_poll_intervals
+                .get(&snapshot.entity_kind)
+                .ok_or(ManagerProjectionCommandError::InvalidPollInterval)?;
+            let source_read_at = *self
+                .snapshot_source_read_ats
+                .get(&snapshot.entity_kind)
+                .ok_or(ManagerProjectionCommandError::ProjectionCacheIncomplete)?;
+            Ok(ManagerSnapshotCommitInput {
+                cycle_id: self.cycle_id.clone(),
+                profile_id: self.profile_id.clone(),
+                catalogue_digest: self.catalogue_digest.clone(),
+                source_input_digest: manager_snapshot_semantic_digest(&snapshot.observations)?,
+                source_read_at,
+                poll_interval_ms,
+                snapshot,
+            })
+        })())
+    }
+}
+
 async fn commit_cycle(
     store: &PgProjectionStore,
     scope: &projection_core::ProjectionScope,
     epoch_id: Uuid,
     proof: projection_store_pg::ManagerProjectionLeaseProof,
-    cycle: &BuiltProjectionCycle,
+    cycle: &mut BuiltProjectionCycle,
+    retention_cutoff: Option<DateTime<Utc>>,
 ) -> Result<(), ManagerProjectionCommandError> {
     // A run owns one freshly acquired UUID lease and commits exactly one cycle
     // sequentially. This internal proof is never shared with Portal callers.
     // After interruption a new run acquires a new fenced lease and can replace
     // partial state with its complete current view; no pending-cycle lockout.
-    for snapshot in &cycle.snapshots {
-        let poll_interval_ms = *cycle
-            .snapshot_poll_intervals
-            .get(&snapshot.entity_kind)
-            .ok_or(ManagerProjectionCommandError::InvalidPollInterval)?;
-        let source_read_at = *cycle
-            .snapshot_source_read_ats
-            .get(&snapshot.entity_kind)
-            .ok_or(ManagerProjectionCommandError::ProjectionCacheIncomplete)?;
+    let feed_source_read_ats = cycle.feed_source_read_ats.clone();
+    for input in SnapshotCommitInputs::drain(cycle) {
+        let input = input?;
         store
-            .commit_manager_projection_poll_without_absence_authority(
+            .commit_manager_projection_poll_with_retention_absence(
                 scope,
                 epoch_id,
                 proof,
-                &ManagerSnapshotCommitInput {
-                    cycle_id: cycle.cycle_id.clone(),
-                    profile_id: cycle.profile.profile_id().to_owned(),
-                    catalogue_digest: cycle.catalogue_digest.clone(),
-                    source_input_digest: manager_snapshot_semantic_digest(&snapshot.observations)?,
-                    source_read_at,
-                    poll_interval_ms,
-                    snapshot: snapshot.clone(),
-                },
-                &cycle.feed_source_read_ats,
+                &input,
+                &feed_source_read_ats,
                 Utc::now(),
+                retention_cutoff,
             )
             .await?;
+        // `input` (this kind's observations) is dropped here, before the next kind is processed.
     }
     Ok(())
 }
@@ -1423,8 +1679,8 @@ pub enum ManagerProjectionCommandError {
     UnsafeRetryDelay,
     #[error("N24 Manager source returned an unexpected payload")]
     UnexpectedPayload,
-    #[error("N24 Manager page metadata drifted within a cycle")]
-    CycleMetadataDrift,
+    #[error("N24 Manager page metadata drifted within a cycle: {0}")]
+    CycleMetadataDrift(String),
     #[error("N24 Manager catalogue no longer contains a record relation")]
     CatalogueDrift,
     #[error("N24 Manager pagination exceeded the bounded page limit")]
@@ -1551,6 +1807,122 @@ mod tests {
             .unwrap();
         assert!(validate_m0_page(&shared, portfolio, profile, 0, 1, false, Some(&digest)).is_ok());
         assert!(validate_m0_page(&shared, feed, profile, 0, 1, false, Some(&digest)).is_err());
+    }
+
+    #[test]
+    fn m0_worker_binds_the_scope_venue_to_the_profile() {
+        let feed = FEEDS
+            .iter()
+            .find(|feed| feed.feed_id == "relation.account_balances")
+            .copied()
+            .unwrap();
+        let digest = format!("sha256:{}", "a".repeat(64));
+        let okx = m0_meta("account_balances", "paper", "OKX", "COMPLETE");
+        let binance = m0_meta("account_balances", "paper", "BINANCE", "COMPLETE");
+        let check = |meta: &ManagerMeta, profile: ManagerProjectionProfile| {
+            validate_m0_page(meta, feed, profile, 0, 1, false, Some(&digest))
+        };
+        assert!(check(&okx, ManagerProjectionProfile::PaperOkx).is_ok());
+        assert!(check(&binance, ManagerProjectionProfile::PaperOkx).is_err());
+        assert!(check(&okx, ManagerProjectionProfile::Paper).is_err());
+        for profile in [
+            ManagerProjectionProfile::Paper,
+            ManagerProjectionProfile::Sandbox,
+            ManagerProjectionProfile::Live,
+        ] {
+            let meta = m0_meta(
+                "account_balances",
+                profile.environment(),
+                "BINANCE",
+                "COMPLETE",
+            );
+            assert!(check(&meta, profile).is_ok());
+        }
+        let text = check(&binance, ManagerProjectionProfile::PaperOkx)
+            .unwrap_err()
+            .to_string();
+        assert!(text.contains("drifted within a cycle: m0 feed=relation.account_balances"));
+        assert!(text.contains("expected_venue=OKX") && text.contains("scope snapshot="));
+        assert!(!text.contains("total_in_scope") && !text.contains("page_count"));
+        let wrong_mode = m0_meta("account_balances", "live", "OKX", "COMPLETE");
+        assert!(check(&wrong_mode, ManagerProjectionProfile::PaperOkx).is_err());
+    }
+
+    #[test]
+    fn page_cap_counts_source_pages_and_the_row_caps_count_retained_rows() {
+        let now = Utc.with_ymd_and_hms(2026, 11, 25, 12, 0, 0).unwrap();
+        let cutoff = retention_cutoff(7, now).unwrap();
+        // 25,000 source rows of one feed in 125 pages of 200: 20,000 events older than the window, 5,000 recent.
+        let row = |n: usize| {
+            let recent = n >= 20_000;
+            let at = if recent {
+                now - chrono::TimeDelta::hours(1)
+            } else {
+                now - chrono::TimeDelta::days(30)
+            };
+            std::collections::BTreeMap::from([(
+                "event_ts".to_owned(),
+                manager_v2_contract::ManagerValue::Timestamp(at),
+            )])
+        };
+        let run = |window: Option<DateTime<Utc>>,
+                   maximum_pages: usize|
+         -> Result<usize, ManagerProjectionCommandError> {
+            let mut retained = 0_usize;
+            for page in 0..125 {
+                check_feed_bounds(page + 1, maximum_pages, 0, usize::MAX)?;
+                let kept = (page * 200..(page + 1) * 200)
+                    .filter(|n| {
+                        window.is_none_or(|cutoff| {
+                            !manager_projection::outside_retention_window(
+                                "relation.domain_events",
+                                &row(*n),
+                                cutoff,
+                            )
+                        })
+                    })
+                    .count();
+                retained += kept;
+                check_feed_bounds(page + 1, maximum_pages, retained, MAXIMUM_CYCLE_RECORDS)?;
+            }
+            Ok(retained)
+        };
+        // window drops the 20,000 old rows: only 5,000 retained, 125 pages are read under a 400-page ceiling
+        assert_eq!(run(Some(cutoff), 400).unwrap(), 5_000);
+        // no window: 25,000 retained rows exceed the 20,000 feed cap (typed)
+        assert!(matches!(
+            run(None, 400),
+            Err(ManagerProjectionCommandError::FeedBoundExceeded)
+        ));
+        // page ceiling lower than the pages needed (the old fixed 100): typed PageBoundExceeded even with the window
+        assert!(matches!(
+            run(Some(cutoff), 100),
+            Err(ManagerProjectionCommandError::PageBoundExceeded)
+        ));
+        // the cycle cap counts retained rows too
+        assert!(matches!(
+            check_feed_bounds(1, 400, 10_000, 9_999),
+            Err(ManagerProjectionCommandError::CycleBoundExceeded)
+        ));
+        assert!(check_feed_bounds(400, 400, MAXIMUM_FEED_RECORDS, MAXIMUM_CYCLE_RECORDS).is_ok());
+    }
+
+    #[test]
+    fn retention_cutoff_is_off_at_zero_days_and_exact_otherwise() {
+        let now = Utc.with_ymd_and_hms(2026, 11, 25, 12, 0, 0).unwrap();
+        assert_eq!(retention_cutoff(0, now), None);
+        assert_eq!(
+            retention_cutoff(7, now),
+            Some(Utc.with_ymd_and_hms(2026, 11, 18, 12, 0, 0).unwrap())
+        );
+        let feed = FEEDS
+            .iter()
+            .find(|feed| feed.feed_id == "relation.domain_events")
+            .copied()
+            .unwrap();
+        // window off: the page is returned untouched
+        assert!(apply_retention_window(Vec::new(), feed, None).is_empty());
+        assert!(apply_retention_window(Vec::new(), feed, retention_cutoff(7, now)).is_empty());
     }
 
     #[test]
@@ -1889,7 +2261,7 @@ mod tests {
         assert_eq!(boundary, Some((at(1), at(3))));
         assert!(matches!(
             accumulate_page_boundary(&mut boundary, at(4), at(2)),
-            Err(ManagerProjectionCommandError::CycleMetadataDrift)
+            Err(ManagerProjectionCommandError::CycleMetadataDrift(_))
         ));
         assert_eq!(boundary, Some((at(1), at(3))));
     }
@@ -2012,7 +2384,7 @@ mod tests {
         assert!(require_complete_source(fresh_final.meta()).is_ok());
         assert!(matches!(
             require_complete_source(fresh_partial.meta()),
-            Err(ManagerProjectionCommandError::CycleMetadataDrift)
+            Err(ManagerProjectionCommandError::CycleMetadataDrift(_))
         ));
         assert!(matches!(
             require_complete_source(stale_final.meta()),
@@ -2084,7 +2456,7 @@ mod tests {
             poll_interval_ms,
             completeness: Completeness::Complete,
             page_count: 1,
-            facts: Vec::new(),
+            facts: Arc::new(Vec::new()),
             source_snapshot: None,
         }
     }
@@ -2125,7 +2497,7 @@ mod tests {
                     ManagerProjectionSource::Relation(relation) => relation,
                     ManagerProjectionSource::Named(_) => "public.test_only",
                 };
-                snapshot.facts.push(
+                Arc::make_mut(&mut snapshot.facts).push(
                     ManagerProjectionFact::new(
                         relation,
                         feed.feed_id.as_bytes(),
@@ -2238,7 +2610,7 @@ mod tests {
         assert_eq!(budget.retained_baseline, baseline_bytes);
         assert_eq!(budget.shared_siblings, baseline_bytes - refreshed_bytes);
         for snapshot in &refreshed {
-            for fact in &snapshot.facts {
+            for fact in snapshot.facts.iter() {
                 budget
                     .admit_fact(fact.logical_json_bytes().unwrap())
                     .unwrap();
@@ -2303,7 +2675,7 @@ mod tests {
                 .materialization_budget(profile, &digest, &[FeedClass::Transactional], limits)
                 .unwrap();
             for snapshot in &refreshed {
-                for fact in &snapshot.facts {
+                for fact in snapshot.facts.iter() {
                     budget
                         .admit_fact(fact.logical_json_bytes().unwrap())
                         .unwrap();
@@ -2533,7 +2905,7 @@ mod tests {
         for invalid in [wrong_profile, wrong_catalogue, unknown_feed] {
             assert!(matches!(
                 baseline.with_refreshed(profile, &digest, vec![changed.clone(), invalid]),
-                Err(ManagerProjectionCommandError::CycleMetadataDrift)
+                Err(ManagerProjectionCommandError::CycleMetadataDrift(_))
             ));
             for feed in FEEDS {
                 assert!(Arc::ptr_eq(
@@ -2570,7 +2942,7 @@ mod tests {
                 )
                 .unwrap()
             };
-            owned_feeds[0].facts = vec![fact("OPEN")];
+            owned_feeds[0].facts = Arc::new(vec![fact("OPEN")]);
             let baseline = ManagerProjectionFeedCache::default()
                 .with_refreshed(profile, &digest, owned_feeds.clone())
                 .unwrap();
@@ -2579,7 +2951,7 @@ mod tests {
                 .unwrap()
                 .build()
                 .unwrap();
-            owned_feeds[0].facts = vec![fact("FILLED")];
+            owned_feeds[0].facts = Arc::new(vec![fact("FILLED")]);
             owned_feeds[0].source_read_at = at(20);
             owned_feeds[0].poll_interval_ms = 1_000;
             let next = baseline
@@ -2634,5 +3006,210 @@ mod tests {
                 assert_eq!(actual.observations, expected.observations);
             }
         }
+    }
+
+    /// A built cycle with `rows` wide records spread like the live OKX epoch (events, orders, fills, rest).
+    fn wide_built_cycle(rows: usize) -> BuiltProjectionCycle {
+        use manager_projection::{ManagerProjectionCycle, ManagerProjectionSource};
+        let digest = format!("sha256:{}", "a".repeat(64));
+        let profile = ManagerProjectionProfile::PaperOkx;
+        let feeds = FEEDS
+            .iter()
+            .map(|feed| {
+                let relation = match feed.source {
+                    ManagerProjectionSource::Relation(relation) => relation,
+                    ManagerProjectionSource::Named(_) => "public.test_only",
+                };
+                let count = match feed.feed_id {
+                    "relation.domain_events" => rows * 7193 / 12958,
+                    "manager.order" => rows * 3039 / 12958,
+                    "manager.fill" => rows * 2576 / 12958,
+                    _ => 3,
+                };
+                let facts = (0..count.max(1))
+                    .map(|n| {
+                        let mut fields = serde_json::Map::new();
+                        for c in 0..29 {
+                            fields.insert(
+                                format!("col_{c:02}"),
+                                serde_json::json!({"kind": "TEXT", "value": format!("{}-{n}-{c}-{}", feed.feed_id, "x".repeat(36))}),
+                            );
+                        }
+                        ManagerProjectionFact::new(
+                            relation,
+                            format!("{}-{n}", feed.feed_id).as_bytes(),
+                            serde_json::Value::Object(fields),
+                        )
+                        .unwrap()
+                    })
+                    .collect::<Vec<_>>();
+                let mut snapshot = empty_feed_snapshot(*feed, profile, &digest, at(2), 2_000);
+                snapshot.facts = Arc::new(facts);
+                snapshot
+            })
+            .collect();
+        ManagerProjectionCycle {
+            profile,
+            catalogue_digest: digest,
+            poll_interval_ms: 2_000,
+            feeds,
+        }
+        .build()
+        .unwrap()
+    }
+
+    #[test]
+    fn snapshot_commit_inputs_equal_the_cloned_inputs_and_release_each_kind_after_its_commit() {
+        let mut cycle = wide_built_cycle(400);
+        // legacy inputs: the former loop over `&cycle.snapshots` with `snapshot.clone()`
+        let legacy: Vec<String> = cycle
+            .snapshots
+            .iter()
+            .map(|snapshot| {
+                let input = ManagerSnapshotCommitInput {
+                    cycle_id: cycle.cycle_id.clone(),
+                    profile_id: cycle.profile.profile_id().to_owned(),
+                    catalogue_digest: cycle.catalogue_digest.clone(),
+                    source_input_digest: manager_snapshot_semantic_digest(&snapshot.observations)
+                        .unwrap(),
+                    source_read_at: cycle.snapshot_source_read_ats[&snapshot.entity_kind],
+                    poll_interval_ms: cycle.snapshot_poll_intervals[&snapshot.entity_kind],
+                    snapshot: snapshot.clone(),
+                };
+                format!("{input:?}")
+            })
+            .collect();
+        let total = legacy.len();
+        assert_eq!(total, 8);
+        let (cycle_id, record_count, state_digest) = (
+            cycle.cycle_id.clone(),
+            cycle.record_count,
+            cycle.state_input_digest.clone(),
+        );
+        let mut inputs = SnapshotCommitInputs::drain(&mut cycle);
+        // the cycle keeps its identity and metadata but no longer holds any snapshot
+        assert!(cycle.snapshots.is_empty());
+        assert_eq!(
+            (
+                &cycle.cycle_id,
+                cycle.record_count,
+                &cycle.state_input_digest
+            ),
+            (&cycle_id, record_count, &state_digest)
+        );
+        let mut produced = Vec::new();
+        while let Some(input) = inputs.next() {
+            produced.push(format!("{:?}", input.unwrap()));
+            // each kind is released as it is consumed: one fewer kept after every input
+            assert_eq!(inputs.remaining(), total - produced.len());
+        }
+        assert_eq!(produced, legacy);
+    }
+
+    #[test]
+    fn streamed_snapshot_semantic_digest_equals_the_legacy_canonical_digest() {
+        let cycle = wide_built_cycle(600);
+        assert!(!cycle.snapshots.is_empty());
+        for snapshot in &cycle.snapshots {
+            let legacy = projection_core::canonical_digest(
+                &snapshot
+                    .observations
+                    .iter()
+                    .map(|observation| {
+                        serde_json::json!({
+                            "entity": &observation.entity,
+                            "operation": observation.operation,
+                            "source_authority": observation.source_authority,
+                            "source_completeness": observation.source_completeness,
+                            "poll_interval_ms": observation.poll_interval_ms,
+                            "adapter_version": &observation.adapter_version,
+                            "capability_snapshot_id": &observation.capability_snapshot_id,
+                            "payload": &observation.payload,
+                        })
+                    })
+                    .collect::<Vec<_>>(),
+            )
+            .unwrap();
+            assert_eq!(
+                manager_snapshot_semantic_digest(&snapshot.observations).unwrap(),
+                legacy
+            );
+        }
+        assert_eq!(
+            manager_snapshot_semantic_digest(&[]).unwrap(),
+            projection_core::canonical_digest(&Vec::<serde_json::Value>::new()).unwrap()
+        );
+    }
+
+    /// Residency probe: `COMMIT_PROBE_ROWS=12958 COMMIT_PROBE_MODE=clone|move cargo test -p edge-service
+    /// commit_residency_probe -- --ignored --nocapture`. Models the commit loop of one cycle: the store step
+    /// is modelled as serialising every observation payload (what binding it as jsonb costs), the store's
+    /// own internal copies are NOT included (they need Postgres).
+    #[test]
+    #[ignore = "measurement only"]
+    fn commit_residency_probe() {
+        fn status_kib(key: &str) -> u64 {
+            std::fs::read_to_string("/proc/self/status")
+                .unwrap()
+                .lines()
+                .find_map(|l| l.strip_prefix(key))
+                .and_then(|v| v.trim().trim_end_matches("kB").trim().parse().ok())
+                .unwrap()
+        }
+        let rows: usize = std::env::var("COMMIT_PROBE_ROWS").unwrap().parse().unwrap();
+        let mode = std::env::var("COMMIT_PROBE_MODE").unwrap();
+        let report = |phase: &str| {
+            println!(
+                "PHASE {phase:<36} VmRSS={:>8}KiB VmHWM={:>8}KiB",
+                status_kib("VmRSS:"),
+                status_kib("VmHWM:")
+            );
+        };
+        let model_store = |input: &ManagerSnapshotCommitInput| -> usize {
+            input
+                .snapshot
+                .observations
+                .iter()
+                .map(|o| serde_json::to_vec(&o.payload).unwrap().len())
+                .sum()
+        };
+        report("0 start");
+        let mut cycle = wide_built_cycle(rows);
+        report("1 cycle built (all kinds resident)");
+        let mut bytes = 0;
+        if mode == "clone" {
+            for (n, snapshot) in cycle.snapshots.iter().enumerate() {
+                let input = ManagerSnapshotCommitInput {
+                    cycle_id: cycle.cycle_id.clone(),
+                    profile_id: cycle.profile.profile_id().to_owned(),
+                    catalogue_digest: cycle.catalogue_digest.clone(),
+                    source_input_digest: manager_snapshot_semantic_digest(&snapshot.observations)
+                        .unwrap(),
+                    source_read_at: cycle.snapshot_source_read_ats[&snapshot.entity_kind],
+                    poll_interval_ms: cycle.snapshot_poll_intervals[&snapshot.entity_kind],
+                    snapshot: snapshot.clone(),
+                };
+                bytes += model_store(&input);
+                if n == 0 {
+                    report("2 first kind committed (clone)");
+                }
+            }
+        } else {
+            let mut inputs = SnapshotCommitInputs::drain(&mut cycle);
+            let mut n = 0;
+            #[allow(clippy::while_let_on_iterator)]
+            while let Some(input) = inputs.next() {
+                let input = input.unwrap();
+                bytes += model_store(&input);
+                n += 1;
+                if n == 1 {
+                    report("2 first kind committed (move)");
+                }
+            }
+        }
+        report("3 all kinds committed");
+        println!("PROBE rows={rows} mode={mode} modelled_bytes={bytes}");
+        drop(cycle);
+        report("4 cycle dropped");
     }
 }
