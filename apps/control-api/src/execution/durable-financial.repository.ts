@@ -371,9 +371,10 @@ function buildBaseQuery(
         FROM ${table}
        WHERE ${where.join(" AND ")}
     ), valid AS (
-      SELECT row_id, ts, account_id, value, currency, series_key
+      SELECT DISTINCT ON (series_key, ts) row_id, ts, account_id, value, currency, series_key
         FROM scoped
        WHERE value ~ '${EXACT_DECIMAL_SQL}' AND length(value) <= ${MAX_DECIMAL_LENGTH} AND currency ~ '${CURRENCY_SQL}'
+       ORDER BY series_key ASC, ts ASC, row_id DESC
     )`;
   return { values, where, validPredicate, seriesKey, validCte };
 }

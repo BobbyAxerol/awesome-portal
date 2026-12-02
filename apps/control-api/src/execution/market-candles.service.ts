@@ -237,8 +237,9 @@ const DATA_LAYER_NOTE = "Trading System data_layer klines behind the execution e
  * actually requested. A symbol already in OKX form passes through.
  */
 export function okxInstrument(symbol: string): string {
-  if (/^[A-Z0-9]+-[A-Z0-9]+-SWAP$/.test(symbol)) return symbol;
-  const m = /^([A-Z0-9]+?)(USDT|USDC|USD)$/.exec(symbol);
+  const normalized = symbol.trim().toUpperCase().replace(/\.OKX$/i, "");
+  if (/^[A-Z0-9]+-[A-Z0-9]+-SWAP$/.test(normalized)) return normalized;
+  const m = /^([A-Z0-9]+?)(USDT|USDC|USD)(?:SWAP)?$/.exec(normalized);
   return m ? `${m[1]}-${m[2]}-SWAP` : symbol;
 }
 

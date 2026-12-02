@@ -680,7 +680,9 @@ export function enabledProfiles(config: ControlApiConfig): Array<{ environment: 
     // own profile through its own Edge transport. Inert while the flag is off.
     { environment: "paper" as const, enabled: config.FEATURE_EXECUTION_CURRENT_SOURCE_PAPER_OKX, profileId: config.EXECUTION_EDGE_PAPER_OKX_PROFILE_ID },
     { environment: "sandbox" as const, enabled: config.FEATURE_EXECUTION_CURRENT_SOURCE_SANDBOX, profileId: config.EXECUTION_EDGE_SANDBOX_PROFILE_ID },
+    { environment: "sandbox" as const, enabled: config.FEATURE_EXECUTION_CURRENT_SOURCE_SANDBOX_OKX, profileId: config.EXECUTION_EDGE_SANDBOX_OKX_PROFILE_ID },
     { environment: "live" as const, enabled: config.FEATURE_EXECUTION_CURRENT_SOURCE_LIVE, profileId: config.EXECUTION_EDGE_LIVE_PROFILE_ID },
+    { environment: "live" as const, enabled: config.FEATURE_EXECUTION_CURRENT_SOURCE_LIVE_OKX, profileId: config.EXECUTION_EDGE_LIVE_OKX_PROFILE_ID },
   ].filter((item) => item.enabled === "true").map((item) => ({
     environment: item.environment, profileId: item.profileId!,
   }));

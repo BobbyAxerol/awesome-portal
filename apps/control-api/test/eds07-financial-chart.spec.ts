@@ -228,6 +228,100 @@ describe("EDS-07 retained financial chart and risk-query BFF", () => {
     })).rejects.toMatchObject({ code: "EDS07_PROJECTION_WORKSPACE_NOT_FOUND", status: 404 });
     expect(workspaces.canReadExecution).not.toHaveBeenCalled();
   });
+
+  it("deduplicates repeated timestamps per series and falls back to account_equity_snapshots for longer or empty alpha history", async () => {
+    await seedFinancialProjection();
+    await pool.query(
+      `INSERT INTO execution_durable_mirror_range_rows
+         (workspace_id, environment, profile_id, relation_key, row_id, ts, strategy_id, deployment_id, account_id, portfolio_id, binding_id, source_row_digest, fields, first_observed_batch_id, first_observed_at)
+       SELECT workspace_id, environment, profile_id, relation_key, 'perf_dup_ts_row', ts, strategy_id, deployment_id, account_id, portfolio_id, binding_id, source_row_digest, fields, first_observed_batch_id, first_observed_at
+         FROM execution_durable_mirror_range_rows
+        WHERE workspace_id = $1 AND relation_key = 'manager.performance:performance_snapshots'
+        ORDER BY row_id ASC
+        LIMIT 1`,
+      [workspaceId],
+    );
+    const dedupRead = await financial.series({
+      workspaceId,
+      environment: "paper",
+      profileId,
+      relationKey: "manager.performance:performance_snapshots",
+      valueField: "equity",
+      subject: { kind: "alpha", id: "alpha_eds07" },
+      fromMs: null,
+      toMs: null,
+      targetPoints: 1000,
+    });
+    expect(dedupRead.sourceRows).toBe("602");
+    expect(dedupRead.numericRows).toBe("601");
+    expect(dedupRead.points).toHaveLength(600);
+    const tsValues = dedupRead.points.map((pt) => pt.at.valueOf());
+    expect(tsValues.every((ts, i) => i === 0 || ts > tsValues[i - 1]!)).toBe(true);
+
+    const seriesCalls: string[] = [];
+    const mockFinancial = {
+      series: async (input: { relationKey: string }) => {
+        seriesCalls.push(input.relationKey);
+        if (input.relationKey === "manager.performance:performance_snapshots") {
+          return {
+            state: "EMPTY" as const,
+            reasonCode: "EDS07_SUBJECT_EMPTY",
+            revision: {
+              revisionId: "rev_1",
+              sourceEpoch: "manager-v2:PAPER_OKX_SWAP:runtime.v1",
+              sourceAsOf: new Date("2026-12-02T00:00:00Z"),
+              committedAt: new Date("2026-12-02T00:00:01Z"),
+              projectionFreshness: "FRESH",
+              completeness: "COMPLETE",
+            },
+            observation: null,
+            sourceRows: "0",
+            numericRows: "0",
+            rejectedRows: "0",
+            seriesCount: "0",
+            oldestAvailableAt: null,
+            newestAvailableAt: null,
+            points: [],
+            downsample: null,
+          };
+        }
+        return {
+          state: "AVAILABLE" as const,
+          reasonCode: null,
+          revision: {
+            revisionId: "rev_1",
+            sourceEpoch: "manager-v2:PAPER_OKX_SWAP:runtime.v1",
+            sourceAsOf: new Date("2026-12-02T00:00:00Z"),
+            committedAt: new Date("2026-12-02T00:00:01Z"),
+            projectionFreshness: "FRESH",
+            completeness: "COMPLETE",
+          },
+          observation: null,
+          sourceRows: "2",
+          numericRows: "2",
+          rejectedRows: "0",
+          seriesCount: "1",
+          oldestAvailableAt: new Date("2026-11-16T00:00:00Z"),
+          newestAvailableAt: new Date("2026-12-02T00:00:00Z"),
+          points: [{ rowId: "row_okx_1", at: new Date("2026-11-16T00:00:00Z"), value: "100000", currency: "USDT", accountId: "acc_okx" }],
+          downsample: null,
+        };
+      },
+    };
+    const chartSvc = new ExecutionFinancialChartService(
+      { ...config, FEATURE_EXECUTION_CURRENT_SOURCE_PAPER_OKX: "true", EXECUTION_EDGE_PAPER_OKX_PROFILE_ID: "PAPER_OKX_SWAP" },
+      mockFinancial as never,
+      mirror,
+      cursors,
+    );
+    const body = await chartSvc.chart(principal(), chartQuery()) as Record<string, any>;
+    expect(seriesCalls).toEqual([
+      "manager.performance:performance_snapshots",
+      "manager.performance:account_equity_snapshots",
+    ]);
+    expect(body.panel.state).toBe("READY");
+    expect(body.panel.data.series[0].points).toHaveLength(1);
+  });
 });
 
 function chartQuery(overrides: Partial<Parameters<ExecutionFinancialChartService["chart"]>[1]> = {}) {

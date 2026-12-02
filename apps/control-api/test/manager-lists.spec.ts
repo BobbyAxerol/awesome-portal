@@ -523,6 +523,22 @@ describe("BR-EX-72 manager list repository and API contracts", () => {
     expect(typeof portfolios.projection_refreshed_at).toBe("string");
   });
 
+  it("counts strategy_deployments in deployment_count even when portfolio_allocations is empty", async () => {
+    source.rows.portfolios.push({
+      portfolio_id: "pf_dep_only", name: "Deployment Only", owner: "bobby",
+      base_currency: "USDT", state: "ACTIVE", updated_at: "2026-08-31T09:00:00Z",
+    });
+    source.rows.strategy_deployments.push({
+      deployment_id: "dep_unallocated_pf", strategy_id: "str_a", account_id: "acc_a",
+      mode: "paper", venue: "OKX", portfolio_id: "pf_dep_only", active: true, state: "ACTIVE",
+      updated_at: "2026-08-31T09:00:00Z",
+    });
+    await pool.query(`DELETE FROM execution_manager_projection_snapshots WHERE workspace_id = 'ws_primary' AND projection_kind = 'PORTFOLIOS'`);
+    const portfolios = await service.portfolios(principal(), { environment: "paper" }) as Record<string, any>;
+    const depOnly = portfolios.items.find((item: any) => item.portfolio_id === "pf_dep_only");
+    expect(depOnly).toMatchObject({ allocation_count: 0, deployment_count: 1 });
+  });
+
   it("rejects page sizes above the published BR-EX-72 bound", () => {
     expect(AlphaFleetQuerySchema.parse({}).environment).toBe("all");
     expect(AlphaFleetQuerySchema.safeParse({ limit: 51 }).success).toBe(false);

@@ -3,7 +3,7 @@ import { ExecutionReadScopes, ExecutionReadScopeError } from "../execution-v2/re
 import { CanaryEnvelopeRow, CanaryLineage, CanaryRepository } from "../canary/canary.repository";
 import { AuthSession, PortalUser } from "../domain";
 import { ProfileReadService } from "../profile-read/profile-read.service";
-import { ControlApiConfig } from "../config";
+import { ControlApiConfig, environmentReadProfileId } from "../config";
 import { CONTROL_API_CONFIG } from "../tokens";
 import { browserSafeProfileRead } from "../execution/browser-safe-profile-read";
 import { deploymentIdentityOf, identityFields } from "../execution/deployment-identity";
@@ -433,7 +433,7 @@ export class LiveOperationsService {
     return {
       schema_version: "execution.live-full-operations.v1",
       record_authority: "PORTAL",
-      delivery_profile: sourceConnected ? "LIVE_BINANCE_USDM" : "fixture",
+      delivery_profile: sourceConnected ? environmentReadProfileId(this.config, "live") : "fixture",
       source_integration_state: sourceConnected ? "SOURCE_BACKED" : "UNAVAILABLE",
       source_side_effect_requested: false,
       runtime_activation_requested: false,

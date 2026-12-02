@@ -1,7 +1,7 @@
 import { Inject, Injectable, Optional } from "@nestjs/common";
 import { createHash } from "node:crypto";
 import type { ServerResponse } from "node:http";
-import { ControlApiConfig } from "../config";
+import { ControlApiConfig, PAPER_OKX_PROFILE_ID, environmentReadProfileId, paperReadProfileId } from "../config";
 import { utcEpochMs } from "../execution/contract-authority";
 import { projectionExpired, retainedReview } from "../execution/retained-read-profile";
 import {
@@ -213,7 +213,13 @@ export class ResourceReadService {
   private forPaperProfile(profileId: string): ResourceReadService {
     let reader = this.profileReaders.get(profileId);
     if (!reader) {
-      reader = new ResourceReadService({ ...this.config, EXECUTION_EDGE_PAPER_PROFILE_ID: profileId } as ControlApiConfig,
+      reader = new ResourceReadService({
+        ...this.config,
+        EXECUTION_PAPER_READ_PROFILE_ID: profileId as ControlApiConfig["EXECUTION_PAPER_READ_PROFILE_ID"],
+        ...(profileId === PAPER_OKX_PROFILE_ID
+          ? { FEATURE_EXECUTION_CURRENT_SOURCE_PAPER_OKX: "true", EXECUTION_EDGE_PAPER_OKX_PROFILE_ID: PAPER_OKX_PROFILE_ID }
+          : { EXECUTION_EDGE_PAPER_PROFILE_ID: profileId }),
+      } as ControlApiConfig,
         this.repository, this.readScopes, this.managerCurrentAccounts);
       this.profileReaders.set(profileId, reader);
     }
@@ -228,7 +234,8 @@ export class ResourceReadService {
   ): Promise<Record<string, unknown>> {
     if (principal.paperProfileId !== undefined) {
       const { paperProfileId, ...rest } = principal;
-      return paperProfileId === this.config.EXECUTION_EDGE_PAPER_PROFILE_ID
+      const defaultPaperProfile = paperReadProfileId(this.config) ?? this.config.EXECUTION_EDGE_PAPER_PROFILE_ID;
+      return paperProfileId === defaultPaperProfile
         ? this.read(rest, kind, resourceId, requestedEnvironment)
         : this.forPaperProfile(paperProfileId).read(rest, kind, resourceId, requestedEnvironment);
     }
@@ -2042,7 +2049,5 @@ function renderDecimal(value: bigint, scale: number): string {
 function unique(values: readonly string[]): string[] { return [...new Set(values.filter((value) => value.length > 0))].sort(); }
 
 function profileIdFor(environment: ResourceEnvironment, config: ControlApiConfig): string | null {
-  return environment === "paper" ? config.EXECUTION_EDGE_PAPER_PROFILE_ID ?? null
-    : environment === "sandbox" ? config.EXECUTION_EDGE_SANDBOX_PROFILE_ID ?? null
-      : config.EXECUTION_EDGE_LIVE_PROFILE_ID ?? null;
+  return environmentReadProfileId(config, environment) ?? null;
 }

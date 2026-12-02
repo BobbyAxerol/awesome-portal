@@ -33,7 +33,16 @@ describe("paper profile selection: pure helpers", () => {
   });
 
   it("knows which routes are Paper screens", () => {
-    for (const path of ["/deployments/paper", "/deployments/paper/dep_1", "/deployments/paper/dep_1/vn-market", "/deployments/blotter"]) expect(isPaperScreenPath(path)).toBe(true);
+    for (const path of [
+      "/deployments/paper",
+      "/deployments/paper/dep_1",
+      "/deployments/paper/dep_1/vn-market",
+      "/deployments/blotter",
+      "/execution/overview",
+      "/execution/alphas/alpha@v1@crossec-ema-pfl-v1",
+      "/execution/portfolios",
+      "/execution/accounts/acc_1",
+    ]) expect(isPaperScreenPath(path)).toBe(true);
     for (const path of ["/deployments/sandbox", "/deployments/papers", "/fleet"]) expect(isPaperScreenPath(path)).toBe(false);
   });
 

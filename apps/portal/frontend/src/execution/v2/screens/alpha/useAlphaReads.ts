@@ -171,7 +171,8 @@ export function usePagedRead<P>(
  * names the version it saw, never a partial object. `workspaceId` is the URL's explicit `workspace_id`, when it has one.
  */
 export function useAlphaResource(api: ExecutionApi, alphaId: string, workspaceId?: string | null): Read<AlphaResource> {
-  return useRead<AlphaResource>(api, true, `resource:${alphaId}${workspaceId ? `@${workspaceId}` : ""}`, async (scoped) => {
+  const paperProfile = selectedPaperProfile() ?? "";
+  return useRead<AlphaResource>(api, true, `resource:${alphaId}:${paperProfile}${workspaceId ? `@${workspaceId}` : ""}`, async (scoped) => {
     const result = await scoped.getAlpha360ResourceVersioned(alphaId, workspaceId ? { workspaceId } : undefined);
     if (!result.ok) return result;
     const read = result.value;

@@ -403,7 +403,7 @@ export class SandboxCertificationService {
     return {
       schema_version: "governance.sandbox-certification.v1",
       record_authority: "PORTAL",
-      delivery_profile: sourceConnected ? "SANDBOX_BINANCE_USDM" : record.delivery_profile,
+      delivery_profile: sourceConnected ? (currentSource?.delivery_profile ?? "SANDBOX_BINANCE_USDM") : record.delivery_profile,
       source_integration_state: sourceConnected ? "SOURCE_BACKED" : record.source_integration_state,
       source_side_effect_requested: false,
       runtime_activation_requested: false,

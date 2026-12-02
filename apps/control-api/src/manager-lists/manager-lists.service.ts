@@ -5,7 +5,7 @@ import { ScopedManagerReader } from "./scoped-manager.reader";
 import { freshnessPolicies } from "../execution/environment-parity";
 import { retainedReview } from "../execution/retained-read-profile";
 import { AuthSession, PortalUser } from "../domain";
-import { ControlApiConfig, paperReadProfileId, querySigningKeys } from "../config";
+import { ControlApiConfig, environmentReadProfileId, paperReadProfileId, querySigningKeys } from "../config";
 import { VENUE_ACCOUNT_FIELDS } from "../execution/profile-projection.catalog";
 import { ExecutionProductReadSource } from "../execution/product-read-source";
 import { ControlPlaneQueryService, KeysetCursorCodec } from "../query";
@@ -303,6 +303,7 @@ export class ManagerListsService {
     const branches: Record<string, { state: "AVAILABLE" | "EMPTY" | "PARTIAL" | "UNAVAILABLE"; reason_code: string | null }> = {};
     const identity = new Map<string, { row: Record<string, unknown>; environments: Set<ManagerListEnvironment> }>();
     const allocationsByPortfolio = new Map<string, Array<Record<string, unknown>>>();
+    const deploymentsByPortfolio = new Map<string, Set<string>>();
     const pages: ManagerPage[] = [];
     let firstError: unknown = null;
     // Profile-sized batches for the same reason as refreshFleet: the shared
@@ -310,9 +311,10 @@ export class ManagerListsService {
     for (const sourceEnvironment of sourceEnvironments) {
       const context = readContext(sourceEnvironment, this.config);
       try {
-        const [portfolios, allocations] = await Promise.all([
+        const [portfolios, allocations, deployments] = await Promise.all([
           this.drain(principal, sourceEnvironment, "EXECUTION_ALPHA_FLEET_LIST_SCREEN", "manager.portfolios", "portfolios", PORTFOLIO_FIELDS, context),
           this.drain(principal, sourceEnvironment, "EXECUTION_ALPHA_FLEET_LIST_SCREEN", "manager.portfolios", "portfolio_allocations", ALLOCATION_FIELDS, context),
+          this.drain(principal, sourceEnvironment, "EXECUTION_ALPHA_FLEET_LIST_SCREEN", "manager.deployments", "strategy_deployments", DEPLOYMENT_FIELDS, context),
         ]);
         // With the portfolios parent present, the lineage guard drops any
         // allocation whose portfolio_id is not an accepted identity row, so
@@ -322,10 +324,12 @@ export class ManagerListsService {
         ], "N30");
         const acceptedPortfolios = isolated[0].page!;
         const acceptedAllocations = isolated[1].page!;
-        pages.push(acceptedPortfolios, acceptedAllocations);
+        pages.push(acceptedPortfolios, acceptedAllocations, deployments);
+        const acceptedPortfolioIds = new Set<string>();
         for (const row of acceptedPortfolios.items) {
           const id = text(row, "portfolio_id");
           if (!id) continue;
+          acceptedPortfolioIds.add(id);
           const existing = identity.get(id);
           if (!existing) {
             identity.set(id, { row, environments: new Set([sourceEnvironment]) });
@@ -339,11 +343,21 @@ export class ManagerListsService {
           if (!id) continue;
           allocationsByPortfolio.set(id, [...(allocationsByPortfolio.get(id) ?? []), row]);
         }
+        for (const row of deployments.items) {
+          const id = text(row, "portfolio_id");
+          const deploymentId = text(row, "deployment_id");
+          if (!id || !deploymentId || !acceptedPortfolioIds.has(id)) continue;
+          const mode = text(row, "mode");
+          if (mode && mode.toLowerCase() !== sourceEnvironment) continue;
+          const bucket = deploymentsByPortfolio.get(id) ?? new Set<string>();
+          bucket.add(deploymentId);
+          deploymentsByPortfolio.set(id, bucket);
+        }
         const lineageRejected = isolated.some((item) => item.reasonCode === "N30_PROFILE_LINEAGE_REJECTED");
         branches[sourceEnvironment] =
-          acceptedPortfolios.items.length === 0 && acceptedAllocations.items.length === 0
+          acceptedPortfolios.items.length === 0 && acceptedAllocations.items.length === 0 && deployments.items.length === 0
             ? { state: "EMPTY", reason_code: null }
-            : lineageRejected || acceptedPortfolios.completeness === "PARTIAL" || acceptedAllocations.completeness === "PARTIAL"
+            : lineageRejected || acceptedPortfolios.completeness === "PARTIAL" || acceptedAllocations.completeness === "PARTIAL" || deployments.completeness === "PARTIAL"
               ? { state: "PARTIAL", reason_code: lineageRejected ? "N30_PROFILE_LINEAGE_REJECTED" : "SOURCE_PARTIAL" }
               : { state: "AVAILABLE", reason_code: null };
       } catch (error) {
@@ -356,10 +370,13 @@ export class ManagerListsService {
     }
     const items: PortfolioListItem[] = [...identity.entries()].map(([id, entry]) => {
       const rows = allocationsByPortfolio.get(id) ?? [];
-      const deployments = new Set(rows.flatMap((row) => {
-        const deploymentId = text(row, "deployment_id");
-        return deploymentId ? [deploymentId] : [];
-      }));
+      const deployments = new Set([
+        ...rows.flatMap((row) => {
+          const deploymentId = text(row, "deployment_id");
+          return deploymentId ? [deploymentId] : [];
+        }),
+        ...(deploymentsByPortfolio.get(id) ?? []),
+      ]);
       return {
         portfolio_id: id,
         name: text(entry.row, "name") ?? id,
@@ -666,11 +683,20 @@ function paperProfile(config: ControlApiConfig): string {
 }
 function profile(environment: AlphaFleetEnvironment, config: ControlApiConfig) {
   if (environment === "all") return "ALL_EXECUTION_PROFILES";
-  return environment === "paper" ? paperProfile(config) : `${environment.toUpperCase()}_BINANCE_USDM`;
+  return environmentReadProfileId(config, environment) ?? `${environment.toUpperCase()}_BINANCE_USDM`;
 }
-/** Lists that contain Paper rows remember which Paper profile produced them. */
+/** Lists remember which read profiles produced them so profile switches rebuild stale snapshots. */
 function snapshotReadProfile(environment: AlphaFleetEnvironment, config: ControlApiConfig): string | null {
-  return environment === "paper" || environment === "all" ? paperProfile(config) : null;
+  if (environment === "paper") return paperProfile(config);
+  if (environment === "all") {
+    const sandbox = environmentReadProfileId(config, "sandbox");
+    const live = environmentReadProfileId(config, "live");
+    return sandbox === "SANDBOX_BINANCE_USDM" && live === "LIVE_BINANCE_USDM"
+      ? paperProfile(config)
+      : `${paperProfile(config)}|${sandbox}|${live}`;
+  }
+  const selected = environmentReadProfileId(config, environment);
+  return selected === `${environment.toUpperCase()}_BINANCE_USDM` ? null : selected ?? null;
 }
 function readContext(environment: ManagerListEnvironment, config: ControlApiConfig): ManagerReadContext {
   return { profileId: profile(environment, config) as ManagerReadContext["profileId"], mode: environment, errorPrefix: "N23" };

@@ -60,7 +60,7 @@
     {
       "id": "n29_acceptance",
       "file": "services/portal-execution-edge-rs/contracts/n29-product-acceptance-v1/product-acceptance.v1.json",
-      "sha256": "sha256:94cfea906769c091533cca739077b1d9c73f4b573a44751feee35fbf608a3560"
+      "sha256": "sha256:464f5ba847a830c5921a4d13e43179bb8105bffa6fc8afde32314f555427481e"
     },
     {
       "id": "n29_debt",
@@ -140,7 +140,7 @@
     {
       "id": "current_source_proxy",
       "file": "apps/control-api/src/execution/current-source.proxy.ts",
-      "sha256": "sha256:baa87b2ce20c156bf843a2d076b862afe19ab7e844b776e2d2a19ea55b5db948"
+      "sha256": "sha256:a63439815f008faaadb7484d5680e3edc51600c7e323c56f5534cce43f706e19"
     },
     {
       "id": "manager_v2_contract_decoder",
@@ -170,7 +170,7 @@
     {
       "id": "subject_activity_bff",
       "file": "apps/control-api/src/execution/subject-activity.service.ts",
-      "sha256": "sha256:9c5d5fc4b967229d3d668d50559142deb9904a15f4f0e4101867f854f02e0729"
+      "sha256": "sha256:3e8004cc344b3da0ad3c4f140a76f7f5f4c0a6e2f8dbf4330f5c2a05eaa3e5b7"
     },
     {
       "id": "subject_activity_ui",
@@ -185,7 +185,7 @@
     {
       "id": "projection_worker",
       "file": "apps/control-api/src/execution/profile-projection.worker.ts",
-      "sha256": "sha256:f68b79b558aac500293dd66948c7ea5e954aa9a2f8465ba01e4f1b50fd761bec"
+      "sha256": "sha256:b93d351682f4bcde3571973e732e03ae6f80f163c629f0f2123408101452b7f3"
     },
     {
       "id": "projection_repository",
@@ -210,7 +210,7 @@
     {
       "id": "market_context_chart_translator",
       "file": "apps/control-api/src/execution/market-candles.service.ts",
-      "sha256": "sha256:c48ef6f181755c1de7b8f176cbc76b287f7b7201f1f44b94f14691b79afdf215"
+      "sha256": "sha256:45afd045dce6b1338a2ac1a352cc01ea38f9543dad8bc361186080dd7edea585"
     },
     {
       "id": "market_context_adapter",

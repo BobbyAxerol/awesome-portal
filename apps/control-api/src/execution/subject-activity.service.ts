@@ -1,5 +1,21 @@
 import { Inject, Injectable, Optional } from "@nestjs/common";
-import { ControlApiConfig, PAPER_OKX_PROFILE_ID, paperOkxReady, paperReadProfileId, querySigningKeys, resolvePaperReadProfile } from "../config";
+import {
+  ControlApiConfig,
+  LIVE_OKX_PROFILE_ID,
+  PAPER_OKX_PROFILE_ID,
+  SANDBOX_OKX_PROFILE_ID,
+  environmentReadProfileId,
+  liveOkxReady,
+  liveReadProfileId,
+  paperOkxReady,
+  paperReadProfileId,
+  querySigningKeys,
+  resolveLiveReadProfile,
+  resolvePaperReadProfile,
+  resolveSandboxReadProfile,
+  sandboxOkxReady,
+  sandboxReadProfileId,
+} from "../config";
 import { localProfileReadable, projectionExpired, retainedReview } from "./retained-read-profile";
 import { KeysetCursorCodec, QueryContractError, queryFingerprint } from "../query";
 import { CONTROL_API_CONFIG } from "../tokens";
@@ -348,17 +364,20 @@ function validateRequest(request: SubjectActivityRequest): void {
 }
 
 function profileIdFor(config: ControlApiConfig, environment: ProjectionEnvironment, requestedProfileId?: string): string | undefined | null {
-  if (environment === "paper") {
-    if (requestedProfileId !== undefined) return resolvePaperReadProfile(config, requestedProfileId);
-    return paperReadProfileId(config) ?? config.EXECUTION_EDGE_PAPER_PROFILE_ID;
+  if (requestedProfileId !== undefined) {
+    if (environment === "paper") return resolvePaperReadProfile(config, requestedProfileId);
+    if (environment === "sandbox") return resolveSandboxReadProfile(config, requestedProfileId);
+    return resolveLiveReadProfile(config, requestedProfileId);
   }
-  return environment === "sandbox" ? config.EXECUTION_EDGE_SANDBOX_PROFILE_ID
-    : config.EXECUTION_EDGE_LIVE_PROFILE_ID;
+  return environmentReadProfileId(config, environment);
 }
 
 function profileEnabled(config: ControlApiConfig, environment: ProjectionEnvironment, profileId?: string): boolean {
-  // An OKX-only stack has the Binance Paper flag off: its Paper read profile is enabled through the OKX flag.
-  if (environment === "paper" && !retainedReview(config) && (profileId ?? paperReadProfileId(config)) === PAPER_OKX_PROFILE_ID && paperOkxReady(config)) return true;
+  if (!retainedReview(config)) {
+    if (environment === "paper" && (profileId ?? paperReadProfileId(config)) === PAPER_OKX_PROFILE_ID && paperOkxReady(config)) return true;
+    if (environment === "sandbox" && (profileId ?? sandboxReadProfileId(config)) === SANDBOX_OKX_PROFILE_ID && sandboxOkxReady(config)) return true;
+    if (environment === "live" && (profileId ?? liveReadProfileId(config)) === LIVE_OKX_PROFILE_ID && liveOkxReady(config)) return true;
+  }
   return localProfileReadable(config, environment);
 }
 

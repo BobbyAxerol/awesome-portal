@@ -485,7 +485,31 @@ const EnvSchema = z.object({
     z.array(z.enum(["PAPER_BINANCE_USDM", "PAPER_OKX_SWAP"])).max(2).optional(),
   ),
   FEATURE_EXECUTION_CURRENT_SOURCE_SANDBOX: z.enum(["true", "false"]).default("false"),
+  // OKX Sandbox profile (OKX-first default when wired alongside BINANCE):
+  FEATURE_EXECUTION_CURRENT_SOURCE_SANDBOX_OKX: z.enum(["true", "false"]).default("false"),
+  EXECUTION_SANDBOX_READ_PROFILE_ID: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.enum(["SANDBOX_BINANCE_USDM", "SANDBOX_OKX_SWAP"]).optional(),
+  ),
+  EXECUTION_SANDBOX_READ_ALLOWED_PROFILE_IDS: z.preprocess(
+    (value) => (typeof value === "string"
+      ? value.split(",").map((item) => item.trim()).filter(Boolean)
+      : value),
+    z.array(z.enum(["SANDBOX_BINANCE_USDM", "SANDBOX_OKX_SWAP"])).max(2).optional(),
+  ),
   FEATURE_EXECUTION_CURRENT_SOURCE_LIVE: z.enum(["true", "false"]).default("false"),
+  // OKX Live profile (OKX-first default when wired alongside BINANCE):
+  FEATURE_EXECUTION_CURRENT_SOURCE_LIVE_OKX: z.enum(["true", "false"]).default("false"),
+  EXECUTION_LIVE_READ_PROFILE_ID: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.enum(["LIVE_BINANCE_USDM", "LIVE_OKX_SWAP"]).optional(),
+  ),
+  EXECUTION_LIVE_READ_ALLOWED_PROFILE_IDS: z.preprocess(
+    (value) => (typeof value === "string"
+      ? value.split(",").map((item) => item.trim()).filter(Boolean)
+      : value),
+    z.array(z.enum(["LIVE_BINANCE_USDM", "LIVE_OKX_SWAP"])).max(2).optional(),
+  ),
   // EDS-11R4 remains separately dark even when a current-source profile is
   // active.  The checked-in owner-return intake is the first gate; this flag
   // is the second, deployment-review gate after that intake is accepted.
@@ -574,12 +598,30 @@ const EnvSchema = z.object({
     (value) => (value === "" ? undefined : value),
     z.string().min(1).max(160).optional(),
   ),
+  EXECUTION_EDGE_SANDBOX_OKX_ORIGIN: OptionalServiceOriginSchema,
+  EXECUTION_EDGE_SANDBOX_OKX_PROFILE_ID: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.string().regex(/^SANDBOX_[A-Z0-9_]{2,120}$/).optional(),
+  ),
+  EXECUTION_EDGE_SANDBOX_OKX_AUDIENCE: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.string().min(1).max(160).optional(),
+  ),
   EXECUTION_EDGE_LIVE_ORIGIN: OptionalServiceOriginSchema,
   EXECUTION_EDGE_LIVE_PROFILE_ID: z.preprocess(
     (value) => (value === "" ? undefined : value),
     z.string().regex(/^LIVE_[A-Z0-9_]{2,120}$/).optional(),
   ),
   EXECUTION_EDGE_LIVE_AUDIENCE: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.string().min(1).max(160).optional(),
+  ),
+  EXECUTION_EDGE_LIVE_OKX_ORIGIN: OptionalServiceOriginSchema,
+  EXECUTION_EDGE_LIVE_OKX_PROFILE_ID: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.string().regex(/^LIVE_[A-Z0-9_]{2,120}$/).optional(),
+  ),
+  EXECUTION_EDGE_LIVE_OKX_AUDIENCE: z.preprocess(
     (value) => (value === "" ? undefined : value),
     z.string().min(1).max(160).optional(),
   ),
@@ -646,6 +688,8 @@ const EnvSchema = z.object({
 export type ControlApiConfig = z.infer<typeof EnvSchema>;
 
 export const PAPER_OKX_PROFILE_ID = "PAPER_OKX_SWAP";
+export const SANDBOX_OKX_PROFILE_ID = "SANDBOX_OKX_SWAP";
+export const LIVE_OKX_PROFILE_ID = "LIVE_OKX_SWAP";
 
 type PaperReadProfileConfig = Partial<Pick<ControlApiConfig,
   | "EXECUTION_EDGE_PAPER_PROFILE_ID"
@@ -654,10 +698,60 @@ type PaperReadProfileConfig = Partial<Pick<ControlApiConfig,
   | "FEATURE_EXECUTION_CURRENT_SOURCE_PAPER_OKX"
   | "EXECUTION_EDGE_PAPER_OKX_PROFILE_ID">>;
 
+type SandboxReadProfileConfig = Partial<Pick<ControlApiConfig,
+  | "EXECUTION_EDGE_SANDBOX_PROFILE_ID"
+  | "EXECUTION_SANDBOX_READ_PROFILE_ID"
+  | "EXECUTION_SANDBOX_READ_ALLOWED_PROFILE_IDS"
+  | "FEATURE_EXECUTION_CURRENT_SOURCE_SANDBOX_OKX"
+  | "EXECUTION_EDGE_SANDBOX_OKX_PROFILE_ID">>;
+
+type LiveReadProfileConfig = Partial<Pick<ControlApiConfig,
+  | "EXECUTION_EDGE_LIVE_PROFILE_ID"
+  | "EXECUTION_LIVE_READ_PROFILE_ID"
+  | "EXECUTION_LIVE_READ_ALLOWED_PROFILE_IDS"
+  | "FEATURE_EXECUTION_CURRENT_SOURCE_LIVE_OKX"
+  | "EXECUTION_EDGE_LIVE_OKX_PROFILE_ID">>;
+
+export type EnvironmentReadProfileConfig = PaperReadProfileConfig & SandboxReadProfileConfig & LiveReadProfileConfig;
+
+function okxReadyFor(feature: string | undefined, profileId: string | undefined, expected: string): boolean {
+  return feature === "true" && profileId === expected;
+}
+
+function readProfileFor(
+  explicit: string | undefined,
+  okxId: string,
+  okxReady: boolean,
+  fallbackId: string | undefined,
+): string | undefined {
+  const choice = explicit ?? (okxReady ? okxId : undefined);
+  return choice === okxId && okxReady ? okxId : fallbackId;
+}
+
+function profileServableFor(
+  requestedId: string,
+  okxId: string,
+  okxReady: boolean,
+  fallbackId: string | undefined,
+): boolean {
+  return requestedId === okxId ? okxReady : fallbackId === requestedId;
+}
+
+function allowedProfilesFor(
+  base: string | undefined,
+  allowed: readonly string[] | undefined,
+  servable: (id: string) => boolean,
+): readonly string[] {
+  const out: string[] = base ? [base] : [];
+  for (const id of allowed ?? []) {
+    if (!out.includes(id) && servable(id)) out.push(id);
+  }
+  return out;
+}
+
 /** True when the OKX Paper profile is enabled and its profile id is wired. */
 export function paperOkxReady(config: PaperReadProfileConfig): boolean {
-  return config.FEATURE_EXECUTION_CURRENT_SOURCE_PAPER_OKX === "true" &&
-    config.EXECUTION_EDGE_PAPER_OKX_PROFILE_ID === PAPER_OKX_PROFILE_ID;
+  return okxReadyFor(config.FEATURE_EXECUTION_CURRENT_SOURCE_PAPER_OKX, config.EXECUTION_EDGE_PAPER_OKX_PROFILE_ID, PAPER_OKX_PROFILE_ID);
 }
 
 /**
@@ -665,18 +759,17 @@ export function paperOkxReady(config: PaperReadProfileConfig): boolean {
  * and its sources can never disagree about which Paper profile they describe.
  */
 export function paperReadProfileId(config: PaperReadProfileConfig): string | undefined {
-  const choice = config.EXECUTION_PAPER_READ_PROFILE_ID
-    ?? (paperOkxReady(config) ? PAPER_OKX_PROFILE_ID : undefined);
-  return choice === PAPER_OKX_PROFILE_ID && paperOkxReady(config)
-    ? PAPER_OKX_PROFILE_ID
-    : config.EXECUTION_EDGE_PAPER_PROFILE_ID;
+  return readProfileFor(
+    config.EXECUTION_PAPER_READ_PROFILE_ID,
+    PAPER_OKX_PROFILE_ID,
+    paperOkxReady(config),
+    config.EXECUTION_EDGE_PAPER_PROFILE_ID,
+  );
 }
 
 /** True when this Paper profile is wired well enough to be served. */
 function paperProfileServable(config: PaperReadProfileConfig, profileId: string): boolean {
-  return profileId === PAPER_OKX_PROFILE_ID
-    ? paperOkxReady(config)
-    : config.EXECUTION_EDGE_PAPER_PROFILE_ID === profileId;
+  return profileServableFor(profileId, PAPER_OKX_PROFILE_ID, paperOkxReady(config), config.EXECUTION_EDGE_PAPER_PROFILE_ID);
 }
 
 /**
@@ -686,12 +779,11 @@ function paperProfileServable(config: PaperReadProfileConfig, profileId: string)
  * Unset = just the default (nothing changes until an owner env change).
  */
 export function paperReadAllowedProfileIds(config: PaperReadProfileConfig): readonly string[] {
-  const base = paperReadProfileId(config);
-  const out: string[] = base ? [base] : [];
-  for (const id of config.EXECUTION_PAPER_READ_ALLOWED_PROFILE_IDS ?? []) {
-    if (!out.includes(id) && paperProfileServable(config, id)) out.push(id);
-  }
-  return out;
+  return allowedProfilesFor(
+    paperReadProfileId(config),
+    config.EXECUTION_PAPER_READ_ALLOWED_PROFILE_IDS,
+    (id) => paperProfileServable(config, id),
+  );
 }
 
 /**
@@ -704,6 +796,86 @@ export function resolvePaperReadProfile(
 ): string | undefined | null {
   if (requested === undefined) return paperReadProfileId(config);
   return paperReadAllowedProfileIds(config).includes(requested) ? requested : null;
+}
+
+/** True when the OKX Sandbox profile is enabled and its profile id is wired. */
+export function sandboxOkxReady(config: SandboxReadProfileConfig): boolean {
+  return okxReadyFor(config.FEATURE_EXECUTION_CURRENT_SOURCE_SANDBOX_OKX, config.EXECUTION_EDGE_SANDBOX_OKX_PROFILE_ID, SANDBOX_OKX_PROFILE_ID);
+}
+
+/** The Sandbox profile product READs resolve to (OKX-first when wired, retaining BINANCE fallback). */
+export function sandboxReadProfileId(config: SandboxReadProfileConfig): string | undefined {
+  return readProfileFor(
+    config.EXECUTION_SANDBOX_READ_PROFILE_ID,
+    SANDBOX_OKX_PROFILE_ID,
+    sandboxOkxReady(config),
+    config.EXECUTION_EDGE_SANDBOX_PROFILE_ID,
+  );
+}
+
+function sandboxProfileServable(config: SandboxReadProfileConfig, profileId: string): boolean {
+  return profileServableFor(profileId, SANDBOX_OKX_PROFILE_ID, sandboxOkxReady(config), config.EXECUTION_EDGE_SANDBOX_PROFILE_ID);
+}
+
+export function sandboxReadAllowedProfileIds(config: SandboxReadProfileConfig): readonly string[] {
+  return allowedProfilesFor(
+    sandboxReadProfileId(config),
+    config.EXECUTION_SANDBOX_READ_ALLOWED_PROFILE_IDS,
+    (id) => sandboxProfileServable(config, id),
+  );
+}
+
+export function resolveSandboxReadProfile(
+  config: SandboxReadProfileConfig, requested: string | undefined,
+): string | undefined | null {
+  if (requested === undefined) return sandboxReadProfileId(config);
+  return sandboxReadAllowedProfileIds(config).includes(requested) ? requested : null;
+}
+
+/** True when the OKX Live profile is enabled and its profile id is wired. */
+export function liveOkxReady(config: LiveReadProfileConfig): boolean {
+  return okxReadyFor(config.FEATURE_EXECUTION_CURRENT_SOURCE_LIVE_OKX, config.EXECUTION_EDGE_LIVE_OKX_PROFILE_ID, LIVE_OKX_PROFILE_ID);
+}
+
+/** The Live profile product READs resolve to (OKX-first when wired, retaining BINANCE fallback). */
+export function liveReadProfileId(config: LiveReadProfileConfig): string | undefined {
+  return readProfileFor(
+    config.EXECUTION_LIVE_READ_PROFILE_ID,
+    LIVE_OKX_PROFILE_ID,
+    liveOkxReady(config),
+    config.EXECUTION_EDGE_LIVE_PROFILE_ID,
+  );
+}
+
+function liveProfileServable(config: LiveReadProfileConfig, profileId: string): boolean {
+  return profileServableFor(profileId, LIVE_OKX_PROFILE_ID, liveOkxReady(config), config.EXECUTION_EDGE_LIVE_PROFILE_ID);
+}
+
+export function liveReadAllowedProfileIds(config: LiveReadProfileConfig): readonly string[] {
+  return allowedProfilesFor(
+    liveReadProfileId(config),
+    config.EXECUTION_LIVE_READ_ALLOWED_PROFILE_IDS,
+    (id) => liveProfileServable(config, id),
+  );
+}
+
+export function resolveLiveReadProfile(
+  config: LiveReadProfileConfig, requested: string | undefined,
+): string | undefined | null {
+  if (requested === undefined) return liveReadProfileId(config);
+  return liveReadAllowedProfileIds(config).includes(requested) ? requested : null;
+}
+
+/** Unified default read profile resolver across paper, sandbox, and live (OKX-first when wired, preserving Binance). */
+export function environmentReadProfileId(
+  config: EnvironmentReadProfileConfig,
+  environment: "paper" | "sandbox" | "live",
+): string | undefined {
+  switch (environment) {
+    case "paper": return paperReadProfileId(config);
+    case "sandbox": return sandboxReadProfileId(config);
+    case "live": return liveReadProfileId(config);
+  }
 }
 
 function signingKeysFromFile(
@@ -778,6 +950,28 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ControlApiConf
   for (const id of config.EXECUTION_PAPER_READ_ALLOWED_PROFILE_IDS ?? []) {
     if (!paperProfileServable(config, id)) {
       throw new Error(`EXECUTION_PAPER_READ_ALLOWED_PROFILE_IDS names ${id}, which is not enabled and wired on this stack`);
+    }
+  }
+  if (config.EXECUTION_SANDBOX_READ_PROFILE_ID === SANDBOX_OKX_PROFILE_ID && !sandboxOkxReady(config)) {
+    throw new Error(
+      "EXECUTION_SANDBOX_READ_PROFILE_ID=SANDBOX_OKX_SWAP requires FEATURE_EXECUTION_CURRENT_SOURCE_SANDBOX_OKX=true " +
+      "and EXECUTION_EDGE_SANDBOX_OKX_PROFILE_ID=SANDBOX_OKX_SWAP",
+    );
+  }
+  for (const id of config.EXECUTION_SANDBOX_READ_ALLOWED_PROFILE_IDS ?? []) {
+    if (!sandboxProfileServable(config, id)) {
+      throw new Error(`EXECUTION_SANDBOX_READ_ALLOWED_PROFILE_IDS names ${id}, which is not enabled and wired on this stack`);
+    }
+  }
+  if (config.EXECUTION_LIVE_READ_PROFILE_ID === LIVE_OKX_PROFILE_ID && !liveOkxReady(config)) {
+    throw new Error(
+      "EXECUTION_LIVE_READ_PROFILE_ID=LIVE_OKX_SWAP requires FEATURE_EXECUTION_CURRENT_SOURCE_LIVE_OKX=true " +
+      "and EXECUTION_EDGE_LIVE_OKX_PROFILE_ID=LIVE_OKX_SWAP",
+    );
+  }
+  for (const id of config.EXECUTION_LIVE_READ_ALLOWED_PROFILE_IDS ?? []) {
+    if (!liveProfileServable(config, id)) {
+      throw new Error(`EXECUTION_LIVE_READ_ALLOWED_PROFILE_IDS names ${id}, which is not enabled and wired on this stack`);
     }
   }
   // S8-B1 (DX-233, DX-234): a deployment never mixes fixture and real turns, and no adapter egress exists without the provider policy.
@@ -1096,6 +1290,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ControlApiConf
       expectedAudience: "portal-execution-edge-sandbox",
     },
     {
+      environment: "sandbox",
+      keyPrefix: "SANDBOX_OKX",
+      feature: config.FEATURE_EXECUTION_CURRENT_SOURCE_SANDBOX_OKX,
+      origin: config.EXECUTION_EDGE_SANDBOX_OKX_ORIGIN,
+      profileId: config.EXECUTION_EDGE_SANDBOX_OKX_PROFILE_ID,
+      audience: config.EXECUTION_EDGE_SANDBOX_OKX_AUDIENCE,
+      expectedProfileId: "SANDBOX_OKX_SWAP",
+      expectedAudience: "portal-execution-edge-sandbox-okx",
+    },
+    {
       environment: "live",
       keyPrefix: "LIVE",
       feature: config.FEATURE_EXECUTION_CURRENT_SOURCE_LIVE,
@@ -1104,6 +1308,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ControlApiConf
       audience: config.EXECUTION_EDGE_LIVE_AUDIENCE,
       expectedProfileId: "LIVE_BINANCE_USDM",
       expectedAudience: "portal-execution-edge-live",
+    },
+    {
+      environment: "live",
+      keyPrefix: "LIVE_OKX",
+      feature: config.FEATURE_EXECUTION_CURRENT_SOURCE_LIVE_OKX,
+      origin: config.EXECUTION_EDGE_LIVE_OKX_ORIGIN,
+      profileId: config.EXECUTION_EDGE_LIVE_OKX_PROFILE_ID,
+      audience: config.EXECUTION_EDGE_LIVE_OKX_AUDIENCE,
+      expectedProfileId: "LIVE_OKX_SWAP",
+      expectedAudience: "portal-execution-edge-live-okx",
     },
   ] as const;
   for (const profile of currentSourceProfiles) {

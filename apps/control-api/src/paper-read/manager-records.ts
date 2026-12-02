@@ -48,7 +48,7 @@ export interface ManagerPage {
 }
 
 export interface ManagerReadContext {
-  profileId: "PAPER_BINANCE_USDM" | "PAPER_DNSE_VNM" | "PAPER_OKX_SWAP" | "SANDBOX_BINANCE_USDM" | "LIVE_BINANCE_USDM";
+  profileId: "PAPER_BINANCE_USDM" | "PAPER_DNSE_VNM" | "PAPER_OKX_SWAP" | "SANDBOX_BINANCE_USDM" | "SANDBOX_OKX_SWAP" | "LIVE_BINANCE_USDM" | "LIVE_OKX_SWAP";
   mode: "paper" | "sandbox" | "live";
   errorPrefix: "N22" | "N23";
 }

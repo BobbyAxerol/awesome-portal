@@ -1,5 +1,7 @@
 import { VENUE_ACCOUNT_FIELDS } from "../execution/profile-projection.catalog";
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
+import { ControlApiConfig, environmentReadProfileId } from "../config";
+import { CONTROL_API_CONFIG } from "../tokens";
 import { AuthSession, PortalUser } from "../domain";
 import {
   CurrentSourcePrincipal,
@@ -151,10 +153,19 @@ const PROFILE = Object.freeze({
   live: { profileId: "LIVE_BINANCE_USDM", mode: "live" },
 } as const);
 
+function profileFor(environment: SourceEnvironment, config?: ControlApiConfig): { profileId: ManagerReadContext["profileId"]; mode: SourceEnvironment } {
+  const selected = config ? environmentReadProfileId(config, environment) : undefined;
+  return {
+    profileId: (selected ?? PROFILE[environment].profileId) as ManagerReadContext["profileId"],
+    mode: environment,
+  };
+}
+
 @Injectable()
 export class ProfileReadService {
   constructor(
     @Inject(ExecutionProductReadSource) private readonly source: ExecutionProductReadSource,
+    @Optional() @Inject(CONTROL_API_CONFIG) private readonly config?: ControlApiConfig,
   ) {}
 
   overview(principal: ProfileReadPrincipal, environment: SourceEnvironment) {
@@ -219,7 +230,7 @@ export class ProfileReadService {
       // The Paper book follows the selected Paper profile (the source read and the lineage check both name it); other books are fixed.
       const profile = environment === "paper" && principal.paperProfileId !== undefined
         ? { profileId: principal.paperProfileId as ManagerReadContext["profileId"], mode: "paper" } as const
-        : PROFILE[environment];
+        : profileFor(environment, this.config);
       const context: ManagerReadContext = {
         ...profile,
         errorPrefix: environment === "paper" ? "N22" : "N23",
@@ -381,7 +392,7 @@ export class ProfileReadService {
   private async snapshotComposed(principal: ProfileReadPrincipal, requestedEnvironment: N23ReadEnvironment,
     screenId: keyof typeof SCREEN_SPECS, deploymentId: string | undefined, composition: ProfileReadComposition) {
     const sourceEnvironment: SourceEnvironment = requestedEnvironment === "canary" ? "live" : requestedEnvironment;
-    const profile = PROFILE[sourceEnvironment];
+    const profile = profileFor(sourceEnvironment, this.config);
     const context: ManagerReadContext = { ...profile, errorPrefix: "N23" };
     const resolution = deploymentId
       ? await this.source.resolveDeploymentScope(

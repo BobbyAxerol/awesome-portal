@@ -8,7 +8,7 @@ import { ExecutionReadScopes, ExecutionReadScopeError, scopeAllowsField, type Re
   type AuthorizedExecutionReadScope } from "../execution-v2/read-scope";
 import { projectionRowVisible, redactProjectionFields } from "../execution-v2/read-projection";
 import { Pool, PoolClient } from "pg";
-import { ControlApiConfig, paperReadProfileId } from "../config";
+import { ControlApiConfig, environmentReadProfileId } from "../config";
 import { PortalUser } from "../domain";
 import { CONTROL_API_CONFIG, CONTROL_API_POOL, EXECUTION_DATA_POOL } from "../tokens";
 import {
@@ -172,15 +172,12 @@ export class CommandCenterRepository {
     const branches: Array<{ scope: AuthorizedExecutionReadScope; digest: string; epoch: string; catalogue: string | null }> = [];
     const missing = new Map<string, string>();
     for (const environment of ["paper", "sandbox", "live"] as const) {
-      const profileId = environment === "paper"
-        ? (paperReadProfileId(this.config) ?? this.config.EXECUTION_EDGE_PAPER_PROFILE_ID)
-        : environment === "sandbox"
-          ? this.config.EXECUTION_EDGE_SANDBOX_PROFILE_ID
-          : this.config.EXECUTION_EDGE_LIVE_PROFILE_ID;
-      if (!profileId) { missing.set(environment, "PROFILE_NOT_CONFIGURED"); continue; }
-      const metadata = await this.projections.snapshotMetadata(principal.workspaceId, environment, profileId);
+      const profileId = environmentReadProfileId(this.config, environment) ?? this.config.EXECUTION_EDGE_PAPER_PROFILE_ID;
+      const resolvedProfileId = environment === "paper" ? profileId : environmentReadProfileId(this.config, environment);
+      if (!resolvedProfileId) { missing.set(environment, "PROFILE_NOT_CONFIGURED"); continue; }
+      const metadata = await this.projections.snapshotMetadata(principal.workspaceId, environment, resolvedProfileId);
       try {
-        const scope = await this.scopes.authorize(principal, { environment, profileId }, { action: "alpha.read",
+        const scope = await this.scopes.authorize(principal, { environment, profileId: resolvedProfileId }, { action: "alpha.read",
           dataset: { dataset_id: "command-center:projection", source_revision: metadata?.payloadDigest ?? "NOT_RECORDED",
             projection_generation: metadata?.projectionEpoch ?? "NOT_RECORDED", catalogue_revision: metadata?.sourceCatalogueSha256 ?? null, window: null } });
         if (scope.mode !== "SCOPED_V2") throw new ExecutionReadScopeError("EXECUTION_READ_ACCESS_CHANGED", 409);
@@ -452,8 +449,7 @@ export class CommandCenterRepository {
       // single-flight retained document. Do not de-TOAST the same three raw
       // snapshots again for every viewer before immediately replacing them.
       const views=await Promise.all((["paper","sandbox","live"] as const).map(async environment=>{
-        const profile=environment==="paper"?this.config.EXECUTION_EDGE_PAPER_PROFILE_ID
-          :environment==="sandbox"?this.config.EXECUTION_EDGE_SANDBOX_PROFILE_ID:this.config.EXECUTION_EDGE_LIVE_PROFILE_ID;
+        const profile=environmentReadProfileId(this.config,environment);
         if(!profile)return null;
         const view=await this.projections!.snapshot(projectionWorkspaceId,environment,profile);
         return view?{environment,profile_id:profile,source_cursor:view.sourceCursor,source_as_of:view.sourceAsOf,

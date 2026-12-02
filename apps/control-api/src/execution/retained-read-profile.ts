@@ -1,4 +1,4 @@
-import type { ControlApiConfig } from "../config";
+import { liveOkxReady, paperOkxReady, sandboxOkxReady, type ControlApiConfig } from "../config";
 import type { ProjectionEnvironment } from "./profile-projection.repository";
 
 /** Aggregate serialized DATA budget, not a heap, response or authority limit. */
@@ -12,9 +12,9 @@ export function retainedReview(config?: { EXECUTION_READ_PROFILE?: string }): bo
 export function localProfileReadable(config: ControlApiConfig, environment: ProjectionEnvironment): boolean {
   if (retainedReview(config)) return Boolean(environment === "paper" ? config.EXECUTION_EDGE_PAPER_PROFILE_ID
     : environment === "sandbox" ? config.EXECUTION_EDGE_SANDBOX_PROFILE_ID : config.EXECUTION_EDGE_LIVE_PROFILE_ID);
-  return environment === "paper" ? config.FEATURE_EXECUTION_CURRENT_SOURCE_PAPER === "true"
-    : environment === "sandbox" ? config.FEATURE_EXECUTION_CURRENT_SOURCE_SANDBOX === "true"
-      : config.FEATURE_EXECUTION_CURRENT_SOURCE_LIVE === "true";
+  return environment === "paper" ? (config.FEATURE_EXECUTION_CURRENT_SOURCE_PAPER === "true" || paperOkxReady(config))
+    : environment === "sandbox" ? (config.FEATURE_EXECUTION_CURRENT_SOURCE_SANDBOX === "true" || sandboxOkxReady(config))
+      : (config.FEATURE_EXECUTION_CURRENT_SOURCE_LIVE === "true" || liveOkxReady(config));
 }
 
 export function projectionExpired(config: ControlApiConfig, refreshedAt: Date): boolean {

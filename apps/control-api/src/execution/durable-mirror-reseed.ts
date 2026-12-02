@@ -16,19 +16,30 @@ type ReseedConfig = Pick<
   | "FEATURE_EXECUTION_CURRENT_SOURCE_PAPER_DNSE"
   | "FEATURE_EXECUTION_CURRENT_SOURCE_PAPER_OKX"
   | "FEATURE_EXECUTION_CURRENT_SOURCE_SANDBOX"
+  | "FEATURE_EXECUTION_CURRENT_SOURCE_SANDBOX_OKX"
   | "FEATURE_EXECUTION_CURRENT_SOURCE_LIVE"
+  | "FEATURE_EXECUTION_CURRENT_SOURCE_LIVE_OKX"
   | "EXECUTION_LOCAL_PROJECTION_WORKSPACE_ID"
   | "EXECUTION_EDGE_PAPER_PROFILE_ID"
   | "EXECUTION_EDGE_PAPER_DNSE_PROFILE_ID"
   | "EXECUTION_EDGE_PAPER_OKX_PROFILE_ID"
   | "EXECUTION_EDGE_SANDBOX_PROFILE_ID"
+  | "EXECUTION_EDGE_SANDBOX_OKX_PROFILE_ID"
   | "EXECUTION_EDGE_LIVE_PROFILE_ID"
+  | "EXECUTION_EDGE_LIVE_OKX_PROFILE_ID"
 >;
 
 export interface DurableMirrorReseedScope {
   readonly environment: ProjectionEnvironment;
   readonly profileId: string;
-  readonly sourceProfile: "PAPER_BINANCE_USDM" | "PAPER_DNSE_VNM" | "PAPER_OKX_SWAP" | "SANDBOX_BINANCE_USDM" | "LIVE_BINANCE_USDM";
+  readonly sourceProfile:
+    | "PAPER_BINANCE_USDM"
+    | "PAPER_DNSE_VNM"
+    | "PAPER_OKX_SWAP"
+    | "SANDBOX_BINANCE_USDM"
+    | "SANDBOX_OKX_SWAP"
+    | "LIVE_BINANCE_USDM"
+    | "LIVE_OKX_SWAP";
   readonly relationKeys: readonly string[];
 }
 
@@ -158,8 +169,12 @@ function configuredScopes(config: ReseedConfig): DurableMirrorReseedScope[] {
       profileId: config.EXECUTION_EDGE_PAPER_OKX_PROFILE_ID, sourceProfile: "PAPER_OKX_SWAP" },
     { environment: "sandbox", enabled: config.FEATURE_EXECUTION_CURRENT_SOURCE_SANDBOX,
       profileId: config.EXECUTION_EDGE_SANDBOX_PROFILE_ID, sourceProfile: "SANDBOX_BINANCE_USDM" },
+    { environment: "sandbox", enabled: config.FEATURE_EXECUTION_CURRENT_SOURCE_SANDBOX_OKX,
+      profileId: config.EXECUTION_EDGE_SANDBOX_OKX_PROFILE_ID, sourceProfile: "SANDBOX_OKX_SWAP" },
     { environment: "live", enabled: config.FEATURE_EXECUTION_CURRENT_SOURCE_LIVE,
       profileId: config.EXECUTION_EDGE_LIVE_PROFILE_ID, sourceProfile: "LIVE_BINANCE_USDM" },
+    { environment: "live", enabled: config.FEATURE_EXECUTION_CURRENT_SOURCE_LIVE_OKX,
+      profileId: config.EXECUTION_EDGE_LIVE_OKX_PROFILE_ID, sourceProfile: "LIVE_OKX_SWAP" },
   ];
   return candidates
     .filter((candidate) => candidate.enabled === "true" && Boolean(candidate.profileId))

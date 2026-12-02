@@ -312,4 +312,14 @@ describe("market candles controller", () => {
     expect(sentStatus).toBe(404);
     expect(sentBody).toMatchObject({ error: { code: "WORKSPACE_NOT_FOUND" }, request_id: "req_mc" });
   });
+
+  it("normalizes compact USDTSWAP and .OKX instrument suffixes for OKX venue-candles", async () => {
+    const { svc } = service();
+    const urls: string[] = [];
+    svc.setFetch(async (url) => { urls.push(url); return { ok: true, status: 200, json: async () => ({ code: "0", data: [] }) }; });
+    await svc.candles({ venue: "OKX", symbol: "BCHUSDTSWAP", interval: "1h", fromMs: null, toMs: null, limit: 10 }, NOW);
+    await svc.candles({ venue: "OKX", symbol: "ETHUSDTSWAP.OKX", interval: "1h", fromMs: null, toMs: null, limit: 10 }, NOW);
+    expect(urls[0]).toContain("instId=BCH-USDT-SWAP");
+    expect(urls[1]).toContain("instId=ETH-USDT-SWAP");
+  });
 });

@@ -205,7 +205,12 @@ export function sortRows(rows: readonly PortfolioRow[], sort: SortSpec, currency
   const compare = (a: PortfolioRow, b: PortfolioRow): number => {
     if (a.unallocated !== b.unallocated) return a.unallocated ? 1 : -1;
     switch (sort.key) {
-      case "name": return text(a.label, b.label);
+      case "name": {
+        const aArchived = a.state.toUpperCase() === "ARCHIVED";
+        const bArchived = b.state.toUpperCase() === "ARCHIVED";
+        if (aArchived !== bArchived) return aArchived ? 1 : -1;
+        return text(a.label, b.label);
+      }
       case "owner": {
         if (a.owner === null || b.owner === null) return a.owner === b.owner ? 0 : a.owner === null ? 1 : -1;
         return text(a.owner, b.owner);

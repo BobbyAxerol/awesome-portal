@@ -3,7 +3,16 @@ import { Inject, Injectable, Optional } from "@nestjs/common";
 import { ExecutionReadScopes, ExecutionReadScopeError, scopeAllowsField, scopeReadPopulation,
   type AuthorizedExecutionReadScope, type ReadScopeRequirement } from "../execution-v2/read-scope";
 import { accessDigest } from "../execution-v2/access-policy";
-import { ControlApiConfig, paperReadProfileId, resolvePaperReadProfile } from "../config";
+import {
+  ControlApiConfig,
+  environmentReadProfileId,
+  liveReadProfileId,
+  paperReadProfileId,
+  resolveLiveReadProfile,
+  resolvePaperReadProfile,
+  resolveSandboxReadProfile,
+  sandboxReadProfileId,
+} from "../config";
 import type { AuthSession, PortalUser } from "../domain";
 import { CONTROL_API_CONFIG } from "../tokens";
 import {
@@ -201,7 +210,8 @@ export class ExecutionFinancialChartService {
       );
     }
     const targetPoints = clamp(query.viewportPx * 2, 512, 4096);
-    const read = await this.financial.series({
+    let selectedMetric = metric;
+    let read = await this.financial.series({
       workspaceId: principal.workspaceId,
       environment: query.environment,
       profileId,
@@ -213,8 +223,31 @@ export class ExecutionFinancialChartService {
       targetPoints,
       authorizedScope,
     });
+    const fallbackBinding = query.subject.kind === "alpha"
+      && authorizedScope?.mode !== "SCOPED_V2"
+      && metric.relationKey === "manager.performance:performance_snapshots"
+      ? accountEquityFallbackBinding(query.metric)
+      : null;
+    if (fallbackBinding) {
+      const fallback = await this.financial.series({
+        workspaceId: principal.workspaceId,
+        environment: query.environment,
+        profileId,
+        relationKey: fallbackBinding.relationKey,
+        valueField: fallbackBinding.valueField,
+        subject: query.subject,
+        fromMs: query.fromMs,
+        toMs: query.toMs,
+        targetPoints,
+        authorizedScope,
+      }).catch(() => null);
+      if (fallback && preferAccountEquityFallback(read, fallback)) {
+        read = fallback;
+        selectedMetric = fallbackBinding;
+      }
+    }
     const scopedRead = authorizedScope?.mode === "SCOPED_V2" ? { ...read, revision: null, observation: null } : read;
-    const result = this.chartResponse(principal, query, profileId, operationId, metric, scopedRead, targetPoints);
+    const result = this.chartResponse(principal, query, profileId, operationId, selectedMetric, scopedRead, targetPoints);
     if (authorizedScope?.mode === "SCOPED_V2") {
       result.panel.clocks = clocks(null);
       result.panel.reason_code = "AUTHORIZED_RETAINED_FINANCIAL_RANGE";
@@ -527,6 +560,13 @@ function metricBinding(kind: FinancialSubjectKind, metric: Eds07FinancialMetric)
       comparisonMode: metric === "equity" ? "ABSOLUTE_EQUITY" : "DIRECT_RETAINED_VALUE",
     };
   }
+  if (kind === "alpha" && !performance.has(metric) && account.has(metric)) {
+    return {
+      relationKey: "manager.performance:account_equity_snapshots",
+      valueField: metric === "notional" ? "total_notional" : metric,
+      comparisonMode: "DIRECT_RETAINED_VALUE",
+    };
+  }
   if (kind === "account" && account.has(metric)) {
     return {
       relationKey: "manager.performance:account_equity_snapshots",
@@ -542,6 +582,32 @@ function metricBinding(kind: FinancialSubjectKind, metric: Eds07FinancialMetric)
     };
   }
   return null;
+}
+
+function accountEquityFallbackBinding(metric: Eds07FinancialMetric): FinancialMetricBinding | null {
+  const account = new Set<Eds07FinancialMetric>([
+    "equity", "net_pnl", "gross_pnl", "realized_pnl", "unrealized_pnl", "fee_total", "funding_pnl",
+    "cash_total", "cash_free", "cash_locked", "margin_initial", "margin_maintenance", "drawdown", "notional",
+  ]);
+  if (!account.has(metric)) return null;
+  return {
+    relationKey: "manager.performance:account_equity_snapshots",
+    valueField: metric === "notional" ? "total_notional" : metric,
+    comparisonMode: metric === "equity" ? "ABSOLUTE_EQUITY" : "DIRECT_RETAINED_VALUE",
+  };
+}
+
+function preferAccountEquityFallback(
+  primary: Pick<DurableFinancialSeriesRead, "points" | "oldestAvailableAt" | "numericRows">,
+  fallback: Pick<DurableFinancialSeriesRead, "points" | "oldestAvailableAt" | "numericRows">,
+): boolean {
+  if (fallback.points.length === 0) return false;
+  if (primary.points.length === 0) return true;
+  if (fallback.oldestAvailableAt && primary.oldestAvailableAt
+    && fallback.oldestAvailableAt.valueOf() < primary.oldestAvailableAt.valueOf()) {
+    return true;
+  }
+  return BigInt(fallback.numericRows ?? "0") > BigInt(primary.numericRows ?? "0");
 }
 
 function chartData(
@@ -678,20 +744,15 @@ function profileIdFor(
   invalidCode: "EDS07_CHART_QUERY_INVALID" | "EDS07_DECISION_QUERY_INVALID" = "EDS07_CHART_QUERY_INVALID",
 ): string | null {
   if (requestedProfileId !== undefined) {
-    if (environment === "paper") {
-      const resolved = resolvePaperReadProfile(config, requestedProfileId);
-      if (resolved === null) throw new FinancialChartError(invalidCode, 400);
-      return resolved ?? null;
-    }
-    const configured = environment === "sandbox"
-      ? config.EXECUTION_EDGE_SANDBOX_PROFILE_ID
-      : config.EXECUTION_EDGE_LIVE_PROFILE_ID;
-    if (configured !== requestedProfileId) throw new FinancialChartError(invalidCode, 400);
-    return configured;
+    const resolved = environment === "paper"
+      ? resolvePaperReadProfile(config, requestedProfileId)
+      : environment === "sandbox"
+        ? resolveSandboxReadProfile(config, requestedProfileId)
+        : resolveLiveReadProfile(config, requestedProfileId);
+    if (resolved === null) throw new FinancialChartError(invalidCode, 400);
+    return resolved ?? null;
   }
-  return environment === "paper" ? (paperReadProfileId(config) ?? config.EXECUTION_EDGE_PAPER_PROFILE_ID ?? null)
-    : environment === "sandbox" ? config.EXECUTION_EDGE_SANDBOX_PROFILE_ID ?? null
-      : config.EXECUTION_EDGE_LIVE_PROFILE_ID ?? null;
+  return environmentReadProfileId(config, environment) ?? null;
 }
 
 function durableMirrorReadDisabled(config: ControlApiConfig): boolean {

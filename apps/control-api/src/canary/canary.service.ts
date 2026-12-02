@@ -287,7 +287,7 @@ export class CanaryService {
     return {
       schema_version: "execution.canary-control-room.v1",
       record_authority: "PORTAL",
-      delivery_profile: sourceConnected ? "LIVE_BINANCE_USDM" : envelope.delivery_profile,
+      delivery_profile: sourceConnected ? (currentSource?.delivery_profile ?? "LIVE_BINANCE_USDM") : envelope.delivery_profile,
       source_integration_state: sourceConnected ? "SOURCE_BACKED" : envelope.source_integration_state,
       source_side_effect_requested: false,
       runtime_activation_requested: false,

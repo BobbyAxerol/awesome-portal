@@ -2,7 +2,19 @@ import { mkdtempSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 import { afterEach, describe, expect, it } from "vitest";
-import { loadConfig, paperReadProfileId, paperReadAllowedProfileIds, resolvePaperReadProfile } from "../src/config";
+import {
+  environmentReadProfileId,
+  liveReadAllowedProfileIds,
+  liveReadProfileId,
+  loadConfig,
+  paperReadAllowedProfileIds,
+  paperReadProfileId,
+  resolveLiveReadProfile,
+  resolvePaperReadProfile,
+  resolveSandboxReadProfile,
+  sandboxReadAllowedProfileIds,
+  sandboxReadProfileId,
+} from "../src/config";
 
 const folders: string[] = [];
 
@@ -449,3 +461,57 @@ describe("Paper read allow-list (option B: per-request profile selection)", () =
     expect(() => loadConfig({ ...baseEnv(), EXECUTION_PAPER_READ_ALLOWED_PROFILE_IDS: "PAPER_DNSE_VNM" })).toThrow();
   });
 });
+
+describe("Sandbox and Live OKX-first read profiles (Binance retained)", () => {
+  const sandbox = {
+    FEATURE_EXECUTION_CURRENT_SOURCE_SANDBOX_OKX: "true",
+    EXECUTION_EDGE_SANDBOX_OKX_PROFILE_ID: "SANDBOX_OKX_SWAP",
+    EXECUTION_EDGE_SANDBOX_PROFILE_ID: "SANDBOX_BINANCE_USDM",
+  } as const;
+  const live = {
+    FEATURE_EXECUTION_CURRENT_SOURCE_LIVE_OKX: "true",
+    EXECUTION_EDGE_LIVE_OKX_PROFILE_ID: "LIVE_OKX_SWAP",
+    EXECUTION_EDGE_LIVE_PROFILE_ID: "LIVE_BINANCE_USDM",
+  } as const;
+
+  it("defaults Sandbox and Live to OKX when wired, while staying on Binance if OKX is off", () => {
+    expect(sandboxReadProfileId(sandbox)).toBe("SANDBOX_OKX_SWAP");
+    expect(liveReadProfileId(live)).toBe("LIVE_OKX_SWAP");
+    expect(sandboxReadProfileId({ ...sandbox, FEATURE_EXECUTION_CURRENT_SOURCE_SANDBOX_OKX: "false" })).toBe("SANDBOX_BINANCE_USDM");
+    expect(liveReadProfileId({ ...live, FEATURE_EXECUTION_CURRENT_SOURCE_LIVE_OKX: "false" })).toBe("LIVE_BINANCE_USDM");
+    expect(environmentReadProfileId({ ...paperConfigFixture(), ...sandbox, ...live }, "sandbox")).toBe("SANDBOX_OKX_SWAP");
+    expect(environmentReadProfileId({ ...paperConfigFixture(), ...sandbox, ...live }, "live")).toBe("LIVE_OKX_SWAP");
+  });
+
+  it("retains explicit Binance fallback and dual-venue allow-lists", () => {
+    const sCfg = {
+      ...sandbox,
+      EXECUTION_SANDBOX_READ_PROFILE_ID: "SANDBOX_BINANCE_USDM" as const,
+      EXECUTION_SANDBOX_READ_ALLOWED_PROFILE_IDS: ["SANDBOX_OKX_SWAP" as const, "SANDBOX_BINANCE_USDM" as const],
+    };
+    const lCfg = {
+      ...live,
+      EXECUTION_LIVE_READ_PROFILE_ID: "LIVE_BINANCE_USDM" as const,
+      EXECUTION_LIVE_READ_ALLOWED_PROFILE_IDS: ["LIVE_OKX_SWAP" as const, "LIVE_BINANCE_USDM" as const],
+    };
+    expect(sandboxReadAllowedProfileIds(sCfg)).toEqual(["SANDBOX_BINANCE_USDM", "SANDBOX_OKX_SWAP"]);
+    expect(liveReadAllowedProfileIds(lCfg)).toEqual(["LIVE_BINANCE_USDM", "LIVE_OKX_SWAP"]);
+    expect(resolveSandboxReadProfile(sCfg, "SANDBOX_OKX_SWAP")).toBe("SANDBOX_OKX_SWAP");
+    expect(resolveLiveReadProfile(lCfg, "LIVE_OKX_SWAP")).toBe("LIVE_OKX_SWAP");
+  });
+
+  it("refuses explicit Sandbox or Live OKX read profiles without OKX wired", () => {
+    expect(() => loadConfig({ ...baseEnv(), EXECUTION_SANDBOX_READ_PROFILE_ID: "SANDBOX_OKX_SWAP" }))
+      .toThrow(/EXECUTION_SANDBOX_READ_PROFILE_ID=SANDBOX_OKX_SWAP requires/);
+    expect(() => loadConfig({ ...baseEnv(), EXECUTION_LIVE_READ_PROFILE_ID: "LIVE_OKX_SWAP" }))
+      .toThrow(/EXECUTION_LIVE_READ_PROFILE_ID=LIVE_OKX_SWAP requires/);
+  });
+});
+
+function paperConfigFixture() {
+  return {
+    FEATURE_EXECUTION_CURRENT_SOURCE_PAPER_OKX: "true",
+    EXECUTION_EDGE_PAPER_OKX_PROFILE_ID: "PAPER_OKX_SWAP",
+    EXECUTION_EDGE_PAPER_PROFILE_ID: "PAPER_BINANCE_USDM",
+  } as const;
+}

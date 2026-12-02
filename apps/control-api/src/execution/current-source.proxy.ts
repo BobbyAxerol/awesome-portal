@@ -2174,12 +2174,28 @@ function enabledProfileConfigurations(config: ControlApiConfig): Array<{
       audience: config.EXECUTION_EDGE_SANDBOX_AUDIENCE,
     },
     {
+      key: "sandbox-okx",
+      environment: "sandbox" as const,
+      enabled: config.FEATURE_EXECUTION_CURRENT_SOURCE_SANDBOX_OKX === "true",
+      origin: config.EXECUTION_EDGE_SANDBOX_OKX_ORIGIN,
+      profileId: config.EXECUTION_EDGE_SANDBOX_OKX_PROFILE_ID,
+      audience: config.EXECUTION_EDGE_SANDBOX_OKX_AUDIENCE,
+    },
+    {
       key: "live",
       environment: "live" as const,
       enabled: config.FEATURE_EXECUTION_CURRENT_SOURCE_LIVE === "true",
       origin: config.EXECUTION_EDGE_LIVE_ORIGIN,
       profileId: config.EXECUTION_EDGE_LIVE_PROFILE_ID,
       audience: config.EXECUTION_EDGE_LIVE_AUDIENCE,
+    },
+    {
+      key: "live-okx",
+      environment: "live" as const,
+      enabled: config.FEATURE_EXECUTION_CURRENT_SOURCE_LIVE_OKX === "true",
+      origin: config.EXECUTION_EDGE_LIVE_OKX_ORIGIN,
+      profileId: config.EXECUTION_EDGE_LIVE_OKX_PROFILE_ID,
+      audience: config.EXECUTION_EDGE_LIVE_OKX_AUDIENCE,
     },
   ];
   return candidates

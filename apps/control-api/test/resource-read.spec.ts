@@ -1237,6 +1237,20 @@ describe("Portfolio 360 per-request Paper profile (profile_id)", () => {
     expect(selected.data.deployments[0].deployment_id).toBe("dep_okx");
     expect(selected.data.profile_coverage.paper.profile_id).toBe("PAPER_OKX_SWAP");
   });
+
+  it("uses PAPER_OKX_SWAP by default when Paper OKX flags are wired and no explicit profile is selected", async () => {
+    const okxDefault = {
+      ...config(),
+      FEATURE_EXECUTION_CURRENT_SOURCE_PAPER_OKX: "true",
+      EXECUTION_EDGE_PAPER_OKX_PROFILE_ID: "PAPER_OKX_SWAP",
+      EXECUTION_EDGE_PAPER_PROFILE_ID: "PAPER_BINANCE_USDM",
+    } as ControlApiConfig;
+    const reader = new ResourceReadService(okxDefault, repo() as unknown as ExecutionProfileProjectionRepository);
+    const byDefault = await reader.read(principal(), "PORTFOLIO", "pf_target", "paper") as Record<string, any>;
+    expect(byDefault.data.deployments).toHaveLength(1);
+    expect(byDefault.data.deployments[0].deployment_id).toBe("dep_okx");
+    expect(byDefault.data.profile_coverage.paper.profile_id).toBe("PAPER_OKX_SWAP");
+  });
 });
 
 describe("resource controller profile_id allow-list", () => {

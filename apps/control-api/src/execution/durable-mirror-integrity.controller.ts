@@ -1,7 +1,16 @@
 import { Controller, Get, Header, HttpException, Inject, Optional, Query, Req, UseGuards } from "@nestjs/common";
 import type { FastifyRequest } from "fastify";
 import { z } from "zod";
-import { ControlApiConfig, PAPER_OKX_PROFILE_ID, paperOkxReady, paperReadProfileId } from "../config";
+import {
+  ControlApiConfig,
+  LIVE_OKX_PROFILE_ID,
+  PAPER_OKX_PROFILE_ID,
+  SANDBOX_OKX_PROFILE_ID,
+  environmentReadProfileId,
+  liveOkxReady,
+  paperOkxReady,
+  sandboxOkxReady,
+} from "../config";
 import type { AuthSession, PortalUser } from "../domain";
 import { SessionGuard } from "../facade/session.guard";
 import { WorkspacesRepository } from "../repos/workspaces";
@@ -38,7 +47,9 @@ const IntegrityQuery = z.object({
     "PAPER_OKX_SWAP",
     "PAPER_DNSE_VNM",
     "SANDBOX_BINANCE_USDM",
+    "SANDBOX_OKX_SWAP",
     "LIVE_BINANCE_USDM",
+    "LIVE_OKX_SWAP",
   ]).optional(),
 }).strict();
 
@@ -116,10 +127,7 @@ export class ExecutionDurableMirrorIntegrityController {
 
   private profileFor(environment: "paper" | "sandbox" | "live", requestedProfileId?: string): string | null {
     if (!requestedProfileId) {
-      return environment === "paper"
-        ? (paperReadProfileId(this.config) ?? this.config.EXECUTION_EDGE_PAPER_PROFILE_ID ?? null)
-        : environment === "sandbox" ? this.config.EXECUTION_EDGE_SANDBOX_PROFILE_ID ?? null
-          : this.config.EXECUTION_EDGE_LIVE_PROFILE_ID ?? null;
+      return environmentReadProfileId(this.config, environment) ?? null;
     }
     if (environment === "paper") {
       if (requestedProfileId === PAPER_OKX_PROFILE_ID) {
@@ -131,7 +139,13 @@ export class ExecutionDurableMirrorIntegrityController {
       return this.config.EXECUTION_EDGE_PAPER_PROFILE_ID === requestedProfileId ? requestedProfileId : null;
     }
     if (environment === "sandbox") {
+      if (requestedProfileId === SANDBOX_OKX_PROFILE_ID) {
+        return sandboxOkxReady(this.config) ? requestedProfileId : null;
+      }
       return this.config.EXECUTION_EDGE_SANDBOX_PROFILE_ID === requestedProfileId ? requestedProfileId : null;
+    }
+    if (requestedProfileId === LIVE_OKX_PROFILE_ID) {
+      return liveOkxReady(this.config) ? requestedProfileId : null;
     }
     return this.config.EXECUTION_EDGE_LIVE_PROFILE_ID === requestedProfileId ? requestedProfileId : null;
   }

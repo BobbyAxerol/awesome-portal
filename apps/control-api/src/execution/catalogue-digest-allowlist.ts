@@ -24,7 +24,9 @@ const PROFILE_SEALS: Readonly<Record<string, readonly string[]>> = Object.freeze
   SANDBOX_BINANCE_USDM: Object.freeze([
     "sha256:3852c844e7d06f70317bd54e53776081213d82569c6d203f78f05caa5bda15df",
   ]),
+  SANDBOX_OKX_SWAP: Object.freeze([]),
   LIVE_BINANCE_USDM: Object.freeze([]),
+  LIVE_OKX_SWAP: Object.freeze([]),
 });
 
 function legacyPin(family: CatalogueRouteFamily): string {

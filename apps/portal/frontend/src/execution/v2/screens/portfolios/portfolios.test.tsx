@@ -632,4 +632,36 @@ describe("branch reason copy", () => {
     expect(branchReasonText("N31_SOMETHING_NEW")).toEqual({ text: "reason not in this build's dictionary", known: false });
     expect(branchReasonText("__proto__").known).toBe(false);
   });
+
+  it("places ARCHIVED portfolios after non-archived rows under default name sort", async () => {
+    const { DEFAULT_SORT, sortRows, toRows } = await import("./listModel");
+    const rows = toRows([
+      {
+        portfolioId: "p184-mg-portfolio-aaa",
+        name: "AAA Archived",
+        owner: "p184-mg",
+        state: "ARCHIVED",
+        baseCurrency: "USDT",
+        environments: ["live"],
+        allocationCount: 0,
+        deploymentCount: 0,
+        allocatedByCurrency: [],
+        updatedAt: "2026-11-20T00:00:00Z",
+      },
+      {
+        portfolioId: "b202-v203-paper-crossec-v1",
+        name: "crossec-v1-paper",
+        owner: null,
+        state: "ACTIVE",
+        baseCurrency: "USDT",
+        environments: ["paper"],
+        allocationCount: 0,
+        deploymentCount: 1,
+        allocatedByCurrency: [],
+        updatedAt: "2026-12-02T00:00:00Z",
+      },
+    ]);
+    const sorted = sortRows(rows, DEFAULT_SORT, null);
+    expect(sorted.map((r) => r.portfolioId)).toEqual(["b202-v203-paper-crossec-v1", "p184-mg-portfolio-aaa"]);
+  });
 });

@@ -289,4 +289,33 @@ describe("states", () => {
     expect(params.get("market")).toBe("SWAP");
     expect(params.get("symbol")).toBe("BTC-USDT-SWAP");
   });
+
+  it("falls back to OKX venue for compact USDTSWAP / .OKX symbols and @okx@ accounts", async () => {
+    const { callsTo } = mount("/replay", (path, query) => {
+      if (path === `/resources/alphas/${ALPHA_DOUBLE_ID}`) {
+        const body = structuredClone(answerAlpha("GET", path, query)!.body) as { data: { alpha: { stages: unknown[]; deployments: unknown[] }; deployments: unknown[] } };
+        body.data.alpha.stages = [];
+        body.data.alpha.deployments = [];
+        body.data.deployments = [];
+        return { status: 200, body };
+      }
+      if (path.endsWith("/orders") || path.endsWith("/fills")) {
+        const body = structuredClone(answerAlpha("GET", path, new URLSearchParams("environment=paper"))!.body) as { records: { values: Record<string, unknown> }[] };
+        for (const rec of body.records) {
+          rec.values.symbol = "BCHUSDTSWAP";
+          rec.values.account_id = "acct@v1@paper@okx@crossec@123";
+        }
+        return { status: 200, body };
+      }
+      if (path === "/market/venue-candles") {
+        return answerAlpha("GET", path, new URLSearchParams("environment=paper&venue=BINANCE&symbol=BTCUSDT&interval=1h"));
+      }
+      return undefined;
+    });
+    await settled();
+    await waitFor(() => expect(callsTo("venue-candles").length).toBeGreaterThan(0));
+    const params = new URL(callsTo("venue-candles")[0]!, "http://portal.test").searchParams;
+    expect(params.get("venue")).toBe("OKX");
+    expect(params.get("symbol")).toBe("BCHUSDTSWAP");
+  });
 });

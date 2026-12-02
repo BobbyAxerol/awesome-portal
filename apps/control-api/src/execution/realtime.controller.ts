@@ -16,7 +16,7 @@ import { EventEmitter } from "node:events";
 import { FastifyReply, FastifyRequest } from "fastify";
 import { AuthService } from "../auth/auth.service";
 import { AuthSession, PortalUser } from "../domain";
-import { ControlApiConfig, paperReadProfileId } from "../config";
+import { ControlApiConfig, environmentReadProfileId } from "../config";
 import { SessionGuard } from "../facade/session.guard";
 import { CONTROL_API_CONFIG } from "../tokens";
 import {
@@ -460,9 +460,7 @@ function localScope(
     throw new LocalRealtimeError("N31_PROFILE_ENVIRONMENT_INVALID", 404);
   }
   const environment = rawEnvironment as ProjectionEnvironment;
-  const profileId = environment === "paper" ? paperReadProfileId(config)
-    : environment === "sandbox" ? config.EXECUTION_EDGE_SANDBOX_PROFILE_ID
-      : config.EXECUTION_EDGE_LIVE_PROFILE_ID;
+  const profileId = environmentReadProfileId(config, environment);
   if (!profileId) throw new LocalRealtimeError("N31_PROFILE_NOT_CONFIGURED", 503);
   const workspaceId = config.EXECUTION_LOCAL_PROJECTION_WORKSPACE_ID;
   if (!workspaceId) throw new LocalRealtimeError("N31_PROJECTION_WORKSPACE_NOT_CONFIGURED", 503);
@@ -474,9 +472,9 @@ function diagnosticProfiles(config: ControlApiConfig): Array<{
   profileId: string;
 }> {
   const configured = [
-    { environment: "paper" as const, profileId: paperReadProfileId(config) },
-    { environment: "sandbox" as const, profileId: config.EXECUTION_EDGE_SANDBOX_PROFILE_ID },
-    { environment: "live" as const, profileId: config.EXECUTION_EDGE_LIVE_PROFILE_ID },
+    { environment: "paper" as const, profileId: environmentReadProfileId(config, "paper") },
+    { environment: "sandbox" as const, profileId: environmentReadProfileId(config, "sandbox") },
+    { environment: "live" as const, profileId: environmentReadProfileId(config, "live") },
   ];
   return configured.filter((entry): entry is { environment: ProjectionEnvironment; profileId: string } =>
     typeof entry.profileId === "string" && entry.profileId.length > 0,

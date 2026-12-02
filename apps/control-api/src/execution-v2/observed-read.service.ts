@@ -1,5 +1,5 @@
 import { Inject, Injectable, Optional } from "@nestjs/common";
-import { ControlApiConfig, paperReadProfileId } from "../config";
+import { ControlApiConfig, environmentReadProfileId } from "../config";
 import { CONTROL_API_CONFIG } from "../tokens";
 import type { Pool } from "pg";
 import { withTransaction } from "../db/pool";
@@ -24,8 +24,7 @@ const fail = (code: ConstructorParameters<typeof ExecutionReadScopeError>[0], st
 };
 
 function profileFor(config: ControlApiConfig, environment: ProjectionEnvironment): string {
-  const id = environment === "paper" ? (paperReadProfileId(config) ?? config.EXECUTION_EDGE_PAPER_PROFILE_ID)
-    : environment === "sandbox" ? config.EXECUTION_EDGE_SANDBOX_PROFILE_ID : config.EXECUTION_EDGE_LIVE_PROFILE_ID;
+  const id = environmentReadProfileId(config, environment);
   if (!id) return fail("EXECUTION_READ_AUTHORITY_UNAVAILABLE", 503);
   return id;
 }

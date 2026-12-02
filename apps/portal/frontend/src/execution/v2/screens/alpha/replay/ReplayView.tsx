@@ -67,14 +67,17 @@ export function ReplayView({ api, alphaId, alphaLabel, env, venueOf, book, focus
   const venue = useMemo(() => {
     const direct = venueOf(env);
     if (direct !== null) return direct;
-    if (symbol && /-SWAP$/i.test(symbol)) return "OKX";
+    if (symbol && /(?:-|USDT|USDC|USD)SWAP$|\.OKX$/i.test(symbol)) return "OKX";
+    const acct = book.fills.find((f) => f.accountId)?.accountId ?? book.orders.find((o) => o.accountId)?.accountId ?? null;
+    if (acct && /@okx@/i.test(acct)) return "OKX";
+    if (acct && /@binance@/i.test(acct)) return "BINANCE";
     if (env === "paper") {
       const profile = selectedPaperProfile();
       if (profile && /^PAPER_OKX/i.test(profile)) return "OKX";
       if (profile && /^PAPER_BINANCE/i.test(profile)) return "BINANCE";
     }
     return null;
-  }, [venueOf, env, symbol]);
+  }, [venueOf, env, symbol, book.fills, book.orders]);
   const window = range === null ? null : candleWindow(range, wanted);
   const query = !candlesOff && symbol !== null && venue !== null && window !== null
     ? { env, symbol, venue, interval: window.interval, fromMs: window.fromMs, toMs: window.toMs, limit: window.limit }

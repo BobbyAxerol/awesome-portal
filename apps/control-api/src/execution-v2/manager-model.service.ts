@@ -3,7 +3,7 @@ import { Inject, Injectable, Optional } from "@nestjs/common";
 import { Pool } from "pg";
 import type { ServerResponse } from "node:http";
 import { CONTROL_API_CONFIG, EXECUTION_DATA_POOL } from "../tokens";
-import { ControlApiConfig, paperReadProfileId, querySigningKeys } from "../config";
+import { ControlApiConfig, environmentReadProfileId, querySigningKeys } from "../config";
 import { KeysetCursorCodec } from "../query/cursor";
 import { QueryContractError } from "../query/contracts";
 import { ExecutionReadScopes, ExecutionReadScopeError, scopeReadPopulation, type ReadScopePrincipal, type ReadScopeRequirement } from "./read-scope";
@@ -122,8 +122,7 @@ export class ManagerModelService {
   }
 
   private profileFor(env: ManagerEnvironmentName) {
-    return env === "paper" ? (paperReadProfileId(this.config) ?? this.config.EXECUTION_EDGE_PAPER_PROFILE_ID) : env === "sandbox" ?
-      this.config.EXECUTION_EDGE_SANDBOX_PROFILE_ID : this.config.EXECUTION_EDGE_LIVE_PROFILE_ID;
+    return environmentReadProfileId(this.config, env);
   }
   private resolveProfile(principal:ReadScopePrincipal,env:ManagerEnvironmentName,requestedProfileId?:string):string {
     try{return resolveManagerProfile({defaultProfileId:this.profileFor(env),requestedProfileId,

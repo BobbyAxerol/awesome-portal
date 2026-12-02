@@ -3,7 +3,13 @@ import { freshnessPolicies } from "./environment-parity";
 import { retainedReview, projectionExpired } from "./retained-read-profile";
 import { Inject, Injectable, Optional } from "@nestjs/common";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import { ControlApiConfig, paperReadProfileId, querySigningKeys, resolvePaperReadProfile } from "../config";
+import {
+  ControlApiConfig,
+  environmentReadProfileId,
+  paperReadProfileId,
+  querySigningKeys,
+  resolvePaperReadProfile,
+} from "../config";
 import { ExecutionReadScopes, ExecutionReadScopeError, scopeReadPopulation,
   type AuthorizedExecutionReadScope } from "../execution-v2/read-scope";
 import { authorizeRetainedRelation, scopedRetainedRows, retainedFieldAllowed, retainedRelationAction, fenceRetainedSnapshot } from "./retained-operation-page";
@@ -386,8 +392,9 @@ export class ExecutionProductReadSource {
 
   private warmUpMatchesReadProfile(requestedEnvironment: CurrentSourceEnvironment, principal?: CurrentSourcePrincipal): boolean {
     const environment = maximumDataEnvironment(requestedEnvironment);
-    if (environment !== "paper") return true;
-    const readProfile = principal?.paperProfileId ?? paperReadProfileId(this.config);
+    const readProfile = environment === "paper"
+      ? (principal?.paperProfileId ?? paperReadProfileId(this.config))
+      : environmentReadProfileId(this.config, environment);
     // An unconfigured profile keeps the existing typed failure of the path
     // below; only a configured, different profile is refused here.
     return readProfile === undefined || managerRelationProfileBinding(environment).profileId === readProfile;
@@ -1272,9 +1279,7 @@ function profile(config: ControlApiConfig, environment: ProjectionEnvironment, p
     if (!chosen) throw new CurrentSourceProxyError("PAPER_PROFILE_NOT_ALLOWED", 400);
     return chosen;
   }
-  const value = environment === "paper" ? paperReadProfileId(config)
-    : environment === "sandbox" ? config.EXECUTION_EDGE_SANDBOX_PROFILE_ID
-      : config.EXECUTION_EDGE_LIVE_PROFILE_ID;
+  const value = environmentReadProfileId(config, environment);
   if (!value) throw new CurrentSourceProxyError("N31_PROFILE_NOT_CONFIGURED", 503);
   return value;
 }

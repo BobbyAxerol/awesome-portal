@@ -212,7 +212,7 @@ export function withContext(href: string, current: URLSearchParams | string, key
   // The Paper profile selection follows a link between Paper screens only (never to an unrelated screen, never in the rail).
   if (keys === CONTEXT_KEYS && isPaperScreenPath(path) && !own.has(PAPER_PROFILE_PARAM)) {
     // An Account 360 link names the profile of the account's own id (its row's profile) before any carried selection.
-    const accountId = /^\/deployments\/accounts\/([^/]+)$/.exec(path)?.[1];
+    const accountId = /^\/(?:deployments|execution)\/accounts\/([^/]+)$/.exec(path)?.[1];
     let ownProfile = null as ReturnType<typeof parsePaperProfile>;
     if (accountId !== undefined) { try { ownProfile = paperProfileOfAccountId(decodeURIComponent(accountId)); } catch { ownProfile = null; } }
     const chosen = ownProfile ?? parsePaperProfile(asParams(current).get(PAPER_PROFILE_PARAM));

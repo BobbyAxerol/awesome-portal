@@ -27,7 +27,7 @@
  */
 import { BeforeApplicationShutdown, Inject, Injectable, OnApplicationShutdown, Optional } from "@nestjs/common";
 import type { Pool } from "pg";
-import { ControlApiConfig, paperReadProfileId, querySigningKeys } from "../config";
+import { ControlApiConfig, environmentReadProfileId, querySigningKeys } from "../config";
 import { CONTROL_API_CONFIG, EXECUTION_DATA_POOL } from "../tokens";
 import { AuthService } from "../auth/auth.service";
 import type { StreamRevocationHints } from "../auth/stream-revocation-hints";
@@ -280,8 +280,7 @@ export class AlphaFleetRealtimeService implements BeforeApplicationShutdown, OnA
     if (!parsed.success) throw new ExecutionReadScopeError("EXECUTION_READ_NOT_AVAILABLE", 400);
     const { environment, workspace_id } = parsed.data;
     if (workspace_id && workspace_id !== principal.workspaceId) throw new ExecutionReadScopeError("EXECUTION_READ_NOT_AVAILABLE", 404);
-    const profile = environment === "paper" ? (paperReadProfileId(this.config) ?? this.config.EXECUTION_EDGE_PAPER_PROFILE_ID) : environment === "sandbox" ?
-      this.config.EXECUTION_EDGE_SANDBOX_PROFILE_ID : this.config.EXECUTION_EDGE_LIVE_PROFILE_ID;
+    const profile = environmentReadProfileId(this.config, environment);
     if (!profile) throw new ExecutionReadScopeError("EXECUTION_READ_AUTHORITY_UNAVAILABLE", 503);
     const selection: FleetSelection = { workspace_id: principal.workspaceId, environment, profile_id: profile };
     return { selection, workspace: principal.workspaceId, query: parsed.data };
