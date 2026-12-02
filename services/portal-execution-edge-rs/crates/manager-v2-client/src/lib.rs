@@ -218,7 +218,8 @@ impl ManagerV2Client {
                 self.send_market_context_data_layer_once(request).await
             }
             ManagerExtensionRequest::EventAnchor { .. }
-            | ManagerExtensionRequest::EventTail { .. } => self.send_extension_once(request).await,
+            | ManagerExtensionRequest::EventTail { .. }
+            | ManagerExtensionRequest::Publication => self.send_extension_once(request).await,
         }
     }
 

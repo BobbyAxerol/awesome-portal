@@ -32,7 +32,7 @@ use analytics::{
     ManagerQueryAnalyticsFact, ManagerQueryAnalyticsInput, PopulationCompleteness,
 };
 use axum::{
-    extract::{Path as AxumPath, Query, State},
+    extract::{Path as AxumPath, Query, RawQuery, State},
     http::{
         header::{AUTHORIZATION, RETRY_AFTER},
         HeaderMap, HeaderValue, StatusCode,
@@ -61,7 +61,9 @@ use manager_compat_authority::{
     ManagerCompatibilityAuthority, ManagerRequestContext, DELEGATED_RESOURCE,
     SOURCE_DB_IDENTITY_MISMATCH_CODE,
 };
-use manager_extension_contract::{ManagerExtensionRead, ManagerExtensionRequest};
+use manager_extension_contract::{
+    ExtensionContractError, ManagerExtensionRead, ManagerExtensionRequest,
+};
 use manager_projection::ManagerMaterializationLimits;
 use manager_v2_client::{
     ManagerV2Client, ManagerV2ClientConfig, ManagerV2ClientError, ManagerV2ClientLimits,
@@ -1235,6 +1237,7 @@ fn private_router(state: AppState) -> Router {
             "/internal/v2/manager/market/latest",
             get(manager_market_latest),
         )
+        .route("/internal/v2/manager/publication", get(manager_publication))
         .route(
             "/internal/v2/manager/market/candles",
             get(manager_market_candles),
@@ -2061,6 +2064,48 @@ async fn manager_market_latest(
             _ => None,
         },
     )
+}
+
+/// Relays the one fixed Manager publication page.  No argument exists: any
+/// query string is refused, the Edge validates the envelope and byte bound and
+/// carries the TS document unchanged (no revision stamping, no store).
+async fn manager_publication(
+    State(state): State<AppState>,
+    RawQuery(query): RawQuery,
+    headers: HeaderMap,
+) -> Response {
+    let access = match manager_extension_request_client(&state, &headers) {
+        Ok(access) => access,
+        Err(response) => return response,
+    };
+    if query.is_some_and(|query| !query.is_empty()) {
+        return manager_problem(
+            StatusCode::BAD_REQUEST,
+            "MANAGER_PUBLICATION_QUERY_INVALID",
+            "The Manager publication read takes no query arguments.",
+        );
+    }
+    let request = ManagerExtensionRequest::publication();
+    let read =
+        admitted_manager_extension_execute(&state, access.profile_id, access.client, &request)
+            .await;
+    if matches!(
+        &read,
+        Err(ManagerExtensionDispatchError::Client(
+            ManagerV2ClientError::ResponseTooLarge
+                | ManagerV2ClientError::Extension(ExtensionContractError::PublicationTooLarge)
+        ))
+    ) {
+        return manager_problem(
+            StatusCode::BAD_GATEWAY,
+            "MANAGER_PUBLICATION_RESPONSE_TOO_LARGE",
+            "The Manager publication is above the single-page byte bound.",
+        );
+    }
+    manager_extension_read_response(read, |read| match read {
+        ManagerExtensionRead::Publication(envelope) => Some(envelope.into_wire()),
+        _ => None,
+    })
 }
 
 /// Relays one bounded current OHLCV range.  Query range and cardinality stay

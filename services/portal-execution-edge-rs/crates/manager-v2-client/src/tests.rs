@@ -938,6 +938,131 @@ async fn market_context_fails_closed_when_the_adapter_header_is_missing() {
     ));
 }
 
+fn publication_headers() -> &'static str {
+    "content-type: application/json\r\nx-manager-contract: trading-system.portal-execution.manager-publication.v1\r\n"
+}
+
+fn publication_body() -> String {
+    let digest = format!("sha256:{}", "d".repeat(64));
+    format!(
+        r#"{{"as_of_ms":1795680900000,"authority":"EXECUTION_CELL","availability":"AVAILABLE","catalogue_sha256":"sha256:{a}","completeness":"COMPLETE","contract_revision":"trading-system.portal-execution.manager-publication.v1","data":{{"document":{{"census":{{"tuples":[]}},"cut":{{"as_of_ms":1795680900000}},"facts":[],"profile_id":"PAPER_OKX_SWAP","quality":{{"completeness":"COMPLETE","freshness":"FRESH","reasons":[]}},"schema_version":"trading-system.manager-publication.v1","seals":{{"catalogue_sha256":"{a}","field_policy_sha256":"{c}","profile_sha256":"{b}"}}}},"page":{{"cut_token":{{"as_of_ms":1795680900000,"source_set_digest":"{d}"}},"document_digest":"{d}","page_count":1,"page_digest":"{d}","page_index":0,"publication_revision":"{d}"}}}},"freshness":"FRESH","profile_id":"PAPER_OKX_SWAP","schema_version":"trading-system.portal-execution.manager-publication-envelope.v1"}}"#,
+        a = "a".repeat(64),
+        b = "b".repeat(64),
+        c = "c".repeat(64),
+        d = digest
+    )
+}
+
+#[tokio::test]
+async fn publication_is_one_fixed_get_and_relays_the_exact_envelope() {
+    let captured = Arc::new(Mutex::new(Vec::new()));
+    let body = publication_body();
+    let origin = one_response_server(
+        Arc::clone(&captured),
+        "200 OK",
+        publication_headers(),
+        body.clone(),
+        Duration::ZERO,
+    )
+    .await;
+    let client = ManagerV2Client::new_for_test_with_profile(
+        &origin,
+        "PAPER_OKX_SWAP",
+        ManagerV2ClientLimits::default(),
+    )
+    .unwrap();
+    let ManagerExtensionRead::Publication(envelope) = client
+        .execute_extension(&ManagerExtensionRequest::publication())
+        .await
+        .unwrap()
+    else {
+        panic!("expected a publication read");
+    };
+    // Compact, key-sorted bytes in -> identical compact bytes out.
+    assert_eq!(envelope.wire().to_string(), body);
+    let request = captured.lock().unwrap().join("\n");
+    assert!(request.contains("GET /portal/execution/v2/manager/publication HTTP/1.1"));
+    let lower = request.to_ascii_lowercase();
+    assert!(!lower.contains("authorization:"));
+    assert!(!lower.contains('?'));
+}
+
+#[tokio::test]
+async fn publication_fails_closed_on_header_status_size_and_typed_unavailable() {
+    let limits = ManagerV2ClientLimits::default;
+    // Wrong contract header.
+    let origin = one_response_server(
+        Arc::default(),
+        "200 OK",
+        "content-type: application/json\r\nx-manager-contract: trading-system.portal-execution.manager-v2.runtime.v1\r\n",
+        publication_body(),
+        Duration::ZERO,
+    )
+    .await;
+    let client =
+        ManagerV2Client::new_for_test_with_profile(&origin, "PAPER_OKX_SWAP", limits()).unwrap();
+    assert!(matches!(
+        client
+            .execute_extension(&ManagerExtensionRequest::publication())
+            .await,
+        Err(ManagerV2ClientError::ExtensionContractHeaderMismatch)
+    ));
+    // Unexpected status.
+    let origin = one_response_server(
+        Arc::default(),
+        "404 Not Found",
+        publication_headers(),
+        String::new(),
+        Duration::ZERO,
+    )
+    .await;
+    let client =
+        ManagerV2Client::new_for_test_with_profile(&origin, "PAPER_OKX_SWAP", limits()).unwrap();
+    assert!(matches!(
+        client
+            .execute_extension(&ManagerExtensionRequest::publication())
+            .await,
+        Err(ManagerV2ClientError::ExtensionUnexpectedHttpStatus(404))
+    ));
+    // Above the 1 MiB wire cap.
+    let origin = one_response_server(
+        Arc::default(),
+        "200 OK",
+        publication_headers(),
+        "x".repeat(1_048_577),
+        Duration::ZERO,
+    )
+    .await;
+    let client =
+        ManagerV2Client::new_for_test_with_profile(&origin, "PAPER_OKX_SWAP", limits()).unwrap();
+    assert!(matches!(
+        client
+            .execute_extension(&ManagerExtensionRequest::publication())
+            .await,
+        Err(ManagerV2ClientError::ResponseTooLarge)
+    ));
+    // Typed unavailable: the TS reason code is relayed, never an empty success.
+    let unavailable = r#"{"authority":"EXECUTION_CELL","availability":"UNAVAILABLE","profile_id":"PAPER_OKX_SWAP","reason_code":"PUBLICATION_SIZE_BOUND"}"#;
+    let origin = one_response_server(
+        Arc::default(),
+        "503 Service Unavailable",
+        publication_headers(),
+        unavailable.to_owned(),
+        Duration::ZERO,
+    )
+    .await;
+    let client =
+        ManagerV2Client::new_for_test_with_profile(&origin, "PAPER_OKX_SWAP", limits()).unwrap();
+    let ManagerExtensionRead::Unavailable(reason) = client
+        .execute_extension(&ManagerExtensionRequest::publication())
+        .await
+        .unwrap()
+    else {
+        panic!("expected a typed unavailable read");
+    };
+    assert_eq!(reason.reason_code, "PUBLICATION_SIZE_BOUND");
+}
+
 #[test]
 fn production_constructor_requires_https_mtls_and_safe_limits() {
     let missing = ManagerV2Client::new(ManagerV2ClientConfig {
