@@ -1,4 +1,4 @@
-import { createHash, X509Certificate } from "node:crypto";
+import { createHash, randomUUID, X509Certificate } from "node:crypto";
 import { isAbsolute, normalize } from "node:path";
 import { createSecureContext } from "node:tls";
 import { exportJWK, importPKCS8, SignJWT, type KeyLike } from "jose";
@@ -114,7 +114,7 @@ const edgeSchema = z.object({
   token: z.object({
     issuer: text,
     audience: text,
-    key_id: text,
+    key_id: text.refine((v) => Buffer.byteLength(v, "utf8") <= 128),
     private_key_ref: reference,
     ttl_seconds: positive.max(60),
   }).strict(),
@@ -283,14 +283,30 @@ export async function prepareManagerPublicationRuntime(
       const tls = await hydrateTls(part.edge.tls);
       const signingKey = await ed25519Key(part.edge.token.private_key_ref);
       const tokenCfg = part.edge.token;
-      const token_provider = async (): Promise<string> =>
-        new SignJWT({ resource: "execution:manager-v2:read" })
-          .setProtectedHeader({ alg: "EdDSA", kid: tokenCfg.key_id })
+      const runtimeSessionId = `mgr-pub:${randomUUID()}`;
+      const token_provider = async (): Promise<string> => {
+        const nowSec = Math.floor(Date.now() / 1000);
+        return new SignJWT({
+          sid: runtimeSessionId,
+          workspace_id: part.scope.workspace_id,
+          roles: ["SERVICE"],
+          scopes: ["execution.read"],
+          resources: ["execution:manager-v2:read"],
+          environment: part.scope.environment,
+          profile_id: part.scope.profile_id,
+          auth_time: nowSec,
+          amr: ["mtls"],
+        })
+          .setProtectedHeader({ alg: "EdDSA", kid: tokenCfg.key_id, typ: "JWT" })
           .setIssuer(tokenCfg.issuer)
           .setAudience(tokenCfg.audience)
-          .setIssuedAt()
-          .setExpirationTime(`${tokenCfg.ttl_seconds}s`)
+          .setSubject("svc:manager-publication-runtime")
+          .setJti(randomUUID())
+          .setIssuedAt(nowSec)
+          .setNotBefore(nowSec)
+          .setExpirationTime(nowSec + tokenCfg.ttl_seconds)
           .sign(signingKey);
+      };
 
       const bootstrap = edgeManagerReadBootstrap({
         origin: part.edge.origin,

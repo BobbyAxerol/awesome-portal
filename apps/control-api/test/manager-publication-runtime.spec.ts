@@ -217,6 +217,17 @@ describe("S7 Manager publication NestJS runtime composition (default OFF)", () =
     expect(err).toBeInstanceOf(ManagerPublicationRuntimeError);
     expect(err.message).not.toContain(f.manifestRef.path);
     expect(err.message).not.toContain("PRIVATE KEY");
+
+    const badKidObj = structuredClone(f.manifestObj);
+    badKidObj.partitions[0]!.edge.token.key_id = "k".repeat(129);
+    const badKidRef = await f.writeRef(JSON.stringify(badKidObj));
+    await expect(
+      prepareManagerPublicationRuntime(
+        badKidRef,
+        { FEATURE_EXECUTION_MANAGER_PUBLICATION_READ: "true" },
+        NOW,
+      ),
+    ).rejects.toBeInstanceOf(ManagerPublicationRuntimeError);
   });
 
   it("wires prepared partitions into ExecutionManagerRuntime and fetches verified Manager publication over mTLS+EdDSA JWT", async () => {
@@ -325,15 +336,50 @@ describe("S7 Manager publication NestJS runtime composition (default OFF)", () =
     expect(authHeaders.length).toBe(2);
 
     const spki = await importSPKI(edPublicPem.toString("utf8"), "EdDSA");
+    const seenJtis = new Set<string>();
+    const seenSids = new Set<string>();
     for (const hdr of authHeaders) {
       expect(hdr.startsWith("Bearer ")).toBe(true);
       const token = hdr.slice("Bearer ".length);
       const verified = await jwtVerify(token, spki, {
+        algorithms: ["EdDSA"],
         issuer: "TEST_ONLY:core",
         audience: "portal-execution-edge-paper",
       });
-      expect(verified.payload.resource).toBe("execution:manager-v2:read");
+      expect(verified.protectedHeader).toMatchObject({
+        alg: "EdDSA",
+        kid: "TEST_ONLY:k1",
+        typ: "JWT",
+      });
+      const payload = verified.payload as Record<string, unknown>;
+      expect(payload).toMatchObject({
+        sub: "svc:manager-publication-runtime",
+        workspace_id: SCOPE.workspace_id,
+        environment: SCOPE.environment,
+        profile_id: SCOPE.profile_id,
+        roles: ["SERVICE"],
+        scopes: ["execution.read"],
+        resources: ["execution:manager-v2:read"],
+        amr: ["mtls"],
+      });
+      expect(typeof payload.sid).toBe("string");
+      expect((payload.sid as string).length).toBeGreaterThan(0);
+      seenSids.add(payload.sid as string);
+      expect(typeof payload.jti).toBe("string");
+      expect((payload.jti as string).length).toBeGreaterThan(0);
+      expect(seenJtis.has(payload.jti as string)).toBe(false);
+      seenJtis.add(payload.jti as string);
+      const iat = payload.iat as number;
+      const nbf = payload.nbf as number;
+      const exp = payload.exp as number;
+      const authTime = payload.auth_time as number;
+      expect(authTime).toBeGreaterThanOrEqual(0);
+      expect(authTime).toBeLessThanOrEqual(iat);
+      expect(iat).toBeLessThanOrEqual(nbf);
+      expect(nbf).toBeLessThan(exp);
+      expect(exp - iat).toBe(30);
     }
+    expect(seenSids.size).toBe(1);
 
     const qualified = await delegatedTrust!.readPublication!(
       {
