@@ -3,7 +3,11 @@
 use std::{collections::BTreeMap, sync::Arc};
 
 use chrono::{DateTime, Utc};
-use jsonwebtoken::{decode, decode_header, jwk::JwkSet, Algorithm, DecodingKey, Validation};
+use jsonwebtoken::{
+    decode, decode_header,
+    jwk::{AlgorithmParameters, EllipticCurve, JwkSet},
+    Algorithm, DecodingKey, Validation,
+};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -46,9 +50,20 @@ pub struct RequiredRead<'a> {
     pub resource: Option<&'a str>,
 }
 
+/// A verification key together with the ONE signature algorithm it may verify.
+///
+/// The algorithm is derived from the JWK itself (`RSA` -> `RS256`, `OKP`
+/// `Ed25519` -> `EdDSA`), never from the token header, so a token cannot choose
+/// how its own signature is checked.
+#[derive(Clone)]
+struct VerificationKey {
+    decoding: DecodingKey,
+    algorithm: Algorithm,
+}
+
 #[derive(Clone)]
 pub struct DelegationVerifier {
-    keys: Arc<BTreeMap<String, DecodingKey>>,
+    keys: Arc<BTreeMap<String, VerificationKey>>,
     issuer: String,
     audience: String,
     maximum_ttl_seconds: i64,
@@ -61,7 +76,8 @@ impl DelegationVerifier {
     /// # Errors
     ///
     /// Returns an error when the JWKS is malformed, empty, lacks a `kid`, or
-    /// contains a key that cannot verify RS256 assertions.
+    /// contains a key that is not an RSA (`RS256`) or OKP Ed25519 (`EdDSA`)
+    /// verification key.
     pub fn from_jwks_json(
         raw: &str,
         issuer: impl Into<String>,
@@ -85,7 +101,20 @@ impl DelegationVerifier {
             if !bounded_text(kid, MAX_KEY_ID_BYTES) {
                 return Err(AuthError::InvalidJwks);
             }
-            let key = DecodingKey::from_jwk(jwk).map_err(|_| AuthError::InvalidJwks)?;
+            let algorithm = match &jwk.algorithm {
+                AlgorithmParameters::RSA(_) => Algorithm::RS256,
+                AlgorithmParameters::OctetKeyPair(params)
+                    if matches!(params.curve, EllipticCurve::Ed25519) =>
+                {
+                    Algorithm::EdDSA
+                }
+                _ => return Err(AuthError::InvalidJwks),
+            };
+            let decoding = DecodingKey::from_jwk(jwk).map_err(|_| AuthError::InvalidJwks)?;
+            let key = VerificationKey {
+                decoding,
+                algorithm,
+            };
             if keys.insert(kid.clone(), key).is_some() {
                 return Err(AuthError::DuplicateKeyId);
             }
@@ -118,7 +147,9 @@ impl DelegationVerifier {
             return Err(AuthError::InvalidAssertion);
         }
         let header = decode_header(token).map_err(|_| AuthError::InvalidAssertion)?;
-        if header.alg != Algorithm::RS256 {
+        // Only the two algorithms this verifier can ever hold keys for are
+        // considered at all; HS*/ES*/PS*/none are refused before any key use.
+        if !matches!(header.alg, Algorithm::RS256 | Algorithm::EdDSA) {
             return Err(AuthError::UnsupportedAlgorithm);
         }
         let kid = header.kid.ok_or(AuthError::MissingKeyId)?;
@@ -126,7 +157,13 @@ impl DelegationVerifier {
             return Err(AuthError::InvalidAssertion);
         }
         let key = self.keys.get(&kid).ok_or(AuthError::UnknownKeyId)?;
-        let mut validation = Validation::new(Algorithm::RS256);
+        // Key-bound algorithm: the token's `alg` must equal the algorithm of
+        // the JWK selected by `kid` (an EdDSA token never reaches an RSA key
+        // and an RS256 token never reaches an Ed25519 key).
+        if header.alg != key.algorithm {
+            return Err(AuthError::UnsupportedAlgorithm);
+        }
+        let mut validation = Validation::new(key.algorithm);
         validation.set_issuer(&[self.issuer.as_str()]);
         validation.set_audience(&[self.audience.as_str()]);
         validation.leeway = self.clock_skew_seconds;
@@ -135,7 +172,7 @@ impl DelegationVerifier {
         // assertion before its delegated authorization window begins.
         validation.validate_nbf = true;
         validation.set_required_spec_claims(&["exp", "nbf", "iss", "aud", "sub"]);
-        let claims = decode::<DelegatedClaims>(token, key, &validation)
+        let claims = decode::<DelegatedClaims>(token, &key.decoding, &validation)
             .map_err(|_| AuthError::InvalidAssertion)?
             .claims;
 
@@ -210,8 +247,14 @@ fn validate_jwks_metadata(raw: &str) -> Result<(), AuthError> {
         return Err(AuthError::InvalidJwks);
     }
     for key in keys {
-        if key["kty"] != "RSA"
-            || key.get("alg").is_some_and(|value| value != "RS256")
+        // One accepted key class per algorithm: RSA -> RS256, OKP/Ed25519 ->
+        // EdDSA. An optional `alg` must name exactly that algorithm.
+        let expected_alg = match (key["kty"].as_str(), key.get("crv").and_then(|v| v.as_str())) {
+            (Some("RSA"), None) => "RS256",
+            (Some("OKP"), Some("Ed25519")) => "EdDSA",
+            _ => return Err(AuthError::InvalidJwks),
+        };
+        if key.get("alg").is_some_and(|value| value != expected_alg)
             || key.get("use").is_some_and(|value| value != "sig")
             || key
                 .get("key_ops")
@@ -770,5 +813,246 @@ mod tests {
                 Err(AuthError::EnvironmentDenied)
             );
         }
+    }
+
+    // ---- EdDSA (OKP / Ed25519), key-bound ----------------------------------
+
+    struct EdSigner {
+        encoding: EncodingKey,
+        jwk: serde_json::Value,
+        kid: &'static str,
+    }
+
+    fn make_ed_signer(kid: &'static str) -> EdSigner {
+        use ring::{
+            rand::SystemRandom,
+            signature::{Ed25519KeyPair, KeyPair},
+        };
+        let pkcs8 = Ed25519KeyPair::generate_pkcs8(&SystemRandom::new()).unwrap();
+        let pair = Ed25519KeyPair::from_pkcs8(pkcs8.as_ref()).unwrap();
+        EdSigner {
+            encoding: EncodingKey::from_ed_der(pkcs8.as_ref()),
+            jwk: serde_json::json!({
+                "kty": "OKP",
+                "crv": "Ed25519",
+                "kid": kid,
+                "use": "sig",
+                "alg": "EdDSA",
+                "key_ops": ["verify"],
+                "x": URL_SAFE_NO_PAD.encode(pair.public_key().as_ref())
+            }),
+            kid,
+        }
+    }
+
+    fn ed_signer() -> &'static EdSigner {
+        static SIGNER: OnceLock<EdSigner> = OnceLock::new();
+        SIGNER.get_or_init(|| make_ed_signer("publication-ed1"))
+    }
+
+    fn ed_token(signer: &EdSigner, claims: &DelegatedClaims) -> String {
+        encode(
+            &Header {
+                alg: Algorithm::EdDSA,
+                kid: Some(signer.kid.to_owned()),
+                ..Header::default()
+            },
+            claims,
+            &signer.encoding,
+        )
+        .unwrap()
+    }
+
+    fn mixed_verifier() -> DelegationVerifier {
+        let rsa: serde_json::Value = serde_json::from_str(&signer().jwks).unwrap();
+        verifier(&serde_json::json!({"keys": [rsa["keys"][0], ed_signer().jwk]}).to_string())
+    }
+
+    #[test]
+    fn ed25519_assertion_passes_the_same_claim_checks_as_rs256() {
+        let verifier = mixed_verifier();
+        let granted = claims(Utc::now().timestamp());
+        // Same DelegatedClaims, same RequiredRead path; only the key class differs.
+        assert_eq!(
+            verifier.verify_read(&ed_token(ed_signer(), &granted), &read_requirement()),
+            Ok(granted.clone())
+        );
+        assert_eq!(
+            verifier.verify_read(&token(signer(), &granted), &read_requirement()),
+            Ok(granted.clone())
+        );
+        // EdDSA does not relax any claim rule.
+        let mut no_scope = granted.clone();
+        no_scope.scopes.clear();
+        let mut other_env = granted.clone();
+        other_env.environment = "live".to_owned();
+        let mut long_lived = granted;
+        long_lived.exp = long_lived.iat + 61;
+        assert_eq!(
+            verifier.verify_read(&ed_token(ed_signer(), &no_scope), &read_requirement()),
+            Err(AuthError::ScopeDenied)
+        );
+        assert_eq!(
+            verifier.verify_read(&ed_token(ed_signer(), &other_env), &read_requirement()),
+            Err(AuthError::EnvironmentDenied)
+        );
+        assert_eq!(
+            verifier.verify_read(&ed_token(ed_signer(), &long_lived), &read_requirement()),
+            Err(AuthError::InvalidAssertionLifetime)
+        );
+    }
+
+    #[test]
+    fn algorithm_is_bound_to_the_selected_key_not_to_the_token_header() {
+        let verifier = mixed_verifier();
+        let now = Utc::now().timestamp();
+        // An EdDSA-signed token that names the RSA key's kid.
+        let eddsa_on_rsa_kid = encode(
+            &Header {
+                alg: Algorithm::EdDSA,
+                kid: Some(signer().kid.to_owned()),
+                ..Header::default()
+            },
+            &claims(now),
+            &ed_signer().encoding,
+        )
+        .unwrap();
+        // An RS256-signed token that names the Ed25519 key's kid.
+        let rs256_on_ed_kid = encode(
+            &Header {
+                alg: Algorithm::RS256,
+                kid: Some(ed_signer().kid.to_owned()),
+                ..Header::default()
+            },
+            &claims(now),
+            &signer().encoding,
+        )
+        .unwrap();
+        for confused in [eddsa_on_rsa_kid, rs256_on_ed_kid] {
+            assert_eq!(
+                verifier.verify_read(&confused, &read_requirement()),
+                Err(AuthError::UnsupportedAlgorithm)
+            );
+        }
+    }
+
+    #[test]
+    fn other_algorithms_and_unknown_or_foreign_keys_are_refused() {
+        let verifier = mixed_verifier();
+        let now = Utc::now().timestamp();
+        let hs256 = encode(
+            &Header {
+                alg: Algorithm::HS256,
+                kid: Some(ed_signer().kid.to_owned()),
+                ..Header::default()
+            },
+            &claims(now),
+            &EncodingKey::from_secret(b"TEST_ONLY_NOT_A_SERVICE_SECRET"),
+        )
+        .unwrap();
+        assert_eq!(
+            verifier.verify_read(&hs256, &read_requirement()),
+            Err(AuthError::UnsupportedAlgorithm)
+        );
+        // Unknown kid with an accepted algorithm.
+        let unknown = make_ed_signer("publication-unknown");
+        assert_eq!(
+            verifier.verify_read(&ed_token(&unknown, &claims(now)), &read_requirement()),
+            Err(AuthError::UnknownKeyId)
+        );
+        // Right kid, signature from a different Ed25519 key.
+        let impostor = EdSigner {
+            encoding: make_ed_signer("impostor").encoding,
+            jwk: ed_signer().jwk.clone(),
+            kid: ed_signer().kid,
+        };
+        assert_eq!(
+            verifier.verify_read(&ed_token(&impostor, &claims(now)), &read_requirement()),
+            Err(AuthError::InvalidAssertion)
+        );
+        // Missing kid is refused even for an accepted algorithm.
+        let no_kid = encode(
+            &Header::new(Algorithm::EdDSA),
+            &claims(now),
+            &ed_signer().encoding,
+        )
+        .unwrap();
+        assert_eq!(
+            verifier.verify_read(&no_kid, &read_requirement()),
+            Err(AuthError::MissingKeyId)
+        );
+    }
+
+    #[test]
+    fn keyset_accepts_only_exact_rsa_and_ed25519_key_classes() {
+        let valid = ed_signer().jwk.clone();
+        let build = |key: serde_json::Value| {
+            DelegationVerifier::from_jwks_json(
+                &serde_json::json!({"keys": [key]}).to_string(),
+                "portal-control-api",
+                "portal-execution-edge",
+                60,
+                0,
+            )
+        };
+        assert!(build(valid.clone()).is_ok());
+        // Optional metadata may be absent.
+        let mut bare = valid.clone();
+        for field in ["alg", "use", "key_ops"] {
+            bare.as_object_mut().unwrap().remove(field);
+        }
+        assert!(build(bare).is_ok());
+        for (field, value) in [
+            ("crv", serde_json::json!("Ed448")),
+            ("crv", serde_json::json!("X25519")),
+            ("crv", serde_json::json!("P-256")),
+            ("kty", serde_json::json!("EC")),
+            ("kty", serde_json::json!("oct")),
+            ("alg", serde_json::json!("RS256")),
+            ("alg", serde_json::json!("ES256")),
+            ("use", serde_json::json!("enc")),
+            ("key_ops", serde_json::json!(["sign"])),
+            ("d", serde_json::json!("TEST_ONLY_NOT_A_PRIVATE_KEY")),
+        ] {
+            let mut denied = valid.clone();
+            denied[field] = value;
+            assert!(
+                matches!(build(denied), Err(AuthError::InvalidJwks)),
+                "{field} must be refused"
+            );
+        }
+        // RSA key labelled EdDSA, and an RSA key carrying a curve, are refused.
+        let rsa: serde_json::Value = serde_json::from_str(&signer().jwks).unwrap();
+        for (field, value) in [
+            ("alg", serde_json::json!("EdDSA")),
+            ("crv", serde_json::json!("Ed25519")),
+        ] {
+            let mut denied = rsa["keys"][0].clone();
+            denied[field] = value;
+            assert!(matches!(build(denied), Err(AuthError::InvalidJwks)));
+        }
+        // An Ed25519 key without `x`, or with a malformed `x`, is refused.
+        let mut no_x = valid.clone();
+        no_x.as_object_mut().unwrap().remove("x");
+        assert!(matches!(build(no_x), Err(AuthError::InvalidJwks)));
+    }
+
+    #[test]
+    fn ed25519_key_rotation_overlap_keeps_exact_scope() {
+        let first = ed_signer();
+        let second = make_ed_signer("publication-ed2");
+        let overlap = verifier(&serde_json::json!({"keys": [first.jwk, second.jwk]}).to_string());
+        let retired = verifier(&serde_json::json!({"keys": [second.jwk]}).to_string());
+        let original = claims(Utc::now().timestamp());
+        for signer in [first, &second] {
+            assert_eq!(
+                overlap.verify_read(&ed_token(signer, &original), &read_requirement()),
+                Ok(original.clone())
+            );
+        }
+        assert_eq!(
+            retired.verify_read(&ed_token(first, &original), &read_requirement()),
+            Err(AuthError::UnknownKeyId)
+        );
     }
 }
