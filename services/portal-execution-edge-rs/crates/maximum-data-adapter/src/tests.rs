@@ -8,12 +8,12 @@ use serde_json::{json, Value};
 
 use super::*;
 
-/// The compatibility authority is pinned to census v2 (109 relations) while this adapter and the E5
+/// The compatibility authority is pinned to census v3 (111 relations) while this adapter and the E5
 /// publication stay on the v1 census (96): the Manager catalogue the tests serve must carry every
-/// authority relation, so it is built from v2.
+/// authority relation, so it is built from v3.
 const AUTHORITY_CENSUS_JSON: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../../contracts/manager-surface-census-v2/manager-surface-census.v2.json"
+    "/../../contracts/manager-surface-census-v3/manager-surface-census.v3.json"
 ));
 const DIGEST: &str = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const PAPER_PROFILE: &str = "PAPER_BINANCE_USDM";

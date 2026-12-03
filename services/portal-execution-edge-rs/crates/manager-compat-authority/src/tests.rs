@@ -10,6 +10,9 @@ const DIGEST: &str = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 const PROFILE: &str = "PAPER_BINANCE_USDM";
 const V1_CENSUS_JSON: &str =
     include_str!("../../../contracts/manager-surface-census-v1/manager-surface-census.v1.json");
+/// The two derived Paper publication views census v3 adds to the 109 of v2.
+const DERIVED_VIEW_RELATIONS: [&str; 2] =
+    ["public.binding_exposure", "public.execution_allocations"];
 /// The 13 T1 relations census v2 adds to the 96 frozen v1 relations.
 const T1_RELATIONS: [&str; 13] = [
     "public.alpha_deadman_heartbeats",
@@ -98,7 +101,7 @@ fn context<'a>(
 #[test]
 fn canonical_authority_is_digest_bound_and_runtime_activated() {
     let authority = ManagerCompatibilityAuthority::canonical().unwrap();
-    assert_eq!(authority.approved_relation_count(), 109);
+    assert_eq!(authority.approved_relation_count(), 111);
     assert_eq!(
         authority.active_adapter_revision(),
         "portal.execution.manager-adapter.runtime-v1"
@@ -817,16 +820,17 @@ fn paper_release(relations: &[String]) -> Result<ManagerCompatibilityAuthority, 
 }
 
 #[test]
-fn census_v2_is_the_frozen_v1_set_plus_exactly_the_thirteen_t1_relations() {
+fn census_v3_is_the_frozen_v1_set_plus_the_thirteen_t1_and_the_two_derived_view_relations() {
     let canonical = ManagerCompatibilityAuthority::canonical().unwrap();
     let v1 = v1_relations();
     assert_eq!(v1.len(), 96);
     let mut expected: BTreeSet<String> = v1.into_iter().collect();
     assert!(T1_RELATIONS
         .iter()
+        .chain(DERIVED_VIEW_RELATIONS.iter())
         .all(|name| expected.insert((*name).to_owned())));
     assert_eq!(canonical.approved_relations, expected);
-    assert_eq!(canonical.approved_relation_count(), 109);
+    assert_eq!(canonical.approved_relation_count(), 111);
 }
 
 #[test]

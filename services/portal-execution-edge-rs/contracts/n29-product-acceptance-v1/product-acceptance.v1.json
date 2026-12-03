@@ -6,9 +6,9 @@
   "runtime_effect": "NONE",
   "accepted_scope": {
     "relations": {
-      "total": 109,
+      "total": 111,
       "screen_bound": 54,
-      "projection_input": 29,
+      "projection_input": 31,
       "audit_evidence": 13,
       "intentionally_internal": 13
     },
@@ -64,8 +64,8 @@
     }
   },
   "evidence": {
-    "n18_census_sha256": "sha256:cab031d8495c61b8d319bb84b5a7506840011daa263e08d3ee06b5f2cf48516c",
-    "n28_registry_sha256": "sha256:5da6a38bb88dceb36e596b57744ccc9e0806c742b3b4a751b106bef4abcff544",
+    "n18_census_sha256": "sha256:9ffbc92936a7bd66e4251e1a6ad05bc140155f580df3603e2bdc6e0328f9ef40",
+    "n28_registry_sha256": "sha256:2d3c1117535d6936ff552973456bd9583bd6a9241cf61a6446d775509b38891a",
     "n28_owner_request_sha256": "sha256:d194aa076443121b2028adaacbfee389e987fd68a75d330ba33bb4781d7cf300",
     "screen_bff_catalogue_sha256": "sha256:8cf2a5f0a6f6c8d5c9ceb264dbf4a0a111a1c38e8189d491d364b80c32362e3e",
     "frontend_product_route_sha256": "sha256:50ed786cc695105a9b967b3b7d87cefde71f6aec20711a7a3e7dfb4b2969cd88",

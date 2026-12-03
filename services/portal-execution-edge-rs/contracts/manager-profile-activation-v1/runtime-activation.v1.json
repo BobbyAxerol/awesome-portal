@@ -2,7 +2,7 @@
   "schema_version": "portal.execution.manager-profile-runtime-activation.v1",
   "activation_revision": "portal.execution.manager-profile-runtime-activation.2026-11-18.1",
   "decision": "PAPER_SANDBOX_LIVE_CURRENT_SOURCE_READ_ACTIVE",
-  "adapter_matrix_sha256": "sha256:aba5095d0077b76b30af5dd5e219ccb2d735b13cf83e906a7288e005d2f36f55",
+  "adapter_matrix_sha256": "sha256:fe075facf86d683c33416a97c263db5b177a7ab4bf392cf9e742705c4abe0ddd",
   "qualification_evidence_sha256": "sha256:8bbd275039f0ff5aa1402c967a05c2f0f9ffe018c03fe53df6a2c45083d92017",
   "release_profiles": {
     "paper_sha256": "sha256:083d04a9b62320458fd95cf13804b82038ee122497e2a5e1e36f24b7db5be334",
