@@ -55,6 +55,10 @@ export interface CardsTableProps<Row> {
   selectedKey?: string | null;
   /** Makes rows keyboard-reachable; the row opens a Drawer, it does not navigate. */
   onRowOpen?(row: Row): void;
+  /** Navigates or triggers row action on pointer click without turning the row into a focusable nested-interactive container. */
+  onRowClick?(row: Row): void;
+  /** Optional guard restricting pointer clickability to specific rows (defaults to true when onRowClick is given). */
+  isRowClickable?(row: Row): boolean;
   /** Shown in place of the body when there are no rows. */
   empty?: ReactNode;
   /** The order the caller applied; marks the matching `sortKey` header. */
@@ -79,7 +83,7 @@ function present(content: ReactNode): boolean {
   return content !== null && content !== undefined && content !== false && content !== "";
 }
 
-export function CardsTable<Row>({ columns, rows, rowKey, label, selectedKey, onRowOpen, empty, sort, sorts, onSort, className, groupBefore, scrollHint }: CardsTableProps<Row>) {
+export function CardsTable<Row>({ columns, rows, rowKey, label, selectedKey, onRowOpen, onRowClick, isRowClickable, empty, sort, sorts, onSort, className, groupBefore, scrollHint }: CardsTableProps<Row>) {
   const open = (row: Row) => (event: KeyboardEvent) => {
     // Space is prevented so the page does not scroll from under the row.
     if (event.key === "Enter" || event.key === " ") {
@@ -133,15 +137,27 @@ export function CardsTable<Row>({ columns, rows, rowKey, label, selectedKey, onR
           {rows.map((row, index) => {
             const key = rowKey(row);
             const header = groupBefore === undefined ? null : groupBefore(row, index);
+            const rowClickable = onRowClick !== undefined && (isRowClickable === undefined || isRowClickable(row));
             return (
               <Fragment key={key}>
               {header !== null && header !== undefined ? <tr className="exec-cards-group"><th scope="rowgroup" colSpan={columns.length}>{header}</th></tr> : null}
               <tr
                 data-selected={key === selectedKey ? "true" : undefined}
                 aria-current={key === selectedKey ? "true" : undefined}
-                data-interactive={onRowOpen ? "true" : undefined}
+                data-interactive={onRowOpen || rowClickable ? "true" : undefined}
                 tabIndex={onRowOpen ? 0 : undefined}
-                onClick={onRowOpen ? () => onRowOpen(row) : undefined}
+                onClick={
+                  onRowOpen
+                    ? () => onRowOpen(row)
+                    : rowClickable
+                      ? (event) => {
+                          if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                          if (typeof window !== "undefined" && Boolean(window.getSelection?.()?.toString())) return;
+                          if ((event.target as Element | null)?.closest("a, button, input, select, textarea, summary, label, [role='button'], [role='checkbox']")) return;
+                          onRowClick?.(row);
+                        }
+                      : undefined
+                }
                 onKeyDown={onRowOpen ? open(row) : undefined}
               >
                 {columns.map((c) => {

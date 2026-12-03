@@ -4,10 +4,10 @@
  * fit 1440, the bare figure in the row's base currency, and the typed Health.
  */
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { PF } from "../../../../../e2e/bffDoublePortfolios";
+import { PF, answerPortfolios } from "../../../../../e2e/bffDoublePortfolios";
 import type { ExecutionApi } from "../../../api/ports";
 import { moneyMetric, partition } from "../../readers/managerDataset.testbase";
 import { datasetFor, withDataset } from "./datasetFixtures.testbase";
@@ -140,5 +140,66 @@ describe("Health", () => {
     expect(words.every((w) => /Active|Paused|Suspended|Unknown|Archived|Closed|Draft/i.test(w) || w.length > 0)).toBe(true);
     expect(words.join(" ")).not.toMatch(/Recall|Stale|Partial/);
     expect(OPTIONAL_COLUMNS.find((c) => c.id === "state")!.hint).toBe("The portfolio state the read publishes");
+  });
+});
+
+function Where() {
+  const { pathname, search } = useLocation();
+  return <output data-testid="where">{pathname + search}</output>;
+}
+
+const mountTracked = (api: ExecutionApi, entry = "/deployments/portfolios") =>
+  render(
+    <MemoryRouter initialEntries={[entry]}>
+      <PortfolioListScreen api={api} />
+      <Where />
+    </MemoryRouter>,
+  );
+
+describe("row click navigation", () => {
+  it("clicking a non-interactive cell opens Portfolio 360, while checkbox and Unallocated do not navigate", async () => {
+    mountTracked(makeApi().api);
+    await screen.findByRole("table", { name: "Portfolios" }, { timeout: 5000 });
+    await waitFor(() => expect(table().querySelector(".exec-part, .exec-pf-na")).not.toBeNull());
+
+    const rows = [...table().querySelectorAll<HTMLElement>("tbody tr")];
+    const unallocatedRow = rows.find((tr) => tr.textContent?.includes("Unallocated"))!;
+    fireEvent.click(unallocatedRow.querySelector("td[data-l='Manager']")!);
+    expect(screen.getByTestId("where").textContent).toBe("/deployments/portfolios");
+
+    const satelliteRow = rows.find((tr) => tr.textContent?.includes("Satellite"))!;
+    fireEvent.click(within(satelliteRow).getByRole("checkbox"));
+    expect(screen.getByTestId("where").textContent).toBe(`/deployments/portfolios?in=${PF.satellite}`);
+
+    const coreRow = rows.find((tr) => tr.textContent?.includes("Core"))!;
+    fireEvent.click(coreRow.querySelector("td[data-l='Manager']")!);
+    expect(screen.getByTestId("where").textContent).toBe(`/deployments/portfolios/${PF.core}`);
+  });
+});
+
+describe("context vs displayed book mismatch notice", () => {
+  it("explains when Context is Paper while only Real-funded rows are listed and switches in one click", async () => {
+    const liveOnlyApi = makeApi((method, path, search) => {
+      if (path !== "/portfolios") return null;
+      const base = answerPortfolios(method, path, search)!;
+      const body = base.body as { items: Array<{ environments: string[] }> };
+      return {
+        status: 200,
+        body: {
+          ...body,
+          items: body.items.filter((item) => item.environments.length === 1 && item.environments[0] === "live"),
+        },
+      };
+    }).api;
+
+    mountTracked(liveOnlyApi, "/deployments/portfolios?env=paper");
+    await screen.findByRole("table", { name: "Portfolios" }, { timeout: 5000 });
+    const notice = await screen.findByTestId("env-book-mismatch-note");
+    expect(notice.textContent).toContain("Context is set to Paper, while the listed portfolios publish Real-funded only.");
+
+    fireEvent.click(within(notice).getByRole("button", { name: "Switch Context to Real-funded" }));
+    await waitFor(() => expect(screen.queryByTestId("env-book-mismatch-note")).toBeNull());
+    expect(screen.getByTestId("basis-text").textContent).toContain("Real-funded");
+    expect(screen.getByTestId("where").textContent).toBe("/deployments/portfolios");
   });
 });

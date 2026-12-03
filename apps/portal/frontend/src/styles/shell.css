@@ -11,15 +11,21 @@
  * ========================================================================== */
 
 .portal-shell {
+  width: 100%;
+  max-width: 100%;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  overflow-x: clip;
   background: var(--paper);
 }
 
 /* --- Topbar ------------------------------------------------------------- */
 
 .portal-topbar {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
   position: sticky;
   top: 0;
   z-index: 30;
@@ -170,6 +176,8 @@ html {
 .portal-body {
   display: flex;
   flex: 1;
+  min-width: 0;
+  max-width: 100%;
   min-height: 0;
 }
 
@@ -199,7 +207,9 @@ html {
 }
 
 .portal-content {
-  flex: 1;
+  box-sizing: border-box;
+  flex: 1 1 0;
+  width: 100%;
   min-width: 0;
   max-width: var(--content-max);
   margin: 0 auto;
@@ -2973,4 +2983,28 @@ html {
     color: var(--ink-soft);
   }
   .portal-display-link:hover { color: var(--ink); text-decoration: underline; }
+}
+
+/* Execution Carbon rail & 1280px topbar fit: keep sidebar matched cleanly to
+   --sidebar-w across densities and avoid horizontal topbar/frame spillover. */
+:root[data-theme="execution-carbon"] .portal-sidebar {
+  width: 100%;
+  box-sizing: border-box;
+  border-right: 0;
+}
+@media (min-width: 1280px) and (max-width: 1439px) {
+  :root[data-theme="execution-carbon"] .portal-topbar {
+    gap: 6px;
+    padding: 0 12px;
+  }
+  :root[data-theme="execution-carbon"] .portal-topbar .portal-brand {
+    letter-spacing: 0.08em;
+  }
+  :root[data-theme="execution-carbon"] .portal-topbar .portal-user-chip {
+    max-width: 160px;
+  }
+  :root[data-theme="execution-carbon"] .portal-topbar .portal-pref select {
+    max-width: 136px;
+    padding: 3px 6px;
+  }
 }

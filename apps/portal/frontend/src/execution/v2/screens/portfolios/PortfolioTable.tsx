@@ -145,6 +145,7 @@ export interface PortfolioTableProps {
   search: URLSearchParams;
   selected: ReadonlySet<string>;
   onToggle(portfolioId: string, next: boolean): void;
+  onRowNavigate?(row: PortfolioRow): void;
   empty?: ReactNode;
   /** The applied order, and the header click. Money sorts inside one currency, so Allocated capital needs `currency`. */
   sort?: CardsSort | null;
@@ -166,7 +167,7 @@ export interface PortfolioFigures {
   rows?: ReadonlyMap<string, number>;
 }
 
-export function PortfolioTable({ rows, hidden, routes, search, selected, onToggle, empty, sort, onSort, currency = null, windowLabel, figures = null }: PortfolioTableProps) {
+export function PortfolioTable({ rows, hidden, routes, search, selected, onToggle, onRowNavigate, empty, sort, onSort, currency = null, windowLabel, figures = null }: PortfolioTableProps) {
   const full = selected.size >= COMPARE_MAX;
   const columns: CardsColumn<PortfolioRow>[] = [
     {
@@ -251,6 +252,8 @@ export function PortfolioTable({ rows, hidden, routes, search, selected, onToggl
         columns={shown}
         rows={rows}
         rowKey={(row) => row.key}
+        onRowClick={onRowNavigate}
+        isRowClickable={(row) => !row.unallocated}
         empty={empty}
         sort={sort}
         onSort={onSort ? (key) => onSort(key as SortKey) : undefined}

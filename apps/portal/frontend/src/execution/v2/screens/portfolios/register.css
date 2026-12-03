@@ -81,8 +81,9 @@
     position: sticky;
     left: 36px;
     z-index: 2;
-    min-width: 160px;
-    max-width: 220px;
+    min-width: 210px;
+    max-width: 270px;
+    overflow: hidden;
     background: var(--paper-raised);
     box-shadow: 1px 0 0 var(--line-strong);
   }
@@ -214,12 +215,15 @@
 .exec-pf-review { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-2); padding: var(--space-3); background: var(--paper-sunken); border: 1px solid var(--line-soft); }
 .exec-pf-review-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; font: var(--exec-font-body); color: var(--ink-soft); }
 
-/* WP-F1: the register at 1440 without a horizontal scroll: tighter cell padding, headers may take two lines (the hi-fi's "ALPHAS / DEPLOY."),
- * the identity column is capped (its id ends in an ellipsis, the full text is on the title). */
-.exec-cards.exec-pf-reg thead th { padding-inline: calc(var(--space-2) - 4px); white-space: normal; letter-spacing: 0.06em; vertical-align: bottom; }
-.exec-cards.exec-pf-reg tbody td { padding-inline: calc(var(--space-2) - 4px); }
-.exec-cards.exec-pf-reg .exec-pf-name { max-width: 150px; }
+/* WP-F1: the register at 1440 without a horizontal scroll: balanced cell padding, multi-line headers,
+ * and identity bounded inside its sticky column so badges never collide with Manager. */
+.exec-cards.exec-pf-reg thead th { padding-inline: 8px; line-height: 1.35; white-space: normal; letter-spacing: 0.06em; vertical-align: bottom; }
+.exec-cards.exec-pf-reg tbody td { padding-inline: 8px; }
+.exec-cards.exec-pf-reg .exec-pf-name { max-width: 100%; }
 .exec-cards.exec-pf-reg .exec-cards-sort { white-space: normal; text-align: left; }
+@media (min-width: 661px) {
+  .exec-cards.exec-pf-reg th[data-numeric="true"] .exec-cards-sort { justify-content: flex-end; text-align: right; }
+}
 
 /* WP-F1: table body text follows the cards.css rule (every role 13px inside a table body, face and colour kept) for the tables that are not
  * `.exec-cards`: the 360 capital tables. Set through the role tokens, never a size. */
@@ -244,11 +248,12 @@
 .exec-pf-exportline .exec-blk-why-btn { font: var(--exec-font-caption); }
 .exec-pf-total { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2) var(--space-5); margin-top: var(--space-2); padding: var(--space-2) var(--space-3); background: var(--paper-sunken); border: 1px solid var(--line-soft); font: var(--exec-font-body); }
 .exec-pf-total .exec-part { align-items: flex-end; }
-/* WP-F1 (QA1 PF-01/02): the base currency is its own mark beside the name; the id is whole on its own line */
-.exec-pf-nameline { display: inline-flex; align-items: baseline; gap: var(--space-2); min-width: 0; }
-.exec-pf-ccy { padding: 0 var(--space-1); font: var(--exec-font-caption); color: var(--ink-faint); border: 1px solid var(--line-soft); }
-.exec-cards.exec-pf-reg .exec-pf-name { max-width: none; }
-.exec-cards.exec-pf-reg .exec-pf-id { overflow: visible; text-overflow: clip; }
+/* WP-F1 (QA1 PF-01/02): the base currency stays crisp beside a shrinking title; the id ellipsises inside the sticky cell (full text stays in DOM & title). */
+.exec-pf-nameline { display: flex; align-items: center; gap: var(--space-2); min-width: 0; max-width: 100%; }
+.exec-pf-ccy { flex: 0 0 auto; white-space: nowrap; padding: 0 var(--space-1); font: var(--exec-font-caption); color: var(--ink-faint); border: 1px solid var(--line-soft); }
+.exec-cards.exec-pf-reg .exec-pf-name { display: flex; flex-direction: column; min-width: 0; max-width: 100%; }
+.exec-cards.exec-pf-reg .exec-pf-title { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.exec-cards.exec-pf-reg .exec-pf-id { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .exec-pf-captable .exec-pf-unit { margin-left: var(--space-1); }
 /* WP-F1 (QA1 P3-03): a panel head with a lead and an aside wraps instead of colliding at 1024; the side column stacks below 1100px */
 .exec-pf-v2 .exec-blk-ph { flex-wrap: wrap; row-gap: var(--space-1); }
@@ -266,8 +271,8 @@
 .exec-pf-kpi-score .exec-pf-score-sub { flex-wrap: wrap; max-width: 100%; row-gap: 0; }
 .exec-pf-kpi-score { max-width: 100%; }
 
-/* A column with no figure in any row (quiet): a muted head that wraps between words inside a fixed narrow cell, and one centred dash. */
+/* A column with no figure in any row (quiet): a muted head that wraps cleanly inside a bounded cell, and one centred dash. */
 @media (min-width: 661px) {
   .exec-cards.exec-pf-reg th[data-quiet="true"],
-  .exec-cards.exec-pf-reg td[data-quiet="true"] { width: 5.5rem; }
+  .exec-cards.exec-pf-reg td[data-quiet="true"] { width: 6.2rem; }
 }

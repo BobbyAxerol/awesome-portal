@@ -28,7 +28,7 @@
  */
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useMediaQuery } from "../../useMediaQuery";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import type { ExecutionApi } from "../../../api/ports";
 import { PanelState } from "../../../components/states";
@@ -121,6 +121,7 @@ export function DeniedPortfolios({ routes }: { routes: PortfolioRoutes }) {
 export default function PortfolioListScreen({ api, capabilities, routes = DEFAULT_ROUTES }: PortfolioListScreenProps) {
   const url = useExecUrlState();
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
   const searchId = useId();
   const permitted = capabilities === undefined || holds(capabilities, { allOf: [V2_NAV_TOKEN.portfolios] });
 
@@ -191,6 +192,23 @@ export default function PortfolioListScreen({ api, capabilities, routes = DEFAUL
     }
     return sortRows(filterRows(loaded, q, domain, { ranges, scoreMissing: scoreMissingOnly, currency: ccy, groups }), sort, ccy, groups).slice(0, ROW_CAP);
   }, [loaded, q, domain, ranges, invalidRanges, scoreMissingOnly, sort, ccy, groups, serverIds, ask]);
+  const nonUnallocatedVisible = useMemo(() => visible.filter((row) => !row.unallocated), [visible]);
+  const viewedEnv = url.value.env;
+  const envBookMismatch =
+    nonUnallocatedVisible.length > 0 &&
+    nonUnallocatedVisible.every((row) => !row.environments.some((e) => e.toLowerCase() === viewedEnv));
+  const availableEnvs = useMemo(
+    () => [
+      ...new Set(
+        nonUnallocatedVisible
+          .flatMap((row) => row.environments.map((e) => e.toLowerCase()))
+          .filter((e): e is "live" | "paper" | "sandbox" => e === "live" || e === "paper" || e === "sandbox"),
+      ),
+    ],
+    [nonUnallocatedVisible],
+  );
+  const switchEnv = availableEnvs.length === 1 ? (availableEnvs[0] ?? null) : null;
+  const envWord = (e: "live" | "paper" | "sandbox") => (e === "live" ? "Real-funded" : e === "paper" ? "Paper" : "Sandbox");
   // Portfolios that hold nothing in the chosen currency (base currency and every allocation are another one): a count of rows, no money added.
   const otherCurrency = useMemo(
     () => (ccy === null ? 0 : loaded.filter((row) => !row.unallocated && row.baseCurrency !== ccy && !row.allocated.some((entry) => entry.currency === ccy)).length),
@@ -473,6 +491,26 @@ export default function PortfolioListScreen({ api, capabilities, routes = DEFAUL
             {comparable && compareHref !== null ? <Link className="exec-pf-link-btn" data-variant="primary" to={compareHref}>Compare {chosen.length}</Link> : null}
           </div>
 
+          {envBookMismatch ? (
+            <div className="exec-pf-banner" data-tone="info" role="status" data-testid="env-book-mismatch-note">
+              <p className="exec-pf-banner-line">
+                <span>
+                  Context is set to {envWord(viewedEnv)}, while the listed portfolios publish{" "}
+                  {availableEnvs.length > 0 ? availableEnvs.map(envWord).join(", ") : "another book"} only. Performance columns follow the selected Context and stay blank for rows outside it.
+                </span>
+                {switchEnv !== null ? (
+                  <button
+                    type="button"
+                    className="exec-pf-btn"
+                    onClick={() => url.set({ env: switchEnv }, { replace: true })}
+                  >
+                    Switch Context to {envWord(switchEnv)}
+                  </button>
+                ) : null}
+              </p>
+            </div>
+          ) : null}
+
           <PortfolioTable
             rows={visible}
             hidden={hidden}
@@ -480,6 +518,7 @@ export default function PortfolioListScreen({ api, capabilities, routes = DEFAUL
             search={params}
             selected={selected}
             onToggle={toggleRow}
+            onRowNavigate={(row) => navigate(withContext(routes.portfolio(row.portfolioId), params))}
             empty={empty}
             sort={sort}
             onSort={headerSort}
