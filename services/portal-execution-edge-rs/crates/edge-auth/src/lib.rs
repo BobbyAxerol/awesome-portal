@@ -1037,6 +1037,40 @@ mod tests {
         assert!(matches!(build(no_x), Err(AuthError::InvalidJwks)));
     }
 
+    /// The public JWK Core published for `PAPER_OKX_SWAP` manager publication
+    /// (ELP2-10, 2026-12-03, sha256 of the file
+    /// d67f1799b0b0254be4dc280352eb7559c3ddc4e48ec850c5a61cff685b7e446d).
+    /// Public material only. The E-2 JWKS is the existing RSA key plus this key.
+    const CORE_S7_PUBLIC_JWK: &str = r#"{"kty":"OKP","crv":"Ed25519","use":"sig","alg":"EdDSA","key_ops":["verify"],"kid":"portal-pub-ed25519-paper-okx-20261203","x":"Cw1ErCzuP0zDEJc27IvONTGIvm4pbUTFUy1am1MbE3c"}"#;
+
+    #[test]
+    fn core_s7_published_public_jwk_loads_next_to_the_rsa_key_and_stays_key_bound() {
+        let core: serde_json::Value = serde_json::from_str(CORE_S7_PUBLIC_JWK).unwrap();
+        let rsa: serde_json::Value = serde_json::from_str(&signer().jwks).unwrap();
+        let e2_jwks = serde_json::json!({"keys": [rsa["keys"][0], core]}).to_string();
+        let verifier = verifier(&e2_jwks);
+        let now = Utc::now().timestamp();
+        // A different Ed25519 key claiming Core's kid is a signature failure,
+        // not a key-set failure: the JWK itself was accepted and is key-bound.
+        let impostor = EdSigner {
+            encoding: make_ed_signer("impostor").encoding,
+            jwk: core.clone(),
+            kid: "portal-pub-ed25519-paper-okx-20261203",
+        };
+        assert_eq!(
+            verifier.verify_read(&ed_token(&impostor, &claims(now)), &read_requirement()),
+            Err(AuthError::InvalidAssertion)
+        );
+        // The existing RSA publication key still verifies unchanged.
+        let granted = claims(now);
+        assert_eq!(
+            verifier.verify_read(&token(signer(), &granted), &read_requirement()),
+            Ok(granted)
+        );
+        // Core's key id fits the Edge limit.
+        assert!(core["kid"].as_str().unwrap().len() <= MAX_KEY_ID_BYTES);
+    }
+
     #[test]
     fn ed25519_key_rotation_overlap_keeps_exact_scope() {
         let first = ed_signer();
