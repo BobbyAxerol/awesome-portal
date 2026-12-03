@@ -63,7 +63,7 @@ RUN npm run build -- --base=/roadmap-task-board/
 # carried unfixed OpenSSL Critical CVEs and was correctly rejected by the
 # protected-main image gate.  Keep the official envsubst entrypoint used by
 # the Portal template below while pinning the verified multi-arch manifest.
-FROM nginx:1.29-alpine@sha256:5616878291a2eed594aee8db4dade5878cf7edcb475e59193904b198d9b830de
+FROM nginx:1.31-alpine@sha256:72ba65eb42c10344912a84ff42408db7d34f2feb642204570ab8fc5ffd29f1d3
 
 # CVE-2026-111497 (CRITICAL, brotli out-of-bounds write): the pinned runtime
 # ships brotli-libs 1.2.0-r0 and the 1.29 Alpine line has no rebuilt image yet.
