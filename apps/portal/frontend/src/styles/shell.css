@@ -693,6 +693,7 @@ html {
 .portal-priority-title {
   flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 /* The route is orientation, not the label: it truncates with an ellipsis instead
  * of being cut mid-path by the card edge. */
@@ -705,6 +706,26 @@ html {
   text-align: right;
   font-size: var(--text-2xs);
   color: var(--ink-faint);
+}
+@media (max-width: 640px) {
+  .portal-priority-link {
+    flex-wrap: wrap;
+    row-gap: var(--space-1);
+    column-gap: var(--space-2);
+  }
+  .portal-priority-severity,
+  .portal-priority-type {
+    min-width: 0;
+  }
+  .portal-priority-route {
+    margin-left: auto;
+    max-width: 100%;
+    order: 2;
+  }
+  .portal-priority-title {
+    flex: 1 1 100%;
+    order: 3;
+  }
 }
 
 /* --- Preview / map ------------------------------------------------------ */

@@ -143,7 +143,8 @@
 .exec-cards tbody tr[data-interactive="true"] {
   cursor: pointer;
 }
-.exec-cards tbody tr[data-interactive="true"]:hover {
+.exec-cards tbody tr[data-interactive="true"]:hover,
+.exec-cards tbody tr[data-row-clickable="true"]:hover {
   background: var(--surface-2);
 }
 .exec-cards tbody tr[data-selected="true"] {

@@ -144,7 +144,8 @@ export function CardsTable<Row>({ columns, rows, rowKey, label, selectedKey, onR
               <tr
                 data-selected={key === selectedKey ? "true" : undefined}
                 aria-current={key === selectedKey ? "true" : undefined}
-                data-interactive={onRowOpen || rowClickable ? "true" : undefined}
+                data-interactive={onRowOpen ? "true" : undefined}
+                data-row-clickable={!onRowOpen && rowClickable ? "true" : undefined}
                 tabIndex={onRowOpen ? 0 : undefined}
                 onClick={
                   onRowOpen

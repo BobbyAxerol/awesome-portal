@@ -99,6 +99,44 @@ describe("row opening", () => {
     expect(rows[1]!.getAttribute("aria-current")).toBe("true");
     expect(rows[0]!.getAttribute("data-selected")).toBeNull();
   });
+
+  it("supports pointer row click via onRowClick without making the row a focusable nested-interactive stop", () => {
+    const onRowClick = vi.fn();
+    const clickColumns: CardsColumn<Row>[] = [
+      { key: "select", label: "Select", render: (r) => <input type="checkbox" aria-label={`select ${r.id}`} /> },
+      { key: "name", label: "Deployment", render: (r) => <a href={`#${r.id}`}>{r.name}</a> },
+      { key: "nav", label: "NAV", numeric: true, render: (r) => r.nav },
+      { key: "action", label: "Action", render: (r) => <button type="button">{r.state}</button> },
+    ];
+    const { container } = render(
+      <CardsTable
+        columns={clickColumns}
+        rows={ROWS}
+        rowKey={(r) => r.id}
+        label="Deployments"
+        onRowClick={onRowClick}
+        isRowClickable={(r) => r.id !== "d2"}
+      />,
+    );
+    const rows = container.querySelectorAll("tbody tr");
+    expect(rows[0]!.getAttribute("tabindex")).toBeNull();
+    expect(rows[0]!.getAttribute("data-interactive")).toBeNull();
+    expect(rows[0]!.getAttribute("data-row-clickable")).toBe("true");
+    expect(rows[1]!.getAttribute("data-interactive")).toBeNull();
+    expect(rows[1]!.getAttribute("data-row-clickable")).toBeNull();
+
+    fireEvent.click(rows[0]!.querySelector("input")!);
+    fireEvent.click(rows[0]!.querySelector("a")!);
+    fireEvent.click(rows[0]!.querySelector("button")!);
+    expect(onRowClick).not.toHaveBeenCalled();
+
+    fireEvent.click(rows[1]!.querySelector('td[data-l="NAV"]')!);
+    expect(onRowClick).not.toHaveBeenCalled();
+
+    fireEvent.click(rows[0]!.querySelector('td[data-l="NAV"]')!);
+    expect(onRowClick).toHaveBeenCalledTimes(1);
+    expect(onRowClick).toHaveBeenCalledWith(ROWS[0]);
+  });
 });
 
 describe("CardsTable sortable headers (P-B4)", () => {

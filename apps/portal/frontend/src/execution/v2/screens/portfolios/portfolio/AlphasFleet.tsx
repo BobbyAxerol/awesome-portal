@@ -62,19 +62,19 @@ export function PortfolioAlphasFleet({ ctx }: { ctx: TabCtx }) {
       {
         key: "stages",
         label: "Stages",
-        render: (g) => [...new Set(g.deployments.map((d) => d.stageLabel))].join(", ") || "—",
+        render: (g) => [...new Set(g.deployments.map((d) => d.stageLabel))].join(", ") || <span className="exec-pf-na">Not published</span>,
       },
       {
         key: "venues",
         label: "Venues",
-        render: (g) => [...new Set(g.deployments.map((d) => d.venue).filter(Boolean))].join(", ") || "—",
+        render: (g) => [...new Set(g.deployments.map((d) => d.venue).filter(Boolean))].join(", ") || <span className="exec-pf-na">Not published</span>,
       },
       {
         key: "health",
         label: "Health",
         render: (g) => {
           const worst = g.deployments.find((d) => d.healthKind !== "ok") ?? g.deployments[0];
-          return worst ? <Flag kind={worst.healthKind} label={worst.healthLabel} size="sm" /> : "—";
+          return worst ? <Flag kind={worst.healthKind} label={worst.healthLabel} size="sm" /> : <span className="exec-pf-na">Not published</span>;
         },
       },
     ];
