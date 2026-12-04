@@ -161,24 +161,43 @@ describe("mapping and the persist gate (real sample)", () => {
     expect(adapted.publication.authority.resources.some(r => r.kind === "USER")).toBe(false);
   });
 
-  it("Wave D: accepts members[].owner_principal and document.identity_supersedes on wire payloads while preserving legacy hashes when absent", () => {
-    const legacy = adapt(make());
-    const waveD = adapt(make(d => {
+  it("Wave D: accepts members[].owner_principal and census.identity_supersedes (populated & empty) on wire payloads while preserving legacy hashes when absent", () => {
+    const legacyBody = make();
+    const legacy = adapt(legacyBody);
+    const waveDBody = make(d => {
       d.census.members[0]!.owner_principal = { issuer: "https://keycloak.primusspark.com/realms/main", subject: "sub-uuid-1" };
       d.census.members[1]!.owner_principal = null;
-      d.identity_supersedes = [{
+      d.census.identity_supersedes = [{
         from_tuple: { ...TUPLES[0]!, alpha_id: "inst-alpha-canonical", alpha_version_id: "ts-unpinned:tok-1" },
         to_tuple: TUPLES[0]!,
         association_id: "assoc-req-digest-1",
       }];
-    }));
+    });
+    const waveDEmptyBody = make(d => {
+      d.census.members[0]!.owner_principal = { issuer: "https://keycloak.primusspark.com/realms/main", subject: "sub-uuid-1" };
+      d.census.members[1]!.owner_principal = null;
+      d.census.identity_supersedes = [];
+    });
+
+    const legacyDigest = managerPublicationDocumentDigest(legacyBody.document);
+    const waveDDigest = managerPublicationDocumentDigest(waveDBody.document);
+    const waveDEmptyDigest = managerPublicationDocumentDigest(waveDEmptyBody.document);
+    expect(waveDDigest).toBe(waveDBody.page.document_digest);
+    expect(waveDEmptyDigest).toBe(waveDEmptyBody.page.document_digest);
+    expect(waveDDigest).not.toBe(waveDEmptyDigest);
+    expect(waveDEmptyDigest).not.toBe(legacyDigest);
+
+    const waveD = adapt(waveDBody);
+    const waveDEmpty = adapt(waveDEmptyBody);
     expect(waveD.state).toBe("NEW");
     expect(waveD.document.members[0]!.owner_principal).toEqual({ issuer: "https://keycloak.primusspark.com/realms/main", subject: "sub-uuid-1" });
     expect(waveD.document.members[1]!.owner_principal).toBeNull();
     expect(waveD.document.identity_supersedes).toHaveLength(1);
     expect(waveD.document.identity_supersedes![0]!.association_id).toBe("assoc-req-digest-1");
+    expect(waveDEmpty.document.identity_supersedes).toEqual([]);
     expect(legacy.document).not.toHaveProperty("identity_supersedes");
     gate(waveD);
+    gate(waveDEmpty);
   });
 
   it("S6 Q4: migrating a tuple (alpha_id + alpha_version_id) from ts-unpinned:* (PROVISIONAL) to Portal-pinned (VERIFIED) advances revision cleanly", () => {

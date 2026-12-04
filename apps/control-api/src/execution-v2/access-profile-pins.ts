@@ -18,10 +18,10 @@ export const TS_PINS_20261123_ID = "ts-pins-20261123";
 export const TS_PROFILE_PINS_20261123: readonly AccessProfileInput[] = Object.freeze([
   Object.freeze({
     profile_key: "paper-okx", version: 1, namespace: "execution", environment: "paper" as const, profile_id: "PAPER_OKX_SWAP",
-    catalogue_sha256: "0c43022bc2a8d1a1ec7619d880fed84cdb02b661cda228fe753fe87cdb4a5135",
-    profile_sha256: "a7d53331a8ce43c62abb7586b0ee0429a056175e95d970a06b1ceaafa68bc853",
-    field_policy_sha256: "24fe07bee40b29213933c0e88287c27714a4ace2aca15231da0fcd3b0036064a",
-    field_policy_dir: "t3-okx-20261119",
+    catalogue_sha256: "bcc2c756abbbfa3c5aead0d16be13e35ee7737565f21495a445030f3e95647c8",
+    profile_sha256: "f0e4322a40eac15b072312cec812ae899fd9fc357c730102f6b1f49a2d78bbb7",
+    field_policy_sha256: "3597dc377ea93997fbd540c970b331ce7a55c59c97b86c93918ad644c82ae0e7",
+    field_policy_dir: "okx-census-v3-20261203",
   }),
   Object.freeze({
     profile_key: "paper-binance", version: 1, namespace: "execution", environment: "paper" as const, profile_id: "PAPER_BINANCE_USDM",

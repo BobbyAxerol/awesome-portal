@@ -185,7 +185,7 @@ export function adaptManagerPublication(body: ManagerPublicationBody, ctx: Manag
     // Q5: TS sends no health / source_state; null, never a guess.
     members: wire.census.members, // health / source_state are null from TS (answer 5)
     facts: wire.facts,
-    ...(wire.identity_supersedes !== undefined ? { identity_supersedes: wire.identity_supersedes } : {}),
+    ...(wire.census.identity_supersedes !== undefined ? { identity_supersedes: wire.census.identity_supersedes } : {}),
     stage_transitions: wire.census.stage_transitions.map(t => ({ ...t, source_revision: revision })),
   });
 

@@ -48,13 +48,13 @@ describe("TS pins as data", () => {
     const built = buildAccessProfileArtifact(input());
     const refs = built.document.policy.manager_read_domains!.map(s => s.field_policy_ref).sort();
     expect(refs).toEqual([
+      "okx-census-v3-20261203/serving-policy.json#3597dc377ea93997fbd540c970b331ce7a55c59c97b86c93918ad644c82ae0e7",
       "sandbox-switch-20261116/serving-policy.json#30da2153d8e4743c5d37d6119232a9b976f57ef0605efc46867dd16a1c8b6032",
       "t3-binance-20261119/serving-policy.json#4a35212dcd3db537625b9e7cbf4fed8a7e766adc88b5400440f2f87ba605da74",
-      "t3-okx-20261119/serving-policy.json#24fe07bee40b29213933c0e88287c27714a4ace2aca15231da0fcd3b0036064a",
     ]);
     const okx = built.document.policy.manager_read_domains!.find(s => s.domain.profile_id === "PAPER_OKX_SWAP")!;
-    expect(okx.domain.catalogue_sha256).toBe("0c43022bc2a8d1a1ec7619d880fed84cdb02b661cda228fe753fe87cdb4a5135");
-    expect(okx.domain.profile_sha256).toBe("a7d53331a8ce43c62abb7586b0ee0429a056175e95d970a06b1ceaafa68bc853");
+    expect(okx.domain.catalogue_sha256).toBe("bcc2c756abbbfa3c5aead0d16be13e35ee7737565f21495a445030f3e95647c8");
+    expect(okx.domain.profile_sha256).toBe("f0e4322a40eac15b072312cec812ae899fd9fc357c730102f6b1f49a2d78bbb7");
     expect(okx.environment).toBe("paper");
   });
 });

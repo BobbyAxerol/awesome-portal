@@ -20,6 +20,7 @@ const PROFILE_SEALS: Readonly<Record<string, readonly string[]>> = Object.freeze
   PAPER_OKX_SWAP: Object.freeze([
     "sha256:14bb84b495bca93807486b4edac1f9fb45488485ee6e80842970a4848312eb29",
     "sha256:0c43022bc2a8d1a1ec7619d880fed84cdb02b661cda228fe753fe87cdb4a5135",
+    "sha256:bcc2c756abbbfa3c5aead0d16be13e35ee7737565f21495a445030f3e95647c8",
   ]),
   SANDBOX_BINANCE_USDM: Object.freeze([
     "sha256:3852c844e7d06f70317bd54e53776081213d82569c6d203f78f05caa5bda15df",

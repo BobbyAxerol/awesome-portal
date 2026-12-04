@@ -211,4 +211,42 @@ describe("EdgeManagerReadClient.publication() over TLS1.3/mTLS", () => {
     await unverified(client(dup.origin).publication());
     const headers = await endpoint((_r, res) => send(res, 200, envelope(), false)); await unverified(client(headers.origin).publication());
   });
+
+  it("Wave D: accepts census.identity_supersedes (populated and empty) + census.members[].owner_principal, and refuses top-level document.identity_supersedes", async () => {
+    const populated = make(d => {
+      d.census.members[0]!.owner_principal = { issuer: "https://keycloak.primusspark.com/realms/main", subject: "sub-uuid-1" };
+      d.census.members[1]!.owner_principal = null;
+      d.census.identity_supersedes = [{
+        from_tuple: { ...d.census.tuples[0]!, alpha_id: "inst-alpha-canonical", alpha_version_id: "ts-unpinned:tok-1" },
+        to_tuple: d.census.tuples[0]!,
+        association_id: "assoc-req-digest-1",
+      }];
+    }, { keepTestOnly: true });
+    const lanePopulated = await endpoint((_r, res) => send(res, 200, envelope({}, populated)));
+    const outPopulated = await client(lanePopulated.origin).publication();
+    expect(outPopulated.kind).toBe("AVAILABLE");
+    if (outPopulated.kind === "AVAILABLE") {
+      expect(outPopulated.data.document.census.identity_supersedes).toHaveLength(1);
+      expect(outPopulated.data.document.census.members[0]!.owner_principal).toEqual({ issuer: "https://keycloak.primusspark.com/realms/main", subject: "sub-uuid-1" });
+      expect(outPopulated.data.document.census.members[1]!.owner_principal).toBeNull();
+      expect(managerPublicationDocumentDigest(outPopulated.data.document)).toBe(populated.page.document_digest);
+    }
+
+    const empty = make(d => {
+      d.census.members[0]!.owner_principal = null;
+      d.census.identity_supersedes = [];
+    }, { keepTestOnly: true });
+    const laneEmpty = await endpoint((_r, res) => send(res, 200, envelope({}, empty)));
+    const outEmpty = await client(laneEmpty.origin).publication();
+    expect(outEmpty.kind).toBe("AVAILABLE");
+    if (outEmpty.kind === "AVAILABLE") {
+      expect(outEmpty.data.document.census.identity_supersedes).toEqual([]);
+      expect(managerPublicationDocumentDigest(outEmpty.data.document)).toBe(empty.page.document_digest);
+    }
+
+    const misplacedDoc = make(() => undefined, { keepTestOnly: true });
+    (misplacedDoc.document as unknown as Record<string, unknown>).identity_supersedes = [];
+    const laneMisplaced = await endpoint((_r, res) => send(res, 200, envelope({}, misplacedDoc)));
+    await unverified(client(laneMisplaced.origin).publication());
+  });
 });

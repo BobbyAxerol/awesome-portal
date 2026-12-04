@@ -94,6 +94,8 @@ export const publicationCensus = z.object({
   current_linkage: currentReadLinkage.nullable(),
   members: z.array(managerMember).max(10_000),
   stage_transitions: z.array(publicationStageTransition).max(10_000),
+  /** Wave D (`document.py:254`): TS places identity_supersedes inside `document.census` and hashes it into `document_digest` when enabled. */
+  identity_supersedes: z.array(managerIdentitySupersede).max(10_000).optional(),
 }).strict();
 
 const bareSeal = z.string().regex(/^[a-f0-9]{64}$(?![\s\S])/);
@@ -108,7 +110,6 @@ export const managerPublicationDocument = z.object({
   population_coverage: z.enum(["COMPLETE_FOR_DATASET_WINDOW", "PARTIAL"]),
   census: publicationCensus,
   facts: z.array(managerFact).max(20_000),
-  identity_supersedes: z.array(managerIdentitySupersede).max(10_000).optional(),
   quality: managerQuality,
   cut: z.object({ as_of_ms: utcMilliseconds, facts_through_ms: utcMilliseconds.nullable(), observed_at_ms: utcMilliseconds,
     recorded_through_ms: utcMilliseconds, source_epoch: text, source_sequence: counter }).strict(),
