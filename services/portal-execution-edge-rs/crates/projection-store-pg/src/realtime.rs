@@ -132,17 +132,27 @@ impl PgProjectionStore {
         scope: &ProjectionScope,
     ) -> Result<RealtimeScopeAvailability, StoreError> {
         let rows = sqlx::query(
+            // The bounds come from one backward and one forward probe of the
+            // partial unique index (epoch_id, realtime_sequence), not from an
+            // aggregate over every cycle of the epoch: the aggregate read all
+            // retained cycles (63,787 index entries on the sandbox store).
             "SELECT e.epoch_id,e.status,e.created_at,e.activated_at,e.overlap_until,
                     e.actual_state_digest,
-                    MAX(c.realtime_sequence) AS next_projection_sequence,
-                    MIN(c.realtime_sequence) AS earliest_available_sequence
+                    hi.realtime_sequence AS next_projection_sequence,
+                    lo.realtime_sequence AS earliest_available_sequence
                FROM portal_projection.epochs e
-               JOIN portal_projection.manager_projection_cycles c
-                 ON c.epoch_id=e.epoch_id AND c.realtime_sequence IS NOT NULL
+              CROSS JOIN LATERAL (
+                    SELECT c.realtime_sequence
+                      FROM portal_projection.manager_projection_cycles c
+                     WHERE c.epoch_id=e.epoch_id AND c.realtime_sequence IS NOT NULL
+                     ORDER BY c.realtime_sequence DESC LIMIT 1) hi
+              CROSS JOIN LATERAL (
+                    SELECT c.realtime_sequence
+                      FROM portal_projection.manager_projection_cycles c
+                     WHERE c.epoch_id=e.epoch_id AND c.realtime_sequence IS NOT NULL
+                     ORDER BY c.realtime_sequence ASC LIMIT 1) lo
               WHERE e.workspace_id=$1 AND e.environment=$2
                 AND e.status IN ('ACTIVE','RETAINED')
-              GROUP BY e.epoch_id,e.status,e.created_at,e.activated_at,
-                       e.overlap_until,e.actual_state_digest
               ORDER BY CASE e.status WHEN 'ACTIVE' THEN 0 ELSE 1 END,
                        e.activated_at DESC NULLS LAST
               LIMIT 2",
@@ -163,13 +173,19 @@ impl PgProjectionStore {
         &self,
     ) -> Result<Vec<RealtimeActiveEpochWatermark>, StoreError> {
         let rows = sqlx::query(
+            // Polled every EDGE_REALTIME_POLL_INTERVAL_MS (100 ms): one backward
+            // probe of the partial unique index per ACTIVE epoch instead of an
+            // aggregate over all retained cycles (27 ms / 63,787 index entries
+            // per poll on the sandbox store, 0.85 ms with the probe).
             "SELECT e.workspace_id,e.environment,e.epoch_id,
-                    MAX(c.realtime_sequence) AS latest_sequence
+                    w.realtime_sequence AS latest_sequence
                FROM portal_projection.epochs e
-               JOIN portal_projection.manager_projection_cycles c
-                 ON c.epoch_id=e.epoch_id AND c.realtime_sequence IS NOT NULL
+              CROSS JOIN LATERAL (
+                    SELECT c.realtime_sequence
+                      FROM portal_projection.manager_projection_cycles c
+                     WHERE c.epoch_id=e.epoch_id AND c.realtime_sequence IS NOT NULL
+                     ORDER BY c.realtime_sequence DESC LIMIT 1) w
               WHERE e.status='ACTIVE'
-              GROUP BY e.workspace_id,e.environment,e.epoch_id
               ORDER BY e.workspace_id,e.environment,e.epoch_id",
         )
         .fetch_all(&self.pool)
