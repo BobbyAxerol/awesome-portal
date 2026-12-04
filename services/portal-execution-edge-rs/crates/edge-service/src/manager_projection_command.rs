@@ -1237,11 +1237,72 @@ fn accumulate_page_boundary(
     Ok(())
 }
 
+/// Total source tries per page when the Manager facade answers 429 with a short `Retry-After`.
+const SOURCE_BUSY_MAXIMUM_ATTEMPTS: usize = 3;
+/// Longest `Retry-After` treated as the facade's concurrency back-pressure (it sends 1 s). A longer hint is a rate-window
+/// refusal, which keeps failing the cycle exactly as before.
+const SOURCE_BUSY_MAXIMUM_RETRY_AFTER: Duration = Duration::from_secs(2);
+/// Upper bound (exclusive) of the random delay added to the facade's `Retry-After`, so that two callers refused in the
+/// same instant do not collide again.
+const SOURCE_BUSY_JITTER_MILLISECONDS: u64 = 250;
+
+/// Delay before the next try of a page that the Manager facade refused with a short `Retry-After`, or `None` when the
+/// error is not that refusal or the tries are spent. `attempt` is the number of tries already made (1-based). A
+/// missing `Retry-After` is never guessed: it fails the cycle as before.
+fn source_busy_retry_delay(
+    error: &ManagerProjectionCommandError,
+    attempt: usize,
+    random: u64,
+) -> Option<Duration> {
+    let ManagerProjectionCommandError::Client(ManagerV2ClientError::RateLimited {
+        retry_after: Some(retry_after),
+    }) = error
+    else {
+        return None;
+    };
+    if attempt >= SOURCE_BUSY_MAXIMUM_ATTEMPTS || *retry_after > SOURCE_BUSY_MAXIMUM_RETRY_AFTER {
+        return None;
+    }
+    Some(*retry_after + Duration::from_millis(random % SOURCE_BUSY_JITTER_MILLISECONDS))
+}
+
+/// Reads one projection page, retrying a bounded number of times when the Manager facade refuses it with a short
+/// `Retry-After` (its global concurrency gate admits two requests; Edge admits more, and Core reads share the gate).
+/// Each try takes a fresh admission lease, so a wait never holds a lease. Anything else, a long `Retry-After`, a
+/// missing hint or the third refusal, fails the cycle as before and the last complete projection stays intact.
+async fn admitted_projection_execute(
+    store: &PgProjectionStore,
+    config: &EdgeConfig,
+    owner_digest: &str,
+    client: &ManagerV2Client,
+    request: &ManagerV2Request,
+) -> Result<ManagerRead, ManagerProjectionCommandError> {
+    let mut attempt = 0_usize;
+    loop {
+        attempt += 1;
+        let result =
+            admitted_projection_execute_once(store, config, owner_digest, client, request).await;
+        let Err(error) = &result else {
+            return result;
+        };
+        let random = Uuid::now_v7().as_u64_pair().1;
+        let Some(delay) = source_busy_retry_delay(error, attempt, random) else {
+            return result;
+        };
+        warn!(
+            attempt,
+            delay_ms = u64::try_from(delay.as_millis()).unwrap_or(u64::MAX),
+            "N24 Manager projection page refused by the facade (429), retrying after Retry-After"
+        );
+        tokio::time::sleep(delay).await;
+    }
+}
+
 /// Routes every projection source call through the same `PostgreSQL` authority
 /// used by the serving Edge. This keeps finite and long-running workers inside
 /// the profile-wide Source Proxy budget instead of relying on an HTTP 429 as
 /// flow control. A denied permit fails the cycle without retrying the source.
-async fn admitted_projection_execute(
+async fn admitted_projection_execute_once(
     store: &PgProjectionStore,
     config: &EdgeConfig,
     owner_digest: &str,
@@ -2124,6 +2185,46 @@ mod tests {
         record_attempt_completion(&mut last_run, &completed);
         assert!(last_run.iter().all(|at| *at == last_run[0]));
         assert!(last_run[0].unwrap() > started);
+    }
+
+    #[test]
+    fn source_busy_retry_honours_short_retry_after_with_bounded_jitter_and_tries() {
+        let busy = |retry_after| {
+            ManagerProjectionCommandError::Client(ManagerV2ClientError::RateLimited { retry_after })
+        };
+        let one = Some(Duration::from_secs(1));
+        for random in [0, 1, 249, 250, u64::MAX] {
+            let delay = source_busy_retry_delay(&busy(one), 1, random).unwrap();
+            assert!(delay >= Duration::from_secs(1));
+            assert!(delay < Duration::from_millis(1250));
+        }
+        assert!(source_busy_retry_delay(&busy(one), 2, 0).is_some());
+        // The third refusal fails the cycle exactly as before.
+        assert_eq!(source_busy_retry_delay(&busy(one), 3, 0), None);
+        assert!(source_busy_retry_delay(&busy(Some(Duration::from_secs(2))), 1, 0).is_some());
+        // A longer hint is a rate-window refusal; a missing hint is never guessed.
+        assert_eq!(
+            source_busy_retry_delay(&busy(Some(Duration::from_secs(3))), 1, 0),
+            None
+        );
+        assert_eq!(
+            source_busy_retry_delay(&busy(Some(Duration::from_secs(60))), 1, 0),
+            None
+        );
+        assert_eq!(source_busy_retry_delay(&busy(None), 1, 0), None);
+        // Other failures are not retried here.
+        assert_eq!(
+            source_busy_retry_delay(
+                &ManagerProjectionCommandError::Client(ManagerV2ClientError::RequestFailed),
+                1,
+                0
+            ),
+            None
+        );
+        assert_eq!(
+            source_busy_retry_delay(&ManagerProjectionCommandError::SourceAdmissionDenied, 1, 0),
+            None
+        );
     }
 
     #[test]
