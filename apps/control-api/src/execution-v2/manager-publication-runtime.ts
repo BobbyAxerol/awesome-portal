@@ -128,6 +128,7 @@ const partitionSchema = z.object({
   source_epoch: text,
   projection_generation: text,
   expected_wire_source_epoch: text.optional(),
+  expected_wire_workspace_id: text.optional(),
   publication_ttl_ms: positive.max(86_400_000),
   maximum_age_ms: positive.max(86_400_000),
   bounds: boundsSchema,
@@ -333,6 +334,9 @@ export async function prepareManagerPublicationRuntime(
         ...(part.expected_wire_source_epoch === undefined
           ? {}
           : { expected_wire_source_epoch: part.expected_wire_source_epoch }),
+        ...(part.expected_wire_workspace_id === undefined
+          ? {}
+          : { expected_wire_workspace_id: part.expected_wire_workspace_id }),
         proofs: Object.freeze({ ...artifactJson.receipt_pins }),
         publication_ttl_ms: part.publication_ttl_ms,
         maximum_age_ms: part.maximum_age_ms,

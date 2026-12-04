@@ -148,6 +148,38 @@ describe("mapping and the persist gate (real sample)", () => {
       .toBe("MANAGER_PUBLICATION_CONTEXT_INVALID");
   });
 
+  it("S7 Option 2: commissioning-pinned expected_wire_workspace_id matches wire tenant exactly, maps persisted doc/publication to Portal scope, and refuses other or Portal workspace on wire", () => {
+    const wireTenant = "portal-execution-edge-internal";
+    const ctxOpt2: ManagerPublicationContext = { ...context, expected_wire_workspace_id: wireTenant };
+    const wireBody = make(d => { d.workspace_id = wireTenant; });
+    const rawWireBefore = wireBody.document.workspace_id;
+    const adapted = adaptManagerPublication(wireBody, ctxOpt2, null, NOW);
+    expect(wireBody.document.workspace_id).toBe(rawWireBefore);
+    expect(adapted.state).toBe("NEW");
+    expect(adapted.document.workspace_id).toBe(SCOPE.workspace_id);
+    expect(adapted.publication.authority.workspace_id).toBe(SCOPE.workspace_id);
+    gate(adapted);
+
+    // Unchanged follow-up read with stored Portal head succeeds too
+    const stored = adapted.document;
+    const unchanged = adaptManagerPublication(make(d => { d.workspace_id = wireTenant; }), ctxOpt2, headOf(stored), NOW + 5_000, { ...stored });
+    expect(unchanged.state).toBe("UNCHANGED");
+    expect(unchanged.document.workspace_id).toBe(SCOPE.workspace_id);
+
+    // Different wire workspace refused
+    const wrongTenant = make(d => { d.workspace_id = "other-edge-tenant"; });
+    expect(codeOf(() => adaptManagerPublication(wrongTenant, ctxOpt2, null, NOW))).toBe("MANAGER_PUBLICATION_SCOPE_MISMATCH");
+
+    // Portal workspace on the wire is refused when expected_wire_workspace_id is pinned
+    expect(codeOf(() => adaptManagerPublication(make(), ctxOpt2, null, NOW))).toBe("MANAGER_PUBLICATION_SCOPE_MISMATCH");
+
+    // Invalid context pin refused fail-closed
+    for (const bad of ["", "a".repeat(257), "bad\nws"]) {
+      expect(codeOf(() => adaptManagerPublication(wireBody, { ...context, expected_wire_workspace_id: bad }, null, NOW)))
+        .toBe("MANAGER_PUBLICATION_CONTEXT_INVALID");
+    }
+  });
+
   it("S6 Q1: opaque TS owner_user_id UUIDs (and null) are preserved on members and never mapped to Portal usr_* or resources", () => {
     const sample = sampleBody();
     const firstOwner = sample.document.census.members[0]!.owner_user_id;

@@ -26,6 +26,9 @@ import {
   prepareManagerPublicationRuntime,
   type ManagerPublicationRuntimeReference,
 } from "../src/execution-v2/manager-publication-runtime";
+import {
+  ManagerPublicationError,
+} from "../src/execution-v2/manager-publication-adapter";
 import { managerPublicationReadEnabled } from "../src/execution-v2/manager-publication-source";
 import { EXECUTION_PUBLICATION_CATALOGUE } from "../src/execution-v2/publication-source.generated";
 import { commonName, testCertificate, type TestAuthority } from "./fixtures/elp210-test-certificates";
@@ -230,10 +233,8 @@ describe("S7 Manager publication NestJS runtime composition (default OFF)", () =
     ).rejects.toBeInstanceOf(ManagerPublicationRuntimeError);
   });
 
-  it("wires prepared partitions into ExecutionManagerRuntime and fetches verified Manager publication over mTLS+EdDSA JWT", async () => {
-    const sockets = new Set<Duplex>();
-    const authHeaders: string[] = [];
-    const wireBody = make(d => {
+  function makeFreshBody(mutate?: (d: ReturnType<typeof sampleBody>["document"]) => void) {
+    return make(d => {
       const delta = Date.now() - 10_000 - d.cut.as_of_ms;
       d.cut.as_of_ms += delta;
       d.cut.recorded_through_ms += delta;
@@ -243,20 +244,13 @@ describe("S7 Manager publication NestJS runtime composition (default OFF)", () =
         effective_at_ms: fact.effective_at_ms + delta,
         recorded_at_ms: fact.recorded_at_ms + delta,
       }));
+      mutate?.(d);
     });
-    const wireEnvelope = {
-      contract_revision: EDGE_MANAGER_PUBLICATION_CONTRACT_REVISION,
-      schema_version: EDGE_MANAGER_PUBLICATION_ENVELOPE_SCHEMA,
-      authority: "EXECUTION_CELL",
-      profile_id: SCOPE.profile_id,
-      availability: "AVAILABLE",
-      freshness: wireBody.document.quality.freshness,
-      completeness: wireBody.document.quality.completeness,
-      as_of_ms: wireBody.document.cut.as_of_ms,
-      catalogue_sha256: `sha256:${SEALS.catalogue_sha256}`,
-      data: wireBody,
-    };
+  }
 
+  async function startMockEdge(bodyForRequest: () => ReturnType<typeof sampleBody>) {
+    const sockets = new Set<Duplex>();
+    const authHeaders: string[] = [];
     const server = createServer(
       {
         key: edgeKey,
@@ -271,7 +265,19 @@ describe("S7 Manager publication NestJS runtime composition (default OFF)", () =
         if (req.url === EDGE_MANAGER_PUBLICATION_PATH && req.headers.authorization) {
           authHeaders.push(req.headers.authorization);
         }
-        const raw = Buffer.from(JSON.stringify(wireEnvelope));
+        const wireBody = bodyForRequest();
+        const raw = Buffer.from(JSON.stringify({
+          contract_revision: EDGE_MANAGER_PUBLICATION_CONTRACT_REVISION,
+          schema_version: EDGE_MANAGER_PUBLICATION_ENVELOPE_SCHEMA,
+          authority: "EXECUTION_CELL",
+          profile_id: SCOPE.profile_id,
+          availability: "AVAILABLE",
+          freshness: wireBody.document.quality.freshness,
+          completeness: wireBody.document.quality.completeness,
+          as_of_ms: wireBody.document.cut.as_of_ms,
+          catalogue_sha256: `sha256:${SEALS.catalogue_sha256}`,
+          data: wireBody,
+        }));
         res.writeHead(200, {
           "content-type": "application/json",
           "content-length": String(raw.length),
@@ -296,7 +302,12 @@ describe("S7 Manager publication NestJS runtime composition (default OFF)", () =
     });
     const addr = server.address();
     if (!addr || typeof addr === "string") throw new Error("TEST_ONLY_PORT");
-    const origin = `https://127.0.0.1:${addr.port}`;
+    return { origin: `https://127.0.0.1:${addr.port}`, authHeaders };
+  }
+
+  it("wires prepared partitions into ExecutionManagerRuntime and fetches verified Manager publication over mTLS+EdDSA JWT", async () => {
+    const wireBody = makeFreshBody();
+    const { origin, authHeaders } = await startMockEdge(() => wireBody);
 
     const now = Date.now();
     const f = await setupFiles(origin);
@@ -394,5 +405,54 @@ describe("S7 Manager publication NestJS runtime composition (default OFF)", () =
 
     await runtime.beforeApplicationShutdown();
     expect(runtime.status().state).toBe("STOPPED");
+  });
+
+  it("Option 2: manifest-pinned expected_wire_workspace_id accepts wire tenant, persists Portal workspace, and refuses mismatches", async () => {
+    const wireTenant = "portal-execution-edge-internal";
+    let currentBody = makeFreshBody(d => { d.workspace_id = wireTenant; });
+    const { origin } = await startMockEdge(() => currentBody);
+
+    const now = Date.now();
+    const f = await setupFiles(origin);
+    f.manifestObj.partitions[0]!.approval.valid_until_ms = now + 3_600_000;
+    f.manifestObj.partitions[0]!.approval.approved_at_ms = now - 60_000;
+    (f.manifestObj.partitions[0]! as Record<string, unknown>).expected_wire_workspace_id = wireTenant;
+    const manifestRef = await f.writeRef(JSON.stringify(f.manifestObj));
+
+    const prepared = await prepareManagerPublicationRuntime(
+      manifestRef,
+      { FEATURE_EXECUTION_MANAGER_PUBLICATION_READ: "true" },
+      now,
+    );
+    const mockPool = {
+      options: { connectionTimeoutMillis: 2_000, query_timeout: 6_000 },
+      query: async () => ({ rows: [] }),
+    } as unknown as Pool;
+    const installation = prepared.installation(mockPool, unqualifiedAccessTrust);
+    const part = installation.partitions[0]!;
+    const readOnce = () => part.source.read({
+      scope: SCOPE,
+      head: null,
+      maximum_bytes: 8 * 1024 * 1024,
+      maximum_rows: 30_000,
+      signal: new AbortController().signal,
+    });
+
+    const delivery = await readOnce();
+    expect(delivery).not.toBeNull();
+    expect((delivery!.document as { workspace_id: string }).workspace_id).toBe(SCOPE.workspace_id);
+    expect(delivery!.publication.authority.workspace_id).toBe(SCOPE.workspace_id);
+
+    // Different wire workspace refused
+    currentBody = makeFreshBody(d => { d.workspace_id = "other-edge-tenant"; });
+    await expect(readOnce()).rejects.toSatisfy(
+      (err: unknown) => err instanceof ManagerPublicationError && err.code === "MANAGER_PUBLICATION_SCOPE_MISMATCH",
+    );
+
+    // Portal workspace on the wire refused when expected_wire_workspace_id is pinned
+    currentBody = makeFreshBody();
+    await expect(readOnce()).rejects.toSatisfy(
+      (err: unknown) => err instanceof ManagerPublicationError && err.code === "MANAGER_PUBLICATION_SCOPE_MISMATCH",
+    );
   });
 });

@@ -49,6 +49,8 @@ export interface ManagerPublicationContext {
   readonly projection_generation: string;
   /** Optional S6 Q2 pin: when supplied, a TS cut.source_epoch change refuses as MANAGER_PUBLICATION_REBUILD_REQUIRED. */
   readonly expected_wire_source_epoch?: string;
+  /** Optional S7 Option 2 pin: when supplied, wire document.workspace_id must match this exact value (not Portal workspace_id), mapped to ctx.scope.workspace_id on persist/publication output. */
+  readonly expected_wire_workspace_id?: string;
   /** Receipt refs computed by Core from its own carrier evidence; never strings from the wire. */
   readonly proofs: { source_read: string; transport_trust: string; privacy: string; field_policy: string };
   readonly publication_ttl_ms: number;
@@ -68,7 +70,8 @@ const fivePlain = (t: { alpha_id: string; alpha_version_id: string; portfolio_id
 
 function checkIdentity(body: ManagerPublicationBody, ctx: ManagerPublicationContext): void {
   const wire = body.document, page = body.page;
-  if (wire.workspace_id !== ctx.scope.workspace_id || wire.profile_id !== ctx.scope.profile_id || wire.environment !== ctx.scope.environment)
+  const expectedWireWorkspaceId = ctx.expected_wire_workspace_id ?? ctx.scope.workspace_id;
+  if (wire.workspace_id !== expectedWireWorkspaceId || wire.profile_id !== ctx.scope.profile_id || wire.environment !== ctx.scope.environment)
     refuse("MANAGER_PUBLICATION_SCOPE_MISMATCH");
   if (wire.seals.catalogue_sha256 !== ctx.seals.catalogue_sha256 || wire.seals.profile_sha256 !== ctx.seals.profile_sha256 ||
     wire.seals.field_policy_sha256 !== ctx.seals.field_policy_sha256) refuse("MANAGER_PUBLICATION_SEAL_MISMATCH");
@@ -157,7 +160,8 @@ export function adaptManagerPublication(body: ManagerPublicationBody, ctx: Manag
   if (!Number.isSafeInteger(now_ms) || now_ms < 0 || !Number.isSafeInteger(ctx.publication_ttl_ms) || ctx.publication_ttl_ms < 1 ||
     !Number.isSafeInteger(ctx.maximum_age_ms) || ctx.maximum_age_ms < 1 || !/^[a-f0-9]{64}$/.test(ctx.seals.catalogue_sha256) ||
     !/^[a-f0-9]{64}$/.test(ctx.seals.profile_sha256) || !/^[a-f0-9]{64}$/.test(ctx.seals.field_policy_sha256) ||
-    ctx.expected_wire_source_epoch !== undefined && ctx.expected_wire_source_epoch.length === 0)
+    ctx.expected_wire_source_epoch !== undefined && ctx.expected_wire_source_epoch.length === 0 ||
+    ctx.expected_wire_workspace_id !== undefined && (ctx.expected_wire_workspace_id.length === 0 || ctx.expected_wire_workspace_id.length > 256 || /[\u0000-\u001f\u007f]/.test(ctx.expected_wire_workspace_id)))
     refuse("MANAGER_PUBLICATION_CONTEXT_INVALID");
   const wire = body.document, page = body.page;
   checkIdentity(body, ctx);
