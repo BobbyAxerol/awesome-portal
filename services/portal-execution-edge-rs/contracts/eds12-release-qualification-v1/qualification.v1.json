@@ -60,7 +60,7 @@
     {
       "id": "n29_acceptance",
       "file": "services/portal-execution-edge-rs/contracts/n29-product-acceptance-v1/product-acceptance.v1.json",
-      "sha256": "sha256:464f5ba847a830c5921a4d13e43179bb8105bffa6fc8afde32314f555427481e"
+      "sha256": "sha256:48a0422095884befaa27bd8850cb8bcf95e58db91c55cdc28c7585b01c3f00fe"
     },
     {
       "id": "n29_debt",

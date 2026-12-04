@@ -2189,6 +2189,7 @@ fn profile_matches(environment: &str, profile_id: &str) -> bool {
         ("paper", "PAPER_BINANCE_USDM" | "PAPER_OKX_SWAP")
             | ("sandbox", "SANDBOX_BINANCE_USDM")
             | ("live", "LIVE_BINANCE_USDM")
+            | ("paper", "PAPER_OKX_SWAP")
     )
 }
 

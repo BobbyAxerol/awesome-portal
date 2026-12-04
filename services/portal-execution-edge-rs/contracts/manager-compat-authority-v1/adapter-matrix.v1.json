@@ -2,7 +2,7 @@
   "schema_version": "portal.execution.manager-compat-authority.v1",
   "phase": "N19",
   "decision": "N19_RUST_MANAGER_COMPATIBILITY_AUTHORITY_ACCEPTED",
-  "n18_census_sha256": "sha256:cab031d8495c61b8d319bb84b5a7506840011daa263e08d3ee06b5f2cf48516c",
+  "n18_census_sha256": "sha256:9ffbc92936a7bd66e4251e1a6ad05bc140155f580df3603e2bdc6e0328f9ef40",
   "active_adapter_revision": "portal.execution.manager-adapter.runtime-v1",
   "adapters": [
     {

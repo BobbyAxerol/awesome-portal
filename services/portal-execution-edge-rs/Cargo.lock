@@ -517,6 +517,7 @@ dependencies = [
  "chrono",
  "jsonwebtoken",
  "rand 0.8.7",
+ "ring",
  "rsa",
  "serde",
  "serde_json",

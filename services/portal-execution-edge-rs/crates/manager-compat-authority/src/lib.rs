@@ -19,7 +19,7 @@ use sha2::{Digest as _, Sha256};
 use thiserror::Error;
 
 const CENSUS_JSON: &str =
-    include_str!("../../../contracts/manager-surface-census-v2/manager-surface-census.v2.json");
+    include_str!("../../../contracts/manager-surface-census-v3/manager-surface-census.v3.json");
 const MATRIX_JSON: &str =
     include_str!("../../../contracts/manager-compat-authority-v1/adapter-matrix.v1.json");
 const ACTIVATION_JSON: &str =
@@ -41,11 +41,11 @@ pub const SOURCE_DB_IDENTITY_MISMATCH_CODE: &str = "MANAGER_V2_SOURCE_DB_IDENTIT
 const SOURCE_IDENTITY_PIN_SCHEMA: &str = "portal.execution.manager-source-identity-pin.v1";
 const SOURCE_IDENTITY_PIN_MAXIMUM_BYTES: usize = 65_536;
 const N18_CENSUS_DIGEST: &str =
-    "sha256:cab031d8495c61b8d319bb84b5a7506840011daa263e08d3ee06b5f2cf48516c";
+    "sha256:9ffbc92936a7bd66e4251e1a6ad05bc140155f580df3603e2bdc6e0328f9ef40";
 const N19_MATRIX_DIGEST: &str =
-    "sha256:aba5095d0077b76b30af5dd5e219ccb2d735b13cf83e906a7288e005d2f36f55";
+    "sha256:fe075facf86d683c33416a97c263db5b177a7ab4bf392cf9e742705c4abe0ddd";
 const RUNTIME_ACTIVATION_DIGEST: &str =
-    "sha256:d263b2e464e8f4539164cf2a2a982c4ba37775861443870ed989c98ba948c1b0";
+    "sha256:f459affd573f771c932bfe98c7bb1474beea7f36dfc2cf0595de61fcad16138a";
 /// The deployment profiles the frozen authority accepts, as
 /// (environment, profile id, delegation audience, N19 matrix `transport_qualified`).
 /// Several profiles may share one environment (Paper: Binance USDM and OKX swap) but a
@@ -77,9 +77,10 @@ const ACCEPTED_PROFILES: [(&str, &str, &str, bool); 4] = [
         false,
     ),
 ];
-/// Relations in the frozen N18 census v2: the 96 of v1 plus 13 projection-input relations. A release
+/// Relations in the frozen N18 census v3: the 109 of v2 (96 of v1 plus 13 projection-input relations) plus the two
+/// derived Paper publication views binding_exposure and execution_allocations. A release
 /// manifest still enables only the subset it names, so a larger census changes no runtime behaviour.
-const CENSUS_RELATION_COUNT: usize = 109;
+const CENSUS_RELATION_COUNT: usize = 111;
 const REQUIRED_OPERATIONS: [&str; 5] = [
     "managerCapabilities",
     "managerCatalog",
@@ -1090,7 +1091,7 @@ fn validate_census(census: &Census) -> bool {
         .iter()
         .map(|relation| relation.relation_id.as_str())
         .collect();
-    census.schema_version == "portal.execution.manager-surface-census.v2"
+    census.schema_version == "portal.execution.manager-surface-census.v3"
         && census.phase == "N18"
         && census.decision == "N18_CAPABILITY_DATA_COVERAGE_CENSUS_COMPLETE"
         && census.runtime_effect == "NONE"
