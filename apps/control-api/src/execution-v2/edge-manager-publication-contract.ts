@@ -68,10 +68,18 @@ export const edgeManagerPublicationProblemSchema = z.object({
   }).strict().refine(e => e.code === "MANAGER_V2_SOURCE_DB_IDENTITY_MISMATCH" ||
     (e.reason === undefined && e.pinned_database_name === undefined && e.observed_database_name === undefined), "UNEXPECTED_DETAIL"),
 }).strict();
-export const edgeManagerPublicationUnavailableSchema = z.object({
-  authority: z.literal("EXECUTION_CELL"), profile_id: profileId, availability: z.literal("UNAVAILABLE"),
-  reason_code: z.enum(EDGE_MANAGER_PUBLICATION_UNAVAILABLE_REASONS),
-}).strict();
+export const edgeManagerPublicationUnavailableSchema = z.union([
+  z.object({
+    authority: z.literal("EXECUTION_CELL"),
+    profile_id: profileId,
+    availability: z.literal("UNAVAILABLE"),
+    reason_code: z.enum(EDGE_MANAGER_PUBLICATION_UNAVAILABLE_REASONS),
+  }).strict(),
+  z.object({
+    profile_id: profileId,
+    reason_code: z.enum(EDGE_MANAGER_PUBLICATION_UNAVAILABLE_REASONS),
+  }).strict(),
+]);
 
 export const publicationLineageResource = accessResource;
 /** `census.alpha_version_sources[]` (answer 6): one entry per tuple; UNPINNED rows carry source_confidence PROVISIONAL. */

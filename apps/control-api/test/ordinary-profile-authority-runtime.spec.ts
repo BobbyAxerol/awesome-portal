@@ -11,7 +11,11 @@ import type { Pool, PoolClient } from "pg";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { AppModule } from "../src/app.module";
 import type { ControlApiConfig } from "../src/config";
+import { ExecutionAccessService } from "../src/execution-v2/access.service";
+import { unqualifiedAccessRelations } from "../src/execution-v2/access-policy";
+import { unqualifiedAccessTrust } from "../src/execution-v2/access-trust";
 import { OrdinaryProfileAuthority } from "../src/execution-v2/ordinary-profile-authority";
+import type { OrdinaryProfileReadPort } from "../src/execution-v2/ordinary-profile-authority.contract";
 import { OrdinaryProfileAuthorityController } from "../src/execution-v2/ordinary-profile-authority.controller";
 import {
   OrdinaryProfileAuthorityRuntimeError,
@@ -220,5 +224,95 @@ describe("OrdinaryProfileAuthority dual-gate runtime loader", () => {
 
     const module = AppModule.register({ NODE_ENV: "test" } as ControlApiConfig, okPool, undefined, deps);
     expect(module.controllers).toContain(OrdinaryProfileAuthorityController);
+  });
+
+  it("unlocks APP_ONLY navigation under OrdinaryProfileAuthority when legacy policy is absent and fails closed otherwise", async () => {
+    const now = 1_800_000_000_000;
+    vi.spyOn(Date, "now").mockReturnValue(now);
+    const pool = mockPoolFor({});
+    const auth = {
+      config: {
+        EXECUTION_EDGE_PAPER_PROFILE_ID: "PAPER_BINANCE_USDM",
+        EXECUTION_EDGE_PAPER_OKX_PROFILE_ID: "PAPER_OKX_SWAP",
+        EXECUTION_EDGE_SANDBOX_PROFILE_ID: "SANDBOX_BINANCE_USDM",
+        EXECUTION_EDGE_LIVE_PROFILE_ID: "LIVE_BINANCE_USDM",
+      },
+    } as never;
+
+    const read = vi.fn(async (actor: { user_id: string }, _ws: string, env: string, profileId: unknown) => {
+      if (actor.user_id === "usr_ordinary" && env === "paper" && profileId === "PAPER_OKX_SWAP") {
+        return {
+          schema_version: "portal.ordinary-profile-read-decision.v1" as const,
+          actor: { ...actor },
+          workspace_id: "ws_1",
+          environment: "paper" as const,
+          domain: { profile_id: "PAPER_OKX_SWAP", read_family: "MANAGER_READ" },
+          field_policy_ref: "TEST_ONLY:fields",
+          fingerprint: "TEST_ONLY:fp",
+          valid_until_ms: now + 15_000,
+          head_revision: "opa-1",
+          grant_id: "g-1",
+          grant_revision: "gr-1",
+        };
+      }
+      if (actor.user_id === "usr_throws") throw new Error("transient failure");
+      return null;
+    });
+    const ordinaryPort: OrdinaryProfileReadPort = {
+      usesPool: () => true,
+      usesCoordinator: () => true,
+      read: read as unknown as OrdinaryProfileReadPort["read"],
+      confirmMany: vi.fn(async () => null),
+    };
+
+    const service = new ExecutionAccessService(pool, auth, unqualifiedAccessTrust, false, undefined, ordinaryPort);
+    const ctxSpy = vi.spyOn(service as unknown as { selfProjectionContext: (...args: unknown[]) => Promise<unknown> }, "selfProjectionContext")
+      .mockImplementation(async (actor: unknown) => {
+        const a = actor as { user_id: string };
+        return {
+          principal_id: a.user_id,
+          workspace_id: "ws_1",
+          now_ms: now,
+          actor_current: true,
+          actor_member: true,
+          actor_role: "USER",
+          actor_lease_until_ms: now + 60_000,
+          current_read_mode: "NOT_ESTABLISHED",
+          policy: null,
+          grants: [],
+          manager_domain_grants: [],
+          active_principals: new Set([a.user_id, "usr_owner_1"]),
+          relationsFor: () => unqualifiedAccessRelations(),
+        };
+      });
+
+    const paperActor = { user_id: "usr_ordinary", role: "USER" as const, session_id: "s1", session_generation: 1 };
+    const paperNav = await service.selfNavigation(paperActor, { workspace_id: "ws_1", environment: "paper" });
+    expect(ctxSpy).toHaveBeenCalledTimes(1);
+    expect(paperNav.valid_until_ms).toBe(now + 15_000);
+    expect(paperNav.features.map((f) => [f.feature, f.state, f.authority_mode])).toEqual([
+      ["EXECUTION_PORTFOLIOS", "ENTERABLE", "APP_ONLY"],
+      ["EXECUTION_ACCOUNTS_BINDINGS", "ENTERABLE", "APP_ONLY"],
+      ["EXECUTION_OPERATIONS", "HIDDEN", "NOT_ESTABLISHED"],
+      ["EXECUTION_BLOTTER", "ENTERABLE", "APP_ONLY"],
+    ]);
+
+    const liveNav = await service.selfNavigation(paperActor, { workspace_id: "ws_1", environment: "live" });
+    expect(liveNav.features.map((f) => [f.feature, f.state, f.authority_mode])).toEqual([
+      ["EXECUTION_PORTFOLIOS", "HIDDEN", "NOT_ESTABLISHED"],
+      ["EXECUTION_ACCOUNTS_BINDINGS", "HIDDEN", "NOT_ESTABLISHED"],
+      ["EXECUTION_OPERATIONS", "HIDDEN", "NOT_ESTABLISHED"],
+      ["EXECUTION_BLOTTER", "HIDDEN", "NOT_ESTABLISHED"],
+    ]);
+
+    const otherActor = { user_id: "usr_other", role: "USER" as const, session_id: "s2", session_generation: 1 };
+    const deniedNav = await service.selfNavigation(otherActor, { workspace_id: "ws_1", environment: "paper" });
+    expect(deniedNav.features.every((f) => f.state === "HIDDEN" && f.authority_mode === "NOT_ESTABLISHED")).toBe(true);
+
+    const errActor = { user_id: "usr_throws", role: "USER" as const, session_id: "s3", session_generation: 1 };
+    const failClosedNav = await service.selfNavigation(errActor, { workspace_id: "ws_1", environment: "paper" });
+    expect(failClosedNav.features.every((f) => f.state === "HIDDEN" && f.authority_mode === "NOT_ESTABLISHED")).toBe(true);
+
+    vi.restoreAllMocks();
   });
 });

@@ -404,7 +404,12 @@ function domainMenuAllowed(context: SelfEligibilityContext, env: AccessEnvironme
   }
   return false;
 }
-export function projectNavigation(context: SelfEligibilityContext, raw: unknown, serverProfileId?: string) {
+export function projectNavigation(
+  context: SelfEligibilityContext,
+  raw: unknown,
+  serverProfileId?: string,
+  ordinaryAppDomain?: { allowed: boolean; validUntilMs?: number },
+) {
   const input = navigationInput.parse(raw);
   const current = currentContext(context, input.workspace_id);
   return projected(current, input.environment, until => {
@@ -438,10 +443,17 @@ export function projectNavigation(context: SelfEligibilityContext, raw: unknown,
       has(["ACCOUNT"], ["account.read"]) || has(["BINDING"], ["binding.read"]),
       has(["ACCOUNT", "PORTFOLIO", "DEPLOYMENT"], ["audit.read"]),
       has(["ALPHA", "ALPHA_VERSION", "DEPLOYMENT"], ["alpha.read"])];
-    const appDomain = domainMenuAllowed(current, input.environment, serverProfileId);
+    const ordinaryValid = ordinaryAppDomain?.allowed === true && (
+      ordinaryAppDomain.validUntilMs === undefined ||
+      (Number.isSafeInteger(ordinaryAppDomain.validUntilMs) && ordinaryAppDomain.validUntilMs > current.now_ms)
+    );
+    const appDomain = domainMenuAllowed(current, input.environment, serverProfileId) || ordinaryValid;
+    const effectiveUntil = ordinaryValid && ordinaryAppDomain?.validUntilMs !== undefined
+      ? Math.min(until, ordinaryAppDomain.validUntilMs)
+      : until;
     return navigationResult.parse({ schema_version: "portal.self-navigation.v1", workspace_id: input.workspace_id,
       environment: input.environment, current_only: true, advisory_only: true,
-      observed_at_ms: current.now_ms, valid_until_ms: until,
+      observed_at_ms: current.now_ms, valid_until_ms: effectiveUntil,
       current_read_mode: current.current_read_mode ?? "NOT_ESTABLISHED",
       features: FEATURES.map((feature, index) => {
         const mode = flags[index] ? "SCOPED_CURRENT" : appDomain && feature !== "EXECUTION_OPERATIONS" ? "APP_ONLY" : "NOT_ESTABLISHED";

@@ -284,7 +284,11 @@ export class ExecutionManagerRuntime implements OnModuleInit, BeforeApplicationS
           publication, Date.now());
     } catch { return false; }
   } };
-  onModuleInit() { if (this.installation) this.schedule(); }
+  onModuleInit() {
+    if (this.installation) {
+      void this.tick().finally(() => this.schedule()).catch(() => undefined);
+    }
+  }
   private schedule() {
     if(this.stopped || !this.installation) return;
     this.timer=setTimeout(()=>{this.timer=null;void this.tick().finally(()=>this.schedule()).catch(()=>undefined);},this.cadenceMs);

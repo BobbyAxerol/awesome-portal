@@ -54,10 +54,11 @@ export interface AccountScreenProps {
   capabilities?: ReadonlySet<string>;
 }
 
-function Denied() {
+function Denied({ accountId }: { accountId?: string }) {
   const [params] = useSearchParams();
   return (
     <div className="exec-acct-v2" data-screen="accounts-denied">
+      <h1 className="exec-acct-title">{accountId ? "Account 360" : "Accounts"}</h1>
       <PanelState
         status="denied"
         title="You can't open this page"
@@ -89,7 +90,7 @@ export default function AccountScreen({ api, accountId, binding = null, capabili
       </div>
     );
   }
-  if (!holds(held, ACCOUNT_NEEDS.read)) return <Denied />;
+  if (!holds(held, ACCOUNT_NEEDS.read)) return <Denied accountId={accountId} />;
   return accountId !== undefined && accountId !== ""
     ? <Account360 api={api} accountId={accountId} capabilities={held} />
     : <AccountsList api={api} binding={binding} capabilities={held} />;

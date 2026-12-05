@@ -155,12 +155,22 @@ describe("EdgeManagerReadClient.publication() over TLS1.3/mTLS", () => {
     await unverified(client(lane.origin, { catalogue_sha256: `sha256:${"7".repeat(64)}` }).publication());
   });
 
-  it("503 unavailable envelope: reason_code only (no counts), including the route-absent code; unknown reasons fail closed", async () => {
+  it("503 unavailable envelope: reason_code only (no counts), including the route-absent code and Edge compact wire form; unknown reasons fail closed", async () => {
     for (const reason of EDGE_MANAGER_PUBLICATION_UNAVAILABLE_REASONS) {
       const lane = await endpoint((_r, res) => send(res, 503, unavailableBody(reason)));
       expect(await client(lane.origin).publication()).toEqual({ kind: "EDGE_UNAVAILABLE", status: 503, reason_code: reason });
+      const compactLane = await endpoint((_r, res) => send(res, 503, { profile_id: PROFILE, reason_code: reason }));
+      expect(await client(compactLane.origin).publication()).toEqual({ kind: "EDGE_UNAVAILABLE", status: 503, reason_code: reason });
     }
-    for (const body of [unavailableBody("SOMETHING_NEW"), unavailableBody("PUBLICATION_SIZE_BOUND", { tuple_count: 40 }), unavailableBody("PUBLICATION_SIZE_BOUND", { profile_id: "PAPER_BINANCE_USDM" })]) {
+    for (const body of [
+      unavailableBody("SOMETHING_NEW"),
+      unavailableBody("PUBLICATION_SIZE_BOUND", { tuple_count: 40 }),
+      unavailableBody("PUBLICATION_SIZE_BOUND", { profile_id: "PAPER_BINANCE_USDM" }),
+      { profile_id: PROFILE, reason_code: "SOMETHING_NEW" },
+      { profile_id: PROFILE, reason_code: "PUBLICATION_NOT_QUALIFIED", tuple_count: 40 },
+      { profile_id: "PAPER_BINANCE_USDM", reason_code: "PUBLICATION_NOT_QUALIFIED" },
+      { reason_code: "PUBLICATION_NOT_QUALIFIED" },
+    ]) {
       const lane = await endpoint((_r, res) => send(res, 503, body)); await unverified(client(lane.origin).publication());
     }
   });

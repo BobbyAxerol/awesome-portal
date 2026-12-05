@@ -142,6 +142,8 @@ import { OperationsWorkflowService } from "./operations/workflow.service";
 import { IncidentController } from "./operations/incident.controller";
 import { IncidentRepository } from "./operations/incident.repository";
 import { IncidentService } from "./operations/incident.service";
+import { OperationsAuditController } from "./operations/operations-audit.controller";
+import { OperationsAuditService } from "./operations/operations-audit.service";
 import { SandboxCertificationController } from "./sandbox/sandbox-certification.controller";
 import { SandboxCertificationRepository } from "./sandbox/sandbox-certification.repository";
 import { SandboxCertificationService } from "./sandbox/sandbox-certification.service";
@@ -460,6 +462,7 @@ export class AppModule implements OnApplicationShutdown {
         CommandCenterController,
         VisitDigestController,
         IncidentController,
+        OperationsAuditController,
         SandboxCertificationController,
         CanaryController,
         LiveOperationsController,
@@ -574,7 +577,8 @@ export class AppModule implements OnApplicationShutdown {
         {
           provide: ExecutionAccessService,
           useFactory: (db:Pool,auth:AuthService)=>new ExecutionAccessService(db,auth,
-            accessTrust, dependencies.allowTestOnlyExecutionAccess === true, dependencies.currentHumanMutations),
+            accessTrust, dependencies.allowTestOnlyExecutionAccess === true,
+            dependencies.currentHumanMutations, dependencies.ordinaryProfileAuthority),
           inject: [CONTROL_API_POOL,AuthService],
         },
         ...(dependencies.ordinaryProfileAuthority ? [{provide:OrdinaryProfileAuthority,
@@ -784,6 +788,7 @@ export class AppModule implements OnApplicationShutdown {
         OperationalReadService,
         IncidentRepository,
         IncidentService,
+        OperationsAuditService,
         SandboxCertificationRepository,
         SandboxCertificationService,
         CanaryRepository,

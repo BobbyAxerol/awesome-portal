@@ -38,6 +38,7 @@ import { MANAGER_SUCCESSOR_SCHEMA, ManagerSuccessorError, verifiedManagerSuccess
   managerSuccessorKey, managerSuccessorDigest, planManagerSuccessor, assertSuccessorWindow,
   type ManagerSuccessorDocument, type ManagerSuccessorPin } from "./manager-domain-successor";
 import type {NativeCurrentRelationsPurpose} from "./native-current-relations-port";
+import type { OrdinaryProfileReadPort } from "./ordinary-profile-authority.contract";
 
 type Tx={db:PoolClient;repo:AccessRepository;context:AccessEvaluationContext;recheck:(check:()=>void)=>void};
 type OperationResult={receipt:AccessReceipt;replayed:boolean};
@@ -53,7 +54,8 @@ const accessServicePools=new WeakMap<ExecutionAccessService,Pool>();
 export class ExecutionAccessService {
   constructor(private readonly pool:Pool,private readonly auth:AuthService,
     private readonly trust:AccessTrustProvider=unqualifiedAccessTrust,
-    private readonly allowTestOnly=false,private readonly authorityMutations?:CurrentHumanMutations) {
+    private readonly allowTestOnly=false,private readonly authorityMutations?:CurrentHumanMutations,
+    private readonly ordinaryAuthority?:OrdinaryProfileReadPort) {
     if(authorityMutations&&!authorityMutations.usesPool(pool)||trust.currentRelations&&!trust.currentRelations.usesPool(pool))
       throw new CurrentHumanLeaseError("CURRENT_HUMAN_MUTATION_CONFIG_INVALID");
     accessServicePools.set(this,pool);
@@ -248,9 +250,30 @@ export class ExecutionAccessService {
 
   async selfNavigation(actor:AccessActor,input:ReturnType<typeof navigationInput.parse>) {
     const context=await this.selfProjectionContext(actor,input.workspace_id,input.environment,NAVIGATION_ACTIONS);
-    const profile={paper:this.auth.config.EXECUTION_EDGE_PAPER_PROFILE_ID,
-      sandbox:this.auth.config.EXECUTION_EDGE_SANDBOX_PROFILE_ID,live:this.auth.config.EXECUTION_EDGE_LIVE_PROFILE_ID}[input.environment];
-    return projectNavigation(context,input,profile);
+    const cfg=this.auth.config;
+    const profilesByEnv={
+      paper:[cfg.EXECUTION_EDGE_PAPER_PROFILE_ID,cfg.EXECUTION_EDGE_PAPER_OKX_PROFILE_ID,cfg.EXECUTION_EDGE_PAPER_DNSE_PROFILE_ID],
+      sandbox:[cfg.EXECUTION_EDGE_SANDBOX_PROFILE_ID,cfg.EXECUTION_EDGE_SANDBOX_OKX_PROFILE_ID],
+      live:[cfg.EXECUTION_EDGE_LIVE_PROFILE_ID,cfg.EXECUTION_EDGE_LIVE_OKX_PROFILE_ID],
+    } as const;
+    const candidates=[...new Set(profilesByEnv[input.environment].filter((id):id is string=>Boolean(id)))];
+    const profile=profilesByEnv[input.environment][0];
+    let ordinaryAppDomain:{allowed:boolean;validUntilMs?:number}|undefined;
+    if(candidates.length>0&&this.ordinaryAuthority) {
+      let maxValidUntil:number|undefined;
+      for(const candidateProfile of candidates) {
+        try {
+          const decision=await this.ordinaryAuthority.read(actor,input.workspace_id,input.environment,candidateProfile);
+          if(decision) {
+            maxValidUntil=maxValidUntil===undefined?decision.valid_until_ms:Math.max(maxValidUntil,decision.valid_until_ms);
+          }
+        } catch {
+          // Fail closed per candidate; try any remaining configured profile for this environment.
+        }
+      }
+      if(maxValidUntil!==undefined) ordinaryAppDomain={allowed:true,validUntilMs:maxValidUntil};
+    }
+    return projectNavigation(context,input,profile,ordinaryAppDomain);
   }
 
   /** Internal producer port; no HTTP endpoint or fallback authority. */

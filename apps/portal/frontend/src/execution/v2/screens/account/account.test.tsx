@@ -536,6 +536,7 @@ describe("roles through holds()", () => {
       expect(screen.queryByText("You can't open this page")).toBeNull();
     } else {
       await screen.findByText("You can't open this page");
+      expect(screen.getByRole("heading", { level: 1, name: "Accounts" })).toBeTruthy();
       expect(screen.getByText("Your access does not include Accounts.")).toBeTruthy();
       expect(screen.getByRole("link", { name: "See what you can access" }).getAttribute("href")).toContain("/administration/profile-access");
       expect(screen.queryByRole("table", { name: "Bindings" })).toBeNull();
@@ -547,6 +548,7 @@ describe("roles through holds()", () => {
     signIn(V2_ROLE_PRESETS.researcher);
     mount("/deployments/accounts/acc_bnc_core", { accountId: "acc_bnc_core" });
     await screen.findByText("You can't open this page");
+    expect(screen.getByRole("heading", { level: 1, name: "Account 360" })).toBeTruthy();
     expect(stub.calls).toEqual([]);
   });
 
