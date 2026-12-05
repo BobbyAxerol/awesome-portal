@@ -51,6 +51,8 @@ export interface ManagerPublicationContext {
   readonly expected_wire_source_epoch?: string;
   /** Optional S7 Option 2 pin: when supplied, wire document.workspace_id must match this exact value (not Portal workspace_id), mapped to ctx.scope.workspace_id on persist/publication output. */
   readonly expected_wire_workspace_id?: string;
+  /** Optional authenticated field policy reference (`<dir>/serving-policy.json#<field_policy_sha256>`) for S7 SCOPED_V2 ordinary read-scope binding. */
+  readonly field_policy_ref?: string;
   /** Receipt refs computed by Core from its own carrier evidence; never strings from the wire. */
   readonly proofs: { source_read: string; transport_trust: string; privacy: string; field_policy: string };
   readonly publication_ttl_ms: number;
@@ -155,13 +157,21 @@ function checkFacts(wire: ManagerPublicationDocument, tupleKeys: Set<string>): v
   if ([...tupleKeys].some(k => !withFacts.has(k))) refuse("MANAGER_PUBLICATION_FACT_CENSUS_INCOMPLETE");
 }
 
+const FIELD_POLICY_REF = /^[A-Za-z0-9][A-Za-z0-9._-]*(?:\/[A-Za-z0-9][A-Za-z0-9._-]*)*\/serving-policy\.json#[a-f0-9]{64}$/;
+
+/** Validates that a pinned field_policy_ref follows `<dir>/serving-policy.json#<field_policy_sha256>` within bounded length. */
+export function isValidManagerFieldPolicyRef(fieldPolicyRef: string, expectedSha256: string): boolean {
+  return fieldPolicyRef.length <= 256 && FIELD_POLICY_REF.test(fieldPolicyRef) && fieldPolicyRef.endsWith(`#${expectedSha256}`);
+}
+
 export function adaptManagerPublication(body: ManagerPublicationBody, ctx: ManagerPublicationContext,
   head: ManagerModelHead | null, now_ms: number, stored?: ManagerModelDocument | null): ManagerPublicationAdapted {
   if (!Number.isSafeInteger(now_ms) || now_ms < 0 || !Number.isSafeInteger(ctx.publication_ttl_ms) || ctx.publication_ttl_ms < 1 ||
     !Number.isSafeInteger(ctx.maximum_age_ms) || ctx.maximum_age_ms < 1 || !/^[a-f0-9]{64}$/.test(ctx.seals.catalogue_sha256) ||
     !/^[a-f0-9]{64}$/.test(ctx.seals.profile_sha256) || !/^[a-f0-9]{64}$/.test(ctx.seals.field_policy_sha256) ||
     ctx.expected_wire_source_epoch !== undefined && ctx.expected_wire_source_epoch.length === 0 ||
-    ctx.expected_wire_workspace_id !== undefined && (ctx.expected_wire_workspace_id.length === 0 || ctx.expected_wire_workspace_id.length > 256 || /[\u0000-\u001f\u007f]/.test(ctx.expected_wire_workspace_id)))
+    ctx.expected_wire_workspace_id !== undefined && (ctx.expected_wire_workspace_id.length === 0 || ctx.expected_wire_workspace_id.length > 256 || /[\u0000-\u001f\u007f]/.test(ctx.expected_wire_workspace_id)) ||
+    ctx.field_policy_ref !== undefined && !isValidManagerFieldPolicyRef(ctx.field_policy_ref, ctx.seals.field_policy_sha256))
     refuse("MANAGER_PUBLICATION_CONTEXT_INVALID");
   const wire = body.document, page = body.page;
   checkIdentity(body, ctx);

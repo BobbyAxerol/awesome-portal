@@ -14,7 +14,7 @@ import { EDGE_MANAGER_MAXIMUM_RESPONSE_BYTES } from "./edge-manager-read-contrac
 import { createEdgeManagerReadPort, edgeManagerReadBootstrap, type EdgeManagerReadBootstrap } from "./edge-manager-read-client";
 import { ManagerModelRepository } from "./manager-model.store";
 import type { ManagerProfileRegistry } from "./manager-profile-registry";
-import type { ManagerPublicationContext } from "./manager-publication-adapter";
+import { isValidManagerFieldPolicyRef, type ManagerPublicationContext } from "./manager-publication-adapter";
 import { createManagerPublicationSource, managerPublicationReadEnabled } from "./manager-publication-source";
 import type { ManagerRuntimeInstallation, ManagerRuntimePartition } from "./manager-runtime";
 import { readNativeRuntimeReference } from "./native-core-runtime";
@@ -129,6 +129,7 @@ const partitionSchema = z.object({
   projection_generation: text,
   expected_wire_source_epoch: text.optional(),
   expected_wire_workspace_id: text.optional(),
+  field_policy_ref: text.optional(),
   publication_ttl_ms: positive.max(86_400_000),
   maximum_age_ms: positive.max(86_400_000),
   bounds: boundsSchema,
@@ -325,6 +326,9 @@ export async function prepareManagerPublicationRuntime(
         grants: { publication: true },
       });
 
+      if (part.field_policy_ref !== undefined && !isValidManagerFieldPolicyRef(part.field_policy_ref, part.seals.field_policy_sha256)) {
+        return fail();
+      }
       const context: ManagerPublicationContext = Object.freeze({
         scope: Object.freeze({ ...part.scope }),
         seals: Object.freeze({ ...part.seals }),
@@ -337,6 +341,9 @@ export async function prepareManagerPublicationRuntime(
         ...(part.expected_wire_workspace_id === undefined
           ? {}
           : { expected_wire_workspace_id: part.expected_wire_workspace_id }),
+        ...(part.field_policy_ref === undefined
+          ? {}
+          : { field_policy_ref: part.field_policy_ref }),
         proofs: Object.freeze({ ...artifactJson.receipt_pins }),
         publication_ttl_ms: part.publication_ttl_ms,
         maximum_age_ms: part.maximum_age_ms,
@@ -376,6 +383,7 @@ export async function prepareManagerPublicationRuntime(
             source: carrier.source,
             publication: carrier.publication,
             bounds: item.bounds,
+            ...(carrier.ordinary_domain === undefined ? {} : { ordinary_domain: carrier.ordinary_domain }),
           };
         });
         return Object.freeze({

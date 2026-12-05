@@ -38,6 +38,7 @@ import { ManagerOriginalCustodyLifecycle,type ManagerOriginalCustodyCaps,
 import { z } from "zod";
 import { validateManagerProfileRegistry, type ManagerProfileRegistry } from "./manager-profile-registry";
 import { ordinaryManagerSourceDomain } from "./ordinary-manager-source";
+import { managerPublicationOrdinaryDomain } from "./manager-publication-source";
 
 const ordinaryDomain = z.object({ environment:z.enum(["paper","sandbox","live"]),
   domain:z.object({profile_id:z.string().min(1).max(256),catalogue_sha256:z.string().regex(/^[a-f0-9]{64}$/),
@@ -142,7 +143,9 @@ export class ExecutionManagerRuntime implements OnModuleInit, BeforeApplicationS
       const descriptor=ordinaryDomain.safeParse(partition.ordinary_domain);
       if(!descriptor.success||descriptor.data.environment!==partition.scope.environment||descriptor.data.domain.profile_id!==partition.scope.profile_id)
         throw new Error("MANAGER_RUNTIME_ORDINARY_DOMAIN_INVALID");
-      const authenticated=ordinaryManagerSourceDomain(partition.source,partition.publication);
+      const authenticated =
+        ordinaryManagerSourceDomain(partition.source, partition.publication) ??
+        managerPublicationOrdinaryDomain(partition.source, partition.publication);
       if(!authenticated||accessDigest(authenticated)!==accessDigest(descriptor.data))
         throw new Error("MANAGER_RUNTIME_ORDINARY_DOMAIN_INVALID");
     }

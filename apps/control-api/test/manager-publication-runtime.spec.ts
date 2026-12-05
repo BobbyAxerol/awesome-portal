@@ -20,6 +20,13 @@ import {
   EDGE_MANAGER_PUBLICATION_PATH,
 } from "../src/execution-v2/edge-manager-publication-contract";
 import { ExecutionManagerRuntime, isManagerRuntimeTrustDelegate } from "../src/execution-v2/manager-runtime";
+import { ExecutionAccessService } from "../src/execution-v2/access.service";
+import type { OrdinaryProfileAuthority } from "../src/execution-v2/ordinary-profile-authority";
+import type { OrdinaryProfileReadDecision } from "../src/execution-v2/ordinary-profile-authority.contract";
+import { ExecutionReadScopes, scopeReadPopulation, type ReadScopePrincipal } from "../src/execution-v2/read-scope";
+import { accessDigest } from "../src/execution-v2/access-digest";
+import { AuthService } from "../src/auth/auth.service";
+import type { ControlApiConfig } from "../src/config";
 import {
   ManagerPublicationRuntimeError,
   managerPublicationRuntimeReference,
@@ -29,10 +36,15 @@ import {
 import {
   ManagerPublicationError,
 } from "../src/execution-v2/manager-publication-adapter";
-import { managerPublicationReadEnabled } from "../src/execution-v2/manager-publication-source";
+import {
+  createManagerPublicationSource,
+  managerPublicationOrdinaryDomain,
+  managerPublicationReadEnabled,
+  ManagerPublicationSourceError,
+} from "../src/execution-v2/manager-publication-source";
 import { EXECUTION_PUBLICATION_CATALOGUE } from "../src/execution-v2/publication-source.generated";
 import { commonName, testCertificate, type TestAuthority } from "./fixtures/elp210-test-certificates";
-import { make, NOW, sampleBody, SCOPE, SEALS } from "./fixtures/manager-publication-fixtures";
+import { make, NOW, sampleBody, SCOPE, SEALS, TUPLES } from "./fixtures/manager-publication-fixtures";
 
 const hashHex = (bytes: string | Buffer) => createHash("sha256").update(bytes).digest("hex");
 const sha = (bytes: string | Buffer) => `sha256:${hashHex(bytes)}`;
@@ -454,5 +466,157 @@ describe("S7 Manager publication NestJS runtime composition (default OFF)", () =
     await expect(readOnce()).rejects.toSatisfy(
       (err: unknown) => err instanceof ManagerPublicationError && err.code === "MANAGER_PUBLICATION_SCOPE_MISMATCH",
     );
+  });
+
+  it("exposes authenticated ordinary_domain when field_policy_ref matches seals and mints SCOPED_V2 read scope", async () => {
+    const wireBody = makeFreshBody();
+    const { origin } = await startMockEdge(() => wireBody);
+
+    const now = Date.now();
+    const fieldPolicyRef = `okx-census-v3-20261203/serving-policy.json#${SEALS.field_policy_sha256}`;
+    const f = await setupFiles(origin);
+    f.manifestObj.partitions[0]!.approval.valid_until_ms = now + 3_600_000;
+    f.manifestObj.partitions[0]!.approval.approved_at_ms = now - 60_000;
+    (f.manifestObj.partitions[0]! as Record<string, unknown>).field_policy_ref = fieldPolicyRef;
+    const manifestRef = await f.writeRef(JSON.stringify(f.manifestObj));
+
+    const prepared = await prepareManagerPublicationRuntime(
+      manifestRef,
+      { FEATURE_EXECUTION_MANAGER_PUBLICATION_READ: "true" },
+      now,
+    );
+    const mockExecPool = {
+      options: { connectionTimeoutMillis: 2_000, query_timeout: 6_000 },
+      query: async () => ({ rows: [] }),
+    } as unknown as Pool;
+    const installation = prepared.installation(mockExecPool, unqualifiedAccessTrust);
+    const part = installation.partitions[0]!;
+    expect(part.ordinary_domain).toEqual({
+      environment: SCOPE.environment,
+      domain: {
+        profile_id: SCOPE.profile_id,
+        catalogue_sha256: SEALS.catalogue_sha256,
+        profile_sha256: SEALS.profile_sha256,
+        field_policy_sha256: SEALS.field_policy_sha256,
+      },
+      field_policy_ref: fieldPolicyRef,
+    });
+    expect(managerPublicationOrdinaryDomain(part.source, part.publication)).toEqual(part.ordinary_domain);
+    expect(managerPublicationOrdinaryDomain(part.source, async () => null)).toBeNull();
+
+    const runtime = new ExecutionManagerRuntime(mockExecPool, installation);
+    const delegatedTrust = runtime.accessTrust(unqualifiedAccessTrust)!;
+    const delivery = await part.source.read({
+      scope: SCOPE,
+      head: null,
+      maximum_bytes: 8 * 1024 * 1024,
+      maximum_rows: 30_000,
+      signal: new AbortController().signal,
+    });
+    const dataset = delivery!.publication.authority.binding;
+
+    const corePool = {
+      query: async () => ({
+        rows: [{
+          role: "ADMIN",
+          session_version: 1,
+          policy: null,
+          policy_revision: null,
+          policy_seen: false,
+          workspace_exists: true,
+          member: true,
+          owner: false,
+          retained: [],
+          default_envs: [],
+        }],
+      }),
+    } as unknown as Pool;
+    const access = new ExecutionAccessService(corePool, {} as AuthService, delegatedTrust, false);
+    const deadline = Date.now() + 60_000;
+    const actor = { user_id: "TEST_ONLY-user", session_id: "TEST_ONLY-sess", session_generation: 1 };
+    const decision: OrdinaryProfileReadDecision = {
+      schema_version: "portal.ordinary-profile-read-decision.v1",
+      actor,
+      workspace_id: SCOPE.workspace_id,
+      environment: SCOPE.environment,
+      domain: { profile_id: SCOPE.profile_id, ...SEALS },
+      field_policy_ref: fieldPolicyRef,
+      fingerprint: accessDigest("TEST_ONLY-decision"),
+      valid_until_ms: deadline,
+      head_revision: "opa-head-1",
+      grant_id: "opg-grant-1",
+      grant_revision: "opgr-r1",
+    };
+    const ordinary = {
+      usesPool: (candidate: unknown) => candidate === corePool,
+      read: async () => structuredClone(decision),
+      confirmMany: async () => ({ assertCurrent: () => undefined }),
+    } as unknown as Pick<OrdinaryProfileAuthority, "read" | "confirmMany" | "usesPool">;
+
+    const scopes = new ExecutionReadScopes(corePool, access, {} as ControlApiConfig, ordinary);
+    const principal = {
+      workspaceId: SCOPE.workspace_id,
+      user: { userId: actor.user_id, role: "ADMIN" as const, sessionVersion: 1 },
+      session: {
+        userId: actor.user_id,
+        sessionId: actor.session_id,
+        sessionVersion: 1,
+        authenticationTime: new Date(now),
+        idleExpiresAt: new Date(deadline),
+        absoluteExpiresAt: new Date(deadline),
+      },
+    } as unknown as ReadScopePrincipal;
+    const firstTuple = TUPLES[0]!;
+    for (const requirement of [
+      { action: "business.read_all" as const, requireWholePopulation: true, dataset },
+      { action: "portfolio.read" as const, resource: { kind: "PORTFOLIO" as const, id: firstTuple.portfolio_id }, dataset },
+      { action: "alpha.read" as const, resource: { kind: "ALPHA" as const, id: firstTuple.alpha_id }, dataset },
+      { action: "account.read" as const, resource: { kind: "ACCOUNT" as const, id: firstTuple.account_id }, dataset },
+    ]) {
+      const minted = await scopes.authorize(principal, { environment: SCOPE.environment, profileId: SCOPE.profile_id }, requirement);
+      expect(minted.mode).toBe("SCOPED_V2");
+      expect(minted.wholePopulation).toBe(true);
+      expect(minted.fieldPolicyRef).toBe(fieldPolicyRef);
+      expect(scopeReadPopulation(minted).allowedTuples).toHaveLength(TUPLES.length);
+    }
+
+    for (const badFieldPolicyRef of [
+      `okx-census-v3-20261203/serving-policy.json#${"0".repeat(64)}`,
+      `../escape/serving-policy.json#${SEALS.field_policy_sha256}`,
+      "not-a-policy-ref",
+    ]) {
+      const badManifest = structuredClone(f.manifestObj);
+      badManifest.partitions[0]!.approval.valid_until_ms = now + 3_600_000;
+      badManifest.partitions[0]!.approval.approved_at_ms = now - 60_000;
+      (badManifest.partitions[0]! as Record<string, unknown>).field_policy_ref = badFieldPolicyRef;
+      const badRef = await f.writeRef(JSON.stringify(badManifest));
+      await expect(
+        prepareManagerPublicationRuntime(badRef, { FEATURE_EXECUTION_MANAGER_PUBLICATION_READ: "true" }, now),
+      ).rejects.toBeInstanceOf(ManagerPublicationRuntimeError);
+
+      expect(() =>
+        createManagerPublicationSource({
+          enabled: true,
+          context: {
+            scope: SCOPE,
+            seals: SEALS,
+            catalogue_digest: EXECUTION_PUBLICATION_CATALOGUE.source_catalogue_digest,
+            source_epoch: "TEST_ONLY:epoch",
+            projection_generation: "TEST_ONLY:g1",
+            field_policy_ref: badFieldPolicyRef,
+            proofs: {
+              source_read: sha("s"),
+              transport_trust: sha("t"),
+              privacy: sha("p"),
+              field_policy: `sha256:${SEALS.field_policy_sha256}`,
+            },
+            publication_ttl_ms: 60_000,
+            maximum_age_ms: 3_600_000,
+          },
+          port: { publication: async () => ({ kind: "UNAVAILABLE", availability: "UNAVAILABLE", reason: "SOURCE_STALE" }) } as never,
+          repository: { document: async () => null },
+        }),
+      ).toThrow(ManagerPublicationSourceError);
+    }
   });
 });

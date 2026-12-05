@@ -1,7 +1,8 @@
 import type { EdgeManagerPublicationOutcome, EdgeManagerReadPort } from "./edge-manager-read-client";
 import type { ManagerPublicationBody } from "./edge-manager-publication-contract";
 import type { ManagerConsumerDelivery, ManagerProjectionSource } from "./manager-consumer";
-import { adaptManagerPublication, type ManagerPublicationContext } from "./manager-publication-adapter";
+import { adaptManagerPublication, isValidManagerFieldPolicyRef, type ManagerPublicationContext } from "./manager-publication-adapter";
+import type { OrdinaryManagerDomain } from "./ordinary-manager-source";
 import type { ManagerModelDocument } from "./manager-model.contract";
 import type { DatasetPublication } from "./publication.contract";
 import type { ExecutionReadPublicationRequest } from "./read-publication";
@@ -33,8 +34,23 @@ export interface ManagerPublicationSourceOptions {
 export interface ManagerPublicationSourceInstallation {
   readonly source: ManagerProjectionSource;
   readonly publication: (request: ExecutionReadPublicationRequest, signal: AbortSignal) => Promise<DatasetPublication | null>;
+  readonly ordinary_domain?: OrdinaryManagerDomain;
 }
 interface Capture { revision: string; publication: DatasetPublication; deadline: number }
+
+const publicationDomains = new WeakMap<
+  ManagerProjectionSource,
+  { publication: ManagerPublicationSourceInstallation["publication"]; domain: OrdinaryManagerDomain }
+>();
+
+/** Runtime composition can verify an S7 Manager publication factory's paired source/publication ordinary domain. */
+export function managerPublicationOrdinaryDomain(
+  source: ManagerProjectionSource,
+  publication: (request: ExecutionReadPublicationRequest, signal: AbortSignal) => Promise<unknown | null>,
+): OrdinaryManagerDomain | null {
+  const registered = publicationDomains.get(source);
+  return registered?.publication === publication ? registered.domain : null;
+}
 
 async function fetchDocument(port: Pick<EdgeManagerReadPort, "publication">): Promise<Extract<EdgeManagerPublicationOutcome, { kind: "AVAILABLE" }>> {
   const outcome = await port.publication();
@@ -51,6 +67,21 @@ const sameRead = (a: ManagerPublicationBody, b: ManagerPublicationBody) =>
 export function createManagerPublicationSource(options: ManagerPublicationSourceOptions): ManagerPublicationSourceInstallation {
   if (options.enabled !== true) throw new ManagerPublicationSourceError("MANAGER_PUBLICATION_READ_DISABLED");
   const { context, port, repository } = options, scope = context.scope, now = options.now ?? Date.now;
+  if (context.field_policy_ref !== undefined && !isValidManagerFieldPolicyRef(context.field_policy_ref, context.seals.field_policy_sha256)) {
+    throw new ManagerPublicationSourceError("MANAGER_PUBLICATION_SCOPE_INVALID");
+  }
+  const ordinaryDomain: OrdinaryManagerDomain | undefined = context.field_policy_ref === undefined
+    ? undefined
+    : Object.freeze({
+      environment: scope.environment,
+      domain: Object.freeze({
+        profile_id: scope.profile_id,
+        catalogue_sha256: context.seals.catalogue_sha256,
+        profile_sha256: context.seals.profile_sha256,
+        field_policy_sha256: context.seals.field_policy_sha256,
+      }),
+      field_policy_ref: context.field_policy_ref,
+    });
   let capture: Capture | null = null;
   const sameScope = (s: { workspace_id: string; environment: string; profile_id: string }) =>
     s.workspace_id === scope.workspace_id && s.environment === scope.environment && s.profile_id === scope.profile_id;
@@ -86,5 +117,12 @@ export function createManagerPublicationSource(options: ManagerPublicationSource
       request.binding.source_revision !== c.revision || now() >= c.deadline) return null;
     return structuredClone(c.publication);
   };
-  return Object.freeze({ source, publication });
+  if (ordinaryDomain !== undefined) {
+    publicationDomains.set(source, { publication, domain: ordinaryDomain });
+  }
+  return Object.freeze({
+    source,
+    publication,
+    ...(ordinaryDomain === undefined ? {} : { ordinary_domain: ordinaryDomain }),
+  });
 }

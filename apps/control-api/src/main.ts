@@ -17,6 +17,11 @@ import { prepareCommandStatusApplication } from "./execution-v2/command-status-b
 import { nativeRootRuntimeReference, prepareNativeRootRuntime, prepareNativeRootApplication } from "./execution-v2/native-root-runtime";
 import { managerPublicationReadEnabled } from "./execution-v2/manager-publication-source";
 import { managerPublicationRuntimeReference, prepareManagerPublicationRuntime } from "./execution-v2/manager-publication-runtime";
+import {
+  ordinaryProfileAuthorityEnabled,
+  ordinaryProfileAuthorityRuntimeReference,
+  prepareOrdinaryProfileAuthorityRuntime,
+} from "./execution-v2/ordinary-profile-authority-runtime";
 import { accessDigest } from "./execution-v2/access-digest";
 import { approvalEvidenceDependency } from "./approval-evidence/approval-evidence.bootstrap";
 import { equityProjectionSourceDependency } from "./equity-projection/equity-projection-source.bootstrap";
@@ -32,8 +37,21 @@ async function bootstrap(): Promise<void> {
   if (managerPubRef && !managerPublicationReadEnabled(config)) {
     throw new Error("MANAGER_PUBLICATION_RUNTIME_FLAG_DISABLED");
   }
+  const ordinaryAuthRef = ordinaryProfileAuthorityRuntimeReference();
+  if (ordinaryProfileAuthorityEnabled(config) && !ordinaryAuthRef) {
+    throw new Error("ORDINARY_PROFILE_AUTHORITY_RUNTIME_CONFIG_REQUIRED");
+  }
+  if (ordinaryAuthRef && !ordinaryProfileAuthorityEnabled(config)) {
+    throw new Error("ORDINARY_PROFILE_AUTHORITY_RUNTIME_FLAG_DISABLED");
+  }
   const reference = nativeCoreRuntimeReference();
+  if (ordinaryAuthRef && reference) {
+    throw new Error("ORDINARY_PROFILE_AUTHORITY_NATIVE_CONFLICT");
+  }
   const native = reference ? await prepareNativeCoreRuntime(reference) : undefined;
+  const ordinaryAuthRuntime = ordinaryAuthRef
+    ? await prepareOrdinaryProfileAuthorityRuntime(ordinaryAuthRef, config)
+    : undefined;
   const currentViewReference = currentViewRuntimeReference();
   const currentViewRuntime = currentViewReference ? await prepareCurrentViewRuntime(currentViewReference) : undefined;
   const financialReference=financialSourceRuntimeReference();
@@ -53,7 +71,8 @@ async function bootstrap(): Promise<void> {
   if(p7Reference&&(!nativeResearchReview(config)||!reviewTarget||!native))throw new Error("C2_P7_RESEARCH_TARGET_REQUIRED");
   if(rootRuntime&&(!nativeResearchReview(config)||!reviewTarget||accessDigest(rootRuntime.schemaTarget)!==accessDigest(reviewTarget)))
     throw new Error("NATIVE_ROOT_RESEARCH_TARGET_REQUIRED");
-  const pool = buildPool(config.DATABASE_URL, selectPrivateCorePoolProfile(native,currentViewRuntime,financialRuntime,finiteRuntime,statusRuntime,rootRuntime));
+  const basePoolProfile = selectPrivateCorePoolProfile(native,currentViewRuntime,financialRuntime,finiteRuntime,statusRuntime,rootRuntime);
+  const pool = buildPool(config.DATABASE_URL, basePoolProfile ?? ordinaryAuthRuntime?.poolProfile);
   let financialSource: Awaited<ReturnType<typeof prepareFinancialSourceApplication>> | undefined;
   let nativeCurrent: Awaited<ReturnType<typeof prepareNativeCurrentApplication>> | undefined;
   let commandStatus: Awaited<ReturnType<typeof prepareCommandStatusApplication>> | undefined;
@@ -80,16 +99,18 @@ async function bootstrap(): Promise<void> {
     return native.compose(ownedPool,[...(financialSource?[financialSource.participant]:[]),
       ...(commandStatus?[commandStatus.participant]:[])],nativeCurrent?.provider,nativeRoot?.provider);
   }}, pool) : undefined;
-  const managerPubRuntime = managerPubRef
-    ? await prepareManagerPublicationRuntime(managerPubRef, config)
-    : undefined;
+  let ordinaryDependencies: Awaited<ReturnType<NonNullable<typeof ordinaryAuthRuntime>["compose"]>> | undefined;
   let managedExecutionPool: Pool | undefined;
   try {
+    ordinaryDependencies = ordinaryAuthRuntime ? await ordinaryAuthRuntime.compose(pool) : undefined;
+    const managerPubRuntime = managerPubRef
+      ? await prepareManagerPublicationRuntime(managerPubRef, config)
+      : undefined;
     managedExecutionPool = managerPubRuntime ? buildExecutionPool(config) : undefined;
     const executionManagerRuntime = managerPubRuntime && managedExecutionPool
       ? managerPubRuntime.installation(managedExecutionPool, nativeDependencies?.executionAccessTrust ?? unqualifiedAccessTrust)
       : undefined;
-    const dependencies = { ...nativeDependencies,...(currentViewRuntime?{currentViewRuntime}:{}),...(financialSource?{financialSource}:{}),
+    const dependencies = { ...nativeDependencies,...(ordinaryDependencies??{}),...(currentViewRuntime?{currentViewRuntime}:{}),...(financialSource?{financialSource}:{}),
       ...(nativeCurrent?{nativeCurrent}:{}),...(commandStatus?{commandStatus}:{}),...(nativeRoot?{nativeRoot}:{}),
       ...(executionManagerRuntime?{executionManagerRuntime}:{}),...(p7Review??{}),...approvalEvidenceDependency(config),...equityProjectionSourceDependency(config),...typedAbsenceDependency(config) };
     const owner = native ? new NativeCoreApplicationOwner(pool) : undefined;
@@ -124,10 +145,12 @@ async function bootstrap(): Promise<void> {
         finally { await managedExecutionPool?.end().catch(() => undefined); }
       }
       await managedExecutionPool?.end().catch(() => undefined);
+      if (ordinaryAuthRuntime) await pool.end().catch(() => undefined);
       throw error;
     }
   } catch (error) {
     await managedExecutionPool?.end().catch(() => undefined);
+    if (!native && ordinaryAuthRuntime) await pool.end().catch(() => undefined);
     throw error;
   }
 }

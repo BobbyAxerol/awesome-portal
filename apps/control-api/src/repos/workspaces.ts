@@ -96,6 +96,29 @@ export class WorkspacesRepository {
     return result.rowCount !== null && result.rowCount > 0;
   }
 
+  /** Explicitly adds a non-owner workspace membership (`MEMBER`). */
+  async addMember(workspaceId: string, userId: string): Promise<{ inserted: boolean }> {
+    const result = await this.pool.query(
+      `INSERT INTO workspace_members (workspace_id, user_id, role)
+       VALUES ($1, $2, 'MEMBER')
+       ON CONFLICT (workspace_id, user_id) DO NOTHING
+       RETURNING workspace_id`,
+      [workspaceId, userId],
+    );
+    return { inserted: (result.rowCount ?? 0) > 0 };
+  }
+
+  /** Explicitly removes a non-owner workspace membership; refuses removing an OWNER. */
+  async removeMember(workspaceId: string, userId: string): Promise<{ removed: boolean }> {
+    const result = await this.pool.query(
+      `DELETE FROM workspace_members
+       WHERE workspace_id = $1 AND user_id = $2 AND role <> 'OWNER'
+       RETURNING workspace_id`,
+      [workspaceId, userId],
+    );
+    return { removed: (result.rowCount ?? 0) > 0 };
+  }
+
   /** DR-30 resolver. Only the configured projection workspace can ever be the default, only for an ACTIVE user,
    * only from an unrevoked, unexpired scoped grant. More than one candidate workspace is AMBIGUOUS and no
    * workspace is chosen (fail closed). Disabled feature/config is UNAVAILABLE. Database errors propagate. */

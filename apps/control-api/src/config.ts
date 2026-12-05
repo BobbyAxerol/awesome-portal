@@ -456,6 +456,8 @@ const EnvSchema = z.object({
   FEATURE_EXECUTION_SHADOW_QUERY: z.enum(["true", "false"]).default("false"),
   /** S6 (source-dark): Core reads the Edge-carried TS Manager publication. Default OFF; nothing in app.module consumes it yet. */
   FEATURE_EXECUTION_MANAGER_PUBLICATION_READ: z.enum(["true", "false"]).default("false"),
+  /** Ordinary-core profile authority for PAPER_OKX_SWAP (`/api/v1/execution/manager/*` SCOPED_V2). Default OFF; requires pinned runtime manifest. */
+  FEATURE_EXECUTION_ORDINARY_PROFILE_AUTHORITY: z.enum(["true", "false"]).default("false"),
   FEATURE_EXECUTION_PAPER_WORKBENCH_SHADOW: z.enum(["true", "false"]).default("false"),
   FEATURE_EXECUTION_COMMAND_CENTER_SNAPSHOT: z.enum(["true", "false"]).default("false"),
   FEATURE_EXECUTION_LOCAL_R0_TASKS: z.enum(["true", "false"]).default("false"),
