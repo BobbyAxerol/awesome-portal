@@ -13,12 +13,12 @@
  * Owners keep the V1 grant matrix: `manage` is that screen, rendered on a
  * second tab. Non-owners get this view where V1 showed a typed denial.
  */
-import { useId, useMemo, type KeyboardEvent, type ReactNode } from "react";
+import { useContext, useId, useMemo, type KeyboardEvent, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 
 import type { PortalRolePreset } from "../../../../auth/ownerAccess";
 import { useSession } from "../../../../auth/session";
-import { SELF_ENTRY_PATH } from "../../../../app/selfNavView";
+import { OWNER_NAV_TOKENS, SELF_ENTRY_PATH, ShellCapabilitiesContext } from "../../../../app/selfNavView";
 import type { UtcEpochMs } from "../../../screenDataContract";
 import { formatAsOf, readAsOf } from "../../boundary";
 import { CodeName, GapWhy, NotAvailableLine, PanelHead, gapTitle, withOwner } from "../../blocks";
@@ -126,7 +126,18 @@ export default function AccessSelfView({ manage, sessionWorkspaceId = null, now,
   const { load, reload, refreshing } = useAccessEffective(workspaceId, { now, fetchImpl });
 
   const session = access.kind === "ready" ? access.access : null;
-  const capabilities = useMemo(() => new Set(session?.capabilities ?? []), [session]);
+  const shellCapabilities = useContext(ShellCapabilitiesContext);
+  const rawCapabilities = useMemo(() => new Set(session?.capabilities ?? []), [session]);
+  const capabilities = useMemo(() => {
+    const set = new Set(session?.capabilities ?? []);
+    if (shellCapabilities) {
+      for (const token of shellCapabilities) set.add(token);
+    }
+    if (session?.isOwner === true) {
+      for (const token of OWNER_NAV_TOKENS) set.add(token);
+    }
+    return set;
+  }, [session, shellCapabilities]);
   // The admin policy matrix (V1 `ProfileAccess`) is reachable here only for the owner (or a server-declared `MANAGER`
   // preset) who also HOLDS `administration.profile_access.manage`, read from the same session answer. Fail closed: a session
   // that did not load, capabilities without owner/MANAGER preset, and `?view=manage` written by hand all leave the self-view
@@ -270,7 +281,7 @@ export default function AccessSelfView({ manage, sessionWorkspaceId = null, now,
   })();
 
   const effective = grants.phase === "ready" ? grants.effective : null;
-  const others = otherCapabilities(capabilities);
+  const others = otherCapabilities(rawCapabilities);
   // At most ROW_CAP grants are drawn; the label states the exact count (the read itself is bounded at 500 by the reader).
   const grantView = useMemo(() => grantWindow(effective?.grants ?? []), [effective]);
   // The root the caller's own current ALLOW grants name; the capital question is asked about it and about nothing else.
@@ -354,8 +365,11 @@ export default function AccessSelfView({ manage, sessionWorkspaceId = null, now,
       </dl>
 
       {effective?.availability === "POLICY_PENDING" ? (
-        <p className="exec-acc-banner" role="status">
+        <p className="exec-acc-banner" role="status" data-testid="acc-policy-banner">
           <strong>Access policy pending.</strong> {reasonText(effective.reasonCode ?? "").text}{" "}
+          {session?.isOwner === true ? (
+            <span data-testid="acc-policy-owner-note">Owner anchor remains active for administration. </span>
+          ) : null}
           {reasonText(effective.reasonCode ?? "").known ? (
             <span className="exec-blk-sr">({effective.reasonCode})</span>
           ) : (
@@ -382,7 +396,7 @@ export default function AccessSelfView({ manage, sessionWorkspaceId = null, now,
           <PanelHead level={2} id={`${headingId}-do`} title="What you can do" />
           {sessionState ?? (
             <>
-              <CardsTable columns={doColumns} rows={doRows(capabilities, capital.view, manageStep)} rowKey={(r) => r.id} label="What you can do" />
+              <CardsTable columns={doColumns} rows={doRows(capabilities, capital.view, manageStep, session?.isOwner === true)} rowKey={(r) => r.id} label="What you can do" />
               {/*
                 Per-action eligibility (FE-015/068): asked per resource (readers/accessSelf.ts, accessSelfBatch.ts). This page has no
                 resource id, so it asks the one question that needs none: capital commands at the ROOT the caller's own grants name

@@ -95,7 +95,7 @@ describe("roster", () => {
     const note = document.querySelector(".exec-usr-unpub")!;
     expect(note.querySelectorAll('[data-testid="not-available-line"]').length).toBe(1);
     expect(note.textContent).toContain("No data: Role presets, Last sign-in");
-    expect(note.textContent).toContain("Account changes are made on the current Users screen.");
+    expect(note.textContent).not.toContain("Account changes are made on the current Users screen.");
     expect(note.textContent).not.toMatch(/no request/i);
     // The drawer does not repeat the two gaps: they are on the toolbar line.
     const dock = await screen.findByRole("complementary");
@@ -122,13 +122,13 @@ describe("roster", () => {
       expect(whyText(lastSeen.querySelector(".exec-absent"))).toContain("Owner: Portal Core");
       expect(whyText(lastSeen.querySelector(".exec-absent"))).not.toMatch(/FE-\d/);
       const action = row.querySelector("td[data-l='Actions']")!;
-      const button = action.querySelector("button[disabled]") as HTMLButtonElement | null;
+      const button = action.querySelector("button") as HTMLButtonElement | null;
       if (button) expect(["Enable", "Disable"]).toContain(button.textContent);
       else expect(action.textContent).toContain("Archived accounts stay as they are");
     }
-    // Opening the reason of a row's action does not open the row's drawer.
-    const why = rows.map((r) => r.querySelector("td[data-l='Actions'] .exec-blk-why-btn")).find((n) => n !== null)!;
-    fireEvent.click(why);
+    // Clicking a row's enabled action button opens confirmation, not the row's drawer.
+    const actionBtn = rows.map((r) => r.querySelector("td[data-l='Actions'] button:not([disabled])")).find((n) => n !== null)!;
+    fireEvent.click(actionBtn);
     expect(search().get("sel")).toBeNull();
   });
 
@@ -446,31 +446,84 @@ describe("drawer", () => {
     await waitFor(() => expect(search().get("sel")).toBeNull());
   });
 
-  it("every change is disabled with the reason, and the V1 route is linked when given", async () => {
-    mount("/administration/users?sel=usr_0002", { legacyHref: "/administration/users?legacy=1" });
-    const dock = await screen.findByRole("complementary");
-    for (const name of ["Disable", "Archive"]) {
-      const button = within(dock).getByRole("button", { name });
-      expect((button as HTMLButtonElement).disabled).toBe(true);
-      expect(button.getAttribute("aria-describedby")).toBeTruthy();
-    }
-    // One reason for both actions: printed once, and still each button's description.
-    expect(within(dock).getAllByText(/Account changes are made on the current Users screen/)).toHaveLength(2);
-    expect(dock.querySelectorAll(".exec-dock-reason")).toHaveLength(1);
-    expect(dock.querySelectorAll(".exec-dock-sr")).toHaveLength(1);
-    // Each blocked action carries its own link; the action is part of the name (WCAG 2.4.4).
-    const legacy = within(dock).getAllByRole("link", { name: /^Current Users screen: / });
-    expect(legacy.length).toBeGreaterThan(0);
-    for (const link of legacy) expect(link.getAttribute("href")).toContain("legacy=1");
-    // Invite is on the page as an off control, never a working one.
-    expect((screen.getByRole("button", { name: "Invite account" }) as HTMLButtonElement).disabled).toBe(true);
+  it("enables Invite account form, triggers createAccount, and displays one-time ActivationHandoff", async () => {
+    const createAccount = vi.fn(async () => ({
+      outcome: "APPLIED" as const,
+      operationId: "op_invite_1",
+      accountRevision: 1,
+      rollbackDescription: "Disable account",
+      activationToken: "ACT-ONE-TIME-TOKEN",
+    }));
+    const client: UsersClient = {
+      roster: async () => ({
+        accounts: [],
+        page: { limit: 50, returnedCount: 0, hasMore: false, nextCursor: null },
+        counts: { total: 0, matching: 0, byState: { ACTIVE: 0, INVITED: 0, DISABLED: 0, ARCHIVED: 0 }, byRole: { ADMIN: 0, USER: 0 }, locked: 0, awaitingFirstPassword: 0 },
+      }),
+      detail: async () => ({ account: null, history: [] }),
+      stepUp: async () => ({ state: "ACTIVE", expiresAt: "2026-10-17T12:11:00Z" }),
+      createAccount,
+    };
+    mount("/administration/users", { client });
+    const inviteBtn = await screen.findByRole("button", { name: "Invite account" });
+    expect((inviteBtn as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(inviteBtn);
+    fireEvent.change(screen.getByLabelText("New account username"), { target: { value: "alice" } });
+    fireEvent.change(screen.getByLabelText("New account display name"), { target: { value: "Alice Chen" } });
+    fireEvent.click(screen.getByTestId("new-account-submit"));
+    await waitFor(() => expect(createAccount).toHaveBeenCalledTimes(1));
+    expect(createAccount).toHaveBeenCalledWith(
+      { username: "alice", displayName: "Alice Chen", role: "USER" },
+      expect.any(String),
+    );
+    expect(await screen.findByText(/ACT-ONE-TIME-TOKEN/)).toBeTruthy();
   });
 
-  it("never writes: the screen only issues GETs", async () => {
-    mount("/administration/users?sel=usr_0001");
-    await screen.findByRole("complementary");
-    expect(calls.length).toBeGreaterThan(2);
-    expect(calls.every((c) => c.method === "GET")).toBe(true);
+  it("wires per-row Disable and drawer Archive/Issue credential with step-up confirmation", async () => {
+    const accountAction = vi.fn(async () => ({
+      outcome: "APPLIED" as const,
+      operationId: "op_act_1",
+      accountRevision: 4,
+      rollbackDescription: "Re-enable",
+    }));
+    const grantStepUp = vi.fn(async () => ({ state: "ACTIVE" as const, expiresAt: "2026-10-17T12:11:00Z" }));
+    const bob = {
+      userId: "usr_0002",
+      username: "stan",
+      displayName: "Stanislav",
+      role: "USER" as const,
+      accountState: "ACTIVE" as const,
+      mustChangePassword: false,
+      accountRevision: 3,
+      locked: false,
+    };
+    const client: UsersClient = {
+      roster: async () => ({
+        accounts: [bob],
+        page: { limit: 50, returnedCount: 1, hasMore: false, nextCursor: null },
+        counts: { total: 1, matching: 1, byState: { ACTIVE: 1, INVITED: 0, DISABLED: 0, ARCHIVED: 0 }, byRole: { ADMIN: 0, USER: 1 }, locked: 0, awaitingFirstPassword: 0 },
+      }),
+      detail: async () => ({ account: bob, history: [] }),
+      stepUp: async () => ({ state: "REQUIRED", expiresAt: null }),
+      accountAction,
+      grantStepUp,
+    };
+    mount("/administration/users?sel=usr_0002", { client });
+    const dock = await screen.findByRole("complementary");
+    for (const name of ["Disable", "Archive", "Issue credential", "End sessions"]) {
+      const btn = within(dock).getByRole("button", { name }) as HTMLButtonElement;
+      expect(btn.disabled).toBe(false);
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Disable stan" }));
+    const confirm = await screen.findByTestId("account-action-confirm");
+    expect((within(confirm).getByTestId("account-action-submit") as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(within(confirm).getByRole("button", { name: "Re-enter password" }));
+    const stepForm = await screen.findByTestId("step-up-prompt");
+    fireEvent.change(within(stepForm).getByLabelText("Your password"), { target: { value: "secret" } });
+    fireEvent.submit(stepForm);
+    await waitFor(() => expect(grantStepUp).toHaveBeenCalledWith("secret"));
+    fireEvent.click(within(screen.getByTestId("account-action-confirm")).getByTestId("account-action-submit"));
+    await waitFor(() => expect(accountAction).toHaveBeenCalledWith("usr_0002", "disable", 3, expect.any(String)));
   });
 
   it("an id the roster does not hold says so instead of showing an empty account", async () => {

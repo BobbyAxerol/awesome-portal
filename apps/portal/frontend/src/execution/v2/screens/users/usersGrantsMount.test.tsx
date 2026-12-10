@@ -42,6 +42,7 @@ describe("Users screen and the execution grants panel", () => {
     mount(client(list));
     await screen.findByRole("table", { name: "Accounts" });
     await vi.waitFor(() => expect(list).toHaveBeenCalled());
+    await vi.waitFor(() => expect(screen.queryByLabelText("Loading execution access")).toBeNull());
     expect(screen.queryByText("Execution access")).toBeNull();
   });
   it("the default network client reads the real path and a 404 there also hides it", async () => {

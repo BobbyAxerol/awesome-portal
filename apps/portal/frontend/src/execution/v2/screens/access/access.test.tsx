@@ -749,4 +749,25 @@ describe("send capital commands comes from the self-eligibility batch asked abou
     await granted();
     expect(screen.getByTestId("acc-non-owner-empty").textContent).toContain("Ask the workspace owner");
   });
+
+  it("merges OWNER_NAV_TOKENS and owner anchor capabilities for owner sessions even while policy is pending", async () => {
+    const rowStatus = (table: HTMLElement, label: string) => {
+      const row = rowsOf(table).find((r) => cell(r, "Area")?.textContent === label || cell(r, "Action")?.textContent === label);
+      expect(row, label).toBeTruthy();
+      return cell(row as HTMLElement, "Status").textContent ?? "";
+    };
+    signIn({ owner: true, capabilities: ["governance.r1.decide"] });
+    mount({}, workspace("pending"));
+    await granted();
+    expect(screen.getByTestId("acc-policy-owner-note").textContent).toContain("Owner anchor remains active");
+    const see = screen.getByRole("table", { name: "What you can see" });
+    expect(rowStatus(see, "Portfolios")).toContain("Can see");
+    expect(rowStatus(see, "Accounts")).toContain("Can see");
+    expect(rowStatus(see, "Operations")).toContain("Can see");
+    expect(rowStatus(see, "Blotter")).toContain("Can see");
+    const doTable = screen.getByRole("table", { name: "What you can do" });
+    expect(rowStatus(doTable, "Approve archive and reactivation")).toContain("Allowed");
+    expect(rowStatus(doTable, "Acknowledge and resolve operations")).toContain("Allowed");
+    expect(doTable.textContent).toContain("Held through the Portal owner anchor.");
+  });
 });

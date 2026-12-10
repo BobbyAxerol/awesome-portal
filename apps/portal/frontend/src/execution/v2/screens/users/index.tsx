@@ -35,15 +35,28 @@
  *
  * URL: `q`, `sel` (the account's user id), and the screen-local `role` and `state`.
  */
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
-import { stepUp, type AccountSummary, type HistoryEntry, type StepUpState } from "../../../../features/admin/accountApi";
+import { AuthRequestError } from "../../../../auth/authApi";
+import { AccountActionConfirm, type AccountAction } from "../../../../features/admin/AccountActionConfirm";
+import { ActivationHandoff } from "../../../../features/admin/ActivationHandoff";
+import { StepUpPrompt } from "../../../../features/admin/StepUpPrompt";
+import {
+  accounts,
+  newIdempotencyKey,
+  stepUp,
+  type AccountRole,
+  type AccountSummary,
+  type HistoryEntry,
+  type OperationResult,
+  type StepUpState,
+} from "../../../../features/admin/accountApi";
 import { useSession } from "../../../../auth/session";
 import { PanelSkeleton, PanelState } from "../../../components/states";
 import { ExecutionSurface } from "../../../ExecutionSurface";
 import { CardsTable, type CardsColumn } from "../../cardsTable";
-import { GapWhy, NaWhy, NotAvailableLine, SectionPanel, gapTitle, withOwner } from "../../blocks";
+import { NaWhy, NotAvailableLine, SectionPanel, gapTitle, withOwner } from "../../blocks";
 import { Drawer, DockAction, useDockMode, useDockSelection } from "../../Drawer";
 import { Flag } from "../../Flag";
 import { useExecUrlState, withContext } from "../../urlState";
@@ -67,9 +80,21 @@ export interface UsersClient {
   roster(query: RosterQuery): Promise<RosterPage>;
   detail(userId: string): Promise<{ account?: AccountSummary | null; history: HistoryEntry[] }>;
   stepUp(): Promise<StepUpState>;
+  createAccount?: (input: { username: string; displayName?: string; role?: AccountRole }, idempotencyKey: string) => Promise<OperationResult>;
+  accountAction?: (userId: string, action: "revoke-sessions" | "disable" | "enable" | "archive", expectedRevision: number, idempotencyKey: string) => Promise<OperationResult>;
+  issueActivation?: (userId: string, body: { expectedRevision: number; reissue?: boolean }, idempotencyKey: string) => Promise<OperationResult>;
+  grantStepUp?: (password: string) => Promise<StepUpState>;
 }
 
-const DEFAULT_CLIENT: UsersClient = { roster: readRosterPageFromServer, detail: readDetailFromServer, stepUp: stepUp.state };
+const DEFAULT_CLIENT: UsersClient = {
+  roster: readRosterPageFromServer,
+  detail: readDetailFromServer,
+  stepUp: stepUp.state,
+  createAccount: (input, key) => accounts.create(input, key),
+  accountAction: (userId, action, expectedRevision, key) => accounts.action(userId, action, expectedRevision, key),
+  issueActivation: (userId, body, key) => accounts.issueActivation(userId, body, key),
+  grantStepUp: (password) => stepUp.grant(password),
+};
 
 export interface UsersScreenProps {
   client?: UsersClient;
@@ -115,10 +140,18 @@ const EMPTY_COUNTS: RosterCounts = {
 const LAST_SIGN_IN_REQUEST = "FE-053";
 /** The request a role preset waits on (the first of PRESET_REQUESTS, the one the gap line is filed under). */
 const ROLE_PRESET_FE = "FE-015";
-/** Per-row Disable / Enable and Invite: the reason a control is off is the eligibility request. */
-const ROW_ACTION_FE = "FE-015";
 
-const CHANGES_ELSEWHERE = "Account changes are made on the current Users screen.";
+type ManageAction = Extract<AccountAction, "disable" | "enable" | "archive" | "revoke-sessions" | "issue-activation" | "reissue-activation">;
+
+function toFailure(error: unknown): { code: string; message: string; requestId: string | null } {
+  if (error instanceof AuthRequestError) {
+    return { code: error.code, message: error.message, requestId: error.requestId };
+  }
+  if (error instanceof Error) {
+    return { code: "ACCOUNT_REQUEST_FAILED", message: error.message, requestId: null };
+  }
+  return { code: "ACCOUNT_REQUEST_FAILED", message: "The account operation could not be completed.", requestId: null };
+}
 
 function flagsOf(account: AccountSummary) {
   return (
@@ -135,33 +168,38 @@ function Inert({ children, className }: { children: ReactNode; className?: strin
   return <span className={className} onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>{children}</span>;
 }
 
-/** The per-row action: off, with its reason. Archived accounts and the signed-in account carry the design's rule words. */
-function rowActionOf(account: AccountSummary, me: string | null): ReactNode {
+/** The per-row action. Archived accounts and the signed-in account carry the design's rule words. */
+function rowActionOf(
+  account: AccountSummary,
+  me: string | null,
+  onAction: (account: AccountSummary, action: "enable" | "disable") => void,
+): ReactNode {
   if (account.accountState === "ARCHIVED") return <span className="exec-usr-meta">Archived accounts stay as they are</span>;
   const label = account.accountState === "DISABLED" ? "Enable" : "Disable";
+  const action = account.accountState === "DISABLED" ? "enable" : "disable";
   const self = me !== null && account.userId === me;
-  // Not a component, so no hook: the id is stable per account.
   const reasonId = `exec-usr-why-${account.userId}`;
-  const reason = self ? "You cannot disable yourself" : withOwner(gapTitle(ROW_ACTION_FE, "Per-row action", CHANGES_ELSEWHERE), ROW_ACTION_FE);
-  // The click must not open the row's drawer: the control is off, and its reason is a disclosure of its own.
-  // The signed-in account's reason is the design's own sentence, printed under the button: a rule of the screen, not a gap.
+  if (self) {
+    return (
+      <Inert className="exec-usr-rowact">
+        <button type="button" className="exec-usr-btn" disabled aria-label={`${label} ${account.username}`} aria-describedby={reasonId}>{label}</button>
+        <span id={reasonId} className="exec-usr-meta exec-usr-inline-why" data-testid="users-inline-why">You cannot disable yourself</span>
+      </Inert>
+    );
+  }
   return (
     <Inert className="exec-usr-rowact">
-      <button type="button" className="exec-usr-btn" disabled aria-label={`${label} ${account.username}`} aria-describedby={reasonId}>{label}</button>
-      {self ? (
-        <span id={reasonId} className="exec-usr-meta exec-usr-inline-why" data-testid="users-inline-why">{reason}</span>
-      ) : (
-        <>
-          <span id={reasonId} className="exec-blk-sr">{reason}</span>
-          <GapWhy name={`Why ${label} is off for ${account.username}`} rows={[reason]} next={null} />
-        </>
-      )}
+      <button type="button" className="exec-usr-btn" aria-label={`${label} ${account.username}`} onClick={() => onAction(account, action)}>{label}</button>
     </Inert>
   );
 }
 
 /** `me` is the signed-in user's id when the session published it; that row reads "(you)". */
-function columnsFor(me: string | null, hasLastSignIn: boolean): readonly CardsColumn<AccountSummary>[] {
+function columnsFor(
+  me: string | null,
+  hasLastSignIn: boolean,
+  onRowAction: (account: AccountSummary, action: "enable" | "disable") => void,
+): readonly CardsColumn<AccountSummary>[] {
   return [
     {
       key: "account",
@@ -194,7 +232,7 @@ function columnsFor(me: string | null, hasLastSignIn: boolean): readonly CardsCo
         : formatInstant(a.lastSignInAt),
     },
     { key: "revision", label: "Revision", numeric: true, render: (a) => String(a.accountRevision) },
-    { key: "actions", label: "Actions", render: (a) => rowActionOf(a, me) },
+    { key: "actions", label: "Actions", render: (a) => rowActionOf(a, me, onRowAction) },
   ];
 }
 
@@ -207,9 +245,25 @@ export default function UsersScreen({ client = DEFAULT_CLIENT, grantsClient, leg
   const mode = useDockMode();
   const searchId = useId();
 
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [inviteDraft, setInviteDraft] = useState<{ username: string; displayName: string; role: AccountRole }>({ username: "", displayName: "", role: "USER" });
+  const [invitePending, setInvitePending] = useState(false);
+  const [pendingAction, setPendingAction] = useState<{ account: AccountSummary; action: ManageAction; idempotencyKey: string } | null>(null);
+  const [actionPending, setActionPending] = useState(false);
+  const [actionFailure, setActionFailure] = useState<{ code: string; message: string; requestId: string | null } | null>(null);
+  const [stepUpOpen, setStepUpOpen] = useState(false);
+  const [stepUpPending, setStepUpPending] = useState(false);
+  const [stepUpFailure, setStepUpFailure] = useState<string | null>(null);
+  const [handoff, setHandoff] = useState<{ username: string; token: string } | null>(null);
+
+  const openConfirm = useCallback((account: AccountSummary, action: ManageAction) => {
+    setActionFailure(null);
+    setPendingAction({ account, action, idempotencyKey: newIdempotencyKey() });
+  }, []);
+
   const [roster, setRoster] = useState<RosterState>({ phase: "loading" });
   const hasLastSignIn = roster.phase === "ready" && roster.accounts.some((a) => a.lastSignInAt !== undefined && a.lastSignInAt !== null);
-  const columns = useMemo(() => columnsFor(me, hasLastSignIn), [me, hasLastSignIn]);
+  const columns = useMemo(() => columnsFor(me, hasLastSignIn, openConfirm), [me, hasLastSignIn, openConfirm]);
   const [step, setStep] = useState<StepUpState | null>(null);
   const [stepRead, setStepRead] = useState<"loading" | "ready" | "failed">("loading");
   const [detail, setDetail] = useState<DetailState>({ phase: "idle" });
@@ -357,6 +411,85 @@ export default function UsersScreen({ client = DEFAULT_CLIENT, grantsClient, leg
   const history: DetailState = detail.phase !== "idle" && detail.userId === selection ? detail : { phase: "loading", userId: selection ?? "" };
 
   const reload_ = () => setReload((n) => n + 1);
+  const effectiveStepUp: StepUpState = stepRead === "ready" && step !== null ? step : { state: "REQUIRED", expiresAt: null };
+  const selectedIsSelf = selected !== null && me !== null && selected.userId === me;
+  const selectedWithdrawn = selected !== null && (selected.accountState === "DISABLED" || selected.accountState === "ARCHIVED");
+
+  async function submitInvite(event: FormEvent) {
+    event.preventDefault();
+    const username = inviteDraft.username.trim();
+    if (invitePending || username.length < 2) return;
+    setInvitePending(true);
+    setActionFailure(null);
+    try {
+      const createFn = client.createAccount ?? DEFAULT_CLIENT.createAccount!;
+      const result = await createFn(
+        { username, displayName: inviteDraft.displayName.trim() || undefined, role: inviteDraft.role },
+        newIdempotencyKey(),
+      );
+      if (result.activationToken) {
+        setHandoff({ username, token: result.activationToken });
+      }
+      setInviteDraft({ username: "", displayName: "", role: "USER" });
+      setInviteOpen(false);
+      reload_();
+    } catch (error) {
+      setActionFailure(toFailure(error));
+    } finally {
+      setInvitePending(false);
+    }
+  }
+
+  async function confirmPending() {
+    if (!pendingAction || actionPending) return;
+    setActionPending(true);
+    setActionFailure(null);
+    try {
+      let result: OperationResult;
+      if (pendingAction.action === "issue-activation" || pendingAction.action === "reissue-activation") {
+        const issueFn = client.issueActivation ?? DEFAULT_CLIENT.issueActivation!;
+        result = await issueFn(
+          pendingAction.account.userId,
+          { expectedRevision: pendingAction.account.accountRevision, reissue: pendingAction.action === "reissue-activation" },
+          pendingAction.idempotencyKey,
+        );
+      } else {
+        const actionFn = client.accountAction ?? DEFAULT_CLIENT.accountAction!;
+        result = await actionFn(
+          pendingAction.account.userId,
+          pendingAction.action,
+          pendingAction.account.accountRevision,
+          pendingAction.idempotencyKey,
+        );
+      }
+      if (result.activationToken) {
+        setHandoff({ username: pendingAction.account.username, token: result.activationToken });
+      }
+      setPendingAction(null);
+      reload_();
+    } catch (error) {
+      setActionFailure(toFailure(error));
+    } finally {
+      setActionPending(false);
+    }
+  }
+
+  async function submitStepUp(password: string) {
+    if (stepUpPending) return;
+    setStepUpPending(true);
+    setStepUpFailure(null);
+    try {
+      const grantFn = client.grantStepUp ?? DEFAULT_CLIENT.grantStepUp!;
+      const nextStep = await grantFn(password);
+      setStep(nextStep);
+      setStepRead("ready");
+      setStepUpOpen(false);
+    } catch (error) {
+      setStepUpFailure(error instanceof Error ? error.message : "Password verification failed.");
+    } finally {
+      setStepUpPending(false);
+    }
+  }
 
   // The route mounts this screen bare; the type roles and the Carbon theme exist only under a surface (USR-B1).
   return (
@@ -374,11 +507,62 @@ export default function UsersScreen({ client = DEFAULT_CLIENT, grantsClient, leg
             <span className="exec-usr-step" data-step={stepView.kind}>
               <Flag kind={stepView.kind} label={stepView.label} size="sm" />
               {stepView.until ? <span className="exec-usr-meta">until {formatInstant(stepView.until)}</span> : null}
+              {stepRead === "ready" && step?.state === "REQUIRED" ? (
+                <button type="button" className="exec-usr-btn" onClick={() => { setStepUpFailure(null); setStepUpOpen(true); }}>
+                  Verify step-up
+                </button>
+              ) : null}
             </span>
           )}
           {legacyHref ? <Link className="exec-usr-link" to={legacyHref}>Open the current Users screen</Link> : null}
         </div>
       </header>
+
+      {handoff ? (
+        <ActivationHandoff
+          username={handoff.username}
+          token={handoff.token}
+          onAcknowledge={() => setHandoff(null)}
+        />
+      ) : null}
+
+      {stepUpOpen ? (
+        <StepUpPrompt
+          pending={stepUpPending}
+          failure={stepUpFailure}
+          onSubmit={submitStepUp}
+          onCancel={() => {
+            setStepUpOpen(false);
+            setStepUpFailure(null);
+          }}
+        />
+      ) : null}
+
+      {pendingAction ? (
+        <AccountActionConfirm
+          account={pendingAction.account}
+          action={pendingAction.action}
+          stepUpState={effectiveStepUp}
+          pending={actionPending}
+          failure={actionFailure}
+          onConfirm={confirmPending}
+          onCancel={() => {
+            setPendingAction(null);
+            setActionFailure(null);
+          }}
+          onStepUp={() => {
+            setStepUpFailure(null);
+            setStepUpOpen(true);
+          }}
+        />
+      ) : null}
+
+      {actionFailure && !pendingAction ? (
+        <div className="exec-usr-alert" role="alert" data-testid="users-action-failure">
+          <strong>{actionFailure.code}:</strong> {actionFailure.message}
+          {actionFailure.requestId ? <span className="exec-usr-meta"> · request_id {actionFailure.requestId}</span> : null}
+        </div>
+      ) : null}
 
       {roster.phase === "loading" ? (
         <PanelSkeleton label="Loading accounts" />
@@ -442,11 +626,68 @@ export default function UsersScreen({ client = DEFAULT_CLIENT, grantsClient, leg
                 </label>
                 {filtered ? <button type="button" className="exec-usr-btn" onClick={clearFilters}>Clear filters</button> : null}
                 <span className="exec-usr-invite">
-                  <button type="button" className="exec-usr-btn" disabled aria-label="Invite account" aria-describedby="exec-usr-invite-why">Invite account</button>
-                  <span id="exec-usr-invite-why" className="exec-blk-sr">{withOwner(gapTitle(ROW_ACTION_FE, "Invite", CHANGES_ELSEWHERE), ROW_ACTION_FE)}</span>
-                  <GapWhy name="Why Invite account is off" rows={[withOwner(gapTitle(ROW_ACTION_FE, "Invite", CHANGES_ELSEWHERE), ROW_ACTION_FE)]} next={null} />
+                  <button
+                    type="button"
+                    className="exec-usr-btn"
+                    data-variant="primary"
+                    aria-label="Invite account"
+                    aria-expanded={inviteOpen}
+                    onClick={() => {
+                      setInviteOpen((open) => !open);
+                      setActionFailure(null);
+                    }}
+                  >
+                    Invite account
+                  </button>
                 </span>
               </div>
+              {inviteOpen ? (
+                <form className="exec-usr-invite-form" onSubmit={submitInvite} data-testid="users-invite-form">
+                  <input
+                    className="exec-usr-input"
+                    type="text"
+                    aria-label="New account username"
+                    placeholder="Username (min 2 chars)"
+                    value={inviteDraft.username}
+                    onChange={(event) => setInviteDraft((prev) => ({ ...prev, username: event.target.value }))}
+                  />
+                  <input
+                    className="exec-usr-input"
+                    type="text"
+                    aria-label="New account display name"
+                    placeholder="Display name"
+                    value={inviteDraft.displayName}
+                    onChange={(event) => setInviteDraft((prev) => ({ ...prev, displayName: event.target.value }))}
+                  />
+                  <select
+                    className="exec-usr-select"
+                    aria-label="New account role"
+                    value={inviteDraft.role}
+                    onChange={(event) => setInviteDraft((prev) => ({ ...prev, role: event.target.value === "ADMIN" ? "ADMIN" : "USER" }))}
+                  >
+                    {ACCOUNT_ROLES.map((role) => (
+                      <option key={role} value={role}>{ROLE_LABEL[role]}</option>
+                    ))}
+                  </select>
+                  <button
+                    type="submit"
+                    className="exec-usr-btn"
+                    data-variant="primary"
+                    disabled={invitePending || inviteDraft.username.trim().length < 2}
+                    data-testid="new-account-submit"
+                  >
+                    {invitePending ? "Creating…" : "Create invited account"}
+                  </button>
+                  <button
+                    type="button"
+                    className="exec-usr-btn"
+                    disabled={invitePending}
+                    onClick={() => setInviteOpen(false)}
+                  >
+                    Cancel
+                  </button>
+                </form>
+              ) : null}
               <div className="exec-usr-unpub">
                 {/* Read by assistive technology only: the absent measures are dashes in the table, never a sentence. */}
                 <div className="exec-blk-sr">
@@ -459,7 +700,6 @@ export default function UsersScreen({ client = DEFAULT_CLIENT, grantsClient, leg
                         ]}
                   />
                 </div>
-                <p>{CHANGES_ELSEWHERE}</p>
               </div>
 
               {counts.awaitingFirstPassword > 0 ? (
@@ -505,7 +745,7 @@ export default function UsersScreen({ client = DEFAULT_CLIENT, grantsClient, leg
                   <li>A disabled account cannot sign in; its history stays.</li>
                   <li>An archived account is kept as it is, with its history.</li>
                   <li>Administrator and User are the two roles the roster publishes; role presets are not published yet.</li>
-                  <li>{CHANGES_ELSEWHERE}</li>
+                  <li>Invite, enable, disable, archive, credential issuance, and session revocation are managed here with step-up confirmation.</li>
                 </ul>
               </details>
             </div>
@@ -517,10 +757,38 @@ export default function UsersScreen({ client = DEFAULT_CLIENT, grantsClient, leg
                 mode={mode}
                 onClose={close}
                 actions={
-                  <>
-                    <DockAction label="Disable" reason={CHANGES_ELSEWHERE} reasonLabel="" accessHref={legacyHref} accessLabel="Current Users screen" />
-                    <DockAction label="Archive" reason={CHANGES_ELSEWHERE} quietReason />
-                  </>
+                  selected ? (
+                    <>
+                      {selected.accountState === "ACTIVE" || selected.accountState === "INVITED" ? (
+                        <DockAction
+                          label="Disable"
+                          reason={selectedIsSelf ? "You cannot disable yourself." : null}
+                          onAction={selectedIsSelf ? undefined : () => openConfirm(selected, "disable")}
+                        />
+                      ) : (
+                        <DockAction
+                          label="Enable"
+                          variant="primary"
+                          onAction={() => openConfirm(selected, "enable")}
+                        />
+                      )}
+                      <DockAction
+                        label="Archive"
+                        reason={selectedIsSelf ? "You cannot archive your own account." : selected.accountState === "ARCHIVED" ? "Already archived." : null}
+                        onAction={() => openConfirm(selected, "archive")}
+                      />
+                      <DockAction
+                        label={selected.mustChangePassword ? "Reissue credential" : "Issue credential"}
+                        reason={selectedWithdrawn ? "Enable the account first before issuing a credential." : null}
+                        onAction={() => openConfirm(selected, selected.mustChangePassword ? "reissue-activation" : "issue-activation")}
+                      />
+                      <DockAction
+                        label="End sessions"
+                        reason={selectedWithdrawn ? "This account holds no active sessions." : selectedIsSelf ? "Use sign-out to end your own session." : null}
+                        onAction={() => openConfirm(selected, "revoke-sessions")}
+                      />
+                    </>
+                  ) : null
                 }
               >
                 {selected ? (
