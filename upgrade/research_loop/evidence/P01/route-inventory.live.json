@@ -2,7 +2,7 @@
   "schema": "research-loop.live-route-ledger.v1",
   "statement": "Live static route ledger. Regenerate with --write-live-routes in the same change that adds or removes a route.",
   "protected_kernel_sha256": "34dc1847d051ca40f9ae3d2fbbf2d7e8fdc6b8d1e853beb0cc480b69afe2054d",
-  "route_count": 466,
+  "route_count": 473,
   "routes": [
     {
       "method": "DELETE",
@@ -701,7 +701,42 @@
     },
     {
       "method": "GET",
+      "path": "/api/v1/execution/observed/alphas",
+      "owner": "apps/control-api/src/execution-v2/observed-read.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/execution/observed/alphas/:alphaId",
+      "owner": "apps/control-api/src/execution-v2/observed-read.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/execution/observed/alphas/:alphaId/deep",
+      "owner": "apps/control-api/src/execution-v2/observed-read.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/execution/observed/alphas/archived",
+      "owner": "apps/control-api/src/execution-v2/observed-read.controller.ts"
+    },
+    {
+      "method": "GET",
       "path": "/api/v1/execution/observed/overview",
+      "owner": "apps/control-api/src/execution-v2/observed-read.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/execution/observed/overview/series",
+      "owner": "apps/control-api/src/execution-v2/observed-read.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/execution/observed/portfolios",
+      "owner": "apps/control-api/src/execution-v2/observed-read.controller.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/execution/observed/portfolios/:portfolioId/deep",
       "owner": "apps/control-api/src/execution-v2/observed-read.controller.ts"
     },
     {

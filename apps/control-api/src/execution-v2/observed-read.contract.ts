@@ -151,3 +151,15 @@ export const observedOverviewQuery = z.object({
   workspace_id: text.optional(),
 }).strict();
 export type ObservedOverviewQuery = z.infer<typeof observedOverviewQuery>;
+
+export const observedAnalyticsQuery = z.object({
+  environment: z.enum(["paper", "sandbox", "live"]).default("paper"),
+  window: z.enum(["7d", "30d", "90d", "1y"]).default("30d"),
+  workspace_id: text.optional(),
+}).strict();
+export type ObservedAnalyticsQuery = z.infer<typeof observedAnalyticsQuery>;
+
+export const observedArchivedAlphasQuery = z.object({
+  workspace_id: text.optional(),
+}).strict();
+export type ObservedArchivedAlphasQuery = z.infer<typeof observedArchivedAlphasQuery>;

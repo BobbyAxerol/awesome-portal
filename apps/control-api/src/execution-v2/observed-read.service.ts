@@ -1,6 +1,6 @@
 import { Inject, Injectable, Optional } from "@nestjs/common";
 import { ControlApiConfig, environmentReadProfileId } from "../config";
-import { CONTROL_API_CONFIG } from "../tokens";
+import { CONTROL_API_CONFIG, CONTROL_API_POOL } from "../tokens";
 import type { Pool } from "pg";
 import { withTransaction } from "../db/pool";
 import { retainedReview } from "../execution/retained-read-profile";
@@ -14,6 +14,15 @@ import {
   type ObservedReadResponse,
 } from "./observed-read.contract";
 import { computeObservedFigures, type ObservedAccountCensusInput, type ObservedRelationInput } from "./observed-read.figures";
+import {
+  queryObservedAlphas, queryObservedOverviewSeries, queryObservedPortfolios,
+  type ObservedAlphaDetailResponse, type ObservedAlphasResponse, type ObservedOverviewSeriesResponse,
+  type ObservedPortfoliosResponse, type ObservedWindow,
+} from "./observed-read.analytics";
+import {
+  queryAlphaDeepAnalytics, queryArchivedAlphas, queryPortfolioDeepAnalytics,
+  type ObservedAlphaDeepResponse, type ObservedArchivedAlphasResponse, type ObservedPortfolioDeepResponse,
+} from "./observed-read.deep.queries";
 
 const EQUITY_RELATION = "account_equity_snapshots";
 const EQUITY_SOURCE = "manager.performance";
@@ -72,6 +81,7 @@ export class ObservedReadService {
     @Inject(CONTROL_API_CONFIG) private readonly config: ControlApiConfig,
     @Optional() @Inject(ExecutionReadScopes) private readonly scopes?: ExecutionReadScopes,
     @Optional() @Inject(ExecutionProfileProjectionRepository) private readonly repository?: ExecutionProfileProjectionRepository,
+    @Optional() @Inject(CONTROL_API_POOL) private readonly controlPool?: Pool,
   ) {}
 
   /** Test seam only (not a Nest dependency): the wall clock used for staleness. */
@@ -194,5 +204,126 @@ export class ObservedReadService {
       return parsed;
       });
     });
+  }
+
+  private async runLegacyAnalytics<T>(
+    principal: ReadScopePrincipal,
+    environment: ProjectionEnvironment,
+    run: (pool: Pool, profileId: string, nowMs: number) => Promise<T>,
+  ): Promise<T> {
+    if (!this.enabled()) throw new ObservedReadError("EXECUTION_OBSERVED_READ_DISABLED", 404);
+    if (!this.scopes || !this.repository) return fail("EXECUTION_READ_AUTHORITY_UNAVAILABLE", 503);
+    const mode = await this.scopes.selectionMode(principal);
+    if (mode !== "LEGACY_COMPATIBILITY") {
+      throw new ObservedReadError("EXECUTION_OBSERVED_NOT_AVAILABLE_SCOPED_WORKSPACE", 409);
+    }
+    const profileId = profileFor(this.config, environment);
+    const metadata = await this.repository.snapshotMetadata(principal.workspaceId, environment, profileId);
+    const scope = await this.scopes.authorize(principal, { environment, profileId }, {
+      action: retainedRelationAction(EQUITY_RELATION),
+      dataset: {
+        dataset_id: `relation:${EQUITY_SOURCE}:${EQUITY_RELATION}`,
+        source_revision: metadata?.payloadDigest ?? "SNAPSHOT_NOT_RECORDED",
+        projection_generation: metadata?.projectionEpoch ?? "PROJECTION_NOT_RECORDED",
+        catalogue_revision: metadata?.sourceCatalogueSha256 ?? null,
+        window: null,
+      },
+    });
+    if (scope.mode !== "LEGACY_COMPATIBILITY") return fail("EXECUTION_READ_ACCESS_CHANGED", 409);
+    return this.scopes.deliver(scope, () => run(this.repository!.pool, profileId, this.clock()));
+  }
+
+  async overviewSeries(
+    principal: ReadScopePrincipal,
+    environment: ProjectionEnvironment,
+    window: ObservedWindow,
+  ): Promise<ObservedOverviewSeriesResponse> {
+    return this.runLegacyAnalytics(principal, environment, (pool, profileId, nowMs) =>
+      queryObservedOverviewSeries(pool, principal.workspaceId, environment, profileId, window, nowMs));
+  }
+
+  async portfolios(
+    principal: ReadScopePrincipal,
+    environment: ProjectionEnvironment,
+    window: ObservedWindow,
+  ): Promise<ObservedPortfoliosResponse> {
+    return this.runLegacyAnalytics(principal, environment, (pool, profileId, nowMs) =>
+      queryObservedPortfolios(pool, this.controlPool, principal.workspaceId, environment, profileId, window, nowMs));
+  }
+
+  async alphas(
+    principal: ReadScopePrincipal,
+    environment: ProjectionEnvironment,
+    window: ObservedWindow,
+  ): Promise<ObservedAlphasResponse> {
+    return this.runLegacyAnalytics(principal, environment, async (pool, profileId, nowMs) => {
+      const result = await queryObservedAlphas(pool, this.controlPool, principal.workspaceId, environment, profileId, window, nowMs);
+      return {
+        schema_version: "portal.execution.observed-alphas.v1",
+        environment,
+        profile_id: profileId,
+        window,
+        as_of_ms: nowMs,
+        s7_sequence: result.s7Sequence,
+        source_authority: "EDGE_SNAPSHOT_VIA_CORE",
+        alphas: result.items,
+      };
+    });
+  }
+
+  async alphaDetail(
+    principal: ReadScopePrincipal,
+    environment: ProjectionEnvironment,
+    alphaId: string,
+    window: ObservedWindow,
+  ): Promise<ObservedAlphaDetailResponse> {
+    return this.runLegacyAnalytics(principal, environment, async (pool, profileId, nowMs) => {
+      const result = await queryObservedAlphas(pool, this.controlPool, principal.workspaceId, environment, profileId, window, nowMs, alphaId);
+      const item = result.items.find(a => a.alpha_id === alphaId || a.label === alphaId) ?? result.items[0] ?? null;
+      return {
+        schema_version: "portal.execution.observed-alpha-detail.v1",
+        environment,
+        profile_id: profileId,
+        window,
+        as_of_ms: nowMs,
+        s7_sequence: result.s7Sequence,
+        source_authority: "EDGE_SNAPSHOT_VIA_CORE",
+        alpha: item,
+        series: item ? (result.seriesByAlpha.get(item.alpha_id) ?? []) : [],
+      };
+    });
+  }
+
+  async alphaDeep(
+    principal: ReadScopePrincipal,
+    environment: ProjectionEnvironment,
+    alphaId: string,
+    window: ObservedWindow,
+  ): Promise<ObservedAlphaDeepResponse> {
+    return this.runLegacyAnalytics(principal, environment, (pool, profileId, nowMs) =>
+      queryAlphaDeepAnalytics(pool, principal.workspaceId, environment, profileId, alphaId, window, nowMs));
+  }
+
+  async portfolioDeep(
+    principal: ReadScopePrincipal,
+    environment: ProjectionEnvironment,
+    portfolioId: string,
+    window: ObservedWindow,
+  ): Promise<ObservedPortfolioDeepResponse> {
+    return this.runLegacyAnalytics(principal, environment, (pool, profileId, nowMs) =>
+      queryPortfolioDeepAnalytics(pool, principal.workspaceId, environment, profileId, portfolioId, window, nowMs));
+  }
+
+  async archivedAlphas(
+    principal: ReadScopePrincipal,
+    allowedEnvs: readonly ProjectionEnvironment[],
+  ): Promise<ObservedArchivedAlphasResponse> {
+    if (!this.enabled()) throw new ObservedReadError("EXECUTION_OBSERVED_READ_DISABLED", 404);
+    if (!this.scopes || !this.repository) return fail("EXECUTION_READ_AUTHORITY_UNAVAILABLE", 503);
+    const mode = await this.scopes.selectionMode(principal);
+    if (mode !== "LEGACY_COMPATIBILITY") {
+      throw new ObservedReadError("EXECUTION_OBSERVED_NOT_AVAILABLE_SCOPED_WORKSPACE", 409);
+    }
+    return queryArchivedAlphas(this.repository.pool, principal.workspaceId, allowedEnvs, this.clock());
   }
 }
