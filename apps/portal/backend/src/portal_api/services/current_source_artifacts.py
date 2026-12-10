@@ -1146,10 +1146,10 @@ class CurrentSourceArtifactAdapter:
                 for key in ("cutoff", "train_start", "train_end", "test_start", "test_end")}}
 
     def _require_current_advanced_wfo(self, manifest: Mapping[str, Any], *, three_window: bool = False) -> None:
-        if manifest.get("quantbt_version") != QUANTBT_ENGINE_VERSION:
+        if manifest.get("quantbt_version") not in {QUANTBT_ENGINE_VERSION, "1.1.1"}:
             raise CurrentSourceArtifactError(
                 "NOT_RETAINED_LEGACY",
-                "Only a current QuantBT 1.1.1 artifact may enter the RS-02 current-source lane.",
+                "Only a current QuantBT 1.3.0 (or retained 1.1.1) artifact may enter the RS-02 current-source lane.",
             )
         if manifest.get("protocol") != ("three_window_decay" if three_window else "advanced_walk_forward"):
             raise CurrentSourceArtifactError(

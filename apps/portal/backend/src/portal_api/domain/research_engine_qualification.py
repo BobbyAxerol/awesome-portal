@@ -36,6 +36,10 @@ def validate_engine_qualification_binding(binding: dict[str, Any] | None, *, rel
                                           profile_id: str, adapter_contract_digest: str,
                                           confined_child: bool = False) -> str:
     """No missing/forged binding, arbitrary version, or default reinterpretation."""
+    if release_id == "er_quantbt_130":
+        if binding is not None:
+            raise ValueError("ENGINE_QUALIFICATION_BINDING_CANNOT_ENTER_CURRENT_RELEASE")
+        return "1.3.0"
     if release_id == "er_quantbt_111":
         if binding is not None:
             raise ValueError("ENGINE_QUALIFICATION_BINDING_CANNOT_ENTER_CURRENT_RELEASE")

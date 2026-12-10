@@ -91,8 +91,8 @@ class PinnedSelectionAuditTarget(PortalModel):
     dataset_binding_digest: str = Field(pattern=r"^[a-f0-9]{64}$")
     snapshot_id: str = Field(pattern=r"^dss_[a-f0-9]{32}$")
     snapshot_content_hash: str = Field(pattern=r"^[a-f0-9]{64}$")
-    engine_release_id: Literal["er_quantbt_111"]
-    engine_version: Literal["1.1.1"]
+    engine_release_id: Literal["er_quantbt_111", "er_quantbt_130"]
+    engine_version: Literal["1.1.1", "1.3.0"]
     alpha_version_id: str = Field(pattern=r"^av_[A-Za-z0-9_.-]{1,155}$")
     execution_adapter_id: Literal["p04.delta-rsi.v1"]
     adapter_contract_digest: Literal["9ade757b5c1cd87681a2efb49011c84a96211939710dcd32c9fd1c7777e95784"]
@@ -164,7 +164,7 @@ class PinnedAuditPreparation(PortalModel):
     dataset_binding_digest: str = Field(pattern=r"^[a-f0-9]{64}$")
     snapshot_id: str = Field(pattern=r"^dss_[a-f0-9]{32}$")
     snapshot_content_hash: str = Field(pattern=r"^[a-f0-9]{64}$")
-    engine_release_id: Literal["er_quantbt_111"]
+    engine_release_id: Literal["er_quantbt_111", "er_quantbt_130"]
     alpha_version_id: str = Field(pattern=r"^av_[A-Za-z0-9_.-]{1,155}$")
     execution_adapter_id: Literal["p04.delta-rsi.v1"]
     adapter_contract_digest: Literal["9ade757b5c1cd87681a2efb49011c84a96211939710dcd32c9fd1c7777e95784"]

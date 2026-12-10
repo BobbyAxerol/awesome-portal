@@ -285,7 +285,7 @@ def retain_sampler_trace(path: Path, *, run_id: str, trial_count: int) -> tuple[
                 "capture_complete", "invocation_count", "omitted_trial_count", "studies", "trials"}
     if not isinstance(value, dict) or set(value) != expected or value["schema_version"] != SAMPLER_TRACE_SCHEMA:
         raise ValueError("Sampler source document has incompatible schema")
-    if value["scope"] != SAMPLER_TRACE_SCOPE or value["run_id"] != run_id or value["engine_version"] != "1.1.1":
+    if value["scope"] != SAMPLER_TRACE_SCOPE or value["run_id"] != run_id or value["engine_version"] not in {"1.3.0", "1.1.1"}:
         raise ValueError("Sampler source document has foreign source binding")
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", value["optuna_version"]):
         raise ValueError("Sampler source version is invalid")

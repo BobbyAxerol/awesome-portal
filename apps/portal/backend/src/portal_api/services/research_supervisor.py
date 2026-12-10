@@ -827,11 +827,12 @@ class IsolatedResearchSupervisor:
         except (KeyError, TypeError, ValueError) as error:
             raise ResearchSupervisorError("P06 child returned an invalid bounded receipt") from error
         evidence_source = payload.get("evidence_source")
-        expected_engine_version = "1.1.0" if receipt.qualification_binding is not None else "1.1.1"
-        if engine_version != expected_engine_version or payload.get("qualification_binding") != receipt.qualification_binding:
+        expected_engine_version = "1.1.0" if receipt.qualification_binding is not None else "1.3.0"
+        allowed_versions = {expected_engine_version} if receipt.qualification_binding is not None else {"1.3.0", "1.1.1"}
+        if engine_version not in allowed_versions or payload.get("qualification_binding") != receipt.qualification_binding:
             raise ResearchSupervisorError("fixed child engine/binding differs from the immutable launch pin")
         if evidence_source is not None:
-            self._validate_evidence_source(evidence_source, expected_engine_version=expected_engine_version,
+            self._validate_evidence_source(evidence_source, expected_engine_version=engine_version,
                 expected_adapter_id='full03.delta-rsi.v1' if native else 'p04.delta-rsi.v1')
         fixed_replay_source, fixed_replay_path = self._validated_fixed_replay(payload, receipt)
         window_source, window_path = None, None
@@ -1083,13 +1084,13 @@ class IsolatedResearchSupervisor:
                 from portal_api.domain.research_trial_budget import child_study_trials, admitted_total_trials
                 expected_trials = admitted_total_trials(full03_row, child_study_trials(
                     full03_row, receipt.as_payload(output_root=output_holder["output"])), n_folds)
-                if (engine_version != "1.1.1" or not bounds["min"] <= n_folds <= bounds["max"]
+                if (engine_version not in {"1.3.0", "1.1.1"} or not bounds["min"] <= n_folds <= bounds["max"]
                         or not 0 < bars <= full03_row["budgets"]["planning_max_bars"]
                         or (trial_rows != expected_trials if receipt.early_stopping is None else not 1 <= trial_rows <= expected_trials)):
                     raise ResearchSupervisorError("FULL-03 child returned incompatible exact recipe counts or engine")
             if receipt.execution_profile_id in {DELTA_PER_FOLD_DECAY_PROFILE_ID, DELTA_THREE_WINDOW_OPTIMIZED_PROFILE_ID}:
                 minimum, maximum = (1, 1) if receipt.execution_profile_id == DELTA_THREE_WINDOW_OPTIMIZED_PROFILE_ID else (2, 16)
-                if (engine_version != "1.1.1" or not minimum <= n_folds <= maximum
+                if (engine_version not in {"1.3.0", "1.1.1"} or not minimum <= n_folds <= maximum
                         or not 0 < bars <= 10_000
                         or (trial_rows != 3 * n_folds if receipt.early_stopping is None else not 1 <= trial_rows <= 3 * n_folds)):
                     raise ResearchSupervisorError("FULL-02 child returned incompatible profile counts or engine")
@@ -1369,7 +1370,7 @@ class IsolatedResearchSupervisor:
         value: object,
         *,
         expected_adapter_id: str = "p04.delta-rsi.v1",
-        expected_engine_version: str = "1.1.1",
+        expected_engine_version: str = "1.3.0",
     ) -> None:
         """Reject a malformed P13 receipt before it crosses P06's boundary.
 

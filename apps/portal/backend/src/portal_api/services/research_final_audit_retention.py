@@ -89,7 +89,7 @@ def pinned_audit_output(request: ResearchRunProducerRequest, receipt: dict[str, 
         raise ValueError("AUDIT_OUTPUT_RECEIPT_DOCUMENT_MISMATCH")
     manifest = _document(root, "manifest.json", pins)
     if (manifest.get("run_id") != request.run_id or manifest.get("status") != "COMPLETED"
-            or manifest.get("protocol") != "advanced_walk_forward" or manifest.get("quantbt_version") != "1.1.1"):
+            or manifest.get("protocol") != "advanced_walk_forward" or manifest.get("quantbt_version") not in {"1.1.1", "1.3.0"}):
         raise ValueError("AUDIT_OUTPUT_NATIVE_IDENTITY_MISMATCH")
     selected = _document(root, "selection/selected_params.json", pins)
     # Pinned QuantBT 1.1.1 publishes a fixed-evaluation best_trial (id 0 and

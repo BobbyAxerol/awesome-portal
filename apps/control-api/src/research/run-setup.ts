@@ -11,7 +11,7 @@ import { sha256ResearchJson } from "./preflight.service";
 import { RunSetupOptionsSchema, RunVersionOptionsSchema, type RunSetupContext, type RunSetupProfile, type SetupRefusal } from "./run-setup.contract";
 import { recipePresentation, RECIPE_PRESENTATION_REVISION } from "./recipe-presentation";
 import { WHATIF_PROFILE } from "./whatif.profile";
-import {executionRecipe, executionRecipeBudgets, executionRecipeQualification, EXECUTION_RECIPE_REVISION, EXECUTION_SETUP_BOUNDS} from "./execution-recipes";
+import {executionRecipe, executionRecipeBudgets, executionRecipeQualification, EXECUTION_RECIPE_REVISION, EXECUTION_SETUP_BOUNDS, isCompatibleEngineRelease} from "./execution-recipes";
 
 type Version = NonNullable<Awaited<ReturnType<ResearchMetadataRepository["loadRunAdapterEligibility"]>>>;
 type AdmissionProfile = ResearchPortalAdmission["profiles"][number];
@@ -43,7 +43,7 @@ export function runVersionOptions(user: PortalUser, config: ControlApiConfig, ve
   if (version.binding?.adapterId === IMPORTED_ALPHA_ADAPTER_ID) {
     const row = executionRecipe(IMPORTED_ALPHA_ADAPTER_ID).public_profile;
     const reason = callerReason ?? (declaration.warmup_bars > 4096 ? "IMPORTED_WARMUP_EXCEEDS_EXECUTOR_LIMIT" : null)
-      ?? (admission.profiles[0]?.engine_release_id !== row.engine_release_id || admission.profiles[0]?.reason ? "SOURCE_RELEASE_UNVERIFIED" : null);
+      ?? (!isCompatibleEngineRelease(admission.profiles[0]?.engine_release_id, row.engine_release_id) || admission.profiles[0]?.reason ? "SOURCE_RELEASE_UNVERIFIED" : null);
     for (const timeframe of declaration.timeframes) candidates.push({row: {...row, timeframe}, reason});
   }
   const routes = [...new Set(candidates.map(item => item.row.execution_route))].sort().map(execution_route => {
@@ -128,7 +128,7 @@ export function runSetupOptions(user: PortalUser, config: ControlApiConfig, vers
     const refusals = [...common,
       ...refusal(declaration.warmup_bars > 4096 ? "IMPORTED_WARMUP_EXCEEDS_EXECUTOR_LIMIT" : null, ["alpha_binding"]),
       ...refusal(context.dataset_id === "vn-stock-daily" ? "IMPORTED_SOURCE_PROFILE_UNQUALIFIED" : null, ["data", "dataset_id"]),
-      ...refusal(admission.profiles[0]?.engine_release_id !== IMPORTED_ALPHA_PROFILE.engine_release_id
+      ...refusal(!isCompatibleEngineRelease(admission.profiles[0]?.engine_release_id, IMPORTED_ALPHA_PROFILE.engine_release_id)
         || admission.profiles[0]?.reason ? "SOURCE_RELEASE_UNVERIFIED" : null, ["client", "engine_release_id"])];
     const reason = refusals[0]?.reason_code ?? null;
     profiles.push({ profile_id: IMPORTED_ALPHA_PROFILE.profile_id, state: reason ? "DISABLED" : "ENABLED", reason_code: reason, refusals,

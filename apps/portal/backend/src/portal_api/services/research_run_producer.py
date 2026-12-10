@@ -1295,7 +1295,7 @@ class ResearchRunProducerExecutor:
             "source": {
                 "execution_adapter_id": research.execution_adapter_id,
                 **({"imported_source_digest": imported_source_digest} if imported else {}),
-                "engine_version": "1.1.0" if research.qualification_binding is not None else "1.1.1",
+                "engine_version": "1.1.0" if research.qualification_binding is not None else "1.3.0",
                 "input_scope": "P08_OPTIONAL_WARMUP_PLUS_IS_OOS_ONLY",
                 "source_transform_digest": source_transform_digest,
                 "manifest_digest": research.manifest_digest,

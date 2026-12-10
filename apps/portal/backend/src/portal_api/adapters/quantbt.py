@@ -9,7 +9,7 @@ import pandas as pd
 
 
 QUANTBT_DISTRIBUTION = "quantbt-engine"
-QUANTBT_ENGINE_VERSION = "1.1.1"
+QUANTBT_ENGINE_VERSION = "1.3.0"
 
 # Only these release-verified public constructors may be selected by Research
 # Loop code. The map deliberately lives at the Python boundary rather than in

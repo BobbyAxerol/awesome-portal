@@ -72,7 +72,7 @@ def prepare_native_read(root: Path, binding: dict[str, Any]) -> dict[str, Any]:
     evidence=None
     if all(k in metadata for k in (*fields,*decimal_fields)) and metadata.get("selected_by")=="robust_plateau":
         evidence={"selector":"robust_plateau",**{k:metadata[k] for k in fields},**{k:decimal(metadata[k]) for k in decimal_fields}}
-    versions = {"quantbt-engine-1.1.1": "1.1.1", "quantbt-engine-1.1.0": "1.1.0"}
+    versions = {"quantbt-engine-1.3.0": "1.3.0", "er_quantbt_130": "1.3.0", "quantbt-engine-1.1.1": "1.1.1", "quantbt-engine-1.1.0": "1.1.0"}
     if manifest["engine"]["release_id"] not in versions:
         raise ValueError("NATIVE_ENGINE_RELEASE_NOT_PINNED")
     result = {"schema_version": "research.native-read-custody.v2", "selection_evidence":evidence, **binding,

@@ -86,12 +86,17 @@ export function executionRecipeResources(row: ExecutionRecipe, flags: RecipeFlag
   const b = executionRecipeBudgets(row, flags);
   return {memoryBytes:b.memory_bytes, cpuSeconds:b.cpu_seconds, scratchBytes:b.scratch_bytes, ioBytes:b.io_bytes};
 }
+/** Allow er_quantbt_130 (QuantBT 1.3.0) to execute frozen 1.1.1-certified recipes while keeping digest identity. */
+export function isCompatibleEngineRelease(sourceReleaseId: string | undefined, recipeReleaseId: string): boolean {
+  return sourceReleaseId === recipeReleaseId || (sourceReleaseId === "er_quantbt_130" && recipeReleaseId === "er_quantbt_111");
+}
+
 /** Activation is separate from descriptor/qualification custody. */
 export function executionRecipeActivationReason(row: ExecutionRecipe, flags: RecipeFlags,
   source: {engine_release_id:string; verified:boolean; context_qualified?:boolean}):
     "ENGINE_RELEASE_MISMATCH" | "SOURCE_RELEASE_UNVERIFIED" | "RUN_PRODUCER_OFF" | "PROFILE_FLAG_OFF" | "SOURCE_PROFILE_UNQUALIFIED" | "RECIPE_NOT_QUALIFIED" | null {
   const qualification = executionRecipeQualification(row.profile_id);
-  if (source.engine_release_id !== row.descriptor.engine_release_id) return "ENGINE_RELEASE_MISMATCH";
+  if (!isCompatibleEngineRelease(source.engine_release_id, row.descriptor.engine_release_id)) return "ENGINE_RELEASE_MISMATCH";
   if (!source.verified) return "SOURCE_RELEASE_UNVERIFIED";
   for (const flag of row.feature_flags) if (flags[flag] !== "true")
     return flag === "FEATURE_RESEARCH_RUN_PRODUCER" ? "RUN_PRODUCER_OFF" : "PROFILE_FLAG_OFF";

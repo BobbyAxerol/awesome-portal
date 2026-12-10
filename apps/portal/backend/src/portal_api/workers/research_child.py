@@ -867,7 +867,7 @@ def _run_p04_delta_smoke(receipt: dict[str, Any], *, receipt_dir: Path | None = 
     from portal_api.domain.research_engine_qualification import validate_engine_qualification_binding
     qualification_binding = receipt.get("qualification_binding")
     engine_version = validate_engine_qualification_binding(qualification_binding,
-        release_id="er_quantbt_110" if qualification_binding is not None else "er_quantbt_111",
+        release_id="er_quantbt_110" if qualification_binding is not None else "er_quantbt_130",
         profile_id="p04.fixed-qualification.v1",
         adapter_contract_digest=qualification_binding.get("adapter_contract_digest", "") if qualification_binding else "",
         confined_child=True)

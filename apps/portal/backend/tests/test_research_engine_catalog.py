@@ -44,8 +44,8 @@ from portal_api.services.research_engine_catalog import (
 
 PORTAL_ROOT = Path(__file__).resolve().parents[2]
 REGISTRY_ROOT = PORTAL_ROOT / "registry"
-ENGINE_RECORD_SHA256 = "6087fef28710d6d4e5d442a36a57a9e2b0ba8e78f657358563911b86845c835d"
-NATIVE_RECORD_SHA256 = "998c19c56c0e7f8f66269fdbf54667575ab6f9ba779ce1711e9e83dd0b1c21f9"
+ENGINE_RECORD_SHA256 = "893502cff8c740b3a8f29acc042ec771c3a50961366cff80369fabc6fee61164"
+NATIVE_RECORD_SHA256 = "29f105c1f7ec56f88293a80c83ad293f1407fbeeafddf9aaa19cfbe633c4ee5a"
 
 
 def _load(path: Path) -> dict[str, object]:
@@ -83,15 +83,15 @@ def test_p04_t01_release_provenance_current_and_historical_identity() -> None:
         release for release in catalog.releases if release.role == "historical_reader"
     )
 
-    assert current.release_id == "er_quantbt_111"
-    assert current.version == "1.1.1"
+    assert current.release_id == "er_quantbt_130"
+    assert current.version == "1.3.0"
     assert current.dist_info_record_sha256 == ENGINE_RECORD_SHA256
     assert current.native_dependency is not None
-    assert current.native_dependency.version == "0.4.2"
+    assert current.native_dependency.version == "0.4.5"
     assert current.native_dependency.dist_info_record_sha256 == NATIVE_RECORD_SHA256
     assert importlib.metadata.version("quantbt-engine") == current.version
     assert installed_dist_info_record_hash("quantbt-engine") == ENGINE_RECORD_SHA256
-    assert importlib.metadata.version("quantbt-native") == "0.4.2"
+    assert importlib.metadata.version("quantbt-native") == "0.4.5"
     assert installed_dist_info_record_hash("quantbt-native") == NATIVE_RECORD_SHA256
 
     # The legacy identity is evidence for readers, not a second installed
@@ -461,7 +461,7 @@ def test_p04_t13_upgrade_default_is_disclosed_without_relabeling_history() -> No
     historical = next(item for item in catalog.releases if item.role == "historical_reader")
     routes = {item.route_id: item for item in catalog.routes}
 
-    assert current.release_id == "er_quantbt_111"
+    assert current.release_id == "er_quantbt_130"
     assert routes["signal_notional"].default_for_new_runs is True
     assert routes["pct_equity"].default_for_new_runs is False
     assert historical.release_id == "er_quantbt_108"
@@ -597,13 +597,13 @@ def test_rf02_t01_every_mode_fact_locator_matches_the_pinned_package() -> None:
     import hashlib
 
     distribution = importlib.metadata.distribution("quantbt-engine")
-    assert distribution.version == "1.1.1"
+    assert distribution.version == "1.3.0"
     record = {entry.split(",")[0]: entry.split(",")[1] for entry in (distribution.read_text("RECORD") or "").splitlines() if entry}
     locators = []
     for mode in _service().catalog.modes:
         facts = mode.facts
         assert facts is not None, mode.mode_id
-        assert facts.source_release_id == "er_quantbt_111"
+        assert facts.source_release_id == "er_quantbt_130"
         for fact in facts.schedules:
             locators.extend(fact.source)
             assert fact.cert_cap.source is not None

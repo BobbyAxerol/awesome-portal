@@ -6,6 +6,7 @@ import importlib.metadata
 import json
 import os
 import re
+import sqlite3
 import sys
 from dataclasses import dataclass, field, replace
 from datetime import datetime
@@ -21,6 +22,8 @@ from portal_api.domain.requests import ThreeWindowConfig
 
 REQUIRED_MARKET_COLUMNS = ("open", "high", "low", "close", "volume")
 CRYPTO_BINANCE_DATASET_ID = "crypto-binance-1m"
+CRYPTO_OKX_DATASET_ID = "crypto-okx-1m"
+OKX_OHLCV_RELEASE_DATASET_ID = "okx_ohlcv_1m_v1"
 VN_STOCK_DAILY_DATASET_ID = "vn-stock-daily"
 VN_STOCK_DAILY_RELEASE_DATASET_ID = "vn_stock_daily"
 VN_SOURCE_TIMEZONE = "Asia/Ho_Chi_Minh"
@@ -219,6 +222,9 @@ def normalize_market_frame(frame: pd.DataFrame) -> pd.DataFrame:
         index = index.tz_localize("UTC")
     else:
         index = index.tz_convert("UTC")
+    # Standardize to nanosecond resolution: DuckDB timestamps arrive as datetime64[us], which inflates QuantBT Sharpe annualization.
+    if index.unit != "ns":
+        index = index.as_unit("ns")
     normalized.index = index
 
     if not normalized.index.is_monotonic_increasing:
@@ -494,6 +500,191 @@ class ManifestMarketDataProvider:
         )
 
 
+class OkxOhlcv1mLoader:
+    """Read-only manifest-pinned reader for canonical OKX 1m swap OHLCV shards."""
+
+    VENUE = "OKX"
+    NEW_PATH_PARTS = ("crypto", "okx", "ohlcv", "dataset=okx_ohlcv_1m_v1")
+    RESAMPLE_SUPPORTED = True
+    SUPPORTED_TIMEFRAMES = ("1min", "5min", "15min", "30min", "1h", "4h", "1D")
+
+    def __init__(self, storage_root: str | Path | None = None) -> None:
+        raw_root = storage_root or os.getenv("HISTORICAL_MARKET_DATA_ROOT")
+        self._storage_root = Path(raw_root).resolve() if raw_root else None
+
+    def _root(self) -> Path:
+        if self._storage_root is None:
+            raise DatasetNotFoundError("HISTORICAL_MARKET_DATA_ROOT is not configured")
+        return self._storage_root
+
+    def _safe_relpath(self, rel_path: str) -> Path:
+        root = self._root()
+        rel = Path(str(rel_path))
+        if rel.is_absolute() or ".." in rel.parts:
+            raise DataSchemaError("OKX HMD relative path escapes storage root")
+        resolved = (root / rel).resolve()
+        if not resolved.is_relative_to(root):
+            raise DataSchemaError("OKX HMD resolved path escapes storage root")
+        return resolved
+
+    def _resolve_index_path(self) -> Path:
+        manifest_path = self._root() / "_primus_metadata" / "release_manifest.json"
+        if not manifest_path.is_file():
+            raise DatasetNotFoundError("historical storage release manifest is missing")
+        payload = json.loads(manifest_path.read_text(encoding="utf-8"))
+        entry = next(
+            (d for d in payload.get("datasets", []) if d.get("dataset_id") == OKX_OHLCV_RELEASE_DATASET_ID),
+            None,
+        )
+        if entry is None:
+            raise DatasetNotFoundError("OKX OHLCV dataset is not present in release manifest")
+        rel_ref = entry.get("release_index_reference") or {}
+        if not rel_ref.get("path"):
+            raise DataSchemaError("OKX OHLCV release_index_reference is missing")
+        rel_doc = json.loads(self._safe_relpath(rel_ref["path"]).read_text(encoding="utf-8"))
+        if rel_doc.get("status") != "ACCEPTED_PUBLIC_VENUE_SNAPSHOT":
+            raise DataSchemaError(f"OKX OHLCV release status not accepted: {rel_doc.get('status')}")
+        idx_ref = rel_doc.get("index") or {}
+        if not idx_ref.get("path"):
+            raise DataSchemaError("OKX OHLCV index reference is missing")
+        index_path = self._safe_relpath(idx_ref["path"])
+        if not index_path.is_file():
+            raise DatasetNotFoundError("OKX OHLCV index database is unavailable")
+        return index_path
+
+    def _open_index_ro(self) -> sqlite3.Connection:
+        return sqlite3.connect(f"file:{self._resolve_index_path()}?mode=ro", uri=True)
+
+    def research_symbol_catalog_rows(self) -> tuple[dict[str, object], ...]:
+        conn = self._open_index_ro()
+        try:
+            series_rows = conn.execute(
+                "SELECT id, market, instrument FROM series WHERE kind='bars' AND interval='1m' ORDER BY instrument LIMIT 512"
+            ).fetchall()
+            rows: list[dict[str, object]] = []
+            for series_id, market, instrument in series_rows:
+                symbol = str(instrument or "").strip().upper()
+                if not _SYMBOL_PATTERN.fullmatch(symbol):
+                    continue
+                part_bounds = conn.execute(
+                    "SELECT first_ms, last_ms FROM parts WHERE series_id=? ORDER BY first_ms",
+                    (series_id,),
+                ).fetchall()
+                months: set[tuple[int, int]] = set()
+                for p_first, p_last in part_bounds:
+                    cur = pd.Timestamp(int(p_first), unit="ms", tz="UTC").tz_localize(None).to_period("M")
+                    end_p = pd.Timestamp(int(p_last), unit="ms", tz="UTC").tz_localize(None).to_period("M")
+                    for period in pd.period_range(cur, end_p, freq="M"):
+                        months.add((period.year, period.month))
+                sorted_months = sorted(months)
+                rows.append({
+                    "symbol": symbol,
+                    "contract_kind": "PERPETUAL" if str(market or "").upper() == "SWAP" else str(market or "").upper() or None,
+                    "coverage": None if not sorted_months else {
+                        "first_month": f"{sorted_months[0][0]:04d}-{sorted_months[0][1]:02d}",
+                        "last_month": f"{sorted_months[-1][0]:04d}-{sorted_months[-1][1]:02d}",
+                        "months": len(sorted_months),
+                        "granularity": "MONTH_PARTITION",
+                    },
+                })
+            return tuple(rows)
+        finally:
+            conn.close()
+
+    def load_resampled(
+        self,
+        symbol: str,
+        *,
+        timeframe: str = "1min",
+        start_date: str | datetime | pd.Timestamp,
+        end_date: str | datetime | pd.Timestamp,
+        check_val: bool = True,
+        engine: str = "duckdb",
+    ) -> pd.DataFrame:
+        if engine not in {"duckdb", "pandas"}:
+            raise ValueError("resample engine must be duckdb or pandas")
+        normalized_symbol = str(symbol or "").strip().upper()
+        interval_ms = fixed_interval_milliseconds(timeframe)
+        start_ts = _utc_timestamp(start_date)
+        end_ts = _utc_timestamp(end_date)
+        assert start_ts is not None and end_ts is not None
+        start_ms = int(start_ts.as_unit("ns").value // 1_000_000)
+        end_ms = int(end_ts.as_unit("ns").value // 1_000_000)
+        empty = pd.DataFrame(columns=["time", "symbol", *REQUIRED_MARKET_COLUMNS])
+        if end_ms < start_ms:
+            return empty
+
+        conn = self._open_index_ro()
+        try:
+            series_row = conn.execute(
+                "SELECT id FROM series WHERE UPPER(instrument)=? AND kind='bars' AND interval='1m'",
+                (normalized_symbol,),
+            ).fetchone()
+            if series_row is None:
+                return empty
+            part_rows = conn.execute(
+                "SELECT path FROM parts WHERE series_id=? AND last_ms >= ? AND first_ms <= ? ORDER BY first_ms",
+                (series_row[0], start_ms, end_ms),
+            ).fetchall()
+        finally:
+            conn.close()
+
+        part_paths = [str(self._safe_relpath(rel)) for (rel,) in part_rows]
+        if not part_paths:
+            return empty
+
+        if engine == "duckdb":
+            import duckdb
+            query = """
+                SELECT
+                  (CAST(time AS BIGINT) - (CAST(time AS BIGINT) % CAST(? AS BIGINT))) AS bucket_ms,
+                  arg_min(CAST(open AS DOUBLE), CAST(time AS BIGINT)) AS open,
+                  max(CAST(high AS DOUBLE)) AS high,
+                  min(CAST(low AS DOUBLE)) AS low,
+                  arg_max(CAST(close AS DOUBLE), CAST(time AS BIGINT)) AS close,
+                  sum(CAST(volume AS DOUBLE)) AS volume
+                FROM read_parquet(?)
+                WHERE CAST(time AS BIGINT) >= ? AND CAST(time AS BIGINT) <= ?
+                GROUP BY 1
+                ORDER BY 1
+            """
+            with duckdb.connect() as db:
+                out = db.execute(query, [interval_ms, part_paths, start_ms, end_ms]).df()
+        else:
+            frames = []
+            for p_str in part_paths:
+                part_df = pd.read_parquet(p_str, columns=["time", *REQUIRED_MARKET_COLUMNS])
+                if part_df.empty:
+                    continue
+                t_ms = pd.to_numeric(part_df["time"], errors="raise").astype("int64")
+                mask = (t_ms >= start_ms) & (t_ms <= end_ms)
+                if not mask.any():
+                    continue
+                sub = part_df.loc[mask, ["time", *REQUIRED_MARKET_COLUMNS]].copy()
+                sub["time"] = t_ms.loc[mask].to_numpy()
+                for col in REQUIRED_MARKET_COLUMNS:
+                    sub[col] = pd.to_numeric(sub[col], errors="raise").astype("float64")
+                frames.append(sub)
+            if not frames:
+                return empty
+            combined = pd.concat(frames, ignore_index=True).sort_values("time", kind="mergesort")
+            combined["bucket_ms"] = (combined["time"] // interval_ms) * interval_ms
+            out = (
+                combined.groupby("bucket_ms", sort=True, as_index=False)
+                .agg(open=("open", "first"), high=("high", "max"), low=("low", "min"), close=("close", "last"), volume=("volume", "sum"))
+            )
+
+        if out.empty:
+            return empty
+        if check_val:
+            vals = out.loc[:, list(REQUIRED_MARKET_COLUMNS)].to_numpy(dtype=np.float64, copy=False)
+            if not np.isfinite(vals).all() or np.any(vals[:, :4] <= 0) or np.any(vals[:, 4] < 0):
+                raise DataSchemaError(f"invalid OKX OHLCV values in {normalized_symbol}")
+        out["time"] = pd.to_datetime(out["bucket_ms"].astype("int64"), unit="ms", utc=True).dt.as_unit("ns")
+        out["symbol"] = normalized_symbol
+        return out.loc[:, ["time", "symbol", *REQUIRED_MARKET_COLUMNS]]
+
+
 def load_historical_data_runtime(storage_root: str | Path) -> HistoricalDataRuntime:
     """Verify the approved installed wheel and accepted canonical storage release."""
     root = Path(storage_root).resolve()
@@ -561,8 +752,11 @@ def load_historical_data_runtime(storage_root: str | Path) -> HistoricalDataRunt
         release_tag=str(git["tag"]),
         dataset_release_id=BINANCE_RELEASE_DATASET_ID,
         loader_class=loader_module.CryptoBinance1m,
-        additional_loaders=(("crypto-binance-spot-1m", loader_module.CryptoBinanceSpot1m),
-                            ("crypto-binance-quarterly-1m", loader_module.CryptoBinanceQuarterly1m)),
+        additional_loaders=(
+            ("crypto-binance-spot-1m", loader_module.CryptoBinanceSpot1m),
+            ("crypto-binance-quarterly-1m", loader_module.CryptoBinanceQuarterly1m),
+            (CRYPTO_OKX_DATASET_ID, OkxOhlcv1mLoader),
+        ),
     )
 
 
@@ -996,7 +1190,7 @@ class HistoricalMarketDataProvider:
         for key, loader in getattr(self._runtime, "additional_loaders", ()):
             mounted = self._runtime.storage_root.joinpath(*loader.NEW_PATH_PARTS).is_dir()
             additional.append(DatasetDescriptor(
-                dataset_id=key, symbol=None, venue="BINANCE", timeframe=None,
+                dataset_id=key, symbol=None, venue=getattr(loader, "VENUE", "BINANCE"), timeframe=None,
                 source_path=None, dynamic_query=True, supported_timeframes=self._published_timeframes(key),
                 source_class="historical_market_data",
                 availability="available" if mounted else "unavailable",
@@ -1047,6 +1241,8 @@ class HistoricalMarketDataProvider:
         if self._runtime is None:
             raise DatasetNotFoundError(f"no symbol catalog for dataset_id: {dataset_id}")
         loader = self._loader_class(dataset_id)
+        if isinstance(loader, type) and hasattr(loader, "research_symbol_catalog_rows"):
+            return loader(self._runtime.storage_root).research_symbol_catalog_rows()
         parts = self.FUTURES_1M_COMPONENT if dataset_id == CRYPTO_BINANCE_DATASET_ID else loader.NEW_PATH_PARTS
         root = self._runtime.storage_root.joinpath(*parts)
         quarterly_symbols = set(loader()._discover_symbols()) if dataset_id == "crypto-binance-quarterly-1m" else None
@@ -1097,7 +1293,10 @@ class HistoricalMarketDataProvider:
             return self._loader_factory()
         if self._runtime is None:  # pragma: no cover - constructor invariant
             raise DatasetNotFoundError("historical reader runtime is unavailable")
-        return self._loader_class(dataset_id)()
+        loader_cls = self._loader_class(dataset_id)
+        if isinstance(loader_cls, type) and issubclass(loader_cls, OkxOhlcv1mLoader):
+            return loader_cls(storage_root=self._runtime.storage_root)
+        return loader_cls()
 
     def load(self, query: MarketDataQuery) -> PreparedMarketData:
         if query.dataset_id not in {d.dataset_id for d in self.list_datasets() if d.availability == "available"}:
@@ -1166,10 +1365,11 @@ class HistoricalMarketDataProvider:
         frame = frame.loc[utc_index < closed_end]
         if frame.empty:
             raise DatasetNotFoundError("no closed historical bars in the bounded source range")
+        loader_cls = self._loader_class(query.dataset_id) if self._runtime is not None else type(loader)
         descriptor = DatasetDescriptor(
             dataset_id=query.dataset_id,
             symbol=normalized_symbol,
-            venue="BINANCE",
+            venue=getattr(loader_cls, "VENUE", getattr(loader, "VENUE", "BINANCE")),
             timeframe=normalized_timeframe,
             dynamic_query=True,
             supported_timeframes=supported,
@@ -1179,31 +1379,34 @@ class HistoricalMarketDataProvider:
             excluded_scopes=HISTORICAL_EXCLUDED_SCOPES,
             source_timezone="UTC",
         )
+        metadata = {
+            "provider": "CryptoBinance1m" if query.dataset_id == CRYPTO_BINANCE_DATASET_ID else type(loader).__name__,
+            "source_resolution": "1min",
+            "source_timezone": "UTC",
+            "requested_timeframe": normalized_timeframe,
+            "reader_timeframe": native_timeframe,
+            "clock_basis": "UTC_FIXED_INTERVAL_OPEN_TIME_V1",
+            "closed_bar_policy": "INTERVAL_END_AT_OR_BEFORE_AS_OF_V1",
+            "observed_as_of_utc_ms": observed_as_of_ms,
+            "target_interval_ms": interval_ms,
+            "requested_start": start.isoformat(),
+            "requested_end_exclusive": end.isoformat(),
+            "resample_engine": self._engine,
+            "check_val": self._check_val,
+            "load_seconds": round(load_seconds, 6),
+            **(self._runtime.provenance() if self._runtime is not None else {
+                "source_class": "historical_market_data",
+                "usage_scope": "backtest,research",
+                "reader_version": "test-double",
+                "loader_contract": HISTORICAL_LOADER_CONTRACT,
+                "dataset_release_id": BINANCE_RELEASE_DATASET_ID,
+            }),
+        }
+        if query.dataset_id == CRYPTO_OKX_DATASET_ID:
+            metadata["dataset_release_id"] = OKX_OHLCV_RELEASE_DATASET_ID
         return prepare_bounded_market_data(
             frame,
             descriptor,
             query,
-            load_metadata={
-                "provider": "CryptoBinance1m" if query.dataset_id == CRYPTO_BINANCE_DATASET_ID else type(loader).__name__,
-                "source_resolution": "1min",
-                "source_timezone": "UTC",
-                "requested_timeframe": normalized_timeframe,
-                "reader_timeframe": native_timeframe,
-                "clock_basis": "UTC_FIXED_INTERVAL_OPEN_TIME_V1",
-                "closed_bar_policy": "INTERVAL_END_AT_OR_BEFORE_AS_OF_V1",
-                "observed_as_of_utc_ms": observed_as_of_ms,
-                "target_interval_ms": interval_ms,
-                "requested_start": start.isoformat(),
-                "requested_end_exclusive": end.isoformat(),
-                "resample_engine": self._engine,
-                "check_val": self._check_val,
-                "load_seconds": round(load_seconds, 6),
-                **(self._runtime.provenance() if self._runtime is not None else {
-                    "source_class": "historical_market_data",
-                    "usage_scope": "backtest,research",
-                    "reader_version": "test-double",
-                    "loader_contract": HISTORICAL_LOADER_CONTRACT,
-                    "dataset_release_id": BINANCE_RELEASE_DATASET_ID,
-                }),
-            },
+            load_metadata=metadata,
         )

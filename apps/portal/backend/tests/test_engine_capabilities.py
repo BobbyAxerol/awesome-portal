@@ -22,7 +22,7 @@ from portal_api.services.engine_capabilities import (
 
 PORTAL_ROOT = Path(__file__).resolve().parents[2]
 REGISTRY_ROOT = PORTAL_ROOT / "registry"
-PINNED_RECORD_SHA256 = "6087fef28710d6d4e5d442a36a57a9e2b0ba8e78f657358563911b86845c835d"
+PINNED_RECORD_SHA256 = "893502cff8c740b3a8f29acc042ec771c3a50961366cff80369fabc6fee61164"
 
 
 def _load_json(path: Path) -> dict[str, object]:
@@ -60,7 +60,7 @@ def test_manifest_loads_with_pinned_release_and_capabilities() -> None:
     assert len(manifest.engine_releases) == 1
     release = manifest.engine_releases[0]
     assert release.package == "quantbt-engine"
-    assert release.version == "1.1.1"
+    assert release.version == "1.3.0"
     assert release.dist_info_record_sha256 == PINNED_RECORD_SHA256
     assert [capability.protocol for capability in manifest.capabilities] == [
         "three_window_decay",
@@ -70,10 +70,10 @@ def test_manifest_loads_with_pinned_release_and_capabilities() -> None:
 
 
 def test_installed_engine_matches_pinned_dist_info_record() -> None:
-    assert importlib.metadata.version("quantbt-engine") == "1.1.1"
+    assert importlib.metadata.version("quantbt-engine") == "1.3.0"
     assert installed_dist_info_record_hash("quantbt-engine") == PINNED_RECORD_SHA256
     results = _service().verify_installed()
-    assert results["er_quantbt_111"]["ok"] is True
+    assert results["er_quantbt_130"]["ok"] is True
 
 
 def test_record_fingerprint_is_installer_independent_and_payload_sensitive(
@@ -221,7 +221,7 @@ def test_synthetic_certified_capability_passes_preflight_without_code_change(
                 "capability_id": "CAP_SYNTHETIC_PROTOCOL",
                 "protocol": "synthetic_protocol",
                 "endpoint_id": "walk_forward",
-                "engine_release_id": "er_quantbt_111",
+                "engine_release_id": "er_quantbt_130",
                 "certified": True,
                 "requirements": {
                     "backend": "python",
@@ -261,7 +261,7 @@ async def test_capabilities_endpoint_is_read_only_and_safe() -> None:
     assert response.status_code == 200
     payload = response.json()
     assert payload["schema_version"] == "engine-capabilities.v1"
-    assert payload["installed"]["er_quantbt_111"]["ok"] is True
+    assert payload["installed"]["er_quantbt_130"]["ok"] is True
     assert [item["certified"] for item in payload["capabilities"]] == [True, True]
     encoded = json.dumps(payload)
     assert "dist_info_record_sha256" not in encoded  # digest hidden from public doc

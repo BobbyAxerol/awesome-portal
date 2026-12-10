@@ -61,8 +61,8 @@ def validate_vn_observed_fixed_spec(spec: dict) -> None:
     data, client, windows = spec.get("data"), spec.get("client"), spec.get("windows")
     if not isinstance(data, dict) or any(data.get(key) != _PROFILE[key] for key in ("dataset_id", "symbol", "timeframe")):
         raise ValueError("VN observed fixed profile admits only qualified FPT source daily bars")
-    if not isinstance(client, dict) or client.get("engine_release_id") != "er_quantbt_111":
-        raise ValueError("VN observed fixed profile requires QuantBT 1.1.1")
+    if not isinstance(client, dict) or client.get("engine_release_id") not in {"er_quantbt_111", "er_quantbt_130"}:
+        raise ValueError("VN observed fixed profile requires QuantBT 1.1.1 or 1.3.0")
     if not isinstance(windows, dict) or set(windows) != {"is", "oos", "holdout"}:
         raise ValueError("VN observed fixed profile requires its three source windows")
     pairs = []

@@ -450,8 +450,8 @@ class ResearchRunProducerEnvelope(PortalModel):
         ):
             raise ValueError("the imported Alpha profile accepts only one fixed three-window signal-notional run")
         client = spec.get("client")
-        if not isinstance(client, dict) or client.get("engine_release_id") != profile["engine_release_id"]:
-            raise ValueError("the imported Alpha profile is bound to QuantBT 1.1.1")
+        if not isinstance(client, dict) or client.get("engine_release_id") not in {profile["engine_release_id"], "er_quantbt_130"}:
+            raise ValueError("the imported Alpha profile is bound to QuantBT 1.1.1 or 1.3.0")
 
     def _validate_delta_wfo_profile(self) -> None:
         """Accept only the exact W1 §1.1 Delta signal-notional WFO profile."""

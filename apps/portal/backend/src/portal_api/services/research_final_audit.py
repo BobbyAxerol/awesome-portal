@@ -172,7 +172,7 @@ def prepare_pinned_audit_target(store_root: Path, pins: PinnedAuditPreparation) 
     if row["source_ordinal"] != 0 or not isinstance(row["parameters_json"], str):
         raise ValueError("AUDIT_EXACT_GLOBAL_SELECTION_REQUIRED")
     target = PinnedSelectionAuditTarget.model_validate({**pins.model_dump(mode="json"),
-        "schema_version": "research.pinned-selection-audit-target.v1", "engine_version": "1.1.1",
+        "schema_version": "research.pinned-selection-audit-target.v1", "engine_version": "1.3.0",
         "source_config_raw": config_raw.decode("utf-8"), "source_config_digest": config["sha256"],
         "source_selection_kind": "P05_SELECTION_PARAMETERS_JSON", "source_selection_raw": row["parameters_json"],
         "source_selection_digest": hashlib.sha256(row["parameters_json"].encode("utf-8")).hexdigest(),
