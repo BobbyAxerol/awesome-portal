@@ -118,9 +118,12 @@ interface ObsCapitalBucket {
   initial: number; hasInitial: boolean;
   added: number; hasAdded: boolean;
   returned: number; hasReturned: boolean;
+  returnedPrincipal: number; hasReturnedPrincipal: boolean;
+  returnedRealized: number; hasReturnedRealized: boolean;
   netExternal: number; hasNetExternal: boolean;
   nav: number; hasNav: boolean;
   realized: number; hasRealized: boolean;
+  activeRealized: number; hasActiveRealized: boolean;
   unrealized: number; hasUnrealized: boolean;
   netPnl: number; hasNetPnl: boolean;
   archivedRealized: number; hasArchivedRealized: boolean;
@@ -143,9 +146,12 @@ function aggregateObservedCapital(portfolios: readonly ObservedPortfolioItem[] |
       initial: 0, hasInitial: false,
       added: 0, hasAdded: false,
       returned: 0, hasReturned: false,
+      returnedPrincipal: 0, hasReturnedPrincipal: false,
+      returnedRealized: 0, hasReturnedRealized: false,
       netExternal: 0, hasNetExternal: false,
       nav: 0, hasNav: false,
       realized: 0, hasRealized: false,
+      activeRealized: 0, hasActiveRealized: false,
       unrealized: 0, hasUnrealized: false,
       netPnl: 0, hasNetPnl: false,
       archivedRealized: 0, hasArchivedRealized: false,
@@ -161,8 +167,8 @@ function aggregateObservedCapital(portfolios: readonly ObservedPortfolioItem[] |
     };
     const addM = (
       raw: string | null | undefined,
-      sumKey: "initial" | "added" | "returned" | "netExternal" | "nav" | "realized" | "unrealized" | "netPnl" | "archivedRealized" | "budget" | "balance" | "balanceFree" | "cashLocked" | "allocated" | "recalling" | "headroom" | "archivedResidual",
-      flagKey: "hasInitial" | "hasAdded" | "hasReturned" | "hasNetExternal" | "hasNav" | "hasRealized" | "hasUnrealized" | "hasNetPnl" | "hasArchivedRealized" | "hasBudget" | "hasBalance" | "hasBalanceFree" | "hasCashLocked" | "hasAllocated" | "hasRecalling" | "hasHeadroom" | "hasArchivedResidual",
+      sumKey: "initial" | "added" | "returned" | "returnedPrincipal" | "returnedRealized" | "netExternal" | "nav" | "realized" | "activeRealized" | "unrealized" | "netPnl" | "archivedRealized" | "budget" | "balance" | "balanceFree" | "cashLocked" | "allocated" | "recalling" | "headroom" | "archivedResidual",
+      flagKey: "hasInitial" | "hasAdded" | "hasReturned" | "hasReturnedPrincipal" | "hasReturnedRealized" | "hasNetExternal" | "hasNav" | "hasRealized" | "hasActiveRealized" | "hasUnrealized" | "hasNetPnl" | "hasArchivedRealized" | "hasBudget" | "hasBalance" | "hasBalanceFree" | "hasCashLocked" | "hasAllocated" | "hasRecalling" | "hasHeadroom" | "hasArchivedResidual",
     ) => {
       if (raw !== null && raw !== undefined && raw !== "" && Number.isFinite(Number(raw))) {
         cur[sumKey] += Number(raw);
@@ -172,9 +178,12 @@ function aggregateObservedCapital(portfolios: readonly ObservedPortfolioItem[] |
     addM(p.capitalFlow.initialFunds, "initial", "hasInitial");
     addM(p.capitalFlow.addedFunds, "added", "hasAdded");
     addM(p.capitalFlow.returnedCapital, "returned", "hasReturned");
+    addM(p.capitalFlow.returnedPrincipal ?? p.returnedPrincipal, "returnedPrincipal", "hasReturnedPrincipal");
+    addM(p.capitalFlow.returnedRealizedPnl ?? p.returnedRealizedPnl, "returnedRealized", "hasReturnedRealized");
     addM(p.capitalFlow.netExternalFlows ?? p.netExternalFlows, "netExternal", "hasNetExternal");
     addM(p.capitalFlow.nav ?? p.nav, "nav", "hasNav");
     addM(p.capitalFlow.realizedPnl ?? p.realizedPnl, "realized", "hasRealized");
+    addM(p.capitalFlow.activeRealizedPnl ?? p.activeRealizedPnl, "activeRealized", "hasActiveRealized");
     addM(p.capitalFlow.unrealizedPnl ?? p.unrealizedPnl, "unrealized", "hasUnrealized");
     addM(p.capitalFlow.netPnl ?? p.netPnl, "netPnl", "hasNetPnl");
     addM(p.capitalFlow.archivedRealizedPnl ?? p.archivedRealizedPnl, "archivedRealized", "hasArchivedRealized");
@@ -390,7 +399,7 @@ function SeriesCell({ label, read, window, gapIds, observed = null, signed = fal
 function FigureUnit({ text }: { text: string }) {
   const match = /^(.*\S) ([A-Z][A-Z0-9]{1,5})$/.exec(text);
   if (match === null) return <span className="exec-ov-fig">{text}</span>;
-  return <><span className="exec-ov-fig" data-long={match[1].length > 15 ? "true" : undefined}>{match[1]}</span><span className="exec-ov-unit">{" "}{match[2]}</span></>;
+  return <><span className="exec-ov-fig" data-long={match[1].length > 9 ? "true" : undefined}>{match[1]}</span><span className="exec-ov-unit">{" "}{match[2]}</span></>;
 }
 
 /** The Capital panel's NAV row: the same latest published NAV point as the NAV tile, or the same gap. Nothing is computed. */
@@ -521,12 +530,12 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
     () => ({ environment: url.value.env, metric: "NAV", window: url.value.window, subjects: [{ subjectType: "FUND" }], ...(workspaceId ? { workspaceId } : {}) }),
     [url.value.env, url.value.window, workspaceId],
   );
-  const nav = useManagerSeries(api, true, navQuery, liveNonce);
+  const nav = useManagerSeries(api, true, navQuery, seriesNonce, reads.pollTick);
   // Core Observed (build-time key `observed`, OFF by default): one fund-level read, a labelled FALLBACK for the cells the qualified read does not publish.
   const observedOn = observed ?? isV2Screen("observed");
   const observedEnv = (OBSERVED_ENVIRONMENTS as readonly string[]).includes(url.value.env) ? (url.value.env as ObservedOverviewEnvironment) : null;
   const observedRead = useObservedOverview(api, observedOn, observedEnv, liveNonce);
-  const observedBody = observedRead.phase === "ready" ? observedRead.value : null;
+  const observedBody = observedRead.phase === "ready" ? observedRead.value : observedRead.phase === "loading" ? observedRead.last : null;
   const observedSeriesRead = useObservedOverviewSeries(api, observedOn, url.value.env, url.value.window, liveNonce);
   const observedPortfoliosRead = useObservedPortfolios(api, observedOn, url.value.env, url.value.window, liveNonce);
   const obsByCcy = useMemo(
@@ -546,11 +555,11 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
   // The Net PnL and Return tiles ask the same port for the same fund once the NAV read says the series is served; a typed refusal keeps its ids.
   const pnlQuery = useMemo<ManagerSeriesQuery>(() => ({ ...navQuery, metric: "NET_PNL" }), [navQuery]);
   const returnQuery = useMemo<ManagerSeriesQuery>(() => ({ ...navQuery, metric: "RETURN" }), [navQuery]);
-  const pnlRead = useManagerSeries(api, serves, pnlQuery, liveNonce);
-  const returnRead = useManagerSeries(api, serves, returnQuery, liveNonce);
+  const pnlRead = useManagerSeries(api, serves, pnlQuery, seriesNonce, reads.pollTick);
+  const returnRead = useManagerSeries(api, serves, returnQuery, seriesNonce, reads.pollTick);
   // The drawdown strip: the same fund, window and environment, metric DRAWDOWN (WP-K), asked once the port serves the fund.
   const drawdownQuery = useMemo<ManagerSeriesQuery>(() => ({ ...navQuery, metric: "DRAWDOWN" }), [navQuery]);
-  const drawdownRead = useManagerSeries(api, serves, drawdownQuery, liveNonce);
+  const drawdownRead = useManagerSeries(api, serves, drawdownQuery, seriesNonce, reads.pollTick);
   const measureRead = metric === "NAV" ? nav : metric === "NET_PNL" ? pnlRead : returnRead;
   // The fund's Manager dataset for the same environment and window: capital statements per economic partition (and Net PnL where a
   // partition publishes it). A refusal or a missing surface leaves every cell on its own `Not published`.
@@ -749,7 +758,7 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
         </div>
       </header>
 
-      {!serves && statements.length === 0 && observedBody === null && fundRead.phase !== "loading" && nav.phase !== "loading" ? (() => {
+      {!serves && statements.length === 0 && observedBody === null && obsEntries.length === 0 && fundRead.phase !== "loading" && nav.phase !== "loading" && observedRead.phase !== "loading" && observedPortfoliosRead.phase !== "loading" ? (() => {
         const activeBooks = (["paper", "sandbox", "live"] as const)
           .filter((envKey) => envKey !== url.value.env && (fleet?.summary?.stageCounts[envKey.toUpperCase()] ?? 0) > 0)
           .map((envKey) => ({ env: envKey, label: ENV_WORD[envKey] ?? envKey, count: fleet!.summary!.stageCounts[envKey.toUpperCase()] ?? 0 }));
@@ -815,12 +824,21 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
         })();
         const hasActiveObsNav = !navPublished && obsEntries.some(([, v]) => v.hasNav);
         const hasActiveObsPnl = netPnlList === null && obsEntries.some(([, v]) => v.hasRealized || v.hasUnrealized);
-        const kpiCols = hasActiveObsPnl ? 7 : 6;
+        const kpiCols = hasActiveObsPnl ? 6 : 5;
         const obsRealizedItems = obsEntries.filter(([, v]) => v.hasRealized);
         const obsUnrealizedItems = obsEntries.filter(([, v]) => v.hasUnrealized);
         const obsNavItems = obsEntries.filter(([, v]) => v.hasNav);
         const realizedTopTone = obsRealizedItems.length > 0 ? signTone(obsRealizedItems[0]![1].realized) : undefined;
         const unrealizedTopTone = obsUnrealizedItems.length > 0 ? signTone(obsUnrealizedItems[0]![1].unrealized) : undefined;
+        const incidentText = incidents.value === null ? "\u2014" : incidents.atLeast ? (incidents.value === 0 ? "None seen" : `at least ${incidents.value}`) : String(incidents.value);
+        const combinedAccent: CellAccent | undefined =
+          (incidents.value !== null && incidents.value > 0)
+            ? "alert"
+            : (needs !== null && needs.items.length > 0) || (unacknowledged !== null && unacknowledged > 0)
+              ? "warn"
+              : attention.text !== null || incidents.value === 0
+                ? "ok"
+                : undefined;
         return (
       <dl className="exec-blk-kpis exec-ov-kpis" aria-label="Fund figures" style={{ "--exec-kpi-n": kpiCols } as CSSProperties}>
         {hasActiveObsNav ? (
@@ -828,7 +846,7 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
             label="NAV"
             accent="nav"
             flash={navFlash}
-            note={<span title="Active book mark-to-market equity (excludes returned archived accounts)">Active book · live MTM</span>}
+            note={<span title="Active book mark-to-market equity (net external flows + lifetime net PnL)">Active book · live MTM</span>}
           >
             {obsNavItems.map(([ccy, v]) => (
               <span key={ccy} style={{ display: "block" }}>
@@ -850,24 +868,24 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
               accent={realizedTopTone}
               flash={pnlFlash}
               note={(() => {
-                const arch = obsEntries.filter(([, v]) => v.hasArchivedRealized);
-                if (arch.length > 0) {
-                  const [c, v] = arch[0]!;
-                  const life = v.realized + v.archivedRealized;
+                const withSplit = obsEntries.filter(([, v]) => v.hasArchivedRealized);
+                if (withSplit.length > 0) {
+                  const [c, v] = withSplit[0]!;
+                  const activePart = v.hasActiveRealized ? v.activeRealized : v.realized - v.archivedRealized;
                   return (
-                    <span title={`Active net realized (after fees & funding) + Archived (${v.archivedRealized.toFixed(2)}) = Lifetime ${life.toFixed(2)} ${c}`}>
-                      Active net · Archived {withPlus(seriesValueText({ unit: "MONEY", ratioScale: null, currency: c }, String(v.archivedRealized)), signTone(v.archivedRealized))}
+                    <span title={`Lifetime realized = Active (${activePart.toFixed(2)}) + Archived (${v.archivedRealized.toFixed(2)}) = ${v.realized.toFixed(2)} ${c}`}>
+                      Active {withPlus(seriesValueText({ unit: "MONEY", ratioScale: null, currency: c }, String(activePart)), signTone(activePart))} · Arch. {withPlus(seriesValueText({ unit: "MONEY", ratioScale: null, currency: c }, String(v.archivedRealized)), signTone(v.archivedRealized))}
                     </span>
                   );
                 }
-                return <span title="Cumulative active realized PnL net of fees and funding">Total cumulative · net of fees</span>;
+                return <span title="Cumulative lifetime realized PnL net of fees and funding">Lifetime cumulative · net of fees</span>;
               })()}
             >
               {obsRealizedItems.map(([ccy, v]) => {
                 const t = signTone(v.realized);
                 return (
                   <span key={ccy} style={{ display: "block" }}>
-                    <span className="exec-ov-num" data-tone={t} title={`Active realized ${v.realized} ${ccy}`}>
+                    <span className="exec-ov-num" data-tone={t} title={`Lifetime realized ${v.realized} ${ccy}`}>
                       <FigureUnit text={withPlus(seriesValueText({ unit: "MONEY", ratioScale: null, currency: ccy }, String(v.realized)), t)} />
                     </span>
                   </span>
@@ -877,7 +895,18 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
             <Cell
               label="Unrealized PnL"
               accent={unrealizedTopTone}
-              note={<span title="Live open positions mark-to-market unrealized PnL">Open positions · MTM</span>}
+              note={(() => {
+                const netItem = obsEntries.find(([, v]) => v.hasNetPnl);
+                if (netItem) {
+                  const [c, v] = netItem;
+                  return (
+                    <span title={`Realized + Unrealized = Lifetime Net PnL (${v.netPnl.toFixed(2)} ${c})`}>
+                      Net PnL {withPlus(seriesValueText({ unit: "MONEY", ratioScale: null, currency: c }, String(v.netPnl)), signTone(v.netPnl))}
+                    </span>
+                  );
+                }
+                return <span title="Live open positions mark-to-market unrealized PnL">Open positions · MTM</span>;
+              })()}
             >
               {obsUnrealizedItems.map(([ccy, v]) => {
                 const t = signTone(v.unrealized);
@@ -926,13 +955,18 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
         ) : (
           <Cell label="Drawdown"><Gap ids="FE-013, FE-025" /></Cell>
         )}
-        <Cell label="Open incidents" accent={incidents.value === null ? undefined : incidents.value > 0 ? "alert" : "ok"} note={<Link className="exec-ov-link" to={ctx("/execution/operations")} title="Incidents in the ranked list">Operations</Link>}>
-          {incidents.value === null ? <AbsentValue className="exec-ov-na" /> : <KpiCount text={incidents.atLeast ? (incidents.value === 0 ? "None seen" : `at least ${incidents.value}`) : String(incidents.value)} />}
-        </Cell>
         <Cell
-          label="Needs attention"
-          accent={(needs !== null && needs.items.length > 0) || (unacknowledged !== null && unacknowledged > 0) ? "warn" : attention.text !== null ? "ok" : undefined}
-          note={reads.operations.phase === "loading" ? "Awaiting acknowledgement: reading" : unacknowledged === null ? <>Awaiting acknowledgement: <AbsentValue className="exec-ov-na" /></> : <>Awaiting acknowledgement: <b className="exec-ov-num">{unacknowledged}</b></>}
+          label="Incidents & Attention"
+          accent={combinedAccent}
+          note={
+            <>
+              <span>Open incidents: <b className="exec-ov-num" data-testid="ov-incidents-count">{incidentText}</b></span>
+              {" · "}
+              {reads.operations.phase === "loading" ? "Awaiting acknowledgement: reading" : unacknowledged === null ? <>Awaiting acknowledgement: <AbsentValue className="exec-ov-na" /></> : <>Awaiting acknowledgement: <b className="exec-ov-num">{unacknowledged}</b></>}
+              {" · "}
+              <Link className="exec-ov-link" to={ctx("/execution/operations")} title="Incidents and operations queue">Operations</Link>
+            </>
+          }
         >
           {attention.text === null ? <AbsentValue className="exec-ov-na" /> : <KpiCount text={attention.text} />}
         </Cell>
@@ -984,8 +1018,8 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
         <SectionPanel title="Capital" aside={ENV_WORD[url.value.env] ?? url.value.env}>
           {(() => {
             const renderObsCapital = (
-              flagKey: "hasInitial" | "hasAdded" | "hasReturned" | "hasNetExternal" | "hasNav" | "hasRealized" | "hasUnrealized" | "hasBudget" | "hasBalance" | "hasCashLocked" | "hasAllocated" | "hasRecalling" | "hasHeadroom",
-              sumKey: "initial" | "added" | "returned" | "netExternal" | "nav" | "realized" | "unrealized" | "budget" | "balance" | "cashLocked" | "allocated" | "recalling" | "headroom",
+              flagKey: "hasInitial" | "hasAdded" | "hasReturned" | "hasNetExternal" | "hasNav" | "hasRealized" | "hasUnrealized" | "hasNetPnl" | "hasBudget" | "hasBalance" | "hasCashLocked" | "hasAllocated" | "hasRecalling" | "hasHeadroom",
+              sumKey: "initial" | "added" | "returned" | "netExternal" | "nav" | "realized" | "unrealized" | "netPnl" | "budget" | "balance" | "cashLocked" | "allocated" | "recalling" | "headroom",
               opts?: { signed?: boolean; eventKind?: ObservedCapitalFlowEvent["kind"]; extraHint?: (b: ObsCapitalBucket, ccy: string) => string | null },
             ) => {
               const items = obsEntries.filter(([, v]) => v[flagKey]);
@@ -1017,13 +1051,26 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
               switch (key) {
                 case "initial_funds": return renderObsCapital("hasInitial", "initial", { eventKind: "INITIAL" });
                 case "added_funds": return renderObsCapital("hasAdded", "added", { eventKind: "ADDED" });
-                case "returned_capital": return renderObsCapital("hasReturned", "returned", { eventKind: "RETURNED" });
+                case "returned_capital": return renderObsCapital("hasReturned", "returned", {
+                  eventKind: "RETURNED",
+                  extraHint: (b, ccy) => b.hasReturnedPrincipal && b.hasReturnedRealized
+                    ? `Princ. ${seriesValueText({ unit: "MONEY", ratioScale: null, currency: ccy }, String(b.returnedPrincipal))} · Realized ${withPlus(seriesValueText({ unit: "MONEY", ratioScale: null, currency: ccy }, String(b.returnedRealized)), signTone(b.returnedRealized))}`
+                    : null,
+                });
                 case "net_external_flows": return renderObsCapital("hasNetExternal", "netExternal", { extraHint: () => "Initial + Added - Returned" });
                 case "realized_pnl": return renderObsCapital("hasRealized", "realized", {
                   signed: true,
-                  extraHint: (b, ccy) => b.hasArchivedRealized ? `Archived ${withPlus(seriesValueText({ unit: "MONEY", ratioScale: null, currency: ccy }, String(b.archivedRealized)), signTone(b.archivedRealized))}` : null,
+                  extraHint: (b, ccy) => {
+                    if (!b.hasArchivedRealized) return null;
+                    const activePart = b.hasActiveRealized ? b.activeRealized : b.realized - b.archivedRealized;
+                    return `Active ${withPlus(seriesValueText({ unit: "MONEY", ratioScale: null, currency: ccy }, String(activePart)), signTone(activePart))} · Arch. ${withPlus(seriesValueText({ unit: "MONEY", ratioScale: null, currency: ccy }, String(b.archivedRealized)), signTone(b.archivedRealized))}`;
+                  },
                 });
                 case "unrealized_pnl": return renderObsCapital("hasUnrealized", "unrealized", { signed: true });
+                case "net_pnl": return renderObsCapital("hasNetPnl", "netPnl", {
+                  signed: true,
+                  extraHint: () => "Realized + Unrealized",
+                });
                 case "current_budget": return renderObsCapital("hasBudget", "budget");
                 case "balance_total": return renderObsCapital("hasBalance", "balance", {
                   extraHint: (b, ccy) => b.hasArchivedResidual ? `Active only · Arch. ${seriesValueText({ unit: "MONEY", ratioScale: null, currency: ccy }, String(b.archivedResidual))}` : null,
@@ -1049,6 +1096,7 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
                   { key: "net_external_flows", label: "Net external flows" },
                   { key: "realized_pnl", label: "Realized PnL" },
                   { key: "unrealized_pnl", label: "Unrealized PnL" },
+                  { key: "net_pnl", label: "Net PnL" },
                   { key: "cash_locked", label: "Cash locked" },
                   { key: "recalling", label: "Recalling" },
                   { key: "headroom", label: "Headroom" },
@@ -1113,7 +1161,7 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
                       }
                       if (obsNode === null) return null;
                       return (
-                        <tr key={`obs-${row.key}`} data-total={row.key === "net_external_flows" ? "true" : undefined}>
+                        <tr key={`obs-${row.key}`} data-total={row.key === "net_external_flows" || row.key === "net_pnl" ? "true" : undefined}>
                           <th scope="row">{row.label}</th>
                           <td>{obsNode}</td>
                         </tr>

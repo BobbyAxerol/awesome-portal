@@ -81,6 +81,11 @@ export interface ObservedCapitalFlowAlpha {
   stale: boolean;
   effective_at_ms: number | null;
   source_kind: "S7_PUBLISHED" | "CORE_OBSERVED";
+  gross_exposure?: string | null;
+  margin_initial?: string | null;
+  margin_maintenance?: string | null;
+  margin_utilization?: string | null;
+  current_drawdown_fraction?: string | null;
 }
 
 export interface ObservedPortfolioItem {
@@ -94,11 +99,20 @@ export interface ObservedPortfolioItem {
   net_pnl: string | null;
   realized_pnl: string | null;
   unrealized_pnl: string | null;
+  active_realized_pnl?: string | null;
   archived_realized_pnl: string | null;
   lifetime_realized_pnl: string | null;
+  returned_principal?: string | null;
+  returned_realized_pnl?: string | null;
   return_fraction: string | null;
   max_drawdown_fraction: string | null;
+  current_drawdown_fraction?: string | null;
   concentration_fraction: string | null;
+  gross_exposure?: string | null;
+  exposure_cap?: string | null;
+  margin_initial?: string | null;
+  margin_maintenance?: string | null;
+  margin_utilization?: string | null;
   win_rate_pct: string | null;
   observed_score: {
     score: string;
@@ -123,11 +137,14 @@ export interface ObservedPortfolioItem {
     initial_funds: string | null;
     added_funds: string | null;
     returned_capital: string | null;
+    returned_principal?: string | null;
+    returned_realized_pnl?: string | null;
     net_external_flows: string | null;
     nav: string | null;
     realized_pnl: string | null;
     unrealized_pnl: string | null;
     net_pnl: string | null;
+    active_realized_pnl?: string | null;
     archived_realized_pnl: string | null;
     lifetime_realized_pnl: string | null;
     budget: string | null;
@@ -430,17 +447,21 @@ export function computeOverviewTimeSeries(
       const active = new Map<string, AccountSnapshotRow>();
       let nav = 0;
       let netPnl = 0;
+      let retiredNetPnl = 0;
       for (const [accId, row] of stateByAccount) {
         const bounds = accountBounds.get(accId)!;
-        // Carry active accounts until latest, but drop retired/stopped accounts once past their last snapshot (+12h tolerance if near global end)
+        // Carry active accounts until latest, but drop retired/stopped accounts from active NAV
+        // while retaining their final realized Net PnL so the cumulative fund Net PnL stays continuous.
         const stillLiveAtEnd = maxTs - bounds.lastTs <= ACTIVE_CARRY_WINDOW_MS;
         if (ts >= bounds.firstTs && (ts <= bounds.lastTs || stillLiveAtEnd)) {
           active.set(accId, row);
           nav += row.equity;
           netPnl += row.netPnl ?? 0;
+        } else if (ts > bounds.lastTs) {
+          retiredNetPnl += row.netPnl ?? 0;
         }
       }
-      if (active.size > 0) buckets.push({ tsMs: ts, nav, netPnl, active });
+      if (active.size > 0) buckets.push({ tsMs: ts, nav, netPnl: netPnl + retiredNetPnl, active });
     }
 
     // Build flow-adjusted wealth index + peak-to-trough drawdown across buckets
@@ -769,6 +790,10 @@ interface InternalAlphaFlowMeta {
   balTotal: number | null;
   balFree: number | null;
   balLocked: number | null;
+  grossExposure: number | null;
+  marginInitial: number | null;
+  marginMaintenance: number | null;
+  currentDrawdown: number | null;
   flowJumps: Array<{ tsMs: number; delta: number }>;
 }
 
@@ -1121,6 +1146,11 @@ export async function queryObservedAlphas(
     cashTotal: number | null;
     cashFree: number | null;
     cashLocked: number | null;
+    marginInitial: number | null;
+    marginMaintenance: number | null;
+    totalNotional: number | null;
+    exposureLong: number | null;
+    exposureShort: number | null;
   }
   const parseDetailedSnap = (tsVal: Date | unknown, fields: Record<string, unknown>): DetailedSnap | null => {
     const tsMs = tsVal instanceof Date ? tsVal.getTime() : Date.parse(String(fields?.ts ?? tsVal));
@@ -1138,6 +1168,11 @@ export async function queryObservedAlphas(
       cashTotal: num(fields?.cash_total),
       cashFree: num(fields?.cash_free),
       cashLocked: num(fields?.cash_locked),
+      marginInitial: num(fields?.margin_initial),
+      marginMaintenance: num(fields?.margin_maintenance),
+      totalNotional: num(fields?.total_notional),
+      exposureLong: num(fields?.exposure_long),
+      exposureShort: num(fields?.exposure_short),
     };
   };
 
@@ -1412,7 +1447,17 @@ export async function queryObservedAlphas(
     const unrealizedVal = pickLive("unrealized_pnl", fmt(unrealizedLiveNum, 6), lastSnapTs);
     const feesVal = pickLive("actual_fees", fmt(feesLiveNum, 6), lastSnapTs);
     const fundingVal = pickLive("funding", fmt(fundingLiveNum, 6), lastSnapTs);
-    const exposureVal = dep?.exposure ?? fleet?.exposure?.[0]?.value ?? null;
+    const posNotionalSum = rawPositions.length > 0
+      ? rawPositions.reduce((s, p) => s + Math.abs(num(p.notional) ?? 0), 0)
+      : null;
+    const snapNotional = lastSnap?.totalNotional
+      ?? (lastSnap?.exposureLong != null || lastSnap?.exposureShort != null
+        ? Math.abs(lastSnap?.exposureLong ?? 0) + Math.abs(lastSnap?.exposureShort ?? 0)
+        : null);
+    const grossExposureNum = (snapNotional !== null && snapNotional > 0)
+      ? snapNotional
+      : (posNotionalSum !== null && posNotionalSum > 0 ? posNotionalSum : num(dep?.exposure ?? fleet?.exposure?.[0]?.value ?? null));
+    const exposureVal = grossExposureNum !== null ? fmt(grossExposureNum, 6) : (dep?.exposure ?? fleet?.exposure?.[0]?.value ?? null);
 
     // Launch vs Added capital accounting from earliest snapshot + external flow jumps
     const s7InitNum = num(facts?.get("initial_funds")?.value);
@@ -1535,6 +1580,10 @@ export async function queryObservedAlphas(
       balTotal: num(balanceVal),
       balFree: num(balanceFreeVal),
       balLocked: num(balanceLockedVal),
+      grossExposure: isArchived ? 0 : grossExposureNum,
+      marginInitial: isArchived ? null : (lastSnap?.marginInitial ?? null),
+      marginMaintenance: isArchived ? null : (lastSnap?.marginMaintenance ?? null),
+      currentDrawdown: isArchived ? null : (lastSnap?.drawdown ?? null),
       flowJumps: flowInfo?.jumps ?? [],
     });
 
@@ -1683,7 +1732,10 @@ export async function queryObservedPortfolios(
     let addedSum = 0;
     let hasAdded = false;
     let returnedSum = 0;
+    let returnedPrincipalSum = 0;
+    let returnedRealizedSum = 0;
     let hasReturned = false;
+    let hasReturnedRealized = false;
     const events: ObservedCapitalFlowEvent[] = [];
 
     let allocSum = 0;
@@ -1695,14 +1747,21 @@ export async function queryObservedPortfolios(
 
     let navSum = 0;
     let hasActiveNav = false;
-    let realizedSum = 0;
-    let hasRealized = false;
+    let activeRealizedSum = 0;
+    let hasActiveRealized = false;
     let unrealizedSum = 0;
     let hasUnrealized = false;
-    let netPnlSum = 0;
-    let hasNetPnl = false;
+    let activeNetPnlSum = 0;
+    let hasActiveNetPnl = false;
     let archivedRealizedSum = 0;
     let hasArchivedRealized = false;
+    let grossExposureSum = 0;
+    let hasGrossExposure = false;
+    let marginInitSum = 0;
+    let hasMarginInit = false;
+    let marginMaintSum = 0;
+    let hasMarginMaint = false;
+    let activeWorstCurrentDd: number | null = null;
 
     const activeAccountIds = new Set<string>();
     const allAccountIds = new Set<string>();
@@ -1770,6 +1829,7 @@ export async function queryObservedPortfolios(
         } else if (j.delta < -1.0 && (meta?.s7Returned ?? null) === null) {
           const absW = Math.abs(j.delta);
           returnedSum += absW;
+          returnedPrincipalSum += absW;
           hasReturned = true;
           events.push({
             ts_ms: j.tsMs,
@@ -1782,17 +1842,40 @@ export async function queryObservedPortfolios(
           });
         }
       }
+      const archRealizedVal = meta?.netRealizedPnl ?? num(m.realized_pnl) ?? num(m.net_pnl);
       if (meta?.s7Returned !== null && meta?.s7Returned !== undefined) {
-        if (meta.s7Returned > 0) {
-          returnedSum += meta.s7Returned;
+        let principalPart = meta.s7Returned;
+        let realizedPart = 0;
+        let cashReturned = meta.s7Returned;
+        if (isArchived && archRealizedVal !== null) {
+          // Guard against double-counting if s7Returned already reflects final ending equity instead of principal-only.
+          const closerToLaunch = Math.abs(meta.s7Returned - launchCap) <= Math.abs(meta.s7Returned - (launchCap + archRealizedVal));
+          if (Math.abs(archRealizedVal) > 0.01 && closerToLaunch) {
+            principalPart = meta.s7Returned;
+            realizedPart = archRealizedVal;
+            cashReturned = Math.max(0, principalPart + realizedPart);
+          } else {
+            realizedPart = archRealizedVal;
+            principalPart = Math.max(0, meta.s7Returned - realizedPart);
+            cashReturned = Math.max(0, meta.s7Returned);
+          }
+          hasReturnedRealized = true;
+        }
+        if (cashReturned > 0) {
+          returnedSum += cashReturned;
+          returnedPrincipalSum += principalPart;
+          returnedRealizedSum += realizedPart;
+          const realizedLabel = realizedPart !== 0
+            ? ` (${fmt(principalPart, 2)} principal ${realizedPart >= 0 ? "+" : ""}${fmt(realizedPart, 2)} realized)`
+            : "";
           events.push({
             ts_ms: meta.returnedTsMs ?? nowMs,
             kind: "RETURNED",
-            amount: fmt(meta.s7Returned, 2) ?? String(meta.s7Returned),
+            amount: fmt(cashReturned, 2) ?? String(cashReturned),
             alpha_id: m.alpha_id,
             alpha_label: m.label,
             account_id: m.account_id || null,
-            detail: `Returned from archived ${m.label}`,
+            detail: `Returned from archived ${m.label}${realizedLabel}`,
           });
         }
         hasReturned = true;
@@ -1800,9 +1883,8 @@ export async function queryObservedPortfolios(
 
       if (isArchived) {
         archivedCount += 1;
-        const archRealized = meta?.netRealizedPnl ?? num(m.realized_pnl) ?? num(m.net_pnl);
-        if (archRealized !== null) {
-          archivedRealizedSum += archRealized;
+        if (archRealizedVal !== null) {
+          archivedRealizedSum += archRealizedVal;
           hasArchivedRealized = true;
         }
         continue;
@@ -1826,11 +1908,28 @@ export async function queryObservedPortfolios(
         activeWeights.push(mNav);
       }
       const mReal = meta?.netRealizedPnl ?? num(m.realized_pnl);
-      if (mReal !== null) { realizedSum += mReal; hasRealized = true; }
+      if (mReal !== null) { activeRealizedSum += mReal; hasActiveRealized = true; }
       const mUnr = meta?.unrealizedPnl ?? num(m.unrealized_pnl);
       if (mUnr !== null) { unrealizedSum += mUnr; hasUnrealized = true; }
       const mPnl = num(m.net_pnl) ?? (mReal !== null || mUnr !== null ? (mReal ?? 0) + (mUnr ?? 0) : null);
-      if (mPnl !== null) { netPnlSum += mPnl; hasNetPnl = true; }
+      if (mPnl !== null) { activeNetPnlSum += mPnl; hasActiveNetPnl = true; }
+      if (meta?.grossExposure !== null && meta?.grossExposure !== undefined) {
+        grossExposureSum += meta.grossExposure;
+        hasGrossExposure = true;
+      }
+      if (meta?.marginInitial !== null && meta?.marginInitial !== undefined) {
+        marginInitSum += meta.marginInitial;
+        hasMarginInit = true;
+      }
+      if (meta?.marginMaintenance !== null && meta?.marginMaintenance !== undefined) {
+        marginMaintSum += meta.marginMaintenance;
+        hasMarginMaint = true;
+      }
+      if (meta?.currentDrawdown !== null && meta?.currentDrawdown !== undefined) {
+        if (activeWorstCurrentDd === null || meta.currentDrawdown < activeWorstCurrentDd) {
+          activeWorstCurrentDd = meta.currentDrawdown;
+        }
+      }
     }
 
     events.sort((a, b) => a.ts_ms - b.ts_ms);
@@ -1918,12 +2017,23 @@ export async function queryObservedPortfolios(
 
     const latestPfSnap = snaps.length > 0 ? snaps[snaps.length - 1]! : null;
     const navVal = hasActiveNav ? navSum : latestPfSnap?.equity ?? null;
-    const netPnlVal = hasNetPnl ? netPnlSum : (latestPfSnap?.netPnl ?? num(pfSeriesPart?.summary.net_pnl));
-    const realizedVal = hasRealized ? realizedSum : (netPnlVal !== null && hasUnrealized ? netPnlVal - unrealizedSum : null);
+    const activeRealizedVal = hasActiveRealized ? activeRealizedSum : null;
     const unrealizedVal = hasUnrealized ? unrealizedSum : null;
-    const lifetimeRealizedVal = (realizedVal !== null || hasArchivedRealized)
-      ? (realizedVal ?? 0) + (hasArchivedRealized ? archivedRealizedSum : 0)
+    const lifetimeRealizedVal = (activeRealizedVal !== null || hasArchivedRealized)
+      ? (activeRealizedVal ?? 0) + (hasArchivedRealized ? archivedRealizedSum : 0)
       : null;
+    // Headline realized_pnl & net_pnl reconcile to the fund's lifetime capital identity:
+    // Net external flows (Initial + Added - CashReturned) + Realized = Active Balance Total;
+    // Net external flows + Net PnL (Realized + Unrealized) = Active NAV.
+    const realizedVal = lifetimeRealizedVal
+      ?? (hasActiveNetPnl || latestPfSnap?.netPnl != null
+        ? ((hasActiveNetPnl ? activeNetPnlSum : (latestPfSnap?.netPnl ?? 0)) - (unrealizedVal ?? 0))
+        : null);
+    const netPnlVal = (lifetimeRealizedVal !== null || hasActiveNetPnl || hasUnrealized)
+      ? (hasArchivedRealized
+        ? (hasActiveNetPnl ? activeNetPnlSum : (activeRealizedVal ?? 0) + (unrealizedVal ?? 0)) + archivedRealizedSum
+        : (hasActiveNetPnl ? activeNetPnlSum : (activeRealizedVal ?? 0) + (unrealizedVal ?? 0)))
+      : (latestPfSnap?.netPnl ?? num(pfSeriesPart?.summary.net_pnl));
 
     let worstDd: number | null = null;
     for (const s of snaps) {
@@ -1937,7 +2047,10 @@ export async function queryObservedPortfolios(
     const baseForReturn = netExternalFlows !== null && netExternalFlows > 0
       ? netExternalFlows
       : (hasActiveNav && navVal !== null && netPnlVal !== null ? navVal - netPnlVal : num(allocatedTotal));
-    const returnFrac = netPnlVal !== null && baseForReturn !== null && baseForReturn > 0 ? netPnlVal / baseForReturn : null;
+    const seriesTwrReturn = pfSeries.length >= 2 ? num(pfSeriesPart?.summary.return_fraction) : null;
+    const returnFrac = seriesTwrReturn !== null
+      ? seriesTwrReturn
+      : (netPnlVal !== null && baseForReturn !== null && baseForReturn > 0 ? netPnlVal / baseForReturn : null);
 
     // Max single-alpha share within active portfolio (concentration)
     const positiveWeights = activeWeights.filter(w => w > 0);
@@ -1961,6 +2074,10 @@ export async function queryObservedPortfolios(
 
     const alphaNodes: ObservedCapitalFlowAlpha[] = members.map(m => {
       const meta = alphasResult.metaByAlpha.get(m.alpha_id);
+      const aNavNum = num(m.nav);
+      const aMarginInit = meta?.marginInitial ?? null;
+      const aMarginMaint = meta?.marginMaintenance ?? null;
+      const aMarginUtil = aMarginInit !== null && aNavNum !== null && aNavNum > 0 ? aMarginInit / aNavNum : null;
       return {
         alpha_id: m.alpha_id,
         label: m.label,
@@ -1987,6 +2104,11 @@ export async function queryObservedPortfolios(
         stale: (meta?.isArchived ?? m.is_archived) || (m.metric_sources.net_pnl === "CORE_OBSERVED" && m.lifecycle === "MATERIALIZED_HALTED" && m.fills_count === 0),
         effective_at_ms: m.last_snapshot_ts_ms ?? null,
         source_kind: m.metric_sources.current_nav === "S7_PUBLISHED" ? "S7_PUBLISHED" : "CORE_OBSERVED",
+        gross_exposure: meta?.grossExposure != null ? fmt(meta.grossExposure, 6) : m.exposure,
+        margin_initial: aMarginInit != null ? fmt(aMarginInit, 6) : null,
+        margin_maintenance: aMarginMaint != null ? fmt(aMarginMaint, 6) : null,
+        margin_utilization: aMarginUtil != null ? fmt(aMarginUtil, 6) : null,
+        current_drawdown_fraction: meta?.currentDrawdown != null ? fmt(meta.currentDrawdown, 8) : null,
       };
     });
 
@@ -1994,11 +2116,14 @@ export async function queryObservedPortfolios(
     const initialStr = hasInitial ? fmt(initialSum, 6) : null;
     const addedStr = hasAdded ? fmt(addedSum, 6) : (hasInitial ? "0" : null);
     const returnedStr = hasReturned ? fmt(returnedSum, 6) : (hasInitial ? "0" : null);
+    const returnedPrincipalStr = hasReturned ? fmt(returnedPrincipalSum, 6) : null;
+    const returnedRealizedStr = hasReturnedRealized ? fmt(returnedRealizedSum, 6) : null;
     const netExternalStr = netExternalFlows !== null ? fmt(netExternalFlows, 6) : null;
     const approvedBudgetStr = approvedBudgetNum !== null ? fmt(approvedBudgetNum, 6) : null;
     const headroomStr = headroomNum !== null ? fmt(headroomNum, 6) : null;
     const navStr = fmt(navVal, 6);
     const realizedStr = fmt(realizedVal, 6);
+    const activeRealizedStr = fmt(activeRealizedVal, 6);
     const unrealizedStr = fmt(unrealizedVal, 6);
     const netPnlStr = fmt(netPnlVal, 6);
     const archivedRealizedStr = hasArchivedRealized ? fmt(archivedRealizedSum, 6) : null;
@@ -2007,6 +2132,10 @@ export async function queryObservedPortfolios(
     const balFreeStr = hasBal ? fmt(balFree, 6) : null;
     const balLockedStr = hasBal ? fmt(balLocked, 6) : null;
     const archivedResidualStr = hasArchivedResidual ? fmt(archivedResidualBal, 6) : null;
+    const pfCurrentDd = latestPfSnap?.drawdown
+      ?? (pfSeries.length > 0 ? num(pfSeries[pfSeries.length - 1]!.drawdown_fraction) : null)
+      ?? activeWorstCurrentDd;
+    const pfMarginUtil = hasMarginInit && navVal !== null && navVal > 0 ? marginInitSum / navVal : null;
 
     portfolios.push({
       portfolio_id: pf.portfolio_id,
@@ -2019,11 +2148,20 @@ export async function queryObservedPortfolios(
       net_pnl: netPnlStr,
       realized_pnl: realizedStr,
       unrealized_pnl: unrealizedStr,
+      active_realized_pnl: activeRealizedStr,
       archived_realized_pnl: archivedRealizedStr,
       lifetime_realized_pnl: lifetimeRealizedStr,
+      returned_principal: returnedPrincipalStr,
+      returned_realized_pnl: returnedRealizedStr,
       return_fraction: fmt(returnFrac, 8),
       max_drawdown_fraction: fmt(worstDd, 8),
+      current_drawdown_fraction: fmt(pfCurrentDd, 8),
       concentration_fraction: fmt(concentrationFrac, 6),
+      gross_exposure: hasGrossExposure ? fmt(grossExposureSum, 6) : null,
+      exposure_cap: approvedBudgetStr,
+      margin_initial: hasMarginInit ? fmt(marginInitSum, 6) : null,
+      margin_maintenance: hasMarginMaint ? fmt(marginMaintSum, 6) : null,
+      margin_utilization: pfMarginUtil != null ? fmt(pfMarginUtil, 6) : null,
       win_rate_pct: avgWinRate !== null ? fmt(avgWinRate, 2) : null,
       observed_score: pfScore ? { score: pfScore.score, band: pfScore.band } : null,
       approved_budget: approvedBudgetStr,
@@ -2047,11 +2185,14 @@ export async function queryObservedPortfolios(
         initial_funds: initialStr,
         added_funds: addedStr,
         returned_capital: returnedStr,
+        returned_principal: returnedPrincipalStr,
+        returned_realized_pnl: returnedRealizedStr,
         net_external_flows: netExternalStr,
         nav: navStr,
         realized_pnl: realizedStr,
         unrealized_pnl: unrealizedStr,
         net_pnl: netPnlStr,
+        active_realized_pnl: activeRealizedStr,
         archived_realized_pnl: archivedRealizedStr,
         lifetime_realized_pnl: lifetimeRealizedStr,
         budget: approvedBudgetStr,

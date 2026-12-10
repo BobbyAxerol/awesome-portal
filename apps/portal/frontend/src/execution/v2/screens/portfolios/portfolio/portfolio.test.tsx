@@ -73,7 +73,7 @@ describe("header", () => {
     expect(compare.searchParams.get("view")).toBeNull();
     expect(compare.searchParams.get("in")).toBe(PF.empty);
     expect(compare.searchParams.get("from")).toBe(`portfolio:${PF.empty}`);
-    expect(compare.searchParams.get("env")).toBe("paper");
+    expect(compare.searchParams.get("env")).toBeNull();
     expect(screen.queryByRole("button", { name: "Report pack" })).toBeNull();
   });
 

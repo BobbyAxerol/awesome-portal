@@ -42,6 +42,7 @@ export function useRead<T>(
   enabled: boolean,
   key: string,
   run: (api: ExecutionApi) => Promise<Result<T>>,
+  refreshNonce = 0,
 ): ReadState<T> {
   const [state, setState] = useState<ReadState<T>>(enabled ? { phase: "loading", last: null } : { phase: "idle" });
   const build = useRef(run);
@@ -84,7 +85,7 @@ export function useRead<T>(
       cancelled = true;
       controller.abort();
     };
-  }, [api, enabled, key]);
+  }, [api, enabled, key, refreshNonce]);
 
   return state;
 }

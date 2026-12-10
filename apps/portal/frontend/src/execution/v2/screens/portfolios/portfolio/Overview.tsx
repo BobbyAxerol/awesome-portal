@@ -462,12 +462,18 @@ function CapitalCard({ ctx }: { ctx: TabCtx }) {
       case "returned_capital": {
         if (cf.returnedCapital == null) return { node: null, found: false };
         const ev = summarizePfFlowEvents(cf.events, "RETURNED");
+        const princ = cf.returnedPrincipal ?? obs.returnedPrincipal;
+        const rPnl = cf.returnedRealizedPnl ?? obs.returnedRealizedPnl;
+        const rNum = rPnl != null ? Number(rPnl) : NaN;
+        const splitSub = princ != null && rPnl != null && Number.isFinite(rNum) && Math.abs(rNum) > 0.01
+          ? `${ev.short ? `${ev.short} · ` : ""}Princ. ${Number(princ).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${rNum >= 0 ? "+" : ""}${rNum.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+          : ev.short;
         return {
           found: true,
           node: (
-            <span className="exec-pf-capval" title={ev.title ?? undefined}>
+            <span className="exec-pf-capval" title={[ev.title, princ != null && rPnl != null ? `Principal ${princ} + Realized ${rPnl}` : null].filter(Boolean).join(" · ") || undefined}>
               <Money value={cf.returnedCapital} currency={ccy} />
-              {ev.short ? <span className="exec-pf-capsub">{ev.short}</span> : null}
+              {splitSub ? <span className="exec-pf-capsub">{splitSub}</span> : null}
             </span>
           ),
         };
@@ -485,16 +491,20 @@ function CapitalCard({ ctx }: { ctx: TabCtx }) {
         };
       }
       case "realized_pnl": {
-        const val = cf.realizedPnl ?? obs.realizedPnl;
+        const val = cf.realizedPnl ?? obs.lifetimeRealizedPnl ?? obs.realizedPnl;
         if (val == null) return { node: null, found: false };
         const arch = cf.archivedRealizedPnl ?? obs.archivedRealizedPnl;
-        const life = cf.lifetimeRealizedPnl ?? obs.lifetimeRealizedPnl;
+        const actRaw = cf.activeRealizedPnl ?? obs.activeRealizedPnl ?? (arch != null ? String(Number(val) - Number(arch)) : null);
         return {
           found: true,
           node: (
-            <span className="exec-pf-capval" title={arch != null ? `Active net realized ${val} · Archived ${arch} · Lifetime ${life}` : "Cumulative active net realized PnL"}>
+            <span className="exec-pf-capval" title={arch != null ? `Lifetime realized ${val} = Active (${actRaw ?? "0"}) + Archived (${arch})` : "Cumulative lifetime net realized PnL"}>
               <Money value={val} currency={ccy} signed />
-              {arch != null ? <span className="exec-pf-capsub">Arch. {Number(arch) >= 0 ? "+" : ""}{Number(arch).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span> : null}
+              {arch != null && actRaw != null ? (
+                <span className="exec-pf-capsub">
+                  Active {Number(actRaw) >= 0 ? "+" : ""}{Number(actRaw).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · Arch. {Number(arch) >= 0 ? "+" : ""}{Number(arch).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </span>
+              ) : null}
             </span>
           ),
         };
@@ -740,15 +750,28 @@ export function Overview({ ctx }: { ctx: TabCtx }) {
           <>
             <PfKpi
               label="Realized PnL"
-              note={ctx.observedPortfolio.archivedRealizedPnl != null
-                ? <span title={`Active net realized (after fees & funding): ${ctx.observedPortfolio.realizedPnl ?? "0"} · Archived: ${ctx.observedPortfolio.archivedRealizedPnl} · Lifetime total: ${ctx.observedPortfolio.lifetimeRealizedPnl}`}>Active net · Archived <Money value={ctx.observedPortfolio.archivedRealizedPnl} currency={ctx.observedPortfolio.baseCurrency} signed /></span>
-                : "Total cumulative · net of fees & funding"}
+              note={(() => {
+                const arch = ctx.observedPortfolio.archivedRealizedPnl;
+                const totalR = ctx.observedPortfolio.lifetimeRealizedPnl ?? ctx.observedPortfolio.realizedPnl;
+                if (arch == null) return "Lifetime cumulative · net of fees & funding";
+                const act = ctx.observedPortfolio.activeRealizedPnl ?? String(Number(totalR ?? 0) - Number(arch));
+                return (
+                  <span title={`Lifetime realized ${totalR ?? "0"} = Active (${act}) + Archived (${arch})`}>
+                    Active <Money value={act} currency={ctx.observedPortfolio.baseCurrency} signed /> · Arch. <Money value={arch} currency={ctx.observedPortfolio.baseCurrency} signed />
+                  </span>
+                );
+              })()}
             >
-              {ctx.observedPortfolio.realizedPnl != null
-                ? <Money value={ctx.observedPortfolio.realizedPnl} currency={ctx.observedPortfolio.baseCurrency} signed />
+              {(ctx.observedPortfolio.lifetimeRealizedPnl ?? ctx.observedPortfolio.realizedPnl) != null
+                ? <Money value={(ctx.observedPortfolio.lifetimeRealizedPnl ?? ctx.observedPortfolio.realizedPnl)!} currency={ctx.observedPortfolio.baseCurrency} signed />
                 : <Np fact={PF_FE.netPnl} />}
             </PfKpi>
-            <PfKpi label="Unrealized PnL" note="Open positions · live mark-to-market">
+            <PfKpi
+              label="Unrealized PnL"
+              note={ctx.observedPortfolio.netPnl != null
+                ? <span title={`Realized + Unrealized = Net PnL (${ctx.observedPortfolio.netPnl} ${ctx.observedPortfolio.baseCurrency})`}>Net PnL <Money value={ctx.observedPortfolio.netPnl} currency={ctx.observedPortfolio.baseCurrency} signed /></span>
+                : "Open positions · live mark-to-market"}
+            >
               {ctx.observedPortfolio.unrealizedPnl != null
                 ? <Money value={ctx.observedPortfolio.unrealizedPnl} currency={ctx.observedPortfolio.baseCurrency} signed />
                 : <Money value="0" currency={ctx.observedPortfolio.baseCurrency} />}

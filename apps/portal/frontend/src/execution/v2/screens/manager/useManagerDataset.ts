@@ -13,6 +13,6 @@ import { useRead, type ReadState } from "../portfolios/useRead";
 export type DatasetReadState = ReadState<ManagerDataset>;
 
 export function useManagerDataset(api: ExecutionApi, enabled: boolean, query: ManagerDatasetQuery | null, nonce = 0): DatasetReadState {
-  const key = `dataset|${nonce}|${JSON.stringify(query)}`;
-  return useRead(api, enabled && query !== null, key, async (scoped) => scoped.getManagerDataset(query as ManagerDatasetQuery));
+  const key = `dataset|${JSON.stringify(query)}`;
+  return useRead(api, enabled && query !== null, key, async (scoped) => scoped.getManagerDataset(query as ManagerDatasetQuery), nonce);
 }

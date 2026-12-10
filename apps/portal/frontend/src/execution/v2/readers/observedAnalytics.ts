@@ -83,6 +83,11 @@ export interface ObservedCapitalFlowAlpha {
   readonly stale: boolean;
   readonly effectiveAtMs: number | null;
   readonly sourceKind: "S7_PUBLISHED" | "CORE_OBSERVED";
+  readonly grossExposure?: string | null;
+  readonly marginInitial?: string | null;
+  readonly marginMaintenance?: string | null;
+  readonly marginUtilization?: string | null;
+  readonly currentDrawdownFraction?: string | null;
 }
 
 export interface ObservedPortfolioItem {
@@ -96,11 +101,20 @@ export interface ObservedPortfolioItem {
   readonly netPnl: string | null;
   readonly realizedPnl?: string | null;
   readonly unrealizedPnl?: string | null;
+  readonly activeRealizedPnl?: string | null;
   readonly archivedRealizedPnl?: string | null;
   readonly lifetimeRealizedPnl?: string | null;
+  readonly returnedPrincipal?: string | null;
+  readonly returnedRealizedPnl?: string | null;
   readonly returnFraction: string | null;
   readonly maxDrawdownFraction: string | null;
+  readonly currentDrawdownFraction?: string | null;
   readonly concentrationFraction: string | null;
+  readonly grossExposure?: string | null;
+  readonly exposureCap?: string | null;
+  readonly marginInitial?: string | null;
+  readonly marginMaintenance?: string | null;
+  readonly marginUtilization?: string | null;
   readonly winRatePct?: string | null;
   readonly observedScore: { readonly score: string; readonly band: string } | null;
   readonly approvedBudget?: string | null;
@@ -122,11 +136,14 @@ export interface ObservedPortfolioItem {
     readonly initialFunds: string | null;
     readonly addedFunds: string | null;
     readonly returnedCapital: string | null;
+    readonly returnedPrincipal?: string | null;
+    readonly returnedRealizedPnl?: string | null;
     readonly netExternalFlows?: string | null;
     readonly nav: string | null;
     readonly realizedPnl?: string | null;
     readonly unrealizedPnl?: string | null;
     readonly netPnl?: string | null;
+    readonly activeRealizedPnl?: string | null;
     readonly archivedRealizedPnl?: string | null;
     readonly lifetimeRealizedPnl?: string | null;
     readonly budget: string | null;
@@ -499,6 +516,11 @@ export function readObservedPortfolios(raw: unknown): ObservedPortfolios | null 
           stale: a.stale === true,
           effectiveAtMs: num(a.effective_at_ms),
           sourceKind: a.source_kind === "S7_PUBLISHED" ? "S7_PUBLISHED" : "CORE_OBSERVED",
+          grossExposure: str(a.gross_exposure),
+          marginInitial: str(a.margin_initial),
+          marginMaintenance: str(a.margin_maintenance),
+          marginUtilization: str(a.margin_utilization),
+          currentDrawdownFraction: str(a.current_drawdown_fraction),
         });
       }
     }
@@ -545,11 +567,20 @@ export function readObservedPortfolios(raw: unknown): ObservedPortfolios | null 
       netPnl: str(p.net_pnl),
       realizedPnl: str(p.realized_pnl),
       unrealizedPnl: str(p.unrealized_pnl),
+      activeRealizedPnl: str(p.active_realized_pnl),
       archivedRealizedPnl: str(p.archived_realized_pnl),
       lifetimeRealizedPnl: str(p.lifetime_realized_pnl),
+      returnedPrincipal: str(p.returned_principal),
+      returnedRealizedPnl: str(p.returned_realized_pnl),
       returnFraction: str(p.return_fraction),
       maxDrawdownFraction: str(p.max_drawdown_fraction),
+      currentDrawdownFraction: str(p.current_drawdown_fraction),
       concentrationFraction: str(p.concentration_fraction),
+      grossExposure: str(p.gross_exposure),
+      exposureCap: str(p.exposure_cap),
+      marginInitial: str(p.margin_initial),
+      marginMaintenance: str(p.margin_maintenance),
+      marginUtilization: str(p.margin_utilization),
       winRatePct: str(p.win_rate_pct),
       observedScore: sc && str(sc.score) && str(sc.band) ? { score: str(sc.score)!, band: str(sc.band)! } : null,
       approvedBudget: str(p.approved_budget),
@@ -571,11 +602,14 @@ export function readObservedPortfolios(raw: unknown): ObservedPortfolios | null 
         initialFunds: str(cf.initial_funds),
         addedFunds: str(cf.added_funds),
         returnedCapital: str(cf.returned_capital),
+        returnedPrincipal: str(cf.returned_principal),
+        returnedRealizedPnl: str(cf.returned_realized_pnl),
         netExternalFlows: str(cf.net_external_flows),
         nav: str(cf.nav),
         realizedPnl: str(cf.realized_pnl),
         unrealizedPnl: str(cf.unrealized_pnl),
         netPnl: str(cf.net_pnl),
+        activeRealizedPnl: str(cf.active_realized_pnl),
         archivedRealizedPnl: str(cf.archived_realized_pnl),
         lifetimeRealizedPnl: str(cf.lifetime_realized_pnl),
         budget: str(cf.budget),

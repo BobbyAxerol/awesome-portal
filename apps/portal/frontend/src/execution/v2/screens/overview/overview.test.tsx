@@ -224,8 +224,8 @@ describe("the other snapshots", () => {
     expect(screen.getByText("Nothing needs you.")).toBeTruthy();
     expect(screen.getByText(/Quiet as of 22 Aug 12:00Z/)).toBeTruthy();
     expect(screen.getByText("Quiet")).toBeTruthy();
-    expect(kpi("Open incidents").querySelector(".exec-blk-kpi-value")?.textContent).toBe("0");
-    expect(kpi("Needs attention").querySelector(".exec-blk-kpi-value")?.textContent).toBe("0");
+    expect(kpi("Incidents & Attention").querySelector(".exec-blk-kpi-value")?.textContent).toBe("0");
+    expect(kpi("Incidents & Attention").querySelector("[data-testid='ov-incidents-count']")?.textContent).toBe("0");
     expect(screen.getByText("Nothing is scheduled for today.")).toBeTruthy();
   });
 
@@ -236,8 +236,8 @@ describe("the other snapshots", () => {
     expect(screen.getByText("The list may be missing items")).toBeTruthy();
     expect(whyText(screen.getByText("The list may be missing items").parentElement)).toBe("Some triage sources did not answer");
     expect(screen.getAllByText("Partial").length).toBeGreaterThan(0);
-    expect(kpi("Needs attention").querySelector(".exec-blk-kpi-value")?.textContent).toBe("~1 seen");
-    expect(kpi("Open incidents").querySelector(".exec-blk-kpi-value")?.textContent).toBe("None seen");
+    expect(kpi("Incidents & Attention").querySelector(".exec-blk-kpi-value")?.textContent).toBe("~1 seen");
+    expect(kpi("Incidents & Attention").querySelector("[data-testid='ov-incidents-count']")?.textContent).toBe("None seen");
     expect(screen.getByText("COMMAND_CENTER_SOURCE_GAP")).toBeTruthy();
     expect(panel("Fleet by stage").textContent).toContain("Live");
   });
@@ -255,8 +255,8 @@ describe("the other snapshots", () => {
     setOverviewDoubleVariants({ commandCenter: "feed-unavailable" });
     mount();
     await loaded();
-    expect(kpi("Open incidents").querySelector(".exec-blk-kpi-value")?.textContent).toBe(DASH);
-    expect(kpi("Needs attention").querySelector(".exec-blk-kpi-value")?.textContent).toBe(DASH);
+    expect(kpi("Incidents & Attention").querySelector("[data-testid='ov-incidents-count']")?.textContent).toBe(DASH);
+    expect(kpi("Incidents & Attention").querySelector(".exec-blk-kpi-value")?.textContent).toBe(DASH);
     expect(screen.getByText("The triage sources did not answer.")).toBeTruthy();
     expect(screen.getByText("Degraded")).toBeTruthy();
   });
@@ -284,14 +284,14 @@ describe("what the fleet read does not carry", () => {
     mount();
     await loaded();
     expect(await screen.findByText(/FLEET_PROJECTION_UNAVAILABLE/)).toBeTruthy();
-    expect(kpi("Needs attention")).toBeTruthy();
+    expect(kpi("Incidents & Attention")).toBeTruthy();
   });
 
   it("a legacy operations body is unsupported, so the awaiting-acknowledgement count is not available", async () => {
     setOverviewDoubleVariants({ operations: "legacy" });
     mount();
     await loaded();
-    await waitFor(() => expect(kpi("Needs attention").textContent).toContain("Awaiting acknowledgement: —"));
+    await waitFor(() => expect(kpi("Incidents & Attention").textContent).toContain("Awaiting acknowledgement: —"));
   });
 });
 
@@ -366,7 +366,7 @@ describe("page states", () => {
     fail = true;
     fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
     expect(whyText((await screen.findByText("Showing the last good read")).parentElement)).toBe("The last refresh failed (UPSTREAM_503).");
-    expect(kpi("Needs attention").querySelector(".exec-blk-kpi-value")?.textContent).toBe("3 of 214");
+    expect(kpi("Incidents & Attention").querySelector(".exec-blk-kpi-value")?.textContent).toBe("3 of 214");
   });
 });
 
@@ -394,7 +394,7 @@ describe("the stream gate", () => {
     await waitFor(() => expect(factory).toHaveBeenCalledTimes(1));
     expect(factory.mock.calls[0]![0]).toContain("cursor=e2e-cc%3A1");
     const before = screen.getAllByRole("row").length;
-    const needs = kpi("Needs attention").textContent;
+    const needs = kpi("Incidents & Attention").textContent;
     act(() => {
       for (const listener of listeners.get("operation.updated") ?? []) {
         listener(new MessageEvent("operation.updated", { data: JSON.stringify({ projection_epoch: "e2e-cc", projection_sequence: 2, as_of: "2026-10-17T12:05:00Z" }), lastEventId: "e2e-cc:2" }));
@@ -402,7 +402,7 @@ describe("the stream gate", () => {
     });
     await waitFor(() => expect(document.querySelector(".exec-ov-stream")?.getAttribute("data-stream")).toBe("live"));
     expect(screen.getAllByRole("row").length).toBe(before);
-    expect(kpi("Needs attention").textContent).toBe(needs);
+    expect(kpi("Incidents & Attention").textContent).toBe(needs);
     expect(seen(panel("Since your last visit"))).toContain("Not published");
   });
 
@@ -426,7 +426,7 @@ describe("the stream gate", () => {
     await waitFor(() => expect(streamLine().getAttribute("data-stream")).toBe("gap"));
     expect(streamLine().textContent).toContain("Values are the last good read, not the current state");
     expect(streamLine().textContent).not.toMatch(/^Live/);
-    expect(kpi("Needs attention").querySelector(".exec-blk-kpi-value")?.textContent).toBe("3 of 214");
+    expect(kpi("Incidents & Attention").querySelector(".exec-blk-kpi-value")?.textContent).toBe("3 of 214");
   });
 
   it("a session that expires on the stream is said plainly and the values stay as read", async () => {
@@ -435,7 +435,7 @@ describe("the stream gate", () => {
     emit("error", {});
     await waitFor(() => expect(streamLine().getAttribute("data-stream")).toBe("auth_expired"));
     expect(streamLine().textContent).toMatch(/Session expired/);
-    expect(kpi("Needs attention").querySelector(".exec-blk-kpi-value")?.textContent).toBe("3 of 214");
+    expect(kpi("Incidents & Attention").querySelector(".exec-blk-kpi-value")?.textContent).toBe("3 of 214");
   });
 });
 

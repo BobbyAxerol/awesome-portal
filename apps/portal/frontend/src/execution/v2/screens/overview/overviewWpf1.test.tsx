@@ -201,14 +201,12 @@ describe("QA1 OV-01: one KPI figure size, signed figures coloured by their publi
   it("a count sentence keeps its words as captions and its number as the KPI figure; the sentence stays whole", async () => {
     mount(withDataset(httpApi(), null));
     await loaded();
-    const incidents = kpi("Open incidents").querySelector(".exec-blk-kpi-value")!;
-    expect(incidents.textContent).toMatch(/^at least\s?\d+$/);
-    expect(incidents.querySelector(".exec-ov-kpi")!.textContent).toMatch(/^\d+$/);
-    expect(incidents.querySelector(".exec-ov-kpi-words")!.textContent).toBe("at least ");
-    const attention = kpi("Needs attention").querySelector(".exec-blk-kpi-value")!;
+    const attentionTile = kpi("Incidents & Attention");
+    const attention = attentionTile.querySelector(".exec-blk-kpi-value")!;
     expect(attention.querySelector(".exec-ov-kpi")!.textContent).toBe("3");
     expect(attention.querySelector(".exec-ov-kpi-words")!.textContent).toBe(" of 214");
     expect(attention.textContent).toBe("3 of 214");
+    expect(attentionTile.querySelector("[data-testid='ov-incidents-count']")?.textContent).toMatch(/^at least\s?\d+$/);
   });
 
   it("Net PnL and Drawdown carry data-tone from the published string: green above zero, red below, a true zero neutral; the currency is a caption", async () => {

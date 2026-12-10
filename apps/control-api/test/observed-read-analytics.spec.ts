@@ -33,7 +33,9 @@ describe("observed read analytics math", () => {
     expect(parts).toHaveLength(1);
     const usdt = parts[0]!;
     expect(usdt.summary.nav).toBe("99000");
-    expect(usdt.summary.net_pnl).toBe("-1000");
+    // Lifetime Net PnL retains retired Account 1 (+6,000) + active Account 2 (-1,000) = +5,000,
+    // matching positive flow-adjusted TWR return without a cliff-drop on archive.
+    expect(usdt.summary.net_pnl).toBe("5000");
     // Deposit of 100k and exit of 600k must NOT cause a -85% return spike!
     const ret = Number(usdt.summary.return_fraction);
     const dd = Number(usdt.summary.max_drawdown_fraction);
@@ -268,7 +270,7 @@ describe("queryObservedPortfolios & queryObservedAlphas financial accounting", (
               { acc_id: "acc-v1", strat_id: "crossec-ema-pfl-v1", ts: new Date(tArchStart), rn: "1", rn_desc: "2", eq: "600000", prev_eq: null, flow_delta: null, fields: { equity: "600000", net_pnl: "0" } },
               { acc_id: "acc-v1", strat_id: "crossec-ema-pfl-v1", ts: new Date(tArchEnd), rn: "2", rn_desc: "1", eq: "609100.78", prev_eq: "600000", flow_delta: "0", fields: { equity: "609100.78", realized_pnl: "9199.84", fee_total: "163.09", funding_pnl: "64.03", unrealized_pnl: "0", net_pnl: "9100.78", drawdown: "-0.009882", cash_total: "609100.78" } },
               { acc_id: "acc-v2", strat_id: "crossec-ema-pfl-v2", ts: new Date(tLateStart), rn: "1", rn_desc: "2", eq: "1000000", prev_eq: null, flow_delta: null, fields: { equity: "1000000", net_pnl: "0" } },
-              { acc_id: "acc-v2", strat_id: "crossec-ema-pfl-v2", ts: new Date(tLive), rn: "2", rn_desc: "1", eq: "1000243.43", prev_eq: "1000000", flow_delta: "0", fields: { equity: "1000243.43", realized_pnl: "0", fee_total: "6.71", funding_pnl: "1.74", unrealized_pnl: "248.41", net_pnl: "243.43", drawdown: "-0.000863", cash_total: "999995.02" } },
+              { acc_id: "acc-v2", strat_id: "crossec-ema-pfl-v2", ts: new Date(tLive), rn: "2", rn_desc: "1", eq: "1000243.43", prev_eq: "1000000", flow_delta: "0", fields: { equity: "1000243.43", realized_pnl: "0", fee_total: "6.71", funding_pnl: "1.74", unrealized_pnl: "248.41", net_pnl: "243.43", drawdown: "-0.000863", cash_total: "999995.02", margin_initial: "1950", margin_maintenance: "975", total_notional: "6500" } },
               { acc_id: "acc-grid", strat_id: "dynamic-grid-v1", ts: new Date(tGridStart), rn: "1", rn_desc: "2", eq: "20000", prev_eq: null, flow_delta: null, fields: { equity: "20000", net_pnl: "0" } },
               { acc_id: "acc-grid", strat_id: "dynamic-grid-v1", ts: new Date(tGridJump), rn: "2", rn_desc: "1", eq: "80000", prev_eq: "20000", flow_delta: "60000", fields: { equity: "80000", realized_pnl: "0", unrealized_pnl: "0", net_pnl: "0", cash_total: "80000" } },
             ],
@@ -280,7 +282,7 @@ describe("queryObservedPortfolios & queryObservedAlphas financial accounting", (
               { account_id: "acc-v1", strategy_id: "crossec-ema-pfl-v1", ts: new Date(tArchStart), fields: { equity: "600000", net_pnl: "0", drawdown: "0" } },
               { account_id: "acc-v1", strategy_id: "crossec-ema-pfl-v1", ts: new Date(tArchEnd), fields: { equity: "609100.78", realized_pnl: "9199.84", fee_total: "163.09", funding_pnl: "64.03", unrealized_pnl: "0", net_pnl: "9100.78", drawdown: "-0.009882", cash_total: "609100.78" } },
               { account_id: "acc-v2", strategy_id: "crossec-ema-pfl-v2", ts: new Date(tLateStart), fields: { equity: "1000000", net_pnl: "0", drawdown: "0" } },
-              { account_id: "acc-v2", strategy_id: "crossec-ema-pfl-v2", ts: new Date(tLive), fields: { equity: "1000243.43", realized_pnl: "0", fee_total: "6.71", funding_pnl: "1.74", unrealized_pnl: "248.41", net_pnl: "243.43", drawdown: "-0.000863", cash_total: "999995.02" } },
+              { account_id: "acc-v2", strategy_id: "crossec-ema-pfl-v2", ts: new Date(tLive), fields: { equity: "1000243.43", realized_pnl: "0", fee_total: "6.71", funding_pnl: "1.74", unrealized_pnl: "248.41", net_pnl: "243.43", drawdown: "-0.000863", cash_total: "999995.02", margin_initial: "1950", margin_maintenance: "975", total_notional: "6500" } },
               { account_id: "acc-grid", strategy_id: "dynamic-grid-v1", ts: new Date(tGridStart), fields: { equity: "20000", net_pnl: "0" } },
               { account_id: "acc-grid", strategy_id: "dynamic-grid-v1", ts: new Date(tGridJump), fields: { equity: "80000", net_pnl: "0", cash_total: "80000" } },
             ],
@@ -296,17 +298,26 @@ describe("queryObservedPortfolios & queryObservedAlphas financial accounting", (
     const crossec = res.portfolios.find((p) => p.portfolio_id === "b202-v203-paper-crossec-v1")!;
     expect(Number(crossec.capital_flow.initial_funds)).toBeCloseTo(600_000, 2);
     expect(Number(crossec.capital_flow.added_funds)).toBeCloseTo(1_000_000, 2);
-    expect(Number(crossec.capital_flow.returned_capital)).toBeCloseTo(600_000, 2);
-    expect(Number(crossec.net_external_flows)).toBeCloseTo(1_000_000, 2);
-    // Active-only NAV & Balance & Realized/Unrealized (stale S7 289.67 overridden by live 243.43; archived 609,100.78 excluded from active)
+    // Cash returned includes archived principal (600,000) + archived realized profit (9,100.78)
+    expect(Number(crossec.capital_flow.returned_capital)).toBeCloseTo(609_100.78, 2);
+    expect(Number(crossec.returned_principal)).toBeCloseTo(600_000, 2);
+    expect(Number(crossec.returned_realized_pnl)).toBeCloseTo(9_100.78, 2);
+    expect(Number(crossec.net_external_flows)).toBeCloseTo(990_899.22, 2);
+    // Lifetime identity: Net external flows (990,899.22) + Net PnL (+9,344.21) === Active NAV (1,000,243.43)
     expect(Number(crossec.nav)).toBeCloseTo(1_000_243.43, 2);
     expect(Number(crossec.balance_total)).toBeCloseTo(999_995.02, 2);
     expect(Number(crossec.cash_locked)).toBeCloseTo(1_995.02, 2);
     expect(Number(crossec.archived_residual_balance)).toBeCloseTo(609_100.78, 2);
-    expect(Number(crossec.realized_pnl)).toBeCloseTo(-4.97, 2);
-    expect(Number(crossec.unrealized_pnl)).toBeCloseTo(248.41, 2);
-    expect(Number(crossec.net_pnl)).toBeCloseTo(243.43, 2);
+    expect(Number(crossec.active_realized_pnl)).toBeCloseTo(-4.97, 2);
     expect(Number(crossec.archived_realized_pnl)).toBeCloseTo(9_100.78, 2);
+    expect(Number(crossec.realized_pnl)).toBeCloseTo(9_095.81, 2);
+    expect(Number(crossec.unrealized_pnl)).toBeCloseTo(248.41, 2);
+    expect(Number(crossec.net_pnl)).toBeCloseTo(9_344.21, 2);
+    expect(Number(crossec.net_external_flows) + Number(crossec.net_pnl)).toBeCloseTo(Number(crossec.nav), 2);
+    expect(Number(crossec.gross_exposure)).toBeCloseTo(6_500, 2);
+    expect(Number(crossec.margin_initial)).toBeCloseTo(1_950, 2);
+    expect(Number(crossec.margin_maintenance)).toBeCloseTo(975, 2);
+    expect(Number(crossec.current_drawdown_fraction)).toBeLessThanOrEqual(0);
     // Uncapped allocations must NOT fake budget = allocated
     expect(crossec.approved_budget).toBeNull();
     expect(crossec.headroom).toBeNull();
@@ -329,5 +340,71 @@ describe("queryObservedPortfolios & queryObservedAlphas financial accounting", (
     expect(v2.position_contributions[0]!.instrument_id).toBe("BNBUSDTSWAP.OKX");
     expect(Number(v2.actual_fees)).toBeCloseTo(6.71, 2);
     expect(Number(v2.funding)).toBeCloseTo(1.74, 2);
+  });
+
+  it("reconciles archived losses into lifetime Realized/Net PnL and reduced cash returned", async () => {
+    const t0 = Date.parse("2026-12-01T00:00:00Z");
+    const t1 = Date.parse("2026-12-04T00:00:00Z");
+    const mockLossPool = {
+      query: vi.fn(async (sql: string) => {
+        if (sql.includes("execution_manager_model_revisions")) {
+          return {
+            rows: [{
+              source_sequence: 12,
+              created_at: new Date(t1),
+              payload: {
+                as_of_ms: t1,
+                members: [
+                  {
+                    tuple: { alpha_id: "alpha@v1@loss-v1", portfolio_id: "pf-loss", account_id: "acc-loss", deployment_id: "dep-loss" },
+                    name: "loss-v1",
+                    lifecycle: "MATERIALIZED_HALTED",
+                    health: "HEALTHY",
+                  },
+                ],
+                facts: [
+                  { kind: "initial_funds", tuple: { alpha_id: "alpha@v1@loss-v1" }, metric: { availability: "AVAILABLE", value: "100000" }, effective_at_ms: t0 },
+                  { kind: "returned_capital", tuple: { alpha_id: "alpha@v1@loss-v1" }, metric: { availability: "AVAILABLE", value: "100000" }, effective_at_ms: t1 },
+                ],
+              },
+            }],
+          };
+        }
+        if (sql.includes("execution_portfolio_projection")) {
+          return { rows: [{ portfolio_id: "pf-loss", name: "loss-pf", owner: null, state: "ACTIVE", base_currency: "USDT", environments: ["paper"], allocated_by_currency: [] }] };
+        }
+        if (sql.includes("'manager.portfolios:portfolio_allocations'")) {
+          return { rows: [{ strategy_id: "loss-v1", portfolio_id: "pf-loss", deployment_id: "dep-loss", account_id: "acc-loss", fields: { allocated_capital: "0", state: "RECALLED" } }] };
+        }
+        if (sql.includes("'manager.accounts:account_balances'")) {
+          return { rows: [{ account_id: "acc-loss", fields: { total: "95000", free: "95000", locked: "0" } }] };
+        }
+        if (sql.includes("WITH ordered AS")) {
+          return {
+            rows: [
+              { acc_id: "acc-loss", strat_id: "loss-v1", ts: new Date(t0), rn: "1", rn_desc: "2", eq: "100000", prev_eq: null, flow_delta: null, fields: { equity: "100000", net_pnl: "0" } },
+              { acc_id: "acc-loss", strat_id: "loss-v1", ts: new Date(t1), rn: "2", rn_desc: "1", eq: "95000", prev_eq: "100000", flow_delta: "0", fields: { equity: "95000", realized_pnl: "-4900", fee_total: "100", funding_pnl: "0", unrealized_pnl: "0", net_pnl: "-5000", cash_total: "95000" } },
+            ],
+          };
+        }
+        if (sql.includes("'manager.performance:account_equity_snapshots'")) {
+          return {
+            rows: [
+              { account_id: "acc-loss", strategy_id: "loss-v1", ts: new Date(t0), fields: { equity: "100000", net_pnl: "0" } },
+              { account_id: "acc-loss", strategy_id: "loss-v1", ts: new Date(t1), fields: { equity: "95000", realized_pnl: "-4900", fee_total: "100", unrealized_pnl: "0", net_pnl: "-5000" } },
+            ],
+          };
+        }
+        return { rows: [] };
+      }),
+    };
+    const res = await queryObservedPortfolios(mockLossPool as never, undefined, "ws_loss", "paper", "PAPER_OKX_SWAP", "90d", t1);
+    const pf = res.portfolios[0]!;
+    expect(Number(pf.capital_flow.initial_funds)).toBeCloseTo(100_000, 2);
+    expect(Number(pf.capital_flow.returned_capital)).toBeCloseTo(95_000, 2);
+    expect(Number(pf.returned_realized_pnl)).toBeCloseTo(-5_000, 2);
+    expect(Number(pf.net_external_flows)).toBeCloseTo(5_000, 2);
+    expect(Number(pf.realized_pnl)).toBeCloseTo(-5_000, 2);
+    expect(Number(pf.net_pnl)).toBeCloseTo(-5_000, 2);
   });
 });

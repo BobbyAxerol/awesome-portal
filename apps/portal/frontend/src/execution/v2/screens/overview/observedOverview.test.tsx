@@ -215,9 +215,9 @@ describe("observed ON: the four TS caveats, no margin, lane off", () => {
     expect(tilesHtml() + document.body.textContent).toBe(expected);
   });
 
-  it("keeps 12-char NAV in full KPI font and hydrates Capital panel rows from observed portfolio capital", async () => {
+  it("marks 12-char NAV as compact-responsive so it never clips and hydrates lifetime Capital rows", async () => {
     const bigNav = structuredClone(cases.paper) as { figures: Array<Record<string, unknown>> };
-    bigNav.figures.find((f) => f.figure_id === "NAV")!.value = "1339231.62";
+    bigNav.figures.find((f) => f.figure_id === "NAV")!.value = "1339547.71";
     const api: ExecutionApi = {
       ...httpApi(),
       withReadSignal: undefined,
@@ -236,27 +236,44 @@ describe("observed ON: the four TS caveats, no margin, lane off", () => {
             owner: null,
             environments: ["paper"],
             state: "ACTIVE",
-            nav: "1339231.62",
-            netPnl: "-768.38",
-            returnFraction: "0.0034",
+            nav: "1339547.71",
+            netPnl: "8648.49",
+            realizedPnl: "8306.56",
+            activeRealizedPnl: "-794.22",
+            archivedRealizedPnl: "9100.78",
+            lifetimeRealizedPnl: "8306.56",
+            unrealizedPnl: "341.93",
+            returnedPrincipal: "600000",
+            returnedRealizedPnl: "9100.78",
+            netExternalFlows: "1330899.22",
+            returnFraction: "0.0036",
             maxDrawdownFraction: "-0.0053",
             concentrationFraction: "0.75",
             observedScore: { score: "72.0", band: "MODERATE" },
             allocatedTotal: "1280000",
-            balanceTotal: "1340000",
-            balanceFree: "1340000",
+            balanceTotal: "1339205.78",
+            balanceFree: "1339205.78",
             balanceLocked: "0",
             windowDays: 30,
             sourceKind: "CORE_OBSERVED" as const,
             capitalFlow: {
               currency: "USDT",
-              initialFunds: "1880000",
-              addedFunds: "0",
-              returnedCapital: "600000",
-              nav: "1339231.62",
+              initialFunds: "760000",
+              addedFunds: "1180000",
+              returnedCapital: "609100.78",
+              returnedPrincipal: "600000",
+              returnedRealizedPnl: "9100.78",
+              netExternalFlows: "1330899.22",
+              nav: "1339547.71",
+              realizedPnl: "8306.56",
+              activeRealizedPnl: "-794.22",
+              archivedRealizedPnl: "9100.78",
+              lifetimeRealizedPnl: "8306.56",
+              unrealizedPnl: "341.93",
+              netPnl: "8648.49",
               budget: "1280000",
               allocatedTotal: "1280000",
-              balanceTotal: "1340000",
+              balanceTotal: "1339205.78",
               alphas: [],
             },
           }],
@@ -265,15 +282,47 @@ describe("observed ON: the four TS caveats, no margin, lane off", () => {
     };
     mount(api, true);
     await loaded();
-    await waitFor(() => expect(value("NAV")).toContain("1,339,231.62"));
-    expect(kpi("NAV").querySelector(".exec-ov-fig")?.getAttribute("data-long")).toBeNull();
+    await waitFor(() => expect(value("NAV")).toContain("1,339,547.71"));
+    expect(kpi("NAV").querySelector(".exec-ov-fig")?.getAttribute("data-long")).toBe("true");
+    expect(value("Realized PnL")).toContain("+8,306.56");
+    expect(kpi("Realized PnL").textContent).toContain("-794.22");
+    expect(kpi("Realized PnL").textContent).toContain("+9,100.78");
+    expect(kpi("Unrealized PnL").textContent).toContain("+8,648.49");
+    expect(kpi("Incidents & Attention")).toBeTruthy();
     const cap = screen.getByRole("table", { name: "Capital" }).textContent ?? "";
-    expect(cap).toContain("1,880,000.00 USDT");
-    expect(cap).toContain("600,000.00 USDT");
-    expect(cap).toContain("1,280,000.00 USDT");
-    expect(cap).toContain("1,340,000.00 USDT");
+    expect(cap).toContain("760,000.00 USDT");
+    expect(cap).toContain("609,100.78 USDT");
+    expect(cap).toContain("1,330,899.22 USDT");
+    expect(cap).toContain("+8,306.56 USDT");
+    expect(cap).toContain("+8,648.49 USDT");
+    expect(cap).toContain("1,339,205.78 USDT");
     expect(screen.getByLabelText("Observed capital utilization").textContent).toContain("100.0%");
     expect(kpi("NAV").getAttribute("data-accent")).toBe("nav");
+  });
+
+  it("keeps trust strip mounted without layout flicker when Refresh re-reads", async () => {
+    const pending: { resolve: ((v: { ok: true; value: ObservedOverview }) => void) | null } = { resolve: null };
+    let calls = 0;
+    const api: ExecutionApi = {
+      ...httpApi(),
+      withReadSignal: undefined,
+      getObservedOverview: vi.fn(async () => {
+        calls += 1;
+        if (calls === 1) return { ok: true as const, value: body("paper") };
+        return new Promise<{ ok: true; value: ObservedOverview }>((resolve) => {
+          pending.resolve = resolve;
+        });
+      }),
+    };
+    mount(api, true);
+    await loaded();
+    await waitFor(() => expect(trustStrip()).not.toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    // During in-flight re-read, the trust strip and NAV value stay mounted (zero vertical layout shift)
+    expect(trustStrip()).not.toBeNull();
+    expect(value("NAV")).toContain("20,000.00");
+    pending.resolve?.({ ok: true, value: body("paper") });
+    await waitFor(() => expect(calls).toBe(2));
   });
 
   it("renders signed KPI tones, live market beacon toggle, and observed capital meter", async () => {

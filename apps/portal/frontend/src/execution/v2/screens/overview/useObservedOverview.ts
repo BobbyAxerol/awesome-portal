@@ -4,24 +4,40 @@
  * miss (404) and SCOPED_V2 (409) leave today's `Not published` wording; `access_changed` (409) is re-read once, then hidden. Anything
  * else is `hidden` too: an Observed fallback that cannot be read must not add error copy to a page that works without it.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { ExecutionApi } from "../../../api/ports";
 import { classifyObservedFailure, type ObservedOverview, type ObservedOverviewEnvironment } from "../../readers/observedOverview";
 
-export type ObservedReadState = { phase: "idle" } | { phase: "loading" } | { phase: "hidden" } | { phase: "ready"; value: ObservedOverview };
+export type ObservedReadState =
+  | { phase: "idle" }
+  | { phase: "loading"; last: ObservedOverview | null }
+  | { phase: "hidden" }
+  | { phase: "ready"; value: ObservedOverview };
 
 export function useObservedOverview(api: ExecutionApi, enabled: boolean, environment: ObservedOverviewEnvironment | null, nonce: number): ObservedReadState {
   const [state, setState] = useState<ObservedReadState>({ phase: "idle" });
+  const lastEnv = useRef<{ env: ObservedOverviewEnvironment | null; value: ObservedOverview | null }>({ env: null, value: null });
   useEffect(() => {
-    if (!enabled || environment === null || typeof api.getObservedOverview !== "function") { setState({ phase: "idle" }); return undefined; }
+    if (!enabled || environment === null || typeof api.getObservedOverview !== "function") {
+      lastEnv.current = { env: null, value: null };
+      setState({ phase: "idle" });
+      return undefined;
+    }
     let cancelled = false;
-    setState({ phase: "loading" });
+    const sameEnv = lastEnv.current.env === environment;
+    const keep = sameEnv ? lastEnv.current.value : null;
+    if (!sameEnv) lastEnv.current = { env: environment, value: null };
+    setState({ phase: "loading", last: keep });
     const run = async (retry: boolean): Promise<void> => {
       let result;
       try { result = await api.getObservedOverview({ environment }); } catch { if (!cancelled) setState({ phase: "hidden" }); return; }
       if (cancelled) return;
-      if (result.ok) { setState({ phase: "ready", value: result.value }); return; }
+      if (result.ok) {
+        lastEnv.current = { env: environment, value: result.value };
+        setState({ phase: "ready", value: result.value });
+        return;
+      }
       if (retry && classifyObservedFailure(result) === "access_changed") { await run(false); return; }
       setState({ phase: "hidden" });
     };

@@ -12,7 +12,7 @@ import { useRead, type ReadState } from "../portfolios/useRead";
 
 export type SeriesReadState = ReadState<ManagerSeries>;
 
-export function useManagerSeries(api: ExecutionApi, enabled: boolean, query: ManagerSeriesQuery | null, nonce = 0): SeriesReadState {
+export function useManagerSeries(api: ExecutionApi, enabled: boolean, query: ManagerSeriesQuery | null, nonce = 0, refreshNonce = 0): SeriesReadState {
   const key = `series|${nonce}|${JSON.stringify(query)}`;
-  return useRead(api, enabled && query !== null, key, async (scoped) => scoped.getManagerSeries(query as ManagerSeriesQuery));
+  return useRead(api, enabled && query !== null, key, async (scoped) => scoped.getManagerSeries(query as ManagerSeriesQuery), refreshNonce);
 }
