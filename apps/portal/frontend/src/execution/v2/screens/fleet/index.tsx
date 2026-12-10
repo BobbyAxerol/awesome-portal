@@ -930,11 +930,14 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
               >
                 Compare ({selectedAlphas.length})
               </Link>
-            ) : datasetMode && !shownOptional.has("select") ? (
+            ) : datasetMode && hiddenDataset.has("select") ? (
               <button type="button" className="exec-fleet-btn" onClick={() => setDatasetColumn("select", true)}>Compare selected</button>
             ) : (
               <button type="button" className="exec-fleet-select" disabled title="Select 2 to 4 alphas in the table to compare">Compare selected</button>
             );
+            const clearSelectionAction = selectedAlphas.length > 0 ? (
+              <button type="button" className="exec-fleet-link" onClick={() => setSelectedAlphas([])}>Clear selection</button>
+            ) : null;
             const MANAGER_FACET_WHY = "Needs the Manager dataset, which is not published to this read yet.";
             const listFacets = archived || datasetMode ? null : (
               <div className="exec-fleet-tool2" role="group" aria-label="Metric filters" data-testid="list-facets">
@@ -942,8 +945,6 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
                 {["Source: all", "Ranges"].map((label) => (
                   <button key={label} type="button" className="exec-fleet-select" disabled title={MANAGER_FACET_WHY} aria-label={`${label.replace(": all", "")}, not available`}>{label}</button>
                 ))}
-                {compareAction}
-                {selectedAlphas.length > 0 ? <button type="button" className="exec-fleet-link" onClick={() => setSelectedAlphas([])}>Clear selection</button> : null}
                 <button type="button" className="exec-fleet-btn" disabled={visible.length === 0} title="Export loaded alphas to CSV" onClick={exportCurrent}>Export</button>
               </div>
             );
@@ -993,8 +994,6 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
                 ? <span className="exec-fleet-note" data-testid="money-sort-hint">Alloc, PNL and Equity 30D (and Unrealized and Balance when shown) sort inside one economic partition: choose a Basis to enable their headers.</span>
                 : null}
               {askable.unaskable.map(({ key, why }) => <span key={key.field} className="exec-fleet-np">{sortLabel(key.field)} is not applied: {why}</span>)}
-              {compareAction}
-              {selectedAlphas.length > 0 ? <button type="button" className="exec-fleet-link" onClick={() => setSelectedAlphas([])}>Clear selection</button> : null}
               <button type="button" className="exec-fleet-btn" disabled={datasetRows.length === 0} title="Export loaded rows to CSV" onClick={exportCurrent}>Export</button>
             </div>
             );
@@ -1018,12 +1017,14 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
             return (
               <>
                 {phone ? (
-                  <>{toggle}{options}</>
+                  <>{compareAction}{clearSelectionAction}{toggle}{options}</>
                 ) : (
                   <>
                     <div className="exec-fleet-tool exec-fleet-tool-main" role="search">
                       {search}{healthFilter}{portfolioFilter}
                       <span className="exec-fleet-grow" />
+                      {compareAction}
+                      {clearSelectionAction}
                       {columnsMenu}
                       {toggle}
                     </div>

@@ -355,7 +355,7 @@ export function FleetDatasetTable({
   };
 
   const columns: CardsColumn<ManagerRow>[] = [];
-  if ((onToggleAlpha !== undefined || selectionReasonId !== undefined) && shownOptional?.has("select")) {
+  if ((onToggleAlpha !== undefined || selectionReasonId !== undefined) && !(hidden?.has("select") ?? false)) {
     columns.push({
       key: "select",
       label: "Select",
@@ -441,7 +441,7 @@ export function FleetDatasetTable({
   return (
     <CardsTable
       label={label}
-      className={(onToggleAlpha !== undefined || selectionReasonId !== undefined) && shownOptional?.has("select") ? "exec-fleet-dataset exec-fleet-sel" : "exec-fleet-dataset"}
+      className={(onToggleAlpha !== undefined || selectionReasonId !== undefined) && !(hidden?.has("select") ?? false) ? "exec-fleet-dataset exec-fleet-sel" : "exec-fleet-dataset"}
       columns={entryColumns}
       rows={entries}
       rowKey={(entry) => entry.key}

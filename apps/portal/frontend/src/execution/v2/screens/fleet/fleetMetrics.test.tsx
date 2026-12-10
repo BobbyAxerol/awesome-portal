@@ -123,12 +123,12 @@ describe("guide 8.1 · the columns", () => {
     const { api } = harness();
     mount(api, "/execution/fleet?stage=paper", false);
     await loaded();
-    expect(headers()).toEqual(["Alpha", "Portfolio", "Current stage", "In stage", "QBTS", "Alloc", "PNL Amount", "MDD", "Winrate", "Equity 30D", "Health"]);
+    expect(headers()).toEqual(["Select", "Alpha", "Portfolio", "Current stage", "In stage", "QBTS", "Alloc", "PNL Amount", "MDD", "Winrate", "Equity 30D", "Health"]);
     const a1 = rowOf("a-1");
     // Owner / Portfolio and Health / Source are one cell each: the owner is the second line, the source state the second line
     expect(a1.querySelector("td[data-l='Portfolio'] .exec-fleet-owner-line")?.textContent).toBeTruthy();
     expect(a1.querySelector("td[data-l='Health'] .exec-fleet-source-line")?.textContent).toBeTruthy();
-    expect(within(table()).queryAllByRole("checkbox")).toHaveLength(0);
+    expect(within(table()).queryAllByRole("checkbox")).toHaveLength(5);
     // the economic-domain tag is visible on every money figure (environment does not imply economic domain)
     const tag = rowOf("a-1").querySelector("td[data-l='Alloc'] .exec-fleet-part-tag") as HTMLElement;
     expect(tag.className).not.toContain("exec-fleet-sr");

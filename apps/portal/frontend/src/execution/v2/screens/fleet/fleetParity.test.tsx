@@ -169,6 +169,6 @@ describe("research layout: Manager columns and facets are present without the Ma
     expect((within(listFacets).getByRole("button", { name: "Export" }) as HTMLButtonElement).disabled).toBe(false);
     expect((within(listFacets).getByRole("button", { name: "Source, not available" }) as HTMLButtonElement).disabled).toBe(true);
     expect((within(listFacets).getByRole("button", { name: "Ranges, not available" }) as HTMLButtonElement).disabled).toBe(true);
-    expect((within(listFacets).getByRole("button", { name: "Compare selected" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Compare selected" }) as HTMLButtonElement).disabled).toBe(true);
   });
 });

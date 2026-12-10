@@ -79,7 +79,7 @@ export const DATASET_COLUMNS: readonly DatasetColumnSpec[] = [
   // The Select column (compare capability) is optional too: no capability exists, so its disabled boxes are one click away, not a default column.
   // ALL reads only: the environment is always stated in the Alpha cell; this column repeats it on its own when switched on.
   { key: "environment", label: "Environment", guide: "FE-CAT-3 environment label", optional: true, sortField: null },
-  { key: "select", label: "Select", guide: "8.3 bulk selection (explicit capability only)", optional: true, sortField: null },
+  { key: "select", label: "Select", guide: "8.3 bulk selection (compare ready)", optional: false, sortField: null },
   // Balance and Unrealized left the default set (UXM-07 UI adjustment, WP-1: the default columns fit 1440); the data path is unchanged and they
   // are one click away in the Columns menu.
   { key: "unrealized", label: "Unrealized PNL", guide: "Unrealized PNL", optional: true, sortField: "unrealized_pnl", numeric: true },

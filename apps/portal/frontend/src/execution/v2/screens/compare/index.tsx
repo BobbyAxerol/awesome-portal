@@ -40,14 +40,14 @@ import { Link, useSearchParams } from "react-router-dom";
 
 import type { ExecutionApi } from "../../../api/ports";
 import { PanelSkeleton, PanelState } from "../../../components/states";
-import { CompactGaps, GapWhy, SectionPanel } from "../../blocks";
+import { CompactGaps, ExactNumber, GapWhy, SectionPanel } from "../../blocks";
 import { CardsTable, type CardsColumn } from "../../cardsTable";
-import { ChartTools, CompareOverlay, type CompareSeries, type NotComparable } from "../../charts";
+import { ChartTools, CompareOverlay, type CompareSeries, type NotComparable, type UtcEpochMs } from "../../charts";
 import { Flag } from "../../Flag";
 import { useContextFacts } from "../../shell/contextFacts";
 import { holds, V2_NAV_TOKEN } from "../../shell/roleNav";
 import type { ManagerSeriesMetric, ManagerSeriesQuery } from "../../readers/managerSeries";
-import { METRIC_WORD, MISMATCH_SENTENCE, UNAVAILABLE_SENTENCE, chartPointsOf, chartStateOf, chartUnit, commonCaption, isSigned, sourceNotPublished } from "../series/seriesModel";
+import { METRIC_WORD, MISMATCH_SENTENCE, UNAVAILABLE_SENTENCE, chartPointsOf, chartStateOf, chartUnit, commonCaption, isSigned, shiftDecimalTwo, sourceNotPublished } from "../series/seriesModel";
 import { useManagerSeries } from "../series/useManagerSeries";
 import { useExecUrlState, withContext } from "../../urlState";
 import { PF_FE, type Unpublished } from "../portfolios/fe";
@@ -59,10 +59,14 @@ import { DEFAULT_ROUTES, type PortfolioRoutes } from "../portfolios/routes";
 import { COMPARE_MAX, selectionFrom, withSelection } from "../portfolios/selection";
 import { useRead } from "../portfolios/useRead";
 import { backTarget, basisOf, bestIndexes, noBasisReason, partnerBlock, resolveSelection, selectionHint, selectionState } from "./model";
-import { measureValue, scoreOf } from "../portfolios/registerMetrics";
+import { bandOf, measureValue, scoreOf, SCORE_KEYS, truncateDecimal } from "../portfolios/registerMetrics";
+import { ScoreBandChip } from "../portfolios/ScoreCell";
 import { AlphaCompare } from "./AlphaCompare";
-import { DrawdownCell, NavCell, NetPnlCell, ReturnCell, ScoreCell, type DatasetCellContext } from "./DatasetCells";
+import { CompareCharts, type CompareChartSubject } from "./CompareCharts";
+import { DrawdownCell, NavCell, NetPnlCell, onBasis, ReturnCell, ScoreCell, type DatasetCellContext } from "./DatasetCells";
 import { useCompareDatasets } from "./useCompareDatasets";
+import type { ObservedPortfolioItem } from "../../readers/observedAnalytics";
+import { useObservedPortfolios } from "../../readers/useObservedAnalytics";
 
 import "../../css/portfolios.css";
 import "../../css/compare.css";
@@ -153,6 +157,11 @@ function CompareBody({ api, portfolioId, capabilities, routes = DEFAULT_ROUTES }
   // The metric rows (NAV, Net PnL, Score) are the Manager dataset of each portfolio on the basis: one read per pick, exact and per partition.
   const datasetReads = useCompareDatasets(api, permitted, comparableIds, url.value.env, url.value.window);
   const datasetCtx = useMemo<DatasetCellContext>(() => ({ reads: datasetReads, currency: basis.currency }), [datasetReads, basis.currency]);
+  const observedPortfoliosRead = useObservedPortfolios(api, permitted && !alphaMode, url.value.env, url.value.window);
+  const obsPortfolioMap = useMemo(() => {
+    const items = observedPortfoliosRead.phase === "ready" ? observedPortfoliosRead.value.portfolios : [];
+    return new Map<string, ObservedPortfolioItem>(items.map((item) => [item.portfolioId, item]));
+  }, [observedPortfoliosRead]);
 
   // The 360 hands over one id. It becomes the first pick once, as a replace.
   const seeded = useRef(false);
@@ -236,7 +245,15 @@ function CompareBody({ api, portfolioId, capabilities, routes = DEFAULT_ROUTES }
       : `${entry.currency ?? `ratio, scale ${entry.ratioScale ?? "not stated"}`} · basis ${entry.basis} · methodology ${entry.methodologyRef} · ${entry.partition.economicDomain.toLowerCase()} book, ${entry.partition.nativeProfileRef}${entry.state === "EMPTY" ? " · no points in this window" : ""}`,
   }));
   const noBasisText = basis.currency === null ? "No comparable portfolio picked yet" : "No aligned series: the common basis is not established";
-  const overlay: { series: CompareSeries[]; notComparable: NotComparable[]; state: Parameters<typeof CompareOverlay>[0]["state"]; basis: string; unit: Parameters<typeof CompareOverlay>[0]["unit"]; currency?: string } = (() => {
+  const stripPlus = (s: string) => (s.startsWith("+") ? s.slice(1) : s);
+  const obsReadyOnBasis = (id: string): ObservedPortfolioItem | null => {
+    if (!basis.comparable.some((c) => c.portfolioId === id)) return null;
+    const obs = obsPortfolioMap.get(id);
+    if (!obs) return null;
+    if (basis.currency !== null && obs.baseCurrency !== basis.currency) return null;
+    return obs;
+  };
+  const overlay: { series: CompareSeries[]; notComparable: NotComparable[]; state: Parameters<typeof CompareOverlay>[0]["state"]; basis: string; unit: Parameters<typeof CompareOverlay>[0]["unit"]; currency?: string; isObserved?: boolean } = (() => {
     const none = (copy: string, reason: string, notComparable: NotComparable[] = apart) => ({ series: [], notComparable, state: { kind: "unavailable" as const, copy, reason }, basis: noBasisText, unit: "pct" as const });
     if (seriesQuery === null) {
       // Two or more picks but fewer than two on one basis (QA1 CM-01): say that, and why each left-out pick is left out, instead of asking for what was already done.
@@ -246,8 +263,7 @@ function CompareBody({ api, portfolioId, capabilities, routes = DEFAULT_ROUTES }
       }
       return none("Pick two comparable portfolios", "Aligned series need two to four portfolios on one basis. Nothing is rebased or worked out here.");
     }
-    if (series === null || comparison === null) return none("Not available", `The series could not be read${seriesRead.phase === "error" ? ` (${seriesRead.reason})` : ""}. Nothing is rebased or worked out here.`);
-    if (comparison.state === "ALIGNED") {
+    if (series !== null && comparison?.state === "ALIGNED") {
       const drawn = series.series.flatMap((entry) => (entry.state === "AVAILABLE" ? [{ entry, id: entry.subject.subjectId }] : []));
       const states = drawn.map(({ entry }) => chartStateOf(entry));
       const worst = states.find((st) => st.kind !== "ready") ?? { kind: "ready" as const };
@@ -260,6 +276,39 @@ function CompareBody({ api, portfolioId, capabilities, routes = DEFAULT_ROUTES }
         currency: comparison.common.currency ?? undefined,
       };
     }
+    // Fallback to Core Observed portfolio series when Manager series has not yet published or aligned.
+    const obsDrawn = comparableIds.flatMap((id) => {
+      const obs = obsReadyOnBasis(id);
+      if (!obs || !obs.series || obs.series.length < 2) return [];
+      const sorted = [...obs.series].sort((a, b) => a.tsMs - b.tsMs);
+      return [{
+        id,
+        label: labelOf(id),
+        points: sorted.map((pt) => {
+          const raw =
+            measure === "NAV"
+              ? pt.nav
+              : measure === "NET_PNL"
+                ? pt.netPnl
+                : measure === "RETURN"
+                  ? (shiftDecimalTwo(stripPlus(pt.returnFraction)) ?? "0")
+                  : (shiftDecimalTwo(stripPlus(pt.drawdownFraction)) ?? "0");
+          return { t: pt.tsMs as UtcEpochMs, v: stripPlus(raw) };
+        }),
+      }];
+    });
+    if (obsDrawn.length >= 2) {
+      return {
+        series: obsDrawn,
+        notComparable: apart,
+        state: { kind: "ready" as const },
+        basis: `Core Observed · ${METRIC_WORD[measure]} in ${basis.currency ?? "ratio"} (${windowLabel})`,
+        unit: measure === "NAV" || measure === "NET_PNL" ? "money" : "pct",
+        currency: basis.currency ?? undefined,
+        isObserved: true,
+      };
+    }
+    if (series === null || comparison === null) return none("Not available", `The series could not be read${seriesRead.phase === "error" ? ` (${seriesRead.reason})` : ""}. Nothing is rebased or worked out here.`);
     if (comparison.state === "INCOMPARABLE") {
       return none("Not comparable", `${MISMATCH_SENTENCE[comparison.reasonCode]} (${comparison.reasonCode}). Each series is listed apart; none is converted, rebased or combined.`, [...entryNotes, ...apart]);
     }
@@ -303,12 +352,134 @@ function CompareBody({ api, portfolioId, capabilities, routes = DEFAULT_ROUTES }
     const state = datasetReads.get(id);
     return state !== undefined && state.phase === "ready" ? state.value.groups.find((entry) => entry.key.length === 1 && entry.key[0]!.field === "portfolio_id" && entry.key[0]!.value === id)?.economicPartitions : undefined;
   };
-  const bests: Readonly<Record<string, ReadonlySet<string>>> = {
-    netpnl: bestOf((id) => measureValue(groupOf(id), "net_pnl", basis.currency)),
-    return: bestOf((id) => measureValue(groupOf(id), "return_30d_pct", basis.currency)),
-    drawdown: bestOf((id) => measureValue(groupOf(id), "max_drawdown_pct", basis.currency)),
-    score: bestOf((id) => { const read = scoreOf(groupOf(id), basis.currency); return read.kind === "value" ? read.exact : null; }),
+  const hasDatasetNav = (id: string): boolean => {
+    const state = datasetReads.get(id);
+    return state !== undefined && state.phase === "ready" && onBasis(state.value.capitalStatements, basis.currency).shown.some((e) => e.metrics.has("current_nav"));
   };
+  const datasetNavValue = (id: string): string | null => {
+    const state = datasetReads.get(id);
+    if (state === undefined || state.phase !== "ready") return null;
+    const entry = onBasis(state.value.capitalStatements, basis.currency).shown.find((e) => e.metrics.has("current_nav"));
+    const metric = entry?.metrics.get("current_nav");
+    return metric?.kind === "value" ? metric.exact : null;
+  };
+  const hasDatasetScore = (id: string): boolean => {
+    const state = datasetReads.get(id);
+    if (state === undefined || state.phase !== "ready") return false;
+    const own = state.value.groups.find((entry) => entry.key.length === 1 && entry.key[0]!.field === "portfolio_id" && entry.key[0]!.value === id);
+    if (own !== undefined && own.economicPartitions.some((entry) => entry.metrics.has(SCORE_KEYS.score))) return true;
+    const sc = state.value.scores;
+    return sc.raw.kind === "value" || sc.composition.kind === "value" || sc.directNav.kind === "value";
+  };
+  const pctFromFraction = (frac: string | null | undefined, signed: boolean) => {
+    if (frac === null || frac === undefined) return null;
+    const n = Number(frac);
+    if (!Number.isFinite(n)) return null;
+    const pct = shiftDecimalTwo(stripPlus(frac)) ?? (n * 100).toFixed(2);
+    const tone = signed && n > 0 ? "pos" : n < 0 ? "neg" : "neutral";
+    return (
+      <span className="exec-pf-num" data-tone={tone === "neutral" ? undefined : tone} title={`${frac} · Core observed`}>
+        <ExactNumber value={pct} kind="pct" unit="%" />
+      </span>
+    );
+  };
+  const moneyObserved = (val: string | null | undefined, ccy: string, signed: boolean) => {
+    if (val === null || val === undefined) return null;
+    const n = Number(val);
+    const tone = signed && Number.isFinite(n) ? (n > 0 ? "pos" : n < 0 ? "neg" : "neutral") : "neutral";
+    return (
+      <span className="exec-mgr-num" data-tone={tone === "neutral" ? undefined : tone} title={`${val} · Core observed`}>
+        {signed && Number.isFinite(n) && n > 0 && !val.startsWith("+") ? "+" : null}
+        <ExactNumber value={stripPlus(val)} kind="money" unit={<span className="exec-pf-unit">{ccy}</span>} />
+      </span>
+    );
+  };
+  const bests: Readonly<Record<string, ReadonlySet<string>>> = {
+    netpnl: bestOf((id) => measureValue(groupOf(id), "net_pnl", basis.currency) ?? (obsReadyOnBasis(id)?.netPnl ? stripPlus(obsReadyOnBasis(id)!.netPnl!) : null)),
+    return: bestOf((id) => measureValue(groupOf(id), "return_30d_pct", basis.currency) ?? (obsReadyOnBasis(id)?.returnFraction ? (shiftDecimalTwo(stripPlus(obsReadyOnBasis(id)!.returnFraction!)) ?? null) : null)),
+    drawdown: bestOf((id) => measureValue(groupOf(id), "max_drawdown_pct", basis.currency) ?? (obsReadyOnBasis(id)?.maxDrawdownFraction ? (shiftDecimalTwo(stripPlus(obsReadyOnBasis(id)!.maxDrawdownFraction!)) ?? null) : null)),
+    score: bestOf((id) => { const read = scoreOf(groupOf(id), basis.currency); return read.kind === "value" ? read.exact : (obsReadyOnBasis(id)?.observedScore?.score ?? null); }),
+    realized: bestOf((id) => obsReadyOnBasis(id)?.realizedPnl ? stripPlus(obsReadyOnBasis(id)!.realizedPnl!) : null),
+    unrealized: bestOf((id) => obsReadyOnBasis(id)?.unrealizedPnl ? stripPlus(obsReadyOnBasis(id)!.unrealizedPnl!) : null),
+    winrate: bestOf((id) => obsReadyOnBasis(id)?.winRatePct ?? null),
+  };
+  const anyObservedChosen = chosen.some((row) => obsPortfolioMap.has(row.portfolioId));
+  const metricCellWithObs = (m: MetricRow, r: PortfolioRow): ReactNode => {
+    const obs = obsReadyOnBasis(r.portfolioId);
+    if (obs) {
+      if (m.id === "nav" && !hasDatasetNav(r.portfolioId) && obs.nav !== null) return moneyObserved(obs.nav, obs.baseCurrency, false);
+      if (m.id === "netpnl" && measureValue(groupOf(r.portfolioId), "net_pnl", basis.currency) === null && obs.netPnl !== null) return moneyObserved(obs.netPnl, obs.baseCurrency, true);
+      if (m.id === "return" && measureValue(groupOf(r.portfolioId), "return_30d_pct", basis.currency) === null && obs.returnFraction !== null) return pctFromFraction(obs.returnFraction, true);
+      if (m.id === "drawdown" && measureValue(groupOf(r.portfolioId), "max_drawdown_pct", basis.currency) === null && obs.maxDrawdownFraction !== null) return pctFromFraction(obs.maxDrawdownFraction, false);
+      if (m.id === "score" && !hasDatasetScore(r.portfolioId) && obs.observedScore !== null) {
+        return (
+          <span className="exec-cmpr-line" title={`${obs.observedScore.score} · Core observed`}>
+            <span className="exec-mgr-num">{truncateDecimal(obs.observedScore.score)}</span>{" "}
+            <ScoreBandChip band={bandOf(obs.observedScore.score)} />
+          </span>
+        );
+      }
+      if (m.id === "realized") return moneyObserved(obs.realizedPnl, obs.baseCurrency, true) ?? <Absent reason="Core observed had no realized PnL." />;
+      if (m.id === "unrealized") return moneyObserved(obs.unrealizedPnl, obs.baseCurrency, true) ?? <Absent reason="Core observed had no unrealized PnL." />;
+      if (m.id === "winrate") return obs.winRatePct ? <ExactNumber value={obs.winRatePct} kind="pct" unit="%" /> : <Absent reason="No closed trade fills yet." />;
+    }
+    return m.cell(r, datasetCtx);
+  };
+  const tableRows: readonly MetricRow[] = anyObservedChosen
+    ? [
+        ...METRICS,
+        { id: "realized", label: "Realized PnL", cell: () => <Absent reason="Not published in dataset" /> },
+        { id: "unrealized", label: "Unrealized PnL", cell: () => <Absent reason="Not published in dataset" /> },
+        { id: "winrate", label: "Winrate", cell: () => <Absent reason="Not published in dataset" /> },
+      ]
+    : METRICS;
+  const chartSubjects: CompareChartSubject[] = basis.comparable.flatMap((row) => {
+    const obs = obsReadyOnBasis(row.portfolioId);
+    const toneIndex = Math.max(0, toneOf(row.portfolioId));
+    const navStr = datasetNavValue(row.portfolioId) ?? obs?.nav ?? null;
+    const netStr = measureValue(groupOf(row.portfolioId), "net_pnl", basis.currency) ?? obs?.netPnl ?? null;
+    const retStr = measureValue(groupOf(row.portfolioId), "return_30d_pct", basis.currency);
+    const ddStr = measureValue(groupOf(row.portfolioId), "max_drawdown_pct", basis.currency);
+    const scStr = (() => { const r = scoreOf(groupOf(row.portfolioId), basis.currency); return r.kind === "value" ? r.exact : obs?.observedScore?.score ?? null; })();
+    const allocVal = row.allocated[0]?.value ? Number(row.allocated[0].value) : obs?.allocatedTotal ? Number(obs.allocatedTotal) : null;
+    const navVal = navStr !== null && Number.isFinite(Number(navStr)) ? Number(navStr) : null;
+    const netVal = netStr !== null && Number.isFinite(Number(netStr)) ? Number(netStr) : null;
+    const retPct = retStr !== null && Number.isFinite(Number(retStr))
+      ? Number(retStr)
+      : obs?.returnFraction !== null && obs?.returnFraction !== undefined && Number.isFinite(Number(obs.returnFraction))
+        ? Number(obs.returnFraction) * 100
+        : null;
+    const ddPct = ddStr !== null && Number.isFinite(Number(ddStr))
+      ? Number(ddStr)
+      : obs?.maxDrawdownFraction !== null && obs?.maxDrawdownFraction !== undefined && Number.isFinite(Number(obs.maxDrawdownFraction))
+        ? Number(obs.maxDrawdownFraction) * 100
+        : null;
+    const scVal = scStr !== null && Number.isFinite(Number(scStr)) ? Number(scStr) : null;
+    const wrVal = obs?.winRatePct !== null && obs?.winRatePct !== undefined && Number.isFinite(Number(obs.winRatePct)) ? Number(obs.winRatePct) : null;
+    const pts = (obs?.series ?? [])
+      .map((pt) => ({
+        tsMs: pt.tsMs,
+        value: Number(pt.nav),
+        returnPct: Number.isFinite(Number(pt.returnFraction)) ? Number(pt.returnFraction) * 100 : null,
+        drawdownPct: Number.isFinite(Number(pt.drawdownFraction)) ? Number(pt.drawdownFraction) * 100 : 0,
+      }))
+      .filter((p) => Number.isFinite(p.value));
+    if (navVal === null && retPct === null && pts.length === 0) return [];
+    return [{
+      id: row.portfolioId,
+      label: row.label,
+      toneIndex,
+      currency: row.baseCurrency,
+      nav: navVal,
+      allocation: allocVal,
+      netPnl: netVal,
+      returnPct: retPct,
+      maxDrawdownPct: ddPct,
+      score: scVal,
+      winRatePct: wrVal,
+      points: pts,
+    }];
+  });
   const tableColumns: CardsColumn<MetricRow>[] = [
     { key: "metric", label: "Metric", render: (m) => m.label },
     ...chosen.map<CardsColumn<MetricRow>>((row) => {
@@ -317,7 +488,7 @@ function CompareBody({ api, portfolioId, capabilities, routes = DEFAULT_ROUTES }
       return { key: row.portfolioId, label: row.label, numeric: true, head: <i className="exec-cmpr-sw" data-tone={TONES[tone]} data-glyph={GLYPHS[tone]} />, render: (m) => (
         <>
           {bests[m.id]?.has(row.portfolioId) ? <i className="exec-cmpr-best" role="img" aria-label="Best in this row" title="Best in this row" /> : null}
-          {m.cell(row, datasetCtx)}
+          {metricCellWithObs(m, row)}
         </>
       ) };
     }),
@@ -486,9 +657,15 @@ function CompareBody({ api, portfolioId, capabilities, routes = DEFAULT_ROUTES }
             {chosen.length === 0 ? (
               <p className="exec-pf-note">Pick portfolios above to see their identity and allocation side by side.</p>
             ) : (
-              <CardsTable label="Metrics" columns={tableColumns} rows={METRICS} rowKey={(m) => m.id} />
+              <CardsTable label="Metrics" columns={tableColumns} rows={tableRows} rowKey={(m) => m.id} />
             )}
           </SectionPanel>
+
+          {chartSubjects.length >= 2 ? (
+            <SectionPanel title="Comparative analytics" aside={basis.currency ? `${basis.currency} · ${url.value.window}` : url.value.window}>
+              <CompareCharts subjects={chartSubjects} />
+            </SectionPanel>
+          ) : null}
         </>
       ) : null}
     </div>
