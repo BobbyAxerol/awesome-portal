@@ -150,7 +150,28 @@ export function usePortfolioReads(api: ExecutionApi, portfolioId: string, enable
     (scoped) => scoped.listOperationalQueueV2({ targetType: "PORTFOLIO", targetId: portfolioId, limit: 10 }),
   );
 
-  return { resource, capital, chart, nav, pnl, ret, drawdown, served, flows, dataset, contributors, ledgers, correlation, operations, selected, range, present };
+  const memberOperations = useRead(
+    api,
+    enabled && visited.people && operations.phase === "ready" && operations.value.kind === "queue" && operations.value.queue.page.rows.length === 0,
+    `member-operations|${portfolioId}|${ready?.workspaceId ?? ""}`,
+    (scoped) => scoped.listOperationalQueueV2({ ...(ready?.workspaceId ? { workspaceId: ready.workspaceId } : {}), limit: 25 }),
+  );
+
+  const approvals = useRead(
+    api,
+    enabled && visited.people && typeof api.listApprovals === "function",
+    `approvals|${portfolioId}|${ready?.workspaceId ?? ""}`,
+    (scoped) => scoped.listApprovals({ filter: "ALL", limit: 50, ...(ready?.workspaceId ? { workspaceId: ready.workspaceId } : {}) }),
+  );
+
+  const audit = useRead(
+    api,
+    enabled && visited.people && typeof api.getOperationsAudit === "function",
+    `audit|${portfolioId}|${ready?.workspaceId ?? ""}`,
+    (scoped) => scoped.getOperationsAudit!({ limit: 50, ...(ready?.workspaceId ? { workspaceId: ready.workspaceId } : {}) }),
+  );
+
+  return { resource, capital, chart, nav, pnl, ret, drawdown, served, flows, dataset, contributors, ledgers, correlation, operations, memberOperations, approvals, audit, selected, range, present };
 }
 
 export type PortfolioReads = ReturnType<typeof usePortfolioReads>;

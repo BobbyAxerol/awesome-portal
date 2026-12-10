@@ -79,7 +79,7 @@ describe("Portfolio 360 Alphas tab is the Alpha Fleet table", () => {
     mount(api);
     const table = await fleetTable();
     const heads = [...table.querySelectorAll("th")].map((th) => th.textContent?.replace(/[↑↓\d]+$/, "").trim());
-    const expected = DATASET_COLUMNS.filter((column) => !column.optional).map((column) => (column.key === "equity" ? "Equity 30D" : column.label));
+    const expected = DATASET_COLUMNS.filter((column) => !column.optional && column.key !== "select").map((column) => (column.key === "equity" ? "Equity 30D" : column.label));
     expect(heads).toEqual(expected);
     // Cards at or below 660px print `data-l` before the value: every cell of every row carries its column's label.
     for (const row of rows(table)) expect([...row.querySelectorAll("td")].map((td) => td.getAttribute("data-l"))).toEqual(expected);

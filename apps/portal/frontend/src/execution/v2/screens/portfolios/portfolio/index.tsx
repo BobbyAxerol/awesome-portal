@@ -174,7 +174,7 @@ export default function PortfolioScreen({ api, portfolioId, capabilities, routes
   const accounts = useMemo(() => (resource ? readAccounts(resource, deployments) : []), [resource, deployments]);
   const environments = useMemo(() => (resource ? environmentsOf(resource, deployments) : []), [resource, deployments]);
   const deepEnv = url.envExplicit ? url.value.env : (environments.includes(url.value.env) ? url.value.env : (environments[0] ?? url.value.env));
-  const observedPortfolioDeep = useObservedPortfolioDeep(api, permitted && id !== "" && activeTab === "deep", deepEnv, id, url.value.window);
+  const observedPortfolioDeep = useObservedPortfolioDeep(api, permitted && id !== "" && (activeTab === "deep" || activeTab === "risk"), deepEnv, id, url.value.window);
 
   // Move to the panel a V1 `Approvals` or `Incidents` link named.
   const scrolled = useRef<string | null>(null);
@@ -230,7 +230,7 @@ export default function PortfolioScreen({ api, portfolioId, capabilities, routes
       // The resource answered and names no such portfolio: a permanent not-found with a way back, not a "Partial" panel (UI review D8).
       return <NotFound what="Portfolio" id={id} sentence="This portfolio is not in the list you can see. Check the id, or pick one from the Portfolios list." backTo={withContext(routes.list, params)} backLabel="Portfolios" />;
     }
-    const ctx: TabCtx = { api, portfolioId: id, identity, resource, deployments, accounts, environments, routes, search: params, reads, window: url.value.window, mayOpenAccounts, observedPortfolio };
+    const ctx: TabCtx = { api, portfolioId: id, identity, resource, deployments, accounts, environments, routes, search: params, reads, window: url.value.window, mayOpenAccounts, observedPortfolio, observedPortfolioDeep: observedPortfolioDeep.phase === "ready" ? observedPortfolioDeep.value : null };
     const incomplete = resource.completeness !== null && resource.completeness.toUpperCase() !== "COMPLETE";
     const partialRows = [
       ...(incomplete && resource.completeness ? [`The resource is ${humanize(resource.completeness).toLowerCase()}`] : []),

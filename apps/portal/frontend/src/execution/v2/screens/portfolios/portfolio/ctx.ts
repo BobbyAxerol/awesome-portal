@@ -1,7 +1,7 @@
 /** What every tab of Portfolio 360 receives: the answers already read, and the links to build. */
 import type { ExecutionApi } from "../../../../api/ports";
 import type { ProfileEnvelope } from "../../../../api/profileRead";
-import type { ObservedPortfolioItem } from "../../../readers/observedAnalytics";
+import type { ObservedPortfolioDeep, ObservedPortfolioItem } from "../../../readers/observedAnalytics";
 import type { PortfolioRoutes } from "../routes";
 import type { AccountView, DeploymentView, Environment, Identity } from "./model";
 import type { PortfolioReads } from "./use360";
@@ -25,4 +25,6 @@ export interface TabCtx {
   mayOpenAccounts: boolean;
   /** Optional Core Observed portfolio analytics fallback (Edge/TS first, Core observed second). */
   observedPortfolio?: ObservedPortfolioItem | null;
+  /** Optional Core Observed deep portfolio analytics fallback (correlation / decomposition). */
+  observedPortfolioDeep?: ObservedPortfolioDeep | null;
 }

@@ -1057,7 +1057,7 @@ describe("Account 360: tabs", () => {
     const panel = await openTab("Allocations");
     const table = await within(panel).findByRole("table", { name: "Alphas on account acc_bnc_core" }, SLOW);
     const heads = [...table.querySelectorAll("th")].map((th) => th.textContent?.replace(/[↑↓\d]+$/, "").trim());
-    expect(heads).toEqual(DATASET_COLUMNS.filter((column) => !column.optional).map((column) => (column.key === "equity" ? "Equity 30D" : column.label)));
+    expect(heads).toEqual(DATASET_COLUMNS.filter((column) => !column.optional && column.key !== "select").map((column) => (column.key === "equity" ? "Equity 30D" : column.label)));
     const rows = bodyRows(table);
     expect(rows).toHaveLength(2);
     const btc = rows.find((row) => cell(row, "Alpha").startsWith("btc_trend"))!;

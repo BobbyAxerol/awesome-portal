@@ -14,6 +14,7 @@
 import type { Correlation } from "../../../../analytics";
 import { PanelState } from "../../../../components/states";
 import { CardsTable, type CardsColumn } from "../../../cardsTable";
+import type { ObservedPortfolioDeep } from "../../../readers/observedAnalytics";
 import { Absent } from "../format";
 import type { TabCtx } from "./ctx";
 import { correlationView, type CorrelationPairView } from "./model";
@@ -59,18 +60,65 @@ function Pairs({ correlation }: { correlation: Correlation }) {
   );
 }
 
+function ObservedPairs({ cm }: { cm: ObservedPortfolioDeep["correlationMatrix"] }) {
+  const rowIndexByAlpha = new Map(cm.rows.map((r, i) => [r.alphaId, i]));
+  const pairs: CorrelationPairView[] = [];
+  for (let i = 0; i < cm.rows.length; i += 1) {
+    const r = cm.rows[i]!;
+    for (let j = 0; j < cm.cols.length; j += 1) {
+      const c = cm.cols[j]!;
+      const colAlphaIdx = rowIndexByAlpha.get(c.key);
+      if (colAlphaIdx !== undefined && colAlphaIdx <= i) continue;
+      const val = cm.spearman[i]?.[j] ?? cm.pearson[i]?.[j] ?? null;
+      if (val === null || !Number.isFinite(val)) continue;
+      const n = cm.overlapCounts[i]?.[j] ?? null;
+      pairs.push({
+        key: `${r.alphaId}|${c.key}`,
+        left: r.label,
+        right: c.label,
+        coefficient: (val >= 0 ? "+" : "") + val.toFixed(3),
+        samples: n,
+      });
+    }
+  }
+  if (pairs.length === 0) return null;
+  const sorted = [...pairs].sort((a, b) => Math.abs(Number(b.coefficient)) - Math.abs(Number(a.coefficient))).slice(0, 12);
+  return (
+    <div className="exec-pf-corr">
+      <CardsTable label="Strongest correlations" columns={PAIR_COLUMNS} rows={sorted} rowKey={(p) => p.key} />
+      <p className="exec-pf-note">
+        Top {sorted.length} / {pairs.length} observed pairs (Spearman over aligned hourly snapshots across {cm.rows.length} alphas).
+      </p>
+    </div>
+  );
+}
+
 export function CorrelationState({ ctx }: { ctx: TabCtx }) {
   const names = [...new Set(ctx.deployments.map((d) => d.alphaLabel))];
   const state = ctx.reads.correlation;
+  const obsDeep = ctx.observedPortfolioDeep ?? null;
+  const fallback = (reason: string | null) => {
+    const rendered = obsDeep ? <ObservedPairs cm={obsDeep.correlationMatrix} /> : null;
+    if (obsDeep && obsDeep.correlationMatrix.rows.length > 0) {
+      const hasPairs = obsDeep.correlationMatrix.rows.some((r, i) =>
+        obsDeep.correlationMatrix.cols.some((c, j) => {
+          const val = obsDeep.correlationMatrix.spearman[i]?.[j] ?? obsDeep.correlationMatrix.pearson[i]?.[j] ?? null;
+          return val !== null && Number.isFinite(val) && (c.kind === "benchmark" || c.key !== r.alphaId);
+        }),
+      );
+      if (hasPairs) return rendered;
+    }
+    return <NoSource names={names} reason={reason} />;
+  };
   switch (state.phase) {
     case "idle":
       return <p className="exec-pf-note">The correlation is read when this tab opens.</p>;
     case "loading":
-      return state.last === null ? <PanelState status="loading" /> : correlationView(state.last.correlation).pairCount === 0 ? <NoSource names={names} reason="the source published no pair" /> : <Pairs correlation={state.last.correlation} />;
+      return state.last === null ? <PanelState status="loading" /> : correlationView(state.last.correlation).pairCount === 0 ? fallback("the source published no pair") : <Pairs correlation={state.last.correlation} />;
     case "error":
-      // A refusal is a refusal; any other failure is the matrix's absence, with the server's code beside it.
-      return state.status === "denied" ? <PanelState status="denied" reason={state.reason} /> : <NoSource names={names} reason={state.reason} />;
+      // A refusal is a refusal; any other failure falls back to Core Observed correlations if available, else the matrix absence.
+      return state.status === "denied" ? <PanelState status="denied" reason={state.reason} /> : fallback(state.reason);
     case "ready":
-      return correlationView(state.value.correlation).pairCount === 0 ? <NoSource names={names} reason="the source published no pair" /> : <Pairs correlation={state.value.correlation} />;
+      return correlationView(state.value.correlation).pairCount === 0 ? fallback("the source published no pair") : <Pairs correlation={state.value.correlation} />;
   }
 }
