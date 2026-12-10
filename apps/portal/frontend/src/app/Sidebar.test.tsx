@@ -8,14 +8,18 @@ import { cleanup, render } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { MemoryRouter } from "react-router-dom";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { PortalRegistryDocument } from "../portal/contracts";
 import { V2_ROLE_PRESETS } from "../execution/v2/shell/roleNav";
 import { sidebarGroups } from "../portal/navigation";
 import { Sidebar, railGroups } from "./Sidebar";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllEnvs();
+  vi.resetModules();
+});
 
 const registry: PortalRegistryDocument = JSON.parse(
   readFileSync(join(process.cwd(), "../registry/fixtures/registry.public.json"), "utf8"),
@@ -160,7 +164,7 @@ describe("flag on", () => {
     const overview = links.find((l) => l.label === "Overview")!;
     expect(overview.href.startsWith("/execution?")).toBe(true);
     expect(Object.fromEntries(new URLSearchParams(overview.href.split("?")[1]))).toEqual({
-      env: "paper", window: "30d", ccy: "USD", workspace_id: "ws_1",
+      window: "30d", ccy: "USD", workspace_id: "ws_1",
     });
     for (const label of ["Portfolios", "Alpha Fleet", "Accounts", "Operations", "Approvals", "Profile & Access"]) {
       const href = links.find((l) => l.label === label)?.href ?? "";
@@ -170,7 +174,7 @@ describe("flag on", () => {
   });
 
   it("defaults stay out of the carried context, and a bare URL gives bare links", () => {
-    const { links } = rail(true, [...V2_ROLE_PRESETS.manager], "/execution?env=live&window=90d");
+    const { links } = rail(true, [...V2_ROLE_PRESETS.manager], "/execution?env=paper&window=90d");
     expect(links.find((l) => l.label === "Overview")!.href).toBe("/execution");
     cleanup();
     expect(rail(true, [...V2_ROLE_PRESETS.manager], "/execution").links.find((l) => l.label === "Operations")!.href).toBe("/execution/operations");
@@ -305,5 +309,20 @@ describe("QA4 R3-19 · owner entries (Users, Admin Actions) in the V2 rail", () 
   it("flag off: the prop is ignored", () => {
     const names2 = names(rail(true, false));
     expect(names2).not.toContain("Users");
+  });
+});
+
+describe("execution nav badges", () => {
+  it("never renders a PREVIEW badge on Execution items even when VITE_EXECUTION_PREVIEW_ENABLED is true", async () => {
+    vi.stubEnv("VITE_EXECUTION_PREVIEW_ENABLED", "true");
+    vi.resetModules();
+    const { Sidebar: LiveSidebar } = await import("./Sidebar");
+    const view = render(
+      <MemoryRouter initialEntries={["/research/quantbt"]}>
+        <LiveSidebar registry={registry} options={{ capabilities: [...V2_ROLE_PRESETS.manager, PROFILE] }} collapsed={false} v2Shell={false} />
+      </MemoryRouter>,
+    );
+    expect(view.container.querySelectorAll(".badge-maturity-preview")).toHaveLength(0);
+    expect(view.container.textContent).not.toContain("PREVIEW");
   });
 });

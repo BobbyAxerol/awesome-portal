@@ -230,4 +230,17 @@ describe("F1b · Claim tab", () => {
     const idle = view({ cursor: CLAIM, runIdentity: { state: "idle" } });
     expect(idle.container.querySelector("[data-manifest-absence='idle']")?.textContent).toBe("not read");
   });
+
+  it("renders live links to Approvals and Paper Trading when VITE_EXECUTION_PREVIEW_ENABLED is true", () => {
+    vi.stubEnv("VITE_EXECUTION_PREVIEW_ENABLED", "true");
+    try {
+      const { container } = view({ cursor: CLAIM });
+      const live = container.querySelector("[data-execution-hooks='live']") as HTMLElement;
+      expect(live).toBeTruthy();
+      expect(live.querySelector("[data-action='send-approval-gate']")?.getAttribute("href")).toBe("/governance/approvals");
+      expect(live.querySelector("[data-action='register-paper-trading']")?.getAttribute("href")).toBe("/execution?env=paper");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 });

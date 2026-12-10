@@ -872,3 +872,110 @@ describe("P09-T09 — the composition survives a document-less render", () => {
     expect(kinds).toEqual(["RESEARCH_SCREEN"]);
   });
 });
+
+describe("P7/P8 Execution V2 handoff links when VITE_EXECUTION_PREVIEW_ENABLED is true", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("unblocks Execution handoff and paper_trading cards with canonical Execution V2 routes and clean labels", () => {
+    vi.stubEnv("VITE_EXECUTION_PREVIEW_ENABLED", "true");
+    const liveDescriptor = {
+      ...DESCRIPTOR,
+      phases: [
+        {
+          phase_id: "promote",
+          ordinal: 7,
+          title: "Promote",
+          description: "",
+          cards: [
+            {
+              card_id: "paper-soon",
+              title: "Paper Trading — SOON",
+              description: "paper execution",
+              target_kind: "SHIPPED" as const,
+              target_key: "paper_trading",
+              availability: "DEPENDENCY_REQUIRED" as const,
+              requires_run: false,
+              target_fragment: null,
+              requires_alpha: false,
+            },
+            {
+              card_id: "gate-r1",
+              title: "Gate R1 · research evidence",
+              description: "R1 gate",
+              target_kind: "EXECUTION_HANDOFF" as const,
+              target_key: "gate_r1",
+              availability: "DEPENDENCY_REQUIRED" as const,
+              requires_run: false,
+              target_fragment: null,
+              requires_alpha: false,
+            },
+          ],
+        },
+        {
+          phase_id: "execution",
+          ordinal: 8,
+          title: "Execution side",
+          description: "",
+          cards: [
+            {
+              card_id: "approval-inbox",
+              title: "Approval Inbox",
+              description: "inbox",
+              target_kind: "EXECUTION_HANDOFF" as const,
+              target_key: "approval_inbox",
+              availability: "DEPENDENCY_REQUIRED" as const,
+              requires_run: false,
+              target_fragment: null,
+              requires_alpha: false,
+            },
+            {
+              card_id: "gate-r2",
+              title: "Gate R2 · deployment fit",
+              description: "R2 gate",
+              target_kind: "EXECUTION_HANDOFF" as const,
+              target_key: "gate_r2",
+              availability: "DEPENDENCY_REQUIRED" as const,
+              requires_run: false,
+              target_fragment: null,
+              requires_alpha: false,
+            },
+            {
+              card_id: "execution-stages",
+              title: "Paper / Sandbox / Canary / Live",
+              description: "stages",
+              target_kind: "EXECUTION_HANDOFF" as const,
+              target_key: "execution_stages",
+              availability: "DEPENDENCY_REQUIRED" as const,
+              requires_run: false,
+              target_fragment: null,
+              requires_alpha: false,
+            },
+          ],
+        },
+      ],
+    };
+    render(
+      <MemoryRouter>
+        <JourneyMap descriptor={liveDescriptor} inspection={null} state={researchState({ kind: "ok", rowCount: 1 })} />
+      </MemoryRouter>,
+    );
+    const expected: Record<string, string> = {
+      "paper-soon": "/execution?env=paper",
+      "approval-inbox": "/governance/approvals",
+      "gate-r1": "/governance/approvals?gate=R1",
+      "gate-r2": "/governance/approvals?gate=R2",
+      "execution-stages": "/deployments/alphas",
+    };
+    for (const [id, href] of Object.entries(expected)) {
+      const card = document.querySelector(`[data-card="${id}"]`) as HTMLElement;
+      expect(card.tagName).toBe("A");
+      expect(card.getAttribute("href")).toBe(href);
+      expect(card.getAttribute("data-card-unreachable")).toBeNull();
+    }
+    const paper = document.querySelector('[data-card="paper-soon"]') as HTMLElement;
+    expect(paper.textContent).toContain("Paper Trading");
+    expect(paper.textContent).not.toContain("SOON");
+  });
+});

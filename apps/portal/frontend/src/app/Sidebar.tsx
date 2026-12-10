@@ -251,9 +251,7 @@ export function Sidebar({
                         ) : null}
                         {off !== null ? (
                           <span className="badge-maturity badge-maturity-dashed" data-runtime-badge>{RUNTIME_OFF_BADGE}</span>
-                        ) : previewMounted ? (
-                          <span className="badge-maturity badge-maturity-preview">PREVIEW</span>
-                        ) : stateName === null ? (
+                        ) : previewMounted ? null : stateName === null ? (
                           <MaturityBadge maturity={feature.maturity} />
                         ) : null}
                       </>

@@ -4651,16 +4651,46 @@ function ClaimTab({
             </Link>
           </span>
         </div>
-        <SoonHook label="Send to Approval Gate">
-          requires a methodology certificate · currently{" "}
-          <span className="mono font-semibold">
-            {certificate.state === "ISSUED" && certificate.grade !== null ? certificate.grade : humanise(certificate.state)}
-          </span>
-        </SoonHook>
-        <SoonHook
-          label="Register for Paper Trading"
-          hint="Will carry the claim passport and the evidence link; deployment params must equal frozen params or declare a refit."
-        />
+        {import.meta.env.VITE_EXECUTION_PREVIEW_ENABLED === "true" ? (
+          <div className="no-print flex flex-wrap items-center gap-3" data-execution-hooks="live">
+            <Link
+              to="/governance/approvals"
+              data-action="send-approval-gate"
+              className="mono rounded-[6px] border px-4 py-2 text-[11px] font-semibold uppercase tracking-[.05em]"
+              style={{ color: "var(--accent)", borderColor: "var(--accent)", background: "transparent" }}
+            >
+              Send to Approval Gate →
+            </Link>
+            <Link
+              to="/execution?env=paper"
+              data-action="register-paper-trading"
+              title="Will carry the claim passport and the evidence link; deployment params must equal frozen params or declare a refit."
+              className="mono rounded-[6px] border px-4 py-2 text-[11px] font-semibold uppercase tracking-[.05em]"
+              style={{ color: "var(--accent-contrast)", borderColor: "var(--accent)", background: "var(--accent)" }}
+            >
+              Register for Paper Trading →
+            </Link>
+            <span className="text-[11.5px]" style={{ color: "var(--ink-soft)" }}>
+              cert{" "}
+              <span className="mono font-semibold">
+                {certificate.state === "ISSUED" && certificate.grade !== null ? certificate.grade : humanise(certificate.state)}
+              </span>
+            </span>
+          </div>
+        ) : (
+          <>
+            <SoonHook label="Send to Approval Gate">
+              requires a methodology certificate · currently{" "}
+              <span className="mono font-semibold">
+                {certificate.state === "ISSUED" && certificate.grade !== null ? certificate.grade : humanise(certificate.state)}
+              </span>
+            </SoonHook>
+            <SoonHook
+              label="Register for Paper Trading"
+              hint="Will carry the claim passport and the evidence link; deployment params must equal frozen params or declare a refit."
+            />
+          </>
+        )}
       </section>
     </section>
   );

@@ -45,6 +45,11 @@ const SCREEN_ROUTES: Readonly<Record<string, string>> = {
   compare_runs: `${QUANTBT_ROOT}/compare`,
   portal_map: "/portal-map",
   portal_access: "/administration/profile-access",
+  paper_trading: "/execution?env=paper",
+  approval_inbox: "/governance/approvals",
+  gate_r1: "/governance/approvals?gate=R1",
+  gate_r2: "/governance/approvals?gate=R2",
+  execution_stages: "/deployments/alphas",
 };
 
 

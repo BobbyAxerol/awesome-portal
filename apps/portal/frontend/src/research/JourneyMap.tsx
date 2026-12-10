@@ -86,6 +86,13 @@ const TAG_LABEL: Record<JourneyCard["target_kind"], string | null> = {
  * blame the roadmap for a deployment gap, and the reader would stop asking.
  */
 export function unreachableReason(card: JourneyCard, route: string | null): string | null {
+  if (
+    import.meta.env.VITE_EXECUTION_PREVIEW_ENABLED === "true" &&
+    (card.target_kind === "EXECUTION_HANDOFF" || card.target_key === "paper_trading") &&
+    route !== null
+  ) {
+    return null;
+  }
   if (card.availability === "PLANNED") return "SOON";
   if (card.availability === "DEPENDENCY_REQUIRED") return "BLOCKED";
   if (route === null) return "NOT ROUTED";
@@ -128,7 +135,14 @@ export const PICK_ALPHA_BADGE = "PICK AN ALPHA";
 
 /** W4A: the served title without its legacy ordinal (`12 · Alpha imports` reads `Alpha imports`). */
 function cardName(card: JourneyCard): string {
-  return card.title.replace(/^\d{1,2}\s*·\s*/, "");
+  const clean = card.title.replace(/^\d{1,2}\s*·\s*/, "");
+  if (
+    import.meta.env.VITE_EXECUTION_PREVIEW_ENABLED === "true" &&
+    (card.target_kind === "EXECUTION_HANDOFF" || card.target_key === "paper_trading")
+  ) {
+    return clean.replace(/\s+[—-]\s+SOON$/i, "");
+  }
+  return clean;
 }
 
 function CardBody({ card, blocked }: { card: JourneyCard; blocked: string | null }) {
