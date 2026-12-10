@@ -79,6 +79,16 @@ import type { ManagerSeries, ManagerSeriesQuery } from "../v2/readers/managerSer
 import type { ManagerDatasetQuery } from "./managerDatasetQuery";
 import type { ObservedTimeline, ObservedTimelineQuery } from "./observedTimeline";
 import type { ObservedOverview, ObservedOverviewQuery } from "../v2/readers/observedOverview";
+import type {
+  ObservedAlphaDeep,
+  ObservedAlphaDetail,
+  ObservedAlphas,
+  ObservedApiWindow,
+  ObservedArchivedAlphasResponse,
+  ObservedOverviewSeries,
+  ObservedPortfolioDeep,
+  ObservedPortfolios,
+} from "../v2/readers/observedAnalytics";
 import type { SubjectActivityPage, SubjectActivityQuery } from "./subjectActivity";
 
 export type Result<T> =
@@ -447,6 +457,13 @@ export interface ExecutionApi {
   getObservedTimeline(query: ObservedTimelineQuery): Promise<Result<ObservedTimeline>>;
   /** Core Observed lane (`/observed/overview`): fund-level, never TS-qualified. A refusal carries `httpStatus` and `code` (see `classifyObservedFailure`). */
   getObservedOverview(query: ObservedOverviewQuery): Promise<Result<ObservedOverview>>;
+  getObservedOverviewSeries?(query: { environment: "paper" | "sandbox" | "live"; window?: ObservedApiWindow }): Promise<Result<ObservedOverviewSeries>>;
+  getObservedPortfolios?(query: { environment: "paper" | "sandbox" | "live"; window?: ObservedApiWindow }): Promise<Result<ObservedPortfolios>>;
+  getObservedAlphas?(query: { environment: "paper" | "sandbox" | "live"; window?: ObservedApiWindow }): Promise<Result<ObservedAlphas>>;
+  getObservedAlphaDetail?(alphaId: string, query: { environment: "paper" | "sandbox" | "live"; window?: ObservedApiWindow }): Promise<Result<ObservedAlphaDetail>>;
+  getObservedAlphaDeep?(alphaId: string, query: { environment: "paper" | "sandbox" | "live"; window?: ObservedApiWindow }): Promise<Result<ObservedAlphaDeep>>;
+  getObservedPortfolioDeep?(portfolioId: string, query: { environment: "paper" | "sandbox" | "live"; window?: ObservedApiWindow }): Promise<Result<ObservedPortfolioDeep>>;
+  getObservedArchivedAlphas?(): Promise<Result<ObservedArchivedAlphasResponse>>;
   /** EDS-11R1 named relation BFF (G9): one bounded page of a screen-bound Manager relation; the Portal continuation goes back unchanged. */
   getManagerRelationPage(query: RelationPageQuery): Promise<Result<RelationPage>>;
   /**

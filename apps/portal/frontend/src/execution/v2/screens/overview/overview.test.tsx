@@ -182,13 +182,13 @@ describe("BUSY", () => {
   // UI review F1 / D8: after the reader switches environment every Today link keeps the context ("R1 review" and "Capital condition expires"
   // were reported to lose ?env=paper while Investigate and Review kept it). Not reproduced in the built app; this pins it.
   it("every Today link keeps the environment, window and workspace of the address", async () => {
-    mount({}, undefined, "/execution?env=paper&window=30d&workspace_id=ws_1");
+    mount({}, undefined, "/execution?env=sandbox&window=30d&workspace_id=ws_1");
     await loaded();
     const links = within(panel("Today")).getAllByRole("link");
     expect(links.length).toBeGreaterThanOrEqual(2);
     for (const link of links) {
       const query = new URLSearchParams(link.getAttribute("href")!.split("?")[1] ?? "");
-      expect([query.get("env"), query.get("window"), query.get("workspace_id")], link.textContent ?? "").toEqual(["paper", "30d", "ws_1"]);
+      expect([query.get("env"), query.get("window"), query.get("workspace_id")], link.textContent ?? "").toEqual(["sandbox", "30d", "ws_1"]);
     }
   });
 
@@ -493,17 +493,17 @@ describe("links (#7, M11, D9)", () => {
   };
 
   it("a server href with ?operation_id= opens the operation the way every other link does", async () => {
-    mount({}, withHrefs(["/execution/operations/incidents/inc_44", "/execution/operations?operation_id=op_1251"]), "/execution?env=paper");
+    mount({}, withHrefs(["/execution/operations/incidents/inc_44", "/execution/operations?operation_id=op_1251"]), "/execution?env=sandbox");
     await loaded();
     const rows = within(within(panel("Needs attention")).getByRole("list", { name: "Ranked triage list" })).getAllByRole("listitem");
-    expect(rows[1]!.querySelector("a")?.getAttribute("href")).toBe("/execution/operations?operation=op_1251&env=paper");
+    expect(rows[1]!.querySelector("a")?.getAttribute("href")).toBe("/execution/operations?operation=op_1251&env=sandbox");
   });
 
   it("a server href with ?filter=findings is kept as sent: the link claims no filter, Operations answers it", async () => {
-    mount({}, withHrefs(["/execution/operations?filter=findings"]), "/execution?env=paper");
+    mount({}, withHrefs(["/execution/operations?filter=findings"]), "/execution?env=sandbox");
     await loaded();
     const rows = within(within(panel("Needs attention")).getByRole("list", { name: "Ranked triage list" })).getAllByRole("listitem");
-    expect(rows[0]!.querySelector("a")?.getAttribute("href")).toBe("/execution/operations?filter=findings&env=paper");
+    expect(rows[0]!.querySelector("a")?.getAttribute("href")).toBe("/execution/operations?filter=findings&env=sandbox");
   });
 
   it("a server href that is not an app path is dropped: no link, no anchor, the row stays as text", async () => {
@@ -524,9 +524,9 @@ describe("links (#7, M11, D9)", () => {
       getAlphaFleet: (q) => httpApi().getAlphaFleet(q),
       listOperationalQueueV2: (q) => httpApi().listOperationalQueueV2(q),
     });
-    mount({ accessHref: "/administration/profile-access" }, denied, "/execution?env=paper&workspace_id=ws_1");
+    mount({ accessHref: "/administration/profile-access" }, denied, "/execution?env=sandbox&workspace_id=ws_1");
     const link = await screen.findByRole("link", { name: "See what you can access" });
-    expect(link.getAttribute("href")).toBe("/administration/profile-access?env=paper&workspace_id=ws_1");
+    expect(link.getAttribute("href")).toBe("/administration/profile-access?env=sandbox&workspace_id=ws_1");
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
     cleanup();
     mount({}, denied);
@@ -566,7 +566,7 @@ describe("the fund NAV series (FE-013, BE-P4 manager series)", () => {
     mount({ workspaceId: "ws_9" });
     await loaded();
     await waitFor(() => expect(series.calls).toHaveLength(1));
-    expect(series.calls[0]).toMatchObject({ environment: "live", window: "90D" });
+    expect(series.calls[0]).toMatchObject({ environment: "paper", window: "90D" });
   });
 
   it("AVAILABLE draws the line, prints the latest point exactly, and captions the methodology and the exact window", async () => {

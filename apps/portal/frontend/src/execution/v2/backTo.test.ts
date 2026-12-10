@@ -97,8 +97,8 @@ describe("Back read by a detail screen", () => {
   });
 
   it("backLinkFor carries the context params of the page, not its origin", () => {
-    const link = backLinkFor(q("from=fleet&back=q%3Da&env=paper&workspace_id=ws1"), { kind: "fleet" });
-    expect(link.to).toBe("/deployments/alphas?q=a&env=paper&workspace_id=ws1");
+    const link = backLinkFor(q("from=fleet&back=q%3Da&env=sandbox&workspace_id=ws1"), { kind: "fleet" });
+    expect(link.to).toBe("/deployments/alphas?q=a&env=sandbox&workspace_id=ws1");
   });
 
   it("sourceOf maps only the five forms", () => {

@@ -91,4 +91,71 @@ describe("the Performance card", () => {
     if (note.startsWith("No allocation flow")) expect(card().querySelectorAll("[data-testid='flow-pin']")).toHaveLength(0);
     else expect(note).toContain("The ledger records allocations to accounts, not funding.");
   });
+
+  it("renders observed portfolio series with enabled Net PnL / Return / NAV tabs when S7 series source is not published", async () => {
+    const harness = makeApi();
+    const now = Date.now();
+    const apiWithObserved = {
+      ...harness.api,
+      async getObservedPortfolios() {
+        return {
+          ok: true as const,
+          value: {
+            environment: "live",
+            profileId: "LIVE_OKX_SWAP",
+            window: "30d" as const,
+            asOfMs: now,
+            portfolios: [
+              {
+                portfolioId: PF.core,
+                name: "Core",
+                baseCurrency: "USDT",
+                owner: null,
+                environments: ["live"],
+                state: "ACTIVE",
+                nav: "1002500.00",
+                netPnl: "2500.00",
+                returnFraction: "0.0025",
+                maxDrawdownFraction: "-0.005",
+                concentrationFraction: "0.6",
+                observedScore: { score: "72.00", band: "MODERATE" },
+                allocatedTotal: "1000000.00",
+                balanceTotal: "1002500.00",
+                balanceFree: "1002500.00",
+                balanceLocked: "0.00",
+                windowDays: 30,
+                sourceKind: "CORE_OBSERVED" as const,
+                capitalFlow: {
+                  currency: "USDT",
+                  initialFunds: "1000000.00",
+                  addedFunds: "0.00",
+                  returnedCapital: "0.00",
+                  nav: "1002500.00",
+                  budget: "1000000.00",
+                  allocatedTotal: "1000000.00",
+                  balanceTotal: "1002500.00",
+                  alphas: [],
+                },
+                series: [
+                  { tsMs: now - 3_600_000, nav: "1000000", netPnl: "0", returnFraction: "0", drawdownFraction: "0" },
+                  { tsMs: now, nav: "1002500", netPnl: "2500", returnFraction: "0.0025", drawdownFraction: "-0.001" },
+                ],
+              },
+            ],
+          },
+        };
+      },
+    };
+    mount(apiWithObserved, "?window=30d&env=live");
+    const group = await screen.findByRole("group", { name: "Performance measure" });
+    await waitFor(() => expect(within(group).getByRole("button", { name: "Net PnL" }).getAttribute("aria-pressed")).toBe("true"));
+    expect(within(group).getAllByRole("button").every((btn) => !(btn as HTMLButtonElement).disabled)).toBe(true);
+    await waitFor(() => expect(within(card()).getByText("Portfolio Net PnL")).toBeTruthy());
+    expect(card().querySelector("svg")).not.toBeNull();
+    expect(card().querySelector("[data-testid='drawdown-pane']")?.textContent).toContain("-0.10%");
+    fireEvent.click(within(group).getByRole("button", { name: "Return" }));
+    await waitFor(() => expect(within(card()).getByText("Portfolio Return")).toBeTruthy());
+    fireEvent.click(within(group).getByRole("button", { name: "NAV" }));
+    await waitFor(() => expect(within(card()).getByText("Portfolio NAV")).toBeTruthy());
+  });
 });

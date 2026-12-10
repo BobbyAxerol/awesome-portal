@@ -211,16 +211,16 @@ describe("the detail pane", () => {
 
 describe("links (D4, M12)", () => {
   it("the default Portfolios target is a route that exists, and the default Operations link names no source", async () => {
-    mount("/administration/actions?workspace_id=ws_1&env=paper");
+    mount("/administration/actions?workspace_id=ws_1&env=sandbox");
     await loaded();
     const hrefs = screen.getAllByRole("link", { name: "Open in Operations" }).map((a) => a.getAttribute("href"));
     expect(hrefs.length).toBe(1);
     for (const href of hrefs) {
-      expect(href).toBe("/execution/operations?env=paper&workspace_id=ws_1");
+      expect(href).toBe("/execution/operations?env=sandbox&workspace_id=ws_1");
       expect(href).not.toContain("source=");
     }
     const portfolios = screen.getByRole("link", { name: "Portfolios" });
-    expect(portfolios.getAttribute("href")).toBe("/deployments/portfolios?env=paper&workspace_id=ws_1");
+    expect(portfolios.getAttribute("href")).toBe("/deployments/portfolios?env=sandbox&workspace_id=ws_1");
     expect(document.body.textContent).not.toContain("source: admin");
   });
 
@@ -259,13 +259,13 @@ describe("links (D4, M12)", () => {
   });
 
   it("an action the catalogue lacks selects nothing, opens nothing unprompted, and links back to the binding", async () => {
-    mount("/administration/actions?action=rotate_credential&binding=deribit_main_01&env=paper");
+    mount("/administration/actions?action=rotate_credential&binding=deribit_main_01&env=sandbox");
     await loaded();
     const note = screen.getByRole("note", { name: "What the link asked for" });
     expect(note.textContent).toContain("no task with that key, so nothing is selected");
     expect(search().get("sel")).toBeNull();
     expect(screen.queryByRole("complementary")).toBeNull();
-    expect(within(note).getByRole("link", { name: "Back to the binding" }).getAttribute("href")).toBe("/deployments/accounts?binding=deribit_main_01&env=paper");
+    expect(within(note).getByRole("link", { name: "Back to the binding" }).getAttribute("href")).toBe("/deployments/accounts?binding=deribit_main_01&env=sandbox");
   });
 
   it("operation is handed to Operations with its deep link, and selects no task", async () => {

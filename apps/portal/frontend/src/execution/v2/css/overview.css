@@ -45,6 +45,22 @@
   border: 1px solid var(--line-strong);
   cursor: pointer;
 }
+.exec-ov-livebtn[aria-pressed="true"] {
+  color: var(--ink);
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.exec-ov-live-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
+  align-items: start;
+}
+@media (max-width: 1100px) {
+  .exec-ov-live-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .exec-ov-btn:focus-visible,
 .exec-ov-link:focus-visible {
   outline: 2px solid var(--accent);
@@ -106,6 +122,20 @@
   grid-template-columns: minmax(0, 1fr) 360px;
   gap: var(--space-5);
 }
+.exec-ov-top {
+  align-items: stretch;
+}
+.exec-ov-top > .exec-blk-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  box-sizing: border-box;
+}
+.exec-ov-top > .exec-blk-panel > .exec-blk-panel-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+}
 .exec-ov-grid3 {
   display: grid;
   /* the third panel (Contributors) is a five-column figure table: it gets the wider share so no figure has to break */
@@ -137,12 +167,14 @@
   color: var(--ink-soft);
 }
 .exec-ov-cap th {
-  padding: 6px 0;
+  width: 1%;
+  padding: 6px 16px 6px 0;
   font: var(--exec-font-body);
   color: var(--ink-soft);
   text-align: left;
   text-transform: none;
   letter-spacing: normal;
+  white-space: nowrap;
   border-bottom: 1px solid var(--line-soft);
 }
 .exec-ov-cap tr:nth-child(4) th {
@@ -150,9 +182,21 @@
   color: var(--ink);
 }
 .exec-ov-cap td {
-  padding: 6px 0;
+  padding: 6px 0 6px 8px;
   text-align: right;
   border-bottom: 1px solid var(--line-soft);
+}
+
+.exec-ov-trust-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 6px var(--space-3);
+  border: 1px solid var(--line-soft);
+  background: var(--paper-raised);
+  font: var(--exec-font-meta);
+  color: var(--ink-soft);
 }
 
 /* triage */
@@ -181,14 +225,18 @@ a.exec-ov-what-title {
   padding: 0 var(--space-3);
   list-style: none;
 }
-.exec-ov-item {
+.exec-ov-item,
+.exec-ov-feed-item {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
+  max-width: 100%;
   padding: 10px 0;
   border-bottom: 1px solid var(--line-soft);
 }
-.exec-ov-item:last-child {
+.exec-ov-item:last-child,
+.exec-ov-feed-item:last-child {
   border-bottom: 0;
 }
 .exec-ov-item-t {
@@ -196,6 +244,7 @@ a.exec-ov-what-title {
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-3);
+  min-width: 0;
 }
 .exec-ov-item-what {
   display: inline-flex;
@@ -203,12 +252,14 @@ a.exec-ov-what-title {
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
+  max-width: 100%;
 }
 .exec-ov-item-rank {
   font: var(--exec-font-data);
   color: var(--ink-faint);
 }
-.exec-ov-item .exec-ov-link {
+.exec-ov-item .exec-ov-link,
+.exec-ov-feed-item .exec-ov-link {
   flex: 0 1 auto;
   min-width: 0;
   /* An action label can carry a whole binding id ("PLACE · paper:OKX:acct@v1@paper@okx@..."): it wraps inside the row, never widens the page. */
@@ -348,8 +399,11 @@ a.exec-ov-what-title {
   color: var(--ink-faint);
 }
 .exec-ov-contrib tbody th {
+  max-width: 26ch;
   font: var(--exec-font-body);
   color: var(--ink);
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 .exec-ov-contrib .exec-ov-contrib-num {
   text-align: right;
@@ -399,7 +453,7 @@ a.exec-ov-what-title {
 /* WP-F1 (QA1 OV-01): one KPI figure size across the strip. Single figures (NAV, a one-partition tile) are the KPI size; the words around a count are captions. */
 .exec-ov-kpi-count { display: inline-flex; align-items: baseline; gap: var(--space-1); flex-wrap: wrap; }
 .exec-ov-kpi-words { font: var(--exec-font-caption); color: var(--ink-faint); }
-.exec-ov-kpis .exec-blk-kpi-value > .exec-ov-num { font: var(--exec-font-kpi); font-variant-numeric: tabular-nums; }
+.exec-ov-kpis .exec-ov-num { font: var(--exec-font-kpi); font-variant-numeric: tabular-nums; display: inline-flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-1); min-width: 0; overflow-wrap: normal; }
 /* WP-F1 (QA1 P3-07): an id reads as published in the contributors (no capitals), like the concentration legend beside it */
 .exec-ov-contrib tbody th { text-transform: none; letter-spacing: normal; }
 
@@ -418,15 +472,12 @@ a.exec-ov-what-title {
 /* A figure is never broken across lines; its unit is a small suffix (QA2 R1-04). */
 .exec-ov-fig { white-space: nowrap; overflow-wrap: normal; }
 .exec-ov-unit { margin-left: var(--space-1); font: var(--exec-font-caption); color: var(--ink-faint); white-space: nowrap; }
-.exec-ov-kpis .exec-blk-kpi-value > .exec-ov-num { overflow-wrap: normal; }
 
 /* QA3 R1-18: panels are sized to their content (no orphan empty bands under a short panel). */
 .exec-ov-grid2, .exec-ov-grid3 { align-items: start; }
-/* QA3 R1-14: the KPI figure never breaks and never spills its cell; the unit wraps below it when the cell is narrow. */
-.exec-ov-kpis .exec-blk-kpi-value > .exec-ov-num { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-1); min-width: 0; }
 /* A long figure takes the table-number size so it never outgrows a narrow cell. */
 .exec-ov-kpis .exec-ov-fig[data-long="true"] { font: var(--exec-font-num); font-variant-numeric: tabular-nums; }
-.exec-ov-kpis .exec-ov-unit { margin-left: 0; }
+.exec-ov-kpis .exec-ov-num .exec-ov-unit { margin-left: 0; }
 
 /* G1 (390px): the contributors table keeps the natural width of its columns and scrolls sideways inside its panel (.exec-ov-contrib-wrap),
  * with the Alpha column pinned: a name wraps at word breaks inside a readable column, the partition label wraps at its spaces and hyphen, and the figures never break
@@ -452,3 +503,192 @@ a.exec-ov-what-title {
 
 /* The contributors table scrolls inside its card at phone width (it is a table, not cards): the sentence under it stays visible there. */
 .exec-ov-contrib-wrap + .exec-cards-hint { display: block; }
+
+/* Live KPI prominence, semantic top accent, and market heartbeat cues. */
+.exec-ov-kpis .exec-blk-kpi {
+  position: relative;
+  border-top: 2px solid var(--line-strong);
+  transition: background-color 180ms ease, border-color 180ms ease;
+}
+.exec-ov-kpis .exec-blk-kpi:hover {
+  background: var(--surface-2);
+}
+.exec-ov-kpis .exec-blk-kpi[data-accent="nav"] { border-top-color: var(--accent); }
+.exec-ov-kpis .exec-blk-kpi[data-accent="positive"] { border-top-color: var(--good); }
+.exec-ov-kpis .exec-blk-kpi[data-accent="negative"],
+.exec-ov-kpis .exec-blk-kpi[data-accent="alert"] { border-top-color: var(--bad); }
+.exec-ov-kpis .exec-blk-kpi[data-accent="warn"] { border-top-color: var(--warn); }
+.exec-ov-kpis .exec-blk-kpi[data-accent="ok"] { border-top-color: var(--good-dim); }
+.exec-ov-kpis .exec-ov-num,
+.exec-ov-kpis .exec-ov-kpi {
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.exec-ov-kpis .exec-ov-unit {
+  font: var(--exec-font-label);
+  color: var(--ink-soft);
+}
+
+.exec-ov-livebtn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.exec-ov-beacon {
+  position: relative;
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--ink-faint);
+}
+.exec-ov-beacon[data-live="true"] {
+  background: var(--fresh-ok);
+}
+.exec-ov-beacon[data-live="true"]::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border: 1px solid var(--fresh-ok);
+  border-radius: var(--radius-pill);
+  opacity: 0;
+  pointer-events: none;
+}
+.exec-ov-stream[data-stream="live"] {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.exec-ov-stream[data-stream="live"]::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-pill);
+  background: var(--fresh-ok);
+}
+
+.exec-ov-cap-meters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line-soft);
+}
+.exec-ov-cap-meter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.exec-ov-cap-meter-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font: var(--exec-font-meta);
+  color: var(--ink-soft);
+}
+.exec-ov-cap-meter-pct {
+  font: var(--exec-font-num);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--ink);
+}
+.exec-ov-cap-meter-track {
+  height: 6px;
+  background: var(--surface-2);
+  border: 1px solid var(--line-soft);
+  overflow: hidden;
+}
+.exec-ov-cap-meter-fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 320ms ease;
+}
+.exec-ov-cap-meter-sub {
+  font: var(--exec-font-id);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-faint);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes exec-ov-heartbeat {
+    0% { transform: scale(1); opacity: 0.75; }
+    70% { transform: scale(2.1); opacity: 0; }
+    100% { transform: scale(2.1); opacity: 0; }
+  }
+  @keyframes exec-ov-dot-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+  }
+  @keyframes exec-ov-flash-up {
+    0% { background-color: var(--good-bg); border-top-color: var(--good); }
+    100% { background-color: var(--paper-raised); }
+  }
+  @keyframes exec-ov-flash-down {
+    0% { background-color: var(--bad-bg); border-top-color: var(--bad); }
+    100% { background-color: var(--paper-raised); }
+  }
+  @keyframes exec-ov-flash-beat {
+    0% { background-color: var(--surface-2); }
+    100% { background-color: var(--paper-raised); }
+  }
+  @keyframes exec-ov-meta-beat-0 {
+    0% { color: var(--ink); }
+    100% { color: var(--ink-faint); }
+  }
+  @keyframes exec-ov-meta-beat-1 {
+    0% { color: var(--ink); }
+    100% { color: var(--ink-faint); }
+  }
+  @keyframes exec-ov-chart-beacon {
+    0%, 100% { opacity: 0.18; transform: scale(1); }
+    50% { opacity: 0.55; transform: scale(1.65); }
+  }
+  .exec-ov-beacon[data-live="true"]::after {
+    animation: exec-ov-heartbeat 1.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+  .exec-ov-stream[data-stream="live"]::before {
+    animation: exec-ov-dot-pulse 1.6s ease-in-out infinite;
+  }
+  .exec-ov-kpis .exec-blk-kpi[data-flash="up"] {
+    animation: exec-ov-flash-up 950ms ease-out 1;
+  }
+  .exec-ov-kpis .exec-blk-kpi[data-flash="down"] {
+    animation: exec-ov-flash-down 950ms ease-out 1;
+  }
+  .exec-ov-kpis .exec-blk-kpi[data-flash="beat"] {
+    animation: exec-ov-flash-beat 850ms ease-out 1;
+  }
+  .exec-ov-meta[data-pulse="0"] {
+    animation: exec-ov-meta-beat-0 900ms ease-out 1;
+  }
+  .exec-ov-meta[data-pulse="1"] {
+    animation: exec-ov-meta-beat-1 900ms ease-out 1;
+  }
+  .exec-ov-v2[data-live-pulse="true"] .exec-c2-end-halo {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: exec-ov-chart-beacon 2.2s ease-in-out infinite;
+  }
+}
+
+.exec-ov-cap-cell {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+}
+.exec-ov-cap-sub {
+  font: var(--exec-font-label);
+  color: var(--ink-faint);
+  letter-spacing: 0.01em;
+}
+.exec-ov-cap-cell .exec-ov-num[data-tone="positive"] {
+  color: var(--good);
+}
+.exec-ov-cap-cell .exec-ov-num[data-tone="negative"] {
+  color: var(--bad);
+}

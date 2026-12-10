@@ -4058,6 +4058,56 @@
    "evidence": "G2 Observed lane (flag FEATURE_EXECUTION_OBSERVED_READ, OFF): fund-level observed overview, labelled not TS-qualified; typed 404 when the lane is off and 409 under SCOPED_V2. No frontend consumer yet (design CORE_OBSERVED_FE_CONSUMER_DESIGN_20261125)."
   },
   {
+   "route": "GET /api/v1/execution/observed/overview/series",
+   "controller": "execution-v2/observed-read.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "OverviewScreen",
+   "unused_capability": false,
+   "owner": "codex",
+   "test_owner": "codex",
+   "evidence": "Observed fund-level flow-adjusted equity/TWR/drawdown time series fallback when Edge/TS S7 series is not yet published."
+  },
+  {
+   "route": "GET /api/v1/execution/observed/portfolios",
+   "controller": "execution-v2/observed-read.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "PortfolioListScreen,Portfolio360",
+   "unused_capability": false,
+   "owner": "codex",
+   "test_owner": "codex",
+   "evidence": "Observed portfolio analytics and capital flow fallback when Edge/TS S7 groups/statements omit fields."
+  },
+  {
+   "route": "GET /api/v1/execution/observed/alphas",
+   "controller": "execution-v2/observed-read.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FleetScreen",
+   "unused_capability": false,
+   "owner": "codex",
+   "test_owner": "codex",
+   "evidence": "Observed alpha fleet metrics, equity sparklines, and composite scores fallback when Edge/TS S7 rows omit fields."
+  },
+  {
+   "route": "GET /api/v1/execution/observed/alphas/:alphaId",
+   "controller": "execution-v2/observed-read.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "Alpha360Screen",
+   "unused_capability": false,
+   "owner": "codex",
+   "test_owner": "codex",
+   "evidence": "Observed alpha detail metrics, equity/drawdown series, regime fit, and research binding status fallback for Alpha 360."
+  },
+  {
+   "route": "GET /api/v1/execution/operations/audit",
+   "controller": "execution-v2/access.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "ProfileAccessScreen",
+   "unused_capability": false,
+   "owner": "codex",
+   "test_owner": "codex",
+   "evidence": "Execution V2 ordinary-profile and execution access audit read published by access.controller.ts."
+  },
+  {
    "route": "POST /api/admin/ordinary-profile-access/v1/delegations",
    "controller": "execution-v2/ordinary-profile-authority.controller.ts",
    "interaction_class": "PORTAL_MUTATION",

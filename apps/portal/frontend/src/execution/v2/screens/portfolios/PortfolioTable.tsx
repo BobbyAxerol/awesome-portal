@@ -14,13 +14,15 @@ import { Link } from "react-router-dom";
 import { GapWhy } from "../../blocks";
 import { CardsTable, type CardsColumn, type CardsSort } from "../../cardsTable";
 import { Flag } from "../../Flag";
+import { isOpaqueId } from "../../opaqueId";
 import { withContext } from "../../urlState";
 import type { ManagerPartitionedMetrics } from "../../readers/managerMetric";
+import type { ObservedPortfolioItem } from "../../readers/observedAnalytics";
 import { PF_FE, npText, type Unpublished } from "./fe";
 import { PartitionFigures, publishes } from "./PartitionFigures";
-import { ScoreList } from "./ScoreCell";
-import { SCORE_KEYS } from "./registerMetrics";
-import { Absent, MoneyList } from "./format";
+import { ScoreBandChip, ScoreList } from "./ScoreCell";
+import { bandOf, SCORE_KEYS, truncateDecimal } from "./registerMetrics";
+import { Absent, Money, MoneyList } from "./format";
 import type { PortfolioRow, SortKey } from "./listModel";
 import type { PortfolioRoutes } from "./routes";
 import { COMPARE_OFF_REASON } from "./routes";
@@ -158,6 +160,8 @@ export interface PortfolioTableProps {
    * is not served. Feeds Net PnL, one line per economic partition; a column the groups do not carry keeps its `Not published`.
    */
   figures?: PortfolioFigures | null;
+  /** Core Observed fallback metrics per portfolio when S7 groups do not publish them. */
+  observedById?: ReadonlyMap<string, ObservedPortfolioItem> | null;
 }
 
 export interface PortfolioFigures {
@@ -167,7 +171,7 @@ export interface PortfolioFigures {
   rows?: ReadonlyMap<string, number>;
 }
 
-export function PortfolioTable({ rows, hidden, routes, search, selected, onToggle, onRowNavigate, empty, sort, onSort, currency = null, windowLabel, figures = null }: PortfolioTableProps) {
+export function PortfolioTable({ rows, hidden, routes, search, selected, onToggle, onRowNavigate, empty, sort, onSort, currency = null, windowLabel, figures = null, observedById = null }: PortfolioTableProps) {
   const full = selected.size >= COMPARE_MAX;
   const columns: CardsColumn<PortfolioRow>[] = [
     {
@@ -196,17 +200,17 @@ export function PortfolioTable({ rows, hidden, routes, search, selected, onToggl
       label: "Portfolio",
       sortKey: SORT_OF.portfolio,
       render: (row) => (
-        <span className="exec-pf-name">
+        <span className="exec-pf-name" title={`${row.label} · ${row.portfolioId}`}>
           <span className="exec-pf-nameline">
             {row.unallocated ? (
               <span className="exec-pf-title">{row.label}</span>
             ) : (
-              <Link className="exec-pf-title" to={withContext(routes.portfolio(row.portfolioId), search)}>{row.label}</Link>
+              <Link className="exec-pf-title" title={`${row.label} · ${row.portfolioId}`} to={withContext(routes.portfolio(row.portfolioId), search)}>{row.label}</Link>
             )}
             {/* The base currency is its own visible mark (QA1 PF-01): a figure in it prints bare, in any other currency with its unit. */}
             {row.unallocated ? null : <span className="exec-pf-ccy" title={`Base currency ${row.baseCurrency}`}>{row.baseCurrency}</span>}
           </span>
-          <span className="exec-pf-id" title={row.portfolioId}>{row.portfolioId}</span>
+          {!row.unallocated && !isOpaqueId(row.portfolioId) && row.portfolioId !== row.label ? <span className="exec-pf-id">{row.portfolioId}</span> : null}
         </span>
       ),
     },
@@ -218,14 +222,14 @@ export function PortfolioTable({ rows, hidden, routes, search, selected, onToggl
         numeric: c.numeric,
         sortKey: money && currency === null ? undefined : SORT_OF[c.id],
         sortOffReason: money && currency === null ? "Money sorts inside one currency; pick the currency first" : undefined,
-        render: (row) => cell(c.id, row, figures),
+        render: (row) => cell(c.id, row, figures, observedById),
       };
     }),
   ];
   // G1: a column in which EVERY row on screen is absent says so once, above the table (one line, one reason per column behind its disclosure).
   // Each cell still prints its own short typed `Not published`: the note adds the column's story, it never replaces a cell.
   const allAbsent = rows.length === 0 ? [] : OPTIONAL_COLUMNS.filter((c) => !hidden.has(c.id) && c.id !== "alphas").flatMap((c) => {
-    const gaps = rows.map((row) => absenceOf(c.id, row, figures));
+    const gaps = rows.map((row) => absenceOf(c.id, row, figures, observedById));
     if (gaps.some((gap) => gap === null)) return [];
     const reasons = [...new Set(gaps.map((gap) => gap!.reason))];
     const label = c.windowed && windowLabel ? `${c.label} \u00b7 ${windowLabel}` : c.label;
@@ -284,31 +288,85 @@ export function noFigures(row: Pick<PortfolioRow, "environments">, viewed: strin
   return `No ${viewed} figures are published for this portfolio`;
 }
 
+function hasObservedMetric(id: ColumnId, row: PortfolioRow, observedById: ReadonlyMap<string, ObservedPortfolioItem> | null): boolean {
+  if (row.unallocated || !observedById) return false;
+  const obs = observedById.get(row.portfolioId);
+  if (!obs) return false;
+  switch (id) {
+    case "nav": return obs.nav !== null;
+    case "pnl": return obs.netPnl !== null;
+    case "ret": return obs.returnFraction !== null;
+    case "dd": return obs.maxDrawdownFraction !== null;
+    case "hhi": return obs.concentrationFraction !== null;
+    case "score": return obs.observedScore !== null;
+    default: return false;
+  }
+}
+
+function ObservedCellFraction({ value, signed = false, mode }: { value: string; signed?: boolean; mode: "pct" | "ratio" }) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return <Absent reason="unreadable value" />;
+  const text = mode === "pct"
+    ? `${signed && n > 0 ? "+" : ""}${(n * 100).toFixed(2)}%`
+    : n.toFixed(2);
+  const tone = signed ? (n > 0 ? "positive" : n < 0 ? "negative" : undefined) : undefined;
+  return (
+    <span className="exec-pf-num" data-tone={tone} title={`Derived from observed execution data (${value})`}>
+      {text}
+    </span>
+  );
+}
+
 /** A figure column's typed absence for one row: the fact and the reason, or `null` when the row carries a value (or the column is not a figure column). */
-export function absenceOf(id: ColumnId, row: PortfolioRow, figures: PortfolioFigures | null): { what: string; reason: string } | null {
+export function absenceOf(
+  id: ColumnId,
+  row: PortfolioRow,
+  figures: PortfolioFigures | null,
+  observedById: ReadonlyMap<string, ObservedPortfolioItem> | null = null,
+): { what: string; reason: string } | null {
   if (id === "score" && figures !== null) {
     if (row.unallocated) return { what: WHAT.score!, reason: "The source publishes no score for capital that no portfolio holds" };
     const group = figures.groups.get(row.portfolioId);
+    if (group !== undefined && publishes(group, SCORE_KEYS.score)) return null;
+    if (hasObservedMetric(id, row, observedById)) return null;
     if (group === undefined) return { what: WHAT.score!, reason: noFigures(row, figures.environment) };
-    if (publishes(group, SCORE_KEYS.score)) return null;
   }
   const source = GROUP_KEY[id];
   if (source !== undefined && figures !== null) {
     if (row.unallocated) return { what: WHAT[id]!, reason: "The source publishes no figure for capital that no portfolio holds" };
     const group = figures.groups.get(row.portfolioId);
+    if (group !== undefined && publishes(group, source.key)) return null;
+    if (hasObservedMetric(id, row, observedById)) return null;
     if (group === undefined) return { what: WHAT[id]!, reason: noFigures(row, figures.environment) };
-    if (publishes(group, source.key)) return null;
   }
+  if (hasObservedMetric(id, row, observedById)) return null;
   const fact = UNPUBLISHED[id];
   return fact ? { what: WHAT[id] ?? fact.what, reason: `${npText(fact)}: ${fact.what}` } : null;
 }
 
-function cell(id: ColumnId, row: PortfolioRow, figures: PortfolioFigures | null) {
-  const gap = absenceOf(id, row, figures);
+function cell(
+  id: ColumnId,
+  row: PortfolioRow,
+  figures: PortfolioFigures | null,
+  observedById: ReadonlyMap<string, ObservedPortfolioItem> | null = null,
+) {
+  const gap = absenceOf(id, row, figures, observedById);
   if (gap !== null) return <Absent what={gap.what} reason={gap.reason} />;
-  if (id === "score" && figures !== null) {
-    const group = figures.groups.get(row.portfolioId);
-    if (group !== undefined) return <ScoreList list={group} />;
+  const obs = !row.unallocated ? observedById?.get(row.portfolioId) : undefined;
+  if (id === "score") {
+    const group = figures?.groups.get(row.portfolioId);
+    if (group !== undefined && publishes(group, SCORE_KEYS.score)) return <ScoreList list={group} />;
+    if (obs?.observedScore) {
+      const band = bandOf(obs.observedScore.score);
+      return (
+        <span className="exec-pf-score" data-band={band} title={`Derived from observed execution data (${obs.observedScore.score})`}>
+          <span className="exec-pf-score-top">
+            <span className="exec-pf-score-val">{truncateDecimal(obs.observedScore.score)}</span>
+            <ScoreBandChip band={band} />
+          </span>
+        </span>
+      );
+    }
   }
   if (id === "alphas") {
     const count = figures?.rows?.get(row.portfolioId);
@@ -317,13 +375,23 @@ function cell(id: ColumnId, row: PortfolioRow, figures: PortfolioFigures | null)
     return <span className="exec-pf-pair" title={title}>{count === undefined ? <Absent reason="alpha count not published" /> : count} / {row.deploymentCount}</span>;
   }
   const source = GROUP_KEY[id];
-  if (source !== undefined && figures !== null) {
-    const group = figures.groups.get(row.portfolioId);
-    if (group !== undefined) return <PartitionFigures list={group} metricKey={source.key} signed={source.signed} labels="several" omitUnit={row.baseCurrency} />;
+  if (source !== undefined) {
+    const group = figures?.groups.get(row.portfolioId);
+    if (group !== undefined && publishes(group, source.key)) {
+      return <PartitionFigures list={group} metricKey={source.key} signed={source.signed} labels="several" omitUnit={row.baseCurrency} />;
+    }
+    if (obs) {
+      if (id === "nav" && obs.nav !== null) return <Money value={obs.nav} currency={obs.baseCurrency} omitCurrency={row.baseCurrency === obs.baseCurrency} />;
+      if (id === "pnl" && obs.netPnl !== null) return <Money value={obs.netPnl} currency={obs.baseCurrency} signed omitCurrency={row.baseCurrency === obs.baseCurrency} />;
+      if (id === "ret" && obs.returnFraction !== null) return <ObservedCellFraction value={obs.returnFraction} mode="pct" signed />;
+      if (id === "dd" && obs.maxDrawdownFraction !== null) return <ObservedCellFraction value={obs.maxDrawdownFraction} mode="pct" signed />;
+      if (id === "hhi" && obs.concentrationFraction !== null) return <ObservedCellFraction value={obs.concentrationFraction} mode="ratio" />;
+    }
   }
   switch (id) {
     case "owner":
-      return row.owner ?? <Absent reason="owner not published" />;
+      if (row.owner === null) return <Absent reason="owner not published" />;
+      return isOpaqueId(row.owner) ? <span className="exec-pf-na" title={`Manager id: ${row.owner}`}>—</span> : row.owner;
     case "state":
       // WP-K (N3): a published health roll-up is what Health prints, with the lifecycle state beside it; without one, the lifecycle state as before.
       if (row.health !== null && row.health.state === "PUBLISHED") {

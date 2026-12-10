@@ -576,7 +576,7 @@ describe("People and Activity", () => {
   });
 
   it("D5: an operation links to its `?operation=` deep link, never through sel", async () => {
-    mount(makeApi().api, "?env=paper&workspace_id=ws_1");
+    mount(makeApi().api, "?env=sandbox&workspace_id=ws_1");
     await ready();
     await goto("People and Activity");
     const table = await screen.findByRole("table", { name: "Operations on this portfolio" });
@@ -588,7 +588,7 @@ describe("People and Activity", () => {
       expect(href.searchParams.get("operation")).toMatch(/^op_/);
       expect(href.searchParams.get("sel")).toBeNull();
       expect(href.searchParams.get("workspace_id")).toBe("ws_1");
-      expect(href.searchParams.get("env")).toBe("paper");
+      expect(href.searchParams.get("env")).toBe("sandbox");
     }
   });
 
@@ -608,7 +608,7 @@ describe("People and Activity", () => {
       };
       return { ...answer, body };
     };
-    mount(makeApi(withIncident).api, "?env=paper&workspace_id=ws_1");
+    mount(makeApi(withIncident).api, "?env=sandbox&workspace_id=ws_1");
     await ready();
     await goto("People and Activity");
     const list = await screen.findByRole("list", { name: "Linked incidents" });
@@ -616,7 +616,7 @@ describe("People and Activity", () => {
     expect(href.pathname).toBe("/execution/operations/incidents/inc_TEST_ONLY_a");
     expect(href.searchParams.get("sel")).toBeNull();
     expect(href.searchParams.get("workspace_id")).toBe("ws_1");
-    expect(href.searchParams.get("env")).toBe("paper");
+    expect(href.searchParams.get("env")).toBe("sandbox");
   });
 
   it("D5: incidentRoute keeps a query on the operations route and encodes the id", () => {
@@ -681,7 +681,7 @@ describe("tabs", () => {
     mount(makeApi().api);
     await ready();
     const tabs = screen.getAllByRole("tab");
-    expect(tabs.map((t) => t.textContent)).toEqual(["Overview", "Allocations", "Alphas", "Accounts", "Risk and Health", "People and Activity"]);
+    expect(tabs.map((t) => t.textContent)).toEqual(["Overview", "Allocations", "Deep Analysis", "Alphas", "Accounts", "Risk and Health", "People and Activity"]);
     expect(tabs.filter((t) => t.getAttribute("aria-selected") === "true")).toHaveLength(1);
     expect(tabs.filter((t) => t.getAttribute("tabindex") === "0")).toHaveLength(1);
     fireEvent.keyDown(tabs[0], { key: "ArrowRight" });

@@ -40,7 +40,7 @@ interface Surface {
 const SURFACES: Readonly<Record<TabSurface, Surface>> = {
   alpha: {
     default: "performance",
-    keys: ["performance", "deployments", "evidence", "regime", "orders", "activity", "positions", "replay", "reconciliation"],
+    keys: ["performance", "deployments", "evidence", "deep", "regime", "orders", "activity", "positions", "replay", "reconciliation"],
     legacy: {
       overview: { tab: "performance" },
       "insight charts": { tab: "performance", hash: "charts" },
@@ -56,7 +56,7 @@ const SURFACES: Readonly<Record<TabSurface, Surface>> = {
   },
   portfolio: {
     default: "overview",
-    keys: ["overview", "allocations", "alphas", "accounts", "risk", "people", "approvals", "incidents"],
+    keys: ["overview", "allocations", "deep", "alphas", "accounts", "risk", "people", "approvals", "incidents"],
     legacy: {
       overview: { tab: "overview" },
       "structure & correlation": { tab: "risk" },

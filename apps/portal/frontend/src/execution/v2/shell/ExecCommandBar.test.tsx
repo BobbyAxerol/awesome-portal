@@ -85,7 +85,7 @@ function Where() {
   return <output data-testid="where">{`${location.pathname}${location.search}`}</output>;
 }
 
-function Harness({ capabilities, initial = "/execution?env=paper&window=30d&ccy=USD&tab=x" }: { capabilities: readonly string[]; initial?: string }) {
+function Harness({ capabilities, initial = "/execution?env=sandbox&window=30d&ccy=USD&tab=x" }: { capabilities: readonly string[]; initial?: string }) {
   const [open, setOpen] = useState(false);
   return (
     <MemoryRouter initialEntries={[initial]}>
@@ -143,7 +143,7 @@ describe("ExecCommandBar navigation", () => {
     const where = screen.getByTestId("where").textContent ?? "";
     const url = new URL(where, "http://x");
     expect(url.pathname).toBe("/deployments/accounts");
-    expect(url.searchParams.get("env")).toBe("paper");
+    expect(url.searchParams.get("env")).toBe("sandbox");
     expect(url.searchParams.get("window")).toBe("30D".toLowerCase());
     expect(url.searchParams.get("ccy")).toBe("USD");
     expect(url.searchParams.has("tab")).toBe(false);

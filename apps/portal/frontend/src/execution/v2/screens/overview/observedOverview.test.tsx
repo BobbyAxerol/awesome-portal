@@ -3,7 +3,7 @@
  * Observed bodies are the canonical TEST_ONLY_SYNTHETIC fixtures. The build key is injected through the `observed` prop; with it off
  * (or unset, the default build) the screen must be identical to today and must not even ask.
  */
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -50,6 +50,7 @@ const loaded = async () => {
 const kpi = (label: string) => [...screen.getByLabelText("Fund figures").querySelectorAll(".exec-blk-kpi")].find((n) => n.querySelector("dt")?.textContent === label) as HTMLElement;
 const value = (label: string) => kpi(label).querySelector(".exec-blk-kpi-value")?.textContent ?? "";
 const note = (label: string) => kpi(label).querySelector(".exec-blk-kpi-note")?.textContent ?? "";
+const trustStrip = () => screen.queryByTestId("overview-trust-strip");
 const tilesHtml = () => screen.getByLabelText("Fund figures").innerHTML + screen.getByRole("table", { name: "Capital" }).innerHTML;
 const LABEL = "Observed, not TS-qualified";
 
@@ -72,40 +73,38 @@ describe("observed OFF (the default build)", () => {
 });
 
 describe("observed ON", () => {
-  it("populated: NAV and cumulative Net PnL are filled and labelled; the zero is a zero; Return and Drawdown are Not available with a code, never 0", async () => {
+  it("populated: NAV and cumulative Net PnL are filled and labelled once in the trust strip; the zero is a zero; Return and Drawdown stay Not available with no series", async () => {
     const { api, getObservedOverview } = withObserved({ ok: true, value: body("paper") });
     mount(api, true);
     await loaded();
     await waitFor(() => expect(value("NAV")).toContain("20,000.00"));
-    expect(getObservedOverview).toHaveBeenCalledWith({ environment: "live" });
+    expect(getObservedOverview).toHaveBeenCalledWith({ environment: "paper" });
     expect(value("NAV")).toContain("USD");
-    expect(note("NAV")).toContain(LABEL);
-    expect(value("Net PnL")).toBe("0.00USD");
-    expect(note("Net PnL")).toContain(LABEL);
-    expect(note("Net PnL")).toContain("Cumulative, source-reported");
+    expect(trustStrip()?.textContent).toContain(LABEL);
+    expect(value("Net PnL")).toBe("0.00 USD");
+    expect(note("Net PnL")).toContain("As of");
     expect(note("Net PnL")).not.toMatch(/Window|7D|30D|90D/);
     for (const label of ["Return", "Drawdown"]) {
       expect(value(label)).toContain("—");
       expect(value(label)).not.toMatch(/\d/);
-      expect(note(label)).toContain(LABEL);
     }
-    // the Capital NAV row carries the same labelled fallback
-    expect(screen.getByRole("table", { name: "Capital" }).textContent).toContain(LABEL);
+    // the Capital NAV row renders the spaced money figure
+    expect(screen.getByRole("table", { name: "Capital" }).textContent).toContain("20,000.00 USD");
   });
 
   it("partial: a PARTIAL or STALE figure carries its qualifier", async () => {
     const { api } = withObserved({ ok: true, value: body("retained") });
     mount(api, true);
     await loaded();
-    await waitFor(() => expect(note("NAV")).toContain(LABEL));
-    expect(value("NAV") + value("Net PnL")).toMatch(/Partial|Stale/);
+    await waitFor(() => expect(trustStrip()?.textContent).toContain(LABEL));
+    expect(trustStrip()?.textContent).toMatch(/Partial|Stale/);
   });
 
   it("unavailable census: everything is Not available, no number", async () => {
     const { api } = withObserved({ ok: true, value: body("unavailable") });
     mount(api, true);
     await loaded();
-    await waitFor(() => expect(note("NAV")).toContain(LABEL));
+    await waitFor(() => expect(trustStrip()?.textContent).toContain(LABEL));
     for (const label of ["NAV", "Net PnL", "Return", "Drawdown"]) { expect(value(label)).toContain("—"); expect(value(label)).not.toMatch(/\d/); }
   });
 
@@ -150,10 +149,10 @@ describe("observed ON: money formatting is the qualified cells' formatter", () =
     mount(api, true);
     await loaded();
     await waitFor(() => expect(value("NAV")).toContain("779"));
-    expect(value("NAV")).toBe("779,218.40USD");
+    expect(value("NAV")).toBe("779,218.40 USD");
     expect(value("NAV")).not.toContain("404229");
-    expect(kpi("NAV").querySelector(".exec-ov-unit")?.textContent).toBe("USD");
-    expect(value("Net PnL")).toMatch(/^-781\.\d{2,4}USD$/);
+    expect(kpi("NAV").querySelector(".exec-ov-unit")?.textContent?.trim()).toBe("USD");
+    expect(value("Net PnL")).toMatch(/^-781\.\d{2,4} USD$/);
     expect(kpi("NAV").querySelector("[title]")?.getAttribute("title")).toContain("779218.40422916799456304");
   });
   it("paper fixture NAV reads like the qualified cells and a null stays Not available", async () => {
@@ -161,23 +160,20 @@ describe("observed ON: money formatting is the qualified cells' formatter", () =
     mount(api, true);
     await loaded();
     await waitFor(() => expect(value("NAV")).toContain("20,000.00"));
-    expect(value("NAV")).toBe("20,000.00USD");
+    expect(value("NAV")).toBe("20,000.00 USD");
     expect(value("Return")).toContain("—");
   });
 });
 
 describe("observed ON: the four TS caveats, no margin, lane off", () => {
-  it("paper: test data, not netted and not adjusted for capital flows are printed beside the Observed tiles", async () => {
+  it("paper: test data and consolidated caveats live in the top trust strip instead of repeating inside every tile", async () => {
     const { api } = withObserved({ ok: true, value: body("paper") });
     mount(api, true);
     await loaded();
-    await waitFor(() => expect(note("NAV")).toContain(LABEL));
-    expect(note("NAV")).toContain("Paper funds: test data");
-    expect(note("NAV")).toContain("Sum of separate Paper accounts, not netted");
-    expect(note("Net PnL")).toContain("Cumulative, source-reported, not adjusted for capital flows");
-    expect(note("Net PnL")).toContain("Paper funds: test data");
-    expect(note("Net PnL")).not.toContain("not netted");
-    expect(screen.getByRole("table", { name: "Capital" }).textContent).toContain("Paper funds: test data");
+    await waitFor(() => expect(trustStrip()?.textContent).toContain(LABEL));
+    expect(trustStrip()?.textContent).toContain("Paper funds: test data");
+    const stripBtn = trustStrip()?.querySelector("button[aria-expanded]");
+    expect(stripBtn).toBeTruthy();
   });
   it("sandbox: the Paper-only lines are not printed", async () => {
     const sandbox = structuredClone(cases.paper) as { environment: string };
@@ -185,9 +181,9 @@ describe("observed ON: the four TS caveats, no margin, lane off", () => {
     const { api } = withObserved({ ok: true, value: readObservedOverview(sandbox) as ObservedOverview });
     mount(api, true);
     await loaded();
-    await waitFor(() => expect(note("NAV")).toContain(LABEL));
-    expect(note("NAV")).not.toContain("Paper funds");
-    expect(note("NAV")).not.toContain("not netted");
+    await waitFor(() => expect(trustStrip()?.textContent).toContain(LABEL));
+    expect(trustStrip()?.textContent).not.toContain("Paper funds");
+    expect(trustStrip()?.textContent).not.toContain("not netted");
   });
   it("no margin or buying power can render from an Observed payload: the reader refuses such a key or figure", async () => {
     const withKey = structuredClone(cases.paper) as { figures: Record<string, unknown>[] };
@@ -202,7 +198,7 @@ describe("observed ON: the four TS caveats, no margin, lane off", () => {
     const { api } = withObserved({ ok: true, value: body("paper") });
     mount(api, true);
     await loaded();
-    await waitFor(() => expect(note("NAV")).toContain(LABEL));
+    await waitFor(() => expect(trustStrip()?.textContent).toContain(LABEL));
     for (const label of ["NAV", "Net PnL", "Return", "Drawdown"]) expect(kpi(label).textContent).not.toMatch(/margin|buying power/i);
     expect(screen.getByRole("table", { name: "Capital" }).textContent).not.toMatch(/margin|buying power/i);
   });
@@ -217,5 +213,101 @@ describe("observed ON: the four TS caveats, no margin, lane off", () => {
     await loaded();
     await waitFor(() => expect(lane.getObservedOverview).toHaveBeenCalled());
     expect(tilesHtml() + document.body.textContent).toBe(expected);
+  });
+
+  it("keeps 12-char NAV in full KPI font and hydrates Capital panel rows from observed portfolio capital", async () => {
+    const bigNav = structuredClone(cases.paper) as { figures: Array<Record<string, unknown>> };
+    bigNav.figures.find((f) => f.figure_id === "NAV")!.value = "1339231.62";
+    const api: ExecutionApi = {
+      ...httpApi(),
+      withReadSignal: undefined,
+      getObservedOverview: vi.fn(async () => ({ ok: true as const, value: readObservedOverview(bigNav) as ObservedOverview })),
+      getObservedPortfolios: vi.fn(async () => ({
+        ok: true as const,
+        value: {
+          environment: "paper",
+          profileId: "PAPER_OKX_SWAP",
+          window: "30d" as const,
+          asOfMs: Date.parse("2026-12-06T12:00:00Z"),
+          portfolios: [{
+            portfolioId: "pf_1",
+            name: "crossec-v1-paper",
+            baseCurrency: "USDT",
+            owner: null,
+            environments: ["paper"],
+            state: "ACTIVE",
+            nav: "1339231.62",
+            netPnl: "-768.38",
+            returnFraction: "0.0034",
+            maxDrawdownFraction: "-0.0053",
+            concentrationFraction: "0.75",
+            observedScore: { score: "72.0", band: "MODERATE" },
+            allocatedTotal: "1280000",
+            balanceTotal: "1340000",
+            balanceFree: "1340000",
+            balanceLocked: "0",
+            windowDays: 30,
+            sourceKind: "CORE_OBSERVED" as const,
+            capitalFlow: {
+              currency: "USDT",
+              initialFunds: "1880000",
+              addedFunds: "0",
+              returnedCapital: "600000",
+              nav: "1339231.62",
+              budget: "1280000",
+              allocatedTotal: "1280000",
+              balanceTotal: "1340000",
+              alphas: [],
+            },
+          }],
+        },
+      })),
+    };
+    mount(api, true);
+    await loaded();
+    await waitFor(() => expect(value("NAV")).toContain("1,339,231.62"));
+    expect(kpi("NAV").querySelector(".exec-ov-fig")?.getAttribute("data-long")).toBeNull();
+    const cap = screen.getByRole("table", { name: "Capital" }).textContent ?? "";
+    expect(cap).toContain("1,880,000.00 USDT");
+    expect(cap).toContain("600,000.00 USDT");
+    expect(cap).toContain("1,280,000.00 USDT");
+    expect(cap).toContain("1,340,000.00 USDT");
+    expect(screen.getByLabelText("Observed capital utilization").textContent).toContain("100.0%");
+    expect(kpi("NAV").getAttribute("data-accent")).toBe("nav");
+  });
+
+  it("renders signed KPI tones, live market beacon toggle, and observed capital meter", async () => {
+    const signedObs = structuredClone(cases.paper) as { figures: Array<Record<string, unknown>> };
+    const setFig = (id: string, val: string) => {
+      const fig = signedObs.figures.find((f) => f.figure_id === id)!;
+      fig.value = val;
+      fig.availability = "AVAILABLE";
+      fig.reason_code = null;
+    };
+    setFig("NET_PNL", "-768.38");
+    setFig("RETURN", "0.0034");
+    setFig("DRAWDOWN", "-0.0053");
+    const api: ExecutionApi = {
+      ...httpApi(),
+      withReadSignal: undefined,
+      getObservedOverview: vi.fn(async () => ({ ok: true as const, value: readObservedOverview(signedObs) as ObservedOverview })),
+    };
+    mount(api, true);
+    await loaded();
+    await waitFor(() => expect(value("Net PnL")).toContain("-768.38"));
+    expect(kpi("Net PnL").getAttribute("data-accent")).toBe("negative");
+    expect(kpi("Net PnL").querySelector(".exec-ov-num")?.getAttribute("data-tone")).toBe("negative");
+    expect(kpi("Return").getAttribute("data-accent")).toBe("positive");
+    expect(kpi("Return").querySelector(".exec-ov-num")?.getAttribute("data-tone")).toBe("positive");
+    expect(value("Return")).toMatch(/^\+0\.34%/);
+    expect(kpi("Drawdown").getAttribute("data-accent")).toBe("negative");
+    expect(kpi("Drawdown").querySelector(".exec-ov-num")?.getAttribute("data-tone")).toBe("negative");
+
+    const liveBtn = screen.getByRole("button", { name: /Auto 15 s/ });
+    expect(liveBtn.querySelector(".exec-ov-beacon")?.getAttribute("data-live")).toBe("true");
+    expect(document.querySelector(".exec-ov-v2")?.getAttribute("data-live-pulse")).toBe("true");
+    fireEvent.click(liveBtn);
+    expect(liveBtn.querySelector(".exec-ov-beacon")?.getAttribute("data-live")).toBe("false");
+    expect(document.querySelector(".exec-ov-v2")?.getAttribute("data-live-pulse")).toBe("false");
   });
 });

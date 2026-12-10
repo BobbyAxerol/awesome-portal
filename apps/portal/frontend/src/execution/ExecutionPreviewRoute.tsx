@@ -634,13 +634,26 @@ export function ExecutionPreviewRoute({ screenId, profile = null, policy = null,
         ? <Suspense fallback={null}><V2Blotter api={api} accessHref={accessHref} /></Suspense>
         : <FullBlotterRichContainer api={api} />;
       break;
-    case "EXECUTION_ALPHA_FLEET_LIST_SCREEN":
+    case "EXECUTION_ALPHA_FLEET_LIST_SCREEN": {
+      if (V2Fleet && isV2Screen("fleet") && !search.has("stage") && !search.has("tab") && (location.state as { explicitLens?: unknown } | null)?.explicitLens !== "all") {
+        const nextSearch = new URLSearchParams(search);
+        nextSearch.set("stage", "paper");
+        content = <Navigate replace to={{ pathname: location.pathname, search: `?${nextSearch.toString()}`, hash: location.hash }} />;
+        break;
+      }
       content = V2Fleet && isV2Screen("fleet") ? <Suspense fallback={null}><V2Fleet api={api} /></Suspense> : <AlphaFleetRichContainer api={api} />;
       break;
-    case "EXECUTION_ALPHA_360_SCREEN":
+    }
+    case "EXECUTION_ALPHA_360_SCREEN": {
       // The feature's canonical route (/deployments/alphas, no alphaId) is the
       // fleet list — the entry screen of WF 2a; a row opens the alpha's 360.
       // `archived` is reserved (it is the Fleet's lens, not an alpha): with the Fleet on, the old path lands on `?tab=archived`.
+      if (!isReplayAlias && !params.alphaId && V2Fleet && isV2Screen("fleet") && !search.has("stage") && !search.has("tab") && (location.state as { explicitLens?: unknown } | null)?.explicitLens !== "all") {
+        const nextSearch = new URLSearchParams(search);
+        nextSearch.set("stage", "paper");
+        content = <Navigate replace to={{ pathname: location.pathname, search: `?${nextSearch.toString()}`, hash: location.hash }} />;
+        break;
+      }
       content = isReplayAlias && params.alphaId
         ? <Navigate replace to={alphaReplayUrl(params.alphaId, search, location.hash)} />
         : params.alphaId === "archived" && V2ArchivedRedirect && isV2Screen("fleet")
@@ -651,6 +664,7 @@ export function ExecutionPreviewRoute({ screenId, profile = null, policy = null,
           : <AlphaThreeSixtyRichContainer api={api} alphaId={params.alphaId} />
         : V2Fleet && isV2Screen("fleet") ? <Suspense fallback={null}><V2Fleet api={api} /></Suspense> : <AlphaFleetRichContainer api={api} />;
       break;
+    }
     case "EXECUTION_PORTFOLIO_360_SCREEN":
       // Feature canonical route (/deployments/portfolios) = the real portfolio
       // register; /:portfolioId opens that portfolio's 360. The default derives

@@ -252,12 +252,12 @@ describe("QA1 OV-05 / OV-08: contributors print the score like the register and 
   });
 
   it("an alpha id is a link to its 360 and a portfolio id to its own, carrying the page context", async () => {
-    mount(withDataset(httpApi(), answer), "/execution?env=paper&window=30D");
+    mount(withDataset(httpApi(), answer), "/execution?env=sandbox&window=30D");
     await loaded();
     await waitFor(() => expect(panel().querySelector("tbody a")).not.toBeNull());
     const link = within(panel()).getByRole("link", { name: "alpha_one" });
     expect(link.getAttribute("href")).toContain("/deployments/alphas/alpha_one");
-    expect(link.getAttribute("href")).toContain("env=paper");
+    expect(link.getAttribute("href")).toContain("env=sandbox");
     fireEvent.click(within(panel()).getByRole("button", { name: "Portfolios" }));
     await waitFor(() => expect(within(panel()).getByRole("link", { name: "alpha_one" }).getAttribute("href")).toContain("/deployments/portfolios/alpha_one"));
   });

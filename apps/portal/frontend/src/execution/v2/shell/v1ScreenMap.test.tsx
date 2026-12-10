@@ -127,9 +127,9 @@ describe("where each V1 screen went", () => {
   const FLAGS = "shell,fleet,cockpit,alpha,portfolios,compare";
 
   it.each([
-    ["Paper list", "/deployments/paper?workspace_id=ws_1", "/deployments/alphas?workspace_id=ws_1&env=paper&stage=paper"],
+    ["Paper list", "/deployments/paper?workspace_id=ws_1", "/deployments/alphas?workspace_id=ws_1&stage=paper"],
     ["Sandbox list", "/deployments/sandbox?workspace_id=ws_1", "/deployments/alphas?workspace_id=ws_1&env=sandbox&stage=sandbox"],
-    ["Live list", "/deployments/live?workspace_id=ws_1", "/deployments/alphas?workspace_id=ws_1&stage=canary%2Clive"],
+    ["Live list", "/deployments/live?workspace_id=ws_1", "/deployments/alphas?workspace_id=ws_1&env=live&stage=canary%2Clive"],
     ["Archived Alphas", "/deployments/alphas/archived?workspace_id=ws_1", "/deployments/alphas?workspace_id=ws_1&tab=archived"],
     ["Exit Reviews root", "/governance/exit-reviews?workspace_id=ws_1", "/governance/approvals?workspace_id=ws_1&view=exit-reviews"],
     ["Compare (pre rev 9)", "/deployments/portfolios?view=compare&in=pf_1,pf_2", "/deployments/compare?in=pf_1%2Cpf_2"],

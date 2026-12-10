@@ -14,10 +14,55 @@ import type { ManagerDataset } from "../../../readers/managerDataset";
 import { Money, envWord } from "../format";
 import type { TabCtx } from "./ctx";
 import type { FlowTime } from "../../../charts";
-import { allocationTimesByAccount, deploymentsOf, flowBlocks, flowRows, type FlowRow } from "./flowModel";
+import { allocationTimesByAccount, deploymentsOf, flowBlocks, flowRows, type FlowBlockModel, type FlowRow } from "./flowModel";
+import type { ObservedCapitalFlowAlpha, ObservedPortfolioItem } from "../../../readers/observedAnalytics";
 import type { Environment } from "./model";
 
 import "../../../css/portfolios.css";
+
+function mergeObservedFlow(
+  models: readonly FlowBlockModel[],
+  observed: ObservedPortfolioItem | null | undefined,
+  deployments: readonly ReturnType<typeof deploymentsOf>[number][],
+): readonly FlowBlockModel[] {
+  if (!observed) return models;
+  const cf = observed.capitalFlow;
+  const alphaById = new Map<string, ObservedCapitalFlowAlpha>(cf.alphas.map((a) => [a.alphaId, a]));
+  const depAllocById = new Map(deployments.map((d) => [d.deploymentId, d.allocation]));
+  return models.map((model) => {
+    const simulated = model.partition.economicDomain !== "ACTUAL";
+    const fill = (id: string, obsVal: string | null) => (id === "initial" ? obsVal ?? cf.initialFunds : id === "added" ? obsVal ?? cf.addedFunds : id === "returned" ? obsVal ?? cf.returnedCapital : id === "nav" ? obsVal ?? cf.nav : id === "budget" ? obsVal ?? cf.budget : null);
+    const nodes = model.block.nodes.map((node) => {
+      if (node.value !== null) return node;
+      let nextVal = fill(node.id, null);
+      if (nextVal === null && node.id.startsWith("alpha:")) {
+        const aId = node.id.slice("alpha:".length);
+        const obsA = alphaById.get(aId);
+        nextVal = obsA?.allocation ?? obsA?.nav ?? null;
+      } else if (nextVal === null && node.id.startsWith("dep:")) {
+        const dId = node.id.slice("dep:".length);
+        const obsA = cf.alphas.find((a) => a.deploymentId === dId);
+        nextVal = depAllocById.get(dId) ?? obsA?.allocation ?? obsA?.balance ?? null;
+      }
+      return nextVal === null ? node : { ...node, value: nextVal };
+    });
+    const nodeVal = new Map(nodes.map((n) => [n.id, n.value]));
+    const edges = model.block.edges.map((edge) => {
+      if (edge.value !== null) return edge;
+      const candidate = edge.kind === "limit" ? (nodeVal.get("budget") ?? null) : (nodeVal.get(edge.to) ?? null);
+      return candidate === null ? edge : { ...edge, value: candidate };
+    });
+    const tone = simulated ? ("sim" as const) : undefined;
+    return {
+      ...model,
+      block: {
+        ...model.block,
+        nodes: nodes.map((n) => (tone && !n.tone ? { ...n, tone } : n)),
+        edges,
+      },
+    };
+  });
+}
 
 const valueOf = (read: { phase: string } & Record<string, unknown>): ManagerDataset | null =>
   read.phase === "ready" ? (read.value as ManagerDataset) : read.phase === "loading" || read.phase === "error" ? ((read.last as ManagerDataset | null) ?? null) : null;
@@ -53,30 +98,71 @@ export function AllocationFlow({ ctx, environment }: { ctx: TabCtx; environment:
   const ledgerRead = ctx.reads.ledgers[environment] as { phase: string; value?: { ledger: CapitalLedger }; last?: { ledger: CapitalLedger } | null };
   const ledger = ledgerRead.phase === "ready" ? ledgerRead.value?.ledger ?? null : ledgerRead.phase === "loading" || ledgerRead.phase === "error" ? ledgerRead.last?.ledger ?? null : null;
   const allocationAt = useMemo(() => allocationTimesByAccount(ledger, deploymentsOf(ctx.deployments, environment)), [ledger, ctx.deployments, environment]);
-  const models = useMemo(() => flowBlocks(environment, statements, alphas, ctx.deployments, allocationAt), [environment, statements, alphas, ctx.deployments, allocationAt]);
+  const rawModels = useMemo(() => flowBlocks(environment, statements, alphas, ctx.deployments, allocationAt), [environment, statements, alphas, ctx.deployments, allocationAt]);
+  const deps = useMemo(() => deploymentsOf(ctx.deployments, environment), [ctx.deployments, environment]);
+  const models = useMemo(() => {
+    if (rawModels.length > 0) return mergeObservedFlow(rawModels, ctx.observedPortfolio, deps);
+    const obs = ctx.observedPortfolio;
+    if (!obs) return rawModels;
+    const cf = obs.capitalFlow;
+    const simulated = environment !== "live";
+    const tone = simulated ? ("sim" as const) : undefined;
+    const nodes: import("../../../charts").FlowNode[] = [
+      { id: "initial", label: simulated ? "Virtual funds" : "Initial funds", column: 0, value: cf.initialFunds, absent: "Not published", tone: tone ?? ("series-2" as const) },
+      ...(cf.addedFunds !== null && Number(cf.addedFunds) > 0 ? [{ id: "added", label: simulated ? "Virtual funds added" : "Added funds", column: 0, value: cf.addedFunds, absent: "Not published", tone: tone ?? ("series-2" as const) }] : []),
+      { id: "nav", label: "NAV", column: 1, value: cf.nav, absent: "Not published", ...(tone ? { tone } : {}) },
+      { id: "returned", label: "Returned", column: 1, value: cf.returnedCapital, absent: "Not published", tone: tone ?? ("series-3" as const) },
+      { id: "budget", label: "Approved budget", column: 2, value: cf.budget, absent: "Not published", ...(tone ? { tone } : {}) },
+    ];
+    const edges: import("../../../charts").FlowEdge[] = [
+      { id: "e-initial", from: "initial", to: "nav", value: cf.initialFunds },
+      ...(cf.addedFunds !== null && Number(cf.addedFunds) > 0 ? [{ id: "e-added", from: "added", to: "nav", value: cf.addedFunds }] : []),
+      { id: "e-returned", from: "nav", to: "returned", value: cf.returnedCapital },
+      { id: "e-limit", from: "nav", to: "budget", kind: "limit" as const, value: cf.budget, label: "Limit, not cash" },
+    ];
+    for (const a of cf.alphas) {
+      const aNodeId = `alpha:${a.alphaId}`;
+      const aVal = a.allocation ?? a.nav ?? a.balance;
+      nodes.push({ id: aNodeId, label: a.label, column: 3, value: aVal, absent: "Not published", ...(tone ? { tone } : {}) });
+      edges.push({ id: `e-${aNodeId}`, from: "budget", to: aNodeId, value: aVal });
+      if (a.deploymentId) {
+        const dNodeId = `dep:${a.deploymentId}`;
+        const dLabel = [a.venue, a.label].filter(Boolean).join(" · ");
+        nodes.push({ id: dNodeId, label: dLabel, column: 4, value: a.balance ?? aVal, absent: "Not published", ...(tone ? { tone } : {}) });
+        edges.push({ id: `e-${dNodeId}`, from: aNodeId, to: dNodeId, value: a.balance ?? aVal });
+      }
+    }
+    return [{
+      partition: { economicDomain: simulated ? ("PAPER" as const) : ("ACTUAL" as const), currency: cf.currency, basis: "CORE_OBSERVED", nativeProfileRef: environment },
+      block: { id: `${environment}:${cf.currency}`, label: `${simulated ? "Simulated" : "Real-funded"} · ${cf.currency}`, basis: simulated ? ("simulated" as const) : ("real" as const), nodes, edges },
+      facts: [],
+    }];
+  }, [rawModels, ctx.observedPortfolio, deps, environment]);
   const rows = useMemo(() => flowRows(environment, ctx.deployments, ctx.accounts, allocationAt), [environment, ctx.deployments, ctx.accounts, allocationAt]);
   const label = `Capital flow · ${envWord(environment)}`;
 
-  if (slot.statements.phase === "idle") return null;
-  if (statements === null) {
+  if (slot.statements.phase === "idle" && !ctx.observedPortfolio) return null;
+  if (statements === null && !ctx.observedPortfolio) {
     if (slot.statements.phase === "error") return <PanelState status={slot.statements.status} reason={slot.statements.reason} />;
     return <PanelState status="loading" />;
   }
   if (models.length === 0) return <p className="exec-pf-note">{label}: the dataset published no capital statement in {envWord(environment)}, so no flow is drawn.</p>;
 
-  const incomplete = statements.quality.completeness !== "COMPLETE" || statements.quality.freshness !== "FRESH";
-  const state: ChartState = incomplete
+  const incomplete = statements !== null && (statements.quality.completeness !== "COMPLETE" || statements.quality.freshness !== "FRESH");
+  const state: ChartState = incomplete && rawModels.length === 0
     ? { kind: statements.quality.freshness === "STALE" ? "stale" : "partial", reason: [`completeness ${statements.quality.completeness.toLowerCase()}`, `freshness ${statements.quality.freshness.toLowerCase()}`, ...statements.quality.reasons].join(", ") }
     : { kind: "ready" };
   return (
     <section className="exec-pf-flow" aria-label={label} data-environment={environment}>
       <CapitalFlow label={label} blocks={models.map((m) => m.block)} basis={BASIS} state={state} />
-      <CardsTable
-        label={`Facts without a band, ${envWord(environment)}`}
-        columns={FACT_COLUMNS}
-        rows={models.flatMap((m) => m.facts.map((fact): FactRow => ({ label: fact.label, value: fact.value, currency: m.partition.currency, time: fact.time })))}
-        rowKey={(r) => `${r.label}:${r.currency}`}
-      />
+      {models.some((m) => m.facts.length > 0) ? (
+        <CardsTable
+          label={`Facts without a band, ${envWord(environment)}`}
+          columns={FACT_COLUMNS}
+          rows={models.flatMap((m) => m.facts.map((fact): FactRow => ({ label: fact.label, value: fact.value, currency: m.partition.currency, time: fact.time })))}
+          rowKey={(r) => `${r.label}:${r.currency}`}
+        />
+      ) : null}
       {rows.length > 0 ? <CardsTable label={`Deployments in the ${envWord(environment)} flow`} columns={COLUMNS} rows={rows} rowKey={(r) => r.deploymentId} /> : null}
     </section>
   );

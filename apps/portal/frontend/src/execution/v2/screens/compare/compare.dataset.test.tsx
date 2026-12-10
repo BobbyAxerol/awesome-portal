@@ -98,7 +98,7 @@ describe("metric rows from the Manager dataset", () => {
     await settled();
     expect(asked.map((query) => (query.surface === "PORTFOLIO" ? query.id : null)).sort()).toEqual([ORBIT, PF.satellite].sort());
     for (const query of asked) {
-      expect(query.environment).toBe("live");
+      expect(query.environment).toBe("paper");
       expect(query.groupBy).toEqual(["portfolio_id"]);
     }
   });

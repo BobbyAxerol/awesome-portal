@@ -71,7 +71,7 @@ interface BodyOptions {
 function body(options: BodyOptions = {}): Draft {
   const out = structuredClone(CANON) as Draft;
   out.workspace_id = options.workspace ?? "ws_1";
-  out.environment = options.environment ?? "live";
+  out.environment = options.environment ?? "paper";
   out.observed_at_ms = options.observed ?? NOW;
   out.valid_until_ms = options.until ?? NOW + 60_000;
   // The canonical session block stays: NOT_ACTIVE, so no ACTIVE ceiling to keep inside the new clock.

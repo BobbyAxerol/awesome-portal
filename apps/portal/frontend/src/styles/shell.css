@@ -2778,6 +2778,7 @@ html {
 :root[data-theme="execution-carbon"] .portal-workspace { font: 400 10px/14px var(--font-mono); padding: 2px 8px; border-radius: 0; }
 :root[data-theme="execution-carbon"] .portal-breadcrumbs { font: 400 11px/16px var(--font-mono); color: var(--ink-soft); }
 :root[data-theme="execution-carbon"] .portal-pref select, :root[data-theme="execution-carbon"] .portal-search-btn { font: 400 10px/14px var(--font-mono); background: var(--surface-2); border: 1px solid var(--line); border-radius: 0; padding: 3px 8px; color: var(--ink-soft); }
+:root[data-theme="execution-carbon"] .portal-pref select { appearance: none; -webkit-appearance: none; -moz-appearance: none; border-radius: 0; height: 24px; padding: 2px 22px 2px 8px; color-scheme: dark; cursor: pointer; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='5' viewBox='0 0 9 5'%3E%3Cpath fill='%239ca3af' d='M1 1l3.5 3.5L8 1'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 7px center; }
 /* Hi-fi 5a chrome: text-only nav (no icons, no maturity badges), a topbar of
    brand · workspace · breadcrumb · theme controls — nothing else. */
 :root[data-theme="execution-carbon"] .portal-navitem svg { display: none; }

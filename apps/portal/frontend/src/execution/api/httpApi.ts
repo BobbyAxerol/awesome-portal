@@ -91,6 +91,23 @@ import { encodeManagerSeriesQuery, readManagerSeries, seriesAnswersQuery, type M
 import { readManagerDataset, type ManagerDataset } from "../v2/readers/managerDataset";
 import { datasetQueryMismatch, encodeManagerDatasetQuery, managerDatasetPath, type ManagerDatasetQuery } from "./managerDatasetQuery";
 import { observedOverviewPath, readObservedOverview, type ObservedOverview, type ObservedOverviewQuery } from "../v2/readers/observedOverview";
+import {
+  readObservedAlphaDeep,
+  readObservedAlphaDetail,
+  readObservedAlphas,
+  readObservedArchivedAlphas,
+  readObservedOverviewSeries,
+  readObservedPortfolioDeep,
+  readObservedPortfolios,
+  type ObservedAlphaDeep,
+  type ObservedAlphaDetail,
+  type ObservedAlphas,
+  type ObservedApiWindow,
+  type ObservedArchivedAlphasResponse,
+  type ObservedOverviewSeries,
+  type ObservedPortfolioDeep,
+  type ObservedPortfolios,
+} from "../v2/readers/observedAnalytics";
 import { observedTimelinePath, readObservedTimeline, type ObservedTimeline, type ObservedTimelineQuery } from "./observedTimeline";
 import { readSubjectActivity, subjectActivityPath, type SubjectActivityPage, type SubjectActivityQuery } from "./subjectActivity";
 import {
@@ -648,6 +665,20 @@ export function createHttpApi({ policy, signal, readScope = {} }: HttpApiOptions
     const value = readObservedOverview(body);
     return value !== null ? { ok: true as const, value } : unavailable("The Core Observed overview response could not be read.");
   };
+  const getObservedOverviewSeries = (q: { environment: "paper" | "sandbox" | "live"; window?: ObservedApiWindow }): Promise<Result<ObservedOverviewSeries>> =>
+    readGet(`/observed/overview/series?${new URLSearchParams({ environment: q.environment, ...(q.window ? { window: q.window } : {}) }).toString()}`, readObservedOverviewSeries, "The Core Observed overview series");
+  const getObservedPortfolios = (q: { environment: "paper" | "sandbox" | "live"; window?: ObservedApiWindow }): Promise<Result<ObservedPortfolios>> =>
+    readGet(`/observed/portfolios?${new URLSearchParams({ environment: q.environment, ...(q.window ? { window: q.window } : {}) }).toString()}`, readObservedPortfolios, "The Core Observed portfolios");
+  const getObservedAlphas = (q: { environment: "paper" | "sandbox" | "live"; window?: ObservedApiWindow }): Promise<Result<ObservedAlphas>> =>
+    readGet(`/observed/alphas?${new URLSearchParams({ environment: q.environment, ...(q.window ? { window: q.window } : {}) }).toString()}`, readObservedAlphas, "The Core Observed alphas");
+  const getObservedAlphaDetail = (alphaId: string, q: { environment: "paper" | "sandbox" | "live"; window?: ObservedApiWindow }): Promise<Result<ObservedAlphaDetail>> =>
+    readGet(`/observed/alphas/${encodeURIComponent(alphaId)}?${new URLSearchParams({ environment: q.environment, ...(q.window ? { window: q.window } : {}) }).toString()}`, readObservedAlphaDetail, "The Core Observed alpha detail");
+  const getObservedAlphaDeep = (alphaId: string, q: { environment: "paper" | "sandbox" | "live"; window?: ObservedApiWindow }): Promise<Result<ObservedAlphaDeep>> =>
+    readGet(`/observed/alphas/${encodeURIComponent(alphaId)}/deep?${new URLSearchParams({ environment: q.environment, ...(q.window ? { window: q.window } : {}) }).toString()}`, readObservedAlphaDeep, "The Core Observed alpha deep analytics");
+  const getObservedPortfolioDeep = (portfolioId: string, q: { environment: "paper" | "sandbox" | "live"; window?: ObservedApiWindow }): Promise<Result<ObservedPortfolioDeep>> =>
+    readGet(`/observed/portfolios/${encodeURIComponent(portfolioId)}/deep?${new URLSearchParams({ environment: q.environment, ...(q.window ? { window: q.window } : {}) }).toString()}`, readObservedPortfolioDeep, "The Core Observed portfolio deep analytics");
+  const getObservedArchivedAlphas = (): Promise<Result<ObservedArchivedAlphasResponse>> =>
+    readGet("/observed/alphas/archived", readObservedArchivedAlphas, "The archived alphas list");
   /** Every alpha's 30-day equity sparkline in one read (Fleet inline column). */
   const getEquitySparklines = (environment: "paper" | "sandbox" | "live" = "paper"): Promise<Result<Record<string, readonly number[]>>> =>
     notPerProfile<Record<string, readonly number[]>>(environment, "The fleet equity sparklines") ?? readGet(`/alphas/equity-sparklines?environment=${environment}`, (raw) => {
@@ -948,6 +979,13 @@ export function createHttpApi({ policy, signal, readScope = {} }: HttpApiOptions
     getMarketContextCandles,
     getObservedTimeline,
     getObservedOverview,
+    getObservedOverviewSeries,
+    getObservedPortfolios,
+    getObservedAlphas,
+    getObservedAlphaDetail,
+    getObservedAlphaDeep,
+    getObservedPortfolioDeep,
+    getObservedArchivedAlphas,
     getManagerRelationPage,
     getManagerSeries,
     getManagerDataset,

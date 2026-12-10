@@ -43,6 +43,8 @@ import {
   type DomainFilter, type SortKey,
 } from "./listModel";
 import type { ManagerDatasetQuery } from "../../../api/managerDatasetQuery";
+import type { ObservedPortfolioItem } from "../../readers/observedAnalytics";
+import { useObservedPortfolios } from "../../readers/useObservedAnalytics";
 import { useManagerDataset } from "../manager/useManagerDataset";
 import { PartitionFigures, groupsByPortfolio, publishes, rowCountsByPortfolio, servesDataset } from "./PartitionFigures";
 import { downloadCsv } from "../../csvExport";
@@ -139,6 +141,11 @@ export default function PortfolioListScreen({ api, capabilities, routes = DEFAUL
     () => (dataset.phase === "ready" ? { environment: url.value.env, groups: groupsByPortfolio(dataset.value), rows: rowCountsByPortfolio(dataset.value) } : null),
     [dataset, url.value.env],
   );
+  const observedRead = useObservedPortfolios(api, permitted, url.value.env, url.value.window);
+  const observedById = useMemo<ReadonlyMap<string, ObservedPortfolioItem> | null>(() => {
+    if (observedRead.phase !== "ready") return null;
+    return new Map(observedRead.value.portfolios.map((p) => [p.portfolioId, p]));
+  }, [observedRead]);
 
   const { q, sort: sortRaw, ccy } = url.value;
   const domain: DomainFilter | null = readDomainFilter(params.get("domain"));
@@ -164,6 +171,7 @@ export default function PortfolioListScreen({ api, capabilities, routes = DEFAUL
 
   /* ── rows ─────────────────────────────────────────────────────────── */
   const loaded = useMemo(() => (envelope ? toRows(envelope.items) : []), [envelope]);
+  const viewedEnv = url.value.env;
   const currencies = useMemo(() => currenciesOf(loaded), [loaded]);
   const rangeCount = Object.keys(ranges).length + invalidRanges.length + (scoreMissingOnly ? 1 : 0);
   const filtered = q !== null || domain !== null || rangeCount > 0;
@@ -193,7 +201,6 @@ export default function PortfolioListScreen({ api, capabilities, routes = DEFAUL
     return sortRows(filterRows(loaded, q, domain, { ranges, scoreMissing: scoreMissingOnly, currency: ccy, groups }), sort, ccy, groups).slice(0, ROW_CAP);
   }, [loaded, q, domain, ranges, invalidRanges, scoreMissingOnly, sort, ccy, groups, serverIds, ask]);
   const nonUnallocatedVisible = useMemo(() => visible.filter((row) => !row.unallocated), [visible]);
-  const viewedEnv = url.value.env;
   const envBookMismatch =
     nonUnallocatedVisible.length > 0 &&
     nonUnallocatedVisible.every((row) => !row.environments.some((e) => e.toLowerCase() === viewedEnv));
@@ -525,6 +532,7 @@ export default function PortfolioListScreen({ api, capabilities, routes = DEFAUL
             currency={ccy}
             windowLabel={url.value.window}
             figures={figures}
+            observedById={observedById}
           />
 
           {scopeNav !== null ? (

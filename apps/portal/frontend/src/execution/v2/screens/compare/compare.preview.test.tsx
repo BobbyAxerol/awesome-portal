@@ -29,7 +29,7 @@ const rowOf = (label: string) => metrics().getByText(label, { selector: "td[data
 
 describe("comparable portfolios (Satellite and a generated USDT book, Real-funded)", () => {
   it("draws two lines with end tags on the shared axis, and the basis line says what the axis is", async () => {
-    mount("?in=pf_TEST_ONLY_satellite,pf_scale_006");
+    mount("?env=live&in=pf_TEST_ONLY_satellite,pf_scale_006");
     await waitFor(() => expect(screen.getAllByTestId("compare-line")).toHaveLength(2), { timeout: 4000 });
     expect(screen.getAllByTestId("end-tag")).toHaveLength(2);
     expect(screen.getByTestId("basis").textContent).toMatch(/^Basis: /);
@@ -37,7 +37,7 @@ describe("comparable portfolios (Satellite and a generated USDT book, Real-funde
   });
 
   it("fills the metrics table with the dataset's figures for the TEST_ONLY subject and marks the best of a row with a square", async () => {
-    mount("?in=pf_TEST_ONLY_satellite,pf_scale_006");
+    mount("?env=live&in=pf_TEST_ONLY_satellite,pf_scale_006");
     await waitFor(() => expect(rowOf("Net PnL").textContent).toMatch(/\d/), { timeout: 4000 });
     for (const label of ["NAV", "Net PnL", "Return", "Max drawdown"]) {
       await waitFor(() => expect(rowOf(label).textContent).not.toMatch(/Loading|—/), { timeout: 4000 });
@@ -51,7 +51,7 @@ describe("comparable portfolios (Satellite and a generated USDT book, Real-funde
   });
 
   it.each([["NAV", "NAV"], ["Net PnL", "Net PnL"]])("the overlay ends on the number the table prints: the %s series is read for the same window and the same dataset", async (button, row) => {
-    mount("?in=pf_TEST_ONLY_satellite,pf_scale_006");
+    mount("?env=live&in=pf_TEST_ONLY_satellite,pf_scale_006");
     await waitFor(() => expect(screen.getAllByTestId("end-tag")).toHaveLength(2), { timeout: 4000 });
     if (button !== "NAV") fireEvent.click(screen.getByRole("button", { name: button }));
     await waitFor(() => expect(screen.getAllByTestId("end-tag")).toHaveLength(2), { timeout: 4000 });
@@ -65,7 +65,7 @@ describe("comparable portfolios (Satellite and a generated USDT book, Real-funde
 
 describe("the Drawdown measure on the Portfolios tab", () => {
   it("is offered beside NAV, Net PnL and Return and draws the published DRAWDOWN series of the two portfolios", async () => {
-    mount("?in=pf_TEST_ONLY_satellite,pf_scale_006");
+    mount("?env=live&in=pf_TEST_ONLY_satellite,pf_scale_006");
     await waitFor(() => expect(screen.getAllByTestId("end-tag")).toHaveLength(2), { timeout: 4000 });
     fireEvent.click(screen.getByRole("button", { name: "Drawdown" }));
     await waitFor(() => expect(screen.getByTestId("basis-caption").textContent).toMatch(/Drawdown, a ratio stated as a fraction/), { timeout: 4000 });
@@ -90,12 +90,12 @@ describe("pairs that cannot share a basis", () => {
 
 describe("the Alphas tab with a pick that runs nowhere in this book", () => {
   it("names the idle pick once, instead of a column of bare — (QA1 CA-01); a pair that both run here has figures in both columns", async () => {
-    mount("?kind=alpha&in=alpha_scale_001,alpha_scale_002");
+    mount("?kind=alpha&env=live&in=alpha_scale_001,alpha_scale_002");
     const note = await screen.findByTestId("alpha-idle", {}, { timeout: 4000 });
     expect(note.textContent).toMatch(/no deployment in this book/);
     cleanup();
     endPreviewLane();
-    mount("?kind=alpha&in=alpha_scale_001,alpha_scale_006");
+    mount("?kind=alpha&env=live&in=alpha_scale_001,alpha_scale_006");
     const table = within(await screen.findByRole("table", { name: "Alpha metrics" }, { timeout: 4000 }));
     await waitFor(() => expect(table.getAllByText(/USDT/).length).toBeGreaterThan(3), { timeout: 4000 });
     expect(screen.queryByTestId("alpha-idle")).toBeNull();
@@ -104,7 +104,7 @@ describe("the Alphas tab with a pick that runs nowhere in this book", () => {
 
 describe("the Alphas tab", () => {
   it("lists the Fleet's alphas, reads each pick's dataset and draws the overlay from the ALPHA series read", async () => {
-    mount("?kind=alpha");
+    mount("?kind=alpha&env=live");
     const group = await screen.findByRole("group", { name: "Alphas to compare" }, { timeout: 4000 });
     const chips = within(group).getAllByRole("button");
     expect(chips.length).toBeGreaterThan(2);
@@ -118,7 +118,7 @@ describe("the Alphas tab", () => {
   });
 
   it("the Drawdown measure is the published DRAWDOWN series of the picked alphas: a ratio at or below zero, drawn as percent, never worked out from NAV here", async () => {
-    mount("?kind=alpha");
+    mount("?kind=alpha&env=live");
     const group = await screen.findByRole("group", { name: "Alphas to compare" }, { timeout: 4000 });
     const chips = within(group).getAllByRole("button");
     fireEvent.click(chips[0]!);
@@ -135,7 +135,7 @@ describe("the Alphas tab", () => {
   it("forwards the selected window into getManagerDataset requests on AlphaCompare", async () => {
     const lane = startPreviewLane();
     render(
-      <MemoryRouter initialEntries={["/deployments/compare?kind=alpha&window=30d&in=alpha_scale_001,alpha_scale_006"]}>
+      <MemoryRouter initialEntries={["/deployments/compare?kind=alpha&env=live&window=30d&in=alpha_scale_001,alpha_scale_006"]}>
         <CompareScreen api={lane.api} />
       </MemoryRouter>,
     );

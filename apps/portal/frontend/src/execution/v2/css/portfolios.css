@@ -124,11 +124,16 @@ div.exec-pf-banner {
 .exec-pf-select {
   box-sizing: border-box;
   min-width: 0;
+  min-height: 30px;
   padding: 5px 8px;
   font: var(--exec-font-control);
   color: var(--ink);
-  background: var(--surface-2);
+  background-color: var(--surface-2);
   border: 1px solid var(--line-strong);
+  border-radius: 0;
+}
+select.exec-pf-select {
+  padding-right: 28px;
 }
 .exec-pf-input {
   width: 240px;
@@ -350,6 +355,9 @@ div.exec-pf-banner {
   font-variant-numeric: tabular-nums;
   color: var(--ink);
 }
+.exec-pf-num[data-tone="positive"] {
+  color: var(--good);
+}
 .exec-pf-num[data-tone="negative"] {
   color: var(--bad);
 }
@@ -466,9 +474,23 @@ div.exec-pf-banner {
 .exec-pf-grid2 > * {
   min-width: 0;
 }
+.exec-pf-perf-grid {
+  align-items: stretch;
+}
+.exec-pf-perf-grid > .exec-blk-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  box-sizing: border-box;
+}
+.exec-pf-perf-grid > .exec-blk-panel > .exec-blk-panel-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+}
 .exec-pf-kpis {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
   gap: 1px;
   margin: 0;
   background: var(--line-strong);
@@ -479,7 +501,7 @@ div.exec-pf-banner {
   flex-direction: column;
   gap: 2px;
   min-width: 0;
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-3);
   color: var(--ink);
   background: var(--paper-raised);
 }
@@ -751,3 +773,131 @@ div.exec-pf-banner {
   text-align: right;
   border-bottom: 1px solid var(--line-soft);
 }
+.exec-pf-capval {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+}
+.exec-pf-capsub {
+  font: var(--exec-font-label);
+  color: var(--ink-faint);
+}
+.exec-pf-cap-meter {
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.exec-pf-cap-meter-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font: var(--exec-font-data);
+  color: var(--ink-soft);
+}
+.exec-pf-cap-meter-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--surface-2);
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+.exec-pf-cap-meter-fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.exec-pf-cap-meter-sub {
+  font: var(--exec-font-label);
+  color: var(--ink-faint);
+}
+.exec-pf-events {
+  margin-top: var(--space-2);
+  font: var(--exec-font-label);
+  color: var(--ink-soft);
+}
+.exec-pf-events > summary {
+  cursor: pointer;
+  color: var(--ink-faint);
+}
+.exec-pf-events-list {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.exec-pf-events-item {
+  display: grid;
+  grid-template-columns: auto auto 1fr auto;
+  gap: var(--space-2);
+  align-items: baseline;
+  font: var(--exec-font-data);
+}
+.exec-pf-obsshare {
+  margin-top: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.exec-pf-obsshare-bar {
+  display: flex;
+  height: 10px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.exec-pf-obsshare-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font: var(--exec-font-data);
+  color: var(--ink-soft);
+}
+.exec-pf-contrib-table {
+  width: 100%;
+  border-collapse: collapse;
+  font: var(--exec-font-data);
+}
+.exec-pf-contrib-table th {
+  padding: 6px 8px;
+  text-align: left;
+  font: var(--exec-font-label);
+  color: var(--ink-faint);
+  border-bottom: 1px solid var(--line);
+}
+.exec-pf-contrib-table th[data-num="true"],
+.exec-pf-contrib-table td[data-num="true"] {
+  text-align: right;
+}
+.exec-pf-contrib-table td {
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--line-soft);
+  vertical-align: middle;
+}
+.exec-pf-contrib-barwrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 80px;
+}
+.exec-pf-contrib-track {
+  width: 64px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.exec-pf-contrib-fill {
+  display: block;
+  height: 100%;
+}
+.exec-pf-contrib-fill[data-tone="positive"] { background: var(--good); }
+.exec-pf-contrib-fill[data-tone="negative"] { background: var(--bad); }
+.exec-pf-contrib-fill[data-tone="neutral"] { background: var(--ink-faint); }

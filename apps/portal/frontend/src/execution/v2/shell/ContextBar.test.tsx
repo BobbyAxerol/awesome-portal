@@ -204,7 +204,7 @@ describe("ConnectedContextBar", () => {
     // Names only: the rejected values are not printed anywhere.
     expect(document.body.textContent).not.toMatch(/foo|xx|24h/);
     // The bar shows the defaults it fell back to, and the screen-local param survives the rewrite.
-    expect(screen.getByRole("button", { name: "Real-funded" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "Paper" }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByRole("button", { name: "90D" }).getAttribute("aria-pressed")).toBe("true");
     expect(where()).toBe("/deployments/alphas?q=carry");
     fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
@@ -217,9 +217,11 @@ describe("ConnectedContextBar", () => {
     expect(document.querySelector('[data-notice="invalid-params"]')).toBeNull();
   });
 
-  it("keeps the URL value live for Real-funded and drops a default from the URL", () => {
-    mount("/execution?env=paper&window=7d&q=x", null);
-    fireEvent.click(screen.getByRole("button", { name: "Real-funded" }));
+  it("keeps the URL value live for Real-funded and drops the paper default from the URL", () => {
+    mount("/execution?env=live&window=7d&q=x", null);
+    expect(screen.getByRole("button", { name: "Real-funded" }).getAttribute("aria-pressed")).toBe("true");
+    expect(where()).toBe("/execution?env=live&window=7d&q=x");
+    fireEvent.click(screen.getByRole("button", { name: "Paper" }));
     expect(where()).toBe("/execution?window=7d&q=x");
     fireEvent.click(screen.getByRole("button", { name: "90D" }));
     expect(where()).toBe("/execution?q=x");

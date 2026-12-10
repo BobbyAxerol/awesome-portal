@@ -88,10 +88,10 @@ describe("window chips: drawn only where the server applies the window", () => {
 });
 
 describe("environment: pressed choice, path-fixed chip, or typed Not applied", () => {
-  it("Overview keeps the three buttons, Real-funded pressed by default", () => {
+  it("Overview keeps the three buttons, Paper pressed by default", () => {
     mount("EXECUTION_COMMAND_CENTER_SCREEN", "/execution");
-    expect(screen.getByRole("button", { name: "Real-funded" }).getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByRole("button", { name: "Paper" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Paper" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "Real-funded" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Sandbox" })).toBeTruthy();
   });
 

@@ -9,11 +9,11 @@
  */
 import { PAPER_PROFILE_PARAM, isPaperScreenPath, paperProfileOfAccountId, parsePaperProfile } from "../paperProfile";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 
 export const EXEC_ENVS = ["live", "paper", "sandbox"] as const;
 export type ExecEnv = (typeof EXEC_ENVS)[number];
-export const DEFAULT_ENV: ExecEnv = "live";
+export const DEFAULT_ENV: ExecEnv = "paper";
 /** The URL value `live` stays; the screen word for the domain is "Real-funded" (06 G2/N1). */
 export const ENV_LABEL: Readonly<Record<ExecEnv, string>> = {
   live: "Real-funded",
@@ -231,10 +231,14 @@ export function withoutParams(search: URLSearchParams | string, drop: readonly s
 }
 
 export interface ExecUrlState extends ParsedUrlState {
+  /** True when the URL or navigation explicitly selected an environment (even if canonicalized away as the default). */
+  envExplicit: boolean;
   set(patch: Partial<ExecUrlParams>, options?: { replace?: boolean }): void;
   /** Forget the invalid keys once the screen has told the user. */
   clearInvalid(): void;
 }
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 
 /**
  * Thin hook over `useSearchParams`. A URL that is not canonical (invalid value,
@@ -243,25 +247,38 @@ export interface ExecUrlState extends ParsedUrlState {
  */
 export function useExecUrlState(): ExecUrlState {
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
   const parsed = useMemo(() => parseUrlParams(params), [params]);
   const [seen, setSeen] = useState<readonly ExecUrlKey[]>([]);
+  const paramEnvExplicit = params.has("env") && !parsed.invalid.includes("env");
+  const stateEnvExplicit = isRecord(location.state) && location.state.explicitEnv === true;
+  const envExplicit = paramEnvExplicit || stateEnvExplicit;
 
   useEffect(() => {
     const canonical = serializeUrlParams(parsed.value, params);
-    if (canonical.toString() !== params.toString()) setParams(canonical, { replace: true });
+    if (canonical.toString() !== params.toString()) {
+      const nextState = paramEnvExplicit
+        ? { ...(isRecord(location.state) ? location.state : {}), explicitEnv: true }
+        : location.state;
+      setParams(canonical, { replace: true, state: nextState });
+    }
     if (parsed.invalid.length > 0) {
       setSeen((prev) => (parsed.invalid.every((key) => prev.includes(key)) ? prev : [...new Set([...prev, ...parsed.invalid])]));
     }
-  }, [parsed, params, setParams]);
+  }, [parsed, params, setParams, location.state, paramEnvExplicit]);
 
   const set = useCallback(
-    (patch: Partial<ExecUrlParams>, options?: { replace?: boolean }) =>
-      setParams(serializeUrlParams(patch, params), { replace: options?.replace ?? false }),
-    [params, setParams],
+    (patch: Partial<ExecUrlParams>, options?: { replace?: boolean }) => {
+      const nextState = "env" in patch
+        ? { ...(isRecord(location.state) ? location.state : {}), explicitEnv: patch.env !== undefined }
+        : location.state;
+      setParams(serializeUrlParams(patch, params), { replace: options?.replace ?? false, state: nextState });
+    },
+    [params, setParams, location.state],
   );
   const clearInvalid = useCallback(() => setSeen([]), []);
 
   const invalid = useMemo(() => [...new Set([...seen, ...parsed.invalid])], [seen, parsed.invalid]);
 
-  return { value: parsed.value, invalid, set, clearInvalid };
+  return { value: parsed.value, invalid, envExplicit, set, clearInvalid };
 }

@@ -364,11 +364,13 @@
   list-style: none;
 }
 .exec-blk-chip {
+  max-width: 100%;
   padding: 0 var(--space-2);
   font: var(--exec-font-id);
   color: var(--ink-soft);
   background: var(--paper-sunken);
   border: 1px solid var(--line-strong);
+  overflow-wrap: anywhere;
 }
 .exec-blk-chip-label {
   font: var(--exec-font-caption);
@@ -770,4 +772,45 @@ button.exec-blk-spine-btn:hover {
 .exec-absent {
   color: var(--ink-faint);
   white-space: nowrap;
+}
+
+/* Unified flat Carbon select controls across every Execution V2 screen (zero radius, crisp CSS chevron, dark popup menu). */
+.exec-surface select {
+  box-sizing: border-box;
+  min-height: 30px;
+  padding: 5px 28px 5px 10px;
+  font: var(--exec-font-control);
+  line-height: 18px;
+  color: var(--ink);
+  background-color: var(--surface-2);
+  border: 1px solid var(--line-strong);
+  border-radius: 0;
+  cursor: pointer;
+  color-scheme: dark;
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--ink-faint) 50%),
+    linear-gradient(135deg, var(--ink-faint) 50%, transparent 50%);
+  background-repeat: no-repeat;
+  background-position: right 14px center, right 9px center;
+  background-size: 5px 5px, 5px 5px;
+}
+.exec-surface select:hover:not(:disabled) {
+  border-color: var(--ink-soft);
+}
+.exec-surface select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.exec-surface select:disabled {
+  color: var(--ink-soft);
+  background-color: var(--paper-sunken);
+  border-color: var(--line);
+  cursor: not-allowed;
+}
+.exec-surface select option {
+  color: var(--ink);
+  background-color: var(--paper-raised);
 }

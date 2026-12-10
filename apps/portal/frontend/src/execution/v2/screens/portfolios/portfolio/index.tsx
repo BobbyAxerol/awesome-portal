@@ -53,6 +53,7 @@ import { AccountsTab, AlphasTab } from "./AlphasAccounts";
 import type { TabCtx } from "./ctx";
 import { readAccounts, readDeployments, readIdentity, environmentsOf, branchSummary } from "./model";
 import { Overview } from "./Overview";
+import { PortfolioDeepAnalysis } from "./DeepAnalysis";
 import { PeopleTab } from "./People";
 import { ActionsRail, RAIL_SELECTION } from "./Rail";
 import { useRailEligibility } from "./useRailEligibility";
@@ -62,6 +63,8 @@ import { usePortfolioReads, type Visited } from "./use360";
 import "../../../css/portfolios.css";
 import { formatInstant } from "../../../boundary";
 import { AbsentValue, GapWhy } from "../../../blocks";
+import { isOpaqueId } from "../../../opaqueId";
+import { useObservedPortfolioDeep, useObservedPortfolios } from "../../../readers/useObservedAnalytics";
 import { PaperProfileBar, usePaperProfile } from "../../../../paperProfile";
 import { NotFound } from "../../../blocks/NotFound";
 
@@ -82,11 +85,12 @@ export interface PortfolioScreenProps {
   routes?: PortfolioRoutes;
 }
 
-type TabKey = "overview" | "allocations" | "alphas" | "accounts" | "risk" | "people";
+type TabKey = "overview" | "allocations" | "deep" | "alphas" | "accounts" | "risk" | "people";
 
 const TABS: readonly { key: TabKey; label: string }[] = [
   { key: "overview", label: "Overview" },
   { key: "allocations", label: "Allocations" },
+  { key: "deep", label: "Deep Analysis" },
   { key: "alphas", label: "Alphas" },
   { key: "accounts", label: "Accounts" },
   { key: "risk", label: "Risk and Health" },
@@ -149,6 +153,11 @@ export default function PortfolioScreen({ api, portfolioId, capabilities, routes
   const railEligibility = useRailEligibility(api, { enabled: selection === RAIL_SELECTION && permitted, workspaceId: url.value.workspace_id, environment: url.value.env, portfolioId: id });
   const paperSelection = usePaperProfile();
   const reads = usePortfolioReads(api, id, permitted && id !== "", url.value.window, visited, paperSelection.selected);
+  const observedPortfolios = useObservedPortfolios(api, permitted && id !== "", reads.selected, url.value.window);
+  const observedPortfolio = useMemo(
+    () => (observedPortfolios.phase === "ready" ? (observedPortfolios.value.portfolios.find((p) => p.portfolioId === id) ?? null) : null),
+    [observedPortfolios, id],
+  );
 
   // G1: "Compare with" is offered only while some other portfolio shares this one's basis (currency and book). The list read tells which; if it
   // cannot be read, or does not hold this portfolio, nothing is known and the entry stays as it was (the Compare screen then restricts its own picks).
@@ -164,6 +173,8 @@ export default function PortfolioScreen({ api, portfolioId, capabilities, routes
   const deployments = useMemo(() => (resource ? readDeployments(resource) : []), [resource]);
   const accounts = useMemo(() => (resource ? readAccounts(resource, deployments) : []), [resource, deployments]);
   const environments = useMemo(() => (resource ? environmentsOf(resource, deployments) : []), [resource, deployments]);
+  const deepEnv = url.envExplicit ? url.value.env : (environments.includes(url.value.env) ? url.value.env : (environments[0] ?? url.value.env));
+  const observedPortfolioDeep = useObservedPortfolioDeep(api, permitted && id !== "" && activeTab === "deep", deepEnv, id, url.value.window);
 
   // Move to the panel a V1 `Approvals` or `Incidents` link named.
   const scrolled = useRef<string | null>(null);
@@ -219,14 +230,20 @@ export default function PortfolioScreen({ api, portfolioId, capabilities, routes
       // The resource answered and names no such portfolio: a permanent not-found with a way back, not a "Partial" panel (UI review D8).
       return <NotFound what="Portfolio" id={id} sentence="This portfolio is not in the list you can see. Check the id, or pick one from the Portfolios list." backTo={withContext(routes.list, params)} backLabel="Portfolios" />;
     }
-    const ctx: TabCtx = { api, portfolioId: id, identity, resource, deployments, accounts, environments, routes, search: params, reads, window: url.value.window, mayOpenAccounts };
+    const ctx: TabCtx = { api, portfolioId: id, identity, resource, deployments, accounts, environments, routes, search: params, reads, window: url.value.window, mayOpenAccounts, observedPortfolio };
+    const incomplete = resource.completeness !== null && resource.completeness.toUpperCase() !== "COMPLETE";
+    const partialRows = [
+      ...(incomplete && resource.completeness ? [`The resource is ${humanize(resource.completeness).toLowerCase()}`] : []),
+      ...branchSummary(resource.unavailableBranches).split(", ").filter((s) => s !== ""),
+    ];
     return (
       <>
-        {resource.completeness !== null && resource.completeness.toUpperCase() !== "COMPLETE" ? (
-          <p className="exec-pf-banner" role="status"><Flag kind="partial" label="Partial" size="sm" /> <span>Some relations may be missing</span><GapWhy name="Why relations may be missing" rows={[`The resource is ${humanize(resource.completeness).toLowerCase()}`]} next={null} /></p>
-        ) : null}
-        {resource.unavailableBranches.length > 0 ? (
-          <p className="exec-pf-banner" role="status" title={branchSummary(resource.unavailableBranches)}><Flag kind="partial" label="Partial" size="sm" /> <span>Some figures on this page are not in the read</span><GapWhy name="Which parts of this page are not in the read" rows={branchSummary(resource.unavailableBranches).split(", ")} next={null} /></p>
+        {incomplete || resource.unavailableBranches.length > 0 ? (
+          <p className="exec-pf-banner" role="status">
+            <Flag kind="partial" label="Partial" size="sm" />{" "}
+            <span>{incomplete ? "Some relations may be missing" : "Some figures on this page are not in the read"}</span>
+            <GapWhy name="Partial read details" rows={partialRows} next={null} />
+          </p>
         ) : null}
         {accountsRefused ? <p className="exec-pf-banner" role="status">Accounts is not listed in your navigation read, so the Accounts tab is off. Showing Overview.</p> : null}
         {resolution.notice ? <p className="exec-pf-banner" role="status">{resolution.notice}</p> : null}
@@ -252,6 +269,7 @@ export default function PortfolioScreen({ api, portfolioId, capabilities, routes
           <div role="tabpanel" id={`${tabsId}-panel`} aria-labelledby={`${tabsId}-tab-${activeTab}`} className="exec-pf-tabpanel">
             {activeTab === "overview" ? <Overview ctx={ctx} /> : null}
             {activeTab === "allocations" ? <Allocations ctx={ctx} /> : null}
+            {activeTab === "deep" ? <PortfolioDeepAnalysis portfolioLabel={identity.name} observedDeep={observedPortfolioDeep} /> : null}
             {activeTab === "alphas" ? <AlphasTab ctx={ctx} /> : null}
             {activeTab === "accounts" ? <AccountsTab ctx={ctx} /> : null}
             {activeTab === "risk" ? <RiskTab ctx={ctx} /> : null}
@@ -265,7 +283,8 @@ export default function PortfolioScreen({ api, portfolioId, capabilities, routes
   // The resource answered and names no such portfolio: the page is the not-found panel alone (no freshness, Compare or Actions for nothing).
   const absent = resource !== null && identity === null;
   const fresh = resource ? freshnessFlag(resource.freshness) : null;
-  const subParts = [identity?.portfolioId ?? id, identity?.owner ?? null, identity?.baseCurrency ?? null].filter((part): part is string => part !== null);
+  const ownerDisplay = identity?.owner && !isOpaqueId(identity.owner) ? identity.owner : null;
+  const subParts = [identity?.portfolioId ?? id, ownerDisplay, identity?.baseCurrency ?? null].filter((part): part is string => part !== null);
   const compareHref = routes.compare === null
     ? null
     : withContext(joinQuery(routes.compare, `${IN_PARAM}=${encodeURIComponent(id)}&from=${FROM_PORTFOLIO_PREFIX}${encodeURIComponent(id)}`), params);

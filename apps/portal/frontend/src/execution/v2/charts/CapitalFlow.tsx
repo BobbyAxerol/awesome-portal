@@ -13,7 +13,7 @@ import "../css/charts.css";
 import type { ExactUnit } from "../../formatExact";
 import { ChartStateFlags, ChartUnavailable } from "./ChartStateView";
 import { readChartDecimal, showDecimal } from "./decimal";
-import { layoutFlow, NODE_W, trace, WIDTH, type FlowBlock, type FlowEdge, type FlowNode, type PlacedBlock } from "./flowLayout";
+import { layoutFlow, NODE_W, trace, type FlowBlock, type FlowEdge, type FlowNode, type PlacedBlock } from "./flowLayout";
 import { useChartId } from "./hooks";
 import type { ChartState } from "./types";
 
@@ -40,7 +40,24 @@ export interface CapitalFlowProps {
   maxNodes?: number;
 }
 
-const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, Math.max(1, n - 1))}…` : s);
+
+/**
+ * Wraps long label/absent strings into up to two lines while preserving exact
+ * concatenated `textContent` across `<tspan>` nodes so DOM assertions remain lossless.
+ */
+function wrapTextPreserve(text: string, maxChars: number): readonly [string] | readonly [string, string] {
+  if (text.length <= maxChars) return [text];
+  const colonIdx = text.indexOf(": ");
+  if (colonIdx > 0 && colonIdx + 1 <= maxChars) {
+    return [text.slice(0, colonIdx + 2), text.slice(colonIdx + 2)];
+  }
+  const spaceAt = text.lastIndexOf(" ", maxChars);
+  if (spaceAt > 4) {
+    return [text.slice(0, spaceAt + 1), text.slice(spaceAt + 1)];
+  }
+  return [text];
+}
 
 export function CapitalFlow({ label, blocks, basis, unit = "money", currency, state = { kind: "ready" }, structureWhenUnavailable = false, onSelect, maxNodes = 80 }: CapitalFlowProps) {
   const id = useChartId("exec-flow");
@@ -157,12 +174,14 @@ export function CapitalFlow({ label, blocks, basis, unit = "money", currency, st
   const nodeHi = (blockId: string, nodeId: string) => highlight !== null && active?.block === blockId && highlight.nodes.has(nodeId);
   const edgeHi = (blockId: string, edgeId: string) => highlight !== null && active?.block === blockId && highlight.edges.has(edgeId);
 
-  const renderBlock = (pb: PlacedBlock) => {
+  const slotClipId = (blockIndex: number, col: number) => `${id}-slot-${blockIndex}-${col}`;
+
+  const renderBlock = (pb: PlacedBlock, blockIndex: number) => {
     const sim = pb.block.basis === "simulated";
     return (
       <g key={pb.block.id} className="exec-flow-block" data-basis={pb.block.basis} transform={`translate(0 ${pb.top})`}>
-        <text className="exec-flow-head" x={8} y={14}>{`${pb.block.label} · ${sim ? "Simulated" : "Real-funded"}`}</text>
-        <line className="exec-c2-grid" x1={0} x2={WIDTH} y1={22} y2={22} />
+        <text className="exec-flow-head" x={12} y={15}>{`${pb.block.label} · ${sim ? "Simulated" : "Real-funded"}`}</text>
+        <line className="exec-c2-grid" x1={0} x2={pb.width} y1={22} y2={22} />
         {pb.edges.map((e) => {
           if (!e.drawn) return null;
           const hi = edgeHi(pb.block.id, e.edge.id);
@@ -175,17 +194,18 @@ export function CapitalFlow({ label, blocks, basis, unit = "money", currency, st
           if (e.kind === "limit") {
             const a = pb.nodes.find((n) => n.node.id === e.edge.from);
             const b = pb.nodes.find((n) => n.node.id === e.edge.to);
-            // The words sit 62% of the way along the dashed line, not at its middle: at the middle they landed on the source node's own amount.
             const along = 0.62;
             const ax = a ? a.x + NODE_W : 0;
             const ay = a ? a.y + a.h / 2 : 0;
-            const mx = a && b ? ax + (b.x - ax) * along : 0;
-            const my = a && b ? ay + (b.y + b.h / 2 - ay) * along : 0;
+            const mx = e.labelX ?? (a && b ? ax + (b.x - ax) * along : 0);
+            const my = e.labelY ?? (a && b ? ay + (b.y + b.h / 2 - ay) * along - 16 : 0);
+            const limitLabel = e.edge.label ?? "Limit, not cash";
+            const rectW = Math.max(112, Math.ceil(limitLabel.length * 6.8 + 16));
             return (
               <g key={e.edge.id} className="exec-flow-limit" data-testid="flow-limit" {...common}>
                 <path d={e.d} />
-                <rect x={mx - 56} y={my - 10} width={112} height={20} />
-                <text x={mx} y={my + 4} textAnchor="middle">{e.edge.label ?? "Limit, not cash"}</text>
+                <rect x={mx - rectW / 2} y={my - 9} width={rectW} height={18} />
+                <text x={mx} y={my + 4} textAnchor="middle">{limitLabel}</text>
               </g>
             );
           }
@@ -201,8 +221,16 @@ export function CapitalFlow({ label, blocks, basis, unit = "money", currency, st
           const hatched = n.hatched || !p.valid;
           const hi = nodeHi(pb.block.id, n.id);
           const value = show(n);
-          const name = clip(n.label, 26);
+          const maxChars = Math.max(14, Math.floor(p.slotWidth / 7.8));
+          const name = clip(n.label, maxChars);
           const caption = structure ? null : n.time?.short ?? null;
+          const rawVal = value ?? n.absent ?? "Not available";
+          const valLines = wrapTextPreserve(rawVal, maxChars);
+          const wrapped = valLines.length > 1;
+          const textX = p.x + NODE_W + 8;
+          const nameY = wrapped ? (caption === null ? p.cy - 9 : p.cy - 14) : (caption === null ? p.cy - 2 : p.cy - 9);
+          const valY = wrapped ? (caption === null ? p.cy + 5 : p.cy) : (caption === null ? p.cy + 12 : p.cy + 4);
+          const timeY = wrapped ? p.cy + 26 : p.cy + 17;
           return (
             <g
               key={n.id}
@@ -215,13 +243,20 @@ export function CapitalFlow({ label, blocks, basis, unit = "money", currency, st
               onMouseLeave={() => setActive(null)}
               onClick={() => onSelect?.(n.id)}
             >
-              <title>{`${n.label}: ${value ?? n.absent ?? "Not available"}${caption !== null && n.time ? ` · ${n.time.text}` : ""}`}</title>
+              <title>{`${n.label}: ${rawVal}${caption !== null && n.time ? ` · ${n.time.text}` : ""}`}</title>
               <rect className="exec-flow-rect" data-hatch={hatched ? "true" : "false"} data-sim={sim ? "true" : "false"} data-hollow={p.valid && p.numeric === 0 ? "true" : "false"} x={p.x} y={p.y} width={NODE_W} height={p.h} fill={hatched ? `url(#${id}-${sim ? "hsim" : "hna"})` : undefined} />
-              <text className="exec-flow-name" x={p.x + NODE_W + 8} y={caption === null ? p.cy - 2 : p.cy - 9}>{name}</text>
-              <text className="exec-flow-val" data-na={value === null ? "true" : "false"} x={p.x + NODE_W + 8} y={caption === null ? p.cy + 11 : p.cy + 4}>
-                {value ?? n.absent ?? "Not available"}
-              </text>
-              {caption !== null ? <text className="exec-flow-time" data-testid="flow-time" x={p.x + NODE_W + 8} y={p.cy + 17}>{caption}</text> : null}
+              <g clipPath={`url(#${slotClipId(blockIndex, p.col)})`}>
+                <text className="exec-flow-name" x={textX} y={nameY}>{name}</text>
+                <text className="exec-flow-val" data-na={value === null ? "true" : "false"} x={textX} y={valY}>
+                  {wrapped ? (
+                    <>
+                      <tspan x={textX}>{valLines[0]}</tspan>
+                      <tspan x={textX} dy={13}>{valLines[1]}</tspan>
+                    </>
+                  ) : valLines[0]}
+                </text>
+                {caption !== null ? <text className="exec-flow-time" data-testid="flow-time" x={textX} y={timeY}>{caption}</text> : null}
+              </g>
             </g>
           );
         })}
@@ -236,10 +271,19 @@ export function CapitalFlow({ label, blocks, basis, unit = "money", currency, st
         <p className="exec-c2-envelope" data-testid="structure-note">{`${state.copy}${state.reason ? ` · ${state.reason}` : ""} · Structure only, no amounts`}</p>
       ) : null}
       <div className="exec-flow-scroll">
-        <svg className="exec-c2-svg exec-flow-svg" viewBox={`0 0 ${WIDTH} ${layout.height}`} role="img" aria-label={label} aria-describedby={summaryId} data-dim={dim ? "true" : "false"}>
+        <svg className="exec-c2-svg exec-flow-svg" viewBox={`0 0 ${layout.width} ${layout.height}`} role="img" aria-label={label} aria-describedby={summaryId} data-dim={dim ? "true" : "false"}>
           <defs>
             <pattern id={`${id}-hsim`} className="exec-c2-pat" data-s="sim" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" /></pattern>
             <pattern id={`${id}-hna`} className="exec-c2-pat" data-s="gap" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" /></pattern>
+            {layout.blocks.flatMap((pb, blockIndex) => {
+              const cols = new Map<number, { x: number; w: number }>();
+              for (const n of pb.nodes) if (!cols.has(n.col)) cols.set(n.col, { x: n.x, w: n.slotWidth });
+              return [...cols.entries()].map(([col, box]) => (
+                <clipPath key={slotClipId(blockIndex, col)} id={slotClipId(blockIndex, col)}>
+                  <rect x={box.x + NODE_W + 4} y={22} width={box.w + 18} height={pb.height} />
+                </clipPath>
+              ));
+            })}
           </defs>
           {layout.blocks.map(renderBlock)}
         </svg>

@@ -363,7 +363,7 @@
   background: var(--paper-sunken);
   border: 1px solid var(--line-strong);
 }
-.exec-flow-svg { min-width: 900px; width: 100%; height: auto; }
+.exec-flow-svg { display: block; min-width: 960px; width: 100%; height: auto; overflow: hidden; }
 .exec-flow-head {
   font: var(--exec-font-label);
   fill: var(--ink-faint);
@@ -615,7 +615,7 @@
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-3);
-  margin: 0 0 var(--space-2);
+  margin: 0;
 }
 .exec-ct-tools { display: inline-flex; gap: var(--space-2); }
 .exec-ct-btn {

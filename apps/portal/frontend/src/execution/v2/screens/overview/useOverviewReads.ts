@@ -18,7 +18,7 @@
  */
 import { useEffect, useMemo, useState } from "react";
 
-import type { ExecutionApi, Result } from "../../../api/ports";
+import type { ExecutionApi, InboxResult, Result } from "../../../api/ports";
 import type { AlphaFleetItem, AlphaFleetSummary } from "../../../api/profileRead";
 import { readCommandCenter, type CommandCenter } from "../../../commandCenter";
 import type { PanelStatus } from "../../../contracts";
@@ -26,6 +26,7 @@ import type { OperationalComposition } from "../../../operationalComposition";
 import type { SseFactory } from "../../../sse";
 import { useCommandCentreStream } from "../../../commandCenterStream";
 import { PROJECTION_POLL_MS, usePollTick } from "../../../useRevision";
+import type { OperationsAuditPage } from "../../readers/incidentChildren";
 import type { OperationalQueueV2 } from "../../readers/operationalQueue";
 import { fetchCommandCenterResume } from "./stream";
 
@@ -90,14 +91,24 @@ export interface OverviewReads {
   snapshotUnreadable: boolean;
   fleet: Read<FleetRegister>;
   operations: Read<OperationalQueueV2 | "unsupported">;
+  recentOperations: Read<OperationalQueueV2 | "unsupported">;
+  approvals: Read<InboxResult | "unsupported">;
+  audit: Read<OperationsAuditPage | "unsupported">;
+  pollTick: number;
   stream: ReturnType<typeof useCommandCentreStream>;
   reload(): void;
 }
 
 const defaultFactory: SseFactory = (url) => new EventSource(url);
 
-export function useOverviewReads(api: ExecutionApi, workspaceId: string | undefined, sseFactory: SseFactory | null | undefined): OverviewReads {
-  const tick = usePollTick(PROJECTION_POLL_MS);
+export function useOverviewReads(
+  api: ExecutionApi,
+  workspaceId: string | undefined,
+  sseFactory: SseFactory | null | undefined,
+  autoRefresh = true,
+): OverviewReads {
+  const rawTick = usePollTick(PROJECTION_POLL_MS);
+  const tick = autoRefresh ? rawTick : 0;
   const [manual, setManual] = useState(0);
   const scope = `${workspaceId ?? ""}`;
 
@@ -121,7 +132,7 @@ export function useOverviewReads(api: ExecutionApi, workspaceId: string | undefi
             },
           }
         : result),
-    [api, manual],
+    [api, tick, manual],
     "fleet",
     true,
   );
@@ -130,6 +141,31 @@ export function useOverviewReads(api: ExecutionApi, workspaceId: string | undefi
       result.ok ? { ok: true, value: result.value.kind === "queue" ? result.value.queue : "unsupported" } : result),
     [api, tick, manual, scope],
     `operations|${scope}`,
+    true,
+  );
+  const recentOperations = useRead<OperationalQueueV2 | "unsupported">(
+    () => typeof api.listOperationalQueueV2 === "function"
+      ? api.listOperationalQueueV2({ workspaceId, limit: 6 }).then((result): Result<OperationalQueueV2 | "unsupported"> =>
+          result.ok ? { ok: true, value: result.value.kind === "queue" ? result.value.queue : "unsupported" } : result)
+      : Promise.resolve({ ok: true, value: "unsupported" }),
+    [api, tick, manual, scope],
+    `recentOps|${scope}`,
+    true,
+  );
+  const approvals = useRead<InboxResult | "unsupported">(
+    () => typeof api.listApprovals === "function"
+      ? api.listApprovals({ filter: "INBOX", limit: 6, workspaceId })
+      : Promise.resolve({ ok: true, value: "unsupported" }),
+    [api, tick, manual, scope],
+    `approvals|${scope}`,
+    true,
+  );
+  const audit = useRead<OperationsAuditPage | "unsupported">(
+    () => typeof api.getOperationsAudit === "function"
+      ? api.getOperationsAudit({ workspaceId, limit: 6 })
+      : Promise.resolve({ ok: true, value: "unsupported" }),
+    [api, tick, manual, scope],
+    `audit|${scope}`,
     true,
   );
 
@@ -149,6 +185,10 @@ export function useOverviewReads(api: ExecutionApi, workspaceId: string | undefi
     snapshotUnreadable: composition.phase === "ready" && snapshot === null,
     fleet,
     operations,
+    recentOperations,
+    approvals,
+    audit,
+    pollTick: tick,
     stream,
     reload: () => setManual((n) => n + 1),
   };

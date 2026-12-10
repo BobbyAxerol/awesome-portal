@@ -293,7 +293,7 @@ describe("V1 filter alias and router links (M10, M7)", () => {
       expect(url.searchParams.get("tab")).toBe("Trade Replay");
       expect(url.searchParams.get("focus")).toBe("order:ord_00137");
       expect(url.searchParams.get("from")).toBe("blotter");
-      expect(url.searchParams.get("env")).toBe("paper");
+      expect(url.searchParams.get("env")).toBeNull();
       expect(url.searchParams.get("workspace_id")).toBe("ws_1");
       expect(link.hasAttribute("data-discover") || link.getAttribute("href")!.startsWith("/")).toBe(true);
     }
@@ -326,9 +326,9 @@ describe("V1 filter alias and router links (M10, M7)", () => {
     setOverviewDoubleVariants({ blotter: "denied" });
     mount("/execution/blotter?env=paper&workspace_id=ws_1", { accessHref: "/profile-access" });
     const link = await screen.findByRole("link", { name: "See what you can access" });
-    expect(link.getAttribute("href")).toBe("/profile-access?env=paper&workspace_id=ws_1");
+    expect(link.getAttribute("href")).toBe("/profile-access?workspace_id=ws_1");
     expect(fireEvent.click(link)).toBe(false);
-    await waitFor(() => expect(where()).toBe("/profile-access?env=paper&workspace_id=ws_1"));
+    await waitFor(() => expect(where()).toBe("/profile-access?workspace_id=ws_1"));
   });
 });
 

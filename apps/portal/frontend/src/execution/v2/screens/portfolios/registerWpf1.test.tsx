@@ -87,17 +87,44 @@ describe("a figure in the row's base currency prints as the bare number, its uni
     expect(cell.querySelector(".exec-pf-num")!.getAttribute("title")).toBe("540000.00 USDT");
   });
 
-  it("the identity cell names the base currency, so a bare figure is never unitless", async () => {
+  it("the identity cell names the base currency, so a bare figure is never unitless, and hides opaque hash/UUID subtitles", async () => {
     await ready(makeApi().api);
     for (const row of table().querySelectorAll("tbody tr")) {
       if (row.textContent?.includes("Unallocated")) continue;
       const chip = row.querySelector("td[data-l='Portfolio'] .exec-pf-ccy")!;
       expect(chip.textContent).toMatch(/^[A-Z]{3,4}$/);
       expect(chip.getAttribute("title")).toBe(`Base currency ${chip.textContent}`);
-      // The id is whole (never an ellipsis in the text) and rides its own title.
-      const id = row.querySelector("td[data-l='Portfolio'] .exec-pf-id")!;
-      expect(id.textContent).toBe(id.getAttribute("title"));
+      const subId = row.querySelector("td[data-l='Portfolio'] .exec-pf-id");
+      if (subId) {
+        expect(subId.textContent).not.toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-/i);
+        expect(subId.textContent).not.toMatch(/ts-unpinned:/i);
+      }
+      const titled = row.querySelector("td[data-l='Portfolio'] .exec-pf-name")!;
+      expect(titled.getAttribute("title")).toMatch(/.+ · .+/);
     }
+  });
+
+  it("hides UUID portfolio ids from the register row while keeping them on the row title", async () => {
+    const base = makeApi().api;
+    const uuidId = "d62f603e-1219-5d3a-9be2-217e69258a19";
+    const api: ExecutionApi = {
+      ...base,
+      async listPortfolios() {
+        const res = await base.listPortfolios();
+        if (!res.ok) return res;
+        return {
+          ...res,
+          value: {
+            ...res.value,
+            items: res.value.items.map((item, idx) => (idx === 0 ? { ...item, portfolioId: uuidId, name: "b202-paper-crossec" } : item)),
+          },
+        };
+      },
+    };
+    await ready(api);
+    const target = [...table().querySelectorAll("tbody tr")].find((tr) => tr.textContent?.includes("b202-paper-crossec"))!;
+    expect(target.querySelector("td[data-l='Portfolio'] .exec-pf-id")).toBeNull();
+    expect(target.querySelector("td[data-l='Portfolio'] .exec-pf-name")!.getAttribute("title")).toBe(`b202-paper-crossec · ${uuidId}`);
   });
 });
 

@@ -94,11 +94,16 @@
 .exec-blt2-input {
   box-sizing: border-box;
   min-width: 0;
+  min-height: 30px;
   padding: 5px 8px;
   font: var(--exec-font-control);
   color: var(--ink);
-  background: var(--surface-2);
+  background-color: var(--surface-2);
   border: 1px solid var(--line-strong);
+  border-radius: 0;
+}
+select.exec-blt2-input {
+  padding-right: 28px;
 }
 .exec-blt2-input::placeholder {
   color: var(--ink-faint);

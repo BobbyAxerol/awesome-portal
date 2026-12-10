@@ -133,12 +133,12 @@ describe("register", () => {
   });
 
   it("links a portfolio to its 360 and keeps the context params on the link", async () => {
-    mount(makeApi().api, "/deployments/portfolios?env=paper&window=30d");
+    mount(makeApi().api, "/deployments/portfolios?env=sandbox&window=30d");
     await loaded();
     const link = within(bodyRows().find((r) => r.textContent?.includes("Core"))!).getByRole("link", { name: "Core" });
     const href = link.getAttribute("href")!;
     expect(href.startsWith(`/deployments/portfolios/${PF.core}`)).toBe(true);
-    expect(href).toContain("env=paper");
+    expect(href).toContain("env=sandbox");
     expect(href).toContain("window=30d");
   });
 

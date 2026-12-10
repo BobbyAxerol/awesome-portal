@@ -28,6 +28,22 @@ const exact = (metric: ManagerMetricRead | undefined): string | null => (metric 
 const partitionKey = (p: ManagerPartition): string => `${p.economicDomain}|${p.currency}|${p.basis}|${p.nativeProfileRef}`;
 const sameBook = (a: ManagerPartition, b: ManagerPartition): boolean => partitionKey(a) === partitionKey(b);
 
+const OPAQUE_ALPHA_PREFIX = /^alpha@v\d+@/;
+const OPAQUE_DEP_HEX = /^dep@v\d+@([0-9a-f]{8})[0-9a-f]{16,}$/i;
+
+function readableAlphaLabel(alphaId: string, preferred?: string | null): string {
+  const candidate = preferred ?? alphaId;
+  return candidate.replace(OPAQUE_ALPHA_PREFIX, "");
+}
+
+function readableDeploymentLabel(dep: DeploymentView, siblingCountForAlpha: number): string {
+  const m = OPAQUE_DEP_HEX.exec(dep.deploymentId);
+  if (!m) return dep.deploymentId;
+  const alphaName = readableAlphaLabel(dep.strategyId ?? "", dep.alphaLabel);
+  const head = [dep.venue, alphaName || m[1]].filter(Boolean).join(" · ");
+  return siblingCountForAlpha > 1 ? `${head} (${m[1]})` : head;
+}
+
 const NOT_PUBLISHED_TIME: FlowTime = { text: "Not published", short: null };
 const NO_RECEIPT_TIME: FlowTime = { text: "No receipt", short: null };
 
@@ -126,12 +142,31 @@ export function flowBlocks(environment: Environment, statements: ManagerDataset 
       const nodeId = `alpha:${alphaId}`;
       const value = exact(line.metrics.get("allocation"));
       const alphaAt = metricTime(line.metrics.get("allocation"));
-      node({ id: nodeId, label: labelOf.get(alphaId) ?? alphaId, column: 3, value, absent: GAP, time: alphaAt });
+      const alphaLabel = readableAlphaLabel(alphaId, group.attribution?.name ?? labelOf.get(alphaId));
+      node({
+        id: nodeId,
+        label: alphaLabel,
+        column: 3,
+        value,
+        absent: GAP,
+        note: alphaLabel !== alphaId ? alphaId : undefined,
+        time: alphaAt,
+      });
       edges.push({ id: `e-${nodeId}`, from: "budget", to: nodeId, value, time: alphaAt });
-      for (const dep of deps.filter((d) => d.strategyId === alphaId && d.currency === partition.currency)) {
+      const matchingDeps = deps.filter((d) => d.strategyId === alphaId && d.currency === partition.currency);
+      for (const dep of matchingDeps) {
         const depId = `dep:${dep.deploymentId}`;
         const depAt = flowTimeOf(dep.accountId === null ? null : allocationAt.get(dep.accountId));
-        node({ id: depId, label: dep.deploymentId, column: 4, value: dep.allocation, absent: GAP, note: [dep.venue, dep.accountId].filter(Boolean).join(" · ") || undefined, time: depAt });
+        const depLabel = readableDeploymentLabel(dep, matchingDeps.length);
+        node({
+          id: depId,
+          label: depLabel,
+          column: 4,
+          value: dep.allocation,
+          absent: GAP,
+          note: [dep.venue, depLabel !== dep.deploymentId ? dep.deploymentId : null, dep.accountId].filter(Boolean).join(" · ") || undefined,
+          time: depAt,
+        });
         edges.push({ id: `e-${depId}`, from: nodeId, to: depId, value: dep.allocation, time: depAt });
       }
     }

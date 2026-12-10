@@ -71,16 +71,19 @@ export interface FlowBlock {
 }
 
 export const NODE_W = 12;
-export const SLOT_MIN = 32;
+export const SLOT_MIN = 38;
 /** A node that carries a time caption needs a third text line. */
-export const SLOT_TIMED = 46;
-export const NODE_PAD = 12;
-export const HEAD_H = 30;
-export const BLOCK_GAP = 28;
+export const SLOT_TIMED = 52;
+/** Two-line absent copy ("Not published: capital statements") needs vertical room matching timed nodes. */
+export const SLOT_WRAPPED = 58;
+export const NODE_PAD = 14;
+export const HEAD_H = 54;
+export const BLOCK_GAP = 32;
 export const MIN_BAR = 5;
 export const WIDTH = 1000;
-const LABEL_LEFT = 8;
-const LABEL_RIGHT = 200;
+const LABEL_LEFT = 12;
+const LABEL_RIGHT = 260;
+const COL_SPAN = 264;
 const PLOT_H = 300;
 
 export interface PlacedNode {
@@ -92,6 +95,8 @@ export interface PlacedNode {
   readonly h: number;
   /** Vertical centre of the label slot. */
   readonly cy: number;
+  /** Available horizontal width (in viewBox px) for this node's right-hand labels. */
+  readonly slotWidth: number;
   readonly numeric: number | null;
   readonly valid: boolean;
 }
@@ -103,18 +108,23 @@ export interface PlacedEdge {
   readonly d: string;
   readonly h: number;
   readonly drawn: boolean;
+  /** Label anchor X/Y in block coordinates for `limit` edges. */
+  readonly labelX?: number;
+  readonly labelY?: number;
 }
 
 export interface PlacedBlock {
   readonly block: FlowBlock;
   readonly top: number;
   readonly height: number;
+  readonly width: number;
   readonly nodes: readonly PlacedNode[];
   readonly edges: readonly PlacedEdge[];
 }
 
 export interface FlowLayout {
   readonly blocks: readonly PlacedBlock[];
+  readonly width: number;
   readonly height: number;
   /** Pixels per unit of amount, shared by every block. */
   readonly k: number;
@@ -149,26 +159,36 @@ export function layoutFlow(blocks: readonly FlowBlock[], unit: ExactUnit, struct
 
   const placed: PlacedBlock[] = [];
   let cursor = 0;
+  let maxWidth = WIDTH;
   for (const block of blocks) {
     const columns = [...new Set(block.nodes.map((n) => n.column))].sort((a, b) => a - b);
-    const span = columns.length > 1 ? (WIDTH - NODE_W - LABEL_LEFT - LABEL_RIGHT) / (columns.length - 1) : 0;
+    const span = columns.length > 1 ? Math.max(COL_SPAN, (WIDTH - NODE_W - LABEL_LEFT - LABEL_RIGHT) / (columns.length - 1)) : 0;
+    const blockWidth = Math.max(WIDTH, Math.round(LABEL_LEFT + NODE_W + Math.max(0, columns.length - 1) * span + LABEL_RIGHT));
+    maxWidth = Math.max(maxWidth, blockWidth);
     const top = cursor + HEAD_H;
     let tallest = 0;
     const nodes: PlacedNode[] = [];
     for (const col of columns) {
+      const colIdx = columns.indexOf(col);
+      const isLast = colIdx === columns.length - 1;
+      const slotWidth = isLast ? LABEL_RIGHT - 12 : Math.max(148, Math.floor(span - NODE_W - 18));
       let y = top;
       for (const node of block.nodes.filter((n) => n.column === col)) {
         const numeric = structureOnly ? null : amountOf(node.value, unit);
         const hasValue = numeric !== null;
-        const h = structureOnly ? 22 : hasValue ? (numeric === 0 ? 3 : Math.max(MIN_BAR, numeric * k)) : 18;
-        const slot = Math.max(h, node.time?.short && !structureOnly ? SLOT_TIMED : SLOT_MIN);
+        const h = structureOnly ? 22 : hasValue ? (numeric === 0 ? 4 : Math.max(MIN_BAR, numeric * k)) : 18;
+        const absentLen = hasValue ? 0 : (node.absent ?? "Not available").length;
+        const wrappedAbsent = !hasValue && !structureOnly && absentLen > Math.floor(slotWidth / 7.8);
+        const minSlot = node.time?.short && !structureOnly ? SLOT_TIMED : wrappedAbsent ? SLOT_WRAPPED : SLOT_MIN;
+        const slot = Math.max(h, minSlot);
         nodes.push({
           node,
           col,
-          x: LABEL_LEFT + columns.indexOf(col) * span,
+          x: LABEL_LEFT + colIdx * span,
           y: y + (slot - h) / 2,
           h,
           cy: y + slot / 2,
+          slotWidth,
           numeric,
           valid: hasValue,
         });
@@ -180,6 +200,7 @@ export function layoutFlow(blocks: readonly FlowBlock[], unit: ExactUnit, struct
     const outOffset = new Map<string, number>();
     const inOffset = new Map<string, number>();
     const edges: PlacedEdge[] = [];
+    const r = (v: number) => Math.round(v * 10) / 10;
     for (const edge of block.edges) {
       const kind = edge.kind ?? "flow";
       const a = byId.get(edge.from);
@@ -189,9 +210,41 @@ export function layoutFlow(blocks: readonly FlowBlock[], unit: ExactUnit, struct
         continue;
       }
       if (kind === "limit") {
-        const y0 = a.y + a.h / 2;
-        const y1 = b.y + b.h / 2;
-        edges.push({ edge, kind, d: `M${a.x + NODE_W},${y0} L${b.x},${y1}`, h: 0, drawn: true });
+        const ax = a.x + NODE_W;
+        const bx = b.x;
+        // Route an overhead dashed bridge above the top node row (`laneY = top - 16`, inside `HEAD_H = 54`) when both endpoints sit
+        // near the top of their columns so neither the connector nor the pill overlaps node titles or long absent subtitles.
+        const nearTop = a.y - top < 24 && b.y - top < 24;
+        if (nearTop && bx > ax + 40) {
+          const yA = a.y + Math.min(6, a.h / 2);
+          const yB = b.y + Math.min(6, b.h / 2);
+          const laneY = top - 17;
+          const elbow = Math.min(22, Math.max(10, (bx - ax) * 0.1));
+          const labelX = r((ax + bx) / 2);
+          const labelY = r(laneY);
+          edges.push({
+            edge,
+            kind,
+            d: `M${r(ax)},${r(yA)} L${r(ax + elbow)},${r(laneY)} L${r(bx - elbow)},${r(laneY)} L${r(bx)},${r(yB)}`,
+            h: 0,
+            drawn: true,
+            labelX,
+            labelY,
+          });
+        } else {
+          const y0 = a.y + a.h / 2;
+          const y1 = b.y + b.h / 2;
+          const along = 0.62;
+          edges.push({
+            edge,
+            kind,
+            d: `M${r(ax)},${r(y0)} L${r(bx)},${r(y1)}`,
+            h: 0,
+            drawn: true,
+            labelX: r(ax + (bx - ax) * along),
+            labelY: r(y0 + (y1 - y0) * along - 16),
+          });
+        }
         continue;
       }
       // Geometry only: the magnitude is a pixel scale input, the label stays the exact string.
@@ -208,10 +261,10 @@ export function layoutFlow(blocks: readonly FlowBlock[], unit: ExactUnit, struct
       edges.push({ edge, kind, d: band(a.x + NODE_W, y0, b.x, y1, h), h, drawn: true });
     }
     const height = HEAD_H + tallest;
-    placed.push({ block, top: cursor, height, nodes, edges });
+    placed.push({ block, top: cursor, height, width: blockWidth, nodes, edges });
     cursor += height + BLOCK_GAP;
   }
-  return { blocks: placed, height: Math.max(cursor - BLOCK_GAP, HEAD_H), k };
+  return { blocks: placed, width: maxWidth, height: Math.max(cursor - BLOCK_GAP, HEAD_H), k };
 }
 
 /**

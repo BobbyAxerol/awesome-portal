@@ -218,14 +218,21 @@ export const EXECUTION_COMMAND_ROUTE = "/execution/command";
 export const RESEARCH_FIXTURES_ROUTE = "/research/_fixtures";
 
 /**
- * `/?new=1` was the standalone QuantBT entry point for a new run. `/` now
- * belongs to the Command Center, so the shim keeps the old bookmark working
- * without giving QuantBT a claim on the root route.
+ * `/?new=1` was the standalone QuantBT entry point for a new run.
+ * When Execution V2 Overview is enabled, `/` lands directly on Execution
+ * Overview (defaulting to `?env=paper` unless the URL names an environment)
+ * so users immediately open into the active Paper Overview board while
+ * preserving the Execution V2 URL contract (`DEFAULT_ENV = "live"`).
  */
 function RootRoute() {
   const location = useLocation();
-  if (new URLSearchParams(location.search).get("new") === "1") {
+  const search = new URLSearchParams(location.search);
+  if (search.get("new") === "1") {
     return <Navigate to={`${QUANTBT_ROOT}/runs/new`} replace />;
+  }
+  if (EXECUTION_PREVIEW_ENABLED && isV2Screen("overview")) {
+    if (!search.has("env")) search.set("env", "paper");
+    return <Navigate to={`/execution?${search.toString()}`} replace />;
   }
   return <CommandCenter />;
 }

@@ -260,11 +260,16 @@
 .exec-adm-input {
   box-sizing: border-box;
   width: 100%;
+  min-height: 30px;
   padding: 5px 8px;
   font: var(--exec-font-control);
   color: var(--ink);
-  background: var(--surface-2);
+  background-color: var(--surface-2);
   border: 1px solid var(--line-strong);
+  border-radius: 0;
+}
+select.exec-adm-input {
+  padding-right: 28px;
 }
 .exec-adm-strip {
   display: flex;

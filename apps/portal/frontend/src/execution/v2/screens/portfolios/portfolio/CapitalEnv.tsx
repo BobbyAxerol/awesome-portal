@@ -7,7 +7,8 @@
  * `sandbox`) are separate sections of the page and this component never sees
  * both in one table; within a table each currency is its own row.
  */
-import { PanelGate } from "../../../blocks";
+import { GapWhy, PanelGate } from "../../../blocks";
+import { Flag } from "../../../Flag";
 import { CardsTable, type CardsColumn } from "../../../cardsTable";
 import { Money } from "../format";
 import { envWord } from "../format";
@@ -34,17 +35,32 @@ export function CapitalEnv({ environment, read }: { environment: Environment; re
         {(capital) => {
           const status = derivationStatus(capital.state);
           const rows = capitalRows(capital.data);
-          return (
-            <PanelGate status={status} reason={capital.reasonCode ?? undefined}>
-              {rows.length === 0 ? (
+          if (rows.length === 0) {
+            return (
+              <PanelGate status={status} reason={capital.reasonCode ?? undefined}>
                 <p className="exec-pf-note">The derivation published no allocation and no balance in {envWord(environment)}. An empty set is a fact, not a zero.</p>
-              ) : (
-                <CardsTable label={`Capital in ${envWord(environment)}`} columns={COLUMNS} rows={rows} rowKey={(row) => row.currency} />
-              )}
-              {capital.data.unpublishedInputs.length > 0 ? (
-                <p className="exec-pf-note">Inputs the source did not publish: {capital.data.unpublishedInputs.join(", ")}.</p>
+                {capital.data.unpublishedInputs.length > 0 ? (
+                  <p className="exec-pf-note">Inputs the source did not publish: {capital.data.unpublishedInputs.join(", ")}.</p>
+                ) : null}
+              </PanelGate>
+            );
+          }
+          return (
+            <>
+              <CardsTable label={`Capital in ${envWord(environment)}`} columns={COLUMNS} rows={rows} rowKey={(row) => row.currency} />
+              {status !== "ok" || capital.data.unpublishedInputs.length > 0 ? (
+                <p className="exec-pf-note">
+                  {status === "partial" ? (
+                    <span className="exec-blk-boundary">
+                      <Flag kind="partial" label="Partial" size="sm" />
+                      {capital.reasonCode ? <GapWhy name="Why capital is partial" rows={[capital.reasonCode]} next={null} /> : null}
+                      {" "}
+                    </span>
+                  ) : null}
+                  {capital.data.unpublishedInputs.length > 0 ? `Inputs the source did not publish: ${capital.data.unpublishedInputs.join(", ")}.` : null}
+                </p>
               ) : null}
-            </PanelGate>
+            </>
           );
         }}
       </ReadGate>

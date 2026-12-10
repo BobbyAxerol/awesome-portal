@@ -53,7 +53,7 @@ export function usePortfolioReads(api: ExecutionApi, portfolioId: string, enable
   // D7: the book every env-scoped read names comes from the resource's own `selected_environment`. A resource that names none (the
   // portfolio was found in no environment) gets no equity / NAV / dataset / correlation read: "live" is never a guess for it.
   const envKnown = ready !== null && ready.selectedEnvironment !== null;
-  const selected: FinancialEnvironment = ready?.selectedEnvironment ?? "live";
+  const selected: FinancialEnvironment = ready?.selectedEnvironment ?? "paper";
   const asOfMs = ready?.asOfMs ?? null;
   const present = useMemo(() => (ready ? environmentsOf(ready, readDeployments(ready)) : []), [ready]);
   const days = WINDOW_DAYS[windowLabel] ?? null;

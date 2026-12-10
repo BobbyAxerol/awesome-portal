@@ -119,7 +119,7 @@ describe("Accounts list", () => {
 
   it("lists the three live bindings with ok, stale and bad credential kept apart", async () => {
     stubFetch();
-    mount("/deployments/accounts");
+    mount("/deployments/accounts?env=live");
     const table = await loadedList();
     const rows = bodyRows(table);
     expect(rows).toHaveLength(3);
@@ -134,7 +134,7 @@ describe("Accounts list", () => {
 
   it("keeps the design's Physical equity, Σ Virtual · Headroom and Check columns, the subtitle, the sleeves count and an active CSV Export button", async () => {
     stubFetch();
-    const { container } = mount("/deployments/accounts");
+    const { container } = mount("/deployments/accounts?env=live");
     const rows = bodyRows(await loadedList());
     expect(screen.getByText("Venue bindings and the sleeves on them")).toBeTruthy();
     expect(screen.queryByText(/Export is not available yet/)).toBeNull();
@@ -158,7 +158,7 @@ describe("Accounts list", () => {
         return answer === null ? null : simulate("GET", url.pathname.replace(/^\/api\/v1\/execution/, ""), url.searchParams, answer);
       },
     });
-    mount("/deployments/accounts");
+    mount("/deployments/accounts?env=live");
     const rows = bodyRows(await loadedList());
     await waitFor(() => expect(cell(rows[0]!, "Check")).toContain("Within physical"), SLOW);
     // Physical equity is the venue's native equity (414,010.40); the wallet balance (412,880.25) is a different figure and never stands in.
@@ -177,7 +177,7 @@ describe("Accounts list", () => {
 
   it("shows the server's counts and the environment it answered", async () => {
     stubFetch();
-    mount("/deployments/accounts");
+    mount("/deployments/accounts?env=live");
     await loadedList();
     expect(screen.getByText("3 of 3 bindings")).toBeTruthy();
     // The environment is the selected tab, not repeated in the as-of line.
@@ -185,18 +185,22 @@ describe("Accounts list", () => {
     expect(screen.getByText(/As of 22 Aug 09:56Z/)).toBeTruthy();
   });
 
-  it("opens on the first book that has bindings when the address names none and the default (live) book is empty", async () => {
+  it("stays on Paper by default even when Paper has no bindings; switching tabs updates the URL", async () => {
     const stub = stubFetch({
       answer: (url) => {
-        if (url.pathname !== "/api/v1/execution/broker-bindings" || url.searchParams.get("environment") !== "live") return null;
+        if (url.pathname !== "/api/v1/execution/broker-bindings" || url.searchParams.get("environment") !== "paper") return null;
         const real = answerAccount("GET", url.pathname, url.searchParams) as { status: number; body: Record<string, any> };
         return { status: real.status, body: { ...real.body, page: { ...real.body.page, rows: [], total_count: 0, filtered_count: 0, next_cursor: null, has_more: false } } };
       },
     });
     mount("/deployments/accounts");
-    await waitFor(() => expect(search().get("env")).toBe("paper"), SLOW);
-    await waitFor(() => expect(bodyRows(bindingsTable())).toHaveLength(1), SLOW);
-    expect(stub.paths("/api/v1/execution/broker-bindings")[0]).toContain("environment=live");
+    await screen.findByText(/No bindings yet/);
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 150)); });
+    expect(search().get("env")).toBeNull();
+    expect(stub.paths("/api/v1/execution/broker-bindings").every((c) => c.includes("environment=paper"))).toBe(true);
+    fireEvent.click(screen.getByRole("tab", { name: /^Real-funded/ }));
+    await waitFor(() => expect(search().get("env")).toBe("live"), SLOW);
+    await waitFor(() => expect(bodyRows(bindingsTable())).toHaveLength(3), SLOW);
   });
 
   it("does not walk away from an environment the address names, even when it is empty", async () => {
@@ -217,16 +221,20 @@ describe("Accounts list", () => {
     const stub = stubFetch();
     mount("/deployments/accounts");
     await loadedList();
-    expect(stub.paths("/api/v1/execution/broker-bindings")[0]).toContain("environment=live");
+    expect(stub.paths("/api/v1/execution/broker-bindings")[0]).toContain("environment=paper");
     // The three environments are the whole strip: no disabled "All environments" tab (a dead control).
     expect(screen.getAllByRole("tab").map((tab) => tab.textContent?.replace(/\d+$/, ""))).toEqual(["Real-funded", "Paper", "Sandbox"]);
     expect(screen.queryByRole("tab", { name: "All environments" })).toBeNull();
-    fireEvent.click(screen.getByRole("tab", { name: /^Paper/ }));
-    await waitFor(() => expect(search().get("env")).toBe("paper"), SLOW);
-    await waitFor(() => expect(bodyRows(bindingsTable())).toHaveLength(1), SLOW);
-    expect(cell(bodyRows(bindingsTable())[0]!, "Binding · Venue")).toContain("pap_sim@BINANCE");
-    expect(stub.paths("/api/v1/execution/broker-bindings").some((c) => c.includes("environment=paper"))).toBe(true);
     expect(screen.getByRole("tab", { name: /^Paper/ }).getAttribute("aria-selected")).toBe("true");
+    expect(cell(bodyRows(bindingsTable())[0]!, "Binding · Venue")).toContain("pap_sim@BINANCE");
+    fireEvent.click(screen.getByRole("tab", { name: /^Real-funded/ }));
+    await waitFor(() => expect(search().get("env")).toBe("live"), SLOW);
+    await waitFor(() => expect(bodyRows(bindingsTable())).toHaveLength(3), SLOW);
+    expect(cell(bodyRows(bindingsTable())[0]!, "Binding · Venue")).toContain("bnc_main@BINANCE");
+    expect(stub.paths("/api/v1/execution/broker-bindings").some((c) => c.includes("environment=live"))).toBe(true);
+    expect(screen.getByRole("tab", { name: /^Real-funded/ }).getAttribute("aria-selected")).toBe("true");
+    fireEvent.click(screen.getByRole("tab", { name: /^Paper/ }));
+    await waitFor(() => expect(search().get("env")).toBeNull(), SLOW);
   });
 
   it("keeps a suspended binding with no credential word distinct from the ok ones", async () => {
@@ -241,7 +249,7 @@ describe("Accounts list", () => {
 
   it("pages by keyset: Load more appends, never repeats, and stops when the source does", async () => {
     stubFetch({ rewrite: (url) => { if (url.pathname.endsWith("/broker-bindings")) url.searchParams.set("limit", "2"); } });
-    mount("/deployments/accounts");
+    mount("/deployments/accounts?env=live");
     const table = await loadedList();
     expect(bodyRows(table)).toHaveLength(2);
     const more = screen.getByRole("button", { name: "Load more" });
@@ -263,7 +271,7 @@ describe("Accounts list", () => {
         return null;
       },
     });
-    mount("/deployments/accounts");
+    mount("/deployments/accounts?env=live");
     await loadedList();
     fireEvent.click(screen.getByRole("button", { name: "Load more" }));
     await screen.findByRole("alert");
@@ -274,7 +282,7 @@ describe("Accounts list", () => {
 
   it("Issues only narrows the loaded rows and the count line says so", async () => {
     stubFetch();
-    mount("/deployments/accounts");
+    mount("/deployments/accounts?env=live");
     await loadedList();
     fireEvent.click(screen.getByRole("button", { name: /^Issues only/ }));
     await waitFor(() => expect(bodyRows(bindingsTable())).toHaveLength(2), SLOW);
@@ -288,7 +296,7 @@ describe("Accounts list", () => {
 
   it("the credential filter splits Synced from Needs attention", async () => {
     stubFetch();
-    mount("/deployments/accounts");
+    mount("/deployments/accounts?env=live");
     await loadedList();
     fireEvent.change(screen.getByLabelText("Credential"), { target: { value: "attention" } });
     await waitFor(() => expect(bodyRows(bindingsTable())).toHaveLength(2), SLOW);
@@ -300,7 +308,7 @@ describe("Accounts list", () => {
   // Whole-suite flake 2026-10-21 (DEBT-UXM07-032): a multi-step flow of SLOW waits; explicit per-test budget.
   it("search and venue go to the server; a miss is empty, with a way back", async () => {
     const stub = stubFetch();
-    mount("/deployments/accounts");
+    mount("/deployments/accounts?env=live");
     await loadedList();
     // The venue options are collected from the rows after they render; choosing before OKX is an option selects nothing.
     await waitFor(() => expect(within(screen.getByLabelText("Venue")).getByRole("option", { name: "OKX" })).toBeTruthy(), SLOW);
@@ -345,10 +353,10 @@ describe("Accounts list", () => {
 
   it("links an account to its Account 360 and keeps the row click for the peek", async () => {
     stubFetch();
-    mount("/deployments/accounts");
+    mount("/deployments/accounts?env=live");
     const row = bodyRows(await loadedList())[0]!;
     const link = within(row).getByRole("link", { name: "acc_bnc_core" });
-    expect(link.getAttribute("href")).toBe("/deployments/accounts/acc_bnc_core?from=accounts");
+    expect(link.getAttribute("href")).toBe("/deployments/accounts/acc_bnc_core?from=accounts&env=live");
     fireEvent.click(link);
     expect(search().get("sel")).toBeNull();
   });
@@ -387,7 +395,7 @@ describe("Accounts list", () => {
 describe("binding peek (Binding Detail, merged)", () => {
   it("opens from a row, reads the binding, and keeps the broker reference out", async () => {
     stubFetch();
-    const { container } = mount("/deployments/accounts");
+    const { container } = mount("/deployments/accounts?env=live");
     const row = bodyRows(await loadedList())[0]!;
     fireEvent.click(row);
     expect(search().get("sel")).toBe("bnc_main@BINANCE");
@@ -508,7 +516,7 @@ describe("binding peek (Binding Detail, merged)", () => {
 
   it("keyboard: Enter on a row opens the peek, Escape closes it", async () => {
     stubFetch();
-    mount("/deployments/accounts");
+    mount("/deployments/accounts?env=live");
     const row = bodyRows(await loadedList())[1]!;
     row.focus();
     fireEvent.keyDown(row, { key: "Enter" });
@@ -1262,7 +1270,7 @@ describe("Accounts list: the Issues only count", () => {
 
   it("counts the loaded rows once ready, and carries a plus while more pages exist", async () => {
     stubFetch({ rewrite: (url) => { if (url.pathname.endsWith("/broker-bindings")) url.searchParams.set("limit", "2"); } });
-    mount("/deployments/accounts");
+    mount("/deployments/accounts?env=live");
     await loadedList();
     const button = issuesButton();
     // Page one holds bnc_sub (stale) and bnc_main (ok): one issue so far, more behind the cursor.
@@ -1288,7 +1296,7 @@ describe("Accounts list: when it was read, and how old a row is", () => {
 
   it("measures ages against the read, with hours floored", async () => {
     stubFetch();
-    mount("/deployments/accounts");
+    mount("/deployments/accounts?env=live");
     const rows = bodyRows(await loadedList());
     expect(cell(rows[0]!, "Updated")).toContain("14 min ago");
     expect(cell(rows[1]!, "Updated")).toContain("3 h ago");
@@ -1298,7 +1306,7 @@ describe("Accounts list: when it was read, and how old a row is", () => {
 
   it("shows a stale row as a hollow diamond and says (stale) in words; a fresh row is a filled square", async () => {
     stubFetch();
-    mount("/deployments/accounts");
+    mount("/deployments/accounts?env=live");
     const rows = bodyRows(await loadedList());
     const dot = (row: HTMLElement) => row.querySelector(".exec-acct-dot");
     expect(dot(rows[0]!)?.getAttribute("data-shape")).toBe("square");
@@ -1327,8 +1335,8 @@ describe("Accounts list: the environment tablist is keyboard-operable", () => {
     await loadedList();
     const list = screen.getByRole("tablist", { name: "Environment" });
     const tabs = within(list).getAllByRole("tab");
-    expect(tabs.map((t) => t.getAttribute("tabindex"))).toEqual(["0", "-1", "-1"]);
-    expect(tabs[0]!.getAttribute("aria-selected")).toBe("true");
+    expect(tabs.map((t) => t.getAttribute("tabindex"))).toEqual(["-1", "0", "-1"]);
+    expect(tabs[1]!.getAttribute("aria-selected")).toBe("true");
   });
 
   it("ArrowRight selects and focuses the next environment, ArrowLeft wraps", async () => {
@@ -1337,16 +1345,17 @@ describe("Accounts list: the environment tablist is keyboard-operable", () => {
     await loadedList();
     const list = screen.getByRole("tablist", { name: "Environment" });
     fireEvent.keyDown(list, { key: "ArrowRight" });
-    await waitFor(() => expect(search().get("env")).toBe("paper"), SLOW);
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("tab", { name: /^Paper/ })), SLOW);
-    expect(screen.getByRole("tab", { name: /^Paper/ }).getAttribute("tabindex")).toBe("0");
-    fireEvent.keyDown(list, { key: "ArrowRight" });
     await waitFor(() => expect(search().get("env")).toBe("sandbox"), SLOW);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("tab", { name: /^Sandbox/ })), SLOW);
+    expect(screen.getByRole("tab", { name: /^Sandbox/ }).getAttribute("tabindex")).toBe("0");
+    fireEvent.keyDown(list, { key: "ArrowRight" });
+    await waitFor(() => expect(search().get("env")).toBe("live"), SLOW);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("tab", { name: /^Real-funded/ })), SLOW);
     fireEvent.keyDown(list, { key: "ArrowRight" });
     await waitFor(() => expect(search().get("env")).toBeNull(), SLOW);
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("tab", { name: /^Real-funded/ })), SLOW);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("tab", { name: /^Paper/ })), SLOW);
     fireEvent.keyDown(list, { key: "ArrowLeft" });
-    await waitFor(() => expect(search().get("env")).toBe("sandbox"), SLOW);
+    await waitFor(() => expect(search().get("env")).toBe("live"), SLOW);
   });
 });
 
@@ -1415,7 +1424,7 @@ describe("Account 360: Back by source", () => {
 
   it("the Accounts list writes from=accounts and its filters on the account link", async () => {
     stubFetch();
-    mount("/deployments/accounts?q=bnc&issues=1");
+    mount("/deployments/accounts?env=live&q=bnc&issues=1");
     const row = bodyRows(await loadedList())[0]!;
     const url = new URL(within(row).getByRole("link").getAttribute("href")!, "http://x");
     expect(url.pathname.startsWith("/deployments/accounts/")).toBe(true);
@@ -1525,7 +1534,7 @@ describe("Account 360 and Accounts: rendered text hygiene", () => {
 
   it("the freshness area says how many loaded bindings are stale, so a fresh read never hides old bindings (QA2 R4-10)", async () => {
     stubFetch();
-    mount("/deployments/accounts");
+    mount("/deployments/accounts?env=live");
     await loadedList();
     expect(document.querySelector(".exec-acct-fresh")?.textContent).toMatch(/\d+ of 3 last updated over 30 min before the read/);
     // One chip for the worst of what is loaded: never Fresh beside stale bindings (QA4 R4-04).

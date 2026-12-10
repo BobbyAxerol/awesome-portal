@@ -1,6 +1,7 @@
 /** What every tab of Portfolio 360 receives: the answers already read, and the links to build. */
 import type { ExecutionApi } from "../../../../api/ports";
 import type { ProfileEnvelope } from "../../../../api/profileRead";
+import type { ObservedPortfolioItem } from "../../../readers/observedAnalytics";
 import type { PortfolioRoutes } from "../routes";
 import type { AccountView, DeploymentView, Environment, Identity } from "./model";
 import type { PortfolioReads } from "./use360";
@@ -22,4 +23,6 @@ export interface TabCtx {
   window: string;
   /** Whether the session may see accounts (`nav:EXECUTION_ACCOUNTS_BINDINGS` (menu token)); links to them are off without it. */
   mayOpenAccounts: boolean;
+  /** Optional Core Observed portfolio analytics fallback (Edge/TS first, Core observed second). */
+  observedPortfolio?: ObservedPortfolioItem | null;
 }

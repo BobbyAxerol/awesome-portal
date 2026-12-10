@@ -226,7 +226,7 @@ describe("ExecCommandBar search", () => {
     fireEvent.click(option);
     const url = new URL(screen.getByTestId("where").textContent ?? "", "http://x");
     expect(url.pathname).toBe("/deployments/alphas/al_btc");
-    expect(url.searchParams.get("env")).toBe("paper");
+    expect(url.searchParams.get("env")).toBeNull();
     expect(url.searchParams.get("workspace_id")).toBe("ws_1");
   });
 
@@ -500,7 +500,7 @@ describe("results belong to one scope (workspace, environment, capabilities, tex
 
   it("an environment switch drops the old answer and asks again", async () => {
     const { api, pending } = deferredApi();
-    render(tree("/execution?workspace_id=ws_A", api, MANAGER.capabilities));
+    render(tree("/execution?workspace_id=ws_A&env=live", api, MANAGER.capabilities));
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "core" } });
     await waitFor(() => expect(pending).toHaveLength(1));
     fireEvent.click(screen.getByRole("button", { name: "to paper" }));

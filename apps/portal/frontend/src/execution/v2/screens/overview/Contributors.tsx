@@ -8,6 +8,7 @@ import { Link } from "react-router-dom";
 import { AbsentValue, GapWhy, gapTitle } from "../../blocks";
 import { useKeyboardScroll } from "../../useKeyboardScroll";
 import { plainReason } from "../../plainReason";
+import { isOpaqueId } from "../../opaqueId";
 import { MetricValue } from "../manager/MetricValue";
 import { partitionLabel } from "../portfolios/PartitionFigures";
 import { scaledOf } from "../portfolios/capitalModel";
@@ -22,11 +23,13 @@ const OWNER_ABSENCE = { GROUP_OWNER_NOT_PUBLISHED: "Owner not published", GROUP_
 function Attribution({ attribution }: { attribution: ContributorAttribution }) {
   const nameWord = attribution.name === null && attribution.nameReasonCode !== null ? NAME_ABSENCE[attribution.nameReasonCode] : null;
   const ownerWord = attribution.ownerUserId === null ? (attribution.ownerReasonCode !== null ? OWNER_ABSENCE[attribution.ownerReasonCode] : "Owner not stated") : null;
+  const hideOpaqueOwner = ownerWord === null && isOpaqueId(attribution.ownerUserId);
+  if (nameWord === null && hideOpaqueOwner) return null;
   return (
-    <span className="exec-ov-sub exec-ov-contrib-who" data-testid="contributor-attribution">
+    <span className="exec-ov-sub exec-ov-contrib-who" data-testid="contributor-attribution" title={attribution.ownerUserId ? `Owner ${attribution.ownerUserId}` : undefined}>
       {nameWord !== null ? <span className="exec-ov-na" data-reason={attribution.nameReasonCode ?? undefined}>{nameWord}</span> : null}
-      {nameWord !== null ? " · " : null}
-      {ownerWord === null ? <span title="owner_user_id">Owner {attribution.ownerUserId}</span> : <span className="exec-ov-na" data-reason={attribution.ownerReasonCode ?? undefined}>{ownerWord}</span>}
+      {nameWord !== null && !hideOpaqueOwner ? " · " : null}
+      {hideOpaqueOwner ? null : ownerWord === null ? <span title="owner_user_id">Owner {attribution.ownerUserId}</span> : <span className="exec-ov-na" data-reason={attribution.ownerReasonCode ?? undefined}>{ownerWord}</span>}
     </span>
   );
 }
@@ -131,7 +134,7 @@ export function ContributorsBody({ view, linkOf, pager }: { view: ContributorsVi
             const lines = group.lines.length === 0 ? [null] : group.lines;
             return lines.map((line, lineIndex) => (
               <tr key={`${groupIndex}|${lineIndex}`} data-group={groupIndex} data-first={lineIndex === 0 ? "true" : undefined}>
-                {lineIndex === 0 ? <th scope="row" rowSpan={lines.length} title={group.alphaId ?? undefined}>{group.alphaId === null ? <span className="exec-ov-na">{word} not stated</span> : linkOf?.(field, group.alphaId) ? <Link className="exec-ov-link" to={linkOf(field, group.alphaId)!}>{group.attribution?.name ?? group.alphaId}</Link> : (group.attribution?.name ?? group.alphaId)}{group.attribution?.name != null && group.alphaId !== null ? <span className="exec-ov-sub exec-ov-contrib-id">{group.alphaId}</span> : null}{group.attribution !== undefined ? <Attribution attribution={group.attribution} /> : null}</th> : null}
+                {lineIndex === 0 ? <th scope="row" rowSpan={lines.length} title={group.alphaId ?? undefined}>{group.alphaId === null ? <span className="exec-ov-na">{word} not stated</span> : linkOf?.(field, group.alphaId) ? <Link className="exec-ov-link" to={linkOf(field, group.alphaId)!}>{group.attribution?.name ?? group.alphaId}</Link> : (group.attribution?.name ?? group.alphaId)}{group.attribution?.name != null && group.alphaId !== null && !isOpaqueId(group.alphaId) ? <span className="exec-ov-sub exec-ov-contrib-id">{group.alphaId}</span> : null}{group.attribution !== undefined ? <Attribution attribution={group.attribution} /> : null}</th> : null}
                 {line === null ? (
                   <td colSpan={3 + (view.showReturn ? 1 : 0) + (view.showScore ? 1 : 0)}><span className="exec-ov-na">No economic partition published</span></td>
                 ) : (

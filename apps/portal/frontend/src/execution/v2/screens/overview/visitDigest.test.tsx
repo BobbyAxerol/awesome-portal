@@ -105,7 +105,7 @@ function stub(gets: Array<() => Body | "fail">, mark?: () => VisitDigestMarkResu
   return { api, gets: get, marks };
 }
 const mount = (api: ExecutionApi) =>
-  render(<MemoryRouter initialEntries={["/execution?env=paper&window=30D&workspace=ws_1"]}><OverviewScreen api={api} sseFactory={null} workspaceId="ws_1" /></MemoryRouter>);
+  render(<MemoryRouter initialEntries={["/execution?env=sandbox&window=30D&workspace=ws_1"]}><OverviewScreen api={api} sseFactory={null} workspaceId="ws_1" /></MemoryRouter>);
 const digest = async () => screen.findByTestId("visit-digest");
 
 describe("Overview visit digest", () => {
@@ -118,7 +118,7 @@ describe("Overview visit digest", () => {
     expect(root.textContent).toContain("Waiting");
     const link = [...root.querySelectorAll("a")].find((a) => a.textContent === "Approval i1")!;
     expect(link.getAttribute("href")).toContain("/execution/operations");
-    expect(link.getAttribute("href")).toContain("env=paper");
+    expect(link.getAttribute("href")).toContain("env=sandbox");
     expect(screen.getAllByTestId("digest-coverage").length).toBe(1);
     expect(document.body.textContent!.match(/not an event history/g)!.length).toBe(1);
     expect(s.marks).not.toHaveBeenCalled(); // reading never writes

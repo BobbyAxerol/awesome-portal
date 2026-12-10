@@ -147,12 +147,18 @@
 }
 .exec-ops-field select,
 .exec-ops-field input {
+  box-sizing: border-box;
   min-width: 120px;
-  padding: 4px 8px;
-  font: var(--exec-font-data);
+  min-height: 30px;
+  padding: 5px 10px;
+  font: var(--exec-font-control);
   color: var(--ink);
-  background: var(--paper);
+  background-color: var(--surface-2);
   border: 1px solid var(--line-strong);
+  border-radius: 0;
+}
+.exec-ops-field select {
+  padding-right: 28px;
 }
 .exec-ops-field select:focus-visible,
 .exec-ops-field input:focus-visible,
@@ -195,11 +201,14 @@
   color: var(--ink-soft);
 }
 .exec-ops-apply {
-  padding: 4px 12px;
+  box-sizing: border-box;
+  min-height: 30px;
+  padding: 5px 12px;
   font: var(--exec-font-control);
   color: var(--ink);
   background: var(--surface-2);
   border: 1px solid var(--line-strong);
+  border-radius: 0;
   cursor: pointer;
 }
 

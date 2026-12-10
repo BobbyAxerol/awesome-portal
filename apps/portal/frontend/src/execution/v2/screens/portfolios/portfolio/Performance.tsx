@@ -14,11 +14,12 @@ import { useState } from "react";
 import type { CapitalLedger } from "../../../../analytics";
 import { readDecimal } from "../../../boundary";
 import { GapWhy, SectionPanel } from "../../../blocks";
-import type { FlowPin } from "../../../charts";
+import { ChartTools, EquityPanel, domainOfSeries, type DrawdownInput, type FlowPin, type SeriesPoint, type UtcEpochMs } from "../../../charts";
 import { drawdownInputOf } from "../../series/drawdownInput";
 import { MeasureSeg } from "../../overview/MeasureSeg";
 import type { FundMeasure } from "../../overview/MeasureSeg";
 import { ManagerSeriesPanel } from "../../series/ManagerSeriesPanel";
+import { shiftDecimalTwo } from "../../series/seriesModel";
 import type { SeriesReadState } from "../../series/useManagerSeries";
 import { EXPORT_REASON, PF_FE, npText } from "../fe";
 import type { TabCtx } from "./ctx";
@@ -56,26 +57,61 @@ export function flowPins(ledger: CapitalLedger | null, currency: string | null):
 export function PerformanceCard({ ctx }: { ctx: TabCtx }) {
   const [measure, setMeasure] = useState<FundMeasure | null>(null);
   const { reads } = ctx;
-  const metric: FundMeasure = reads.served ? (measure ?? "NET_PNL") : "NAV";
+  const obsPortfolio = ctx.observedPortfolio ?? null;
+  const obsPoints = obsPortfolio?.series ?? [];
+  const obsChartAvailable = !reads.served && obsPoints.length >= 2;
+  const chartServes = reads.served || obsChartAvailable;
+  const metric: FundMeasure = chartServes ? (measure ?? "NET_PNL") : "NAV";
   const read = metric === "NAV" ? reads.nav : metric === "NET_PNL" ? reads.pnl : reads.ret;
   const ledgerRead = reads.ledgers[reads.selected];
   const ledger = ledgerRead.phase === "ready" ? ledgerRead.value.ledger : ledgerRead.phase === "loading" || ledgerRead.phase === "error" ? ledgerRead.last?.ledger ?? null : null;
-  const pins = metric === "RETURN" ? [] : flowPins(ledger, seriesCurrency(read));
+  const ccy = obsPortfolio?.baseCurrency ?? "USDT";
+  const pins = metric === "RETURN" ? [] : flowPins(ledger, seriesCurrency(read) ?? (obsChartAvailable ? ccy : null));
   const label = metric === "NAV" ? "Portfolio NAV" : metric === "NET_PNL" ? "Portfolio Net PnL" : "Portfolio Return";
   return (
     <SectionPanel
       title="Performance"
-      lead={<MeasureSeg serves={reads.served} selected={metric} onSelect={setMeasure} />}
+      lead={<MeasureSeg serves={chartServes} selected={metric} onSelect={setMeasure} />}
       aside={
         <span className="exec-pf-perf-aside">
-          {ctx.window === "ALL" ? "All history" : `Last ${ctx.window}`}
+          {obsChartAvailable ? `${obsPortfolio!.windowDays}D observed · ${ccy}` : (ctx.window === "ALL" ? "All history" : `Last ${ctx.window}`)}
           <span className="exec-pf-perf-export">
             <GapWhy className="exec-blk-np-word" gap="D20" text="Export: not available yet" name="Export: not available yet, reason" rows={[EXPORT_REASON]} next={null} />
           </span>
         </span>
       }
     >
-      <ManagerSeriesPanel label={label} read={read} gapCopy={npText(PF_FE.nav)} height={240} tools drawdown={drawdownInputOf(reads.drawdown)} flows={pins} />
+      {obsChartAvailable ? (() => {
+        const pts: SeriesPoint[] = obsPoints.map((pt) => ({
+          t: pt.tsMs as UtcEpochMs,
+          v: metric === "NAV" ? pt.nav : metric === "NET_PNL" ? pt.netPnl : (shiftDecimalTwo(pt.returnFraction) ?? pt.returnFraction),
+        }));
+        const ddPts: SeriesPoint[] = obsPoints.map((pt) => ({
+          t: pt.tsMs as UtcEpochMs,
+          v: shiftDecimalTwo(pt.drawdownFraction) ?? pt.drawdownFraction,
+        }));
+        const ddInput: DrawdownInput = { kind: "series", points: ddPts };
+        return (
+          <ChartTools label={label} columns={[{ key: metric, label, points: pts, currency: ccy }]}>
+            <EquityPanel
+              label={label}
+              seriesName={label}
+              points={pts}
+              unit={metric === "RETURN" ? "pct" : "money"}
+              currency={metric === "RETURN" ? undefined : ccy}
+              signed={metric !== "NAV"}
+              state={{ kind: "ready" }}
+              domain={domainOfSeries(pts) ?? undefined}
+              drawdown={ddInput}
+              flows={pins}
+              height={360}
+              readAsOf={ctx.resource.asOfMs ?? undefined}
+            />
+          </ChartTools>
+        );
+      })() : (
+        <ManagerSeriesPanel label={label} read={read} gapCopy={npText(PF_FE.nav)} height={360} tools drawdown={drawdownInputOf(reads.drawdown)} flows={pins} />
+      )}
       <p className="exec-pf-note" data-testid="perf-flows-note">
         {metric === "RETURN"
           ? "Capital pins are not drawn on a ratio."

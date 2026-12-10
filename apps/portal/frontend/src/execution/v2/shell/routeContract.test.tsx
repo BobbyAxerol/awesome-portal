@@ -240,11 +240,11 @@ describe("shell + cockpit on", () => {
   });
 
   it("D4/D10: the cockpit, Blotter and Admin get the My access link with the shared context", async () => {
-    await mountRoute("/governance/approvals?workspace_id=ws_1&env=paper&window=30d&sel=AP-3");
+    await mountRoute("/governance/approvals?workspace_id=ws_1&env=sandbox&window=30d&sel=AP-3");
     const href = (await screen.findByTestId("cockpit")).getAttribute("data-access");
     expect(href?.startsWith("/administration/profile-access?")).toBe(true);
     // sel is screen-local: it never travels.
-    expect(Object.fromEntries(query(href))).toEqual({ env: "paper", window: "30d", workspace_id: "ws_1" });
+    expect(Object.fromEntries(query(href))).toEqual({ env: "sandbox", window: "30d", workspace_id: "ws_1" });
     cleanup();
 
     await mountRoute("/deployments/blotter?workspace_id=ws_1");
@@ -265,8 +265,8 @@ describe("shell + cockpit on", () => {
   });
 
   it("A1: the Exit Reviews root lands on the cockpit's exit-review view, keeping the context", async () => {
-    await mountRoute("/governance/exit-reviews?workspace_id=ws_1&env=paper");
-    await waitFor(() => expect(where()).toBe("/governance/approvals?workspace_id=ws_1&env=paper&view=exit-reviews"));
+    await mountRoute("/governance/exit-reviews?workspace_id=ws_1&env=sandbox");
+    await waitFor(() => expect(where()).toBe("/governance/approvals?workspace_id=ws_1&env=sandbox&view=exit-reviews"));
     expect(screen.getByTestId("where").getAttribute("data-nav")).toBe("REPLACE");
   });
 
@@ -348,9 +348,9 @@ describe("compare flag (M2)", () => {
 
   it("Compare mounts on its own route (registry rev 9) with the compare flag on", async () => {
     flags("shell,portfolios,compare");
-    await mountRoute("/deployments/compare?in=pf_1,pf_2&env=paper");
+    await mountRoute("/deployments/compare?in=pf_1,pf_2&env=sandbox");
     expect(await screen.findByTestId("compare")).toBeTruthy();
-    expect(where()).toBe("/deployments/compare?in=pf_1,pf_2&env=paper");
+    expect(where()).toBe("/deployments/compare?in=pf_1,pf_2&env=sandbox");
   });
 
   it("the pre-rev-9 URL is redirected to it: `view` dropped, every other param kept, the path's portfolio becomes the first pick", async () => {
@@ -359,9 +359,9 @@ describe("compare flag (M2)", () => {
     expect(await screen.findByTestId("compare")).toBeTruthy();
     expect(where()).toBe("/deployments/compare?in=pf_1%2Cpf_2&from=portfolios&workspace_id=ws_1");
     cleanup();
-    await mountRoute("/deployments/portfolios/pf_9?view=compare&env=paper");
+    await mountRoute("/deployments/portfolios/pf_9?view=compare&env=sandbox");
     expect(await screen.findByTestId("compare")).toBeTruthy();
-    expect(where()).toBe("/deployments/compare?env=paper&in=pf_9");
+    expect(where()).toBe("/deployments/compare?env=sandbox&in=pf_9");
   });
 
   it("with the compare flag off the old URL is the portfolios screen again, not a redirect", async () => {

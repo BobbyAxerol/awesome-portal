@@ -32,8 +32,11 @@
   padding: 8px 10px;
   font: var(--exec-font-body);
   color: var(--ink);
-  background: var(--paper);
+  background-color: var(--paper);
   border: 1px solid var(--line-strong);
+}
+select.exec-pc-select {
+  padding-right: 28px;
 }
 .exec-pc-textarea {
   min-height: 56px;

@@ -371,11 +371,11 @@ describe("submit: the one road to the port", () => {
   });
 
   it("the link to the request carries the context params (env, window) of the current URL", async () => {
-    mountPage(port(() => CREATED).api, "/governance/approvals/new?env=paper&window=30d");
+    mountPage(port(() => CREATED).api, "/governance/approvals/new?env=sandbox&window=30d");
     await fillValid();
     fireEvent.click(submitBtn());
     const link = await screen.findByRole("link", { name: "Open request" });
-    expect(link.getAttribute("href")).toBe("/governance/approvals/apr_TEST_ONLY_203/r1?env=paper&window=30d");
+    expect(link.getAttribute("href")).toBe("/governance/approvals/apr_TEST_ONLY_203/r1?env=sandbox&window=30d");
   });
 
   it("not stated is said as such: no invented SLA or quorum", async () => {
@@ -450,13 +450,13 @@ describe("submit: the one road to the port", () => {
 
   it("denied: says the reader may not, links My access, and keeps the context", async () => {
     const { api } = port(() => ({ kind: "failed", status: "denied", reason: "HTTP_403: The request failed." }));
-    mountPage(api, "/governance/approvals/new?env=paper");
+    mountPage(api, "/governance/approvals/new?env=sandbox");
     await fillValid();
     fireEvent.click(submitBtn());
     const panel = await screen.findByRole("alert", { name: "Request not allowed" });
     expect(within(panel).getByText("Not allowed")).toBeTruthy();
     expect(within(panel).getByText("You can't create requests here.")).toBeTruthy();
-    expect(within(panel).getByRole("link", { name: "My access" }).getAttribute("href")).toBe("/administration/profile-access?env=paper");
+    expect(within(panel).getByRole("link", { name: "My access" }).getAttribute("href")).toBe("/administration/profile-access?env=sandbox");
   });
 
   it("a workspace denial by code is denied too, with its own sentence", async () => {
@@ -1429,14 +1429,14 @@ describe("the drawer: cleared fields close without asking; Submit waits while th
 
 describe("M3: result links open the caller's own workspace record", () => {
   it("created: 'Open request' keeps env and window but drops workspace_id; the note stays", async () => {
-    mountPage(port(() => CREATED).api, "/governance/approvals/new?workspace_id=ws_other&env=paper&window=30d");
+    mountPage(port(() => CREATED).api, "/governance/approvals/new?workspace_id=ws_other&env=sandbox&window=30d");
     await fillValid();
     fireEvent.click(submitBtn());
     const panel = await screen.findByRole("status", { name: "Request created" });
     const href = within(panel).getByRole("link", { name: "Open request" }).getAttribute("href") ?? "";
     expect(href).not.toContain("workspace_id");
     expect(href.startsWith("/governance/approvals/apr_TEST_ONLY_203/r1?")).toBe(true);
-    expect(href).toContain("env=paper");
+    expect(href).toContain("env=sandbox");
     expect(href).toContain("window=30d");
     expect(screen.getAllByText(OWN_WORKSPACE_NOTE)).toHaveLength(1);
   });
@@ -1450,13 +1450,13 @@ describe("M3: result links open the caller's own workspace record", () => {
   });
 
   it("duplicate and uncertain links drop workspace_id as well", async () => {
-    mountPage(port(() => ({ kind: "duplicate", existingApprovalId: "apr_TEST_ONLY_9", reason: "dup" })).api, "/governance/approvals/new?workspace_id=ws_other&env=paper");
+    mountPage(port(() => ({ kind: "duplicate", existingApprovalId: "apr_TEST_ONLY_9", reason: "dup" })).api, "/governance/approvals/new?workspace_id=ws_other&env=sandbox");
     await fillValid();
     fireEvent.click(submitBtn());
     const dup = await screen.findByRole("alert", { name: "Duplicate request" });
     const href = within(dup).getByRole("link", { name: "Open apr_TEST_ONLY_9" }).getAttribute("href") ?? "";
     expect(href).not.toContain("workspace_id");
-    expect(href).toContain("env=paper");
+    expect(href).toContain("env=sandbox");
     cleanup();
     mountPage(port(() => OFFLINE).api, "/governance/approvals/new?workspace_id=ws_other");
     await fillValid();
@@ -1493,13 +1493,13 @@ describe("WP-E: the chip, the frame switch and the hint under Submit", () => {
   });
 
   it("the page's link to the drawer keeps the context, drops the workspace and the typed ids, and does not navigate this tab", async () => {
-    mountPage(port(() => CREATED).api, "/governance/approvals/new?env=paper&workspace_id=ws_x&alpha=alpha_TEST_ONLY_a");
+    mountPage(port(() => CREATED).api, "/governance/approvals/new?env=sandbox&workspace_id=ws_x&alpha=alpha_TEST_ONLY_a");
     await loaded();
     const link = within(screen.getByTestId("rq-frame-toggle")).getByRole("link", { name: /^Drawer from the queue/ });
     const href = link.getAttribute("href") ?? "";
     expect(href.startsWith("/governance/approvals?")).toBe(true);
     expect(href).toContain("compose=request");
-    expect(href).toContain("env=paper");
+    expect(href).toContain("env=sandbox");
     expect(href).not.toContain("workspace_id");
     expect(href).not.toContain("alpha=");
     fireEvent.click(link);

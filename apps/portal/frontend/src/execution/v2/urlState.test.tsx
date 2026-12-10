@@ -23,7 +23,7 @@ describe("parseUrlParams defaults", () => {
   it("reads an empty query as all defaults with nothing invalid", () => {
     const { value, invalid } = parse("");
     expect(value).toEqual({
-      env: "live",
+      env: "paper",
       window: "90D",
       ccy: null,
       stage: [],
@@ -45,10 +45,10 @@ describe("parseUrlParams defaults", () => {
     expect(parse("q=&env=&window=%20").invalid).toEqual([]);
   });
 
-  it("labels the live environment Real-funded while the URL keeps live", () => {
+  it("labels the live environment Real-funded while the URL keeps live, and omits the paper default", () => {
     expect(ENV_LABEL).toEqual({ live: "Real-funded", paper: "Paper", sandbox: "Sandbox" });
-    expect(write({ env: "paper" })).toBe("env=paper");
-    expect(write({ env: "live" }, "env=paper")).toBe("");
+    expect(write({ env: "live" })).toBe("env=live");
+    expect(write({ env: "paper" }, "env=live")).toBe("");
   });
 });
 
@@ -83,7 +83,7 @@ describe("round trip per param", () => {
 
 describe("defaults are omitted", () => {
   it("never writes a default", () => {
-    expect(write({ env: "live", window: "90D", ccy: null, stage: [], q: null, sort: null, tab: null })).toBe("");
+    expect(write({ env: "paper", window: "90D", ccy: null, stage: [], q: null, sort: null, tab: null })).toBe("");
   });
 
   it("removes a default over an existing value and keeps unrelated params", () => {
@@ -95,7 +95,8 @@ describe("defaults are omitted", () => {
   });
 
   it("canonicalises case on a round trip", () => {
-    expect(write(parse("window=30D&env=PAPER&stage=Live,Canary").value)).toBe("env=paper&window=30d&stage=canary%2Clive");
+    expect(write(parse("window=30D&env=PAPER&stage=Live,Canary").value)).toBe("window=30d&stage=canary%2Clive");
+    expect(write(parse("window=30D&env=LIVE&stage=Live,Canary").value)).toBe("env=live&window=30d&stage=canary%2Clive");
   });
 
   it("reads stage all as no filter", () => {
@@ -137,11 +138,11 @@ describe("invalid values are defaulted and reported", () => {
 });
 
 describe("withContext", () => {
-  const current = "env=paper&window=30d&ccy=usdt&workspace_id=ws_1&from=alpha_7&stage=paper&q=x&sel=a&tab=risk&cursor=c";
+  const current = "env=live&window=30d&ccy=usdt&workspace_id=ws_1&from=alpha_7&stage=paper&q=x&sel=a&tab=risk&cursor=c";
 
   it("carries only context params and from onto a bare path", () => {
     expect(withContext("/deployments/alphas/av_1", current)).toBe(
-      "/deployments/alphas/av_1?env=paper&window=30d&ccy=USDT&from=alpha_7&workspace_id=ws_1",
+      "/deployments/alphas/av_1?env=live&window=30d&ccy=USDT&from=alpha_7&workspace_id=ws_1",
     );
   });
 
@@ -159,9 +160,9 @@ describe("withContext", () => {
   });
 
   it("never duplicates a context key", () => {
-    const out = new URLSearchParams(withContext("/x?env=paper&env=sandbox&workspace_id=a&workspace_id=b", current).split("?")[1]);
+    const out = new URLSearchParams(withContext("/x?env=live&env=sandbox&workspace_id=a&workspace_id=b", current).split("?")[1]);
     for (const key of CONTEXT_KEYS) expect(out.getAll(key).length).toBeLessThanOrEqual(1);
-    expect(out.get("env")).toBe("paper");
+    expect(out.get("env")).toBe("live");
     expect(out.get("workspace_id")).toBe("a");
   });
 
@@ -172,7 +173,7 @@ describe("withContext", () => {
   });
 
   it("leaves defaults out of the carried context", () => {
-    expect(withContext("/x", "env=live&window=90d")).toBe("/x");
+    expect(withContext("/x", "env=paper&window=90d")).toBe("/x");
     expect(withContext("/x", "")).toBe("/x");
   });
 
@@ -181,7 +182,8 @@ describe("withContext", () => {
   });
 
   it("accepts URLSearchParams and returns external hrefs untouched", () => {
-    expect(withContext("/x", new URLSearchParams("env=paper"))).toBe("/x?env=paper");
+    expect(withContext("/x", new URLSearchParams("env=live"))).toBe("/x?env=live");
+    expect(withContext("/x", new URLSearchParams("env=paper"))).toBe("/x");
     expect(withContext("https://example.test/a?b=1", current)).toBe("https://example.test/a?b=1");
     expect(withContext("//example.test/a", current)).toBe("//example.test/a");
   });
@@ -206,7 +208,7 @@ describe("withContext", () => {
   });
 
   it("does not change what a same-origin path gets (query, hash and context exactly as before)", () => {
-    expect(withContext("/x", current)).toBe("/x?env=paper&window=30d&ccy=USDT&from=alpha_7&workspace_id=ws_1");
+    expect(withContext("/x", current)).toBe("/x?env=live&window=30d&ccy=USDT&from=alpha_7&workspace_id=ws_1");
     expect(withContext("/x/y?tab=risk#h", "workspace_id=ws_1")).toBe("/x/y?tab=risk&workspace_id=ws_1#h");
     expect(withContext("/", "workspace_id=ws_1")).toBe("/?workspace_id=ws_1");
   });
@@ -228,7 +230,7 @@ describe("withContext", () => {
   });
 
   it("`keys` narrows what is carried (the rail leaves `from` out); an own value still wins", () => {
-    expect(withContext("/x", current, RAIL_CONTEXT_KEYS)).toBe("/x?env=paper&window=30d&ccy=USDT&workspace_id=ws_1");
+    expect(withContext("/x", current, RAIL_CONTEXT_KEYS)).toBe("/x?env=live&window=30d&ccy=USDT&workspace_id=ws_1");
     expect(RAIL_CONTEXT_KEYS).not.toContain("from");
     expect(withContext("/x?env=sandbox", current, RAIL_CONTEXT_KEYS)).toBe("/x?env=sandbox&window=30d&ccy=USDT&workspace_id=ws_1");
     expect(withContext("/x", current, [])).toBe("/x");
@@ -246,7 +248,7 @@ describe("withoutParams", () => {
 describe("compose (D8c: compose=request opens the New request drawer)", () => {
   it("is not a context key, so a link never carries an open drawer to another screen", () => {
     expect((CONTEXT_KEYS as readonly string[]).includes("compose")).toBe(false);
-    expect(withContext("/governance/approvals", "env=paper&compose=request")).toBe("/governance/approvals?env=paper");
+    expect(withContext("/governance/approvals", "env=live&compose=request")).toBe("/governance/approvals?env=live");
   });
 
   it("reads any case, writes lower-case, and an absent value is null (the drawer is closed)", () => {
@@ -261,8 +263,8 @@ describe("compose (D8c: compose=request opens the New request drawer)", () => {
   });
 
   it("does not disturb the existing keys' round trip when present", () => {
-    const query = "env=paper&window=30d&sel=AP-9&tab=overdue&compose=request&workspace_id=ws_1";
-    expect(write(parse(query).value)).toBe("env=paper&window=30d&sel=AP-9&tab=overdue&workspace_id=ws_1&compose=request");
+    const query = "env=live&window=30d&sel=AP-9&tab=overdue&compose=request&workspace_id=ws_1";
+    expect(write(parse(query).value)).toBe("env=live&window=30d&sel=AP-9&tab=overdue&workspace_id=ws_1&compose=request");
     expect(parse(query).invalid).toEqual([]);
   });
 
@@ -285,23 +287,33 @@ describe("useExecUrlState", () => {
   }
 
   it("leaves a canonical URL alone", () => {
-    const { result } = setup("/x?env=paper&cursor=c");
-    expect(result.current.location.search).toBe("?env=paper&cursor=c");
-    expect(result.current.state.value.env).toBe("paper");
+    const { result } = setup("/x?env=live&cursor=c");
+    expect(result.current.location.search).toBe("?env=live&cursor=c");
+    expect(result.current.state.value.env).toBe("live");
+    expect(result.current.state.envExplicit).toBe(true);
     expect(result.current.state.invalid).toEqual([]);
+
+    const bare = setup("/x?cursor=c").result;
+    expect(bare.current.location.search).toBe("?cursor=c");
+    expect(bare.current.state.value.env).toBe("paper");
+    expect(bare.current.state.envExplicit).toBe(false);
   });
 
-  it("rewrites an explicit default and an upper-case window", () => {
-    const { result } = setup("/x?window=90d&env=live&sel=a");
+  it("rewrites an explicit default and an upper-case window while preserving envExplicit", () => {
+    const { result } = setup("/x?window=90d&env=paper&sel=a");
     expect(result.current.location.search).toBe("?sel=a");
+    expect(result.current.state.value.env).toBe("paper");
+    expect(result.current.state.envExplicit).toBe(true);
     const upper = setup("/x?window=30D").result;
     expect(upper.current.location.search).toBe("?window=30d");
+    expect(upper.current.state.envExplicit).toBe(false);
   });
 
   it("drops an invalid value but keeps reporting it", () => {
     const { result } = setup("/x?env=prod&sel=a");
     expect(result.current.location.search).toBe("?sel=a");
-    expect(result.current.state.value.env).toBe("live");
+    expect(result.current.state.value.env).toBe("paper");
+    expect(result.current.state.envExplicit).toBe(false);
     expect(result.current.state.invalid).toEqual(["env"]);
     act(() => result.current.state.clearInvalid());
     expect(result.current.state.invalid).toEqual([]);
@@ -330,10 +342,15 @@ describe("useExecUrlState", () => {
     expect(result.current.location.search).toBe("?sel=AP-9");
   });
 
-  it("set writes a patch over the current query and omits defaults", () => {
+  it("set writes a patch over the current query, omits defaults, and tracks explicit env", () => {
     const { result } = setup("/x?window=7d&cursor=c");
     act(() => result.current.state.set({ env: "sandbox", window: "90D" }));
     expect(result.current.location.search).toBe("?cursor=c&env=sandbox");
     expect(result.current.state.value.env).toBe("sandbox");
+    expect(result.current.state.envExplicit).toBe(true);
+    act(() => result.current.state.set({ env: "paper" }));
+    expect(result.current.location.search).toBe("?cursor=c");
+    expect(result.current.state.value.env).toBe("paper");
+    expect(result.current.state.envExplicit).toBe(true);
   });
 });
