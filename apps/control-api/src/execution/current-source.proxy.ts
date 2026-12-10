@@ -1151,7 +1151,7 @@ export class ExecutionCurrentSourceProxy implements OnApplicationShutdown {
             error,
             Math.max(0, Date.now() - sourceStartedAt),
           );
-          const reducedPath = operationPolicy && attempt < MAXIMUM_ADAPTIVE_MANAGER_PAGE_ATTEMPTS
+          const reducedPath = attempt < MAXIMUM_ADAPTIVE_MANAGER_PAGE_ATTEMPTS
             ? nextAdaptiveManagerRelationPagePath(candidatePath, error)
             : null;
           if (!reducedPath) throw error;

@@ -285,6 +285,223 @@ describe("EDS-06 durable current/range mirror", () => {
       `SELECT count(*)::int AS n FROM execution_profile_relation_cursors WHERE workspace_id='ws_fault'`,
     )).rows[0]?.n).toBe(0);
   });
+
+  it("deduplicates repeated conflict tuples and emits aggregate conflictSummary", async () => {
+    const document = projectionDocument();
+    await commit(document, "source-cursor-secret-1");
+
+    const conflictingRows = [{
+      lineage: document.relations[rangeKey]!.items[0]!.lineage,
+      fields: { ...document.relations[rangeKey]!.items[0]!.fields, equity: "100.26" },
+    }];
+    const changed = projectionDocument({ strategyIds: ["alpha_2"] });
+
+    const firstQuarantine = await repository.commit(changed, commitInput("source-cursor-secret-2", {
+      [rangeKey]: conflictingRows,
+    }));
+    const secondQuarantine = await repository.commit(changed, commitInput("source-cursor-secret-3", {
+      [rangeKey]: conflictingRows,
+    }));
+
+    expect(firstQuarantine).toMatchObject({
+      outcome: "QUARANTINED",
+      reasonCode: "EDS09B_DURABLE_OBSERVATION_QUARANTINED",
+      conflictSummary: { total: 1, relations: { [rangeKey]: 1 } },
+    });
+    expect(secondQuarantine).toMatchObject({
+      outcome: "QUARANTINED",
+      reasonCode: "EDS09B_DURABLE_OBSERVATION_QUARANTINED",
+      conflictSummary: { total: 1, relations: { [rangeKey]: 1 } },
+    });
+
+    const conflicts = await pool.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM execution_durable_mirror_conflicts WHERE workspace_id=$1`,
+      [workspaceId],
+    );
+    expect(conflicts.rows[0]?.n).toBe(1);
+  });
+
+  it("supports opt-in simulated rollback supersede on paper while keeping live and older timestamps strictly quarantined", async () => {
+    const supersedeConfig = testConfig({
+      FEATURE_EXECUTION_EDGE: "true",
+      EXECUTION_EDGE_PRIVATE_KEY_FILE: "/run/secrets/test/delegation.pem",
+      EXECUTION_EDGE_CA_FILE: "/run/secrets/test/ca.crt",
+      EXECUTION_EDGE_CLIENT_CERT_FILE: "/run/secrets/test/client.crt",
+      EXECUTION_EDGE_CLIENT_KEY_FILE: "/run/secrets/test/client.key",
+      FEATURE_EXECUTION_CURRENT_SOURCE_PAPER: "true",
+      EXECUTION_EDGE_PAPER_ORIGIN: "https://paper-edge.internal",
+      EXECUTION_EDGE_PAPER_PROFILE_ID: profileId,
+      EXECUTION_EDGE_PAPER_AUDIENCE: "portal-execution-edge-paper",
+      FEATURE_EXECUTION_LOCAL_PROJECTION: "true",
+      EXECUTION_LOCAL_PROJECTION_WORKSPACE_ID: workspaceId,
+      EXECUTION_LOCAL_PROJECTION_POLL_INTERVAL_MS: "15000",
+      EXECUTION_LOCAL_PROJECTION_LEASE_TTL_MS: "120000",
+      FEATURE_EXECUTION_DURABLE_MIRROR: "true",
+      EXECUTION_DURABLE_MIRROR_SIMULATED_SUPERSEDE: "true",
+    });
+    const supersedeMirror = new ExecutionDurableMirrorRepository(supersedeConfig, pool);
+    const supersedeRepo = new ExecutionProfileProjectionRepository(pool, supersedeMirror);
+
+    const paperInitial = projectionDocument();
+    await supersedeRepo.commit(paperInitial, commitInput("cursor-paper-1"));
+
+    // Simulate TS Paper rollback with reused row_id `perf_1` and newer timestamp + value
+    const paperRollbackDoc = projectionDocument({ strategyIds: ["alpha_1"] });
+    paperRollbackDoc.relations[rangeKey]!.items[0]!.fields = {
+      ...paperRollbackDoc.relations[rangeKey]!.items[0]!.fields,
+      ts: "2026-09-05T09:00:00.000Z",
+      equity: "105.00",
+    };
+    const supersededReceipt = await supersedeRepo.commit(paperRollbackDoc, {
+      ...commitInput("cursor-paper-2"),
+      receivedAt: new Date("2026-09-05T09:00:01.000Z"),
+    });
+    expect(supersededReceipt).toMatchObject({ outcome: "COMMITTED", changed: true });
+
+    const updatedRange = await pool.query<{ fields: { equity: string }; ts: Date }>(
+      `SELECT fields, ts FROM execution_durable_mirror_range_rows
+        WHERE workspace_id=$1 AND environment='paper' AND profile_id=$2 AND relation_key=$3 AND row_id='perf_1'`,
+      [workspaceId, profileId, rangeKey],
+    );
+    expect(updatedRange.rows[0]?.fields.equity).toBe("105.00");
+    expect(updatedRange.rows[0]?.ts.toISOString()).toBe("2026-09-05T09:00:00.000Z");
+
+    const paperConflicts = await pool.query<{ reason_code: string }>(
+      `SELECT reason_code FROM execution_durable_mirror_conflicts
+        WHERE workspace_id=$1 AND environment='paper' AND profile_id=$2`,
+      [workspaceId, profileId],
+    );
+    expect(paperConflicts.rows).toEqual([{ reason_code: "EDS06_EXACT_RANGE_DIGEST_CONFLICT" }]);
+
+    // Older timestamp rewrite on paper must still quarantine strictly
+    const olderPaperDoc = projectionDocument({ strategyIds: ["alpha_1"] });
+    olderPaperDoc.relations[rangeKey]!.items[0]!.fields = {
+      ...olderPaperDoc.relations[rangeKey]!.items[0]!.fields,
+      ts: "2026-09-05T08:30:00.000Z",
+      equity: "99.00",
+    };
+    const olderReceipt = await supersedeRepo.commit(olderPaperDoc, {
+      ...commitInput("cursor-paper-3"),
+      receivedAt: new Date("2026-09-05T09:01:00.000Z"),
+    });
+    expect(olderReceipt).toMatchObject({
+      outcome: "QUARANTINED",
+      reasonCode: "EDS09B_DURABLE_OBSERVATION_QUARANTINED",
+    });
+
+    // Exact same (id, ts) payload mutation on paper must still quarantine strictly
+    const samePairPaperDoc = projectionDocument({ strategyIds: ["alpha_1"] });
+    samePairPaperDoc.relations[rangeKey]!.items[0]!.fields = {
+      ...samePairPaperDoc.relations[rangeKey]!.items[0]!.fields,
+      ts: "2026-09-05T09:00:00.000Z",
+      equity: "106.00",
+    };
+    const samePairReceipt = await supersedeRepo.commit(samePairPaperDoc, {
+      ...commitInput("cursor-paper-4"),
+      receivedAt: new Date("2026-09-05T09:02:00.000Z"),
+    });
+    expect(samePairReceipt).toMatchObject({
+      outcome: "QUARANTINED",
+      reasonCode: "EDS09B_DURABLE_OBSERVATION_QUARANTINED",
+    });
+    const afterSamePairRange = await pool.query<{ fields: { equity: string } }>(
+      `SELECT fields FROM execution_durable_mirror_range_rows
+        WHERE workspace_id=$1 AND environment='paper' AND profile_id=$2 AND relation_key=$3 AND row_id='perf_1'`,
+      [workspaceId, profileId, rangeKey],
+    );
+    expect(afterSamePairRange.rows[0]?.fields.equity).toBe("105.00");
+
+    // Live environment must NEVER supersede even when the flag is enabled and ts is newer
+    const liveInitial = projectionDocument();
+    liveInitial.environment = "live";
+    liveInitial.profile_id = "LIVE_BINANCE_USDM";
+    for (const rel of Object.values(liveInitial.relations)) {
+      for (const row of rel.items) row.lineage.profile_id = "LIVE_BINANCE_USDM";
+    }
+    await supersedeRepo.commit(liveInitial, {
+      ...commitInput("cursor-live-1"),
+      sourceEpoch: "manager-v2:LIVE_BINANCE_USDM:runtime.v1",
+    });
+
+    const liveConflictDoc = projectionDocument();
+    liveConflictDoc.environment = "live";
+    liveConflictDoc.profile_id = "LIVE_BINANCE_USDM";
+    for (const rel of Object.values(liveConflictDoc.relations)) {
+      for (const row of rel.items) row.lineage.profile_id = "LIVE_BINANCE_USDM";
+    }
+    liveConflictDoc.relations[rangeKey]!.items[0]!.fields = {
+      ...liveConflictDoc.relations[rangeKey]!.items[0]!.fields,
+      ts: "2026-09-05T10:00:00.000Z",
+      equity: "200.00",
+    };
+    const liveReceipt = await supersedeRepo.commit(liveConflictDoc, {
+      ...commitInput("cursor-live-2"),
+      sourceEpoch: "manager-v2:LIVE_BINANCE_USDM:runtime.v1",
+      receivedAt: new Date("2026-09-05T10:00:01.000Z"),
+    });
+    expect(liveReceipt).toMatchObject({
+      outcome: "QUARANTINED",
+      reasonCode: "EDS09B_DURABLE_OBSERVATION_QUARANTINED",
+    });
+    const untouchedLive = await pool.query<{ fields: { equity: string } }>(
+      `SELECT fields FROM execution_durable_mirror_range_rows
+        WHERE workspace_id=$1 AND environment='live' AND profile_id='LIVE_BINANCE_USDM' AND relation_key=$2 AND row_id='perf_1'`,
+      [workspaceId, rangeKey],
+    );
+    expect(untouchedLive.rows[0]?.fields.equity).toBe("100.25");
+  });
+
+  it("prunes expired non-current observations while preserving current revision, referenced batches, and integrity", async () => {
+    const oldDoc1 = projectionDocument({ strategyIds: ["alpha_1"] });
+    await repository.commit(oldDoc1, {
+      ...commitInput("cursor-old-1"),
+      receivedAt: new Date("2026-09-01T08:00:00.000Z"),
+    });
+    const oldDoc2 = projectionDocument({ strategyIds: ["alpha_2"] });
+    await repository.commit(oldDoc2, {
+      ...commitInput("cursor-old-2"),
+      receivedAt: new Date("2026-09-02T08:00:00.000Z"),
+    });
+    const currentDoc = projectionDocument({ strategyIds: ["alpha_3"] });
+    await repository.commit(currentDoc, {
+      ...commitInput("cursor-current"),
+      receivedAt: new Date("2026-09-05T08:00:00.000Z"),
+    });
+
+    const beforeObs = await pool.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM execution_durable_mirror_observations WHERE workspace_id=$1`,
+      [workspaceId],
+    );
+    expect(beforeObs.rows[0]?.n).toBe(6);
+
+    const pruned = await mirror.pruneExpiredAuditData(
+      pool,
+      { workspaceId, environment: "paper", profileId },
+      new Date("2026-09-05T08:00:00.000Z"),
+      true,
+    );
+    expect(pruned.observationsDeleted).toBe(4);
+    expect(pruned.batchesDeleted).toBeGreaterThanOrEqual(1);
+
+    const afterObs = await pool.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM execution_durable_mirror_observations WHERE workspace_id=$1`,
+      [workspaceId],
+    );
+    expect(afterObs.rows[0]?.n).toBe(2);
+
+    const current = await mirror.currentPage({
+      workspaceId, environment: "paper", profileId, relationKey: currentKey,
+    });
+    expect(current.state).toBe("AVAILABLE");
+    expect(current.rows.map((row) => row.fields.strategy_id)).toEqual(["alpha_3"]);
+    const range = await mirror.rangePage({
+      workspaceId, environment: "paper", profileId, relationKey: rangeKey,
+    });
+    expect(range.state).toBe("AVAILABLE");
+    expect(range.rows).toHaveLength(1);
+    expect(await mirror.compareCurrentDocument({ document: currentDoc })).toEqual({ state: "MATCH", relation_keys: [] });
+    expect((await mirror.integrity({ workspaceId, environment: "paper", profileId })).state).toBe("READY");
+  });
 });
 
 async function commit(document: ProfileProjectionDocument, sourceCursor: string) {

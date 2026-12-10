@@ -158,7 +158,8 @@ export class ExecutionSubjectActivityService {
       // strategy label. Multiple qualified strategy IDs remain in the SQL
       // tuple predicate rather than picking an arbitrary first strategy.
       const population=scopeReadPopulation(scope);
-      if(request.subjectKind==="alpha"&&!population.strategyPairs.some(pair=>pair.alpha_id===request.subjectId))
+      const alphaCandidates=alphaIdCandidates(request.subjectId);
+      if(request.subjectKind==="alpha"&&!population.strategyPairs.some(pair=>alphaCandidates.includes(pair.alpha_id)||alphaCandidates.includes(pair.strategy_id)))
         throw new ExecutionReadScopeError("EXECUTION_READ_PUBLICATION_NOT_QUALIFIED",503);
       const limit=request.limit??DEFAULT_PAGE_ROWS,resourceId=`subject-scoped:${request.subjectKind}:${request.subjectId}:${key}`;
       const fingerprint=accessDigest([scope.fingerprint,limit]);
@@ -393,6 +394,11 @@ function relationSnapshot(snapshot: ProfileProjectionSnapshot, relation: Subject
   return snapshot.document.relations[relationKey(relation)] ?? null;
 }
 
+function alphaIdCandidates(id: string): readonly string[] {
+  const bare = id.replace(/^alpha@v\d+@/, "");
+  return [...new Set([id, bare, `alpha@v1@${bare}`])];
+}
+
 function resolveSubject(
   snapshot: ProfileProjectionSnapshot,
   kind: SubjectActivityKind,
@@ -412,8 +418,15 @@ function resolveSubject(
     };
   }
   const strategies = rows(snapshot, "manager.strategies:strategies");
-  const exact = strategies.find((row) => text(row.strategy_id) === subjectId);
-  const alpha = exact ?? strategies.find((row) => text(row.alpha_id) === subjectId || text(row.id) === subjectId);
+  const candidates = alphaIdCandidates(subjectId);
+  const exact = strategies.find((row) => {
+    const sid = text(row.strategy_id);
+    return sid !== null && candidates.includes(sid);
+  });
+  const alpha = exact ?? strategies.find((row) => {
+    const aid = text(row.alpha_id), id = text(row.id);
+    return (aid !== null && candidates.includes(aid)) || (id !== null && candidates.includes(id));
+  });
   const strategyId = text(alpha?.strategy_id) ?? subjectId;
   const deployments = rows(snapshot, "manager.deployments:strategy_deployments")
     .filter((row) => text(row.strategy_id) === strategyId);

@@ -370,6 +370,25 @@ describe("EDS-04 named resource BFFs", () => {
     expect(serialized).not.toContain("opaque-source-cursor-must-not-leak");
   });
 
+  it("resolves Alpha identically for version-prefixed (alpha@v1@<name>) and bare (<name>) identifiers", async () => {
+    const reader = service({
+      [RELATION.strategies]: relation("strategies", [
+        { strategy_id: "alpha@v1@crossec-ema-pfl-v1", mode: "paper", updated_at: "2026-09-05T12:00:00.000Z" },
+      ]),
+      [RELATION.deployments]: relation("strategy_deployments", [
+        { deployment_id: "dep_1", strategy_id: "alpha@v1@crossec-ema-pfl-v1", account_id: "acct_1", mode: "paper", venue: "OKX", currency: "USDT", active: true, state: "ACTIVE", updated_at: "2026-09-05T12:00:00.000Z" },
+      ]),
+    });
+    const prefixed = await reader.read(principal(), "ALPHA", "alpha@v1@crossec-ema-pfl-v1", "paper") as Record<string, any>;
+    const bare = await reader.read(principal(), "ALPHA", "crossec-ema-pfl-v1", "paper") as Record<string, any>;
+    expect(prefixed.state).toBe("partial");
+    expect(prefixed.data.alpha.alpha_id).toBe("alpha@v1@crossec-ema-pfl-v1");
+    expect(prefixed.data.deployments).toHaveLength(1);
+    expect(bare.state).toBe("partial");
+    expect(bare.data.deployments).toHaveLength(1);
+    expect(bare.data.deployments).toEqual(prefixed.data.deployments);
+  });
+
   it("never selects a portfolio transactional row by portfolio id alone", async () => {
     const value = await service({
       [RELATION.portfolios]: relation("portfolios", [{ portfolio_id: "pf_target", name: "Target", base_currency: "USDT", state: "ACTIVE", updated_at: "2026-09-05T12:00:00.000Z" }]),

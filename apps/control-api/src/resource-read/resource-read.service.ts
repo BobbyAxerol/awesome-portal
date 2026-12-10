@@ -555,8 +555,9 @@ function scopedResourceProfile(profile: LoadedProfile, scope: AuthorizedExecutio
   const population = scopeReadPopulation(scope), visibleResources = scopeResources(scope);
   const strategies = new Map(population.strategyPairs.map(pair => [pair.strategy_id, pair.alpha_id]));
   if (kind === "ALPHA") {
-    const canonical = visibleResources.some(resource => resource.kind === "ALPHA" && resource.id === resourceId)
-      ? resourceId : strategies.get(resourceId);
+    const candidates = alphaIdCandidates(resourceId);
+    const canonical = candidates.find(candidate => visibleResources.some(resource => resource.kind === "ALPHA" && resource.id === candidate))
+      ?? candidates.map(candidate => strategies.get(candidate)).find((id): id is string => id !== undefined);
     if (!canonical || !population.allowedTuples.some(tuple => tuple.alpha_id === canonical))
       throw new ExecutionReadScopeError("EXECUTION_READ_NOT_AVAILABLE", 404);
   }
@@ -983,8 +984,18 @@ function unresolved(state: ScopeResolution["state"], reasonCode: string): ScopeR
   return { state, reasonCode, parent: null, scope: null, warnings: [] };
 }
 
+/** Accept both version-prefixed (`alpha@v1@<name>`) and bare (`<name>`) alpha identifiers across S1/S7 projections. */
+function alphaIdCandidates(id: string): readonly string[] {
+  const bare = id.replace(/^alpha@v\d+@/, "");
+  return [...new Set([id, bare, `alpha@v1@${bare}`])];
+}
+
 function parentMatches(kind: ResourceKind, row: Record<string, ProjectionScalar>, resourceId: string): boolean {
-  if (kind === "ALPHA") return text(row, "alpha_id") === resourceId || text(row, "strategy_id") === resourceId;
+  if (kind === "ALPHA") {
+    const candidates = alphaIdCandidates(resourceId);
+    const alpha = text(row, "alpha_id"), strategy = text(row, "strategy_id");
+    return (alpha !== null && candidates.includes(alpha)) || (strategy !== null && candidates.includes(strategy));
+  }
   if (kind === "PORTFOLIO") return text(row, "portfolio_id") === resourceId;
   if (kind === "ACCOUNT") return text(row, "account_id") === resourceId;
   return canonicalBindingId(row) === resourceId;

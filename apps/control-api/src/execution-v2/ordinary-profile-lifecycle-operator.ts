@@ -21,7 +21,7 @@ export function parseOrdinaryProfileLifecycleArgs(argv: readonly string[]) {
   }
   const operation = values.get("--operation"), input = values.get("--input"), out = values.get("--out"),
     current = values.get("--current"), sha256 = values.get("--current-sha256");
-  if (!operation || !["BOOTSTRAP", "RENEW", "HOT_ADD"].includes(operation) || !input?.startsWith("/") ||
+  if (!operation || !["BOOTSTRAP", "RENEW", "HOT_ADD", "ROTATE_SEAL"].includes(operation) || !input?.startsWith("/") ||
     !out?.startsWith("/") || input === out || out === current || input === current) return usage();
   if (operation === "BOOTSTRAP" ? current !== undefined || sha256 !== undefined :
     !current?.startsWith("/") || !sha256 || !/^[a-f0-9]{64}$/.test(sha256)) return usage();

@@ -358,11 +358,45 @@ export class OrdinaryProfileAuthority implements OrdinaryProfileReadPort {
     if (prior) return prior; // historical ACK, never restore revoked grants
     const before = await repo.load(t.workspace_id), expected = doc.expected_head, now = await this.now(db);
     assertWindow(pin, now);
-    if (before ? !expected || expected.revision !== before.head.revision || expected.digest !== before.digest ||
-        doc.lifecycle.expected_current_sha256 !== before.head.artifact_sha256 || !same(before.head.target, t)
-      : expected !== null || doc.lifecycle.operation !== "BOOTSTRAP") return refuse("ORDINARY_AUTHORITY_REVISION_CONFLICT");
+    const coreTarget = (v: OwnerTarget) => ({
+      database_name: v.database_name,
+      database_system_identifier: v.database_system_identifier,
+      role_name: v.role_name,
+      protected_owner_user_id: v.protected_owner_user_id,
+      workspace_id: v.workspace_id,
+    });
+    if (before) {
+      if (!expected || expected.revision !== before.head.revision || expected.digest !== before.digest ||
+          doc.lifecycle.expected_current_sha256 !== before.head.artifact_sha256) {
+        return refuse("ORDINARY_AUTHORITY_REVISION_CONFLICT");
+      }
+      if (doc.lifecycle.operation === "ROTATE_SEAL") {
+        if (!same(coreTarget(before.head.target), coreTarget(t))) return refuse("ORDINARY_AUTHORITY_REVISION_CONFLICT");
+        const oldPins = new Set(before.head.target.principal_workspace_pins.map(p => p.user_id));
+        const nextPins = new Set(t.principal_workspace_pins.map(p => p.user_id));
+        if (t.principal_workspace_pins.some(p => !oldPins.has(p.user_id))) return refuse("ORDINARY_AUTHORITY_TARGET_MISMATCH");
+        const removedIds = [...oldPins].filter(id => !nextPins.has(id));
+        if (removedIds.length > 0) {
+          // Active workspace members may never be pruned silently during a seal rotation; only already-disabled/removed principals can be dropped.
+          const activeRemoved = await this.principals(db, t.workspace_id, removedIds);
+          if (activeRemoved.size > 0) return refuse("ORDINARY_AUTHORITY_REVISION_CONFLICT");
+        }
+      } else if (!same(before.head.target, t)) {
+        return refuse("ORDINARY_AUTHORITY_REVISION_CONFLICT");
+      }
+    } else if (expected !== null || doc.lifecycle.operation !== "BOOTSTRAP") {
+      return refuse("ORDINARY_AUTHORITY_REVISION_CONFLICT");
+    }
     const artifact = built.artifact.document;
-    const seals = [...(before?.head.profile_seals ?? []), ...(artifact.policy.manager_read_domains ?? [])];
+    const nextSeals = artifact.policy.manager_read_domains ?? [];
+    const seals = doc.lifecycle.operation === "ROTATE_SEAL"
+      ? [
+          ...(before?.head.profile_seals ?? []).filter(
+            old => !nextSeals.some(n => n.environment === old.environment && n.domain.profile_id === old.domain.profile_id),
+          ),
+          ...nextSeals,
+        ]
+      : [...(before?.head.profile_seals ?? []), ...nextSeals];
     const uniqueSeals = [...new Map(seals.map(s => [accessDigest(s), s])).values()];
     const head = ordinaryAuthorityHead.parse({ schema_version: ORDINARY_AUTHORITY_SCHEMA, workspace_id: t.workspace_id,
       revision: `opa-${hash(key).slice(0, 48)}`, artifact_sha256: built.artifact.sha256,

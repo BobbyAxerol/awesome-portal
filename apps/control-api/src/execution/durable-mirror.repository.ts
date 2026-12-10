@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Logger } from "@nestjs/common";
 import { Pool, PoolClient } from "pg";
 import { ControlApiConfig, querySigningKeys } from "../config";
 import { retainedReview } from "./retained-read-profile";
@@ -8,6 +8,7 @@ import { KeysetCursorCodec, queryFingerprint } from "../query";
 import {
   DurableMirrorCommitInput,
   DurableMirrorCommitResult,
+  DurableMirrorConflictSummary,
   DurableMirrorIntegrity,
   DurableMirrorIntegrityFinding,
   DurableMirrorScope,
@@ -49,7 +50,13 @@ interface RangeConflict {
   rowId: string;
   existingDigest: string;
   incomingDigest: string;
+  existingTs: Date | null;
+  incomingTs: string;
+  inBatchDuplicate: boolean;
 }
+
+const DURABLE_MIRROR_PRUNE_INTERVAL_MS = 600_000;
+const RANGE_INSERT_CHUNK_SIZE = 1_000;
 
 interface RangeGap {
   relationKey: string;
@@ -235,7 +242,9 @@ export function durableMirrorKnownRelationKeys(): readonly string[] {
 
 @Injectable()
 export class ExecutionDurableMirrorRepository implements DurableMirrorWriter {
+  private readonly logger = new Logger(ExecutionDurableMirrorRepository.name);
   private readonly cursorCodec: KeysetCursorCodec;
+  private readonly lastPruneAtMs = new Map<string, number>();
 
   constructor(
     @Inject(CONTROL_API_CONFIG) private readonly config: ControlApiConfig,
@@ -279,38 +288,62 @@ export class ExecutionDurableMirrorRepository implements DurableMirrorWriter {
     }
 
     if (conflicts.length > 0) {
-      for (const conflict of conflicts) {
-        await client.query(
-          `INSERT INTO execution_durable_mirror_conflicts
-             (conflict_id,batch_id,workspace_id,environment,profile_id,relation_key,row_id,
-              existing_digest,incoming_digest,reason_code,detected_at)
-           VALUES ($1::uuid,$2::uuid,$3,$4,$5,$6,$7,$8,$9,
-                   'EDS06_EXACT_RANGE_DIGEST_CONFLICT',$10)`,
-          [randomUUID(), batchId, scope.workspaceId, scope.environment, scope.profileId,
-            conflict.relationKey, conflict.rowId, conflict.existingDigest,
-            conflict.incomingDigest, input.receivedAt],
+      const conflictSummary = summarizeConflicts(conflicts);
+      const canSupersedeSimulated =
+        scope.environment !== "live" &&
+        this.config.EXECUTION_DURABLE_MIRROR_SIMULATED_SUPERSEDE === "true" &&
+        conflicts.every(
+          (conflict) =>
+            !conflict.inBatchDuplicate &&
+            conflict.existingTs !== null &&
+            Date.parse(conflict.incomingTs) > conflict.existingTs.getTime(),
         );
-      }
-      await this.insertRevision(client, {
-        revisionId, batchId, scope, input, state: "QUARANTINED", current: false,
-      });
-      await client.query(
-        `UPDATE execution_durable_mirror_batches
-            SET state='QUARANTINED', committed_at=$2
-          WHERE batch_id=$1::uuid`,
-        [batchId, input.receivedAt],
+
+      await this.insertNewConflicts(
+        client,
+        batchId,
+        scope,
+        conflicts,
+        "EDS06_EXACT_RANGE_DIGEST_CONFLICT",
+        input.receivedAt,
       );
-      return {
-        outcome: "QUARANTINED",
-        reasonCode: "EDS09B_DURABLE_OBSERVATION_QUARANTINED",
-      };
+
+      if (!canSupersedeSimulated) {
+        await this.insertRevision(client, {
+          revisionId, batchId, scope, input, state: "QUARANTINED", current: false,
+        });
+        await client.query(
+          `UPDATE execution_durable_mirror_batches
+              SET state='QUARANTINED', committed_at=$2
+            WHERE batch_id=$1::uuid`,
+          [batchId, input.receivedAt],
+        );
+        return {
+          outcome: "QUARANTINED",
+          reasonCode: "EDS09B_DURABLE_OBSERVATION_QUARANTINED",
+          conflictSummary,
+        };
+      }
+
+      this.logger.warn(JSON.stringify({
+        event: "execution_durable_mirror_simulated_range_superseded",
+        reason_code: "EDS06_SIMULATED_RANGE_SUPERSEDED",
+        detection_basis: "id_ts_pair",
+        environment: scope.environment,
+        profile_id: scope.profileId,
+        superseded_count: conflicts.length,
+        relations: conflictSummary.relations,
+      }));
     }
 
+    const supersededKeys = new Set(
+      conflicts.map((conflict) => `${conflict.relationKey}\u0000${conflict.rowId}`),
+    );
     await this.insertRevision(client, {
       revisionId, batchId, scope, input, state: "COMMITTED", current: false,
     });
     await this.upsertCurrentEntities(client, batchId, revisionId, scope, input.document, input.receivedAt);
-    await this.insertRangeRows(client, batchId, scope, rangeCollection.rows, input.receivedAt);
+    await this.insertRangeRows(client, batchId, scope, rangeCollection.rows, input.receivedAt, supersededKeys);
     await this.upsertContinuations(client, batchId, revisionId, scope, input, input.receivedAt);
     await client.query(
       `UPDATE execution_durable_mirror_revisions
@@ -331,6 +364,7 @@ export class ExecutionDurableMirrorRepository implements DurableMirrorWriter {
         WHERE batch_id=$1::uuid`,
       [batchId, input.receivedAt],
     );
+    await this.safePruneExpiredAuditData(client, scope, input.receivedAt);
     return { outcome: "COMMITTED" };
   }
 
@@ -648,24 +682,126 @@ export class ExecutionDurableMirrorRepository implements DurableMirrorWriter {
       const key = `${row.relationKey}\u0000${row.rowId}`;
       const duplicate = seen.get(key);
       if (duplicate && duplicate.digest !== row.digest) {
-        conflicts.push({ relationKey: row.relationKey, rowId: row.rowId, existingDigest: duplicate.digest, incomingDigest: row.digest });
+        conflicts.push({
+          relationKey: row.relationKey,
+          rowId: row.rowId,
+          existingDigest: duplicate.digest,
+          incomingDigest: row.digest,
+          existingTs: null,
+          incomingTs: row.ts,
+          inBatchDuplicate: true,
+        });
       }
       seen.set(key, row);
     }
+
+    const byRelation = new Map<string, Map<string, RangeCandidate>>();
     for (const row of seen.values()) {
-      const existing = await client.query<{ source_row_digest: string }>(
-        `SELECT source_row_digest
+      let bucket = byRelation.get(row.relationKey);
+      if (!bucket) {
+        bucket = new Map();
+        byRelation.set(row.relationKey, bucket);
+      }
+      bucket.set(row.rowId, row);
+    }
+
+    for (const [relationKey, candidates] of byRelation.entries()) {
+      const rowIds = [...candidates.keys()];
+      if (rowIds.length === 0) continue;
+      const existing = await client.query<{ row_id: string; source_row_digest: string; ts: Date }>(
+        `SELECT row_id, source_row_digest, ts
            FROM execution_durable_mirror_range_rows
-          WHERE workspace_id=$1 AND environment=$2 AND profile_id=$3 AND relation_key=$4 AND row_id=$5
+          WHERE workspace_id=$1 AND environment=$2 AND profile_id=$3
+            AND relation_key=$4 AND row_id = ANY($5::text[])
+          ORDER BY row_id ASC
           FOR KEY SHARE`,
-        [scope.workspaceId, scope.environment, scope.profileId, row.relationKey, row.rowId],
+        [scope.workspaceId, scope.environment, scope.profileId, relationKey, rowIds],
       );
-      const digestFromStore = existing.rows[0]?.source_row_digest;
-      if (digestFromStore && digestFromStore !== row.digest) {
-        conflicts.push({ relationKey: row.relationKey, rowId: row.rowId, existingDigest: digestFromStore, incomingDigest: row.digest });
+      for (const dbRow of existing.rows) {
+        const candidate = candidates.get(dbRow.row_id);
+        if (candidate && dbRow.source_row_digest !== candidate.digest) {
+          conflicts.push({
+            relationKey,
+            rowId: candidate.rowId,
+            existingDigest: dbRow.source_row_digest,
+            incomingDigest: candidate.digest,
+            existingTs: dbRow.ts,
+            incomingTs: candidate.ts,
+            inBatchDuplicate: false,
+          });
+        }
       }
     }
     return dedupeConflicts(conflicts);
+  }
+
+  private async insertNewConflicts(
+    client: PoolClient,
+    batchId: string,
+    scope: DurableMirrorScope,
+    conflicts: readonly RangeConflict[],
+    reasonCode: string,
+    detectedAt: Date,
+  ): Promise<void> {
+    if (conflicts.length === 0) return;
+
+    const byRelation = new Map<string, string[]>();
+    for (const conflict of conflicts) {
+      const list = byRelation.get(conflict.relationKey) ?? [];
+      list.push(conflict.rowId);
+      byRelation.set(conflict.relationKey, list);
+    }
+
+    const existingTuples = new Set<string>();
+    for (const [relationKey, rowIds] of byRelation.entries()) {
+      const uniqueRowIds = [...new Set(rowIds)];
+      const existing = await client.query<{
+        row_id: string;
+        existing_digest: string;
+        incoming_digest: string;
+      }>(
+        `SELECT DISTINCT row_id, existing_digest, incoming_digest
+           FROM execution_durable_mirror_conflicts
+          WHERE workspace_id=$1 AND environment=$2 AND profile_id=$3
+            AND relation_key=$4 AND reason_code=$5 AND row_id = ANY($6::text[])`,
+        [scope.workspaceId, scope.environment, scope.profileId, relationKey, reasonCode, uniqueRowIds],
+      );
+      for (const row of existing.rows) {
+        existingTuples.add(`${relationKey}\u0000${row.row_id}\u0000${row.existing_digest}\u0000${row.incoming_digest}`);
+      }
+    }
+
+    const freshConflicts = conflicts.filter((conflict) => {
+      const key = `${conflict.relationKey}\u0000${conflict.rowId}\u0000${conflict.existingDigest}\u0000${conflict.incomingDigest}`;
+      return !existingTuples.has(key);
+    });
+    if (freshConflicts.length === 0) return;
+
+    for (let offset = 0; offset < freshConflicts.length; offset += RANGE_INSERT_CHUNK_SIZE) {
+      const chunk = freshConflicts.slice(offset, offset + RANGE_INSERT_CHUNK_SIZE);
+      const records = chunk.map((conflict) => ({
+        conflict_id: randomUUID(),
+        relation_key: conflict.relationKey,
+        row_id: conflict.rowId,
+        existing_digest: conflict.existingDigest,
+        incoming_digest: conflict.incomingDigest,
+      }));
+      await client.query(
+        `INSERT INTO execution_durable_mirror_conflicts
+           (conflict_id,batch_id,workspace_id,environment,profile_id,relation_key,row_id,
+            existing_digest,incoming_digest,reason_code,detected_at)
+         SELECT entry.conflict_id::uuid, $1::uuid, $2, $3, $4, entry.relation_key, entry.row_id,
+                entry.existing_digest, entry.incoming_digest, $5, $6
+           FROM jsonb_to_recordset($7::jsonb) AS entry(
+             conflict_id text,
+             relation_key text,
+             row_id text,
+             existing_digest text,
+             incoming_digest text
+           )`,
+        [batchId, scope.workspaceId, scope.environment, scope.profileId, reasonCode, detectedAt, JSON.stringify(records)],
+      );
+    }
   }
 
   private async insertObservations(
@@ -769,23 +905,207 @@ export class ExecutionDurableMirrorRepository implements DurableMirrorWriter {
     scope: DurableMirrorScope,
     rows: readonly RangeCandidate[],
     observedAt: Date,
+    supersededKeys: ReadonlySet<string> = new Set(),
   ): Promise<void> {
     const seen = new Set<string>();
+    const normalRows: RangeCandidate[] = [];
+    const supersededRows: RangeCandidate[] = [];
     for (const row of rows) {
       const key = `${row.relationKey}\u0000${row.rowId}`;
       if (seen.has(key)) continue;
       seen.add(key);
+      if (supersededKeys.has(key)) {
+        supersededRows.push(row);
+      } else {
+        normalRows.push(row);
+      }
+    }
+    await this.writeRangeRowBatch(client, batchId, scope, normalRows, observedAt, false);
+    await this.writeRangeRowBatch(client, batchId, scope, supersededRows, observedAt, true);
+  }
+
+  private async writeRangeRowBatch(
+    client: PoolClient,
+    batchId: string,
+    scope: DurableMirrorScope,
+    rows: readonly RangeCandidate[],
+    observedAt: Date,
+    overwriteExisting: boolean,
+  ): Promise<void> {
+    if (rows.length === 0) return;
+    const conflictClause = overwriteExisting
+      ? `ON CONFLICT (workspace_id,environment,profile_id,relation_key,row_id) DO UPDATE SET
+           ts=EXCLUDED.ts, strategy_id=EXCLUDED.strategy_id, deployment_id=EXCLUDED.deployment_id,
+           account_id=EXCLUDED.account_id, portfolio_id=EXCLUDED.portfolio_id,
+           binding_id=EXCLUDED.binding_id, source_row_digest=EXCLUDED.source_row_digest,
+           fields=EXCLUDED.fields, first_observed_batch_id=EXCLUDED.first_observed_batch_id,
+           first_observed_at=EXCLUDED.first_observed_at`
+      : `ON CONFLICT (workspace_id,environment,profile_id,relation_key,row_id) DO NOTHING`;
+
+    for (let offset = 0; offset < rows.length; offset += RANGE_INSERT_CHUNK_SIZE) {
+      const chunk = rows.slice(offset, offset + RANGE_INSERT_CHUNK_SIZE);
+      const records = chunk.map((row) => ({
+        relation_key: row.relationKey,
+        row_id: row.rowId,
+        ts: row.ts,
+        strategy_id: row.strategyId,
+        deployment_id: row.deploymentId,
+        account_id: row.accountId,
+        portfolio_id: row.portfolioId,
+        binding_id: row.bindingId,
+        source_row_digest: row.digest,
+        fields: row.fields,
+      }));
       await client.query(
         `INSERT INTO execution_durable_mirror_range_rows
            (workspace_id,environment,profile_id,relation_key,row_id,ts,strategy_id,deployment_id,
             account_id,portfolio_id,binding_id,source_row_digest,fields,first_observed_batch_id,first_observed_at)
-         VALUES ($1,$2,$3,$4,$5,$6::timestamptz,$7,$8,$9,$10,$11,$12,$13::jsonb,$14::uuid,$15)
-         ON CONFLICT (workspace_id,environment,profile_id,relation_key,row_id) DO NOTHING`,
-        [scope.workspaceId, scope.environment, scope.profileId, row.relationKey, row.rowId,
-          row.ts, row.strategyId, row.deploymentId, row.accountId, row.portfolioId,
-          row.bindingId, row.digest, JSON.stringify(row.fields), batchId, observedAt],
+         SELECT $1,$2,$3,entry.relation_key,entry.row_id,entry.ts::timestamptz,entry.strategy_id,entry.deployment_id,
+                entry.account_id,entry.portfolio_id,entry.binding_id,entry.source_row_digest,entry.fields,$4::uuid,$5
+           FROM jsonb_to_recordset($6::jsonb) AS entry(
+             relation_key text,
+             row_id text,
+             ts text,
+             strategy_id text,
+             deployment_id text,
+             account_id text,
+             portfolio_id text,
+             binding_id text,
+             source_row_digest text,
+             fields jsonb
+           )
+         ${conflictClause}`,
+        [scope.workspaceId, scope.environment, scope.profileId, batchId, observedAt, JSON.stringify(records)],
       );
     }
+  }
+
+  private async safePruneExpiredAuditData(
+    client: PoolClient,
+    scope: DurableMirrorScope,
+    now: Date,
+  ): Promise<void> {
+    const scopeKey = `${scope.workspaceId}\u0000${scope.environment}\u0000${scope.profileId}`;
+    const lastMs = this.lastPruneAtMs.get(scopeKey);
+    if (lastMs !== undefined && Date.now() - lastMs < DURABLE_MIRROR_PRUNE_INTERVAL_MS) {
+      return;
+    }
+    try {
+      await client.query("SAVEPOINT durable_mirror_prune");
+      try {
+        await this.pruneExpiredAuditData(client, scope, now, false);
+        await client.query("RELEASE SAVEPOINT durable_mirror_prune");
+      } catch (error) {
+        await client.query("ROLLBACK TO SAVEPOINT durable_mirror_prune").catch(() => undefined);
+        throw error;
+      }
+    } catch (error) {
+      this.logger.warn(JSON.stringify({
+        event: "execution_durable_mirror_prune_failed",
+        environment: scope.environment,
+        profile_id: scope.profileId,
+        error: error instanceof Error ? error.message.slice(0, 200) : "unknown",
+      }));
+    }
+  }
+
+  /**
+   * Bounded retention pruning for historical durable mirror observations,
+   * superseded non-current revisions, and unreferenced batches. Preserves the
+   * current revision and every batch/revision still referenced by retained rows,
+   * current entities, continuations, conflicts, or gaps.
+   */
+  async pruneExpiredAuditData(
+    client: Pool | PoolClient,
+    scope: DurableMirrorScope,
+    now: Date,
+    force = false,
+  ): Promise<{ observationsDeleted: number; batchesDeleted: number }> {
+    const scopeKey = `${scope.workspaceId}\u0000${scope.environment}\u0000${scope.profileId}`;
+    const nowMs = Date.now();
+    if (!force) {
+      const lastMs = this.lastPruneAtMs.get(scopeKey);
+      if (lastMs !== undefined && nowMs - lastMs < DURABLE_MIRROR_PRUNE_INTERVAL_MS) {
+        return { observationsDeleted: 0, batchesDeleted: 0 };
+      }
+    }
+    this.lastPruneAtMs.set(scopeKey, nowMs);
+
+    const retentionSeconds = this.config.EXECUTION_DURABLE_MIRROR_OBSERVATION_RETENTION_SECONDS ?? 86_400;
+    const cutoff = new Date(now.getTime() - retentionSeconds * 1000);
+
+    const obsResult = await client.query(
+      `WITH target AS (
+         SELECT o.batch_id, o.relation_key
+           FROM execution_durable_mirror_observations o
+          WHERE o.workspace_id=$1 AND o.environment=$2 AND o.profile_id=$3
+            AND o.observed_at < $4
+            AND NOT EXISTS (
+              SELECT 1 FROM execution_durable_mirror_revisions r
+               WHERE r.batch_id = o.batch_id AND r.is_current = true
+            )
+          LIMIT 10000
+       )
+       DELETE FROM execution_durable_mirror_observations o
+        USING target t
+        WHERE o.batch_id = t.batch_id AND o.relation_key = t.relation_key`,
+      [scope.workspaceId, scope.environment, scope.profileId, cutoff],
+    );
+
+    const revResult = await client.query<{ batch_id: string }>(
+      `WITH candidates AS (
+         SELECT r.read_model_revision
+           FROM execution_durable_mirror_revisions r
+           JOIN execution_durable_mirror_batches b ON b.batch_id = r.batch_id
+          WHERE r.workspace_id=$1 AND r.environment=$2 AND r.profile_id=$3
+            AND r.is_current = false
+            AND b.received_at < $4
+            AND NOT EXISTS (
+              SELECT 1 FROM execution_durable_mirror_current_entities ce
+               WHERE ce.first_observed_batch_id = r.batch_id
+                  OR ce.last_observed_batch_id = r.batch_id
+                  OR ce.last_read_model_revision = r.read_model_revision
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM execution_durable_mirror_range_rows rr
+               WHERE rr.first_observed_batch_id = r.batch_id
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM execution_durable_mirror_continuations c
+               WHERE c.last_batch_id = r.batch_id
+                  OR c.last_read_model_revision = r.read_model_revision
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM execution_durable_mirror_conflicts cf
+               WHERE cf.batch_id = r.batch_id
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM execution_durable_mirror_gaps g
+               WHERE g.batch_id = r.batch_id
+            )
+          LIMIT 500
+       )
+       DELETE FROM execution_durable_mirror_revisions
+        WHERE read_model_revision IN (SELECT read_model_revision FROM candidates)
+       RETURNING batch_id`,
+      [scope.workspaceId, scope.environment, scope.profileId, cutoff],
+    );
+
+    let batchesDeleted = 0;
+    const batchIds = [...new Set(revResult.rows.map((row) => row.batch_id))];
+    if (batchIds.length > 0) {
+      const batchResult = await client.query(
+        `DELETE FROM execution_durable_mirror_batches
+          WHERE batch_id = ANY($1::uuid[])`,
+        [batchIds],
+      );
+      batchesDeleted = batchResult.rowCount ?? 0;
+    }
+
+    return {
+      observationsDeleted: obsResult.rowCount ?? 0,
+      batchesDeleted,
+    };
   }
 
   private async upsertContinuations(
@@ -1102,6 +1422,14 @@ function dedupeConflicts(conflicts: readonly RangeConflict[]): RangeConflict[] {
     `${item.relationKey}\u0000${item.rowId}\u0000${item.existingDigest}\u0000${item.incomingDigest}`,
     item,
   ])).values()];
+}
+
+function summarizeConflicts(conflicts: readonly RangeConflict[]): DurableMirrorConflictSummary {
+  const relations: Record<string, number> = {};
+  for (const conflict of conflicts) {
+    relations[conflict.relationKey] = (relations[conflict.relationKey] ?? 0) + 1;
+  }
+  return { total: conflicts.length, relations };
 }
 
 function pageLimit(input: number | undefined): number {

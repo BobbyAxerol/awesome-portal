@@ -25,6 +25,7 @@ import {
 } from "../src/execution/profile-projection.catalog";
 import {
   ExecutionProfileProjectionWorker,
+  initialSourcePageLimit,
   mergeTimeSeriesWindow,
   projectionRecoveryDelayMs,
   provenanceCompatibleRows,
@@ -1028,11 +1029,13 @@ describe("Phase 1 SGP-local profile projection", () => {
     await worker.onApplicationShutdown();
   });
 
-  it("fails a paced refresh closed when durable observation admission quarantines", async () => {
+  it("fails a paced refresh closed and opens recovery backoff when durable observation admission quarantines", async () => {
+    let sourceCalls = 0;
     const quarantiningMirror: DurableMirrorWriter = {
       commitAcceptedProjection: async () => ({
         outcome: "QUARANTINED",
         reasonCode: "EDS09B_DURABLE_OBSERVATION_QUARANTINED",
+        conflictSummary: { total: 2, relations: { "manager.performance:portfolio_equity_snapshots": 2 } },
       }),
     };
     const quarantinedRepository = new ExecutionProfileProjectionRepository(pool, quarantiningMirror);
@@ -1040,13 +1043,25 @@ describe("Phase 1 SGP-local profile projection", () => {
       relationForProjection: async (
         _workspace: string, environment: string, _screen: string,
         _source: string, relation: string,
-      ) => emptyManagerResponse(environment, relation),
+      ) => {
+        sourceCalls += 1;
+        return emptyManagerResponse(environment, relation);
+      },
     };
     const worker = new ExecutionProfileProjectionWorker(config, source as never, quarantinedRepository);
     await expect(worker.runOnce()).rejects.toThrow(
       "N31_PROFILE_PROJECTION_CYCLE_FAILED:paper:EDS09B_DURABLE_OBSERVATION_QUARANTINED",
     );
     expect(await quarantinedRepository.snapshot(workspaceId, "paper", profileId)).toBeNull();
+    const health = await quarantinedRepository.refreshHealth(workspaceId, "paper", profileId);
+    expect(health.state).toBe("RECOVERING");
+    expect(health.reasonCode).toBe("EDS09B_DURABLE_OBSERVATION_QUARANTINED");
+    expect(health.retryNotBefore?.getTime()).toBeGreaterThan(Date.now());
+
+    // Back-to-back cycle respects durable cooldown gate without calling Edge again.
+    const callsAfterFirst = sourceCalls;
+    await expect(worker.runOnce()).resolves.toBeUndefined();
+    expect(sourceCalls).toBe(callsAfterFirst);
     await worker.onApplicationShutdown();
   });
 
@@ -1106,6 +1121,48 @@ describe("Phase 1 SGP-local profile projection", () => {
         completeness: "UNKNOWN",
         items: [],
       });
+    await worker.onApplicationShutdown();
+  });
+
+  it("carries forward non-ladder strategies rows as PARTIAL when a later refresh returns MANAGER_V2_SOURCE_CONTRACT_REJECTED", async () => {
+    let failStrategies = false;
+    const source = {
+      relationForProjection: async (
+        _workspace: string, environment: string, _screen: string,
+        _source: string, relation: string,
+      ) => {
+        if (relation === "strategies") {
+          if (failStrategies) {
+            throw new CurrentSourceProxyError("N17B_SOURCE_REJECTED", 422, {
+              availability: "UNAVAILABLE",
+              reason_code: "MANAGER_V2_SOURCE_CONTRACT_REJECTED",
+              retryable: false,
+            });
+          }
+          const ok = emptyManagerResponse(environment, relation) as Record<string, any>;
+          ok.source.data.items = [{
+            relation: { schema: "public", relation },
+            record_key: "opaque",
+            fields: { strategy_id: { kind: "TEXT", value: "alpha@v1@crossec-ema-pfl-v1" }, mode: { kind: "TEXT", value: environment } },
+          }];
+          return ok;
+        }
+        return emptyManagerResponse(environment, relation);
+      },
+    };
+    const worker = new ExecutionProfileProjectionWorker(config, source as never, repository);
+    await worker.runOnce();
+    expect((await repository.snapshot(workspaceId, "paper", profileId))?.document.relations["manager.strategies:strategies"].items).toHaveLength(1);
+
+    failStrategies = true;
+    await worker.runOnce();
+    const carried = (await repository.snapshot(workspaceId, "paper", profileId))?.document.relations["manager.strategies:strategies"];
+    expect(carried).toMatchObject({
+      availability: "AVAILABLE",
+      reason_code: "N31_RELATION_REFRESH_DEFERRED",
+      completeness: "PARTIAL",
+    });
+    expect(carried?.items).toHaveLength(1);
     await worker.onApplicationShutdown();
   });
 
@@ -1435,7 +1492,7 @@ describe("P4-D follow-on: resumable time-series drains", () => {
         if (!query.cursor) {
           response.source.data.items = [tailRow(1)];
           response.source.data.next_cursor = "held";
-        } else if (query.cursor === "held" && query.limit === 200) {
+        } else if (query.cursor === "held" && query.limit === initialSourcePageLimit("account_equity_snapshots")) {
           response.source.data.items = [tailRow(2), tailRow(3)];
           response.source.data.next_cursor = null;
         } else if (query.cursor === "held" && query.limit === 1) {

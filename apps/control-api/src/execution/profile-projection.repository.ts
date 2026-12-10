@@ -6,6 +6,7 @@ import { RetainedDataFlights } from "./retained-data-flights";
 import { EXECUTION_DATA_POOL, CONTROL_API_CONFIG, EXECUTION_DURABLE_MIRROR_WRITER } from "../tokens";
 import type { ControlApiConfig } from "../config";
 import type {
+  DurableMirrorConflictSummary,
   DurableMirrorRelationCursor,
   DurableMirrorRetainedRangeRows,
   DurableMirrorWriter,
@@ -147,6 +148,7 @@ export interface ProjectionCommitReceipt {
   outcome: "COMMITTED" | "QUARANTINED";
   changed: boolean;
   reasonCode: "EDS09B_DURABLE_OBSERVATION_QUARANTINED" | null;
+  conflictSummary?: DurableMirrorConflictSummary;
   /** Internal diagnostic coordinates only. They are never emitted to a browser on quarantine. */
   projectionEpoch: string;
   projectionSequence: number;
@@ -884,6 +886,7 @@ export class ExecutionProfileProjectionRepository {
           outcome: "QUARANTINED",
           changed: false,
           reasonCode: mirrorResult.reasonCode,
+          ...(mirrorResult.conflictSummary ? { conflictSummary: mirrorResult.conflictSummary } : {}),
           projectionEpoch,
           projectionSequence,
           payloadDigest,

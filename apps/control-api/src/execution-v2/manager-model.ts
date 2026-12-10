@@ -355,8 +355,12 @@ export function collectManagerRows(scope: AuthorizedExecutionReadScope, input: u
     if (!scopeAllowsField(scope, field)) fail("EXECUTION_READ_FIELD_POLICY_PENDING");
   if (surface === "FUND" && !scope.wholePopulation) fail("EXECUTION_READ_NOT_AVAILABLE", 404);
   validateQuery(scope, query);
+  const alphaCandidates = surface === "ALPHA" && resourceId
+    ? [...new Set([resourceId, resourceId.replace(/^alpha@v\d+@/, ""), `alpha@v1@${resourceId.replace(/^alpha@v\d+@/, "")}`])]
+    : null;
   const selected = (m: ManagerMember) => surface === "FUND" || surface === "FLEET" ||
-    m.tuple[surface === "PORTFOLIO" ? "portfolio_id" : surface === "ALPHA" ? "alpha_id" : surface === "ACCOUNT" ? "account_id" : "deployment_id"] === resourceId;
+    (surface === "ALPHA" && alphaCandidates ? alphaCandidates.includes(m.tuple.alpha_id) :
+      m.tuple[surface === "PORTFOLIO" ? "portfolio_id" : surface === "ACCOUNT" ? "account_id" : "deployment_id"] === resourceId);
   const active = doc.members.filter(m => m.valid_from_ms <= doc.as_of_ms && (m.valid_to_ms === null || m.valid_to_ms > doc.as_of_ms) &&
     projectionRowVisible(scope, m.tuple) && selected(m));
   const members = active.filter(m => !query.stage_filter.length || query.stage_filter.includes(m.stage));

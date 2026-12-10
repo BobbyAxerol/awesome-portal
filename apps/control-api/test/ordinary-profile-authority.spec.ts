@@ -44,12 +44,21 @@ describe("ordinary READ authority, independent of native and legacy policy", () 
     expect(selectOrdinaryProfileGrant(c, CHILD, "paper", DOMAIN)).toBeNull();
   });
   it("keeps environment and each Paper profile separate and refuses overlapping ambiguous seals", () => {
-    const { c, seal } = ordinaryFixture();
+    const { c, seal, owner, stan, child } = ordinaryFixture();
     expect(selectOrdinaryProfileGrant(c, CHILD, "live", DOMAIN)).toBeNull();
     expect(selectOrdinaryProfileGrant(c, CHILD, "paper", { ...DOMAIN, profile_id: "TEST_ONLY_OTHER_PAPER" })).toBeNull();
     c.state.head.profile_seals.push({ ...seal, domain: { ...DOMAIN, catalogue_sha256: "e".repeat(64) } });
     expect(selectOrdinaryProfileGrant(c, CHILD, "paper", DOMAIN.profile_id)).toBeNull();
     expect(selectOrdinaryProfileGrant(c, CHILD, "paper", DOMAIN)?.subject_user_id).toBe(CHILD);
+    // Rotating to a single new seal removes the old seal from head.profile_seals while old grants remain immutable in state.grants.
+    const nextDomain = { ...DOMAIN, catalogue_sha256: "1".repeat(64), profile_sha256: "2".repeat(64), field_policy_sha256: "3".repeat(64) };
+    const nextRef = "TEST_ONLY_seal74/serving-policy.json#" + "3".repeat(64);
+    c.state.head.profile_seals.splice(0, c.state.head.profile_seals.length, { ...seal, domain: nextDomain, field_policy_ref: nextRef });
+    c.state.grants.push(
+      { ...owner, grant_id: "TEST_ONLY-owner-r2", revision: "r2", domain: nextDomain, field_policy_ref: nextRef },
+      { ...stan, grant_id: "TEST_ONLY-stan-r2", revision: "r2", domain: nextDomain, field_policy_ref: nextRef },
+    );
+    expect(selectOrdinaryProfileGrant(c, STAN, "paper", DOMAIN.profile_id)?.domain.catalogue_sha256).toBe("1".repeat(64));
   });
   it("intersects a current legacy DENY conservatively, preserving its original revision", () => {
     const { c, child } = ordinaryFixture();

@@ -14,7 +14,7 @@ import {
   ProjectionCompleteness,
   ProjectionEnvironment,
   projectionDigest, ProjectionRow } from "./profile-projection.repository";
-import { DurableMirrorRelationCursor, DurableMirrorRetainedRangeRows } from "./durable-mirror.contract";
+import { DurableMirrorConflictSummary, DurableMirrorRelationCursor, DurableMirrorRetainedRangeRows } from "./durable-mirror.contract";
 import {
   managerRelationOperationByRelation,
   managerRelationOperationPolicy,
@@ -41,6 +41,20 @@ const MAXIMUM_SOURCE_PAGES = 10;
 // paced source admission — the budget is spent, never widened.
 const LADDER_MAXIMUM_SOURCE_PAGES = 50;
 const SOURCE_PAGE_LIMIT = 200;
+const ACCOUNT_EQUITY_INITIAL_PAGE_LIMIT = 200;
+
+/**
+ * Initial source page limit per relation. `account_equity_snapshots` is stepped up
+ * from 10 -> 50 -> 200 following PAPER_OKX_SWAP TERMINAL_PASS on combined facade image
+ * sha256:ea81e272b192249567514543a18f8abe9fa0f9cd04151862b223f9e32ec12405 (IDR-652
+ * CPU-bounded pages, per EDGE_TS_TO_CORE_FINAL_HANDOFF_MANAGER_READ_SCOPE_20261207.md)
+ * and stopping competing preview poller `portal-research-preview-control-api-ordinary-1`.
+ * Adaptive halving down to 1 on 413 (`N17B_SOURCE_RESPONSE_TOO_LARGE`) and
+ * non-ladder carry-forward remain active.
+ */
+export function initialSourcePageLimit(relation: string): number {
+  return relation === "account_equity_snapshots" ? ACCOUNT_EQUITY_INITIAL_PAGE_LIMIT : SOURCE_PAGE_LIMIT;
+}
 // command_journal only. Edge's primary key is a random UUIDv4 (not time
 // ordered: 2,762 of 5,497 adjacent pairs go backwards in accepted_at), the
 // facade serves limit+cursor only, ascending PK, no sort/filter/reverse, and
@@ -199,14 +213,14 @@ export class ExecutionProfileProjectionWorker implements OnApplicationBootstrap,
           // transient rejection) must defer the refresh, never erase the
           // mirror. A relation that never delivered rows keeps its honest
           // UNAVAILABLE envelope.
-          const carried = binding.ladder
+          const carried = binding.ladder || shouldDeferNonLadderRefresh(error)
             ? previousRelations[`${binding.sourceId}:${binding.relation}`]
             : undefined;
           if (carried && carried.items.length > 0) {
             results.push({
               spec: { key: binding.key, binding }, page: null,
               state: "PARTIAL" as const,
-              reasonCode: "N31_LADDER_REFRESH_DEFERRED",
+              reasonCode: binding.ladder ? "N31_LADDER_REFRESH_DEFERRED" : "N31_RELATION_REFRESH_DEFERRED",
               carryForward: carried,
             });
             continue;
@@ -328,7 +342,7 @@ export class ExecutionProfileProjectionWorker implements OnApplicationBootstrap,
             ...carried,
             source_catalogue_sha256: catalogueSeal,
             items: kept.rows,
-            reason_code: "N31_LADDER_REFRESH_DEFERRED",
+            reason_code: item.reasonCode ?? (binding.ladder ? "N31_LADDER_REFRESH_DEFERRED" : "N31_RELATION_REFRESH_DEFERRED"),
             completeness: "PARTIAL" as const,
           }];
         }
@@ -419,10 +433,16 @@ export class ExecutionProfileProjectionWorker implements OnApplicationBootstrap,
       if (receipt.outcome === "QUARANTINED") {
         // A retained current/range fact changed beneath the same source key.
         // The forensic batch is committed, but it must not refresh the
-        // browser-visible projection or revision stream.  Surface one typed
-        // cycle failure so the paced worker retries only after the source is
-        // coherent again.
-        throw new Error(receipt.reasonCode ?? "EDS09B_DURABLE_OBSERVATION_QUARANTINED");
+        // browser-visible projection or revision stream. Record a durable
+        // recovery cooldown before throwing so the worker stops hammering Edge
+        // every poll interval while still failing closed on runOnce().
+        const detail = formatConflictSummary(receipt.conflictSummary);
+        const quarantineError = Object.assign(
+          new Error(receipt.reasonCode ?? "EDS09B_DURABLE_OBSERVATION_QUARANTINED"),
+          detail ? { detail } : {},
+        );
+        await this.deferProfile(environment, profileId, quarantineError).catch(() => undefined);
+        throw quarantineError;
       }
       // Clear a persisted recovery gate only after the snapshot/epoch/journal
       // transaction has committed.  A successful source read that cannot be
@@ -487,10 +507,11 @@ export class ExecutionProfileProjectionWorker implements OnApplicationBootstrap,
         declared_completeness: declaredCounts, source_projected_total: sourceTotal,
       }));
     };
+    const initialLimit = initialSourcePageLimit(binding.relation);
     for (let pageNumber = 0; pageNumber < pageBudget; pageNumber += 1) {
       const response = await this.source.relationForProjection(
         workspaceId, environment, binding.screenId, binding.sourceId, binding.relation,
-        { limit: SOURCE_PAGE_LIMIT, ...(cursor ? { cursor } : {}) },
+        { limit: initialLimit, ...(cursor ? { cursor } : {}) },
         operationPolicy,
         context.profileId,
       );
@@ -714,7 +735,15 @@ function worseCompleteness(left: ManagerPage["completeness"], right: ManagerPage
 /** A validator's named reason, kept to a plain character set and 200 characters — never a row, a value or a secret. */
 function safeDetail(error: unknown): string | undefined {
   const detail = typeof error === "object" && error !== null && "detail" in error ? (error as { detail?: unknown }).detail : undefined;
-  return typeof detail === "string" && detail.length > 0 ? detail.replace(/[^A-Za-z0-9 _:.,()-]/g, "").slice(0, 200) : undefined;
+  return typeof detail === "string" && detail.length > 0 ? detail.replace(/[^A-Za-z0-9 _:.,()=-]/g, "").slice(0, 200) : undefined;
+}
+
+function formatConflictSummary(summary: DurableMirrorConflictSummary | undefined): string | undefined {
+  if (!summary || summary.total <= 0) return undefined;
+  const parts = Object.entries(summary.relations)
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([relationKey, count]) => `${relationKey.split(":").pop() ?? relationKey}=${count}`);
+  return `conflicts=${summary.total}${parts.length > 0 ? ` ${parts.join(" ")}` : ""}`;
 }
 
 /**
@@ -821,6 +850,22 @@ function isTransientSourceFailure(error: unknown): boolean {
     "N13B_CONNECT_TIMEOUT",
     "N17B_RATE_LIMIT_QUEUE_TIMEOUT",
   ]).has(safeFailureCode(error));
+}
+
+function shouldDeferNonLadderRefresh(error: unknown): boolean {
+  const code = safeFailureCode(error);
+  const reason = safeSourceReasonCode(error);
+  // Explicit source/relation absence (N17B_SOURCE_RELATION_UNAVAILABLE, N22/N23
+  // profile-read not accepted, or MANAGER_V2_SOURCE_UNAVAILABLE) must stay
+  // honestly UNAVAILABLE on non-ladder current relations. Only carry forward
+  // prior non-ladder rows on transient contract/cursor/page-size rejections.
+  return (code === "N17B_SOURCE_REJECTED" && (
+    reason === "MANAGER_V2_SOURCE_CONTRACT_REJECTED" ||
+    reason === "CURSOR_REJECTED"
+  )) || (
+    code === "N17B_SOURCE_RESPONSE_TOO_LARGE" &&
+    reason === "MANAGER_V2_SOURCE_RESPONSE_TOO_LARGE"
+  );
 }
 
 function isSourceContractUnavailable(error: unknown): boolean {

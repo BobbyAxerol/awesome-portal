@@ -32,6 +32,11 @@ export interface DurableMirrorCommitInput {
   retainedRangeRows: DurableMirrorRetainedRangeRows;
 }
 
+export interface DurableMirrorConflictSummary {
+  total: number;
+  relations: Record<string, number>;
+}
+
 /**
  * A durable-mirror write is part of the same Portal observation admission as
  * the compatibility snapshot.  A range-row digest conflict is deliberately
@@ -40,7 +45,11 @@ export interface DurableMirrorCommitInput {
  */
 export type DurableMirrorCommitResult =
   | { outcome: "COMMITTED" | "DISABLED" }
-  | { outcome: "QUARANTINED"; reasonCode: "EDS09B_DURABLE_OBSERVATION_QUARANTINED" };
+  | {
+      outcome: "QUARANTINED";
+      reasonCode: "EDS09B_DURABLE_OBSERVATION_QUARANTINED";
+      conflictSummary?: DurableMirrorConflictSummary;
+    };
 
 /**
  * Kept as a narrow injection boundary so the legacy snapshot repository can

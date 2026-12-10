@@ -269,6 +269,128 @@ function countAggregates(value: unknown, errorPrefix: "N22" | "N23"): Record<str
   return output;
 }
 
+export type ManagerStructuredPrimitive = Scalar;
+export type ManagerStructuredValue =
+  | ManagerStructuredPrimitive
+  | readonly ManagerStructuredValue[]
+  | { readonly [key: string]: ManagerStructuredValue };
+
+export interface ManagerDecodedObject {
+  readonly value: Record<string, ManagerStructuredValue>;
+  readonly withheldKeys: number;
+}
+
+const OBJECT_SECRET_KEY =
+  /(?:^|_)(?:raw|secret|credential|password|token|dsn|cookie|auth|signature|apikey|api_key)(?:_|$)|^ok-access-|^x-mbx-apikey$/i;
+// eslint-disable-next-line no-control-regex
+const CONTROL_CHAR_RE = /[\u0000-\u001f\u007f-\u009f]/;
+const OBJECT_MAX_DEPTH = 16;
+const OBJECT_MAX_MEMBERS = 1_600;
+const OBJECT_MAX_KEY_BYTES = 512;
+const OBJECT_MAX_TEXT_BYTES = 1_048_576;
+const OBJECT_DECIMAL_RE = /^-?\d+(?:\.\d+)?$/;
+
+function decodeStructuredValue(
+  encoded: unknown,
+  errorPrefix: "N22" | "N23",
+  depth: number,
+  counter: { withheldKeys: number },
+): ManagerStructuredValue {
+  if (depth > OBJECT_MAX_DEPTH) {
+    throw contractError(`${errorPrefix}_MANAGER_OBJECT_DEPTH_EXCEEDED`);
+  }
+  const tagged = object(encoded, `${errorPrefix}_MANAGER_TAGGED_VALUE_INVALID`);
+  const kind = tagged.kind;
+  const item = tagged.value;
+  if (kind === "NULL" && (item === null || item === undefined)) return null;
+  if (kind === "BOOLEAN" && typeof item === "boolean") return item;
+  if (kind === "INTEGER") {
+    if (typeof item === "number" && managerIntegerOrder(item) !== null) return item;
+    if (typeof item === "string" && managerIntegerOrder(item) !== null) return item;
+    throw contractError(`${errorPrefix}_MANAGER_VALUE_KIND_NOT_ACCEPTED`);
+  }
+  if (kind === "DECIMAL") {
+    if (
+      typeof item === "string" &&
+      Buffer.byteLength(item, "utf8") <= 256 &&
+      OBJECT_DECIMAL_RE.test(item)
+    ) {
+      return item;
+    }
+    throw contractError(`${errorPrefix}_MANAGER_VALUE_KIND_NOT_ACCEPTED`);
+  }
+  if (kind === "TEXT") {
+    if (
+      typeof item === "string" &&
+      item.length >= 1 &&
+      Buffer.byteLength(item, "utf8") <= OBJECT_MAX_TEXT_BYTES &&
+      !CONTROL_CHAR_RE.test(item)
+    ) {
+      return item;
+    }
+    throw contractError(`${errorPrefix}_MANAGER_VALUE_KIND_NOT_ACCEPTED`);
+  }
+  if (kind === "TIMESTAMP") {
+    if (
+      typeof item === "string" &&
+      item.length <= 64 &&
+      !CONTROL_CHAR_RE.test(item) &&
+      Number.isFinite(Date.parse(item))
+    ) {
+      return item;
+    }
+    throw contractError(`${errorPrefix}_MANAGER_VALUE_KIND_NOT_ACCEPTED`);
+  }
+  if (kind === "ARRAY") {
+    if (!Array.isArray(item) || item.length > OBJECT_MAX_MEMBERS) {
+      throw contractError(`${errorPrefix}_MANAGER_VALUE_KIND_NOT_ACCEPTED`);
+    }
+    return item.map((entry) => decodeStructuredValue(entry, errorPrefix, depth + 1, counter));
+  }
+  if (kind === "OBJECT") {
+    const members = object(item, `${errorPrefix}_MANAGER_TAGGED_VALUE_INVALID`);
+    const entries = Object.entries(members);
+    if (entries.length > OBJECT_MAX_MEMBERS) {
+      throw contractError(`${errorPrefix}_MANAGER_VALUE_KIND_NOT_ACCEPTED`);
+    }
+    const decoded: Record<string, ManagerStructuredValue> = Object.create(null);
+    for (const [key, nested] of entries) {
+      if (key.length < 1 || Buffer.byteLength(key, "utf8") > OBJECT_MAX_KEY_BYTES || CONTROL_CHAR_RE.test(key)) {
+        throw contractError(`${errorPrefix}_MANAGER_TAGGED_VALUE_INVALID`);
+      }
+      if (OBJECT_SECRET_KEY.test(key)) {
+        counter.withheldKeys += 1;
+        continue;
+      }
+      decoded[key] = decodeStructuredValue(nested, errorPrefix, depth + 1, counter);
+    }
+    return decoded;
+  }
+  throw contractError(`${errorPrefix}_MANAGER_VALUE_KIND_NOT_ACCEPTED`);
+}
+
+/**
+ * Decodes a tagged `OBJECT` column (e.g., `orders.raw_request`, `orders.raw_response`,
+ * `fills.raw`, `*.metadata`) with Edge-compatible bounds: depth <= 16, members <= 1,600,
+ * non-empty sanitized keys/TEXT strings, nested `NULL` values preserving their keys,
+ * and recursive secret-key scrubbing that increments `withheldKeys`.
+ */
+export function decodeTaggedManagerObject(
+  value: unknown,
+  errorPrefix: "N22" | "N23" = "N22",
+): ManagerDecodedObject {
+  const tagged = object(value, `${errorPrefix}_MANAGER_TAGGED_VALUE_INVALID`);
+  if (tagged.kind !== "OBJECT") {
+    throw contractError(`${errorPrefix}_MANAGER_VALUE_KIND_NOT_ACCEPTED`);
+  }
+  const counter = { withheldKeys: 0 };
+  const decoded = decodeStructuredValue(tagged, errorPrefix, 0, counter);
+  return {
+    value: decoded as Record<string, ManagerStructuredValue>,
+    withheldKeys: counter.withheldKeys,
+  };
+}
+
 function taggedValue(value: unknown, errorPrefix: "N22" | "N23"): Scalar | readonly Scalar[] {
   const tagged = object(value, `${errorPrefix}_MANAGER_TAGGED_VALUE_INVALID`);
   const kind = tagged.kind;

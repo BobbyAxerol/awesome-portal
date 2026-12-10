@@ -526,6 +526,13 @@ const EnvSchema = z.object({
   // itself is active. Browser reads are a later, per-screen cutover.
   FEATURE_EXECUTION_DURABLE_MIRROR: z.enum(["true", "false"]).default("false"),
   FEATURE_EXECUTION_DURABLE_MIRROR_READS: z.enum(["true", "false"]).default("false"),
+  // Opt-in rollback/sequence-reset supersede ONLY for simulated environments
+  // (paper / sandbox) when incoming.ts >= existing.ts. Hard-coded forbidden for
+  // live, which always strictly quarantines on any range digest conflict.
+  EXECUTION_DURABLE_MIRROR_SIMULATED_SUPERSEDE: z.enum(["true", "false"]).default("false"),
+  // Bounded retention window (seconds) for non-current durable mirror
+  // observations and unreferenced historical batches/revisions.
+  EXECUTION_DURABLE_MIRROR_OBSERVATION_RETENTION_SECONDS: z.coerce.number().int().min(3_600).max(2_592_000).default(86_400),
   // Venue public klines for the Trade Replay market context (BR-EX-50 gap).
   // Off by default: an outbound call to a public venue endpoint is an operator
   // decision, and the envelope always names it VENUE_PUBLIC_MARKET_DATA.

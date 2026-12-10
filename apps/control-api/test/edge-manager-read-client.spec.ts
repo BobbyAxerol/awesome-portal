@@ -128,8 +128,12 @@ describe("contract cross-check against the Edge's own documents", () => {
       projectionBody("order", Array.from({ length: 201 }, () => record())),
     ]) expect(edgeManagerProjectionEnvelopeSchema.safeParse(bad).success).toBe(false);
     const deep = (n: number): unknown => n === 0 ? { kind: "NULL", value: null } : { kind: "ARRAY", value: [deep(n - 1)] };
+    const deepObj = (n: number): unknown => n === 0 ? { kind: "NULL", value: null } : { kind: "OBJECT", value: { msg: { kind: "NULL", value: null }, tag: { kind: "NULL", value: null }, child: deepObj(n - 1) } };
     expect(edgeManagerProjectionEnvelopeSchema.safeParse(projectionBody("order", [{ ...record(), fields: { a: deep(16) } }])).success).toBe(true);
     expect(edgeManagerProjectionEnvelopeSchema.safeParse(projectionBody("order", [{ ...record(), fields: { a: deep(17) } }])).success).toBe(false);
+    expect(edgeManagerProjectionEnvelopeSchema.safeParse(projectionBody("order", [{ ...record(), fields: { raw_response: deepObj(16) } }])).success).toBe(true);
+    expect(edgeManagerProjectionEnvelopeSchema.safeParse(projectionBody("order", [{ ...record(), fields: { raw_response: deepObj(17) } }])).success).toBe(false);
+    expect(edgeManagerProjectionEnvelopeSchema.safeParse(projectionBody("order", [{ ...record(), fields: { raw_response: { kind: "OBJECT", value: { msg: { kind: "TEXT", value: "" } } } } }])).success).toBe(false);
     const cat = catalogueBody();
     expect(edgeManagerCatalogueEnvelopeSchema.safeParse({ ...cat, data: { ...cat.data, relation_count: 3 } }).success).toBe(false);
     expect(edgeManagerCatalogueEnvelopeSchema.safeParse({ ...cat, data: { ...cat.data, catalogue_revision: `sha256:${"b".repeat(64)}` } }).success).toBe(false);
@@ -230,6 +234,38 @@ describe("Edge Manager read client over real TLS1.3/mTLS (synthetic wire)", () =
     expect(JSON.stringify(out)).not.toMatch(/rk_a|rk_b|internal|record_key/);
     expect(Object.isFrozen(out.data)).toBe(true);
     expect(lane.received[0]).toMatchObject({ method: "GET", path: "/internal/v2/manager/projections/order?limit=50&cursor=abc-DEF_1" });
+  });
+
+  it("preserves granted tagged OBJECT columns with nested NULL values while counting withheld cells", async () => {
+    const rawResponseObj = {
+      kind: "OBJECT",
+      value: {
+        code: { kind: "TEXT", value: "0" },
+        msg: { kind: "NULL", value: null },
+        tag: { kind: "NULL", value: null },
+      },
+    };
+    const item = {
+      ...record("rk_obj"),
+      fields: {
+        id: { kind: "INTEGER", value: 7 },
+        raw_response: rawResponseObj,
+        secret_note: { kind: "TEXT", value: "ungranted-secret" },
+      },
+    };
+    const lane = await endpoint((_r, res) => send(res, 200, projectionBody("order", [item])));
+    const c = client(lane.origin, { grants: { projections: { order: ["id", "raw_response"] } } });
+    const out = await c.projection("order", { limit: 10 }); await drained(c);
+    expect(out.kind).toBe("AVAILABLE");
+    if (out.kind !== "AVAILABLE") return;
+    expect(out.data.withheld_field_cells).toBe(1);
+    expect(out.data.items[0]!.fields).toEqual({
+      id: { kind: "INTEGER", value: 7 },
+      raw_response: rawResponseObj,
+    });
+    expect(Object.hasOwn((out.data.items[0]!.fields.raw_response as { value: Record<string, unknown> }).value, "msg")).toBe(true);
+    expect(Object.hasOwn((out.data.items[0]!.fields.raw_response as { value: Record<string, unknown> }).value, "tag")).toBe(true);
+    expect(JSON.stringify(out)).not.toMatch(/ungranted-secret|rk_obj/);
   });
 
   it("defaults the page size to the Edge default and never widens a query", async () => {

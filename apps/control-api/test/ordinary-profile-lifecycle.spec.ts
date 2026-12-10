@@ -25,7 +25,7 @@ function input(over: Partial<AccessProfileBuildInput> = {}): AccessProfileBuildI
 }
 const current = () => buildAccessProfileArtifact(input());
 const sha = (bytes: string) => createHash("sha256").update(bytes).digest("hex");
-function request(operation: "BOOTSTRAP" | "RENEW" | "HOT_ADD", next = input(), expected: string | null = null) {
+function request(operation: "BOOTSTRAP" | "RENEW" | "HOT_ADD" | "ROTATE_SEAL", next = input(), expected: string | null = null) {
   return { schema_version: "portal.ordinary-profile-lifecycle.v1", operation, expected_current_sha256: expected, next };
 }
 function hotInput(): AccessProfileBuildInput {
@@ -83,6 +83,61 @@ describe("ordinary offline lifecycle candidates", () => {
       valid_from_ms: FROM + TERM + DAY, profiles }), second.artifact.sha256), second.artifact.bytes);
     expect(third.predecessor!.artifact_sha256).toBe(second.artifact.sha256);
     expect(third.installed).toBe(false);
+  });
+  it("rotate-seal replaces the rotated profile seal while preserving unrotated windows and refusing no-op or dropped scope", () => {
+    const first = buildOrdinaryProfileLifecycle(request("BOOTSTRAP", hotInput()));
+    const rotated = input({
+      policy_revision: "TEST_ONLY-r3",
+      valid_from_ms: FROM + DAY,
+      profiles: [
+        profile({
+          version: 2,
+          catalogue_sha256: "1".repeat(64),
+          profile_sha256: "2".repeat(64),
+          field_policy_sha256: "3".repeat(64),
+          field_policy_dir: "TEST_ONLY_seal74",
+        }),
+        profile({
+          profile_key: "sandbox-test",
+          profile_id: "TEST_ONLY_SANDBOX",
+          environment: "sandbox",
+          catalogue_sha256: "d".repeat(64),
+          profile_sha256: "e".repeat(64),
+          field_policy_sha256: "f".repeat(64),
+        }),
+      ],
+    });
+    const out = buildOrdinaryProfileLifecycle(request("ROTATE_SEAL", rotated, first.artifact.sha256), first.artifact.bytes);
+    expect(out.artifact.document.policy.manager_read_domains).toHaveLength(2);
+    expect(out.artifact.document.policy.manager_read_domains!.find(s => s.domain.profile_id === "TEST_ONLY_PAPER")?.domain.catalogue_sha256).toBe("1".repeat(64));
+    expect(out.artifact.document.policy.manager_read_domains!.find(s => s.domain.profile_id === "TEST_ONLY_SANDBOX")?.valid_from_ms).toBe(FROM + DAY);
+    expect(() => buildOrdinaryProfileLifecycle(
+      request("ROTATE_SEAL", input({ ...hotInput(), policy_revision: "TEST_ONLY-noop" }), first.artifact.sha256),
+      first.artifact.bytes,
+    )).toThrowError(new OrdinaryProfileLifecycleError("ORDINARY_PROFILE_OPERATION_MISMATCH"));
+    expect(() => buildOrdinaryProfileLifecycle(
+      request("ROTATE_SEAL", input({ policy_revision: "TEST_ONLY-drop", profiles: [profile({ catalogue_sha256: "1".repeat(64) })] }), first.artifact.sha256),
+      first.artifact.bytes,
+    )).toThrowError(new OrdinaryProfileLifecycleError("ORDINARY_PROFILE_OPERATION_MISMATCH"));
+    // Narrowing principal_workspace_pins to a subset keeping OWNER succeeds; adding an unpinned principal fails.
+    const narrowed = buildOrdinaryProfileLifecycle(
+      request("ROTATE_SEAL", {
+        ...rotated,
+        policy_revision: "TEST_ONLY-r4",
+        target: { ...target, principal_workspace_pins: [{ user_id: OWNER, workspace_id: WS }] },
+        users: [{ user_id: OWNER, role: "OWNER", granted_by: OWNER, profiles: "ALL" }],
+      }, first.artifact.sha256),
+      first.artifact.bytes,
+    );
+    expect(narrowed.artifact.document.target.principal_workspace_pins).toEqual([{ user_id: OWNER, workspace_id: WS }]);
+    expect(() => buildOrdinaryProfileLifecycle(
+      request("ROTATE_SEAL", {
+        ...rotated,
+        policy_revision: "TEST_ONLY-r5",
+        target: { ...target, principal_workspace_pins: [...target.principal_workspace_pins, { user_id: "TEST_ONLY_new", workspace_id: WS }] },
+      }, first.artifact.sha256),
+      first.artifact.bytes,
+    )).toThrowError(new OrdinaryProfileLifecycleError("ORDINARY_PROFILE_TARGET_CHANGED"));
   });
   it("rejects a stale/wrong SHA and even valid JSON whose exact bytes differ from the pin", () => {
     const before = current(), next = input({ policy_revision: "TEST_ONLY-r2", valid_from_ms: FROM + TERM });

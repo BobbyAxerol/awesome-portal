@@ -862,3 +862,80 @@ describe("BE-B1 emitted effective_at_ms, per-deployment allocation time and the 
     expect(managerModelDocument.safeParse({ ...withSupersedes, unknown_top: 1 }).success).toBe(false);
   });
 });
+
+describe("Seal 74 S7 runtime lifecycle/health enums and budget/allocation statement facts", () => {
+  it("admits REDUCING/HALTED/ARCHIVED lifecycle, HALTED_*/RETIRED health, and per-member allocation/budget facts into PORTFOLIO and FUND statements", async () => {
+    const f = await fixture({ full: true });
+    const isTuple = (mTuple: { alpha_id: string; portfolio_id: string }, ref: { alpha_id: string; portfolio_id: string }) =>
+      mTuple.alpha_id === ref.alpha_id && mTuple.portfolio_id === ref.portfolio_id;
+    f.doc.members = f.doc.members.map(m => ({
+      ...m,
+      ...(isTuple(m.tuple, OWN)
+        ? { lifecycle: "REDUCING", health: "HALTED_PROTECTIVE", source_state: "FRESH" }
+        : isTuple(m.tuple, PEER)
+          ? { lifecycle: "HALTED", health: "HALTED_ADMINISTRATIVE", source_state: "STALE" }
+          : { lifecycle: "ARCHIVED", health: "RETIRED", source_state: "MISSING" }),
+    }));
+    f.doc.facts = [
+      fact(OWN, "alloc-own", "100", { kind: "allocation" }),
+      fact(PEER, "alloc-peer", "200", { kind: "allocation" }),
+      fact(PRIVATE, "alloc-priv", "350", { kind: "allocation" }),
+      fact(OWN, "init-own", "500", { kind: "initial_budget" }),
+      fact(PEER, "init-peer", "400", { kind: "initial_budget" }),
+      fact(PRIVATE, "init-priv", "100", { kind: "initial_budget" }),
+      fact(OWN, "curr-own", "450", { kind: "current_budget" }),
+      fact(PEER, "curr-peer", "380", { kind: "current_budget" }),
+      fact(PRIVATE, "curr-priv", "90", { kind: "current_budget" }),
+    ];
+
+    expect(managerModelDocument.safeParse(f.doc).success).toBe(true);
+
+    const fleet = f.read({});
+    expect(fleet.items).toHaveLength(3);
+    const findRow = (ref: { alpha_id: string; portfolio_id: string }) =>
+      fleet.items.find(row => row.alpha_id === ref.alpha_id && row.portfolio_id === ref.portfolio_id);
+    expect(findRow(OWN)).toMatchObject({
+      lifecycle: "REDUCING",
+      health: "HALTED_PROTECTIVE",
+      source_state: "FRESH",
+      metrics: { allocation: { availability: "AVAILABLE", value: "100" } },
+    });
+    expect(findRow(PEER)).toMatchObject({
+      lifecycle: "HALTED",
+      health: "HALTED_ADMINISTRATIVE",
+      source_state: "STALE",
+      metrics: { allocation: { availability: "AVAILABLE", value: "200" } },
+    });
+    expect(findRow(PRIVATE)).toMatchObject({
+      lifecycle: "ARCHIVED",
+      health: "RETIRED",
+      source_state: "MISSING",
+      metrics: { allocation: { availability: "AVAILABLE", value: "350" } },
+    });
+
+    const grouped = f.read({ group_by: ["portfolio_id"] });
+    const groupFor = (portfolioId: string) => grouped.groups.find(g =>
+      g.key.some(k => k.field === "portfolio_id" && k.value === portfolioId),
+    );
+    expect(groupFor(OWN.portfolio_id)?.economic_partitions[0].metrics.allocation).toMatchObject({
+      availability: "AVAILABLE",
+      value: "300",
+    });
+    expect(groupFor(PRIVATE.portfolio_id)?.economic_partitions[0].metrics.allocation).toMatchObject({
+      availability: "AVAILABLE",
+      value: "350",
+    });
+
+    const ownPortfolioMetrics = f.read({}, "PORTFOLIO", OWN.portfolio_id).capital_statements[0].metrics;
+    expect(ownPortfolioMetrics.initial_budget).toMatchObject({ availability: "AVAILABLE", value: "900" });
+    expect(ownPortfolioMetrics.current_budget).toMatchObject({ availability: "AVAILABLE", value: "830" });
+
+    const privatePortfolioMetrics = f.read({}, "PORTFOLIO", PRIVATE.portfolio_id).capital_statements[0].metrics;
+    expect(privatePortfolioMetrics.initial_budget).toMatchObject({ availability: "AVAILABLE", value: "100" });
+    expect(privatePortfolioMetrics.current_budget).toMatchObject({ availability: "AVAILABLE", value: "90" });
+
+    const fundMetrics = f.read({}, "FUND").capital_statements[0].metrics;
+    expect(fundMetrics.initial_budget).toMatchObject({ availability: "AVAILABLE", value: "1000" });
+    expect(fundMetrics.current_budget).toMatchObject({ availability: "AVAILABLE", value: "920" });
+  });
+});

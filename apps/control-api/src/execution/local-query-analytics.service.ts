@@ -856,9 +856,15 @@ interface SubjectDepth {
   queries: number;
 }
 
+function alphaIdCandidates(id: string): readonly string[] {
+  const bare = id.replace(/^alpha@v\d+@/, "");
+  return [...new Set([id, bare, `alpha@v1@${bare}`])];
+}
+
 function resolveStrategyId(snapshot: ProfileProjectionSnapshot, alphaId: string): string {
+  const candidates = alphaIdCandidates(alphaId);
   for (const row of snapshot.document.relations["manager.strategies:strategies"]?.items ?? []) {
-    if (row.fields.alpha_id === alphaId || row.fields.strategy_id === alphaId) {
+    if (candidates.includes(String(row.fields.alpha_id ?? "")) || candidates.includes(String(row.fields.strategy_id ?? ""))) {
       const strategyId = row.fields.strategy_id;
       if (typeof strategyId === "string" && strategyId.length > 0) return strategyId;
     }
@@ -1082,9 +1088,10 @@ function selectSubject(
   const accountIds = new Set<string>();
   const portfolioIds = new Set<string>();
   if (kind === "alpha") {
-    strategyIds.add(id);
+    const candidates = alphaIdCandidates(id);
+    for (const c of candidates) strategyIds.add(c);
     for (const row of all.strategies) {
-      if (text(row, "alpha_id") === id || text(row, "strategy_id") === id) {
+      if (candidates.includes(text(row, "alpha_id") ?? "") || candidates.includes(text(row, "strategy_id") ?? "")) {
         const strategyId = text(row, "strategy_id"); if (strategyId) strategyIds.add(strategyId);
       }
     }

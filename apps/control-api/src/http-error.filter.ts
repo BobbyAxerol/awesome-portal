@@ -70,7 +70,7 @@ export class HttpErrorFilter implements ExceptionFilter {
     // matching the route contract and avoiding cached authorization results.
     if ((request.method === "GET" || request.method === "HEAD") &&
       (/^\/api\/v1\/execution\/governance\/approvals\/[^/?]+\/evidence(?:\?|$)/.test(request.url) ||
-        /^\/api\/v1\/execution\/observed\/overview(?:\?|$)/.test(request.url))) {
+        /^\/api\/v1\/execution\/observed\/(?:overview(?:\/series)?|portfolios|alphas(?:\/[^/?]+)?)(?:\?|$)/.test(request.url))) {
       void reply.header("Cache-Control", "private, no-store");
     }
     if (exception instanceof Error && (exception as Error & {code?:string}).code === "EXECUTION_POOL_BUSY") {
