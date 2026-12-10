@@ -32,6 +32,7 @@ if portal_is_maintainer; then
   if [[ "${PORTAL_PRECOMMIT_LANE:-full}" == "affected" ]]; then
     (cd "${ROOT_DIR}/apps/portal" && sha256sum -c strategy/PROTECTED_SHA256)
     python3 "${ROOT_DIR}/packages/contracts/tooling/snapshot.py" --check
+    node "${ROOT_DIR}/scripts/research-loop-v11/p01-baseline.mjs" --live-routes
     bash "${ROOT_DIR}/scripts/refresh-release-integrity-ledgers.sh" --check
     printf 'Affected-lane hint for staged changes:\n'
     git diff --cached --name-only
