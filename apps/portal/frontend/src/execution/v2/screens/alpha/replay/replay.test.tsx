@@ -78,7 +78,7 @@ describe("the page", () => {
     expect(screen.queryByText("Interval", { selector: ".exec-blk-chip-label" })).toBeNull();
     expect(props().interval).toBe("1h");
     expect(props().plain).toBe(true);
-    expect(chip("Book")).toBe("Book Real-funded");
+    expect(chip("Book")).toBe("Book Paper");
     expect(chip("Account")).toBe("Account acct_binance_02");
     expect(props().intervalNote).toBe("Interval derived from the strategy id");
   });
@@ -112,12 +112,12 @@ describe("candles are qualified by the venue source, per symbol", () => {
     const { callsTo } = mount();
     await settled();
     const venue = new URL(callsTo("venue-candles")[0], "http://portal.test").searchParams;
-    expect(Object.fromEntries(venue)).toMatchObject({ environment: "live", venue: "BINANCE", market: "USDM", symbol: "BTCUSDT", interval: "1h" });
+    expect(Object.fromEntries(venue)).toMatchObject({ environment: "paper", venue: "BINANCE", market: "USDM", symbol: "BTCUSDT", interval: "1h" });
     const from = Number(venue.get("from_ms"));
     const to = Number(venue.get("to_ms"));
     expect(to - from).toBeGreaterThan(6 * 3_600_000);
     const context = new URL(callsTo("/market/candles")[0], "http://portal.test").searchParams;
-    expect(Object.fromEntries(context)).toMatchObject({ environment: "live", venue: "BINANCE", instrument: "BTCUSDT", interval: "1h" });
+    expect(Object.fromEntries(context)).toMatchObject({ environment: "paper", venue: "BINANCE", instrument: "BTCUSDT", interval: "1h" });
   });
 
   it("candles that come back empty are not qualified either", async () => {

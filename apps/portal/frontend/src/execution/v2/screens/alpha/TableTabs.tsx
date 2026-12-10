@@ -15,6 +15,10 @@ import { Flag } from "../../Flag";
 import { AbsentValue, NaWhy, NotAvailableLine, SectionPanel, type UnavailableFact } from "../../blocks";
 import { PanelState } from "../../../components/states";
 import { formatAsOf } from "../../boundary";
+import { shortDeploymentId } from "../../opaqueId";
+import type { ObservedAlphaDeep, ObservedAlphaItem } from "../../readers/observedAnalytics";
+import type { ObservedAsync } from "../../readers/useObservedAnalytics";
+import { LiveMarketRegimeBanner, RegimeDeepBlocks } from "./RegimeDeepBlocks";
 import { Dec, At, Na } from "./cells";
 import { ROW_CAP, type DeploymentFinancial, type DeploymentRow, type PositionRow, type ReconRow } from "./model";
 import { Np, WhyMark } from "./np";
@@ -55,14 +59,17 @@ export interface DeploymentsTabProps {
   unplaced?: number;
   /** Set when the response is the bounded shape. */
   withheld?: string | null;
+  /** Core Observed alpha item for allocation / net PnL fallback when S7 omits them. */
+  observedAlpha?: ObservedAlphaItem | null;
 }
 
-export function DeploymentsTab({ rows, linkTo, scopedNoTotals = null, unplaced = 0, withheld = null }: DeploymentsTabProps) {
+export function DeploymentsTab({ rows, linkTo, scopedNoTotals = null, unplaced = 0, withheld = null, observedAlpha = null }: DeploymentsTabProps) {
   const shown = rows.slice(0, ROW_CAP);
   const scoped = scopedNoTotals !== null;
+  const obsMatch = (r: DeploymentRow) => observedAlpha !== null && (observedAlpha.deploymentId === r.id || (rows.length === 1 && r.env === "paper"));
   const columns: CardsColumn<DeploymentRow>[] = [
     { key: "stage", label: "Stage", render: (r) => <span className="exec-alp2-stage" data-stage={r.stage ?? "unknown"}><i aria-hidden="true" />{r.stageLabel}{r.stage === null && scoped ? <WhyMark name="Stage, reason" reason="Canary or Live is not stated by the scoped body" /> : null}</span> },
-    { key: "deployment", label: "Deployment", render: (r) => <Link className="exec-blk-link" to={linkTo(r.href)}>{r.id}</Link> },
+    { key: "deployment", label: "Deployment", render: (r) => <Link className="exec-blk-link" to={linkTo(r.href)} title={r.id}>{shortDeploymentId(r.id)}</Link> },
     {
       key: "account",
       label: "Account · portfolio",
@@ -75,14 +82,28 @@ export function DeploymentsTab({ rows, linkTo, scopedNoTotals = null, unplaced =
     },
     { key: "runtime", label: "Runtime", render: (r) => <Flag kind={r.runtime.kind} label={r.runtime.label} size="sm" /> },
     { key: "venue", label: "Venue", render: (r) => r.venue ?? <Na /> },
-    { key: "allocation", label: "Allocated, current", numeric: true, render: (r) => (scoped && r.allocation === null ? <span><Np id="FE-005" /><WhyMark name="Totals, reason" reason={scopedNoTotals} /></span> : <Dec value={r.allocation} currency={r.currency} />) },
+    {
+      key: "allocation",
+      label: "Allocated, current",
+      numeric: true,
+      render: (r) => {
+        if (r.allocation !== null) return <Dec value={r.allocation} currency={r.currency} />;
+        if (obsMatch(r) && observedAlpha?.allocation != null) return <Dec value={observedAlpha.allocation} currency={observedAlpha.currency} />;
+        return scoped ? <span><Np id="FE-005" /><WhyMark name="Totals, reason" reason={scopedNoTotals} /></span> : <Dec value={r.allocation} currency={r.currency} />;
+      },
+    },
     {
       key: "net",
       label: "Net PnL, current",
       numeric: true,
-      render: (r) => (scoped
-        ? r.financial !== undefined ? <FinancialCell f={r.financial} member="netPnl" fallbackCurrency={r.currency} signed /> : <span><Np id="FE-005" /><WhyMark name="Totals, reason" reason={scopedNoTotals} /></span>
-        : <Dec value={r.netPnl} currency={r.currency} signed />),
+      render: (r) => {
+        if (!scoped && r.netPnl !== null) return <Dec value={r.netPnl} currency={r.currency} signed />;
+        if (scoped && r.financial !== undefined && r.financial.netPnl !== null) return <FinancialCell f={r.financial} member="netPnl" fallbackCurrency={r.currency} signed />;
+        if (obsMatch(r) && observedAlpha?.netPnl != null) return <Dec value={observedAlpha.netPnl} currency={observedAlpha.currency} signed />;
+        return scoped
+          ? r.financial !== undefined ? <FinancialCell f={r.financial} member="netPnl" fallbackCurrency={r.currency} signed /> : <span><Np id="FE-005" /><WhyMark name="Totals, reason" reason={scopedNoTotals} /></span>
+          : <Dec value={r.netPnl} currency={r.currency} signed />;
+      },
     },
     { key: "equity", label: "Equity", numeric: true, render: (r) => (r.financial !== undefined ? <FinancialCell f={r.financial} member="equity" fallbackCurrency={r.currency} /> : <NaWhy />) },
   ];
@@ -131,30 +152,53 @@ export function DeploymentsTab({ rows, linkTo, scopedNoTotals = null, unplaced =
 
 /* ── evidence ─────────────────────────────────────────────────────────────── */
 
-export function EvidenceTab({ view, researchReason }: { view: AlphaView | null; researchReason: string | null }) {
+export function EvidenceTab({
+  view,
+  researchReason,
+  observedEvidence = null,
+}: {
+  view: AlphaView | null;
+  researchReason: string | null;
+  observedEvidence?: ObservedAlphaItem["researchEvidence"] | null;
+}) {
   const here = view !== null && view.present ? view : null;
+  const linked = observedEvidence?.state === "LINKED";
+  const bindingText = researchReason === "N28_RESEARCH_EVIDENCE_JOIN_NOT_ACTIVATED"
+    ? "No backtest run linked in Core research registry yet."
+    : researchReason;
   return (
-    <SectionPanel title="Research Evidence">
-      {here !== null && here.name === null && here.version === null ? null : (
+    <SectionPanel title="Research Evidence" aside={linked ? "Linked" : undefined}>
+      {here !== null && here.name === null && here.version === null && !linked ? null : (
         <table className="exec-alp2-kv">
           <tbody>
-            <tr><th scope="row">Alpha version</th><td>{here ? here.titleWithVersion : <Na />}</td></tr>
+            {here ? <tr><th scope="row">Alpha version</th><td>{here.titleWithVersion}</td></tr> : null}
+            {linked && observedEvidence ? (
+              <>
+                <tr><th scope="row">Bound research run</th><td className="exec-blk-id">{observedEvidence.runId ?? <Na />}</td></tr>
+                <tr><th scope="row">Dataset</th><td className="exec-blk-id">{observedEvidence.datasetId ?? <Na />}</td></tr>
+                <tr><th scope="row">Run status</th><td>{observedEvidence.status ?? <Na />}</td></tr>
+              </>
+            ) : null}
           </tbody>
         </table>
       )}
-      <NotAvailableLine
-        facts={[
-          { label: "Bound research run", id: "FE-029" },
-          { label: "Parameters", id: "FE-029" },
-          { label: "Parameter bundle", id: "FE-029" },
-          { label: "Evidence", id: "FE-029" },
-          { label: "Provenance", id: "FE-029" },
-          { label: "Artifact available", id: "FE-029" },
-        ]}
-        className="exec-alp2-nal"
-      />
-      {researchReason !== null ? (
-        <p className="exec-alp2-cap"><span>Research binding: <span className="exec-blk-id">{researchReason}</span></span></p>
+      {linked ? null : (
+        <NotAvailableLine
+          facts={[
+            { label: "Bound research run", id: "FE-029" },
+            { label: "Parameters", id: "FE-029" },
+            { label: "Parameter bundle", id: "FE-029" },
+            { label: "Evidence", id: "FE-029" },
+            { label: "Provenance", id: "FE-029" },
+            { label: "Artifact available", id: "FE-029" },
+          ]}
+          className="exec-alp2-nal"
+        />
+      )}
+      {observedEvidence?.note ? (
+        <p className="exec-alp2-cap"><span>{observedEvidence.note}</span></p>
+      ) : bindingText !== null ? (
+        <p className="exec-alp2-cap"><span>{bindingText}</span></p>
       ) : null}
       <details className="exec-alp2-details">
         <summary>Provenance</summary>
@@ -173,11 +217,233 @@ export function EvidenceTab({ view, researchReason }: { view: AlphaView | null; 
 
 const REGIME_AXES = ["Volatility", "Trend", "Liquidity"] as const;
 
-export function RegimeTab() {
+type RegimeTone = "strong" | "moderate" | "watch";
+
+function clampScore(value: string | number): number {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? Math.max(0, Math.min(100, parsed)) : 0;
+}
+
+function toneOfScore(score: number): RegimeTone {
+  if (score >= 75) return "strong";
+  if (score >= 50) return "moderate";
+  return "watch";
+}
+
+function tierLabelOfScore(score: number): string {
+  if (score >= 75) return "Strong fit";
+  if (score >= 50) return "Moderate fit";
+  return "Weak fit";
+}
+
+function polarPoint(cx: number, cy: number, radius: number, angleDeg: number): [number, number] {
+  const rad = (angleDeg * Math.PI) / 180;
+  return [cx + radius * Math.cos(rad), cy + radius * Math.sin(rad)];
+}
+
+export function RegimeTab({
+  observedRegime = null,
+  observedDeep = null,
+}: {
+  observedRegime?: ObservedAlphaItem["regimeFit"] | null;
+  observedDeep?: ObservedAsync<ObservedAlphaDeep> | null;
+} = {}) {
+  const deepVal = observedDeep?.phase === "ready" ? observedDeep.value.regimeDeep : null;
+  if (!observedRegime && !deepVal) {
+    return (
+      <SectionPanel title="Regime fit" aside="Historical support, not a forecast">
+        <p className="exec-alp2-line"><Flag kind="pending" label="Not evaluated" size="sm" /></p>
+        <NotAvailableLine facts={[...REGIME_AXES, "Outcome by stage"].map((label) => ({ label, id: "FE-011" as const }))} className="exec-alp2-nal" />
+      </SectionPanel>
+    );
+  }
+  if (!observedRegime && deepVal) {
+    return (
+      <SectionPanel title="Regime fit" aside={`Market benchmark · ${deepVal.benchmark}`}>
+        <div className="exec-alp2-reg-wrap">
+          <LiveMarketRegimeBanner regimeDeep={deepVal} />
+          <RegimeDeepBlocks regimeDeep={deepVal} />
+        </div>
+      </SectionPanel>
+    );
+  }
+  const regime = observedRegime!;
+  const overall = clampScore(regime.overallScore);
+  const overallTone = toneOfScore(overall);
+  const axes = [
+    {
+      axis: "Volatility",
+      angle: -90,
+      hint: "Return dispersion across intraday equity steps",
+      scoreNum: clampScore(regime.volatility.score),
+      ...regime.volatility,
+    },
+    {
+      axis: "Trend",
+      angle: 30,
+      hint: "Directional path efficiency across market swings",
+      scoreNum: clampScore(regime.trend.score),
+      ...regime.trend,
+    },
+    {
+      axis: "Liquidity",
+      angle: 150,
+      hint: "Execution fill fee drag & participation depth",
+      scoreNum: clampScore(regime.liquidity.score),
+      ...regime.liquidity,
+    },
+  ] as const;
+
+  const sortedByScore = [...axes].sort((a, b) => b.scoreNum - a.scoreNum);
+  const strongest = sortedByScore[0]!;
+  const weakest = sortedByScore[sortedByScore.length - 1]!;
+  const summaryCopy =
+    weakest.scoreNum < 65
+      ? `Strongest on ${strongest.axis.toLowerCase()} (${strongest.label.toLowerCase()}); ${weakest.axis.toLowerCase()} (${weakest.label.toLowerCase()}) is the primary drag.`
+      : `Balanced across volatility (${axes[0].label.toLowerCase()}), trend (${axes[1].label.toLowerCase()}) and liquidity (${axes[2].label.toLowerCase()}).`;
+
+  // Ring gauge geometry (r = 46 around 60,60 inside 120x120)
+  const radius = 46;
+  const circumference = 2 * Math.PI * radius;
+  const arcDash = (overall / 100) * circumference;
+
+  // Radar triangle geometry (rMax = 68 around 150,124 inside 300x230)
+  const cx = 150;
+  const cy = 124;
+  const rMax = 68;
+  const rings = [25, 50, 75, 100] as const;
+  const dataPolygon = axes
+    .map((a) => polarPoint(cx, cy, (a.scoreNum / 100) * rMax, a.angle).map((n) => n.toFixed(1)).join(","))
+    .join(" ");
+
+  const out = regime.outcomeByStage;
+  const pct = (frac: string | null) => (frac === null ? <Na /> : `${(Number(frac) * 100).toFixed(2)}%`);
+  type OutcomeRow = typeof out;
+  const outcomeColumns: CardsColumn<OutcomeRow>[] = [
+    { key: "stage", label: "Stage", render: (r) => r.stage },
+    { key: "pnl", label: "Net PnL", numeric: true, render: (r) => (r.netPnl !== null ? <Dec value={r.netPnl} currency="USDT" signed /> : <Na />) },
+    { key: "ret", label: "Return", numeric: true, render: (r) => pct(r.returnFraction) },
+    { key: "dd", label: "Max drawdown", numeric: true, render: (r) => pct(r.maxDrawdownFraction) },
+    { key: "fills", label: "Fills", numeric: true, render: (r) => r.fillsCount.toLocaleString("en-US") },
+    { key: "winrate", label: "Winrate", numeric: true, render: (r) => (r.winRatePct !== null ? `${Number(r.winRatePct).toFixed(1)}%` : <Na />) },
+  ];
+
   return (
-    <SectionPanel title="Regime fit" aside="Historical support, not a forecast">
-      <p className="exec-alp2-line"><Flag kind="pending" label="Not evaluated" size="sm" /></p>
-      <NotAvailableLine facts={[...REGIME_AXES, "Outcome by stage"].map((label) => ({ label, id: "FE-011" as const }))} className="exec-alp2-nal" />
+    <SectionPanel title="Regime fit" aside={`Observed composite · ${overall.toFixed(1)} / 100`}>
+      <div className="exec-alp2-reg-wrap">
+        {deepVal ? <LiveMarketRegimeBanner regimeDeep={deepVal} /> : null}
+        <div className="exec-alp2-reg-hero">
+          <div className="exec-alp2-reg-panel exec-alp2-reg-scorebox">
+            <svg
+              className="exec-alp2-reg-ring"
+              viewBox="0 0 120 120"
+              role="img"
+              aria-label={`Composite regime fit score ${overall.toFixed(1)} out of 100`}
+            >
+              <circle className="exec-alp2-reg-ring-track" cx={60} cy={60} r={radius} />
+              <circle
+                className="exec-alp2-reg-ring-fill"
+                data-tone={overallTone}
+                cx={60}
+                cy={60}
+                r={radius}
+                strokeDasharray={`${arcDash.toFixed(2)} ${circumference.toFixed(2)}`}
+                transform="rotate(-90 60 60)"
+              />
+              <text x={60} y={58} textAnchor="middle" className="exec-alp2-reg-ring-val">{overall.toFixed(1)}</text>
+              <text x={60} y={76} textAnchor="middle" className="exec-alp2-reg-ring-sub">/ 100</text>
+            </svg>
+            <div className="exec-alp2-reg-summary">
+              <div className="exec-alp2-reg-badges">
+                <Flag kind={overall >= 75 ? "ok" : overall >= 50 ? "partial" : "attention"} label={`Score ${overall.toFixed(1)}`} size="sm" />
+                <span className="exec-alp2-reg-badge" data-tone={overallTone}>{tierLabelOfScore(overall)}</span>
+              </div>
+              <p className="exec-alp2-reg-copy">{summaryCopy}</p>
+              <p className="exec-alp2-reg-hint">Evaluated from observed snapshots &amp; fill diagnostics</p>
+            </div>
+          </div>
+
+          <div className="exec-alp2-reg-panel exec-alp2-reg-radarbox">
+            <svg
+              className="exec-alp2-reg-radar"
+              viewBox="0 0 300 226"
+              role="img"
+              aria-label={`Tri-axis regime radar: Volatility ${axes[0].scoreNum.toFixed(1)}, Trend ${axes[1].scoreNum.toFixed(1)}, Liquidity ${axes[2].scoreNum.toFixed(1)}`}
+            >
+              {rings.map((ring) => {
+                const pts = axes
+                  .map((a) => polarPoint(cx, cy, (ring / 100) * rMax, a.angle).map((n) => n.toFixed(1)).join(","))
+                  .join(" ");
+                return <polygon key={ring} className="exec-alp2-reg-gridpoly" points={pts} />;
+              })}
+              {axes.map((a) => {
+                const [ex, ey] = polarPoint(cx, cy, rMax, a.angle);
+                const [lx, ly] = polarPoint(cx, cy, rMax + 24, a.angle);
+                const anchor = a.axis === "Volatility" ? "middle" : a.axis === "Trend" ? "start" : "end";
+                const dy = a.axis === "Volatility" ? -2 : 4;
+                return (
+                  <g key={a.axis}>
+                    <line className="exec-alp2-reg-spoke" x1={cx} y1={cy} x2={ex.toFixed(1)} y2={ey.toFixed(1)} />
+                    <text
+                      className="exec-alp2-reg-axislabel"
+                      x={lx.toFixed(1)}
+                      y={(ly + dy).toFixed(1)}
+                      textAnchor={anchor}
+                    >
+                      {a.axis} {a.scoreNum.toFixed(1)}
+                    </text>
+                  </g>
+                );
+              })}
+              <polygon className="exec-alp2-reg-poly" points={dataPolygon} />
+              {axes.map((a) => {
+                const [px, py] = polarPoint(cx, cy, (a.scoreNum / 100) * rMax, a.angle);
+                return (
+                  <circle
+                    key={a.axis}
+                    className="exec-alp2-reg-dot"
+                    data-tone={toneOfScore(a.scoreNum)}
+                    cx={px.toFixed(1)}
+                    cy={py.toFixed(1)}
+                    r={4}
+                  />
+                );
+              })}
+            </svg>
+          </div>
+        </div>
+
+        <div className="exec-alp2-reg-grid" aria-label="Regime axis breakdown">
+          {axes.map((axis) => {
+            const tone = toneOfScore(axis.scoreNum);
+            return (
+              <article key={axis.axis} className="exec-alp2-reg-card">
+                <header className="exec-alp2-reg-cardhead">
+                  <span className="exec-alp2-reg-axisname">{axis.axis}</span>
+                  <span className="exec-alp2-reg-badge" data-tone={tone}>{axis.scoreNum.toFixed(1)} / 100</span>
+                </header>
+                <p className="exec-alp2-reg-state">{axis.label}</p>
+                <div className="exec-alp2-reg-meter" role="progressbar" aria-valuenow={Math.round(axis.scoreNum)} aria-valuemin={0} aria-valuemax={100} aria-label={`${axis.axis} score ${axis.scoreNum.toFixed(1)}`}>
+                  <span className="exec-alp2-reg-meter-fill" data-tone={tone} style={{ width: `${axis.scoreNum.toFixed(1)}%` }} />
+                </div>
+                <p className="exec-alp2-reg-detail">{axis.detail}</p>
+                <p className="exec-alp2-reg-hint">{axis.hint}</p>
+              </article>
+            );
+          })}
+        </div>
+
+        <div className="exec-alp2-reg-outcome">
+          <p className="exec-alp2-reg-subhead">Observed outcome by stage</p>
+          <CardsTable
+            columns={outcomeColumns}
+            rows={[out]}
+            rowKey={(r) => r.stage}
+            label="Observed outcome by stage"
+          />
+        </div>
+        {deepVal ? <RegimeDeepBlocks regimeDeep={deepVal} /> : null}
+      </div>
     </SectionPanel>
   );
 }

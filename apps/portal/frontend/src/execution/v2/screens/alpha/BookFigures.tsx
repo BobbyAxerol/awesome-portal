@@ -9,6 +9,7 @@
 import type { ReactNode } from "react";
 
 import { ENV_LABEL, type ExecEnv } from "../../urlState";
+import { shortDeploymentId } from "../../opaqueId";
 import { Dec, Na } from "./cells";
 import { envOfStage, type DeploymentRow } from "./model";
 
@@ -19,8 +20,8 @@ const bookOf = (row: DeploymentRow): ExecEnv | null => row.env ?? envOfStage(row
 function Line({ row, metric }: { row: DeploymentRow; metric: BookMetric }): ReactNode {
   const value = metric === "netPnl" ? row.netPnl : row.exposure;
   return (
-    <span className="exec-alp2-fig" data-testid={`book-line-${row.id}`}>
-      <span className="exec-alp2-dim">{row.stageLabel} · {row.id} </span>
+    <span className="exec-alp2-fig" data-testid={`book-line-${row.id}`} title={`${row.stageLabel} · ${row.id}`}>
+      <span className="exec-alp2-dim">{row.stageLabel} · {shortDeploymentId(row.id, row.venue)} </span>
       <Dec value={value} currency={row.currency ?? undefined} signed={metric === "netPnl"} />
     </span>
   );

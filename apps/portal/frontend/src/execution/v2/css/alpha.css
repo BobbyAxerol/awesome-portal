@@ -51,10 +51,12 @@
   overflow-wrap: anywhere;
 }
 .exec-alp2-version {
+  max-width: 100%;
   padding: 0 var(--space-2);
   font: var(--exec-font-id);
   color: var(--ink-soft);
   border: 1px solid var(--line-strong);
+  overflow-wrap: anywhere;
 }
 .exec-alp2-scorechip {
   padding: 0;
@@ -643,5 +645,219 @@
 @media (max-width: 660px) {
   .exec-cards[aria-label="Windowed figures by portfolio"] tbody td[data-l] {
     flex-wrap: wrap;
+  }
+}
+
+/* Regime fit visual analytics: composite ring gauge, tri-axis radar, axis cards, aligned stage outcome. */
+.exec-alp2-reg-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.exec-alp2-reg-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: var(--space-3);
+}
+.exec-alp2-reg-panel {
+  padding: var(--space-3) var(--space-4);
+  color: var(--ink);
+  background-color: var(--paper);
+  border: 1px solid var(--line-strong);
+}
+.exec-alp2-reg-scorebox {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+.exec-alp2-reg-ring {
+  flex: none;
+  width: 112px;
+  height: 112px;
+}
+.exec-alp2-reg-ring-track {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 8;
+}
+.exec-alp2-reg-ring-fill {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 8;
+  stroke-linecap: butt;
+}
+.exec-alp2-reg-ring-fill[data-tone="strong"] {
+  stroke: var(--good);
+}
+.exec-alp2-reg-ring-fill[data-tone="moderate"] {
+  stroke: var(--accent);
+}
+.exec-alp2-reg-ring-fill[data-tone="watch"] {
+  stroke: var(--warn);
+}
+.exec-alp2-reg-ring-val {
+  font: var(--exec-font-kpi);
+  font-variant-numeric: tabular-nums;
+  fill: var(--ink);
+}
+.exec-alp2-reg-ring-sub {
+  font: var(--exec-font-caption);
+  fill: var(--ink-faint);
+}
+.exec-alp2-reg-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.exec-alp2-reg-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.exec-alp2-reg-badge {
+  display: inline-block;
+  padding: 1px var(--space-2);
+  font: var(--exec-font-id);
+  font-variant-numeric: tabular-nums;
+  color: var(--f-neutral);
+  background-color: var(--f-neutral-bg);
+  border: 1px solid var(--line-strong);
+}
+.exec-alp2-reg-badge[data-tone="strong"] {
+  color: var(--f-ok);
+  background-color: var(--f-ok-bg);
+  border-color: var(--good);
+}
+.exec-alp2-reg-badge[data-tone="moderate"] {
+  color: var(--f-operation);
+  background-color: var(--f-operation-bg);
+  border-color: var(--accent);
+}
+.exec-alp2-reg-badge[data-tone="watch"] {
+  color: var(--f-pending);
+  background-color: var(--f-pending-bg);
+  border-color: var(--warn);
+}
+.exec-alp2-reg-copy {
+  margin: 0;
+  font: var(--exec-font-body);
+  color: var(--ink);
+}
+.exec-alp2-reg-hint {
+  margin: 0;
+  font: var(--exec-font-caption);
+  color: var(--ink-faint);
+}
+.exec-alp2-reg-radarbox {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.exec-alp2-reg-radar {
+  width: 100%;
+  max-width: 300px;
+  height: auto;
+  overflow: visible;
+}
+.exec-alp2-reg-gridpoly {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.exec-alp2-reg-spoke {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+.exec-alp2-reg-poly {
+  fill: var(--accent-soft);
+  fill-opacity: 0.45;
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.exec-alp2-reg-dot {
+  fill: var(--accent);
+  stroke: var(--paper);
+  stroke-width: 1.5;
+}
+.exec-alp2-reg-dot[data-tone="strong"] {
+  fill: var(--good);
+}
+.exec-alp2-reg-dot[data-tone="watch"] {
+  fill: var(--warn);
+}
+.exec-alp2-reg-axislabel {
+  font: var(--exec-font-id);
+  fill: var(--ink-soft);
+}
+.exec-alp2-reg-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.exec-alp2-reg-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  color: var(--ink);
+  background-color: var(--paper);
+  border: 1px solid var(--line-strong);
+}
+.exec-alp2-reg-cardhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.exec-alp2-reg-axisname {
+  font: var(--exec-font-section);
+  color: var(--ink);
+}
+.exec-alp2-reg-state {
+  margin: 0;
+  font: var(--exec-font-control);
+  color: var(--ink);
+}
+.exec-alp2-reg-meter {
+  height: 6px;
+  background-color: var(--surface-2);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.exec-alp2-reg-meter-fill {
+  display: block;
+  height: 100%;
+  background-color: var(--accent);
+}
+.exec-alp2-reg-meter-fill[data-tone="strong"] {
+  background-color: var(--good);
+}
+.exec-alp2-reg-meter-fill[data-tone="moderate"] {
+  background-color: var(--accent);
+}
+.exec-alp2-reg-meter-fill[data-tone="watch"] {
+  background-color: var(--warn);
+}
+.exec-alp2-reg-detail {
+  margin: 0;
+  font: var(--exec-font-data);
+  color: var(--ink-soft);
+}
+.exec-alp2-reg-outcome {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.exec-alp2-reg-subhead {
+  margin: 0;
+  font: var(--exec-font-section);
+  color: var(--ink);
+}
+@media (max-width: 860px) {
+  .exec-alp2-reg-hero,
+  .exec-alp2-reg-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

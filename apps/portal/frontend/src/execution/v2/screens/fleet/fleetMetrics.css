@@ -61,7 +61,7 @@
 /* One line wide: the default columns must fit 1440. The alpha stacks its version under the name, cells pack tighter, content centres vertically
  * so a one-line figure beside a two-line stage is not padded with empty space. */
 .exec-fleet-dataset .exec-fleet-alpha { flex-direction: column; align-items: flex-start; gap: 0; }
-.exec-fleet-dataset .exec-fleet-trunc { max-width: 12ch; }
+.exec-fleet-dataset .exec-fleet-trunc { max-width: 22ch; }
 .exec-fleet-dataset thead th,
 .exec-fleet-dataset tbody td { padding-inline: var(--space-2); }
 .exec-fleet-dataset tbody td { vertical-align: middle; }
@@ -164,7 +164,7 @@
 .exec-fleet-dataset thead th[data-numeric="true"],
 .exec-fleet-dataset tbody td[data-numeric="true"] { padding-left: var(--space-1); }
 /* QBTS: the score and its details mark on the first line, the band (and a provisional flag) under it. */
-.exec-fleet-dataset .exec-fleet-qbts { flex-wrap: wrap; max-width: 84px; row-gap: 2px; }
+.exec-fleet-dataset .exec-fleet-qbts { flex-wrap: nowrap; white-space: nowrap; column-gap: var(--space-1); }
 /* Table layout only (the phone shows cards). Measured on the populated lane the ALL tab was 64px over at 1440: cell gutters of one token step (space-1, 4px)
  * instead of 8 or 6; a header may break between words ("CURRENT / STAGE": a column is as wide as its content, not its label); a stage cell holding "No single
  * stage / in Canary, Live" wraps inside 96px instead of widening the column. A portfolio id is never shortened: two long ids would read the same. */
@@ -181,8 +181,8 @@
 .exec-fleet-dataset .exec-fleet-qbts[data-state="value"] > .exec-blk-why { order: 1; }
 .exec-fleet-dataset .exec-fleet-qbts[data-state="value"] > .exec-flag,
 .exec-fleet-dataset .exec-fleet-qbts[data-state="value"] > .exec-fleet-np { order: 2; }
-/* A health flag may break between words ("NEEDS / ATTENTION"), never inside one. */
-.exec-fleet-dataset .exec-fleet-healthcell .exec-flag { white-space: normal; overflow-wrap: normal; }
+.exec-fleet-dataset .exec-fleet-healthbadges { display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 4px; }
+.exec-fleet-dataset .exec-fleet-healthcell .exec-flag { white-space: nowrap; overflow-wrap: normal; }
 @media (max-width: 660px) {
   .exec-fleet-dataset .exec-fleet-qbts { max-width: none; flex-wrap: nowrap; }
 }

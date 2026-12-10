@@ -24,6 +24,7 @@ import { Link } from "react-router-dom";
 
 import { JourneySpine } from "../../blocks";
 import { Flag } from "../../Flag";
+import { isOpaqueId } from "../../opaqueId";
 import type { ExecStage } from "../../urlState";
 import {
   BOARD_READINESS, boardColumns, notPublished, stageLabel,
@@ -60,13 +61,16 @@ function Card({ row, lane, selected, href, onOpen, sharedGap }: { row: FleetRow;
   };
   return (
     <li className="exec-fleet-card" data-selected={selected ? "true" : undefined} aria-current={selected ? "true" : undefined}>
-      <Link className="exec-fleet-card-link" to={href} onClick={click}>
-        <span className="exec-fleet-name">{row.label}</span>{" "}
-        <span className="exec-fleet-version">{row.version}</span>
+      <Link className="exec-fleet-card-link" to={href} onClick={click} title={`${row.label} · ${row.version}`}>
+        <span className="exec-fleet-name">{row.label}</span>
+        {!isOpaqueId(row.version) ? <>{" "}<span className="exec-fleet-version">{row.version}</span></> : null}
       </Link>
-      <span className="exec-fleet-card-owner">
-        {row.owner ? `Owner ${row.owner}` : <span className="exec-fleet-none">Owner {"\u2014"}</span>}
-        {row.portfolios.length > 0 ? ` · ${row.portfolios.join(", ")}` : ""}
+      <span className="exec-fleet-card-owner" title={row.owner ? `Owner ${row.owner}` : undefined}>
+        {row.owner === null
+          ? <span className="exec-fleet-none">Owner {"\u2014"}</span>
+          : isOpaqueId(row.owner)
+            ? (row.portfolios.length > 0 ? row.portfolios.join(", ") : null)
+            : <>Owner {row.owner}{row.portfolios.length > 0 ? ` · ${row.portfolios.join(", ")}` : ""}</>}
       </span>
       {others.length > 0 ? <span className="exec-fleet-also">also in {others.join(", ")}</span> : null}
       <span className="exec-fleet-card-health">

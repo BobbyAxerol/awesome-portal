@@ -17,6 +17,9 @@ import { CardsTable, type CardsColumn } from "../../cardsTable";
 import { Flag } from "../../Flag";
 import type { FlagKind } from "../../flagKinds";
 import { FE_STAGE_ENTRY } from "./fleetDatasetModel";
+import { isOpaqueId } from "../../opaqueId";
+import type { ObservedAlphaItem } from "../../readers/observedAnalytics";
+import { findObservedAlpha } from "./FleetQuickBrief";
 import { MANAGER_COLUMN_WHY, MONEY_COLUMN_WHY, MONEY_FIGURE_BASIS, humanize, notPublished, type FleetColumnKey, type FleetMoney, type FleetRow } from "./fleetModel";
 
 import "../../css/fleet.css";
@@ -73,13 +76,17 @@ function domainOf(stageCode: string): { id: string; label: string } | null {
 }
 
 function AlphaCell({ row }: { row: FleetRow }) {
+  const showVer = !isOpaqueId(row.version);
+  const dom = domainOf(row.stageCode);
   return (
-    <span className="exec-fleet-alpha">
+    <span className="exec-fleet-alpha" title={`${row.label} · ${row.version}`}>
       <span className="exec-fleet-name">{row.label}</span>
-      <span className="exec-fleet-version">
-        {row.version}
-        {domainOf(row.stageCode) ? <span className="exec-fleet-domaintag" data-domain={domainOf(row.stageCode)!.id}> {"\u25a0"} {domainOf(row.stageCode)!.label}</span> : null}
-      </span>
+      {showVer || dom ? (
+        <span className="exec-fleet-version">
+          {showVer ? row.version : null}
+          {dom ? <span className="exec-fleet-domaintag" data-domain={dom.id}>{showVer ? " " : ""}{"\u25a0"} {dom.label}</span> : null}
+        </span>
+      ) : null}
     </span>
   );
 }
@@ -165,9 +172,32 @@ export interface FleetTableProps {
   selectedAlphas?: ReadonlySet<string>;
   onToggleAlpha?(alphaId: string): void;
   maxCompare?: number;
+  /** Optional observed metrics per alpha (active live fallback when projection omits MDD/Winrate/QBTS). */
+  observedByAlpha?: ReadonlyMap<string, ObservedAlphaItem> | null;
 }
 
-export function FleetTable({ rows, selectedKey, onOpen, empty, hidden, freshness, sparks = null, selectedAlphas, onToggleAlpha, maxCompare = 4 }: FleetTableProps) {
+const OBS_BAND_FLAG: Readonly<Record<string, FlagKind>> = {
+  STRONG: "ok",
+  MODERATE: "neutral",
+  WATCH: "attention",
+  WEAK: "rejected",
+};
+
+function ObsMoneyCell({ value, currency, signed = false, title }: { value: string; currency: string; signed?: boolean; title?: string }) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return null;
+  const tone = signed ? (n > 0 ? "positive" : n < 0 ? "negative" : undefined) : undefined;
+  return (
+    <span className="exec-fleet-alpha" title={title ?? `${value} ${currency} · Observed`}>
+      <span className="exec-fleet-name exec-mgr-num" data-tone={tone} data-zero={n === 0 ? "true" : undefined}>
+        <span title={`${value} ${currency}`}>{moneyText(value, currency, signed)}</span>
+      </span>
+    </span>
+  );
+}
+
+export function FleetTable({ rows, selectedKey, onOpen, empty, hidden, freshness, sparks = null, selectedAlphas, onToggleAlpha, maxCompare = 4, observedByAlpha = null }: FleetTableProps) {
+  const obsOf = (row: FleetRow) => findObservedAlpha(observedByAlpha, { alphaId: row.alphaId, name: row.label, portfolioId: row.portfolios[0] });
   const all: readonly (CardsColumn<FleetRow> & { key: "alpha" | FleetColumnKey })[] = [
     {
       key: "alpha",
@@ -208,25 +238,128 @@ export function FleetTable({ rows, selectedKey, onOpen, empty, hidden, freshness
       // `updated_at`. The Manager dataset publishes it (FE-027).
       render: () => <Dash why={`${notPublished(FE_STAGE_ENTRY)}. The fleet read carries no stage entry time (STAGE_ENTRY_TIME_NOT_PUBLISHED); days in stage is never worked out from the last update.`} />,
     },
-    { key: "qbts", quiet: true, label: "QBTS", render: () => <Dash why={MANAGER_COLUMN_WHY.qbts} /> },
-    { key: "allocation", label: "Allocation", numeric: true, render: (row) => <MoneyCell money={row.allocation} basis={MONEY_FIGURE_BASIS.allocation} gap={MONEY_COLUMN_WHY.allocation} /> },
-    { key: "pnl", label: "Net PnL", numeric: true, render: (row) => <MoneyCell money={row.netPnl} basis={MONEY_FIGURE_BASIS.pnl} gap={MONEY_COLUMN_WHY.pnl} signed /> },
-    { key: "mdd", quiet: true, label: "MDD", numeric: true, render: () => <Dash why={MANAGER_COLUMN_WHY.mdd} /> },
-    { key: "winrate", quiet: true, label: "Winrate", numeric: true, render: () => <Dash why={MANAGER_COLUMN_WHY.winrate} /> },
+    {
+      key: "qbts",
+      quiet: true,
+      label: "QBTS",
+      render: (row) => {
+        const obs = obsOf(row);
+        if (obs?.observedScore) {
+          const sc = obs.observedScore;
+          return (
+            <span className="exec-fleet-qbts" data-state="observed" title={`Observed QBTS ${sc.score} (${sc.band}) · Ret ${sc.components.returnComponent} · DD ${sc.components.drawdownComponent} · WR ${sc.components.winrateComponent} · Sample ${sc.components.sampleComponent}`}>
+              <span className="exec-mgr-num">{Number(sc.score).toFixed(2)}</span>
+              <Flag kind={OBS_BAND_FLAG[sc.band] ?? "neutral"} label={humanize(sc.band)} size="sm" />
+            </span>
+          );
+        }
+        return <Dash why={MANAGER_COLUMN_WHY.qbts} />;
+      },
+    },
+    {
+      key: "allocation",
+      label: "Allocation",
+      numeric: true,
+      render: (row) => {
+        if (row.allocation.state === "absent") {
+          const obs = obsOf(row);
+          if (obs?.allocation != null) return <ObsMoneyCell value={obs.allocation} currency={obs.currency} title={`${obs.allocation} ${obs.currency} · Observed allocation`} />;
+        }
+        return <MoneyCell money={row.allocation} basis={MONEY_FIGURE_BASIS.allocation} gap={MONEY_COLUMN_WHY.allocation} />;
+      },
+    },
+    {
+      key: "pnl",
+      label: "Net PnL",
+      numeric: true,
+      render: (row) => {
+        const obs = obsOf(row);
+        if (row.netPnl.state === "absent" && obs?.netPnl != null) {
+          return (
+            <ObsMoneyCell
+              value={obs.netPnl}
+              currency={obs.currency}
+              signed
+              title={`Observed Net PnL ${obs.netPnl} ${obs.currency} (Realized ${obs.realizedPnl ?? "—"} · Unrealized ${obs.unrealizedPnl ?? "—"})`}
+            />
+          );
+        }
+        return <MoneyCell money={row.netPnl} basis={MONEY_FIGURE_BASIS.pnl} gap={MONEY_COLUMN_WHY.pnl} signed />;
+      },
+    },
+    {
+      key: "mdd",
+      quiet: true,
+      label: "MDD",
+      numeric: true,
+      render: (row) => {
+        const obs = obsOf(row);
+        if (obs?.maxDrawdownFraction != null) {
+          const mddPct = Number(obs.maxDrawdownFraction) * 100;
+          if (Number.isFinite(mddPct)) {
+            return (
+              <span className="exec-mgr-num" data-tone={mddPct < 0 ? "negative" : undefined} title={`Peak-to-trough max drawdown (${obs.maxDrawdownFraction})`}>
+                {mddPct.toFixed(2)}%
+              </span>
+            );
+          }
+        }
+        return <Dash why={MANAGER_COLUMN_WHY.mdd} />;
+      },
+    },
+    {
+      key: "winrate",
+      quiet: true,
+      label: "Winrate",
+      numeric: true,
+      render: (row) => {
+        const obs = obsOf(row);
+        if (obs?.winRatePct != null) {
+          const wr = Number(obs.winRatePct);
+          if (Number.isFinite(wr)) {
+            const trades = obs.closedTradesCount ?? 0;
+            return (
+              <span className="exec-mgr-num" title={trades > 0 ? `Winrate ${wr.toFixed(1)}% across ${trades} closed round-trips` : `Observed winrate ${wr.toFixed(1)}%`}>
+                {wr.toFixed(1)}%
+              </span>
+            );
+          }
+        }
+        if (obs && (obs.closedTradesCount ?? 0) === 0 && obs.fillsCount > 0) {
+          return <span className="exec-fleet-np" title="Open position(s) only — no closed round-trip trades yet">Open</span>;
+        }
+        return <Dash why={MANAGER_COLUMN_WHY.winrate} />;
+      },
+    },
     {
       key: "equity",
       label: "Equity 30D",
       // No equity figure is published; a balance is shown only as a balance, with the equity series' own reason kept in the disclosure.
-      render: (row) => (
-        <span className="exec-fleet-equity">
-          <MoneyCell
-            money={row.balance}
-            basis={MONEY_FIGURE_BASIS.balance}
-            gap={row.equityReason ? `${MONEY_COLUMN_WHY.equity} The register says: ${humanize(row.equityReason)}.` : MONEY_COLUMN_WHY.equity}
-          />
-          <SparkCell spark={sparks === null ? undefined : sparks.get(row.alphaId) ?? { kind: "absent", reason: "NO_SERIES_PUBLISHED_FOR_THIS_ALPHA" }} />
-        </span>
-      ),
+      render: (row) => {
+        const obs = obsOf(row);
+        const publishedSpark = sparks === null ? undefined : sparks.get(row.alphaId);
+        const obsSpark = (publishedSpark === undefined || publishedSpark.kind === "absent") && obs && obs.spark.length >= 2 ? obs.spark.map(String) : null;
+        return (
+          <span className="exec-fleet-equity">
+            {row.balance.state === "absent" && obs?.nav != null ? (
+              <ObsMoneyCell value={obs.nav} currency={obs.currency} title={`${obs.nav} ${obs.currency} · Observed MTM equity`} />
+            ) : (
+              <MoneyCell
+                money={row.balance}
+                basis={MONEY_FIGURE_BASIS.balance}
+                gap={row.equityReason ? `${MONEY_COLUMN_WHY.equity} The register says: ${humanize(row.equityReason)}.` : MONEY_COLUMN_WHY.equity}
+              />
+            )}
+            {obsSpark !== null ? (
+              <span className="exec-fleet-spark" title={`${row.label} observed equity series (${obsSpark.length} samples)`}>
+                <Spark values={obsSpark} unit="money" label={`${row.label} observed equity`} width={64} height={16} />
+              </span>
+            ) : (
+              <SparkCell spark={sparks === null ? undefined : publishedSpark ?? { kind: "absent", reason: "NO_SERIES_PUBLISHED_FOR_THIS_ALPHA" }} />
+            )}
+          </span>
+        );
+      },
     },
     { key: "health", label: "Health", render: (row) => <HealthCell row={row} freshness={freshness} /> },
     { key: "deployments", label: "Deployments", render: (row) => <DeploymentsCell row={row} /> },

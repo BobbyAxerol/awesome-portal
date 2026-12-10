@@ -44,7 +44,7 @@ import { applyTab, resolveTab } from "../../tabAliases";
 import { useMediaQuery } from "../../useMediaQuery";
 import { ENV_LABEL, serializeUrlParams, useExecUrlState, withContext, type ExecEnv } from "../../urlState";
 import { alphaBack } from "./backLinks";
-import { Na } from "./cells";
+import { Dec, Na } from "./cells";
 import { ActivityTab } from "./ActivityTab";
 import { LifecyclePanel } from "./Lifecycle";
 import { dayMonth, lifeEvents, lifeEventsOfRead, regimeFit, regimeFitOfRead, runIdentity, stageSpans, stageSpansOfRead } from "./lifecycleModel";
@@ -57,6 +57,7 @@ import type { ManagerSeriesQuery } from "../../readers/managerSeries";
 import { useManagerSeries } from "../series/useManagerSeries";
 import { ScopeBanner } from "./ScopeBanner";
 import { ScoreDrawer } from "./ScoreDrawer";
+import { AlphaDeepAnalysisTab } from "./DeepAnalysisTab";
 import { DeploymentsTab, EvidenceTab, PositionsTab, ReconciliationTab, RegimeTab } from "./TableTabs";
 import {
   ALPHA_MORE_TABS,
@@ -91,6 +92,7 @@ import { useAlphaLifecycle,
   type Read,
   type ReadFailure,
 } from "./useAlphaReads";
+import { useObservedAlphaDeep, useObservedAlphaDetail } from "../../readers/useObservedAnalytics";
 import type { SpineStageId } from "../../blocks";
 
 import "../../css/alpha.css";
@@ -117,9 +119,9 @@ export interface AlphaScreenProps {
   workspaceId?: string;
 }
 
-function Fig({ label, children, basis }: { label: string; children: ReactNode; basis?: string }) {
+function Fig({ label, children, basis, title }: { label: string; children: ReactNode; basis?: string; title?: string }) {
   return (
-    <div className="exec-blk-kpi">
+    <div className="exec-blk-kpi" title={title}>
       <dt className="exec-blk-kpi-label">{label}</dt>
       <dd className="exec-blk-kpi-body">
         <span className="exec-blk-kpi-value">{children}</span>
@@ -149,7 +151,7 @@ function Alpha360({ api, alphaId, workspaceId }: AlphaScreenProps) {
     // The alias's anchor (`#charts`, `#risk`, `#costs`) stays in the address, as on Portfolio 360.
     const next = applyTab("alpha", params, resolution);
     const query = next.search.toString();
-    navigate({ pathname: location.pathname, search: query === "" ? "" : `?${query}`, hash: next.hash }, { replace: true });
+    navigate({ pathname: location.pathname, search: query === "" ? "" : `?${query}`, hash: next.hash }, { replace: true, state: location.state });
   }, [resolution, params, navigate, location.pathname]);
 
   /* ── reads ───────────────────────────────────────────────────────────── */
@@ -165,21 +167,20 @@ function Alpha360({ api, alphaId, workspaceId }: AlphaScreenProps) {
   const namedDeployment = view?.rows.find((r) => r.id === params.get("deployment_id")) ?? null;
   // With no env in the address, the Book defaults to the book of the alpha's CURRENT-stage deployment that has not ended: an ended Paper book is
   // history behind the Book toggle, not the headline of an alpha that is in Sandbox now (QA9 N9b-03). An explicit `env` still wins.
-  const currentLive = params.get("env") === null && view !== null && view.current !== null
+  const currentLive = !url.envExplicit && view !== null && view.current !== null
     ? view.rows.find((r) => r.stage === view.current && !/^(ended|completed|retired)$/i.test(r.runtime.label)) ?? null
     : null;
   const currentEnv: ExecEnv | null = currentLive === null ? null : currentLive.env ?? (currentLive.stage === "paper" ? "paper" : currentLive.stage === "sandbox" ? "sandbox" : currentLive.stage === "canary" || currentLive.stage === "live" ? "live" : null);
   // v1.6 acceptance: an alpha whose deployments the body does not place in a book (SCOPED_V2 "unplaced") has no deployed env, and the URL's own
-  // default ("live") is a guess the Portal refuses. With no `env` in the address the page then reads the alpha's current-stage book, else the stack's
+  // default ("paper") or a live/sandbox current stage guides the first load. With no explicit `env` the page reads the alpha's current-stage book, else the stack's
   // Paper book (the product's default read profile), so every cell resolves to a value or a typed absence instead of waiting for an `?env=`.
-  const defaultedEnv: ExecEnv | null = params.get("env") === null && view !== null && view.present && deployed.length === 0 ? currentEnv ?? "paper" : null;
-  const env: ExecEnv = params.get("env") === null && namedDeployment?.env != null && deployed.includes(namedDeployment.env)
+  const defaultedEnv: ExecEnv | null = !url.envExplicit && view !== null && view.present && deployed.length === 0 ? currentEnv ?? "paper" : null;
+  const env: ExecEnv = !url.envExplicit && namedDeployment?.env != null && deployed.includes(namedDeployment.env)
     ? namedDeployment.env
     : currentEnv !== null && deployed.includes(currentEnv) ? currentEnv : defaultedEnv ?? chooseEnv(url.value.env, deployed);
   // D5: the book (environment) every env-scoped read names must come from the alpha's real deployments or from the address. With neither
-  // (the resource read failed or is still loading, or the alpha has no deployment) `env` is only the URL default ("live"), a guess
-  // that the Portal answers with a 400 for a paper alpha: those reads are not asked at all, and the page says what it could not read.
-  const envKnown = params.get("env") !== null || deployed.includes(env) || defaultedEnv !== null;
+  // (the resource read failed or is still loading, or the alpha has no deployment) we avoid guessing an unplaced env until the resource resolves.
+  const envKnown = url.envExplicit || deployed.includes(env) || defaultedEnv !== null;
   const settled = (resource.phase === "ready" || resource.phase === "error") && envKnown;
   const wsId = explicitWs ?? view?.workspaceId ?? null;
 
@@ -227,7 +228,7 @@ function Alpha360({ api, alphaId, workspaceId }: AlphaScreenProps) {
     const next = serializeUrlParams({ tab: key === "performance" ? null : key, sel: null }, params);
     if (key !== "activity") next.delete("type");
     if (key !== "replay" && key !== "orders") next.delete("focus");
-    setParams(next);
+    setParams(next, { state: location.state });
     setMoreOpen(false);
   };
   const [moreOpen, setMoreOpen] = useState(false);
@@ -301,7 +302,17 @@ function Alpha360({ api, alphaId, workspaceId }: AlphaScreenProps) {
   // The QBTS the dataset publishes (row key `score` plus the open `qbts_*` partition keys): one per alpha version, so the first row speaks for it.
   const qbtsRow = datasetValue?.items[0] ?? null;
   const qbts = useMemo(() => (qbtsRow === null ? null : qbtsOf(qbtsRow)), [qbtsRow]);
+  const observedDetail = useObservedAlphaDetail(api, present && envKnown, env, alphaId, url.value.window);
+  const obsAlpha = observedDetail.phase === "ready" ? observedDetail.value.alpha : null;
+  const obsSeries = observedDetail.phase === "ready" ? observedDetail.value.series : [];
+  const observedDeep = useObservedAlphaDeep(api, present && envKnown && (tab === "deep" || tab === "regime"), env, alphaId, url.value.window);
   const names = view?.portfolioNameById ?? NO_NAMES;
+  const bookOfRow = (r: DeploymentRow): ExecEnv | null =>
+    r.env ?? (r.stage === "paper" ? "paper" : r.stage === "sandbox" ? "sandbox" : r.stage === "canary" || r.stage === "live" ? "live" : null);
+  const hasBookNetPnl = rows.some((r) => bookOfRow(r) === env && r.netPnl !== null);
+  const hasBookExposure = rows.some((r) => bookOfRow(r) === env && r.exposure !== null);
+  const hasS7Return = qbtsRow?.economicPartitions.some((p) => p.metrics.get("return_30d_pct")?.kind === "value") ?? false;
+  const hasS7Mdd = qbtsRow?.economicPartitions.some((p) => p.metrics.get("max_drawdown_pct")?.kind === "value") ?? false;
 
   const panelId = `${uid}-panel`;
   const tabId = (key: string) => `${uid}-tab-${key}`;
@@ -322,7 +333,13 @@ function Alpha360({ api, alphaId, workspaceId }: AlphaScreenProps) {
             {view?.present && view.name !== null && view.name !== alphaId ? <span className="exec-alp2-idtext" data-testid="alpha-id">{alphaId}</span> : null}
             {present ? (
               <button type="button" className="exec-alp2-scorechip" aria-haspopup="dialog" onClick={() => select("score")}>
-                {qbts !== null && qbts.kind === "value" ? <Flag kind={qbts.band?.kind ?? "neutral"} label={`QBTS ${qbts.exact}${qbts.band ? ` · ${qbts.band.label}` : ""}`} size="sm" /> : <Flag kind="pending" label="Not scored · policy not set" size="sm" />}
+                {qbts !== null && qbts.kind === "value" ? (
+                  <Flag kind={qbts.band?.kind ?? "neutral"} label={`QBTS ${qbts.exact}${qbts.band ? ` · ${qbts.band.label}` : ""}`} size="sm" />
+                ) : obsAlpha?.observedScore ? (
+                  <Flag kind="neutral" label={`Score ${Number(obsAlpha.observedScore.score).toFixed(1)} · ${humanize(obsAlpha.observedScore.band)}`} size="sm" />
+                ) : (
+                  <Flag kind="pending" label="Not scored · policy not set" size="sm" />
+                )}
               </button>
             ) : null}
           </div>
@@ -381,24 +398,73 @@ function Alpha360({ api, alphaId, workspaceId }: AlphaScreenProps) {
             {tab === "replay" ? null : (
             <dl className="exec-blk-kpis exec-alp2-kpis" aria-label="Current facts">
               {/* QA2 R2-02: the headline is the book in view, deployment by deployment; the other books (Paper and Sandbox are simulated, Canary and Live Real-funded) are listed apart and never added to it. */}
-              <Fig label="Net PnL, current" basis={`${ENV_LABEL[env]} book, current facts. Net PnL is the realized figure the source publishes, not equity. Other books apart, never added`}>
-                {view?.money.published === false
-                  ? <span><Np id="FE-005" /><WhyMark name="Money, reason" reason={view.money.reason} /></span>
-                  : rows.length > 0 ? <BookFigures rows={rows} book={env} metric="netPnl" /> : <Na />}
+              <Fig label="Net PnL, current" basis={obsAlpha && (obsAlpha.realizedPnl != null || obsAlpha.unrealizedPnl != null) && !(hasBookNetPnl && view?.money.published !== false) ? `Realized ${obsAlpha.realizedPnl ?? "0"} · Unrealized ${obsAlpha.unrealizedPnl ?? "0"}` : `${ENV_LABEL[env]} book, current facts`} title={`${ENV_LABEL[env]} book, current facts. Net PnL is realized + unrealized for this book; other books apart, never added`}>
+                {hasBookNetPnl && view?.money.published !== false
+                  ? <BookFigures rows={rows} book={env} metric="netPnl" />
+                  : obsAlpha?.netPnl != null
+                    ? <Dec value={obsAlpha.netPnl} currency={obsAlpha.currency} signed />
+                    : view?.money.published === false
+                      ? <span><Np id="FE-005" /><WhyMark name="Money, reason" reason={view.money.reason} /></span>
+                      : rows.length > 0 ? <BookFigures rows={rows} book={env} metric="netPnl" /> : <Na />}
               </Fig>
-              <Fig label="Exposure, current" basis={`${ENV_LABEL[env]} book, current facts. Other books apart, never added`}>
-                {view?.money.published === false
-                  ? <span><Np id="FE-005" /><WhyMark name="Money, reason" reason={view.money.reason} /></span>
-                  : rows.length > 0 ? <BookFigures rows={rows} book={env} metric="exposure" /> : <Na />}
+              <Fig label="Exposure, current" basis={`${ENV_LABEL[env]} book, current facts`} title={`${ENV_LABEL[env]} book, current exposure; other books apart`}>
+                {hasBookExposure && view?.money.published !== false
+                  ? <BookFigures rows={rows} book={env} metric="exposure" />
+                  : obsAlpha?.exposure != null
+                    ? <Dec value={obsAlpha.exposure} currency={obsAlpha.currency} />
+                    : view?.money.published === false
+                      ? <span><Np id="FE-005" /><WhyMark name="Money, reason" reason={view.money.reason} /></span>
+                      : rows.length > 0 ? <BookFigures rows={rows} book={env} metric="exposure" /> : <Na />}
               </Fig>
-              <Fig label="Return" basis="30D, on the realized net PnL above; not the equity change"><ReturnFig read={dataset} names={names} /></Fig>
-              <Fig label="Max drawdown" basis={ddLow !== null ? "Lowest point of the drawdown series below" : "Window per source"}>{ddLow !== null ? <span className="exec-mgr-num" data-testid="max-drawdown-series" title={ddLow}>{showDecimal(ddLow, { unit: "pct" })}</span> : <RowFigure read={dataset} names={names} metricKey="max_drawdown_pct" fallback={<Np id="FE-025" />} cell={(metric) => <PercentValue metric={metric} signed={false} />} />}</Fig>
-              <Fig label="QBTS" basis="Per alpha version; the dataset's own score">
-                {qbtsRow === null ? <Np id="FE-011" /> : <QbtsCell row={qbtsRow} carried />}
+              <Fig label="Return" basis={`${url.value.window} window`} title="Cumulative return over the selected window">
+                {!hasS7Return && obsAlpha?.returnFraction != null ? (
+                  <span
+                    className="exec-mgr-num"
+                    data-tone={Number(obsAlpha.returnFraction) > 0 ? "positive" : Number(obsAlpha.returnFraction) < 0 ? "negative" : undefined}
+                    title={`Observed return (${obsAlpha.returnFraction})`}
+                  >
+                    {(Number(obsAlpha.returnFraction) > 0 ? "+" : "") + (Number(obsAlpha.returnFraction) * 100).toFixed(2)}%
+                  </span>
+                ) : (
+                  <ReturnFig read={dataset} names={names} />
+                )}
+              </Fig>
+              <Fig label="Max drawdown" basis={ddLow !== null ? "From drawdown series" : `${url.value.window} window`} title={ddLow !== null ? "Lowest point of the drawdown series below" : "Peak-to-trough max drawdown in window"}>
+                {ddLow !== null ? (
+                  <span className="exec-mgr-num" data-testid="max-drawdown-series" title={ddLow}>{showDecimal(ddLow, { unit: "pct" })}</span>
+                ) : !hasS7Mdd && obsAlpha?.maxDrawdownFraction != null ? (
+                  <span className="exec-mgr-num" title={`Observed max drawdown (${obsAlpha.maxDrawdownFraction})`}>
+                    {(Number(obsAlpha.maxDrawdownFraction) * 100).toFixed(2)}%
+                  </span>
+                ) : (
+                  <RowFigure read={dataset} names={names} metricKey="max_drawdown_pct" fallback={<Np id="FE-025" />} cell={(metric) => <PercentValue metric={metric} signed={false} />} />
+                )}
+              </Fig>
+              <Fig label="QBTS" basis={qbts?.kind === "value" ? "Published score" : obsAlpha?.observedScore ? "Observed score" : "Pending policy"}>
+                {qbtsRow !== null ? (
+                  <QbtsCell row={qbtsRow} carried observed={obsAlpha ?? undefined} />
+                ) : obsAlpha?.observedScore ? (
+                  <span className="exec-alp2-fig" title={`Return ${obsAlpha.observedScore.components.returnComponent} · DD ${obsAlpha.observedScore.components.drawdownComponent} · Winrate ${obsAlpha.observedScore.components.winrateComponent} · Sample ${obsAlpha.observedScore.components.sampleComponent}`}>
+                    <span className="exec-mgr-num">{Number(obsAlpha.observedScore.score).toFixed(2)}</span>{" "}
+                    <Flag kind="neutral" label={humanize(obsAlpha.observedScore.band)} size="sm" />
+                  </span>
+                ) : (
+                  <Np id="FE-011" />
+                )}
               </Fig>
               <Fig label="Regime fit" basis="Separate from score">
-                {regime === null ? <Np id="FE-011" /> : regime.kind === "value" ? <span className="exec-alp2-fig"><span className="exec-mgr-num" title="Share of the window the source places in the alpha's regime, as published">{regime.exact}</span> <button type="button" className="exec-blk-link" onClick={() => openTab("regime")}>Open</button></span>
-                  : <span className="exec-alp2-fig"><Flag kind="pending" label={humanize(regime.code)} size="sm" /> <button type="button" className="exec-blk-link" onClick={() => openTab("regime")}>Open</button></span>}
+                {regime !== null && regime.kind === "value" ? (
+                  <span className="exec-alp2-fig"><span className="exec-mgr-num" title="Share of the window the source places in the alpha's regime, as published">{regime.exact}</span> <button type="button" className="exec-blk-link" onClick={() => openTab("regime")}>Open</button></span>
+                ) : obsAlpha?.regimeFit ? (
+                  <span className="exec-alp2-fig" title="Derived from observed execution volatility, trend, and cost data">
+                    <span className="exec-mgr-num">{Number(obsAlpha.regimeFit.overallScore).toFixed(1)}</span>{" "}
+                    <button type="button" className="exec-blk-link" onClick={() => openTab("regime")}>Open</button>
+                  </span>
+                ) : regime === null ? (
+                  <Np id="FE-011" />
+                ) : (
+                  <span className="exec-alp2-fig"><Flag kind="pending" label={humanize(regime.code)} size="sm" /> <button type="button" className="exec-blk-link" onClick={() => openTab("regime")}>Open</button></span>
+                )}
               </Fig>
             </dl>
             )}
@@ -461,7 +527,7 @@ function Alpha360({ api, alphaId, workspaceId }: AlphaScreenProps) {
 
             <div role="tabpanel" id={panelId} aria-labelledby={inMore ? undefined : tabId(tab)} aria-label={inMore ? ALPHA_MORE_TABS.find((t) => t.key === tab)?.label : undefined} className="exec-alp2-panel">
               {tab === "performance" ? (
-                <PerformanceTab readAsOf={view?.asOfMs ?? undefined} timeline={timeline} drawdown={drawdown} observedDrawdown={drawdown.phase === "error" ? asked(observedDrawdownRead) : undefined} venues={lifecycle?.venueNetPnl ?? null} life={life} rows={rows} noTotals={view?.money.published === false ? view.money.reason : null} dataset={dataset} names={names} env={env} equity={equity} drift={drift} inputs={inputs} paths={paths} view={perfView} onView={(next) => url.set({ view: next === "act" ? null : next })} />
+                <PerformanceTab readAsOf={view?.asOfMs ?? undefined} timeline={timeline} drawdown={drawdown} observedDrawdown={drawdown.phase === "error" ? asked(observedDrawdownRead) : undefined} venues={lifecycle?.venueNetPnl ?? null} life={life} rows={rows} noTotals={view?.money.published === false ? view.money.reason : null} dataset={dataset} names={names} env={env} equity={equity} drift={drift} inputs={inputs} paths={paths} view={perfView} onView={(next) => url.set({ view: next === "act" ? null : next })} observedSeries={obsSeries} observedCurrency={obsAlpha?.currency ?? null} observedAlpha={obsAlpha ?? null} />
               ) : null}
               {tab === "performance" && perfView === "act" ? <EquityProjectionSection state={projection} /> : null}
               {tab === "deployments" ? (
@@ -471,10 +537,12 @@ function Alpha360({ api, alphaId, workspaceId }: AlphaScreenProps) {
                   scopedNoTotals={view?.money.published === false ? view.money.reason : null}
                   unplaced={view?.unplaced.deployments ?? 0}
                   withheld={view?.withheld ?? null}
+                  observedAlpha={obsAlpha}
                 />
               ) : null}
-              {tab === "evidence" ? <EvidenceTab view={view} researchReason={drift.phase === "ready" ? drift.value.researchReason : null} /> : null}
-              {tab === "regime" ? <RegimeTab /> : null}
+              {tab === "evidence" ? <EvidenceTab view={view} researchReason={drift.phase === "ready" ? drift.value.researchReason : null} observedEvidence={obsAlpha?.researchEvidence ?? null} /> : null}
+              {tab === "deep" ? <AlphaDeepAnalysisTab alphaLabel={label} observedDeep={observedDeep} observedAlpha={obsAlpha} /> : null}
+              {tab === "regime" ? <RegimeTab observedRegime={obsAlpha?.regimeFit ?? null} observedDeep={observedDeep} /> : null}
               {tab === "orders" ? <OrdersTab alphaId={alphaId} book={book} activity={rollup} focusOrder={focusOrder} linkTo={linkTo} /> : null}
               {tab === "activity" ? <ActivityTab env={env} alphaId={alphaId} alphaLabel={label} inputs={inputs} paths={paths} timeline={timeline} book={book} life={life} /> : null}
               {tab === "positions" ? (

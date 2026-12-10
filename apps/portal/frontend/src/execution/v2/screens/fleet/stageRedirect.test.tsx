@@ -42,10 +42,11 @@ const originalFetch = globalThis.fetch;
 
 describe("fleetUrlForStageList", () => {
   it.each<[StageList, string, string]>([
-    ["paper", "", "/deployments/alphas?env=paper&stage=paper"],
+    // Paper is the default environment and stays out of the URL.
+    ["paper", "", "/deployments/alphas?stage=paper"],
     ["sandbox", "", "/deployments/alphas?env=sandbox&stage=sandbox"],
-    // Real-funded is canary + live; the live environment is the default and stays out of the URL.
-    ["live", "", "/deployments/alphas?stage=canary%2Clive"],
+    // Real-funded is canary + live; live is non-default and kept in the URL.
+    ["live", "", "/deployments/alphas?env=live&stage=canary%2Clive"],
   ])("%s list lands on the Fleet", (list, search, expected) => {
     expect(fleetUrlForStageList(list, search)).toBe(expected);
   });
@@ -58,11 +59,11 @@ describe("fleetUrlForStageList", () => {
 
   it("keeps every other param, and the hash", () => {
     expect(fleetUrlForStageList("paper", "?workspace_id=ws_1&q=carry&sort=updated&sel=al_9", "#x"))
-      .toBe("/deployments/alphas?workspace_id=ws_1&q=carry&sort=updated&sel=al_9&env=paper&stage=paper#x");
+      .toBe("/deployments/alphas?workspace_id=ws_1&q=carry&sort=updated&sel=al_9&stage=paper#x");
   });
 
   it("a stage or env the link already carries wins over the stage list's", () => {
-    expect(fleetUrlForStageList("paper", "?stage=canary,live")).toBe("/deployments/alphas?stage=canary%2Clive&env=paper");
+    expect(fleetUrlForStageList("paper", "?stage=canary,live")).toBe("/deployments/alphas?stage=canary%2Clive");
     expect(fleetUrlForStageList("paper", "?env=sandbox&stage=sandbox")).toBe("/deployments/alphas?env=sandbox&stage=sandbox");
   });
 });
@@ -117,9 +118,9 @@ describe("flag on", () => {
   });
 
   it.each([
-    ["/deployments/paper", "/deployments/alphas?env=paper&stage=paper"],
+    ["/deployments/paper", "/deployments/alphas?stage=paper"],
     ["/deployments/sandbox", "/deployments/alphas?env=sandbox&stage=sandbox"],
-    ["/deployments/live", "/deployments/alphas?stage=canary%2Clive"],
+    ["/deployments/live", "/deployments/alphas?env=live&stage=canary%2Clive"],
   ])("%s redirects to the Fleet with the matching stage", async (from, to) => {
     await mountRoute(from);
     await waitFor(() => expect(screen.getByTestId("where").textContent).toBe(to));
@@ -127,12 +128,12 @@ describe("flag on", () => {
 
   it("keeps workspace_id and other params on the way", async () => {
     await mountRoute("/deployments/paper?workspace_id=ws_TEST_ONLY&q=carry");
-    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/deployments/alphas?workspace_id=ws_TEST_ONLY&q=carry&env=paper&stage=paper"));
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/deployments/alphas?workspace_id=ws_TEST_ONLY&q=carry&stage=paper"));
   });
 
   it("a deep link that already names a stage keeps it", async () => {
     await mountRoute("/deployments/live?stage=live");
-    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/deployments/alphas?stage=live"));
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/deployments/alphas?stage=live&env=live"));
   });
 
   it.each(["/deployments/paper/dep_1", "/deployments/sandbox/dep_2", "/deployments/live/dep_3"])("%s (a workbench) does not redirect", async (path) => {

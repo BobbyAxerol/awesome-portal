@@ -21,6 +21,9 @@ import { PartitionFigures } from "./PartitionFigures";
 import { alphaHref, healthView, humanize } from "./fleetModel";
 import { spineStage } from "./FleetTable";
 import { formatInstant } from "../../boundary";
+import { isOpaqueId } from "../../opaqueId";
+import type { ObservedAlphaItem } from "../../readers/observedAnalytics";
+import { FleetQuickBrief } from "./FleetQuickBrief";
 
 import "./partitionFigures.css";
 
@@ -33,6 +36,8 @@ export interface FleetDatasetDrawerProps {
   loading: boolean;
   mode: DockMode;
   onClose(): void;
+  /** Optional Core Observed brief for this alpha. */
+  observed?: ObservedAlphaItem | null;
 }
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
@@ -44,7 +49,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-export function FleetDatasetDrawer({ rowKey, row, loading, mode, onClose }: FleetDatasetDrawerProps) {
+export function FleetDatasetDrawer({ rowKey, row, loading, mode, onClose, observed = null }: FleetDatasetDrawerProps) {
   const [params] = useSearchParams();
   const alphaId = row === null ? null : row.alphaId;
   const open = alphaId === null ? null : (
@@ -91,9 +96,30 @@ export function FleetDatasetDrawer({ rowKey, row, loading, mode, onClose }: Flee
   const lifecycle = lifecycleFlagOf(row.lifecycle);
   const spine = stage.kind === "single" && stage.code !== null ? spineStage(stage.code) : null;
   const name = row.name ?? row.alphaId;
+  const datasetIdentitySection = (
+    <section aria-label="Identity">
+      <h3 className="exec-fleet-h">Identity</h3>
+      <dl className="exec-fleet-facts">
+        {row.environment !== undefined ? <Fact label="Environment"><span className="exec-fleet-env-tag" data-environment={row.environment}>{ENVIRONMENT_LABEL[row.environment]}</span></Fact> : null}
+        <Fact label="Alpha id"><span className="exec-fleet-mono">{row.alphaId}</span></Fact>
+        <Fact label="Owner">{row.ownerUserId === null || isOpaqueId(row.ownerUserId) ? <span className="exec-fleet-na" title={row.ownerUserId ?? undefined}>{"\u2014"}</span> : row.ownerUserId}</Fact>
+        <Fact label="Portfolio">
+          <Link className="exec-qf-linkbtn" to={withContext(`/deployments/portfolios/${encodeURIComponent(row.portfolioId)}`, params)}>{row.portfolioId}</Link>
+        </Fact>
+        <Fact label="Current stage">
+          {stage.kind === "single" ? stage.label : <NaWhy className="exec-fleet-np" text={stage.label} reason={stage.reason} />}
+        </Fact>
+        {stage.kind !== "single" && stage.presence.length > 0 ? <Fact label="In stages">{stage.presence.join(", ")}</Fact> : null}
+        <Fact label="In stage">
+          {inStage.published ? <span title={inStage.detail}>{inStage.text}</span> : <NaWhy className="exec-fleet-np" text={inStage.text} reason={inStage.detail} />}
+        </Fact>
+        <Fact label="Source">{row.sourceState === null ? <span className="exec-fleet-na">{"\u2014"}</span> : humanize(row.sourceState)}</Fact>
+      </dl>
+    </section>
+  );
 
   return (
-    <Drawer title={name} subtitle={`Version ${row.alphaVersionId}`} mode={mode} onClose={onClose} actions={actions}>
+    <Drawer title={name} subtitle={`Version ${isOpaqueId(row.alphaVersionId) ? `${row.alphaVersionId.slice(0, 8)}…` : row.alphaVersionId}`} mode={mode} onClose={onClose} actions={actions}>
       <div className="exec-fleet-drawer">
         {health !== null || lifecycle !== null ? (
           <div className="exec-fleet-drawer-flags">
@@ -101,6 +127,7 @@ export function FleetDatasetDrawer({ rowKey, row, loading, mode, onClose }: Flee
             {lifecycle ? <Flag kind={lifecycle.kind} label={lifecycle.label} /> : null}
           </div>
         ) : null}
+        {observed ? <FleetQuickBrief observed={observed} params={params} /> : null}
         {spine ? (
           <section aria-label="Lifecycle position">
             <h3 className="exec-fleet-h">Lifecycle</h3>
@@ -108,35 +135,26 @@ export function FleetDatasetDrawer({ rowKey, row, loading, mode, onClose }: Flee
           </section>
         ) : null}
 
-        <section aria-label="Figures">
-          <h3 className="exec-fleet-h">Figures</h3>
-          <dl className="exec-fleet-facts">
-            <Fact label="QBTS"><QbtsCell row={row} carried={row.metrics.score !== undefined} /></Fact>
-            {([["Alloc", "allocation"], ["PNL Amount", "net_pnl"], ["Unrealized PNL", "unrealized_pnl"], ["Account balance", "balance_total"], ["Equity 30D", "equity_30d_end_value"]] as const).map(([label, key]) => (
-              <Fact key={key} label={label}>
-                <PartitionFigures partitions={row.economicPartitions} metricKey={key} metricKeys={null} gap={{ fe: "FE-CAT-7", what: label }} signed={key === "net_pnl" || key === "unrealized_pnl"} />
-              </Fact>
-            ))}
-          </dl>
-        </section>
+        {!observed ? (
+          <section aria-label="Figures">
+            <h3 className="exec-fleet-h">Figures</h3>
+            <dl className="exec-fleet-facts">
+              <Fact label="QBTS"><QbtsCell row={row} carried={row.metrics.score !== undefined} /></Fact>
+              {([["Alloc", "allocation"], ["PNL Amount", "net_pnl"], ["Unrealized PNL", "unrealized_pnl"], ["Account balance", "balance_total"], ["Equity 30D", "equity_30d_end_value"]] as const).map(([label, key]) => (
+                <Fact key={key} label={label}>
+                  <PartitionFigures partitions={row.economicPartitions} metricKey={key} metricKeys={null} gap={{ fe: "FE-CAT-7", what: label }} signed={key === "net_pnl" || key === "unrealized_pnl"} />
+                </Fact>
+              ))}
+            </dl>
+          </section>
+        ) : null}
 
-        <section aria-label="Identity">
-          <h3 className="exec-fleet-h">Identity</h3>
-          <dl className="exec-fleet-facts">
-            {row.environment !== undefined ? <Fact label="Environment"><span className="exec-fleet-env-tag" data-environment={row.environment}>{ENVIRONMENT_LABEL[row.environment]}</span></Fact> : null}
-            <Fact label="Alpha id"><span className="exec-fleet-mono">{row.alphaId}</span></Fact>
-            <Fact label="Owner">{row.ownerUserId ?? <span className="exec-fleet-na">{"\u2014"}</span>}</Fact>
-            <Fact label="Portfolio">{row.portfolioId}</Fact>
-            <Fact label="Current stage">
-              {stage.kind === "single" ? stage.label : <NaWhy className="exec-fleet-np" text={stage.label} reason={stage.reason} />}
-            </Fact>
-            {stage.kind !== "single" && stage.presence.length > 0 ? <Fact label="In stages">{stage.presence.join(", ")}</Fact> : null}
-            <Fact label="In stage">
-              {inStage.published ? <span title={inStage.detail}>{inStage.text}</span> : <NaWhy className="exec-fleet-np" text={inStage.text} reason={inStage.detail} />}
-            </Fact>
-            <Fact label="Source">{row.sourceState === null ? <span className="exec-fleet-na">{"\u2014"}</span> : humanize(row.sourceState)}</Fact>
-          </dl>
-        </section>
+        {observed ? (
+          <details className="exec-qf-details">
+            <summary>Dataset identity &amp; stage details</summary>
+            {datasetIdentitySection}
+          </details>
+        ) : datasetIdentitySection}
       </div>
     </Drawer>
   );

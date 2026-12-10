@@ -19,6 +19,7 @@ import { showDecimal } from "../../charts/decimal";
 import type { ManagerDataset, ManagerRow } from "../../readers/managerDataset";
 import type { ManagerDatasetWindowQuery } from "../../../api/managerDatasetQuery";
 import type { ManagerMetricRead } from "../../readers/managerMetric";
+import type { ObservedAlphaItem } from "../../readers/observedAnalytics";
 import type { ExecEnv } from "../../urlState";
 import { PartitionFigures } from "../fleet/PartitionFigures";
 import { MetricValue, metricTitle } from "../manager/MetricValue";
@@ -70,17 +71,81 @@ export function ReturnFig({ read, names }: { read: DatasetReadState; names: Read
   );
 }
 
-/** The Performance tab panel: the dataset rows with their windowed figures. */
-export function WindowedFigures({ read, names }: { read: DatasetReadState; names: ReadonlyMap<string, string> }) {
+/** The Performance tab panel: the dataset rows with their windowed figures, falling back cleanly to Observed metrics when dataset is absent/unqualified. */
+export function WindowedFigures({ read, names, observedAlpha = null }: { read: DatasetReadState; names: ReadonlyMap<string, string>; observedAlpha?: ObservedAlphaItem | null }) {
+  const showObs = observedAlpha !== null && (read.phase === "error" || (read.phase === "ready" && read.value.items.length === 0));
   return (
-    <SectionPanel title="Windowed figures" aside="One cell per partition. Net PnL and return exclude unrealized; Equity includes it">
-      <WindowedBody read={read} names={names} />
+    <SectionPanel
+      title="Windowed figures"
+      aside={showObs ? "Observed execution summary · active net realized & open MTM" : "One cell per partition. Net PnL and return exclude unrealized; Equity includes it"}
+    >
+      <WindowedBody read={read} names={names} observedAlpha={observedAlpha} />
     </SectionPanel>
   );
 }
 
-function WindowedBody({ read, names }: { read: DatasetReadState; names: ReadonlyMap<string, string> }) {
+function fmtObsMoneyText(value: string | null | undefined, currency: string, signed = false): string {
+  if (value === null || value === undefined) return "\u2014";
+  const n = Number(value);
+  if (!Number.isFinite(n)) return "\u2014";
+  const prefix = n < 0 ? "-" : signed && n > 0 ? "+" : "";
+  const numPart = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.abs(n));
+  return `${prefix}${numPart} ${currency}`;
+}
+
+function fmtObsPctText(raw: string | null | undefined, isAlreadyPct: boolean, signed = false, decimals = 2): string {
+  if (raw === null || raw === undefined) return "\u2014";
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return "\u2014";
+  const pct = isAlreadyPct ? n : n * 100;
+  return `${signed && pct > 0 ? "+" : ""}${pct.toFixed(decimals)}%`;
+}
+
+function WindowedBody({ read, names, observedAlpha = null }: { read: DatasetReadState; names: ReadonlyMap<string, string>; observedAlpha?: ObservedAlphaItem | null }) {
   if (read.phase === "idle" || read.phase === "loading") return <p className="exec-alp2-line exec-alp2-dim">Loading</p>;
+  const hasDatasetRows = read.phase === "ready" && read.value.items.length > 0;
+  if (!hasDatasetRows && observedAlpha !== null) {
+    const ccy = observedAlpha.currency || "USDT";
+    const obsRows: readonly ObservedAlphaItem[] = [observedAlpha];
+    const toneOf = (v: string | null | undefined) => {
+      const n = v != null ? Number(v) : NaN;
+      return Number.isFinite(n) && n !== 0 ? (n > 0 ? "positive" : "negative") : undefined;
+    };
+    const obsCols: CardsColumn<ObservedAlphaItem>[] = [
+      { key: "portfolio", label: "Portfolio", render: (r) => r.portfolioName ?? names.get(r.portfolioId) ?? (r.portfolioId || "\u2014") },
+      { key: "allocation", label: "Allocation", numeric: true, render: (r) => <span className="exec-mgr-num">{fmtObsMoneyText(r.allocation, ccy)}</span> },
+      {
+        key: "realized",
+        label: "Realized PnL",
+        numeric: true,
+        render: (r) => (
+          <span className="exec-mgr-num" data-tone={toneOf(r.realizedPnl)} title={`Gross ${r.grossRealizedPnl ?? "0"} · Fees ${r.actualFees ?? "0"} · Funding ${r.funding ?? "0"}`}>
+            {fmtObsMoneyText(r.realizedPnl, ccy, true)}
+          </span>
+        ),
+      },
+      {
+        key: "unrealized",
+        label: "Unrealized PnL",
+        numeric: true,
+        render: (r) => <span className="exec-mgr-num" data-tone={toneOf(r.unrealizedPnl)}>{fmtObsMoneyText(r.unrealizedPnl, ccy, true)}</span>,
+      },
+      { key: "equity", label: "Equity / NAV", numeric: true, render: (r) => <span className="exec-mgr-num">{fmtObsMoneyText(r.equityEndValue ?? r.nav, ccy)}</span> },
+      { key: "ret", label: "Return", numeric: true, render: (r) => <span className="exec-mgr-num" data-tone={toneOf(r.returnFraction)}>{fmtObsPctText(r.returnFraction, false, true, 2)}</span> },
+      { key: "mdd", label: "Max DD", numeric: true, render: (r) => <span className="exec-mgr-num" data-tone={r.maxDrawdownFraction != null && Number(r.maxDrawdownFraction) < 0 ? "negative" : undefined}>{fmtObsPctText(r.maxDrawdownFraction, false, true, 2)}</span> },
+      {
+        key: "winrate",
+        label: "Winrate",
+        numeric: true,
+        render: (r) => (
+          <span className="exec-mgr-num" title={r.closedTradesCount ? `${r.closedTradesCount} closed round-trips` : "No closed round-trips yet"}>
+            {r.winRatePct != null ? fmtObsPctText(r.winRatePct, true, false, 1) : (r.closedTradesCount === 0 && r.fillsCount > 0 ? "Open (0 closed)" : "\u2014")}
+          </span>
+        ),
+      },
+    ];
+    return <CardsTable label="Windowed figures by portfolio" columns={obsCols} rows={obsRows} rowKey={(r) => r.alphaId} />;
+  }
   if (read.phase === "error") return <p className="exec-alp2-line"><NaWhy reason={read.reason} /></p>;
   const dataset = read.value;
   const keys: readonly string[] = dataset.queryOptions.metricKeys;

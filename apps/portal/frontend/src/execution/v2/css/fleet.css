@@ -152,12 +152,34 @@
 .exec-fleet-input,
 .exec-fleet-select {
   box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
   min-width: 0;
-  padding: 5px 8px;
+  height: 32px;
+  padding: 5px 10px;
   font: var(--exec-font-control);
+  line-height: 20px;
   color: var(--ink);
   background: var(--surface-2);
   border: 1px solid var(--line-strong);
+  border-radius: 0;
+}
+select.exec-fleet-select {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  padding-right: 28px;
+  cursor: pointer;
+  color-scheme: dark;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--ink-faint) 50%),
+    linear-gradient(135deg, var(--ink-faint) 50%, transparent 50%);
+  background-repeat: no-repeat;
+  background-position: right 14px center, right 9px center;
+  background-size: 5px 5px, 5px 5px;
+}
+.exec-fleet-combo-btn {
+  height: 32px;
 }
 .exec-fleet-input {
   width: 220px;
@@ -433,13 +455,19 @@
   gap: var(--space-2);
 }
 .exec-fleet-name {
+  min-width: 0;
+  max-width: 100%;
   font: var(--exec-font-control);
   color: var(--ink);
+  overflow-wrap: anywhere;
 }
 .exec-fleet-version,
 .exec-fleet-mono {
+  min-width: 0;
+  max-width: 100%;
   font: var(--exec-font-id);
   color: var(--ink-faint);
+  overflow-wrap: anywhere;
 }
 .exec-fleet-stagecell {
   display: inline-flex;
@@ -987,4 +1015,322 @@ a.exec-fleet-open {
     overflow: hidden;
     text-overflow: ellipsis;
   }
+}
+
+/* ── Fleet Quick Brief Drawer Card ────────────────────────────────────── */
+.exec-qf-root {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.exec-qf-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.exec-qf-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font: var(--exec-font-label);
+  color: var(--ink-soft);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.exec-qf-pflink {
+  margin-left: auto;
+  font: var(--exec-font-label);
+  color: var(--accent);
+  text-decoration: none;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.exec-qf-pflink:hover {
+  text-decoration: underline;
+}
+.exec-qf-hero {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  padding: 10px 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.exec-qf-scorebox {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-right: 10px;
+  border-right: 1px solid var(--line);
+}
+.exec-qf-ringwrap {
+  position: relative;
+  width: 54px;
+  height: 54px;
+  flex-shrink: 0;
+}
+.exec-qf-ring {
+  width: 54px;
+  height: 54px;
+  display: block;
+}
+.exec-qf-ringcenter {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+.exec-qf-ringval {
+  font: 700 14px/1 var(--exec-mono);
+  color: var(--ink);
+}
+.exec-qf-ringmax {
+  font: 9px/1.2 var(--exec-mono);
+  color: var(--ink-faint);
+}
+.exec-qf-scoremeta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.exec-qf-subcap {
+  font: var(--exec-font-label);
+  color: var(--ink-faint);
+}
+.exec-qf-minibars {
+  display: flex;
+  gap: 5px;
+  font: 10px/1 var(--exec-mono);
+  color: var(--ink-soft);
+}
+.exec-qf-scorena {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.exec-qf-curvebox {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+}
+.exec-qf-curvehead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+.exec-qf-curveval {
+  font: 600 13px/1.2 var(--exec-mono);
+  color: var(--ink);
+}
+.exec-qf-curveval small {
+  font-size: 10px;
+  color: var(--ink-faint);
+}
+.exec-qf-retpill {
+  padding: 1px 6px;
+  border-radius: 4px;
+  font: 600 11px/1.3 var(--exec-mono);
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+.exec-qf-retpill[data-tone="positive"] {
+  color: var(--good);
+  background: var(--good-bg);
+}
+.exec-qf-retpill[data-tone="negative"] {
+  color: var(--bad);
+  background: var(--bad-bg);
+}
+.exec-qf-spark {
+  width: 100%;
+  height: 44px;
+  display: block;
+}
+.exec-qf-spark-empty {
+  height: 44px;
+  display: flex;
+  align-items: center;
+  font: var(--exec-font-label);
+  color: var(--ink-faint);
+}
+.exec-qf-curvefoot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font: 11px/1.2 var(--exec-mono);
+  color: var(--ink-soft);
+}
+.exec-qf-inline-num[data-tone="positive"],
+.exec-qf-splitlabels strong[data-tone="positive"],
+.exec-qf-tile-val[data-tone="positive"],
+.exec-qf-pospnl[data-tone="positive"] {
+  color: var(--good);
+}
+.exec-qf-inline-num[data-tone="negative"],
+.exec-qf-splitlabels strong[data-tone="negative"],
+.exec-qf-tile-val[data-tone="negative"],
+.exec-qf-pospnl[data-tone="negative"] {
+  color: var(--bad);
+}
+.exec-qf-splitcard {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 10px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.exec-qf-splitlabels {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font: 11px/1.2 var(--exec-mono);
+  color: var(--ink-soft);
+}
+.exec-qf-splitbar {
+  display: flex;
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  gap: 2px;
+  background: var(--surface-2);
+}
+.exec-qf-splitseg {
+  display: block;
+  height: 100%;
+}
+.exec-qf-splitseg[data-tone="positive"] { background: var(--good); }
+.exec-qf-splitseg[data-tone="negative"] { background: var(--bad); }
+.exec-qf-splitseg[data-kind="unr"][data-tone="positive"] { opacity: 0.72; }
+.exec-qf-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.exec-qf-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.exec-qf-tile-lbl {
+  font: var(--exec-font-label);
+  color: var(--ink-faint);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.exec-qf-tile-val {
+  font: 600 13px/1.25 var(--exec-mono);
+  color: var(--ink);
+}
+.exec-qf-tile-val small {
+  font-size: 10px;
+  color: var(--ink-faint);
+}
+.exec-qf-tile-sub {
+  font: 10px/1.25 var(--exec-font-data);
+  color: var(--ink-faint);
+}
+.exec-qf-regime {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 10px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.exec-qf-regime-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.exec-qf-linkbtn {
+  font: 600 11px/1.2 var(--exec-mono);
+  color: var(--accent);
+  text-decoration: none;
+}
+.exec-qf-linkbtn:hover { text-decoration: underline; }
+.exec-qf-regrow {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  font: var(--exec-font-label);
+}
+.exec-qf-reglbl { color: var(--ink-soft); }
+.exec-qf-regbar {
+  height: 5px;
+  border-radius: 3px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.exec-qf-regfill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.exec-qf-regfill[data-strong="true"] { background: var(--good); }
+.exec-qf-regstate { color: var(--ink-faint); }
+.exec-qf-positions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 10px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.exec-qf-poslist {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.exec-qf-posrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 11px/1.3 var(--exec-mono);
+}
+.exec-qf-posinst {
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.exec-qf-pospnl {
+  margin-left: auto;
+  font-weight: 600;
+}
+.exec-qf-quicklinks {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.exec-qf-details {
+  font: var(--exec-font-data);
+  color: var(--ink-soft);
+  border-top: 1px solid var(--line-soft);
+  padding-top: 8px;
+}
+.exec-qf-details > summary {
+  cursor: pointer;
+  color: var(--ink-faint);
+  font: var(--exec-font-label);
+  margin-bottom: 6px;
 }

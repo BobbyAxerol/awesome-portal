@@ -60,7 +60,7 @@
     {
       "id": "n29_acceptance",
       "file": "services/portal-execution-edge-rs/contracts/n29-product-acceptance-v1/product-acceptance.v1.json",
-      "sha256": "sha256:48a0422095884befaa27bd8850cb8bcf95e58db91c55cdc28c7585b01c3f00fe"
+      "sha256": "sha256:ca9f71760d9748056355230cabf1309fdd9686d7b3976b5eef7cd591ae50739e"
     },
     {
       "id": "n29_debt",
@@ -140,7 +140,7 @@
     {
       "id": "current_source_proxy",
       "file": "apps/control-api/src/execution/current-source.proxy.ts",
-      "sha256": "sha256:a63439815f008faaadb7484d5680e3edc51600c7e323c56f5534cce43f706e19"
+      "sha256": "sha256:868fd4f85b5829ce974842e6aaf1b03ff928b8c9f6970e58775fac43c5b9a3de"
     },
     {
       "id": "manager_v2_contract_decoder",
@@ -160,7 +160,7 @@
     {
       "id": "frontend_execution_route",
       "file": "apps/portal/frontend/src/execution/ExecutionPreviewRoute.tsx",
-      "sha256": "sha256:48bd9ae1ad48f61c63512997179ac0161a554938b60d76c608b009909a426ef3"
+      "sha256": "sha256:636b05509878681b3cbe9d7826dd31dfe5d85f67219df18b4b321293f361c5fc"
     },
     {
       "id": "frontend_product_boundary",
@@ -170,7 +170,7 @@
     {
       "id": "subject_activity_bff",
       "file": "apps/control-api/src/execution/subject-activity.service.ts",
-      "sha256": "sha256:3e8004cc344b3da0ad3c4f140a76f7f5f4c0a6e2f8dbf4330f5c2a05eaa3e5b7"
+      "sha256": "sha256:a2344cb60007238fd2416340d40b8acaa7095b67c68cb7d4477b1a0f3a2f2cd8"
     },
     {
       "id": "subject_activity_ui",
@@ -185,12 +185,12 @@
     {
       "id": "projection_worker",
       "file": "apps/control-api/src/execution/profile-projection.worker.ts",
-      "sha256": "sha256:b93d351682f4bcde3571973e732e03ae6f80f163c629f0f2123408101452b7f3"
+      "sha256": "sha256:404f3fbdc76fe4bd4ea39fab27a4403031c00ace77d27dc8b6d001f4e8b982cb"
     },
     {
       "id": "projection_repository",
       "file": "apps/control-api/src/execution/profile-projection.repository.ts",
-      "sha256": "sha256:72f87bd1f80ce402ded33e43cfdb78094a17ceb40241e16896a0382b0ab3caa8"
+      "sha256": "sha256:b6e045ac37dcdea595c2c9e63c2f1107c8e847c10d61d6623d131b5b78fd9c13"
     },
     {
       "id": "market_context_intake",

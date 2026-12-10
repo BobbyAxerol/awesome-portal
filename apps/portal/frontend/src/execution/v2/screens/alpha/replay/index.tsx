@@ -16,7 +16,7 @@
  * | up to 200 orders and 200 fills per page, keyset `Load more` | thousands of markers: unreadable chart | the V1 log shows 200 rows at a time, newest first; the chart still draws every loaded trade | `/resources/alphas/{id}/orders|fills` cursor, `maximum_page_rows` | every price and quantity is the server's string; candles only when the venue says READY | first paint on the log, candles after; chart code loads lazily |
  */
 import { useMemo } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 
 import { PanelState } from "../../../../components/states";
 import type { ExecutionApi } from "../../../../api/ports";
@@ -52,12 +52,13 @@ export interface AlphaReplayProps {
 export default function AlphaReplay({ api, alphaId, focus, workspaceId }: AlphaReplayProps) {
   const url = useExecUrlState();
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
   // Design preview (hi-fi "Candles available / Candles not available"): `candles=none` skips the venue read and shows the typed absence.
   const candlesOff = params.get("candles") === "none";
   const setCandles = (off: boolean) => {
     const next = new URLSearchParams(params);
     if (off) next.set("candles", "none"); else next.delete("candles");
-    setParams(next, { replace: true });
+    setParams(next, { replace: true, state: location.state });
   };
   // The page's own `from` is its Back; the chips onward start fresh.
   const linkTo = (href: string) => withContext(href, withoutOrigin(params));
@@ -68,7 +69,7 @@ export default function AlphaReplay({ api, alphaId, focus, workspaceId }: AlphaR
   const resource = useAlphaResource(api, alphaId, explicitWs);
   // The same view as Alpha 360: the replay reads the resource for its label, deployments and venue, whichever body arrived.
   const view = resource.phase === "ready" ? alphaViewOf(resource.value, alphaId) : null;
-  const defaultedEnv = params.get("env") === null && view !== null && view.present && view.envs.length === 0 ? "paper" : null;
+  const defaultedEnv = !url.envExplicit && view !== null && view.present && view.envs.length === 0 ? "paper" : null;
   const env = defaultedEnv ?? chooseEnv(url.value.env, view?.envs ?? []);
   const settled = resource.phase === "ready" || resource.phase === "error";
   const book = useSubjectBook(api, alphaId, env, settled, explicitWs);

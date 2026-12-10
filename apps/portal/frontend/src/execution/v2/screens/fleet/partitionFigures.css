@@ -15,6 +15,9 @@
   font: var(--exec-font-meta);
   color: var(--ink-faint);
 }
+.exec-fleet-part-tag[data-same-book="true"] {
+  display: none;
+}
 .exec-mgr-num {
   font-variant-numeric: tabular-nums;
 }

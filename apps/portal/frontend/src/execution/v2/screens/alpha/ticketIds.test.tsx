@@ -29,7 +29,7 @@ function readable(): string {
 }
 const offenders = (): string[] => readable().split("\n").flatMap((line) => (TICKET.test(line) ? [line.slice(Math.max(0, line.search(TICKET) - 50), line.search(TICKET) + 40)] : []));
 
-const ALPHA_TABS = ["performance", "deployments", "evidence", "regime", "orders", "activity", "positions", "reconciliation"] as const;
+const ALPHA_TABS = ["performance", "deployments", "evidence", "deep", "regime", "orders", "activity", "positions", "reconciliation"] as const;
 
 describe("no ticket id in the rendered Alpha 360, Trade Replay or Compare", () => {
   it.each(ALPHA_TABS)("Alpha 360, tab %s", async (tab) => {

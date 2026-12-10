@@ -20,6 +20,8 @@ import { PanelState } from "../../../components/states";
 import type { ObservedTimeline } from "../../../api/observedTimeline";
 import type { EventKind } from "../../charts";
 import type { ManagerMetricRead } from "../../readers/managerMetric";
+import type { ObservedAlphaDetail, ObservedAlphaItem } from "../../readers/observedAnalytics";
+import { shortDeploymentId } from "../../opaqueId";
 import type { FinancialChartPayload } from "../../../api/financialChart";
 import type { StageDrift } from "../../../hifiInsight";
 import { CardsTable, type CardsColumn } from "../../cardsTable";
@@ -78,6 +80,11 @@ export interface PerformanceTabProps {
   /** Net PnL per venue from the lifecycle read (WP-K); `null`/absent keeps the section off. */
   venues?: EvidenceSection<readonly LifecycleVenuePnl[]> | null;
   life?: { events: readonly LifeEvent[]; missing: readonly EventKind[]; spans?: readonly StageSpan[]; future?: number };
+  /** Core Observed time series fallback when `FinancialChart` has no equity inputs for this book. */
+  observedSeries?: ObservedAlphaDetail["series"] | null;
+  observedCurrency?: string | null;
+  /** Observed alpha analytics fallback (position breakdown, cost drag, forward observation, windowed figures). */
+  observedAlpha?: ObservedAlphaItem | null;
 }
 
 const NO_LIFE = { events: [] as readonly LifeEvent[], missing: ["stage", "decision", "incident", "recall", "flow"] as readonly EventKind[] };
@@ -151,12 +158,56 @@ export function drawdownLowOf(read: SeriesReadState | undefined): string | null 
   return low;
 }
 
-function ActualFacet({ env, equity, inputs, drift, rb, drawdown, observedDrawdown, readAsOf }: Pick<PerformanceTabProps, "env" | "equity" | "inputs" | "drift" | "drawdown" | "observedDrawdown" | "readAsOf"> & { rb: RibbonData }) {
+function ActualFacet({ env, equity, inputs, drift, rb, drawdown, observedDrawdown, readAsOf, observedSeries, observedCurrency }: Pick<PerformanceTabProps, "env" | "equity" | "inputs" | "drift" | "drawdown" | "observedDrawdown" | "readAsOf" | "observedSeries" | "observedCurrency"> & { rb: RibbonData }) {
   const observedDd = drawdown?.phase === "error" ? observedDrawdownOf(observedDrawdown, inputs[0]?.currency ?? null) : null;
   const dd = observedDd ?? drawdownOf(drawdown);
   const loading = equity.phase === "loading" || equity.phase === "idle" || (inputs.length === 0 && drift.phase === "loading");
   if (loading) return <PanelState status="loading" />;
   if (inputs.length === 0) {
+    if (observedSeries && observedSeries.length >= 2) {
+      const currency = observedCurrency ?? "USDT";
+      const points: SeriesPoint[] = observedSeries.flatMap((pt) => {
+        const t = readUtcEpochMs(pt.tsMs);
+        return t === null ? [] : [{ t, v: pt.equity }];
+      });
+      const ddPoints: SeriesPoint[] = observedSeries.flatMap((pt) => {
+        const t = readUtcEpochMs(pt.tsMs);
+        return t === null ? [] : [{ t, v: observedDrawdownPercent(pt.drawdownFraction) ?? "0" }];
+      });
+      if (points.length >= 2) {
+        const ddInput: DrawdownInput = dd.input.kind === "series"
+          ? dd.input
+          : { kind: "series", points: ddPoints };
+        const from = points[0]!.t;
+        const to = points[points.length - 1]!.t;
+        const segments = env !== "live" ? [{ kind: "simulated" as const, from, to }] : undefined;
+        return (
+          <div className="exec-alp2-equity-stack" data-testid="alpha-observed-equity">
+            <div className="exec-alp2-equity">
+              {rb.chips}
+              <ChartTools
+                label={`Equity, ${ENV_LABEL[env]}, ${currency}`}
+                columns={[{ key: "observed-equity", label: `${ENV_LABEL[env]} · ${currency}`, points, currency }]}
+              >
+                <EquityPanel
+                  label={`Equity, ${ENV_LABEL[env]}, ${currency}`}
+                  seriesName="Observed account equity"
+                  points={points}
+                  currency={currency}
+                  state={{ kind: "partial", reason: "Observed snapshots (account_equity_snapshots)" }}
+                  segments={segments}
+                  height={240}
+                  ribbon={rb.ribbon}
+                  domain={rb.domain ?? { from, to }}
+                  drawdown={ddInput}
+                  readAsOf={to}
+                />
+              </ChartTools>
+            </div>
+          </div>
+        );
+      }
+    }
     // Both typed causes are said: the equity read's own, and the stage-drift read's when that is the one that failed.
     const reason = equity.phase === "error" ? (drift.phase === "error" ? `${equity.reason} Stage drift: ${drift.reason}` : equity.reason)
       : drift.phase === "error" ? `No equity series is published for this book. Stage drift: ${drift.reason}`
@@ -234,10 +285,38 @@ function OosFacet() {
   return <NotAvailableLine facts={[{ label: "Bound run", id: "FE-029" }, { label: "OOS return", id: "FE-029" }, { label: "Artifact available", id: "FE-029" }]} />;
 }
 
-/** Current net PnL by deployment, one chart per currency: partitions are never merged. */
-function Contribution({ rows, noTotals }: { rows: readonly DeploymentRow[]; noTotals: string | null }) {
-  if (rows.length === 0) return <Na why="No deployment is published." />;
-  if (noTotals !== null) {
+function fmtObsMoney(value: string | null | undefined, currency: string, signed = false): string {
+  if (value === null || value === undefined) return "\u2014";
+  const n = Number(value);
+  if (!Number.isFinite(n)) return "\u2014";
+  const sign = n < 0 ? "-" : signed && n > 0 ? "+" : "";
+  return `${sign}${new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.abs(n))} ${currency}`;
+}
+
+function toneOfStr(value: string | null | undefined): "positive" | "negative" | undefined {
+  if (value === null || value === undefined) return undefined;
+  const n = Number(value);
+  if (!Number.isFinite(n) || n === 0) return undefined;
+  return n > 0 ? "positive" : "negative";
+}
+
+/** Current net PnL by deployment or observed position breakdown; partitions are never merged. */
+function Contribution({
+  rows,
+  noTotals,
+  observedAlpha = null,
+  env,
+}: {
+  rows: readonly DeploymentRow[];
+  noTotals: string | null;
+  observedAlpha?: ObservedAlphaItem | null;
+  env: ExecEnv;
+}) {
+  const obsPositions = observedAlpha?.positionContributions ?? [];
+  const hasObsPositions = obsPositions.length > 0;
+  const hasObsNet = observedAlpha?.netPnl != null;
+
+  if (noTotals !== null && !hasObsPositions && !hasObsNet) {
     // SCOPED_V2: the body states no per-deployment money and a total would be implied. Say so once; draw nothing.
     return (
       <p className="exec-alp2-line">
@@ -246,6 +325,63 @@ function Contribution({ rows, noTotals }: { rows: readonly DeploymentRow[]; noTo
       </p>
     );
   }
+
+  if (hasObsPositions && observedAlpha) {
+    const ccy = observedAlpha.currency || "USDT";
+    const bars: DivBarRow[] = obsPositions.slice(0, ROW_CAP).map((p) => ({
+      id: p.instrumentId,
+      label: `${p.instrumentId}${p.side ? ` · ${p.side}` : ""}`,
+      value: p.netPnl,
+    }));
+    const bookWord = env === "live" ? "Real-funded" : "Simulated";
+    return (
+      <div className="exec-alp2-contrib">
+        <DivBars
+          label={`Observed PnL by instrument, ${bookWord}, ${ccy}`}
+          rows={bars}
+          currency={ccy}
+          total={obsPositions.length}
+        />
+        <p className="exec-alp2-cap">
+          <span>Account Net PnL: <strong data-tone={toneOfStr(observedAlpha.netPnl)}>{fmtObsMoney(observedAlpha.netPnl, ccy, true)}</strong></span>
+          <span>Realized (net): {fmtObsMoney(observedAlpha.realizedPnl, ccy, true)}</span>
+          <span>Unrealized: {fmtObsMoney(observedAlpha.unrealizedPnl, ccy, true)}</span>
+          {observedAlpha.actualFees != null ? <span>Fees: {fmtObsMoney(observedAlpha.actualFees, ccy)}</span> : null}
+          {observedAlpha.funding != null ? <span>Funding: {fmtObsMoney(observedAlpha.funding, ccy, true)}</span> : null}
+        </p>
+      </div>
+    );
+  }
+
+  if (rows.length === 0) {
+    if (hasObsNet && observedAlpha) {
+      const ccy = observedAlpha.currency || "USDT";
+      return (
+        <div className="exec-alp2-contrib">
+          <DivBars
+            label={`Observed net PnL, ${ENV_LABEL[env]}, ${ccy}`}
+            rows={[{ id: observedAlpha.deploymentId || observedAlpha.alphaId, label: `${observedAlpha.label}${observedAlpha.venue ? ` · ${observedAlpha.venue}` : ""}`, value: observedAlpha.netPnl }]}
+            currency={ccy}
+          />
+        </div>
+      );
+    }
+    return <Na why="No deployment is published." />;
+  }
+
+  if (noTotals !== null && hasObsNet && observedAlpha) {
+    const ccy = observedAlpha.currency || "USDT";
+    return (
+      <div className="exec-alp2-contrib">
+        <DivBars
+          label={`Observed net PnL, ${ENV_LABEL[env]}, ${ccy}`}
+          rows={[{ id: observedAlpha.deploymentId || observedAlpha.alphaId, label: `${observedAlpha.label}${observedAlpha.venue ? ` · ${observedAlpha.venue}` : ""}`, value: observedAlpha.netPnl }]}
+          currency={ccy}
+        />
+      </div>
+    );
+  }
+
   // One chart per book AND currency: Paper and Sandbox are Simulated, Canary and Live Real-funded, and the two are never drawn on one axis (QA6 R2-02/R2-03).
   const bookOf = (r: DeploymentRow) => (r.stage === "paper" || r.stage === "sandbox" ? "Simulated" : r.stage === "canary" || r.stage === "live" ? "Real-funded" : "Book not stated");
   const groups = [...new Set(rows.map((r) => `${bookOf(r)}|${r.currency ?? ""}`))].sort();
@@ -254,7 +390,7 @@ function Contribution({ rows, noTotals }: { rows: readonly DeploymentRow[]; noTo
       {groups.map((group) => {
         const [book, currency] = group.split("|") as [string, string];
         const mine = rows.filter((r) => bookOf(r) === book && (r.currency ?? "") === currency);
-        const bars: DivBarRow[] = mine.slice(0, ROW_CAP).map((r) => ({ id: r.id, label: `${r.stageLabel} · ${r.id}`, value: r.netPnl }));
+        const bars: DivBarRow[] = mine.slice(0, ROW_CAP).map((r) => ({ id: r.id, label: `${r.stageLabel} · ${shortDeploymentId(r.id, r.venue)}`, value: r.netPnl }));
         return <DivBars key={group} label={`Current net PnL by deployment, ${book}, ${currency}`} rows={bars} currency={currency} total={mine.length} />;
       })}
     </div>
@@ -284,9 +420,65 @@ function VenueContribution({ venues }: { venues: readonly LifecycleVenuePnl[] })
 export function PerformanceTab(props: PerformanceTabProps) {
   const { rows, env, view, onView } = props;
   const rb = useRibbon(props.timeline ?? NO_TIMELINE, props.life ?? NO_LIFE, props.paths, props.inputs[0] ?? null);
-  // Cost drag and forward days are keys the Manager dataset may carry per row; without them the cell keeps its Not published request id.
+  const obs = props.observedAlpha ?? null;
+  const obsCcy = obs?.currency || props.observedCurrency || "USDT";
+  const hasDatasetMetric = (metricKey: string): boolean =>
+    props.dataset?.phase === "ready" && props.dataset.value.items.some((r) => r.economicPartitions.some((p) => p.metrics.has(metricKey)));
+  // Cost drag and forward days are keys the Manager dataset may carry per row; without them, fall back to observed when available, else keep Not published request id.
   const fig = (metricKey: string, fallback: ReactNode, cell?: (metric: ManagerMetricRead | null) => ReactNode): ReactNode =>
     props.dataset ? <RowFigure read={props.dataset} names={props.names ?? NO_NAMES} metricKey={metricKey} fallback={fallback} cell={cell} /> : fallback;
+  const costFeesNode = hasDatasetMetric("cost_drag_fees")
+    ? fig("cost_drag_fees", <Np id="FE-025" />)
+    : hasDatasetMetric("actual_fees")
+      ? fig("actual_fees", <Np id="FE-025" />)
+      : obs?.actualFees != null
+        ? (
+            <span className="exec-mgr-num" title={`Observed commission fees across ${obs.fillsCount} fills${obs.avgFeeBps ? ` · avg ${obs.avgFeeBps} bps` : ""}`}>
+              {fmtObsMoney(obs.actualFees, obsCcy)}
+              <small className="exec-alp2-dim"> · {obs.fillsCount} fills{obs.avgFeeBps ? ` · ${obs.avgFeeBps} bps` : ""}</small>
+            </span>
+          )
+        : fig("cost_drag_fees", <Np id="FE-025" />);
+  const costFundingNode = hasDatasetMetric("cost_drag_funding")
+    ? fig("cost_drag_funding", <Np id="FE-025" />)
+    : hasDatasetMetric("funding")
+      ? fig("funding", <Np id="FE-025" />)
+      : obs?.funding != null
+        ? (
+            <span className="exec-mgr-num" data-tone={toneOfStr(obs.funding)} title="Cumulative funding PnL observed from snapshots">
+              {fmtObsMoney(obs.funding, obsCcy, true)}
+            </span>
+          )
+        : fig("cost_drag_funding", <Np id="FE-025" />);
+  const costSlippageNode = hasDatasetMetric("cost_drag_slippage")
+    ? fig("cost_drag_slippage", <NaWhy reason="Fill benchmark not published" />)
+    : obs
+      ? <NaWhy reason={obs.makerSharePct != null ? `Fill benchmark not published · ${obs.makerSharePct}% maker fills` : "Fill benchmark not published"} />
+      : fig("cost_drag_slippage", <NaWhy reason="Fill benchmark not published" />);
+  const fwdDaysNode = hasDatasetMetric("forward_observation_days")
+    ? fig("forward_observation_days", <Np id="FE-029" />, (metric) => <DaysValue metric={metric} />)
+    : obs && (obs.activeDays ?? 0) > 0
+      ? <span className="exec-mgr-num" title={`Observed active span in ${ENV_LABEL[env]}`}>{`${obs.activeDays} ${obs.activeDays === 1 ? "day" : "days"}`} <small className="exec-alp2-dim">({ENV_LABEL[env]})</small></span>
+      : fig("forward_observation_days", <Np id="FE-029" />, (metric) => <DaysValue metric={metric} />);
+  const actualDaysNode = obs
+    ? env === "live" && (obs.activeDays ?? 0) > 0
+      ? <span className="exec-mgr-num">{`${obs.activeDays} ${obs.activeDays === 1 ? "day" : "days"}`}</span>
+      : <span className="exec-mgr-num" title="No Live-funded deployment observed for this alpha">0 days <small className="exec-alp2-dim">({ENV_LABEL[env]} only)</small></span>
+    : <Np id="FE-029" />;
+  const mixedReturnNode = obs?.returnFraction != null
+    ? (
+        <span className="exec-mgr-num" data-tone={toneOfStr(obs.returnFraction)} title={`Observed return in ${ENV_LABEL[env]} (${obs.returnFraction})`}>
+          {Number(obs.returnFraction) > 0 ? "+" : ""}{(Number(obs.returnFraction) * 100).toFixed(2)}%
+        </span>
+      )
+    : <Np id="FE-029" />;
+  const mixedScoreNode = obs?.observedScore != null
+    ? (
+        <span className="exec-mgr-num" title={`Observed QBTS score in ${ENV_LABEL[env]} (${obs.observedScore.band})`}>
+          {Number(obs.observedScore.score).toFixed(2)} <small className="exec-alp2-dim">({obs.observedScore.band})</small>
+        </span>
+      )
+    : <Np id="FE-011" />;
   return (
     <div className="exec-alp2-stack">
       <SectionPanel
@@ -301,42 +493,44 @@ export function PerformanceTab(props: PerformanceTabProps) {
           </span>
         }
       >
-        {view === "act" ? <ActualFacet env={env} equity={props.equity} inputs={props.inputs} drift={props.drift} rb={rb} drawdown={props.drawdown} observedDrawdown={props.observedDrawdown} readAsOf={props.readAsOf} /> : null}
+        {view === "act" ? <ActualFacet env={env} equity={props.equity} inputs={props.inputs} drift={props.drift} rb={rb} drawdown={props.drawdown} observedDrawdown={props.observedDrawdown} readAsOf={props.readAsOf} observedSeries={props.observedSeries} observedCurrency={props.observedCurrency} /> : null}
         {view === "sim" ? <SimulatedFacet paths={props.paths} drift={props.drift} /> : null}
         {view === "oos" ? <OosFacet /> : null}
       </SectionPanel>
 
-      <SectionPanel title="Contribution" aside="Current">
-        <Contribution rows={rows} noTotals={props.noTotals ?? null} />
+      <SectionPanel title="Contribution" aside={obs?.positionContributions?.length ? `Observed · ${obs.positionContributions.length} instruments` : "Current"}>
+        <Contribution rows={rows} noTotals={props.noTotals ?? null} observedAlpha={obs} env={env} />
       </SectionPanel>
 
       {props.venues && props.venues.state === "PUBLISHED" ? <VenueContribution venues={props.venues.value} /> : null}
 
-      {props.dataset ? <WindowedFigures read={props.dataset} names={props.names ?? NO_NAMES} /> : null}
+      {props.dataset ? <WindowedFigures read={props.dataset} names={props.names ?? NO_NAMES} observedAlpha={obs} /> : null}
 
-      {/* Hi-fi keeps Cost drag and Forward observation as panels; every row says Not published. The four charts with no source stay on one line. */}
+      {/* Hi-fi keeps Cost drag and Forward observation as panels; every row falls back to observed execution data when S7 omits it, or keeps Not published. */}
       <div className="exec-alp2-pair">
-        <SectionPanel title="Cost drag" aside="Dataset window; a deployment page totals its own period">
+        <SectionPanel title="Cost drag" aside={obs ? "Observed execution fees & funding" : "Dataset window; a deployment page totals its own period"}>
           <table className="exec-alp2-gaptable" aria-label="Cost drag">
             <tbody>
-              <tr><th scope="row">Fees</th><td>{fig("cost_drag_fees", <Np id="FE-025" />)}</td></tr>
-              <tr><th scope="row">Funding</th><td>{fig("cost_drag_funding", <Np id="FE-025" />)}</td></tr>
-              <tr><th scope="row">Slippage</th><td>{fig("cost_drag_slippage", <NaWhy reason="Fill benchmark not published" />)}</td></tr>
+              <tr><th scope="row">Fees</th><td>{costFeesNode}</td></tr>
+              <tr><th scope="row">Funding</th><td>{costFundingNode}</td></tr>
+              <tr><th scope="row">Slippage</th><td>{costSlippageNode}</td></tr>
             </tbody>
           </table>
         </SectionPanel>
         <SectionPanel title="Forward observation" aside={<Flag kind="partial" label="Not an actual track record" size="sm" />}>
           <table className="exec-alp2-gaptable" aria-label="Forward observation">
             <tbody>
-              <tr><th scope="row">Forward days</th><td>{fig("forward_observation_days", <Np id="FE-029" />, (metric) => <DaysValue metric={metric} />)}</td></tr>
-              <tr><th scope="row">Actual days</th><td><Np id="FE-029" /></td></tr>
-              <tr><th scope="row">Mixed return</th><td><Np id="FE-029" /></td></tr>
-              <tr><th scope="row">Mixed score</th><td><Np id="FE-011" /></td></tr>
+              <tr><th scope="row">Forward days</th><td>{fwdDaysNode}</td></tr>
+              <tr><th scope="row">Actual days</th><td>{actualDaysNode}</td></tr>
+              <tr><th scope="row">Mixed return</th><td>{mixedReturnNode}</td></tr>
+              <tr><th scope="row">Mixed score</th><td>{mixedScoreNode}</td></tr>
             </tbody>
           </table>
           <details className="exec-alp2-more">
             <summary>Manifest conditions</summary>
-            <p className="exec-alp2-line"><Np id="FE-029">Continuity manifest conditions</Np></p>
+            <p className="exec-alp2-line">
+              {obs ? `Observed ${ENV_LABEL[env]} track record (${obs.fillsCount} fills, ${obs.activeDays ?? 0}d) — simulated/forward stage only.` : <Np id="FE-029">Continuity manifest conditions</Np>}
+            </p>
           </details>
         </SectionPanel>
       </div>

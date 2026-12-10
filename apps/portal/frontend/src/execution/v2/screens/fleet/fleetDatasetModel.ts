@@ -244,6 +244,8 @@ export function inStageOf(row: ManagerRow, stamp: (ms: number) => string): InSta
  */
 export function lifecycleFlagOf(lifecycle: string | null): { kind: FlagKind; label: string } | null {
   if (lifecycle === null || lifecycle === "ACTIVE") return null;
+  if (lifecycle === "REDUCING") return { kind: "pending", label: "Reducing" };
+  if (lifecycle === "HALTED") return { kind: "paused", label: "Halted" };
   if (lifecycle === "ARCHIVE_REQUESTED") return { kind: "approval", label: "Archive requested" };
   if (lifecycle === "ARCHIVED") return { kind: "paused", label: "Archived" };
   return { kind: "neutral", label: humanize(lifecycle) };

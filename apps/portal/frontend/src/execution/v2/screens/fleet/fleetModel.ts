@@ -86,7 +86,7 @@ export const stageLabel = (code: string): string => STAGE_LABEL[code.toUpperCase
 export interface HealthView { kind: FlagKind; label: string }
 
 /**
- * Alpha health is READY / ATTENTION / RESEARCH_ONLY; a deployment adds FINDING.
+ * Alpha health is READY / ATTENTION / RESEARCH_ONLY / S7 runtime states; a deployment adds FINDING.
  * An unknown word is `unknown` with its own text, never `ok`; the enum is
  * matched exactly, so `ready` is not `READY`.
  */
@@ -95,12 +95,22 @@ export function healthView(health: string): HealthView {
     case "READY": return { kind: "ok", label: "Ready" };
     case "ATTENTION": return { kind: "attention", label: "Needs attention" };
     case "FINDING": return { kind: "attention", label: "Finding open" };
+    case "HALTED_ADMINISTRATIVE": return { kind: "paused", label: "Halted (admin)" };
+    case "HALTED_PROTECTIVE": return { kind: "attention", label: "Halted (protective)" };
+    case "RETIRED": return { kind: "neutral", label: "Retired" };
     case "RESEARCH_ONLY": return { kind: "neutral", label: "Research only" };
     default: return { kind: "unknown", label: humanize(health) };
   }
 }
 
-const HEALTH_RANK: Readonly<Record<string, number>> = { READY: 0, FINDING: 1, ATTENTION: 2 };
+const HEALTH_RANK: Readonly<Record<string, number>> = {
+  READY: 0,
+  RETIRED: 0,
+  FINDING: 1,
+  ATTENTION: 2,
+  HALTED_ADMINISTRATIVE: 2,
+  HALTED_PROTECTIVE: 3,
+};
 /** Unknown words rank with FINDING: worse than ready, and not hidden under it. */
 const healthRank = (health: string): number => HEALTH_RANK[health] ?? 1;
 

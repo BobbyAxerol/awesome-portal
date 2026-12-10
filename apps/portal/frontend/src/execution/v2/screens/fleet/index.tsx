@@ -36,7 +36,7 @@
  */
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 
 import type { ExecutionApi } from "../../../api/ports";
 import { PanelState } from "../../../components/states";
@@ -60,6 +60,7 @@ import { FleetBoard } from "./FleetBoard";
 import { FleetDatasetBoard } from "./FleetDatasetBoard";
 import { FleetDatasetDrawer } from "./FleetDatasetDrawer";
 import { FleetDatasetTable } from "./FleetDatasetTable";
+import { findObservedAlpha } from "./FleetQuickBrief";
 import { FleetDomainChips } from "./FleetDomainChips";
 import { FleetEnvironmentCoverage } from "./FleetEnvironmentCoverage";
 import { FleetEqualMap } from "./FleetEqualMap";
@@ -86,8 +87,12 @@ import {
 } from "./fleetModel";
 import { useFleetEquitySparks, type SparkEnvironment } from "./useFleetEquitySparks";
 import { useFleetRead } from "./useFleetRead";
+import type { ObservedAlphaItem, ObservedArchivedAlphasResponse } from "../../readers/observedAnalytics";
+import { useObservedAlphas, useObservedArchivedAlphas, type ObservedAsync } from "../../readers/useObservedAnalytics";
+import { fmtMoney } from "../alpha/deepFormat";
 
 import "../../css/fleet.css";
+import "../../css/deepAnalysis.css";
 import "./fleetMetrics.css";
 import { formatInstant } from "../../boundary";
 
@@ -148,12 +153,14 @@ const STAGE_RULE_SENTENCE = "Current stage is the single active stage of the alp
 
 export default function FleetScreen({ api, workspaceId, profileId, streamFlag = FLEET_STREAM_FLAG, streamDeps }: FleetScreenProps) {
   const url = useExecUrlState();
+  const location = useLocation();
   const [params, setParams] = useSearchParams();
   const { selection, select, close } = useDockSelection();
   const mode = useDockMode();
   const reasonId = useId();
   const searchId = useId();
   const [selectedAlphas, setSelectedAlphas] = useState<string[]>([]);
+  const [archivedSearch, setArchivedSearch] = useState("");
   const selectedSet = useMemo(() => new Set(selectedAlphas), [selectedAlphas]);
   const toggleCompareAlpha = useCallback((alphaId: string) => {
     setSelectedAlphas((current) =>
@@ -248,6 +255,24 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
     // Only called while enabled, and enabled needs the filters.
     (after) => datasetQuery(datasetFilters as DatasetFilters, offeredSorts, after),
   );
+  const observedEnv = scope === null ? null : scope.environment === "ALL" ? url.value.env : scope.environment;
+  const observedAlphas = useObservedAlphas(api, observedEnv !== null, observedEnv, url.value.window);
+  const archivedSupported = typeof api.getObservedArchivedAlphas === "function";
+  const archivedRead = useObservedArchivedAlphas(api, archivedSupported);
+  const observedByAlpha = useMemo<ReadonlyMap<string, ObservedAlphaItem> | null>(() => {
+    if (observedAlphas.phase !== "ready") return null;
+    const out = new Map<string, ObservedAlphaItem>();
+    for (const item of observedAlphas.value.alphas) {
+      const bare = item.alphaId.replace(/^alpha@v\d+@/, "");
+      out.set(`${item.alphaId}|${item.portfolioId}`, item);
+      out.set(`${bare}|${item.portfolioId}`, item);
+      out.set(`${item.label}|${item.portfolioId}`, item);
+      out.set(item.alphaId, item);
+      out.set(bare, item);
+      out.set(item.label, item);
+    }
+    return out;
+  }, [observedAlphas]);
 
   // The stream's way to re-read the table: first page, in place, and the lineage it carries (`null`: it did not succeed).
   const refreshDataset = dataset.refresh;
@@ -305,7 +330,14 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
   const datasetSelected = selection === null ? null : dataset.rows.find((row) => row.rowKey === selection) ?? null;
   // The lens counts and the KPI strip are the fleet read's summary (the whole scope, whatever the filters): never the dataset's.
   const summary = datasetMode ? countsRead.summary : read.summary;
-  const counts = useMemo(() => lensCounts(summary), [summary]);
+  const counts = useMemo(() => {
+    const base = lensCounts(summary);
+    if (!archivedSupported || !archivedRead.value) return base;
+    return {
+      ...base,
+      archived: { text: String(archivedRead.value.count), approximate: false },
+    };
+  }, [summary, archivedSupported, archivedRead.value]);
   // The counts' own read failed: the KPI tiles name the typed cause (status + the server's reason) instead of a bare "Not available".
   const countsState = datasetMode ? countsRead.state : read.state;
   const countsFailure = countsState.phase === "error" ? { status: countsState.status, reason: countsState.reason } : null;
@@ -414,7 +446,7 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
       if (words.length === 1) params2.set("health", words[0]!);
       else params2.delete("health");
     }
-    setParams(params2, { replace: true });
+    setParams(params2, { replace: true, state: location.state });
   };
   /** Several screen-local params at once; a null or empty value removes the param. A new view drops the open peek. */
   const setMany = (updates: Readonly<Record<string, string | null>>) => {
@@ -424,7 +456,7 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
       else next.set(name, value);
     }
     next.delete("sel");
-    setParams(next, { replace: true });
+    setParams(next, { replace: true, state: location.state });
   };
   const setSorts = (keys: readonly import("./fleetMetricsModel").SortKey[]) => setMany({ sorts: serializeSorts(keys), sort: null });
   const setDatasetColumn = (key: string, shown: boolean) => {
@@ -441,14 +473,17 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
   };
   const [versionText, setVersionText] = useState(version ?? "");
   useEffect(() => setVersionText(version ?? ""), [version]);
-  const pickLens = (next: FleetLens) =>
-    url.set({ stage: stagesForLens(next), tab: next === "archived" ? ARCHIVED_TAB : null, sel: null });
+  const pickLens = (next: FleetLens) => {
+    const patch = serializeUrlParams({ stage: stagesForLens(next), tab: next === "archived" ? ARCHIVED_TAB : null, sel: null }, params);
+    const baseState = typeof location.state === "object" && location.state !== null ? location.state as Record<string, unknown> : {};
+    setParams(patch, { state: next === "all" ? { ...baseState, explicitLens: "all" } : { ...baseState, explicitLens: undefined } });
+  };
   const clearFilters = () => {
     const next = serializeUrlParams({ q: null, stage: [], tab: null, sel: null }, params);
     next.delete("owner");
     next.delete("health");
     for (const name of ["rng", "basis", "portfolio", "venue", "source", "version", "lifecycle", "evidence"]) next.delete(name);
-    setParams(next);
+    setParams(next, { state: location.state });
   };
 
   // The search box commits on Enter or after a pause; the URL is the state.
@@ -1032,13 +1067,22 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
 
           <div role="tabpanel" id={`${searchId}-panel`} aria-labelledby={`${searchId}-tab-${lens ?? "all"}`} className="exec-fleet-panel">
             {archived ? (
-              <div className="exec-fleet-nppanel" role="status">
-                <strong>Archived alphas</strong>
-                <p title="No archived-alpha read is published, so this lens asks for nothing.">
-                  <span className="exec-fleet-sr">{notPublished(FE.archived)}</span>
-                  <span aria-hidden="true">{"\u2014"}</span>
-                </p>
-              </div>
+              archivedSupported ? (
+                <ArchivedAlphasPanel
+                  read={archivedRead}
+                  search={archivedSearch}
+                  onSearch={setArchivedSearch}
+                  params={params}
+                />
+              ) : (
+                <div className="exec-fleet-nppanel" role="status">
+                  <strong>Archived alphas</strong>
+                  <p title="No archived-alpha read is published, so this lens asks for nothing.">
+                    <span className="exec-fleet-sr">{notPublished(FE.archived)}</span>
+                    <span aria-hidden="true">{"\u2014"}</span>
+                  </p>
+                </div>
+              )
             ) : mapView && !datasetMode ? (
               read.state.phase === "loading" || read.state.phase === "idle" ? (
                 <PanelState status="loading" />
@@ -1134,6 +1178,7 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
                       // `sel` is a 256-character token and a row key may be longer: such a row has no peek (its name still opens the alpha).
                       onOpen={(row) => { if (row.rowKey.length <= SEL_MAX) select(row.rowKey); }}
                       empty={emptyBlock}
+                      observedByAlpha={observedByAlpha}
                     />
                   )}
                   <div className="exec-fleet-foot">
@@ -1190,6 +1235,7 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
                     selectedKey={selection}
                     onOpen={(row) => select(row.alphaId)}
                     empty={emptyBlock}
+                    observedByAlpha={observedByAlpha}
                   />
                 )}
                 <div className="exec-fleet-foot">
@@ -1218,6 +1264,7 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
             loading={read.state.phase === "loading"}
             mode={mode}
             onClose={close}
+            observed={selected ? findObservedAlpha(observedByAlpha, { alphaId: selected.alphaId, name: selected.label, portfolioId: selected.portfolios[0] }) ?? null : null}
           />
         ) : null}
         {selection !== null && datasetMode ? (
@@ -1227,9 +1274,143 @@ export default function FleetScreen({ api, workspaceId, profileId, streamFlag = 
             loading={dataset.state.phase === "loading" || dataset.state.phase === "idle"}
             mode={mode}
             onClose={close}
+            observed={datasetSelected ? findObservedAlpha(observedByAlpha, { alphaId: datasetSelected.alphaId, name: datasetSelected.name, portfolioId: datasetSelected.portfolioId }) ?? null : null}
           />
         ) : null}
       </div>
+    </div>
+  );
+}
+
+function ArchivedAlphasPanel({
+  read,
+  search,
+  onSearch,
+  params,
+}: {
+  read: ObservedAsync<ObservedArchivedAlphasResponse>;
+  search: string;
+  onSearch: (next: string) => void;
+  params: URLSearchParams;
+}) {
+  if (read.phase === "idle" || (read.phase === "loading" && read.value === null)) {
+    return <PanelState status="loading" />;
+  }
+  if (!read.value) {
+    return <PanelState status="unavailable" reason="Archived alphas could not be loaded from the execution projection." />;
+  }
+
+  const q = search.trim().toLowerCase();
+  const filtered = q
+    ? read.value.items.filter(
+        (item) =>
+          item.label.toLowerCase().includes(q) ||
+          item.alpha_id.toLowerCase().includes(q) ||
+          item.stage.toLowerCase().includes(q) ||
+          item.deployments.some(
+            (d) =>
+              (d.venue ?? "").toLowerCase().includes(q) ||
+              (d.portfolio_name ?? "").toLowerCase().includes(q) ||
+              (d.account_id ?? "").toLowerCase().includes(q),
+          ),
+      )
+    : read.value.items;
+
+  return (
+    <div className="exec-da-panel" data-testid="archived-alphas-panel">
+      <div className="exec-da-panelhead">
+        <div>
+          <h3 className="exec-da-paneltitle">Archived alphas ({filtered.length} of {read.value.count})</h3>
+          <span className="exec-da-panelnote">
+            Historical deployments transitioned to ARCHIVED state across authorized environments
+          </span>
+        </div>
+        {read.value.items.length > 0 ? (
+          <label className="exec-fleet-field">
+            <span className="exec-fleet-sr">Filter archived alphas</span>
+            <input
+              type="search"
+              className="exec-fleet-input"
+              placeholder="Filter archived alphas..."
+              value={search}
+              onChange={(event) => onSearch(event.target.value)}
+            />
+          </label>
+        ) : null}
+      </div>
+
+      {read.value.items.length === 0 ? (
+        <PanelState status="empty" reason="No archived alphas found in your authorized environments." />
+      ) : filtered.length === 0 ? (
+        <div className="exec-fleet-empty">
+          <p>No archived alphas match &ldquo;{search}&rdquo;.</p>
+          <button type="button" className="exec-fleet-btn" onClick={() => onSearch("")}>Clear filter</button>
+        </div>
+      ) : (
+        <div className="exec-da-tablewrap">
+          <table className="exec-da-matrix" aria-label="Archived alphas table">
+            <thead>
+              <tr>
+                <th>Alpha</th>
+                <th>Stage &amp; Venue</th>
+                <th>State</th>
+                <th>Portfolio</th>
+                <th>Final Net PnL</th>
+                <th>Final Balance</th>
+                <th>Archived At</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((item) => {
+                const dep = item.deployments[0];
+                const pnlNum = dep?.net_pnl != null ? Number(dep.net_pnl) : NaN;
+                const balNum = dep?.balance_total != null ? Number(dep.balance_total) : NaN;
+                const pnlTone = Number.isFinite(pnlNum) ? (pnlNum > 0 ? "pos-mild" : pnlNum < 0 ? "neg-mild" : "neutral") : "neutral";
+                return (
+                  <tr key={item.alpha_id}>
+                    <td>
+                      <div>
+                        <Link
+                          className="exec-fleet-link"
+                          to={withContext(withOrigin(alphaHref(item.alpha_id), { kind: "fleet" }, params), params)}
+                        >
+                          {item.label}
+                        </Link>
+                      </div>
+                      <span className="exec-da-panelnote">{item.alpha_id}</span>
+                    </td>
+                    <td>
+                      {item.deployments.map((d) => `${d.stage}${d.venue ? ` · ${d.venue}` : ""}`).join(", ")}
+                    </td>
+                    <td>
+                      <Flag kind="paused" label="ARCHIVED" size="sm" />
+                    </td>
+                    <td>
+                      {dep?.portfolio_id ? (
+                        <Link
+                          className="exec-fleet-link"
+                          to={withContext(withOrigin(`/deployments/portfolios/${encodeURIComponent(dep.portfolio_id)}`, { kind: "fleet" }, params), params)}
+                        >
+                          {dep.portfolio_name ?? dep.portfolio_id}
+                        </Link>
+                      ) : (
+                        <span className="exec-da-panelnote">{"\u2014"}</span>
+                      )}
+                    </td>
+                    <td className="exec-da-cell" data-tone={pnlTone}>
+                      {Number.isFinite(pnlNum) ? fmtMoney(pnlNum, dep?.currency ?? "USDT", true) : "\u2014"}
+                    </td>
+                    <td>
+                      {Number.isFinite(balNum) ? fmtMoney(balNum, dep?.currency ?? "USDT") : "\u2014"}
+                    </td>
+                    <td>{item.archived_at ? formatInstant(item.archived_at) : "\u2014"}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

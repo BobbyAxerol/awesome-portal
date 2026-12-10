@@ -12,6 +12,7 @@ import { V2_ROLE_PRESETS } from "../../shell/roleNav";
 import { cloneRows } from "../../testkit/scale";
 import { loadCanonical } from "../../testkit/loadCanonical";
 import AlphaScreen, { ALPHA_SCREEN_KEY } from "./index";
+import { RegimeTab } from "./TableTabs";
 import { useContextFactsValue } from "../../shell/contextFacts";
 import { alphaHttpApi, serveAlphaDouble, sessionOf, type Override } from "./testApi";
 import { DASH, seen } from "../../testkit/absent";
@@ -351,8 +352,11 @@ describe("Performance", () => {
     await ready();
     await screen.findByRole("group", { name: /Equity, Real-funded/ });
     fireEvent.click(within(screen.getByRole("group", { name: "Book" })).getByRole("button", { name: "Paper" }));
-    expect(search().get("env")).toBe("paper");
+    expect(search().get("env")).toBeNull();
     await waitFor(() => expect(callsTo("equity-chart").some((c) => c.includes("environment=paper"))).toBe(true));
+    fireEvent.click(within(screen.getByRole("group", { name: "Book" })).getByRole("button", { name: "Sandbox" }));
+    expect(search().get("env")).toBe("sandbox");
+    await waitFor(() => expect(callsTo("equity-chart").some((c) => c.includes("environment=sandbox"))).toBe(true));
   });
 });
 
@@ -774,5 +778,29 @@ describe("Score drawer", () => {
     fireEvent.click(within(drawer).getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("complementary")).toBeNull());
     expect(where()).not.toContain("sel=");
+  });
+});
+
+describe("RegimeTab visual charts", () => {
+  it("renders composite ring gauge, tri-axis radar, 3 axis cards, and aligned stage outcome table", () => {
+    render(
+      <RegimeTab
+        observedRegime={{
+          status: "EVALUATED_OBSERVED",
+          overallScore: "80.7",
+          volatility: { label: "Low volatility", score: "89.0", detail: "1.85 bps step stddev across 3843 snapshots" },
+          trend: { label: "Mean-reverting / range", score: "61.3", detail: "Directional efficiency 4.0%" },
+          liquidity: { label: "Deep / low fee drag", score: "93.6", detail: "133 fills · avg fee 0.18 bps" },
+          outcomeByStage: { stage: "PAPER", netPnl: "9199.84", returnFraction: "0.0153", maxDrawdownFraction: "-0.0099", fillsCount: 133, winRatePct: "77.8" },
+        }}
+      />,
+    );
+    expect(screen.getByRole("img", { name: "Composite regime fit score 80.7 out of 100" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: /Tri-axis regime radar: Volatility 89\.0, Trend 61\.3, Liquidity 93\.6/ })).toBeTruthy();
+    expect(screen.getByLabelText("Regime axis breakdown").textContent).toContain("Low volatility");
+    const outcome = screen.getByRole("table", { name: "Observed outcome by stage" });
+    expect(outcome.className).toContain("exec-cards");
+    expect(outcome.textContent).toContain("+9,199.84");
+    expect(outcome.textContent).toContain("77.8%");
   });
 });

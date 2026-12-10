@@ -29,6 +29,7 @@ export const ALPHA_TABS = [
   { key: "performance", label: "Performance" },
   { key: "deployments", label: "Deployments" },
   { key: "evidence", label: "Research Evidence" },
+  { key: "deep", label: "Deep Analysis" },
   { key: "regime", label: "Regime Fit" },
   { key: "orders", label: "Orders & Fills" },
   { key: "activity", label: "Activity & Decisions" },
@@ -195,9 +196,14 @@ export function alphaVersion(item: AlphaResourceItem | null): string | null {
   return item === null || item.version === UNVERSIONED ? null : item.version;
 }
 
-/** The title: the published name, else the alpha id (never "Unnamed alpha"). */
+/** Strip leading versioned `alpha@vN@` prefix only for fallback display titles; preserve non-prefixed ids intact. */
+function compactAlphaDisplayId(id: string): string {
+  return id.replace(/^alpha@v\d+@/, "");
+}
+
+/** The title: the published name, else the clean alpha id (never "Unnamed alpha"). */
 export function alphaTitle(item: AlphaResourceItem | null, alphaId: string): string {
-  return alphaName(item) ?? item?.alphaId ?? alphaId;
+  return alphaName(item) ?? compactAlphaDisplayId(item?.alphaId ?? alphaId);
 }
 
 /** `Name v3` when both are published; the title alone otherwise. */

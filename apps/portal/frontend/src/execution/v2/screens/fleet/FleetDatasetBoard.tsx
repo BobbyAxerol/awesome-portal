@@ -17,6 +17,7 @@ import { JourneySpine, NaWhy } from "../../blocks";
 import { Flag } from "../../Flag";
 import { MANAGER_STAGES, type ManagerRow, type ManagerStage } from "../../readers/managerDataset";
 import { formatInstant } from "../../boundary";
+import { isOpaqueId } from "../../opaqueId";
 import { BOARD_READINESS, healthView, notPublished, stageLabel, type UnpublishedFact } from "./fleetModel";
 import { inStageOf, ENVIRONMENT_LABEL } from "./fleetDatasetModel";
 import { PartitionFigures } from "./PartitionFigures";
@@ -64,16 +65,19 @@ function Card({ row, lane, selected, href, onOpen, metricKeys, showEnvironment }
     event.preventDefault();
     onOpen(row);
   };
+  const showVer = !isOpaqueId(row.alphaVersionId);
+  const showOwner = row.ownerUserId === null || !isOpaqueId(row.ownerUserId);
   return (
     <li className="exec-fleet-card" data-selected={selected ? "true" : undefined} aria-current={selected ? "true" : undefined}>
-      <Link className="exec-fleet-card-link" to={href} onClick={click}>
-        <span className="exec-fleet-name">{row.name ?? row.alphaId}</span>{" "}
-        <span className="exec-fleet-version">{row.alphaVersionId}</span>
+      <Link className="exec-fleet-card-link" to={href} onClick={click} title={`${row.name ?? row.alphaId} · ${row.alphaVersionId}`}>
+        <span className="exec-fleet-name">{row.name ?? row.alphaId}</span>
+        {showVer ? <>{" "}<span className="exec-fleet-version">{row.alphaVersionId}</span></> : null}
         {showEnvironment && row.environment !== undefined ? <> <span className="exec-fleet-env-tag" data-environment={row.environment}>{ENVIRONMENT_LABEL[row.environment]}</span></> : null}
       </Link>
-      <span className="exec-fleet-card-owner">
-        {row.ownerUserId === null ? <span className="exec-fleet-none">Owner {"\u2014"}</span> : `Owner ${row.ownerUserId}`}
-        {` · ${row.portfolioId}`}
+      <span className="exec-fleet-card-owner" title={row.ownerUserId ? `Owner ${row.ownerUserId} · ${row.portfolioId}` : row.portfolioId}>
+        {showOwner
+          ? <>{row.ownerUserId === null ? <span className="exec-fleet-none">Owner {"\u2014"}</span> : `Owner ${row.ownerUserId}`}{` · ${row.portfolioId}`}</>
+          : row.portfolioId}
         {row.children.length > 1 ? ` · ${row.children.length} deployments` : ""}
       </span>
       {others.length > 0 ? <span className="exec-fleet-also">also in {others.join(", ")}</span> : null}

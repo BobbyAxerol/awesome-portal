@@ -34,6 +34,7 @@ import {
 import { cloneRows, cursorFilter, fillToBytes, keysetCursor, MIB, pad, serializedBytes, splitIntoPages, timed } from "../../testkit/scale";
 import { validateAgainst } from "../../testkit/schema";
 import { FLEET_LENSES, PAGE_LIMIT, type FleetFilters, ROW_CAP, fleetKpis, fleetQuery, healthView, lensCounts, queryKey, toFleetRow } from "./fleetModel";
+import { lifecycleFlagOf } from "./fleetDatasetModel";
 import { useFleetRead } from "./useFleetRead";
 import FleetScreen from "./index";
 
@@ -662,6 +663,39 @@ describe("documented defects", () => {
   it("D3: a lower-case or padded health word is not drawn as ok", () => {
     for (const word of ["ready", "Ready", " READY", "READY "]) expect(healthView(word).kind, word).toBe("unknown");
     expect(healthView("READY").kind).toBe("ok");
+    expect(healthView("HALTED_ADMINISTRATIVE")).toEqual({ kind: "paused", label: "Halted (admin)" });
+    expect(healthView("HALTED_PROTECTIVE")).toEqual({ kind: "attention", label: "Halted (protective)" });
+    expect(healthView("RETIRED")).toEqual({ kind: "neutral", label: "Retired" });
+    expect(lifecycleFlagOf("REDUCING")).toEqual({ kind: "pending", label: "Reducing" });
+    expect(lifecycleFlagOf("HALTED")).toEqual({ kind: "paused", label: "Halted" });
+    expect(lifecycleFlagOf("ACTIVE")).toBeNull();
+    expect(lifecycleFlagOf("ARCHIVED")).toEqual({ kind: "paused", label: "Archived" });
+    const parsed = readAlphaFleetItem(structuredClone(baseRow));
+    expect(parsed).not.toBeNull();
+    if (parsed) {
+      const dep0 = parsed.deployments[0];
+      if (dep0) {
+        expect(
+          toFleetRow({
+            ...parsed,
+            deployments: [
+              { ...dep0, deploymentId: "d1", health: "RETIRED" },
+              { ...dep0, deploymentId: "d2", health: "HALTED_ADMINISTRATIVE" },
+              { ...dep0, deploymentId: "d3", health: "HALTED_PROTECTIVE" },
+            ],
+          }).deployments.worst,
+        ).toEqual({ kind: "attention", label: "Halted (protective)" });
+        expect(
+          toFleetRow({
+            ...parsed,
+            deployments: [
+              { ...dep0, deploymentId: "d1", health: "RETIRED" },
+              { ...dep0, deploymentId: "d2", health: "HALTED_ADMINISTRATIVE" },
+            ],
+          }).deployments.worst,
+        ).toEqual({ kind: "paused", label: "Halted (admin)" });
+      }
+    }
   });
 
   /*

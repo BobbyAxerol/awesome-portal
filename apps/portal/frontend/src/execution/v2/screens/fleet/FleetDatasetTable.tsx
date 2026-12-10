@@ -18,6 +18,8 @@ import { Spark } from "../../charts";
 import { Flag } from "../../Flag";
 import type { ManagerGroup, ManagerGroupField, ManagerRow, ManagerSortField } from "../../readers/managerDataset";
 import type { ManagerMetricRead } from "../../readers/managerMetric";
+import type { ObservedAlphaItem } from "../../readers/observedAnalytics";
+import type { FlagKind } from "../../flagKinds";
 import { MetricValue, metricTitle } from "../manager/MetricValue";
 import { FE, healthView, humanize, type UnpublishedFact } from "./fleetModel";
 import { ENVIRONMENT_LABEL, findGroup, groupEntries, groupLabel, inStageOf, lifecycleFlagOf, sourceFlagOf, stageViewOf, type GroupedEntry } from "./fleetDatasetModel";
@@ -32,6 +34,8 @@ import "../../css/fleet.css";
 import "./partitionFigures.css";
 import "./fleetMetrics.css";
 import { formatInstant } from "../../boundary";
+import { isOpaqueId } from "../../opaqueId";
+import { findObservedAlpha } from "./FleetQuickBrief";
 
 function StageCell({ row }: { row: ManagerRow }) {
   const view = stageViewOf(row);
@@ -70,15 +74,16 @@ function InStageCell({ row }: { row: ManagerRow }) {
 /** The portfolio, and a badge with the deployments behind the row when there are several (guide 8.1: "badge + children"). */
 function PortfolioCell({ row, owner }: { row: ManagerRow; owner: boolean }) {
   const n = row.children.length;
+  const showOwnerLine = owner && (row.ownerUserId === null || !isOpaqueId(row.ownerUserId));
   return (
-    <span className="exec-fleet-portfolio">
+    <span className="exec-fleet-portfolio" title={row.ownerUserId ? `Portfolio ${row.portfolioId} · Owner ${row.ownerUserId}` : `Portfolio ${row.portfolioId}`}>
       <span className="exec-fleet-portfolio-line">
-        <Link className="exec-fleet-trunc" title={`Portfolio ${row.portfolioId}`} to={`/deployments/portfolios/${encodeURIComponent(row.portfolioId)}`} onClick={(event) => event.stopPropagation()}>{row.portfolioId}</Link>
+        <Link className="exec-fleet-trunc" title={row.ownerUserId ? `Portfolio ${row.portfolioId} · Owner ${row.ownerUserId}` : `Portfolio ${row.portfolioId}`} to={`/deployments/portfolios/${encodeURIComponent(row.portfolioId)}`} onClick={(event) => event.stopPropagation()}>{row.portfolioId}</Link>
         {n > 1 ? (
           <span className="exec-fleet-badge" title={`${n} deployments: ${row.children.map((child) => `${child.deploymentId} (${child.stage})`).join(", ")}`}>{n}</span>
         ) : null}
       </span>
-      {owner ? (
+      {showOwnerLine ? (
         row.ownerUserId === null
           ? <NaWhy className="exec-fleet-np" text="Owner not available" reason="The dataset row publishes no owner." />
           : <span className="exec-fleet-owner-line" title={`Owner ${row.ownerUserId}`}>{row.ownerUserId}</span>
@@ -87,25 +92,76 @@ function PortfolioCell({ row, owner }: { row: ManagerRow; owner: boolean }) {
   );
 }
 
-/** QBTS exactly as published (spec 5.8): the value, the band the dataset names, an evidence/provisional flag; the components and policy behind a disclosure. */
-export function QbtsCell({ row, carried }: { row: ManagerRow; carried: boolean }) {
-  if (!carried) return <NaWhy className="exec-fleet-np" reason="The Manager dataset does not carry score in its published metric set." />;
-  const view = qbtsOf(row);
-  if (view === null) return <NaWhy className="exec-fleet-np" reason="This row publishes no score." />;
-  if (view.kind === "absent") {
+function lookupObservedAlpha(row: ManagerRow, map?: ReadonlyMap<string, ObservedAlphaItem> | null): ObservedAlphaItem | undefined {
+  return findObservedAlpha(map, { alphaId: row.alphaId, name: row.name, portfolioId: row.portfolioId });
+}
+
+function obsMoneyNode(value: string | null | undefined, currency: string, signed = false, showCurrency = false): ReactNode {
+  if (value === null || value === undefined) return null;
+  const n = Number(value);
+  if (!Number.isFinite(n)) return null;
+  const abs = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.abs(n));
+  const prefix = n < 0 ? "-" : signed && n > 0 ? "+" : "";
+  const tone = signed ? (n > 0 ? "positive" : n < 0 ? "negative" : undefined) : undefined;
+  return (
+    <span className="exec-fleet-part" title={`${prefix}${abs} ${currency} · Derived from observed execution data`}>
+      <span className="exec-mgr-num" data-tone={tone} data-zero={n === 0 ? "true" : undefined}>
+        {prefix}{abs}
+        {showCurrency ? <small className="exec-fleet-owner-line"> {currency}</small> : null}
+      </span>
+    </span>
+  );
+}
+
+function obsPctNode(raw: string | null | undefined, isAlreadyPct: boolean, signed = false, decimals = 2): ReactNode {
+  if (raw === null || raw === undefined) return null;
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return null;
+  const pct = isAlreadyPct ? n : n * 100;
+  const tone = signed ? (pct > 0 ? "positive" : pct < 0 ? "negative" : undefined) : undefined;
+  const text = `${signed && pct > 0 ? "+" : ""}${pct.toFixed(decimals)}%`;
+  return (
+    <span className="exec-fleet-part" title={`${text} · Derived from observed execution data`}>
+      <span className="exec-mgr-num" data-tone={tone} data-zero={pct === 0 ? "true" : undefined}>{text}</span>
+    </span>
+  );
+}
+
+const OBS_SCORE_FLAG: Readonly<Record<string, FlagKind>> = {
+  STRONG: "ok",
+  MODERATE: "neutral",
+  WATCH: "attention",
+  WEAK: "rejected",
+};
+
+/** QBTS as published by S7, falling back to observed score; keeps reason behind tooltip instead of repeating inline. */
+export function QbtsCell({ row, carried, observed }: { row: ManagerRow; carried: boolean; observed?: ObservedAlphaItem }) {
+  const view = carried ? qbtsOf(row) : null;
+  if (view && view.kind === "value") {
     return (
-      <span className="exec-fleet-qbts" data-state="absent">
-        <NaWhy className="exec-fleet-np" reason={qbtsRows(view).join(" ")} />
-        <span className="exec-fleet-qbts-why">{view.reason === null ? "" : humanize(view.reason)}</span>
+      <span className="exec-fleet-qbts" data-state="value" data-band={view.band?.code}>
+        <span className="exec-mgr-num" title={`${view.exact === "0" ? "A published score of zero (a missing score reads Not available) · " : ""}${view.policy === null ? (view.exact ?? "") : `${view.exact} · policy ${view.policy}`}`} data-zero={view.exact === "0" ? "true" : undefined}>{view.exact === null ? null : fixedDecimals(view.exact, 2)}</span>
+        {view.band ? <Flag kind={view.band.kind} label={view.band.label} size="sm" /> : <span className="exec-fleet-np" title="The dataset names no band for this score.">No band</span>}
+        {view.provisional ? <Flag kind="pending" label="Provisional" size="sm" /> : null}
+        <GapWhy name={`QBTS details, ${row.name ?? row.alphaId}`} rows={qbtsRows(view)} next={null} />
       </span>
     );
   }
+  if (observed?.observedScore) {
+    const sc = observed.observedScore;
+    const tip = `Observed score ${sc.score} (${sc.band}) · Return ${sc.components.returnComponent} · DD ${sc.components.drawdownComponent} · Winrate ${sc.components.winrateComponent} · Sample ${sc.components.sampleComponent}`;
+    return (
+      <span className="exec-fleet-qbts" data-state="observed" title={tip}>
+        <span className="exec-mgr-num">{Number(sc.score).toFixed(2)}</span>
+        <Flag kind={OBS_SCORE_FLAG[sc.band] ?? "neutral"} label={humanize(sc.band)} size="sm" />
+      </span>
+    );
+  }
+  if (!carried) return <NaWhy className="exec-fleet-np" reason="The Manager dataset does not carry score in its published metric set." />;
+  if (view === null) return <NaWhy className="exec-fleet-np" reason="This row publishes no score." />;
   return (
-    <span className="exec-fleet-qbts" data-state="value" data-band={view.band?.code}>
-      <span className="exec-mgr-num" title={`${view.exact === "0" ? "A published score of zero (a missing score reads Not available) · " : ""}${view.policy === null ? (view.exact ?? "") : `${view.exact} · policy ${view.policy}`}`} data-zero={view.exact === "0" ? "true" : undefined}>{view.exact === null ? null : fixedDecimals(view.exact, 2)}</span>
-      {view.band ? <Flag kind={view.band.kind} label={view.band.label} size="sm" /> : <span className="exec-fleet-np" title="The dataset names no band for this score.">No band</span>}
-      {view.provisional ? <Flag kind="pending" label="Provisional" size="sm" /> : null}
-      <GapWhy name={`QBTS details, ${row.name ?? row.alphaId}`} rows={qbtsRows(view)} next={null} />
+    <span className="exec-fleet-qbts" data-state="absent">
+      <NaWhy className="exec-fleet-np" reason={qbtsRows(view).join(" ")} />
     </span>
   );
 }
@@ -155,16 +211,44 @@ export interface FleetDatasetTableProps {
   maxCompare?: number;
   /** The table's accessible name. The Fleet's own is "Alpha fleet"; a list of one portfolio or account names its scope. */
   label?: string;
+  /** Core Observed alpha analytics fallback when S7 metrics/health are missing. */
+  observedByAlpha?: ReadonlyMap<string, ObservedAlphaItem> | null;
 }
 
 export function FleetDatasetTable({
   rows, metricKeys = null, showEnvironment = false, shownOptional, hidden, offeredSorts = null, basisPinned = false, sorts = [], onSort,
-  equityScalar = "value", sparks, datasetEnvironment, hrefFor, empty, selectedKey, onOpen, selectionReasonId, selectedAlphas, onToggleAlpha, maxCompare = 4, groupFields = [], groups = [], label = "Alpha fleet",
+  equityScalar = "value", sparks, datasetEnvironment, hrefFor, empty, selectedKey, onOpen, selectionReasonId, selectedAlphas, onToggleAlpha, maxCompare = 4, groupFields = [], groups = [], label = "Alpha fleet", observedByAlpha = null,
 }: FleetDatasetTableProps) {
   const scalar = equityScalarOf(equityScalar);
   const carried = metricKeys === null || metricKeys.includes("score");
+  const singleBook = !showEnvironment;
+  const fallbackOf = (key: string, row: ManagerRow): ReactNode | undefined => {
+    const obs = lookupObservedAlpha(row, observedByAlpha);
+    if (!obs) return undefined;
+    switch (key) {
+      case "allocation": return obsMoneyNode(obs.allocation, obs.currency, false, showEnvironment) ?? undefined;
+      case "net_pnl": return obsMoneyNode(obs.netPnl, obs.currency, true, showEnvironment) ?? undefined;
+      case "unrealized_pnl": return obsMoneyNode(obs.unrealizedPnl, obs.currency, true, showEnvironment) ?? undefined;
+      case "balance_total": return obsMoneyNode(obs.balance ?? obs.nav, obs.currency, false, showEnvironment) ?? undefined;
+      case "max_drawdown_pct":
+      case "equity_30d_max_drawdown_pct":
+        return obsPctNode(obs.maxDrawdownFraction, false, true, 2) ?? undefined;
+      case "win_rate_pct":
+        if (obs.winRatePct != null) return obsPctNode(obs.winRatePct, true, false, 1) ?? undefined;
+        if ((obs.closedTradesCount ?? 0) === 0 && obs.fillsCount > 0) {
+          return <span className="exec-fleet-np" title="Open position(s) only — no closed round-trip trades yet">Open</span>;
+        }
+        return undefined;
+      case "equity_30d_end_value": return obsMoneyNode(obs.equityEndValue, obs.currency, false, showEnvironment) ?? undefined;
+      case "return_30d_pct":
+      case "equity_30d_return_pct":
+        return obsPctNode(obs.returnFraction, false, true, 2) ?? undefined;
+      case "equity_30d_pnl": return obsMoneyNode(obs.netPnl, obs.currency, true, showEnvironment) ?? undefined;
+      default: return undefined;
+    }
+  };
   const money = (key: string, gap: UnpublishedFact, signed = false, keys: readonly string[] | null = metricKeys) =>
-    (row: ManagerRow) => <PartitionFigures partitions={row.economicPartitions} metricKey={key} metricKeys={keys} gap={gap} signed={signed} />;
+    (row: ManagerRow) => <PartitionFigures partitions={row.economicPartitions} metricKey={key} metricKeys={keys} gap={gap} signed={signed} singleBook={singleBook} datasetEnvironment={row.environment ?? datasetEnvironment} fallback={fallbackOf(key, row)} />;
 
   /** A win rate is a fraction of closed trades that won: one decimal and a % sign, rounded for display only (the exact string stays on the title). */
   const winRate = (metric: ManagerMetricRead | null) => metric !== null && metric.kind === "value" && metric.unit === "PERCENT"
@@ -172,16 +256,25 @@ export function FleetDatasetTable({
     : <MetricValue metric={metric} />;
 
   const render: Readonly<Record<string, CardsColumn<ManagerRow>["render"]>> = {
-    alpha: (row) => (
-      <span className="exec-fleet-alpha">
-        <Link className="exec-fleet-name exec-fleet-trunc" title={row.name ?? row.alphaId} to={hrefFor(row)} onClick={(event) => event.stopPropagation()}>{row.name ?? row.alphaId}</Link>
-        <span className="exec-fleet-version">
-          {row.alphaVersionId}
-          {showEnvironment && row.environment !== undefined ? <> <span className="exec-fleet-env-tag" data-environment={row.environment}>{ENVIRONMENT_LABEL[row.environment]}</span></> : null}
+    alpha: (row) => {
+      const showVer = !isOpaqueId(row.alphaVersionId);
+      const envTag = showEnvironment && row.environment !== undefined ? (
+        <span className="exec-fleet-env-tag" data-environment={row.environment}>{ENVIRONMENT_LABEL[row.environment]}</span>
+      ) : null;
+      return (
+        <span className="exec-fleet-alpha" title={`${row.name ?? row.alphaId} · ${row.alphaVersionId}`}>
+          <Link className="exec-fleet-name exec-fleet-trunc" title={`${row.name ?? row.alphaId} · ${row.alphaVersionId}`} to={hrefFor(row)} onClick={(event) => event.stopPropagation()}>{row.name ?? row.alphaId}</Link>
+          {showVer || envTag ? (
+            <span className="exec-fleet-version">
+              {showVer ? row.alphaVersionId : null}
+              {showVer && envTag ? " " : null}
+              {envTag}
+            </span>
+          ) : null}
         </span>
-      </span>
-    ),
-    owner: (row) => (row.ownerUserId === null ? null : <span title={row.ownerUserId}>{row.ownerUserId}</span>),
+      );
+    },
+    owner: (row) => (row.ownerUserId === null ? null : isOpaqueId(row.ownerUserId) ? <span className="exec-mgr-na" title={`Owner id: ${row.ownerUserId}`}>—</span> : <span title={row.ownerUserId}>{row.ownerUserId}</span>),
     portfolio: (row) => <PortfolioCell row={row} owner={!(shownOptional?.has("owner") ?? false)} />,
     stage: (row) => <StageCell row={row} />,
     "in-stage": (row) => <InStageCell row={row} />,
@@ -191,37 +284,53 @@ export function FleetDatasetTable({
     balance: money("balance_total", BALANCE_GAP),
     equity: (row) => {
       const environment = row.environment ?? (datasetEnvironment === "ALL" || datasetEnvironment === undefined ? null : datasetEnvironment);
-      // A sparkline beside "Not available" would draw a trend for a figure the row does not publish (QA1 R2-04): only where the scalar has a value.
+      const obs = lookupObservedAlpha(row, observedByAlpha);
       const published = row.economicPartitions.some((entry) => entry.metrics.get(scalar.key)?.kind === "value");
-      const spark = !published || environment === null || sparks === undefined ? undefined : sparks.get(sparkKey(environment as "paper" | "sandbox" | "live", row.portfolioId));
+      const s7Spark = !published || environment === null || sparks === undefined ? undefined : sparks.get(sparkKey(environment as "paper" | "sandbox" | "live", row.portfolioId));
+      const obsSparkValues = obs && obs.spark.length >= 2 ? obs.spark.map((n) => String(n)) : null;
       return (
         <span className="exec-fleet-equity">
-          <PartitionFigures partitions={row.economicPartitions} metricKey={scalar.key} metricKeys={scalar.id === "drawdown" ? null : metricKeys} gap={scalar.id === "value" ? EQUITY_GAP : { fe: "FE-013", what: scalar.label }} />
-          {spark !== undefined && spark.kind === "series" ? (
-            <span className="exec-fleet-spark" title={`Portfolio ${row.portfolioId} NAV, 30 days (${spark.basis}); the series port has portfolio and fund subjects only, not the alpha version`}>
-              <Spark values={spark.values} unit="money" label={`Portfolio ${row.portfolioId} NAV, 30 days`} width={64} height={16} />
+          <PartitionFigures
+            partitions={row.economicPartitions}
+            metricKey={scalar.key}
+            metricKeys={scalar.id === "drawdown" ? null : metricKeys}
+            gap={scalar.id === "value" ? EQUITY_GAP : { fe: "FE-013", what: scalar.label }}
+            singleBook={singleBook}
+            datasetEnvironment={environment ?? undefined}
+            fallback={fallbackOf(scalar.key, row)}
+          />
+          {s7Spark !== undefined && s7Spark.kind === "series" ? (
+            <span className="exec-fleet-spark" title={`Portfolio ${row.portfolioId} NAV, 30 days (${s7Spark.basis}); the series port has portfolio and fund subjects only, not the alpha version`}>
+              <Spark values={s7Spark.values} unit="money" label={`Portfolio ${row.portfolioId} NAV, 30 days`} width={64} height={16} />
+            </span>
+          ) : obsSparkValues !== null ? (
+            <span className="exec-fleet-spark" title={`${row.name ?? row.alphaId} observed equity series (${obsSparkValues.length} samples)`}>
+              <Spark values={obsSparkValues} unit="money" label={`${row.name ?? row.alphaId} observed equity`} width={64} height={16} />
             </span>
           ) : null}
         </span>
       );
     },
     health: (row) => {
-      const view = row.health === null ? null : healthView(row.health);
+      const obs = lookupObservedAlpha(row, observedByAlpha);
+      const rawHealth = row.health ?? obs?.health ?? null;
+      const view = rawHealth === null ? null : healthView(rawHealth);
       const lifecycle = lifecycleFlagOf(row.lifecycle);
       const source = shownOptional?.has("source") ?? false ? null : row.sourceState;
       if (view === null && lifecycle === null && source === null) return null;
+      const lifecycleLabel = lifecycle?.label === "Materialized halted" ? "Halted" : lifecycle?.label;
       return (
         <span className="exec-fleet-healthcell">
-          <span className="exec-fleet-stagecell">
+          <span className="exec-fleet-healthbadges" title={lifecycle?.label}>
             {view ? <Flag kind={view.kind} label={view.label} size="sm" /> : null}
-            {lifecycle ? <Flag kind={lifecycle.kind} label={lifecycle.label} size="sm" /> : null}
+            {lifecycle && lifecycleLabel ? <Flag kind={lifecycle.kind} label={lifecycleLabel} size="sm" /> : null}
           </span>
           {source !== null ? <span className="exec-fleet-source-line" title={`Source state ${source}`}><Flag kind={sourceFlagOf(source).kind} label={sourceFlagOf(source).label} size="sm" /></span> : null}
         </span>
       );
     },
     source: (row) => (row.sourceState === null ? null : <Flag kind={sourceFlagOf(row.sourceState).kind} label={sourceFlagOf(row.sourceState).label} size="sm" />),
-    qbts: (row) => <QbtsCell row={row} carried={carried} />,
+    qbts: (row) => <QbtsCell row={row} carried={carried} observed={lookupObservedAlpha(row, observedByAlpha)} />,
     venue: (row) => row.venue,
     lifecycle: (row) => (row.lifecycle === null ? null : humanize(row.lifecycle)),
     version: (row) => <span className="exec-fleet-trunc" title={row.alphaVersionId}>{row.alphaVersionId}</span>,
@@ -237,7 +346,7 @@ export function FleetDatasetTable({
     // MDD and Winrate are partition-open metrics (`economic_partitions[].metrics`), not in `query_options.metric_keys`: the key list is not consulted
     // (`null`), so an absent value keeps its own typed reason through MetricValue and is never printed as 0.
     drawdown: money("max_drawdown_pct", { fe: "FE-013", what: "MDD" }, false, null),
-    winrate: (row) => <PartitionFigures partitions={row.economicPartitions} metricKey="win_rate_pct" metricKeys={null} gap={{ fe: "FE-013", what: "Winrate" }} cell={winRate} />,
+    winrate: (row) => <PartitionFigures partitions={row.economicPartitions} metricKey="win_rate_pct" metricKeys={null} gap={{ fe: "FE-013", what: "Winrate" }} cell={winRate} singleBook={singleBook} datasetEnvironment={row.environment ?? datasetEnvironment} fallback={fallbackOf("win_rate_pct", row)} />,
     coverage: (row) => {
       const view = qbtsOf(row);
       if (view === null) return <NaWhy className="exec-fleet-np" text={"Not published"} reason="No score on this row, so no coverage." />;

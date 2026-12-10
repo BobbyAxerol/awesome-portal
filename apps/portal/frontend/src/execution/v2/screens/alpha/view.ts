@@ -339,12 +339,13 @@ function scopedView(scoped: AlphaResourceScoped, alphaId: string): AlphaView {
     const hit = scoped.summary?.identityAbsences.find((entry) => entry.member === member);
     return (hit === undefined ? null : identityReasonText(hit.reasonCode)) ?? fallback;
   };
+  const fallbackTitle = (id || alphaId).replace(/^alpha@v\d+@/, "");
   return {
     variant: "scoped",
     alphaId: id,
     present: scoped.shape !== "empty" && scoped.state !== "empty",
-    title: name ?? id ?? alphaId,
-    titleWithVersion: version === null ? name ?? id ?? alphaId : `${name ?? id ?? alphaId} v${version}`,
+    title: name ?? fallbackTitle,
+    titleWithVersion: version === null ? name ?? fallbackTitle : `${name ?? fallbackTitle} v${version}`,
     name,
     version,
     nameReason: absent("name", "execution.alpha-resource.v2 states no alpha name"),

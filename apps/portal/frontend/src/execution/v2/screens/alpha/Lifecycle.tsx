@@ -16,6 +16,7 @@ import { useId, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { Flag } from "../../Flag";
+import { shortDeploymentId } from "../../opaqueId";
 import { JourneySpine, SectionPanel, SPINE_STAGES, type SpineStageId } from "../../blocks";
 import type { ManagerDataset } from "../../readers/managerDataset";
 import { Dec } from "./cells";
@@ -75,7 +76,7 @@ function StageDetail({
           <ul className="exec-alp2-stage-deps" aria-label={`Deployments in ${spec.label}`}>
             {here.map((row) => (
               <li key={`${row.env ?? row.stage}:${row.id}`}>
-                <Link className="exec-blk-link" to={linkTo(row.href)}>{row.id}</Link>
+                <Link className="exec-blk-link" to={linkTo(row.href)} title={row.id}>{shortDeploymentId(row.id, row.venue)}</Link>
                 <Flag kind={row.runtime.kind} label={row.runtime.label} size="sm" />
                 <span className="exec-alp2-dim">{row.venue ?? "Venue not stated"}</span>
                 {liveBookRow(row) ? <span className="exec-alp2-dim">Stage not published<WhyMark name="Stage, reason" reason="Canary or Live is not stated by the scoped body" /></span> : null}
