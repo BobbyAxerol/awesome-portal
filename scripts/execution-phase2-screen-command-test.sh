@@ -145,7 +145,68 @@ PY
 "${ROOT_DIR}/scripts/execution-n20-screen-bff-test.sh"
 "${ROOT_DIR}/scripts/execution-n26-n27-test.sh"
 "${ROOT_DIR}/scripts/contracts-test.sh"
-"${ROOT_DIR}/scripts/control-api-test.sh"
+if [[ "${CI:-false}" == "true" || "${PORTAL_VERIFY_FULL_CONTROL_API:-0}" == "1" ]]; then
+  "${ROOT_DIR}/scripts/control-api-test.sh"
+else
+  mapfile -t _control_api_specs < <(python3 - "${ROOT_DIR}" <<'PY'
+import pathlib, re, subprocess, sys
+
+root = pathlib.Path(sys.argv[1])
+test_dir = root / "apps/control-api/test"
+
+def git_lines(args):
+    out = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, check=False)
+    return [line.strip() for line in out.stdout.splitlines() if line.strip()]
+
+changed = git_lines(["diff", "--cached", "--name-only"])
+if not changed:
+    changed = sorted(set(git_lines(["diff", "--name-only"]) + git_lines(["ls-files", "--others", "--exclude-standard"])))
+if not changed:
+    changed = git_lines(["diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD"])
+
+if not any(p.startswith("apps/control-api/") or p.startswith("packages/contracts/") for p in changed):
+    sys.exit(0)
+
+all_specs = sorted(p.name for p in test_dir.glob("*.spec.ts"))
+specs = [
+    "canary-control-room.spec.ts",
+    "execution-operations.spec.ts",
+    "execution-analytics.spec.ts",
+    "profile-screen-composer.spec.ts",
+]
+
+for p in changed:
+    if p.startswith("apps/control-api/test/") and p.endswith(".spec.ts") and (root / p).is_file():
+        specs.append(pathlib.Path(p).name)
+        continue
+    if p.startswith("apps/control-api/src/"):
+        stem = pathlib.Path(p).stem.split(".")[0]
+        tokens = [t for t in re.split(r"[-.]", stem) if len(t) >= 4]
+        for cand in all_specs:
+            base = cand[:-8]
+            if stem in base or (len(tokens) >= 2 and all(t in base for t in tokens[:2])):
+                specs.append(cand)
+        if "observed-read" in p:
+            specs.extend(["observed-read-analytics.spec.ts", "observed-read-deep.spec.ts", "execution-observed-overview.spec.ts"])
+        if "profile-projection" in p:
+            specs.append("profile-projection.spec.ts")
+        if "durable-mirror" in p:
+            specs.append("durable-mirror.spec.ts")
+
+seen = set()
+for s in specs:
+    if s not in seen and (test_dir / s).is_file():
+        seen.add(s)
+        print(f"test/{s}")
+PY
+  )
+  if [[ "${#_control_api_specs[@]}" -eq 0 ]]; then
+    printf 'Skipping control-api PG test suite (changed scope outside apps/control-api/ and packages/contracts/; set PORTAL_VERIFY_FULL_CONTROL_API=1 for full suite).\n'
+  else
+    printf 'Running scoped control-api PG specs (%d files): %s\n' "${#_control_api_specs[@]}" "${_control_api_specs[*]}"
+    "${ROOT_DIR}/scripts/control-api-test.sh" "${_control_api_specs[@]}"
+  fi
+fi
 "${ROOT_DIR}/scripts/execution-n29-product-acceptance-test.sh"
 
 printf '%s\n' 'Phase 2 complete Screen BFF, local R0 and fail-closed mutation gates passed.'
