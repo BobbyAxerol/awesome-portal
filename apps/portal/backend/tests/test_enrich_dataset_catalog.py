@@ -325,3 +325,36 @@ def test_one_minute_source_pass_bins_all_timeframes_without_fabricating_constitu
     assert summary["1h"]["bar_count"] == 47
     assert summary["4h"]["bar_count"] == 12 and summary["1d"]["bar_count"] == 2
     assert summary["1min"]["bar_count"] == 2 * 1440 - 61
+
+
+def test_build_research_dataset_catalog_normalizes_spot_contract_kind():
+    from portal_api.services.research_dataset_catalog import build_research_dataset_catalog
+
+    class OkxSpotProvider(Provider):
+        def list_datasets(self):
+            return (
+                DatasetDescriptor(
+                    dataset_id="crypto-okx-1m",
+                    symbol=None,
+                    venue="OKX",
+                    timeframe=None,
+                    supported_timeframes=("1h", "1D"),
+                    source_class="historical_market_data",
+                    usage_scopes=("research",),
+                ),
+            )
+
+        def research_symbol_catalog(self, _):
+            return (
+                {"symbol": "BTC-USDT", "contract_kind": "SPOT", "coverage": None},
+                {"symbol": "BTC-USDT-SWAP", "contract_kind": "PERPETUAL", "coverage": None},
+                {"symbol": "BTC-USDT-260327", "contract_kind": "QUARTERLY", "coverage": None},
+            )
+
+    catalog = build_research_dataset_catalog(OkxSpotProvider())
+    items = {item["symbol"]: item["contract_kind"] for item in catalog["datasets"][0]["symbols"]["items"]}
+    assert items == {
+        "BTC-USDT": None,
+        "BTC-USDT-SWAP": "PERPETUAL",
+        "BTC-USDT-260327": "QUARTERLY",
+    }

@@ -21,6 +21,15 @@ MAXIMUM_CATALOG_DATASETS = 16
 MAXIMUM_CATALOG_SYMBOLS = 256
 _SYMBOL = re.compile(r"^[A-Z0-9][A-Z0-9_-]{1,31}$")
 _TIMEFRAME = re.compile(r"^[1-9][0-9]*(?:min|m|h|D|d)$")
+_ALLOWED_CONTRACT_KINDS = frozenset({"PERPETUAL", "QUARTERLY"})
+
+
+def _normalize_symbol_item(item: Mapping[str, object]) -> dict[str, object]:
+    normalized = dict(item)
+    contract_kind = normalized.get("contract_kind")
+    if contract_kind is not None and contract_kind not in _ALLOWED_CONTRACT_KINDS:
+        normalized["contract_kind"] = None
+    return normalized
 
 
 class ResearchDatasetCatalogError(RuntimeError):
@@ -84,7 +93,7 @@ def build_research_dataset_catalog(provider: MarketDataProvider) -> dict[str, ob
                 symbols = {
                     "state": "PUBLISHED",
                     "reason": None,
-                    "items": [dict(item) for item in valid[:MAXIMUM_CATALOG_SYMBOLS]],
+                    "items": [_normalize_symbol_item(item) for item in valid[:MAXIMUM_CATALOG_SYMBOLS]],
                     "total": len(valid),
                     "truncated": len(valid) > MAXIMUM_CATALOG_SYMBOLS,
                 }
