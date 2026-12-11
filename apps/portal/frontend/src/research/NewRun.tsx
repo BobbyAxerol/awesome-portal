@@ -949,8 +949,12 @@ function QuantBt130ModeStrip({ draft, patch }: { draft: RunDraft; patch: (change
   );
 }
 
+/** The engine's linear native account (signal_notional, pct_equity) runs CROSS margin and NETTING only. */
+const LINEAR_ACCOUNT_NOTE = "The engine's linear native account supports CROSS margin and NETTING only.";
+
 function QuantBt130AccountPanel({ draft, patch }: { draft: RunDraft; patch: (change: Partial<RunDraft>) => void }) {
   const cfg = readQ130AccountConfig(draft);
+  const linearAccountOnly = draft.executionRoute === "signal_notional" || draft.executionRoute === "pct_equity";
   const update = (change: Parameters<typeof patchQ130AccountConfig>[1]) => patch(patchQ130AccountConfig(draft, change));
   return (
     <details
@@ -982,7 +986,9 @@ function QuantBt130AccountPanel({ draft, patch }: { draft: RunDraft; patch: (cha
             onChange={(e) => update({ marginMode: e.target.value === "ISOLATED" ? "ISOLATED" : "CROSS" })}
           >
             <option value="CROSS">CROSS</option>
-            <option value="ISOLATED">ISOLATED</option>
+            <option value="ISOLATED" disabled={linearAccountOnly && cfg.marginMode !== "ISOLATED"} title={linearAccountOnly ? LINEAR_ACCOUNT_NOTE : undefined}>
+              ISOLATED{linearAccountOnly ? " — not supported on this route" : ""}
+            </option>
           </select>
         </Field>
         <Field label="Leverage (x)">
@@ -1059,7 +1065,9 @@ function QuantBt130AccountPanel({ draft, patch }: { draft: RunDraft; patch: (cha
             onChange={(e) => update({ omsMode: e.target.value === "HEDGING" ? "HEDGING" : "NETTING" })}
           >
             <option value="NETTING">NETTING</option>
-            <option value="HEDGING">HEDGING</option>
+            <option value="HEDGING" disabled={linearAccountOnly && cfg.omsMode !== "HEDGING"} title={linearAccountOnly ? LINEAR_ACCOUNT_NOTE : undefined}>
+              HEDGING{linearAccountOnly ? " — not supported on this route" : ""}
+            </option>
           </select>
         </Field>
       </div>
