@@ -14,7 +14,7 @@ export const ResearchSamplerCaptureSchema = z.object({
   state: z.enum(["AVAILABLE", "PARTIAL", "NOT_PUBLISHED"]),
   reason_code: Reason,
   scope: z.literal("OPTUNA_PUBLIC_SAMPLER_INVOCATIONS_NOT_TPE_DENSITY"),
-  engine_version: z.literal("1.1.1"),
+  engine_version: z.enum(["1.1.1", "1.3.0"]),
   optuna_version: z.string().regex(/^[0-9]+\.[0-9]+\.[0-9]+$/),
   capture_complete: z.boolean(),
   invocation_count: Count,

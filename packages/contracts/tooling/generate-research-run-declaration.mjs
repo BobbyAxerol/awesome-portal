@@ -49,7 +49,7 @@ const capture = {
     schema_version: { const: "research.sampler-public-observer.v1" },
     state: { enum: ["AVAILABLE", "PARTIAL", "NOT_PUBLISHED"] }, reason_code: nullable(reason),
     scope: { const: "OPTUNA_PUBLIC_SAMPLER_INVOCATIONS_NOT_TPE_DENSITY" },
-    engine_version: { const: "1.1.1" }, optuna_version: { type: "string", pattern: "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    engine_version: { enum: ["1.1.1", "1.3.0"] }, optuna_version: { type: "string", pattern: "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
     capture_complete: { type: "boolean" }, invocation_count: count, recorded_trial_count: count,
     omitted_trial_count: count, study_count: count, artifact_sha256: digest,
     size_bytes: { type: "integer", minimum: 1, maximum: 262144 },

@@ -287,7 +287,10 @@
                   "const": "OPTUNA_PUBLIC_SAMPLER_INVOCATIONS_NOT_TPE_DENSITY"
                 },
                 "engine_version": {
-                  "const": "1.1.1"
+                  "enum": [
+                    "1.1.1",
+                    "1.3.0"
+                  ]
                 },
                 "optuna_version": {
                   "type": "string",
@@ -622,7 +625,10 @@
                   "const": "OPTUNA_PUBLIC_SAMPLER_INVOCATIONS_NOT_TPE_DENSITY"
                 },
                 "engine_version": {
-                  "const": "1.1.1"
+                  "enum": [
+                    "1.1.1",
+                    "1.3.0"
+                  ]
                 },
                 "optuna_version": {
                   "type": "string",

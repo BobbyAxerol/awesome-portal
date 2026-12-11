@@ -5,6 +5,13 @@ import { describe, expect, it } from "vitest";
 
 import { presentResearchAtlas } from "../src/research/atlas-presentation";
 import { declarationConditions } from "../src/research/declaration-conditions";
+import { ResearchEvidenceHubResponseSchema } from "../src/research/evidence.contract";
+import { ResearchFreezeResponseSchema } from "../src/research/freeze.contract";
+import { ResearchEvidenceSourceSchema, ResearchSplitSourceSchema } from "../src/research/progress.contract";
+import { ResearchSamplerCaptureSchema } from "../src/research/sampler-evidence.contract";
+import { ResearchSearchResponseSchema } from "../src/research/search.contract";
+import { ResearchSplitResponseSchema } from "../src/research/split.contract";
+import { p13EvidenceSourceFixture } from "./research-evidence.fixture";
 import {
   COMPATIBLE_CRYPTO_DATASETS,
   isCompatibleCryptoDataset,
@@ -166,5 +173,44 @@ describe("Phase 2A er_quantbt_130 & multi-dataset compatibility", () => {
     expect(admittedRoutes).toContain("fill_replay");
     expect(admittedRoutes).not.toContain("options");
     expect(admittedRoutes).not.toContain("nautilus_dca_grid");
+  });
+
+  it("accepts engine_version 1.3.0 across evidence, split, search, freeze, and sampler capture schemas", () => {
+    const unwrap = (schema: unknown): { shape: Record<string, any> } =>
+      (schema as { _def?: { schema?: unknown }; shape?: Record<string, any> }).shape
+        ? (schema as { shape: Record<string, any> })
+        : unwrap((schema as { _def: { schema: unknown } })._def.schema);
+
+    const source = structuredClone(p13EvidenceSourceFixture());
+    source.source.engine_version = "1.3.0";
+    expect(ResearchEvidenceSourceSchema.safeParse(source).success).toBe(true);
+
+    expect(unwrap(ResearchSplitSourceSchema).shape.source.shape.engine_version.safeParse("1.3.0").success).toBe(true);
+    expect(unwrap(ResearchEvidenceHubResponseSchema).shape.core.shape.engine_version.safeParse("1.3.0").success).toBe(true);
+    expect(unwrap(ResearchSplitResponseSchema).shape.provenance.shape.engine_version.safeParse("1.3.0").success).toBe(true);
+    expect(unwrap(ResearchSearchResponseSchema).shape.provenance.shape.engine_version.safeParse("1.3.0").success).toBe(true);
+    expect(unwrap(ResearchFreezeResponseSchema).shape.engine_pin.shape.engine_version.safeParse("1.3.0").success).toBe(true);
+
+    expect(
+      ResearchSamplerCaptureSchema.safeParse({
+        schema_version: "research.sampler-public-observer.v1",
+        state: "AVAILABLE",
+        reason_code: null,
+        scope: "OPTUNA_PUBLIC_SAMPLER_INVOCATIONS_NOT_TPE_DENSITY",
+        engine_version: "1.3.0",
+        optuna_version: "4.1.0",
+        capture_complete: true,
+        invocation_count: 0,
+        recorded_trial_count: 0,
+        omitted_trial_count: 0,
+        study_count: 0,
+        artifact_sha256: "a".repeat(64),
+        size_bytes: 128,
+        studies: [],
+        sampled_trial_count: 0,
+        omitted_sample_trial_count: 0,
+        sample_trials: [],
+      }).success,
+    ).toBe(true);
   });
 });

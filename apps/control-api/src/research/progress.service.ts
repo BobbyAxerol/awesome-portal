@@ -267,7 +267,7 @@ export class ResearchProgressService {
     const ingressScope = await this.progress.resolveIngress(input);
     for (const source of [input.evidence?.source, input.split?.source]) {
       if (!source) continue;
-      const expectedVersion = ingressScope.engineReleaseId === "er_quantbt_110" ? "1.1.0" : "1.1.1";
+      const expectedVersion = ingressScope.engineReleaseId === "er_quantbt_110" ? "1.1.0" : ingressScope.engineReleaseId === "er_quantbt_130" ? "1.3.0" : "1.1.1";
       const oldBinding = { ...ENGINE_110_QUALIFICATION_BINDING, binding_digest: ENGINE_110_QUALIFICATION_BINDING_DIGEST };
       if (source.engine_version !== expectedVersion || expectedVersion === "1.1.0"
           && (ingressScope.executionProfileId !== "p04.fixed-qualification.v1"

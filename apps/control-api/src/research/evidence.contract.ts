@@ -627,7 +627,7 @@ export const ResearchEvidenceHubResponseSchema = z.object({
   core: z.object({
     source_adapter_id: z.enum(["p04.delta-rsi.v1", "p17.imported-signal-notional.v1", "full03.delta-rsi.v1"]).nullable(),
     native_execution:ResearchNativeRouteResultSchema.optional(),
-    engine_version: z.enum(["1.1.0", "1.1.1"]).nullable(),
+    engine_version: z.enum(["1.1.0", "1.1.1", "1.3.0"]).nullable(),
     input_scope: z.literal("P08_OPTIONAL_WARMUP_PLUS_IS_OOS_ONLY").nullable(),
     source_transform_digest: DigestSchema.nullable(),
     requested_spec_digest: DigestSchema.nullable(),

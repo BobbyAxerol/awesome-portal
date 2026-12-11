@@ -38,7 +38,7 @@ export const NativeCustodySchema = z.object({
   workspace_id: Id, run_id: Id, artifact_id: Id, artifact_revision: z.number().int().positive(),
   manifest_digest: Digest, requested_spec_digest: Digest, effective_spec_digest: Digest, dataset_binding_digest: Digest,
   execution_profile_id: Id, execution_profile_digest: Digest,
-  engine_version: z.enum(["1.1.0", "1.1.1"]),
+  engine_version: z.enum(["1.1.0", "1.1.1", "1.3.0"]),
   summary: NativeOptimizationSchema,
   source_parts: z.array(z.object({ ordinal:z.number().int().positive(),sha256:Digest,rows:z.number().int().positive(),
     bytes:z.number().int().positive().max(8*1024*1024) }).strict()).min(1).max(4),

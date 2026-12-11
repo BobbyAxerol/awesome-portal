@@ -209,7 +209,7 @@ const StoredProjectionSchema = z.object({
   source: z.object({
     execution_adapter_id: z.enum(["p04.delta-rsi.v1", "p17.imported-signal-notional.v1", "full03.delta-rsi.v1"]),
     native_execution:ResearchNativeRouteResultSchema.optional(),
-    engine_version: z.enum(["1.1.0", "1.1.1"]),
+    engine_version: z.enum(["1.1.0", "1.1.1", "1.3.0"]),
     input_scope: z.literal("P08_OPTIONAL_WARMUP_PLUS_IS_OOS_ONLY"),
     oos_observation_count: z.number().int().positive().max(2_000_000),
     emitted_equity_points: z.number().int().positive().max(192),

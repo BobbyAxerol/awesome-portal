@@ -1368,8 +1368,8 @@ export interface components {
                     reason_code: string | null;
                     /** @constant */
                     scope: "OPTUNA_PUBLIC_SAMPLER_INVOCATIONS_NOT_TPE_DENSITY";
-                    /** @constant */
-                    engine_version: "1.1.1";
+                    /** @enum {unknown} */
+                    engine_version: "1.1.1" | "1.3.0";
                     optuna_version: string;
                     capture_complete: boolean;
                     invocation_count: number;
@@ -1421,8 +1421,8 @@ export interface components {
                     reason_code: string | null;
                     /** @constant */
                     scope: "OPTUNA_PUBLIC_SAMPLER_INVOCATIONS_NOT_TPE_DENSITY";
-                    /** @constant */
-                    engine_version: "1.1.1";
+                    /** @enum {unknown} */
+                    engine_version: "1.1.1" | "1.3.0";
                     optuna_version: string;
                     capture_complete: boolean;
                     invocation_count: number;
