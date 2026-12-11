@@ -127,6 +127,7 @@ const DrawdownChart = lazy(() => import("./EvidenceCharts").then((m) => ({ defau
 const StrategyBenchmarkChart = lazy(() => import("./EvidenceCharts").then((m) => ({ default: m.StrategyBenchmarkChart })));
 const DistributionChart = lazy(() => import("./EvidenceCharts").then((m) => ({ default: m.DistributionChart })));
 const UnderwaterStrip = lazy(() => import("./EvidenceCharts").then((m) => ({ default: m.DrawdownChart })));
+const InstitutionalEvidenceSuite = lazy(() => import("./InstitutionalEvidenceSuite").then((m) => ({ default: m.InstitutionalEvidenceSuite })));
 
 /**
  * A UTC instant the way the HiFi writes one that carries a time:
@@ -4144,6 +4145,37 @@ function SummaryTab({
       </div>
 
       <PassportPanel slot={passport} onNeeded={ensurePassport} skip={passportSkip} />
+      <Suspense fallback={null}>
+        <InstitutionalEvidenceSuite
+          input={(() => {
+            const hubEqSlot = laneSeries.get("EQUITY_OOS");
+            const eqRaw: EquityPoint[] =
+              retainedSeries.state === "ready"
+                ? (retainedSeries.series.values as EquityPoint[])
+                : hubEqSlot?.state === "ready"
+                  ? (hubEqSlot.series.values as EquityPoint[])
+                  : [];
+            const equityPoints = eqRaw
+              .map((pt) => ({ tsMs: pt.at_utc_ms, equity: Number(pt.equity) }))
+              .filter((pt) => Number.isFinite(pt.tsMs) && Number.isFinite(pt.equity) && pt.equity > 0);
+            const declFact = hub.run_declaration;
+            const declaredParams =
+              declFact && declFact.state === "AVAILABLE" && declFact.declaration
+                ? (declFact.declaration.parameter_space as Record<string, unknown>)
+                : null;
+            const protocolDisclosure = (retained as Partial<CurrentSourceEvidence> | null)?.protocol_disclosure;
+            return {
+              equityPoints,
+              protocol: protocolDisclosure?.protocol ?? (verdicts && verdicts.rows.length > 1 ? "advanced" : "three_window_decay"),
+              optimizationMode: protocolDisclosure?.engine_operation ?? null,
+              declaredParams,
+              engineVersion: hub.core.engine_version ?? null,
+              freezeDigest: hub.core.source_transform_digest ?? null,
+            };
+          })()}
+          bands={bands?.map((b) => ({ label: b.label, startMs: b.start_ms, endMs: b.end_ms }))}
+        />
+      </Suspense>
       </div>
     </section>
   );

@@ -1,0 +1,124 @@
+import { cleanup, fireEvent, render } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  deriveInstitutionalAnalytics,
+  detectQ130Mode,
+  type InstitutionalAnalyticsInput,
+} from "./institutionalAnalytics";
+import { InstitutionalEvidenceSuite } from "./InstitutionalEvidenceSuite";
+import { InstitutionalReportSync } from "./InstitutionalReportSync";
+
+afterEach(cleanup);
+
+function sampleInput(overrides: Partial<InstitutionalAnalyticsInput> = {}): InstitutionalAnalyticsInput {
+  const start = Date.UTC(2025, 0, 1, 0, 0);
+  const equityPoints: Array<{ tsMs: number; equity: number }> = [];
+  let eq = 20000;
+  for (let i = 0; i < 160; i++) {
+    const step = i % 6 === 0 ? -0.008 : 0.0045;
+    eq = Number((eq * (1 + step)).toFixed(4));
+    equityPoints.push({ tsMs: start + i * 3600_000, equity: eq });
+  }
+  const trades = [
+    { id: "t1", symbol: "BTCUSDT", side: "LONG", netPnl: 820, returnPct: 4.1, maePct: -0.7, mfePct: 4.9 },
+    { id: "t2", symbol: "ETHUSDT", side: "SHORT", netPnl: -310, returnPct: -1.55, maePct: -1.9, mfePct: 0.5 },
+    { id: "t3", symbol: "SOLUSDT", side: "LONG", netPnl: 1240, returnPct: 6.2, maePct: -0.4, mfePct: 6.8 },
+  ];
+  const symbolReturns = {
+    BTCUSDT: equityPoints.slice(1).map((_, i) => (i % 4 === 0 ? -0.002 : 0.003)),
+    ETHUSDT: equityPoints.slice(1).map((_, i) => (i % 5 === 0 ? -0.003 : 0.0025)),
+    SOLUSDT: equityPoints.slice(1).map((_, i) => (i % 3 === 0 ? -0.0015 : 0.004)),
+  };
+  return {
+    equityPoints,
+    trades,
+    symbolReturns,
+    protocol: "mode5_fullset",
+    optimizationConfig: {
+      q130_mode: "mode5_fullset",
+      q130_margin_mode: "CROSS",
+      q130_leverage: 5,
+      q130_nav_pct: 100,
+      q130_exec_mode: "limit_timeout_k5",
+      q130_symbols: "BTCUSDT,ETHUSDT,SOLUSDT",
+    },
+    declaredParams: { bb_mult: 2.2, er_thresh: 0.45 },
+    freezeDigest: "f".repeat(64),
+    engineVersion: "1.3.0",
+    ...overrides,
+  };
+}
+
+describe("QuantBT 1.3.0 deriveInstitutionalAnalytics", () => {
+  it("reports empty state cleanly without fabricated KPIs when < 2 equity points", () => {
+    const empty = deriveInstitutionalAnalytics({ equityPoints: [] });
+    expect(empty.hasEquityCurve).toBe(false);
+    expect(empty.summaryKpis.bars).toBe(0);
+    expect(empty.leverageMarginFrontier.levels).toHaveLength(0);
+    expect(empty.regimeAnalytics).toHaveLength(0);
+  });
+
+  it("derives TradingView KPIs, MAE/MFE, Leverage Frontier (50..400%), Regimes, and Portfolio Attribution", () => {
+    const out = deriveInstitutionalAnalytics(sampleInput());
+    expect(out.hasEquityCurve).toBe(true);
+    expect(out.detectedMode).toBe("mode5_fullset");
+    expect(out.summaryKpis.bars).toBe(159);
+    expect(out.summaryKpis.tradeCount).toBe(3);
+    expect(out.summaryKpis.winRatePct).toBeCloseTo(66.67, 1);
+    expect(Number.isFinite(out.summaryKpis.sharpe)).toBe(true);
+    expect(Number.isFinite(out.summaryKpis.sortino)).toBe(true);
+    expect(out.maeMfe.summary.count).toBe(3);
+    expect(out.maeMfe.summary.edgeRatio).toBeGreaterThan(0);
+    expect(out.leverageMarginFrontier.levels.map((l) => l.navPct)).toEqual([50, 100, 200, 250, 300, 350, 400]);
+    expect(out.regimeAnalytics.length).toBeGreaterThanOrEqual(1);
+    expect(out.portfolioAttribution.symbols).toHaveLength(3);
+    expect(out.portfolioAttribution.spearmanMatrix).toHaveLength(9);
+    expect(out.portfolioAttribution.effectiveN).toBeGreaterThan(1);
+  });
+
+  it("detects protocol mode from optimizationConfig, optimizationMode, and protocol", () => {
+    expect(detectQ130Mode({ optimizationConfig: { q130_mode: "portfolio_multi_symbol" } })).toBe("portfolio_multi_symbol");
+    expect(detectQ130Mode({ optimizationMode: "mode_5_full_robust" })).toBe("mode5_fullset");
+    expect(detectQ130Mode({ protocol: "advanced_walk_forward" })).toBe("advanced");
+    expect(detectQ130Mode({ protocol: "three_window_decay" })).toBe("three_window_decay");
+  });
+});
+
+describe("InstitutionalEvidenceSuite & InstitutionalReportSync", () => {
+  it("switches across all 5 consolidated sub-views and toggles scale / correlation metric", () => {
+    render(<InstitutionalEvidenceSuite input={sampleInput()} />);
+    expect(document.querySelectorAll("[data-q130-view]")).toHaveLength(5);
+    expect(document.querySelector("[data-q130-panel='summary_tv']")).not.toBeNull();
+    expect(document.querySelector("[data-scale-toggle]")?.textContent).toContain("Linear");
+    fireEvent.click(document.querySelector("[data-scale-toggle]") as HTMLElement);
+    expect(document.querySelector("[data-scale-toggle]")?.textContent).toContain("Log");
+
+    fireEvent.click(document.querySelector("[data-q130-view='account_margin']") as HTMLElement);
+    expect(document.querySelector("[data-q130-panel='account_margin']")).not.toBeNull();
+
+    fireEvent.click(document.querySelector("[data-q130-view='regime']") as HTMLElement);
+    expect(document.querySelector("[data-q130-panel='regime']")).not.toBeNull();
+
+    fireEvent.click(document.querySelector("[data-q130-view='portfolio']") as HTMLElement);
+    expect(document.querySelector("[data-q130-panel='portfolio']")).not.toBeNull();
+    fireEvent.click(document.querySelector("[data-corr-metric='pearson']") as HTMLElement);
+
+    fireEvent.click(document.querySelector("[data-q130-view='diagnostics']") as HTMLElement);
+    expect(document.querySelector("[data-q130-panel='diagnostics']")?.textContent).toContain("bb_mult");
+  });
+
+  it("renders synchronized Report block with pure HTML/SVG and keeps ReportDetail free of chart libraries", () => {
+    render(<InstitutionalReportSync input={sampleInput()} />);
+    expect(document.querySelector("[data-institutional-report-sync]")).not.toBeNull();
+    expect(document.querySelector("[data-report-kpi-grid]")).not.toBeNull();
+    expect(document.querySelector("[data-report-frontier-svg]")).not.toBeNull();
+    expect(document.querySelectorAll("[data-frontier-nav]")).toHaveLength(7);
+
+    const reportSource = readFileSync(join(process.cwd(), "src", "research", "ReportDetail.tsx"), "utf8");
+    const syncSource = readFileSync(join(process.cwd(), "src", "research", "InstitutionalReportSync.tsx"), "utf8");
+    expect(reportSource).not.toMatch(/echarts|lightweight-charts/);
+    expect(syncSource).not.toMatch(/echarts|lightweight-charts/);
+  });
+});

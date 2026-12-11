@@ -20,6 +20,7 @@
  */
 
 import { NativeReportBlock } from "./NativeReportBlock";
+import { InstitutionalReportSync } from "./InstitutionalReportSync";
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { markRunUnknown } from "../app/researchRunCrumb";
 import { ResearchScopedLink as Link, ResearchScopedAnchor } from "./ResearchScopedLink";
@@ -1863,6 +1864,21 @@ export function ReportScreen({ runId, workspaceId, linkedAudit, supplement, curs
             {coreV2(core)?.final_audit ? <FinalAuditBlock audit={coreV2(core)!.final_audit!} /> : null}
             <Warnings core={core} />
             <AllTimeSupplement read={enrichedOfReport(report)} absentCode={enrichedAbsenceOfReport(report)} />
+            <InstitutionalReportSync
+              input={{
+                equityPoints:
+                  core.equity.state === "AVAILABLE"
+                    ? core.equity.points
+                        .map((pt) => ({ tsMs: pt.at_utc_ms, equity: Number(pt.equity) }))
+                        .filter((pt) => Number.isFinite(pt.tsMs) && Number.isFinite(pt.equity) && pt.equity > 0)
+                    : [],
+                protocol: core.folds.state === "AVAILABLE" && core.folds.rows.length > 1 ? "advanced" : "three_window_decay",
+                engineVersion:
+                  core.identity.find((f) => f.key === "engine_release")?.value ??
+                  core.provenance.read_model_revision,
+                freezeDigest: core.source_digests.effective_spec_digest ?? core.source_digests.dataset_binding_digest ?? null,
+              }}
+            />
             <div className="rr-pp rr-keep" data-promotion-provenance>
               <Promotion core={core} runId={runId} link={link} />
               <Provenance core={core} runId={runId} report={report} workspaceId={workspaceId} />
