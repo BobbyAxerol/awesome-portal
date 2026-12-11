@@ -241,4 +241,140 @@ describe("Compare observed fallbacks and CompareCharts", () => {
     expect(screen.getByTestId("compare-normalized-chart")).toBeTruthy();
     expect(screen.getByTestId("compare-fingerprint-chart")).toBeTruthy();
   });
+
+  it("renders Core Observed alpha picker and charts even when getAlphaFleet returns unavailable", async () => {
+    const t0 = Date.parse("2026-12-01T00:00:00Z");
+    const t1 = Date.parse("2026-12-11T00:00:00Z");
+    const lane = startPreviewLane();
+    const obsAlphas: ObservedAlphas = {
+      environment: "paper",
+      profileId: "PAPER_OKX_SWAP",
+      window: "90d",
+      asOfMs: t1,
+      s7Sequence: null,
+      alphas: [
+        {
+          alphaId: "alpha@v1@crossec-ema-pfl-v2",
+          label: "crossec-ema-pfl-v2",
+          portfolioId: "b202-v203-paper-crossec-v1",
+          portfolioName: "crossec-v1-paper",
+          deploymentId: "dep-v2",
+          accountId: "acc-v2",
+          venue: "OKX",
+          currency: "USDT",
+          lifecycle: "ACTIVE",
+          health: "HEALTHY",
+          healthSource: "CORE_OBSERVED",
+          allocation: "1000000",
+          nav: "1000499.29",
+          balance: "999995.31",
+          netPnl: "499.29",
+          realizedPnl: "-4.69",
+          unrealizedPnl: "503.98",
+          actualFees: "6.71",
+          funding: "1.74",
+          exposure: "6500",
+          initialFunds: "1000000",
+          returnedCapital: "0",
+          maxDrawdownFraction: "-0.0009",
+          returnFraction: "0.0005",
+          winRatePct: "62.5",
+          equityEndValue: "1000499.29",
+          windowDays: 6,
+          fillsCount: 18,
+          ordersCount: 18,
+          observedScore: {
+            score: "78.40",
+            band: "STRONG",
+            components: { returnComponent: "20", drawdownComponent: "29", winrateComponent: "15", sampleComponent: "14.4" },
+          },
+          regimeFit: null,
+          researchEvidence: { state: "UNLINKED", runId: null, datasetId: null, status: null, note: "" },
+          spark: [1000000, 1000499.29],
+          metricSources: {},
+        },
+        {
+          alphaId: "alpha@v1@dynamic-grid-v1",
+          label: "dynamic-grid-v1",
+          portfolioId: "b202-v203-paper-dynamic-grid-v1",
+          portfolioName: "dynamic-grid-v1-paper",
+          deploymentId: "dep-grid",
+          accountId: "acc-grid",
+          venue: "OKX",
+          currency: "USDT",
+          lifecycle: "ACTIVE",
+          health: "HEALTHY",
+          healthSource: "CORE_OBSERVED",
+          allocation: "20000",
+          nav: "60000",
+          balance: "60000",
+          netPnl: "185.00",
+          realizedPnl: "185.00",
+          unrealizedPnl: "0",
+          actualFees: "4.00",
+          funding: "0",
+          exposure: "0",
+          initialFunds: "20000",
+          returnedCapital: "20000",
+          maxDrawdownFraction: "-0.0040",
+          returnFraction: "0.0031",
+          winRatePct: "68.0",
+          equityEndValue: "60000",
+          windowDays: 15,
+          fillsCount: 22,
+          ordersCount: 22,
+          observedScore: {
+            score: "75.00",
+            band: "STRONG",
+            components: { returnComponent: "19", drawdownComponent: "28", winrateComponent: "16", sampleComponent: "12" },
+          },
+          regimeFit: null,
+          researchEvidence: { state: "UNLINKED", runId: null, datasetId: null, status: null, note: "" },
+          spark: [20000, 60000],
+          metricSources: {},
+        },
+      ],
+    };
+
+    const mkDetail = (alpha: ObservedAlphas["alphas"][number]): ObservedAlphaDetail => ({
+      environment: "paper",
+      profileId: "PAPER_OKX_SWAP",
+      window: "90d",
+      asOfMs: t1,
+      s7Sequence: null,
+      alpha,
+      series: [
+        { tsMs: t0, equity: alpha.initialFunds ?? "20000", netPnl: "0", drawdownFraction: "0" },
+        { tsMs: t1, equity: alpha.nav ?? "20000", netPnl: alpha.netPnl ?? "0", drawdownFraction: alpha.maxDrawdownFraction ?? "0" },
+      ],
+    });
+
+    const api: ExecutionApi = {
+      ...lane.api,
+      withReadSignal: undefined,
+      getAlphaFleet: vi.fn(async () => ({ ok: false as const, status: "unavailable" as const, reason: "EXECUTION_READ_AUTHORITY_UNAVAILABLE" })),
+      getManagerSeries: vi.fn(async () => ({ ok: false as const, status: "unavailable" as const, reason: "UNPUBLISHED" })),
+      getObservedAlphas: vi.fn(async () => ({ ok: true as const, value: obsAlphas })),
+      getObservedAlphaDetail: vi.fn(async (alphaId: string) => {
+        const hit = obsAlphas.alphas.find((a) => a.alphaId === alphaId) ?? obsAlphas.alphas[0]!;
+        return { ok: true as const, value: mkDetail(hit) };
+      }),
+    };
+
+    render(
+      <MemoryRouter initialEntries={["/deployments/compare?kind=alpha&env=paper"]}>
+        <CompareScreen api={api} />
+      </MemoryRouter>,
+    );
+
+    const group = await screen.findByRole("group", { name: "Alphas to compare" });
+    expect(within(group).getByRole("button", { name: /crossec-ema-pfl-v2/ })).toBeTruthy();
+    expect(within(group).getByRole("button", { name: /dynamic-grid-v1/ })).toBeTruthy();
+
+    fireEvent.click(within(group).getByRole("button", { name: /crossec-ema-pfl-v2/ }));
+    fireEvent.click(within(group).getByRole("button", { name: /dynamic-grid-v1/ }));
+
+    await waitFor(() => expect(screen.getAllByTestId("compare-line")).toHaveLength(2), { timeout: 4000 });
+    expect(screen.getByTestId("compare-frontier-chart")).toBeTruthy();
+  });
 });

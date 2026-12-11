@@ -158,12 +158,26 @@ export function AlphaCompare({ api, enabled, env, picks, onPicks, windowLabel, w
     });
     return out;
   }, [obsDetail0, obsDetail1, obsDetail2, obsDetail3, picks]);
+  const obsItems = obsAlphas.phase === "ready" ? obsAlphas.value.alphas : [];
+  const pickerItems = items !== null && items.length > 0
+    ? items
+    : obsItems.map((a) => ({
+        alphaId: a.alphaId,
+        alphaLabel: a.label,
+        owner: null,
+        version: a.portfolioName ?? a.currency,
+      }));
   const [filter, setFilter] = useState("");
-  if (items === null) return fleet.phase === "error" ? <PanelState status={fleet.status} reason={fleet.reason} /> : <PanelSkeleton label="Loading the alphas" />;
+  if (pickerItems.length === 0) {
+    if (fleet.phase === "loading" || fleet.phase === "idle" || obsAlphas.phase === "loading" || obsAlphas.phase === "idle") {
+      return <PanelSkeleton label="Loading the alphas" />;
+    }
+    if (fleet.phase === "error") return <PanelState status={fleet.status} reason={fleet.reason} />;
+    if (items === null) return <PanelSkeleton label="Loading the alphas" />;
+  }
 
   const stripPlus = (s: string) => (s.startsWith("+") ? s.slice(1) : s);
   const bareId = (s: string) => (s.includes("@") ? s.split("@").pop() ?? s : s);
-  const obsItems = obsAlphas.phase === "ready" ? obsAlphas.value.alphas : [];
   const obsAlphaOf = (id: string): ObservedAlphaItem | undefined => {
     const bare = bareId(id);
     const byList = obsItems.find((a) => a.alphaId === id || a.label === id || bareId(a.alphaId) === bare || a.label === bare);
@@ -185,14 +199,14 @@ export function AlphaCompare({ api, enabled, env, picks, onPicks, windowLabel, w
     }
     return null;
   };
-  const labelOf = (id: string): string => items.find((item) => item.alphaId === id)?.alphaLabel ?? obsAlphaOf(id)?.label ?? id;
+  const labelOf = (id: string): string => pickerItems.find((item) => item.alphaId === id)?.alphaLabel ?? obsAlphaOf(id)?.label ?? id;
   // A pick whose dataset has no row in this book (it runs in no stage of it): named, so a column of "Not available" is explained once (QA1 CA-01).
   const idle = picks.filter((id) => {
     const state = reads.get(id);
     return obsAlphaOf(id) === undefined && state !== undefined && state.phase === "ready" && state.value.items.length === 0;
   });
   const needle = filter.trim().toLowerCase();
-  const shown = items.filter((item) => needle === "" || [item.alphaLabel, item.alphaId, item.owner ?? ""].some((part) => part.toLowerCase().includes(needle))).slice(0, CHIP_CAP);
+  const shown = pickerItems.filter((item) => needle === "" || [item.alphaLabel, item.alphaId, item.owner ?? ""].some((part) => part.toLowerCase().includes(needle))).slice(0, CHIP_CAP);
   const toggle = (id: string) => onPicks(picks.includes(id) ? picks.filter((x) => x !== id) : [...picks, id].slice(0, COMPARE_MAX));
   const moneyObs = (val: string | null | undefined, ccy: string, signed: boolean) => {
     if (val === null || val === undefined) return null;
