@@ -79,7 +79,9 @@ export class ResearchDatasetIndexController {
     const parsed = DeclarationEstimateRequestSchema.safeParse(raw);
     if (!parsed.success) throw this.invalid();
     const workspaceId = await this.scope(request, parsed.data.workspace_id), spec = parsed.data.requested_spec;
-    const windows = spec.walk_forward ? {walk_forward:spec.walk_forward} : spec.windows ? Object.fromEntries(Object.entries(spec.windows).map(([key, value]) => [`windows.${key}`,value])) : {};
+    const windows = spec.walk_forward ? {walk_forward:spec.walk_forward}
+      : spec.windows ? Object.fromEntries(Object.entries(spec.windows).map(([key, value]) => [`windows.${key}`,value]))
+      : spec.full_window ? {full_window:spec.full_window} : {};
     this.aligned(spec.data.timeframe, Object.entries(windows).flatMap(([key,value]) => [
       [`${key}.start`,this.sourceInstant(value.start,spec.data.dataset_id)],
       [`${key}.end_exclusive`,this.sourceInstant(value.end_exclusive,spec.data.dataset_id)],

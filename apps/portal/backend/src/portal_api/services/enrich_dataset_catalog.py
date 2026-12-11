@@ -604,7 +604,8 @@ def declaration_estimate(document: dict | None, requested: dict, *, warmup_bars:
             "count": len(folds), "min_train_bars": min(f["train"]["bars"] for f in folds),
             "min_oos_bars": min(f["outer_oos"]["bars"] for f in folds), "items": _fold_geometry(folds)}
         return result
-    spans = requested.get("windows") or {"span": requested["walk_forward"]}
+    full = requested.get("full_window")
+    spans = requested.get("windows") or ({"span": full} if full else {"span": requested["walk_forward"]})
     def instant(text):
         return int(parse_source_instant(text, source_timezone="UTC").value // 1_000_000)
     bounds = [(key.upper(), instant(value["start"]), instant(value["end_exclusive"])) for key, value in spans.items()]
@@ -640,7 +641,15 @@ def declaration_estimate(document: dict | None, requested: dict, *, warmup_bars:
         result["planned_folds"] = {**absence, "reason_code": "HMD_INDEXED_RANGE_HAS_NO_BARS"}
         return result
     try:
-        if requested["protocol"] == "three_window_decay":
+        if requested["protocol"] in {"mode5_fullset", "single_pass_replay", "portfolio_multi_symbol"}:
+            if requested.get("windows"):
+                _, _, topology = _three_window_topology(requested, frame, source_timezone="UTC")
+            else:
+                # Full-sample protocols have one span and no held-out window: one fold whose train and OOS are that span.
+                span = {"start_utc": pd.Timestamp(left, unit="ms", tz="UTC").isoformat(),
+                    "end_exclusive_utc": pd.Timestamp(right, unit="ms", tz="UTC").isoformat(), "bars": len(frame.index)}
+                topology = {"folds": [{"train": span, "outer_oos": span}]}
+        elif requested["protocol"] == "three_window_decay":
             _, _, topology = _three_window_topology(requested, frame, source_timezone="UTC")
         elif requested["schema_version"] == "research.requested-spec.v2":
             _, _, topology = _engine_advanced_topology(requested, frame, source_timezone="UTC",

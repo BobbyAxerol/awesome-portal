@@ -31,8 +31,10 @@ function versionProfileReason(version: Version, declaration: ReturnType<typeof p
     : version.binding?.adapterId === "full03.delta-rsi.v1";
   if (importedSearch ? !imported : imported || bindingMismatch) return "ALPHA_EXECUTOR_MISMATCH";
   if (importedSearch && declaration.warmup_bars > 4096) return "IMPORTED_WARMUP_EXCEEDS_EXECUTOR_LIMIT";
-  if (importedSearch && Object.values(declaration.parameter_space).some(p => p.kind === "fixed" ? typeof p.value !== "number"
-    : p.kind === "categorical" ? p.values.some(v => typeof v !== "number") : false)) return "IMPORTED_NON_NUMERIC_SEARCH_NOT_QUALIFIED";
+  // Fixed metadata strings (arch_id, side_mode …) are constants, not search dimensions: only a categorical sweep must be numeric.
+  if (importedSearch && Object.values(declaration.parameter_space).some(p =>
+    p.kind === "categorical" ? p.values.some(v => typeof v !== "number")
+      : p.kind === "fixed" ? typeof p.value === "number" && !Number.isFinite(p.value) : false)) return "IMPORTED_NON_NUMERIC_SEARCH_NOT_QUALIFIED";
   return null;
 }
 
@@ -87,7 +89,10 @@ export function runSetupOptions(user: PortalUser, config: ControlApiConfig, vers
     : !symbol ? "DATASET_SYMBOL_NOT_PUBLISHED"
     : !dataset.timeframes.some(row => row.timeframe === context.timeframe && row.availability === "available")
       ? "DATASET_TIMEFRAME_NOT_AVAILABLE"
-    : !symbol.coverage_by_timeframe.some(row => row.timeframe === context.timeframe && row.availability === "AVAILABLE")
+    : (catalog.index_availability.state === "AVAILABLE"
+        ? !symbol.coverage_by_timeframe.some(row => row.timeframe === context.timeframe && row.availability === "AVAILABLE")
+        // Metadata index not built (HMD_METADATA_INDEX_NOT_BUILT): the month-partition coverage is the only truthful fact; preflight verifies exact bars.
+        : !symbol.coverage && !symbol.coverage_by_timeframe.some(row => row.timeframe === context.timeframe && row.availability === "AVAILABLE"))
       ? "SYMBOL_TIMEFRAME_COVERAGE_NOT_PUBLISHED" : null;
   const callerReason = precheck.may_create_run ? null : precheck.code;
   const declaredReason = declaration.timeframes.includes(context.timeframe) ? null : "ALPHA_TIMEFRAME_NOT_DECLARED";
@@ -185,7 +190,9 @@ export function runSetupOptions(user: PortalUser, config: ControlApiConfig, vers
     profiles.push({ profile_id: IMPORTED_ALPHA_PROFILE.profile_id, state: reason ? "DISABLED" : "ENABLED", reason_code: reason, refusals,
       engine_release_id: IMPORTED_ALPHA_PROFILE.engine_release_id, execution_route: IMPORTED_ALPHA_PROFILE.execution_route,
       protocol: "three_window_decay", optimization_mode: "mode_1_decay", optimization_schedule: "global",
-      requested_spec_versions: ["research.requested-spec.v1"], timeframe: context.timeframe,
+      requested_spec_versions: config.FEATURE_RESEARCH_Q130_ROUTES === "true"
+        ? ["research.requested-spec.v1", "research.requested-spec.v2"] : ["research.requested-spec.v1"],
+      timeframe: context.timeframe,
       trial_count: { min: 1, max: 1 }, trial_default: 1, trial_scope: "GLOBAL_STUDY", max_total_trials: null,
       seed_policy: declaration.determinism.seed_required ? "REQUIRED" : "OPTIONAL", random_seed: null,
       early_stopping_policy: "FORBIDDEN", early_stopping_guidance: EARLY_STOPPING_GUIDANCE,

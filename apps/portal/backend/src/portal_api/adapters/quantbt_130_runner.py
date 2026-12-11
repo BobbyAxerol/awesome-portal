@@ -840,6 +840,9 @@ def _derive_trades_from_positions(result: Any, data: Any, equity: Sequence[float
     positions_raw = getattr(result, "positions", None)
     if positions_raw is None or data is None or not hasattr(data, "__getitem__") or "close" not in data:
         return []
+    if getattr(positions_raw, "ndim", 1) == 2 and getattr(positions_raw, "shape", (0, 0))[1] == 1:
+        # QuantBTEndpoint.signal_notional returns positions as an (N, 1) frame/array.
+        positions_raw = positions_raw.iloc[:, 0] if hasattr(positions_raw, "iloc") else positions_raw[:, 0]
     if getattr(positions_raw, "ndim", 1) != 1:
         return []
     pos_vals = _to_float_list(positions_raw)

@@ -313,3 +313,27 @@ def test_quantbt_130_real_endpoint_config_and_position_episode_derivation() -> N
     assert out["analytics"]["summary_kpis"]["trade_count"] == 2
     assert out["analytics"]["mae_mfe"]["summary"]["count"] == 2
     assert out["analytics"]["mae_mfe"]["summary"]["mean_mfe_pct"] > 0
+
+
+def test_position_episodes_unwrap_single_column_2d_positions() -> None:
+    """QuantBTEndpoint.signal_notional returns positions as an (N, 1) frame; episodes must still derive."""
+    import pandas as pd
+
+    from portal_api.adapters.quantbt_130_runner import _derive_trades_from_positions
+
+    index = pd.date_range("2026-01-01", periods=8, freq="1h", tz="UTC")
+    close = [100.0, 101.0, 103.0, 102.0, 99.0, 98.0, 100.0, 101.0]
+    data = pd.DataFrame({"close": close, "high": [c + 1 for c in close], "low": [c - 1 for c in close]}, index=index)
+    positions = pd.DataFrame({"position": [0.0, 1.0, 1.0, 1.0, 0.0, -1.0, -1.0, 0.0]}, index=index)
+    equity = [20000.0 + 10 * i for i in range(8)]
+
+    class _Result:
+        pass
+
+    result = _Result()
+    result.positions = positions
+    flat = _derive_trades_from_positions(result, data, equity)
+    assert len(flat) == 2
+    assert {t["side"] for t in flat} == {"LONG", "SHORT"}
+    result.positions = positions.to_numpy()
+    assert len(_derive_trades_from_positions(result, data, equity)) == 2
