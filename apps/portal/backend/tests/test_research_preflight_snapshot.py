@@ -830,3 +830,39 @@ async def test_w4_dataset_catalog_private_route_requires_hmac(monkeypatch) -> No
     assert denied.status_code == 401
     assert allowed.status_code == 200
     assert allowed.json()["datasets"][0]["dataset_id"] == "crypto-binance-1m"
+
+
+def test_q130_routes_unlock_when_flag_enabled_and_keep_deferred_refused(monkeypatch) -> None:
+    from portal_api.services.research_preflight_snapshot import _route_capability
+
+    monkeypatch.setenv("PORTAL_FEATURE_RESEARCH_Q130_ROUTES", "true")
+    catalog = ResearchEngineCatalogService(REGISTRY_ROOT)
+    current_id = next(r.release_id for r in catalog.catalog.releases if r.role == "current")
+    for route in ("signal_notional", "pct_equity", "intrabar_bracket", "dca_ladder", "reactive", "fill_replay", "portfolio", "basket"):
+        spec = requested(engine_release_id=current_id)
+        spec["execution_route"] = route
+        cap = _route_capability(catalog, spec)
+        assert cap["route_axes"]["integration"] == "ADAPTER_AVAILABLE", route
+        assert cap["route_axes"]["admission"] == "P04_BASELINE_ONLY", route
+    for blocked_route in ("options", "nautilus_dca_grid"):
+        spec = requested(engine_release_id=current_id)
+        spec["execution_route"] = blocked_route
+        assert error_code(lambda s=spec: _route_capability(catalog, s)) == "RESEARCH_PREFLIGHT_ROUTE_NOT_ADMITTED"
+
+
+def test_q130_mode5_full_window_preflight_builds_valid_topology(service, monkeypatch) -> None:
+    authority, _ = service
+    monkeypatch.setenv("PORTAL_FEATURE_RESEARCH_Q130_ROUTES", "true")
+    current_id = next(r.release_id for r in authority.engine_catalog.catalog.releases if r.role == "current")
+    spec = requested(trials=1, engine_release_id=current_id)
+    spec.pop("windows")
+    spec["schema_version"] = "research.requested-spec.v2"
+    spec["protocol"] = "mode5_fullset"
+    spec["execution_route"] = "intrabar_bracket"
+    spec["route_params"] = {"intrabar": {"level_mode": "percent_distance", "same_bar_policy": "conservative", "tick_size": "0.01"}}
+    spec["full_window"] = {"start": "2026-01-04T00:00:00", "end_exclusive": "2026-01-18T00:00:00"}
+    spec["optimization_config"] = {"q130_mode": "mode5_fullset"}
+    built = authority.build(payload(spec))
+    assert built["topology"]["protocol"] == "advanced_walk_forward"
+    assert built["topology"]["frequency"] == "single"
+    assert len(built["topology"]["folds"]) == 1

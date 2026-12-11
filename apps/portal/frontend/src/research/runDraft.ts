@@ -642,6 +642,40 @@ function overrideValue(entry: ParameterEntry): RequestedSpec["parameter_space_ov
  * the form was built from, supplied by the manifest — not something derived
  * from this object.
  */
+/**
+ * Default QuantBT 1.3.0 route parameters using engine-accepted enum values.
+ * Non-parameterized routes serialize empty `{}`.
+ */
+export function defaultRouteParamsFor(route: RunDraft["executionRoute"]): RunDraft["routeParams"] {
+  if (route === "intrabar_bracket") {
+    return { intrabar: { level_mode: "percent_distance", same_bar_policy: "conservative", tick_size: "0.01" } };
+  }
+  if (route === "portfolio") {
+    return { portfolio: { mode: "longshort", sizing: "target_weight" } };
+  }
+  if (route === "reactive") {
+    return { reactive: { runtime: "numeric_block_intent_v1", audit_mode: "native_trace" } };
+  }
+  if (route === "dca_ladder") {
+    return { dca: { base_order_usd: "1000", safety_orders: 3, step_scale: "1.5" } };
+  }
+  return {};
+}
+
+export function normalizeRouteParamsFor(
+  route: RunDraft["executionRoute"],
+  current: RunDraft["routeParams"],
+): RunDraft["routeParams"] {
+  const defaults = defaultRouteParamsFor(route);
+  const group = (["intrabar", "portfolio", "reactive", "dca"] as const).find((k) => defaults[k] !== undefined);
+  if (!group) return {};
+  const existing = (current as Record<string, unknown>)[group];
+  if (existing && typeof existing === "object" && !Array.isArray(existing)) {
+    return { [group]: { ...(defaults as Record<string, Record<string, unknown>>)[group], ...(existing as Record<string, unknown>) } } as RunDraft["routeParams"];
+  }
+  return defaults;
+}
+
 export function serializeRequestedSpec(draft: RunDraft): RequestedSpec {
   const spec: RequestedSpec = {
     schema_version: "research.requested-spec.v1",
@@ -651,7 +685,7 @@ export function serializeRequestedSpec(draft: RunDraft): RequestedSpec {
     not_publishable: !draft.bound,
     strategy_id: effectiveStrategyId(draft),
     execution_route: draft.executionRoute,
-    route_params: draft.routeParams,
+    route_params: normalizeRouteParamsFor(draft.executionRoute, draft.routeParams),
     data: {
       dataset_id: draft.datasetId,
       symbol: draft.symbol,

@@ -19,6 +19,7 @@
  */
 
 import { withUtcInstants } from "./utcInstants";
+import type { RequestedSpec } from "./preflightClient";
 import type { components } from "@portal/contracts-research-run-create";
 
 import { CSRF_HEADER, csrfTokenFromCookie } from "../auth/authApi";
@@ -30,7 +31,7 @@ type Schemas = components["schemas"];
 
 /** `requested_spec` without the generated `$defs` block (see `preflightClient.ts`, CG-P02-01). */
 export type RunCreateRequest = Omit<Schemas["RunCreateRequest"], "requested_spec"> & {
-  requested_spec: Omit<Schemas["RunCreateRequest"]["requested_spec"], "$defs">;
+  requested_spec: RequestedSpec;
 };
 export type RunCreateResponse = Schemas["RunCreateResponse"];
 export type IntentKind = RunCreateRequest["intent_kind"];

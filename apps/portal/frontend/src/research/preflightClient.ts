@@ -41,7 +41,67 @@ type Schemas = components["schemas"];
  * it, so every preflight built from the generated type was a 400 (CG-P02-01,
  * RF-04 FE-S02-01). Until the contract drops it, the wire type does.
  */
-export type RequestedSpec = Omit<Schemas["RequestedSpec"], "$defs">;
+export interface WideRouteParameters {
+  intrabar?: {
+    level_mode: "absolute_price" | "price_distance" | "percent_distance" | "hlc_conservative" | "ohlc_path" | "close_only";
+    same_bar_policy:
+      | "conservative"
+      | "stop_first"
+      | "tp_first"
+      | "ohlc_path"
+      | "olhc_path"
+      | "reject_ambiguous"
+      | "lower_timeframe_required"
+      | "target_first"
+      | "ambiguity_flag";
+    tick_size: string;
+  };
+  portfolio?: {
+    mode: "longshort" | "market_neutral" | "directional" | "equal_weight" | "risk_parity" | "beta_neutral";
+    sizing:
+      | "signal_notional"
+      | "signal"
+      | "notional"
+      | "unit"
+      | "%_equity"
+      | "target_weight"
+      | "target_notional"
+      | "target_units"
+      | "fixed_notional"
+      | "gross_exposure"
+      | "net_exposure"
+      | "dca_ladder"
+      | "equal_weight"
+      | "risk_parity"
+      | "vol_target"
+      | "kelly_fraction"
+      | "atr_risk"
+      | "min_variance"
+      | "score_weighted";
+  };
+  reactive?: {
+    runtime:
+      | "R0"
+      | "R1"
+      | "R2"
+      | "R3"
+      | "R3B"
+      | "legacy_python_loop"
+      | "numeric_every_bar_v1"
+      | "numeric_sparse_wake_v1"
+      | "numeric_block_intent_v1";
+    audit_mode: "native_trace" | "verify_against_oracle" | "dual_run_sampled" | "minimal" | "standard" | "audit";
+  };
+  dca?: {
+    base_order_usd: string;
+    safety_orders: number;
+    step_scale: string;
+  };
+}
+
+export type RequestedSpec = Omit<Schemas["RequestedSpec"], "$defs" | "route_params"> & {
+  route_params: WideRouteParameters;
+};
 export type CreateRequest = Omit<Schemas["CreateRequest"], "requested_spec"> & {
   requested_spec: RequestedSpec;
 };

@@ -453,7 +453,7 @@ export interface ResearchPortalAdmission {
     requested_spec_versions?: string[];
     frequencies?: string[];
     window_modes?: string[];
-    seed_policy?: "LOCKED" | "FORBIDDEN";
+    seed_policy?: "LOCKED" | "FORBIDDEN" | "REQUIRED" | "OPTIONAL";
     trial_default?: number;
     early_stopping_policy?: "FORBIDDEN" | "OPTIONAL";
     inner_validation?: "NOT_ADMITTED_GLOBAL_RETENTION_ONLY" | "REQUIRED_ENGINE_NESTED_OUTER_IS_ONLY";

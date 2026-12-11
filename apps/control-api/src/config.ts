@@ -149,6 +149,8 @@ const EnvSchema = z.object({
   FEATURE_RESEARCH_FULL04_PROFILE: z.enum(["true", "false"]).default("false"),
   FEATURE_RESEARCH_FULL05_PROFILE: z.enum(["true", "false"]).default("false"),
   FEATURE_RESEARCH_FULL06_PROFILE: z.enum(["true", "false"]).default("false"),
+  // QuantBT 1.3.0 full route unlocking across setup, preflight and Atlas presentation.
+  FEATURE_RESEARCH_Q130_ROUTES: z.enum(["true", "false"]).default("false"),
   // One exact owner qualification recipe; never valid outside the isolated local cell.
   RESEARCH_RECIPE_QUALIFICATION_PROFILE_ID: z.preprocess(v => v === "" ? undefined : v,
     z.string().max(191).refine(v=>executionRecipes.some(row=>row.profile_id===v &&

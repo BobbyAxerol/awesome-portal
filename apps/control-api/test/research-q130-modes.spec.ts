@@ -137,4 +137,47 @@ describe("QuantBT 1.3.0 multi-mode protocols and account config overrides", () =
       } as any),
     ).toBe(true);
   });
+
+  it("accepts engine-native QuantBT 1.3.0 route_params enums in schema and declarationConditions", () => {
+    const cases = [
+      {
+        execution_route: "intrabar_bracket" as const,
+        route_params: { intrabar: { level_mode: "percent_distance", same_bar_policy: "conservative", tick_size: "0.01" } },
+      },
+      {
+        execution_route: "portfolio" as const,
+        route_params: { portfolio: { mode: "longshort", sizing: "target_weight" } },
+      },
+      {
+        execution_route: "reactive" as const,
+        route_params: { reactive: { runtime: "numeric_block_intent_v1", audit_mode: "native_trace" } },
+      },
+      {
+        execution_route: "dca_ladder" as const,
+        route_params: { dca: { base_order_usd: "1000", safety_orders: 3, step_scale: "1.5" } },
+      },
+    ];
+    for (const c of cases) {
+      const candidate = { ...baseFullWindowSpec, ...c };
+      expect(ResearchRequestedSpecSchema.safeParse(candidate).success, c.execution_route).toBe(true);
+      const profile = {
+        ...profiles[0],
+        profile_id: `q130.${c.execution_route}.v1`,
+        state: "ENABLED" as const,
+        dataset_id: undefined,
+        protocol: "three_window_decay",
+        execution_route: c.execution_route,
+        optimization_mode: "mode_1_decay",
+        optimization_schedule: "global",
+        requested_spec_versions: ["research.requested-spec.v1", "research.requested-spec.v2"],
+        engine_release_id: "er_quantbt_130",
+        timeframe: "1h",
+        trial_count: { min: 1, max: 400 },
+        seed_policy: "OPTIONAL" as const,
+        early_stopping_policy: "OPTIONAL" as const,
+      };
+      const cond = declarationConditions(candidate as any, example.metadata, [profile], ["1h"]);
+      expect(cond.conditions.find((row) => row.key === "route_params")?.state, c.execution_route).toBe("PASS");
+    }
+  });
 });

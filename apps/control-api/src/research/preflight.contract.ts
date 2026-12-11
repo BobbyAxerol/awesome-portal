@@ -10,15 +10,28 @@ const Interval = z.object({ start: z.string().min(1).max(64), end_exclusive: z.s
 
 const AlphaBinding = z.object({ alpha_id: Identifier, alpha_version_id: Identifier }).strict();
 const Intrabar = z.object({
-  level_mode: z.enum(["hlc_conservative", "ohlc_path", "close_only"]),
-  same_bar_policy: z.enum(["stop_first", "target_first", "ambiguity_flag"]),
+  level_mode: z.enum(["absolute_price", "price_distance", "percent_distance", "hlc_conservative", "ohlc_path", "close_only"]),
+  same_bar_policy: z.enum([
+    "conservative", "stop_first", "tp_first", "ohlc_path", "olhc_path",
+    "reject_ambiguous", "lower_timeframe_required", "target_first", "ambiguity_flag",
+  ]),
   tick_size: Decimal,
 }).strict();
 const Portfolio = z.object({
   mode: z.enum(["longshort", "market_neutral", "directional", "equal_weight", "risk_parity", "beta_neutral"]),
-  sizing: z.enum(["equal_weight", "risk_parity", "vol_target", "kelly_fraction", "fixed_notional", "atr_risk", "min_variance", "score_weighted"]),
+  sizing: z.enum([
+    "signal_notional", "signal", "notional", "unit", "%_equity", "target_weight",
+    "target_notional", "target_units", "fixed_notional", "gross_exposure", "net_exposure", "dca_ladder",
+    "equal_weight", "risk_parity", "vol_target", "kelly_fraction", "atr_risk", "min_variance", "score_weighted",
+  ]),
 }).strict();
-const Reactive = z.object({ runtime: z.enum(["R0", "R1", "R2", "R3", "R3B"]), audit_mode: z.enum(["minimal", "standard", "audit"]) }).strict();
+const Reactive = z.object({
+  runtime: z.enum([
+    "R0", "R1", "R2", "R3", "R3B",
+    "legacy_python_loop", "numeric_every_bar_v1", "numeric_sparse_wake_v1", "numeric_block_intent_v1",
+  ]),
+  audit_mode: z.enum(["native_trace", "verify_against_oracle", "dual_run_sampled", "minimal", "standard", "audit"]),
+}).strict();
 const Dca = z.object({ base_order_usd: Decimal, safety_orders: z.number().int().min(0).max(2_147_483_647), step_scale: Decimal }).strict();
 const RouteParameters = z.object({ intrabar: Intrabar.optional(), portfolio: Portfolio.optional(), reactive: Reactive.optional(), dca: Dca.optional() }).strict();
 const ParameterOverride = z.union([

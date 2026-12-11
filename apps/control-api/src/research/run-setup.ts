@@ -12,12 +12,17 @@ import { RunSetupOptionsSchema, RunVersionOptionsSchema, type RunSetupContext, t
 import { recipePresentation, RECIPE_PRESENTATION_REVISION } from "./recipe-presentation";
 import { WHATIF_PROFILE } from "./whatif.profile";
 import {executionRecipe, executionRecipeBudgets, executionRecipeQualification, EXECUTION_RECIPE_REVISION, EXECUTION_SETUP_BOUNDS, isCompatibleCryptoDataset, isCompatibleEngineRelease} from "./execution-recipes";
+import { isQ130RouteProfileId } from "./portal-admission";
 
 type Version = NonNullable<Awaited<ReturnType<ResearchMetadataRepository["loadRunAdapterEligibility"]>>>;
 type AdmissionProfile = ResearchPortalAdmission["profiles"][number];
 /** Shared binding predicate: early compatibility and dataset-bound setup cannot drift. */
 function versionProfileReason(version: Version, declaration: ReturnType<typeof projectResearchAlphaVersionDeclaration>, row: AdmissionProfile) {
-  const recipe = executionRecipe(row.profile_id), imported = version.binding?.adapterId === IMPORTED_ALPHA_ADAPTER_ID;
+  const imported = version.binding?.adapterId === IMPORTED_ALPHA_ADAPTER_ID;
+  if (isQ130RouteProfileId(row.profile_id)) {
+    return imported && declaration.warmup_bars > 4096 ? "IMPORTED_WARMUP_EXCEEDS_EXECUTOR_LIMIT" : null;
+  }
+  const recipe = executionRecipe(row.profile_id);
   const importedSearch = recipe.adapter_kind === "IMPORTED_SEARCH";
   const bindingMismatch = recipe.source_requirement === "FULL03_IMMUTABLE_DELTA_BINDING"
     ? recipe.descriptor.alpha_binding_requirements.alpha_version_id !== version.alphaVersionId
@@ -36,10 +41,18 @@ export function runVersionOptions(user: PortalUser, config: ControlApiConfig, ve
   context: {workspace_id: string; alpha_id: string; alpha_version_id: string}, admission: ResearchPortalAdmission) {
   const declaration = projectResearchAlphaVersionDeclaration(version.declaredContract, version.entrypoint);
   const callerReason = researchRunVersionPrecheck(user, config, version).code;
-  const candidates: {row: Pick<AdmissionProfile, "profile_id" | "execution_route" | "timeframe" | "protocol" | "optimization_mode" | "optimization_schedule" | "trial_count">; reason: string | null}[] = admission.profiles.map(row => ({ row, reason: callerReason
-    ?? versionProfileReason(version, declaration, row)
-    ?? (!declaration.timeframes.includes(row.timeframe) ? "ALPHA_TIMEFRAME_NOT_DECLARED" : null)
-    ?? row.reason ?? (row.state === "DISABLED" ? "PROFILE_NOT_ENABLED" : null) }));
+  const candidates: {row: Pick<AdmissionProfile, "profile_id" | "execution_route" | "timeframe" | "protocol" | "optimization_mode" | "optimization_schedule" | "trial_count">; reason: string | null}[] = admission.profiles.flatMap(row => {
+    if (isQ130RouteProfileId(row.profile_id)) {
+      const reason = callerReason
+        ?? versionProfileReason(version, declaration, row)
+        ?? row.reason ?? (row.state === "DISABLED" ? "PROFILE_NOT_ENABLED" : null);
+      return declaration.timeframes.map(timeframe => ({ row: { ...row, timeframe }, reason }));
+    }
+    return [{ row, reason: callerReason
+      ?? versionProfileReason(version, declaration, row)
+      ?? (!declaration.timeframes.includes(row.timeframe) ? "ALPHA_TIMEFRAME_NOT_DECLARED" : null)
+      ?? row.reason ?? (row.state === "DISABLED" ? "PROFILE_NOT_ENABLED" : null) }];
+  });
   if (version.binding?.adapterId === IMPORTED_ALPHA_ADAPTER_ID) {
     const row = executionRecipe(IMPORTED_ALPHA_ADAPTER_ID).public_profile;
     const reason = callerReason ?? (declaration.warmup_bars > 4096 ? "IMPORTED_WARMUP_EXCEEDS_EXECUTOR_LIMIT" : null)
@@ -86,6 +99,44 @@ export function runSetupOptions(user: PortalUser, config: ControlApiConfig, vers
     ...refusal(declaredReason, ["data", "timeframe"]),
   ];
   const profiles: RunSetupProfile[] = admission.profiles.map(row => {
+    if (isQ130RouteProfileId(row.profile_id)) {
+      const refusals = [...common, ...refusal(versionProfileReason(version, declaration, row), ["alpha_binding"]),
+        ...refusal(context.dataset_id === "vn-stock-daily" ? "PROFILE_DATASET_NOT_ADMITTED" : null, ["data", "dataset_id"]),
+        ...refusal(row.reason ?? (row.state === "DISABLED" ? "PROFILE_NOT_ENABLED" : null), ["profile_id"])];
+      const reason = refusals[0]?.reason_code ?? null;
+      return {
+        profile_id: row.profile_id, state: reason ? "DISABLED" : "ENABLED", reason_code: reason, refusals,
+        engine_release_id: row.engine_release_id, execution_route: row.execution_route,
+        protocol: row.protocol as RunSetupProfile["protocol"], optimization_mode: row.optimization_mode,
+        optimization_schedule: row.optimization_schedule,
+        requested_spec_versions: (row.requested_spec_versions ?? ["research.requested-spec.v1", "research.requested-spec.v2"]) as RunSetupProfile["requested_spec_versions"],
+        timeframe: context.timeframe, trial_count: row.trial_count, trial_default: row.trial_default ?? row.trial_count.min,
+        trial_scope: "GLOBAL_STUDY", max_total_trials: null,
+        seed_policy: row.seed_policy ?? "OPTIONAL", random_seed: row.random_seed,
+        early_stopping_policy: earlyStoppingPolicy(row), early_stopping_guidance: EARLY_STOPPING_GUIDANCE,
+        max_span_days: row.max_span_days, fold_bounds: row.fold_bounds,
+        frequencies: [], window_modes: [],
+        parameter_policy: imported ? "DECLARED_PINS_ONLY" : "FIXED_NO_OVERRIDES",
+        allowed_pin_names: imported ? Object.keys(declaration.parameter_space) : [],
+        inner_validation: "NOT_APPLICABLE", inner_constraints: null,
+        temporal_guards: { policy: "NOT_APPLICABLE", defaults: null, max_bars: null, zero_semantics: "ZERO_APPLIES_NO_TEMPORAL_GUARD" },
+        independent_holdout: true,
+        ...(row.execution_route === "pct_equity" ? {
+          account_model: "QUANTBT_PERCENT_EQUITY_V1" as const,
+          account: {
+            schema_version: "research.pct-equity-account.v1" as const,
+            initial_capital: 20_000,
+            leverage: 3,
+            alloc_per_trade: 0.1,
+            allocation_unit: "EQUITY_FRACTION" as const,
+            canonical_one_way_fee_rate: 0.0005,
+            slippage: 0,
+            funding_enabled: false,
+            sizing_authority: "QUANTBT_PCT_EQUITY_LIVE_EQUITY_ON_SIGNAL_CHANGE_V1" as const,
+          },
+        } : {}),
+      };
+    }
     const recipe = executionRecipe(row.profile_id);
     const importedSearch=recipe.adapter_kind==="IMPORTED_SEARCH";
     const temporal = row.protocol === "advanced";
@@ -146,6 +197,28 @@ export function runSetupOptions(user: PortalUser, config: ControlApiConfig, vers
   }
   for (const profile of profiles) profile.recipe = recipePresentation(profile);
   for (const profile of profiles) {
+    if (isQ130RouteProfileId(profile.profile_id)) {
+      const digest = sha256ResearchJson({ profile_id: profile.profile_id, execution_route: profile.execution_route });
+      profile.budget = {
+        memory_bytes: 2_147_483_648,
+        cpu_seconds: 600,
+        wall_seconds: 1_200,
+        scratch_bytes: 268_435_456,
+        io_bytes: 536_870_912,
+        file_bytes: 16_777_216,
+        fd_limit: 128,
+        planning_max_bars: 100_000,
+        max_warmup_bars: 4096,
+        scope: "DECLARED_CAPS_NOT_RESERVATION_OR_ESTIMATE",
+        profile_digest: null,
+        recipe_digest: digest,
+        qualification: "PRODUCT_RUN_QUALIFIED",
+        queue_class: "HEAVY",
+        resource_class: "q130.full-route.v1",
+        preview_override: false,
+      };
+      continue;
+    }
     const row = executionRecipe(profile.profile_id), budgets = executionRecipeBudgets(row, config);
     const qualification = executionRecipeQualification(row.profile_id);
     profile.budget = {...budgets, scope:"DECLARED_CAPS_NOT_RESERVATION_OR_ESTIMATE", profile_digest:row.profile_digest,

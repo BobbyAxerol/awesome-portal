@@ -137,6 +137,8 @@ import {
   Q130_BACKTEST_MODES,
   OKX_CORE_5_SYMBOLS,
   Q130_EXEC_MODES,
+  defaultRouteParamsFor,
+  normalizeRouteParamsFor,
   readQ130Mode,
   patchQ130Mode,
   readQ130Symbols,
@@ -1120,7 +1122,10 @@ function RouteStep({
                     data-route-card={route.route_id}
                     data-selected={selected}
                     aria-pressed={selected}
-                    onClick={() => patch({ executionRoute: route.route_id as RunDraft["executionRoute"] })}
+                    onClick={() => {
+                      const nextRoute = route.route_id as RunDraft["executionRoute"];
+                      patch({ executionRoute: nextRoute, routeParams: defaultRouteParamsFor(nextRoute) });
+                    }}
                     className="flex w-[calc(25%-6px)] min-w-[190px] flex-col gap-[3px] rounded-[6px] border px-2.5 py-2 text-left"
                     style={{
                       borderColor: selected ? "var(--accent)" : "var(--line)",
@@ -1203,7 +1208,14 @@ function RouteStep({
           ) : null}
         </>
       )}
-      {atlas ? <RoutePanel route={atlas.routes.find((route) => route.route_id === draft.executionRoute) ?? null} /> : null}
+      {atlas ? (
+        <RoutePanel
+          route={atlas.routes.find((route) => route.route_id === draft.executionRoute) ?? null}
+          draft={draft}
+          patch={patch}
+          blocked={Boolean(limits.blockedRoutes[draft.executionRoute])}
+        />
+      ) : null}
       {error ? <ErrorBlock message={error} /> : null}
       </ResearchPanel>
     </Card>
@@ -1224,11 +1236,38 @@ const ROUTE_METHOD_NOTE: Record<string, string> = {
  * values it accepts. The four route forms stay descriptive while the route is
  * not admitted: a control the server will refuse is not offered as a choice.
  */
-function RoutePanel({ route }: { route: AtlasDocument["routes"][number] | null }) {
+function RoutePanel({
+  route,
+  draft,
+  patch,
+  blocked = false,
+}: {
+  route: AtlasDocument["routes"][number] | null;
+  draft?: RunDraft;
+  patch?: (change: Partial<RunDraft>) => void;
+  blocked?: boolean;
+}) {
   if (!route) return null;
   const facts = route.engine_facts ?? null;
   const resolved = facts?.resolved_backend ?? null;
   const backendText = resolved?.state === "RESOLVED" ? resolved.value : resolved?.state === "SPEC_DEPENDENT" ? "backend per specification" : route.backend;
+  const group = facts?.route_params?.group;
+  const interactive = !blocked && draft !== undefined && patch !== undefined && group !== undefined;
+  const normalized = interactive ? normalizeRouteParamsFor(route.route_id as RunDraft["executionRoute"], draft.routeParams) : {};
+  const groupValues = (group ? (normalized as Record<string, Record<string, string | number | undefined>>)[group] : undefined) ?? {};
+  const updateField = (fieldName: string, rawValue: string) => {
+    if (!interactive || !group) return;
+    const nextValue = fieldName === "safety_orders" ? (Number.parseInt(rawValue, 10) || 0) : rawValue;
+    patch({
+      routeParams: {
+        ...normalized,
+        [group]: {
+          ...groupValues,
+          [fieldName]: nextValue,
+        },
+      } as RunDraft["routeParams"],
+    });
+  };
   return (
     <div
       className="flex flex-col gap-2 rounded-[6px] border px-3 py-2.5"
@@ -1268,27 +1307,55 @@ function RoutePanel({ route }: { route: AtlasDocument["routes"][number] | null }
       ) : null}
       {facts?.route_params ? (
         <div className="flex flex-wrap gap-3" data-route-form={facts.route_params.group}>
-          {facts.route_params.fields.map((field) => (
-            <label key={field.name} className="flex min-w-[180px] flex-col gap-0.5">
-              <span className="mono text-[9.5px] uppercase tracking-[.06em]" style={{ color: "var(--ink-faint)" }}>{field.name}</span>
-              {field.requested_spec_values.length > 0 ? (
-                <select className={INPUT_CLASS} style={inputStyle()} disabled aria-label={field.name} title={field.note}>
-                  {field.requested_spec_values.map((value) => (
-                    <option key={value} value={value} disabled={!field.accepted_by_engine.includes(value)}>
-                      {value}
-                      {field.accepted_by_engine.includes(value) ? "" : " — not an engine value"}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <input className={INPUT_CLASS} style={inputStyle()} disabled aria-label={field.name} placeholder={field.engine_field ?? field.name} />
-              )}
-              <span className="text-[9px] leading-[1.4]" style={{ color: "var(--ink-faint)" }}>{field.note}</span>
-            </label>
-          ))}
+          {facts.route_params.fields.map((field) => {
+            const choices = !blocked && field.engine_values.length > 0
+              ? field.engine_values
+              : field.requested_spec_values;
+            const currentVal = groupValues[field.name];
+            return (
+              <label key={field.name} className="flex min-w-[180px] flex-col gap-0.5">
+                <span className="mono text-[9.5px] uppercase tracking-[.06em]" style={{ color: "var(--ink-faint)" }}>{field.name}</span>
+                {choices.length > 0 ? (
+                  <select
+                    className={INPUT_CLASS}
+                    style={inputStyle()}
+                    disabled={!interactive}
+                    value={currentVal !== undefined ? String(currentVal) : choices[0]}
+                    onChange={(e) => updateField(field.name, e.target.value)}
+                    aria-label={field.name}
+                    title={field.note}
+                    data-route-param={field.name}
+                  >
+                    {choices.map((value) => (
+                      <option
+                        key={value}
+                        value={value}
+                        disabled={blocked && !field.accepted_by_engine.includes(value)}
+                      >
+                        {value}
+                        {blocked && !field.accepted_by_engine.includes(value) ? " — not an engine value" : ""}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    className={INPUT_CLASS}
+                    style={inputStyle()}
+                    disabled={!interactive}
+                    value={currentVal !== undefined ? String(currentVal) : ""}
+                    onChange={(e) => updateField(field.name, e.target.value)}
+                    aria-label={field.name}
+                    placeholder={field.engine_field ?? field.name}
+                    data-route-param={field.name}
+                  />
+                )}
+                <span className="text-[9px] leading-[1.4]" style={{ color: "var(--ink-faint)" }}>{field.note}</span>
+              </label>
+            );
+          })}
         </div>
       ) : null}
-      {route.axes.admission !== "P04_BASELINE_ONLY" ? (
+      {blocked && route.axes.admission !== "P04_BASELINE_ONLY" ? (
         <span className="text-[10px]" style={{ color: "var(--ink-soft)" }}>{route.reason}</span>
       ) : null}
     </div>

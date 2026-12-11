@@ -388,6 +388,21 @@ def _route_capability(
         except ValueError as exc:
             raise ResearchPreflightSnapshotError('RESEARCH_PREFLIGHT_ROUTE_NOT_ADMITTED',str(exc)) from exc
         axes=axes.model_copy(update={'integration':'ADAPTER_AVAILABLE','evidence':'EVIDENCE_MAPPED','admission':'P04_BASELINE_ONLY'})
+    Q130_ADMITTED_ROUTES = frozenset({
+        "signal_notional", "pct_equity", "intrabar_bracket", "dca_ladder", "reactive",
+        "event_driven", "native_event_lifecycle", "orders", "fill_replay",
+        "basket", "arbitrage", "portfolio",
+    })
+    if (
+        native is None
+        and os.environ.get("PORTAL_FEATURE_RESEARCH_Q130_ROUTES") == "true"
+        and current.release_id == "er_quantbt_130"
+        and route_id in Q130_ADMITTED_ROUTES
+        and axes.integration != "DEFERRED_BY_PORTAL"
+    ):
+        axes = axes.model_copy(
+            update={"integration": "ADAPTER_AVAILABLE", "evidence": "EVIDENCE_MAPPED", "admission": "P04_BASELINE_ONLY"}
+        )
     # P08 may only create an executable-input manifest for a route whose
     # adapter and evidence surface are published. "P04_BASELINE_ONLY" means
     # preflight is allowed; it does *not* imply a worker/job is admitted.
@@ -1174,6 +1189,19 @@ class ResearchPreflightSnapshotService:
             logical_start, logical_end = _interval(
                 requested.get("walk_forward"), source_timezone=source_timezone, label="walk_forward"
             )
+        elif protocol in {"mode5_fullset", "single_pass_replay", "portfolio_multi_symbol"}:
+            if requested.get("windows") is not None:
+                windows = _require_object(requested.get("windows"), "windows")
+                logical_start, _ = _interval(windows.get("is"), source_timezone=source_timezone, label="windows.is")
+                _, logical_end = _interval(windows.get("holdout"), source_timezone=source_timezone, label="windows.holdout")
+            elif requested.get("full_window") is not None:
+                logical_start, logical_end = _interval(
+                    requested.get("full_window"), source_timezone=source_timezone, label="full_window"
+                )
+            else:
+                raise ResearchPreflightSnapshotError(
+                    "RESEARCH_PREFLIGHT_TOPOLOGY_INVALID", f"{protocol} requires full_window or windows."
+                )
         else:
             raise ResearchPreflightSnapshotError(
                 "RESEARCH_PREFLIGHT_TOPOLOGY_UNSUPPORTED", "The selected protocol is not certified for preflight."
@@ -1234,11 +1262,49 @@ class ResearchPreflightSnapshotService:
                 field_path=("walk_forward", "inner") if protocol == "advanced" else ("protocol",),
                 gate="mode_schedule_admitted",
             )
-        if protocol == "three_window_decay":
+        if protocol == "three_window_decay" or (
+            protocol in {"mode5_fullset", "single_pass_replay", "portfolio_multi_symbol"}
+            and requested.get("windows") is not None
+        ):
             _, _, topology = _three_window_topology(
                 requested, market.frame, source_timezone=source_timezone,
                 verified_end_exclusive=pd.Timestamp(market.load_metadata["verified_end_exclusive_utc_ms"], unit="ms", tz="UTC") if observed_vn else None,
             )
+        elif protocol in {"mode5_fullset", "single_pass_replay", "portfolio_multi_symbol"}:
+            available_end = (
+                pd.Timestamp(market.load_metadata["verified_end_exclusive_utc_ms"], unit="ms", tz="UTC")
+                if observed_vn
+                else inferred_end_exclusive(market.frame.index)
+            )
+            if logical_end > available_end:
+                raise ResearchPreflightSnapshotError(
+                    "RESEARCH_PREFLIGHT_DATA_UNAVAILABLE",
+                    "The requested window end exceeds the available closed-bar source range.",
+                )
+            full_bars = _bar_count(market.frame, logical_start, logical_end)
+            if full_bars <= 0:
+                raise ResearchPreflightSnapshotError(
+                    "RESEARCH_PREFLIGHT_DATA_UNAVAILABLE",
+                    "The requested full window needs at least one closed bar.",
+                )
+            full_meta = _range_metadata(logical_start, logical_end, bars=full_bars)
+            topology = {
+                "protocol": "advanced_walk_forward",
+                "frequency": "single",
+                "window_mode": "expanding",
+                "folds": [
+                    {
+                        "fold_id": "fold_000",
+                        "train": full_meta,
+                        "outer_oos": full_meta,
+                        "state": "BOUNDARY_FIXED_NOT_EVALUATED",
+                    }
+                ],
+                "sealed_holdout": None,
+                "topology_digest": sha256_json(
+                    {"protocol": protocol, "full_window": full_meta}
+                ),
+            }
         elif is_v2:
             _, _, topology = _engine_advanced_topology(
                 requested,
@@ -1379,7 +1445,10 @@ class ResearchPreflightSnapshotService:
             "estimated_cpu_seconds_ceiling": limits.estimated_cpu_seconds_ceiling.value,
         }
         calendar_policy = "CRYPTO_24_7" if descriptor.venue == "BINANCE" else "SOURCE_DECLARED"
-        if protocol == "three_window_decay":
+        if protocol == "three_window_decay" or (
+            protocol in {"mode5_fullset", "single_pass_replay", "portfolio_multi_symbol"}
+            and topology.get("protocol") == "three_window_decay"
+        ):
             fold = topology["folds"][0]
             holdout = topology["sealed_holdout"]
             scan_windows = [

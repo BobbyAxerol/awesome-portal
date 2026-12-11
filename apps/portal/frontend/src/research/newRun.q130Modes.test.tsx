@@ -6,6 +6,7 @@ import type { DraftConstraints, RunDraft } from "./runDraft";
 import {
   DEFAULT_Q130_ACCOUNT_CONFIG,
   OKX_CORE_5_SYMBOLS,
+  defaultRouteParamsFor,
   patchQ130AccountConfig,
   patchQ130Mode,
   patchQ130Symbols,
@@ -224,5 +225,96 @@ describe("NewRun QuantBT 1.3.0 mode strip, basket selector, and account config p
       target: { value: "8" },
     });
     expect(current.optimizationConfigOverrides.q130_leverage).toBe(8);
+  });
+
+  it("populates engine-valid defaultRouteParamsFor and makes admitted RoutePanel fields interactive", () => {
+    expect(defaultRouteParamsFor("intrabar_bracket")).toEqual({
+      intrabar: { level_mode: "percent_distance", same_bar_policy: "conservative", tick_size: "0.01" },
+    });
+    expect(defaultRouteParamsFor("portfolio")).toEqual({
+      portfolio: { mode: "longshort", sizing: "target_weight" },
+    });
+    expect(defaultRouteParamsFor("signal_notional")).toEqual({});
+
+    const atlasWithIntrabar: AtlasDocument = {
+      ...ATLAS,
+      routes: [
+        ...ATLAS.routes,
+        {
+          route_id: "intrabar_bracket",
+          family: "bracket",
+          execution_contract: "intrabar_bracket_v1",
+          backend: "native_intrabar",
+          report_levels: ["audit"],
+          default_for_new_runs: false,
+          axes: {
+            engine: "ENGINE_SUPPORTED",
+            integration: "ADAPTER_AVAILABLE",
+            evidence: "EVIDENCE_MAPPED",
+            admission: "P04_BASELINE_ONLY",
+          },
+          reason: "Unlocked in Q130",
+          required_input_class: "ohlcv_plus_intrabar",
+          engine_facts: {
+            description: "Intrabar bracket route",
+            method: "single_pass",
+            walk_forward_status: "not_listed",
+            method_basis: "single_pass",
+            resolved_backend: { state: "RESOLVED", value: "native_intrabar", engine_mode: "intrabar_bracket", reason: null },
+            support_matrix: null,
+            route_params: {
+              group: "intrabar",
+              fields: [
+                {
+                  name: "level_mode",
+                  engine_field: "level_mode",
+                  requested_spec_values: ["hlc_conservative", "ohlc_path", "close_only"],
+                  engine_values: ["absolute_price", "price_distance", "percent_distance"],
+                  accepted_by_engine: [],
+                  note: "Level mode",
+                  source: [],
+                },
+              ],
+            },
+            source: [],
+          },
+        } as unknown as AtlasDocument["routes"][number],
+      ],
+    };
+
+    let current = baseDraft({
+      executionRoute: "intrabar_bracket",
+      routeParams: defaultRouteParamsFor("intrabar_bracket"),
+    });
+    const onPatch = vi.fn((change: Partial<RunDraft>) => {
+      current = { ...current, ...change };
+    });
+    render(
+      <NewRun
+        draft={current}
+        patch={onPatch}
+        limits={LIMITS}
+        atlas={atlasWithIntrabar}
+        atlasState={researchState({ kind: "ok", rowCount: 2 })}
+        preflight={null}
+        preflightState={researchState({ kind: "ok", rowCount: 0 })}
+        onRunPreflight={vi.fn()}
+        mayCreateRun={false}
+        canSubmit={false}
+        created={null}
+        createState={researchState({ kind: "ok", rowCount: 0 })}
+        outcomeUnknown={false}
+        onSubmit={vi.fn()}
+        onRecheck={vi.fn()}
+      />,
+    );
+    fireEvent.click(document.querySelector('[data-step-pill="route"]') as HTMLElement);
+    const select = document.querySelector('[data-route-param="level_mode"]') as HTMLSelectElement;
+    expect(select).not.toBeNull();
+    expect(select.disabled).toBe(false);
+    expect(select.textContent).not.toContain("not an engine value");
+    expect(select.value).toBe("percent_distance");
+    fireEvent.change(select, { target: { value: "absolute_price" } });
+    expect(current.routeParams.intrabar?.level_mode).toBe("absolute_price");
   });
 });

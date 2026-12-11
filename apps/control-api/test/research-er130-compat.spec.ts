@@ -144,4 +144,27 @@ describe("Phase 2A er_quantbt_130 & multi-dataset compatibility", () => {
       code: "RESEARCH_RUN_EXECUTION_ADAPTER_UNAVAILABLE",
     });
   });
+
+  it("unlocks all 12 executable QuantBT 1.3.0 routes when FEATURE_RESEARCH_Q130_ROUTES=true without altering legacy tests", () => {
+    const raw = readFixture("research-foundation.atlas-current.valid.json");
+    const source = ResearchEngineAtlasPrivateSchema.parse(structuredClone(raw.atlas));
+    source.current_release.release_id = "er_quantbt_130";
+    const admission = researchPortalAdmission(
+      {
+        FEATURE_RESEARCH_RUN_PRODUCER: "true",
+        FEATURE_RESEARCH_WFO_PROFILE: "true",
+        FEATURE_RESEARCH_PREVIEW_LONG_WFO: "false",
+        FEATURE_RESEARCH_Q130_ROUTES: "true",
+      } as never,
+      { ...raw.atlas.current_release, release_id: "er_quantbt_130", verified: true },
+    );
+    const presented = presentResearchAtlas(source, admission);
+    const admittedRoutes = presented.routes.filter((r) => (r.recipes_enabled?.length ?? 0) > 0).map((r) => r.route_id);
+    expect(admittedRoutes).toHaveLength(12);
+    expect(admittedRoutes).toContain("intrabar_bracket");
+    expect(admittedRoutes).toContain("portfolio");
+    expect(admittedRoutes).toContain("fill_replay");
+    expect(admittedRoutes).not.toContain("options");
+    expect(admittedRoutes).not.toContain("nautilus_dca_grid");
+  });
 });

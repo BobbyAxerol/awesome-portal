@@ -91,7 +91,16 @@ export function declarationConditions(spec: ResearchRequestedSpec, metadata: z.i
     const stopping = earlyStoppingRefusal(spec, earlyStoppingPolicy(profile));
     add("early_stopping", stopping === null, stopping?.reason_code ?? "PROFILE_EARLY_STOPPING_NOT_ADMITTED",
       spec.early_stopping, earlyStoppingPolicy(profile) === "OPTIONAL" ? `null or 1…${spec.optuna_trials} per study` : "null");
-    add("route_params", Object.keys(spec.route_params).length === 0, "PROFILE_ROUTE_PARAMS_NOT_ADMITTED", Object.keys(spec.route_params).length, "0 overrides");
+    const routeParamKeyMap: Record<string, keyof typeof spec.route_params | undefined> = {
+      intrabar_bracket: "intrabar",
+      portfolio: "portfolio",
+      reactive: "reactive",
+      dca_ladder: "dca",
+    };
+    const expectedParamKey = routeParamKeyMap[spec.execution_route];
+    const suppliedParamKeys = Object.keys(spec.route_params);
+    const routeParamsValid = suppliedParamKeys.length === 0 || (expectedParamKey !== undefined && suppliedParamKeys.length === 1 && suppliedParamKeys[0] === expectedParamKey);
+    add("route_params", routeParamsValid, "PROFILE_ROUTE_PARAMS_NOT_ADMITTED", suppliedParamKeys.length, expectedParamKey ?? "0 overrides");
     const optKeys = Object.keys(spec.optimization_config);
     const q130ConfigOnly = spec.client.engine_release_id === "er_quantbt_130" && optKeys.length > 0 && optKeys.every(k => k.startsWith("q130_"));
     add("optimizer_overrides", optKeys.length === 0 || q130ConfigOnly,

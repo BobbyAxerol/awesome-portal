@@ -6,7 +6,26 @@ import { earlyStoppingPolicy } from "./early-stopping";
 
 type AdmissionFlags = Pick<ControlApiConfig,
   "FEATURE_RESEARCH_RUN_PRODUCER" | "FEATURE_RESEARCH_WFO_PROFILE" | "FEATURE_RESEARCH_PREVIEW_LONG_WFO">
-  & Partial<Pick<ControlApiConfig, "FEATURE_RESEARCH_VN_OBSERVED_PROFILE" | "FEATURE_RESEARCH_FULL02_PROFILE" | "FEATURE_RESEARCH_FULL03_PROFILE" | "FEATURE_RESEARCH_FULL04_PROFILE" | "FEATURE_RESEARCH_FULL05_PROFILE" | "FEATURE_RESEARCH_FULL06_PROFILE" | "FEATURE_RESEARCH_IMPORTED_EXECUTION" | "RESEARCH_RECIPE_QUALIFICATION_PROFILE_ID" | "PORTAL_ENV" | "AUTH_MODE">>;
+  & Partial<Pick<ControlApiConfig, "FEATURE_RESEARCH_VN_OBSERVED_PROFILE" | "FEATURE_RESEARCH_FULL02_PROFILE" | "FEATURE_RESEARCH_FULL03_PROFILE" | "FEATURE_RESEARCH_FULL04_PROFILE" | "FEATURE_RESEARCH_FULL05_PROFILE" | "FEATURE_RESEARCH_FULL06_PROFILE" | "FEATURE_RESEARCH_Q130_ROUTES" | "FEATURE_RESEARCH_IMPORTED_EXECUTION" | "RESEARCH_RECIPE_QUALIFICATION_PROFILE_ID" | "PORTAL_ENV" | "AUTH_MODE">>;
+
+export const Q130_ADMITTED_ROUTES = [
+  "signal_notional",
+  "pct_equity",
+  "intrabar_bracket",
+  "dca_ladder",
+  "reactive",
+  "event_driven",
+  "native_event_lifecycle",
+  "orders",
+  "fill_replay",
+  "basket",
+  "arbitrage",
+  "portfolio",
+] as const;
+
+export function isQ130RouteProfileId(profileId: string): boolean {
+  return profileId.startsWith("q130.") && profileId.endsWith(".v1");
+}
 
 /** Same installed profiles/flags; catalogue truth is not a grant to execute. */
 export function researchPortalAdmission(
@@ -19,9 +38,7 @@ export function researchPortalAdmission(
     && q.dataset_id === vn.dataset_id && q.symbol === vn.symbol && q.timeframe === vn.timeframe
     && q.source_timezone === vn.source_timezone && q.clock_basis === vn.clock_basis
     && typeof q.index_revision === "string" && /^[a-f0-9]{64}$/.test(q.index_revision);
-  return {
-    schema_version: "research.portal-admission.v1",
-    profiles: preferredIntakeRecipes(executionRecipes,undefined,config).filter(row => row.adapter_kind !== "IMPORTED_FIXED"
+  const profiles: ResearchPortalAdmission["profiles"] = preferredIntakeRecipes(executionRecipes,undefined,config).filter(row => row.adapter_kind !== "IMPORTED_FIXED"
       && (row.adapter_kind!=="IMPORTED_SEARCH"||config.FEATURE_RESEARCH_FULL05_PROFILE==="true")
       && (!(row.feature_flags as readonly string[]).includes("FEATURE_RESEARCH_FULL02_PROFILE")
         || config.FEATURE_RESEARCH_FULL02_PROFILE === "true")
@@ -51,7 +68,42 @@ export function researchPortalAdmission(
       // the original prefix/key insertion order as well as semantic facts.
       return {profile_id, state:reason ? "DISABLED" : "ENABLED", reason,
         ...facts, trial_count:executionRecipeTrialCount(row, config), early_stopping_policy:earlyStoppingPolicy(row.public_profile)};
-    }),
+    });
+  if (
+    config.FEATURE_RESEARCH_Q130_ROUTES === "true"
+    && config.FEATURE_RESEARCH_RUN_PRODUCER === "true"
+    && release.release_id === "er_quantbt_130"
+    && release.verified
+  ) {
+    for (const route of Q130_ADMITTED_ROUTES) {
+      if (profiles.some((p) => p.state === "ENABLED" && p.execution_route === route)) continue;
+      profiles.push({
+        profile_id: `q130.${route}.v1`,
+        state: "ENABLED",
+        reason: null,
+        engine_release_id: "er_quantbt_130",
+        execution_route: route,
+        protocol: "three_window_decay",
+        optimization_mode: "mode_1_decay",
+        optimization_schedule: "global",
+        requested_spec_versions: ["research.requested-spec.v1", "research.requested-spec.v2"],
+        timeframe: "1h",
+        trial_count: { min: 1, max: 400 },
+        trial_default: 1,
+        seed_policy: "OPTIONAL",
+        random_seed: null,
+        early_stopping_policy: "OPTIONAL",
+        max_span_days: null,
+        fold_bounds: null,
+        frequency: null,
+        window_mode: null,
+        ...(route === "pct_equity" ? { account_model: "QUANTBT_PERCENT_EQUITY_V1" as const } : {}),
+      });
+    }
+  }
+  return {
+    schema_version: "research.portal-admission.v1",
+    profiles,
     note: "PROFILE_FACTS_ONLY_PREFLIGHT_AND_RUN_ADMISSION_ARE_AUTHORITATIVE",
   };
 }
