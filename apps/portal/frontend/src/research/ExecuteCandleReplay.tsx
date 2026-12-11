@@ -55,6 +55,8 @@ import { SplitBandNote, retainedSplitBand, type SplitBandSlot } from "./SplitBan
 import { ACROSS_HELP, ACROSS_LABEL, pageRefusalWords, usePlayAcrossFolds, type PlayAcross } from "./usePlayAcrossFolds";
 import { foldWindowLimit, type ChildAuditSlot, type ReplayController, type RetainedReplaySlot, type TransitionsSlot } from "./useReplay";
 import { ChildAuditCompanionPanel } from "./ChildAuditCompanionPanel";
+import { ReplayMicrostructurePanel } from "./ReplayMicrostructurePanel";
+import { computeBollingerBands, computeEma, computeRsi, computeVwap } from "./replayMicrostructure";
 import { iso } from "./utcMinute";
 
 /* --------------------------------------------------------------- verbatim */
@@ -587,6 +589,14 @@ function CandleChart({
   const revealed = useRef(false);
   const resizeObserver = useRef<ResizeObserver | null>(null);
   const justFitted = useRef(false);
+  const [indicators, setIndicators] = useState({
+    ema20: false,
+    ema50: false,
+    bb: false,
+    vwap: false,
+    rsi14: false,
+  });
+  const indicatorSeries = useRef<Record<string, import("lightweight-charts").ISeriesApi<"Line">>>({});
   const { index } = useTransport(transport);
   /* The chart draws `all` = earlier windows (while play across folds is on) + the current window; the transport and the readout walk the current window only. */
   const all = useMemo(() => (lead.length > 0 ? [...lead, ...rows] : rows), [lead, rows]);
@@ -679,6 +689,7 @@ function CandleChart({
       resizeObserver.current = null;
       chart.current?.api.remove();
       chart.current = null;
+      indicatorSeries.current = {};
     };
   }, []);
 
@@ -732,6 +743,45 @@ function CandleChart({
     }
     setGeometry((value) => value + 1);
   }, [all, rows, cutAll, offset, status, reveal]);
+
+  /* TradingView indicator overlays — lazily created only when toggled on (default all OFF). */
+  useEffect(() => {
+    const c = chart.current;
+    if (status !== "ready" || !c) return;
+    const upto = all.slice(0, cutAll);
+    const pal = paletteNow();
+    const syncLine = (
+      key: string,
+      enabled: boolean,
+      points: ReadonlyArray<{ tsMs: number; value: number }>,
+      color: string,
+      paneIndex: number,
+      lineStyle = 0,
+    ) => {
+      let s = indicatorSeries.current[key];
+      if (!enabled) {
+        if (s) s.setData([]);
+        return;
+      }
+      if (!s) {
+        s = c.api.addSeries(
+          c.lib.LineSeries,
+          { color, lineWidth: 1, lineStyle, priceLineVisible: false, lastValueVisible: false },
+          paneIndex,
+        );
+        indicatorSeries.current[key] = s;
+      }
+      s.setData(points.map((pt) => ({ time: sec(pt.tsMs), value: pt.value })));
+    };
+    syncLine("ema20", indicators.ema20, indicators.ema20 ? computeEma(upto, 20) : [], pal.accent, 0);
+    syncLine("ema50", indicators.ema50, indicators.ema50 ? computeEma(upto, 50) : [], pal.good, 0);
+    const bb = indicators.bb ? computeBollingerBands(upto, 20, 2) : { upper: [], middle: [], lower: [] };
+    syncLine("bb_upper", indicators.bb, bb.upper, pal.inkFaint, 0, 2);
+    syncLine("bb_mid", indicators.bb, bb.middle, pal.inkFaint, 0);
+    syncLine("bb_lower", indicators.bb, bb.lower, pal.inkFaint, 0, 2);
+    syncLine("vwap", indicators.vwap, indicators.vwap ? computeVwap(upto) : [], pal.bad, 0);
+    syncLine("rsi14", indicators.rsi14, indicators.rsi14 ? computeRsi(upto, 14) : [], pal.accent, 3);
+  }, [indicators, all, cutAll, status]);
 
   /* Markers inside the revealed window, in order; coordinates come from the chart itself. */
   const visibleMarkers = useMemo(() => {
@@ -856,6 +906,35 @@ function CandleChart({
           </span>
         </div>
       ) : null}
+      <div className="mono flex flex-wrap items-center gap-1.5 px-3 pb-1 text-[9.5px]" data-tv-indicators>
+        <span style={{ color: "var(--ink-faint)" }}>Indicators:</span>
+        {([
+          ["ema20", "EMA 20"],
+          ["ema50", "EMA 50"],
+          ["bb", "BB (20,2)"],
+          ["vwap", "VWAP"],
+          ["rsi14", "RSI 14"],
+        ] as const).map(([key, label]) => {
+          const on = indicators[key];
+          return (
+            <button
+              key={key}
+              type="button"
+              data-tv-indicator={key}
+              aria-pressed={on}
+              onClick={() => setIndicators((prev) => ({ ...prev, [key]: !prev[key] }))}
+              className="rounded-[4px] border px-2 py-0.5"
+              style={{
+                borderColor: on ? "var(--accent)" : "var(--line)",
+                background: on ? "var(--accent-soft)" : "var(--paper)",
+                color: on ? "var(--accent)" : "var(--ink-soft)",
+              }}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </div>
       <div {...region.merge()}>
         <div ref={host} className={status === "ready" && smokeMotionAllowed() ? "s08-chart-in" : undefined} style={{ height: 420 }} aria-hidden="true" />
       </div>
@@ -2543,6 +2622,15 @@ export function CandleReplayBody({
           <CostTimeline rows={rows} replay={replay} reveal={reveal} transport={transport} windowLoaded={!noFoldWindow} />
         </div>
       </div>
+
+      <ReplayMicrostructurePanel
+        rows={rows}
+        transitions={ledgerRows}
+        childAudit={controller.childAudit?.state === "ready" ? controller.childAudit.audit.records : null}
+        totals={execution.totals}
+        modeLabel={segments.length > 1 ? "Walk-Forward Replay" : "Single / Fixed Replay"}
+        onSeekBar={(idx) => transport.seek(idx)}
+      />
     </>
   );
 }
