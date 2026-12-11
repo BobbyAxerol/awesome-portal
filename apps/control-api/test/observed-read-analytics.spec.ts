@@ -15,6 +15,7 @@ import { ObservedReadError } from "../src/execution-v2/observed-read.contract";
 import { ObservedReadController } from "../src/execution-v2/observed-read.controller";
 
 const H = 3_600_000;
+const DAY_OFFSET_H = 24;
 const T0 = Date.parse("2026-11-20T00:00:00Z");
 
 describe("observed read analytics math", () => {
@@ -44,6 +45,36 @@ describe("observed read analytics math", () => {
     expect(dd).toBeLessThanOrEqual(0);
     expect(dd).toBeGreaterThan(-0.02);
     expect(usdt.points.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("captures retiring account's final-interval PnL in TWR return and carries prior retired PnL across shorter windows", () => {
+    // 90d window (4h step): a1 starts at T0 with 600,000, is +3,000 at T0+4h, gains +3,000 more at T0+5h and retires before T0+8h.
+    // a2 is active through T0 + 24h with 100,000 (0 PnL).
+    const rows90d = [
+      { accountId: "a1", strategyId: "s1", currency: "USDT", tsMs: T0, equity: 600_000, netPnl: 0, drawdown: 0 },
+      { accountId: "a1", strategyId: "s1", currency: "USDT", tsMs: T0 + 4 * H, equity: 603_000, netPnl: 3_000, drawdown: 0 },
+      { accountId: "a1", strategyId: "s1", currency: "USDT", tsMs: T0 + 5 * H, equity: 606_000, netPnl: 6_000, drawdown: 0 },
+      { accountId: "a2", strategyId: "s2", currency: "USDT", tsMs: T0, equity: 100_000, netPnl: 0, drawdown: 0 },
+      { accountId: "a2", strategyId: "s2", currency: "USDT", tsMs: T0 + 4 * H, equity: 100_000, netPnl: 0, drawdown: 0 },
+      { accountId: "a2", strategyId: "s2", currency: "USDT", tsMs: T0 + 8 * H, equity: 100_000, netPnl: 0, drawdown: 0 },
+      { accountId: "a2", strategyId: "s2", currency: "USDT", tsMs: T0 + 24 * H, equity: 100_000, netPnl: 0, drawdown: 0 },
+    ];
+    const parts90d = computeOverviewTimeSeries(rows90d, "90d", T0 + 24 * H, new Map([["USDT", 2]]));
+    const usdt90d = parts90d[0]!;
+    expect(usdt90d.summary.net_pnl).toBe("6000");
+    // Expected compound TWR: (1 + 3000/700000) * (1 + 3000/703000) - 1 ≈ +0.008571
+    const ret90d = Number(usdt90d.summary.return_fraction);
+    expect(ret90d).toBeGreaterThan(0.0085);
+    expect(ret90d).toBeLessThan(0.0087);
+
+    // Shorter 7d window starting after a1 already retired carries a1's +6,000 retired Net PnL via priorRetiredNetPnlByCurrency
+    const afterStart = T0 + 10 * DAY_OFFSET_H;
+    const rows7d = [
+      { accountId: "a2", strategyId: "s2", currency: "USDT", tsMs: afterStart, equity: 100_000, netPnl: 250, drawdown: 0 },
+      { accountId: "a2", strategyId: "s2", currency: "USDT", tsMs: afterStart + 24 * H, equity: 100_400, netPnl: 650, drawdown: 0 },
+    ];
+    const parts7d = computeOverviewTimeSeries(rows7d, "7d", afterStart + 24 * H, new Map([["USDT", 2]]), new Map([["USDT", 6_000]]));
+    expect(parts7d[0]!.summary.net_pnl).toBe("6650");
   });
 
   it("keeps empty partition summary null (never fabricates zero)", () => {
@@ -406,5 +437,95 @@ describe("queryObservedPortfolios & queryObservedAlphas financial accounting", (
     expect(Number(pf.net_external_flows)).toBeCloseTo(5_000, 2);
     expect(Number(pf.realized_pnl)).toBeCloseTo(-5_000, 2);
     expect(Number(pf.net_pnl)).toBeCloseTo(-5_000, 2);
+  });
+
+  it("captures intra-account withdrawal jumps on active accounts even when S7 published returned_capital=0", async () => {
+    const t0 = Date.parse("2026-11-26T12:16:00Z");
+    const tAdd = Date.parse("2026-12-02T11:15:00Z");
+    const tS7 = Date.parse("2026-12-09T00:10:00Z");
+    const tW1 = Date.parse("2026-12-10T16:07:29Z");
+    const tW2 = Date.parse("2026-12-10T16:07:46Z");
+    const tLive = Date.parse("2026-12-11T05:15:00Z");
+
+    const mockPool = {
+      query: vi.fn(async (sql: string) => {
+        if (sql.includes("execution_manager_model_revisions")) {
+          return {
+            rows: [{
+              source_sequence: 1024,
+              created_at: new Date(tS7),
+              payload: {
+                as_of_ms: tS7,
+                members: [
+                  {
+                    tuple: { alpha_id: "alpha@v1@dynamic-grid-v1", portfolio_id: "pf-grid", account_id: "acc-grid", deployment_id: "dep-grid" },
+                    name: "dynamic-grid-v1",
+                    lifecycle: "ACTIVE",
+                    health: "HEALTHY",
+                  },
+                ],
+                facts: [
+                  { kind: "initial_funds", tuple: { alpha_id: "alpha@v1@dynamic-grid-v1" }, metric: { availability: "AVAILABLE", value: "20000" }, effective_at_ms: tS7 },
+                  { kind: "returned_capital", tuple: { alpha_id: "alpha@v1@dynamic-grid-v1" }, metric: { availability: "AVAILABLE", value: "0" }, effective_at_ms: tS7 },
+                ],
+              },
+            }],
+          };
+        }
+        if (sql.includes("execution_portfolio_projection")) {
+          return { rows: [{ portfolio_id: "pf-grid", name: "dynamic-grid-v1-paper", owner: null, state: "ACTIVE", base_currency: "USDT", environments: ["paper"], allocated_by_currency: [] }] };
+        }
+        if (sql.includes("'manager.portfolios:portfolio_allocations'")) {
+          return {
+            rows: [
+              { strategy_id: "dynamic-grid-v1", portfolio_id: "pf-grid", deployment_id: "dep-grid", account_id: "acc-grid", fields: { allocated_capital: "20000", state: "ACTIVE" } },
+              { strategy_id: "dynamic-grid-standalone-1h", portfolio_id: "pf-grid", deployment_id: "dep-s1h", account_id: "acc-s1h", fields: { allocated_capital: "10000", state: "ACTIVE" } },
+              { strategy_id: "dynamic-grid-tier2-1h2h", portfolio_id: "pf-grid", deployment_id: "dep-t2", account_id: "acc-t2", fields: { allocated_capital: "10000", state: "ACTIVE" } },
+            ],
+          };
+        }
+        if (sql.includes("execution_alpha_fleet_projection")) {
+          return {
+            rows: [
+              { alpha_id: "alpha@v1@dynamic-grid-standalone-1h", alpha_label: "dynamic-grid-standalone-1h", health: "HEALTHY", portfolios: [{ portfolio_id: "pf-grid", name: "dynamic-grid-v1-paper" }], deployments: [{ deployment_id: "dep-s1h", account_id: "acc-s1h", portfolio_id: "pf-grid", portfolio_name: "dynamic-grid-v1-paper", currency: "USDT", state: "ACTIVE", allocation: "10000" }], allocations: [{ currency: "USDT", value: "10000" }], balances: [], position_pnl: [], exposure: [] },
+              { alpha_id: "alpha@v1@dynamic-grid-tier2-1h2h", alpha_label: "dynamic-grid-tier2-1h2h", health: "HEALTHY", portfolios: [{ portfolio_id: "pf-grid", name: "dynamic-grid-v1-paper" }], deployments: [{ deployment_id: "dep-t2", account_id: "acc-t2", portfolio_id: "pf-grid", portfolio_name: "dynamic-grid-v1-paper", currency: "USDT", state: "ACTIVE", allocation: "10000" }], allocations: [{ currency: "USDT", value: "10000" }], balances: [], position_pnl: [], exposure: [] },
+            ],
+          };
+        }
+        if (sql.includes("'manager.accounts:account_balances'")) {
+          return {
+            rows: [
+              { account_id: "acc-grid", fields: { total: "60000", free: "60000", locked: "0" } },
+              { account_id: "acc-s1h", fields: { total: "10000", free: "10000", locked: "0" } },
+              { account_id: "acc-t2", fields: { total: "10000", free: "10000", locked: "0" } },
+            ],
+          };
+        }
+        if (sql.includes("WITH ordered AS")) {
+          return {
+            rows: [
+              { acc_id: "acc-grid", strat_id: "dynamic-grid-v1", ts: new Date(t0), rn: "1", rn_desc: "4", eq: "20000", prev_eq: null, flow_delta: null, fields: { equity: "20000", net_pnl: "0" } },
+              { acc_id: "acc-grid", strat_id: "dynamic-grid-v1", ts: new Date(tAdd), rn: "2", rn_desc: "3", eq: "80000", prev_eq: "20000", flow_delta: "60000", fields: { equity: "80000", net_pnl: "0" } },
+              { acc_id: "acc-grid", strat_id: "dynamic-grid-v1", ts: new Date(tW1), rn: "3", rn_desc: "2", eq: "70000", prev_eq: "80000", flow_delta: "-10000", fields: { equity: "70000", net_pnl: "0" } },
+              { acc_id: "acc-grid", strat_id: "dynamic-grid-v1", ts: new Date(tW2), rn: "4", rn_desc: "1", eq: "60000", prev_eq: "70000", flow_delta: "-10000", fields: { equity: "60000", realized_pnl: "0", unrealized_pnl: "0", net_pnl: "0", cash_total: "60000" } },
+              { acc_id: "acc-s1h", strat_id: "dynamic-grid-standalone-1h", ts: new Date(tW1 - 3600_000), rn: "1", rn_desc: "2", eq: "0", prev_eq: null, flow_delta: null, fields: { equity: "0", net_pnl: "0" } },
+              { acc_id: "acc-s1h", strat_id: "dynamic-grid-standalone-1h", ts: new Date(tW2 + 3600_000), rn: "2", rn_desc: "1", eq: "10000", prev_eq: "0", flow_delta: "10000", fields: { equity: "10000", realized_pnl: "0", unrealized_pnl: "0", net_pnl: "0", cash_total: "10000" } },
+              { acc_id: "acc-t2", strat_id: "dynamic-grid-tier2-1h2h", ts: new Date(tW2 + 20_000), rn: "1", rn_desc: "1", eq: "10000", prev_eq: null, flow_delta: null, fields: { equity: "10000", realized_pnl: "0", unrealized_pnl: "0", net_pnl: "0", cash_total: "10000" } },
+            ],
+          };
+        }
+        return { rows: [] };
+      }),
+    };
+
+    const res = await queryObservedPortfolios(mockPool as never, undefined, "ws_grid", "paper", "PAPER_OKX_SWAP", "90d", tLive);
+    const grid = res.portfolios[0]!;
+    expect(Number(grid.capital_flow.initial_funds)).toBeCloseTo(20_000, 2);
+    expect(Number(grid.capital_flow.added_funds)).toBeCloseTo(80_000, 2);
+    expect(Number(grid.capital_flow.returned_capital)).toBeCloseTo(20_000, 2);
+    expect(Number(grid.net_external_flows)).toBeCloseTo(80_000, 2);
+    expect(Number(grid.balance_total)).toBeCloseTo(80_000, 2);
+    expect(Number(grid.nav)).toBeCloseTo(80_000, 2);
+    expect(Number(grid.net_external_flows) + Number(grid.net_pnl)).toBeCloseTo(Number(grid.nav), 2);
   });
 });

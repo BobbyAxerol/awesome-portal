@@ -382,6 +382,7 @@ export function computeOverviewTimeSeries(
   window: ObservedWindow,
   asOfMs: number,
   expectedAccountsByCurrency: ReadonlyMap<string, number>,
+  priorRetiredNetPnlByCurrency?: ReadonlyMap<string, number>,
 ): ObservedOverviewSeriesPartition[] {
   const windowDays = OBSERVED_WINDOW_DAYS[window];
   const stepMs = windowDays <= 30 ? 3_600_000 : 4 * 3_600_000;
@@ -436,7 +437,9 @@ export function computeOverviewTimeSeries(
       nav: number;
       netPnl: number;
       active: Map<string, AccountSnapshotRow>;
+      retired: Map<string, AccountSnapshotRow>;
     }
+    const priorRetiredBase = priorRetiredNetPnlByCurrency?.get(currency) ?? 0;
     const buckets: BucketState[] = [];
     for (let ts = startBucket; ts <= endBucket; ts += stepMs) {
       while (rowIdx < list.length && list[rowIdx]!.tsMs <= ts) {
@@ -445,9 +448,10 @@ export function computeOverviewTimeSeries(
         rowIdx += 1;
       }
       const active = new Map<string, AccountSnapshotRow>();
+      const retired = new Map<string, AccountSnapshotRow>();
       let nav = 0;
       let netPnl = 0;
-      let retiredNetPnl = 0;
+      let retiredNetPnl = priorRetiredBase;
       for (const [accId, row] of stateByAccount) {
         const bounds = accountBounds.get(accId)!;
         // Carry active accounts until latest, but drop retired/stopped accounts from active NAV
@@ -458,10 +462,11 @@ export function computeOverviewTimeSeries(
           nav += row.equity;
           netPnl += row.netPnl ?? 0;
         } else if (ts > bounds.lastTs) {
+          retired.set(accId, row);
           retiredNetPnl += row.netPnl ?? 0;
         }
       }
-      if (active.size > 0) buckets.push({ tsMs: ts, nav, netPnl: netPnl + retiredNetPnl, active });
+      if (active.size > 0) buckets.push({ tsMs: ts, nav, netPnl: netPnl + retiredNetPnl, active, retired });
     }
 
     // Build flow-adjusted wealth index + peak-to-trough drawdown across buckets
@@ -485,6 +490,18 @@ export function computeOverviewTimeSeries(
             commonPnlDelta += curRow.equity - prevRow.equity;
           }
         }
+        // Capture the final-interval PnL delta of accounts that closed/retired since the previous bucket.
+        for (const [accId, prevRow] of prev.active) {
+          if (cur.active.has(accId) || prevRow.equity <= 0) continue;
+          const curRetired = cur.retired.get(accId);
+          if (!curRetired) continue;
+          commonEquity += prevRow.equity;
+          if (curRetired.netPnl !== null && prevRow.netPnl !== null) {
+            commonPnlDelta += curRetired.netPnl - prevRow.netPnl;
+          } else {
+            commonPnlDelta += curRetired.equity - prevRow.equity;
+          }
+        }
         if (commonEquity > 0) {
           index *= Math.max(0.01, 1 + commonPnlDelta / commonEquity);
         }
@@ -502,7 +519,7 @@ export function computeOverviewTimeSeries(
     }
 
     const lastBucket = buckets[buckets.length - 1];
-    const sampled = downsampleByIndex(points, 120);
+    const sampled = downsampleByIndex(points, 200);
     const activeAccountsNow = [...accountBounds.values()].filter(b => maxTs - b.lastTs <= ACTIVE_CARRY_WINDOW_MS).length;
     partitions.push({
       currency,
@@ -720,8 +737,9 @@ export async function queryObservedOverviewSeries(
 ): Promise<ObservedOverviewSeriesResponse> {
   const windowDays = OBSERVED_WINDOW_DAYS[window];
   const since = new Date(nowMs - windowDays * DAY_MS);
+  const sinceMs = since.getTime();
 
-  const [accountsRes, equityRes] = await Promise.all([
+  const [accountsRes, equityRes, priorLatestRes] = await Promise.all([
     pool.query<{ fields: Record<string, unknown> }>(
       `SELECT fields FROM execution_durable_mirror_current_entities
        WHERE workspace_id = $1 AND environment = $2 AND profile_id = $3
@@ -736,6 +754,21 @@ export async function queryObservedOverviewSeries(
        ORDER BY ts ASC`,
       [workspaceId, environment, profileId, since],
     ),
+    pool.query<{ account_id: string | null; currency: string | null; ts: Date; fields: Record<string, unknown> }>(
+      `SELECT DISTINCT ON (COALESCE(account_id, fields->>'account_id'))
+         COALESCE(account_id, fields->>'account_id') AS account_id,
+         COALESCE(NULLIF(fields->>'currency', ''), 'USDT') AS currency,
+         ts,
+         fields
+       FROM execution_durable_mirror_range_rows
+       WHERE workspace_id = $1 AND environment = $2 AND profile_id = $3
+         AND relation_key = 'manager.performance:account_equity_snapshots'
+         AND COALESCE(account_id, fields->>'account_id') IS NOT NULL
+       ORDER BY COALESCE(account_id, fields->>'account_id'), ts DESC,
+         COALESCE(CASE WHEN COALESCE(fields->>'id', '') ~ '^[0-9]+$' THEN (fields->>'id')::bigint ELSE NULL END, 0) DESC,
+         row_id DESC`,
+      [workspaceId, environment, profileId],
+    ).catch(() => ({ rows: [] as Array<{ account_id: string | null; currency: string | null; ts: Date; fields: Record<string, unknown> }> })),
   ]);
 
   const expectedByCurrency = new Map<string, number>();
@@ -746,6 +779,7 @@ export async function queryObservedOverviewSeries(
   }
 
   const snapRows: AccountSnapshotRow[] = [];
+  const seenInWindowAccounts = new Set<string>();
   for (const r of equityRes.rows) {
     const f = r.fields ?? {};
     const accountId = r.account_id ?? (typeof f.account_id === "string" ? f.account_id : null);
@@ -753,6 +787,7 @@ export async function queryObservedOverviewSeries(
     const equity = num(f.equity);
     const tsMs = r.ts instanceof Date ? r.ts.getTime() : Date.parse(String(f.ts ?? r.ts));
     if (!accountId || equity === null || !Number.isFinite(tsMs)) continue;
+    seenInWindowAccounts.add(accountId);
     snapRows.push({
       accountId,
       strategyId: r.strategy_id ?? (typeof f.strategy_id === "string" ? f.strategy_id : null),
@@ -764,6 +799,20 @@ export async function queryObservedOverviewSeries(
     });
   }
 
+  // Carry cumulative Net PnL from accounts that retired before `since` so cumulative Fund Net PnL stays consistent across 7D/30D/90D.
+  const priorRetiredNetPnlByCurrency = new Map<string, number>();
+  for (const r of priorLatestRes.rows) {
+    const accId = r.account_id;
+    if (!accId || seenInWindowAccounts.has(accId)) continue;
+    const f = r.fields ?? {};
+    const tsMs = r.ts instanceof Date ? r.ts.getTime() : Date.parse(String(f.ts ?? r.ts));
+    if (!Number.isFinite(tsMs) || tsMs >= sinceMs) continue;
+    const netPnl = num(f.net_pnl);
+    if (netPnl === null) continue;
+    const ccy = r.currency || (typeof f.currency === "string" ? f.currency : "USDT");
+    priorRetiredNetPnlByCurrency.set(ccy, (priorRetiredNetPnlByCurrency.get(ccy) ?? 0) + netPnl);
+  }
+
   return {
     schema_version: "portal.execution.observed-overview-series.v1",
     environment,
@@ -771,7 +820,7 @@ export async function queryObservedOverviewSeries(
     window,
     as_of_ms: nowMs,
     source_authority: "EDGE_SNAPSHOT_VIA_CORE",
-    partitions: computeOverviewTimeSeries(snapRows, window, nowMs, expectedByCurrency),
+    partitions: computeOverviewTimeSeries(snapRows, window, nowMs, expectedByCurrency, priorRetiredNetPnlByCurrency),
   };
 }
 
@@ -1347,9 +1396,12 @@ export async function queryObservedAlphas(
     const maxCapVal = num(maxCapRaw) !== null ? fmt(num(maxCapRaw), 6) : null;
 
     const returnedS7 = facts?.get("returned_capital")?.value ?? null;
-    const returnedVal = pickLive("returned_capital", returnedS7, null);
-    const allocNum = num(allocVal);
-    const retNum = num(returnedVal);
+    const s7ReturnedNum = num(returnedS7);
+    const negativeJumps = (flowInfo?.jumps ?? []).filter(j => j.delta < -1.0);
+    const returnedJumpsSum = negativeJumps.reduce((s, j) => s + Math.abs(j.delta), 0);
+    const lastNegJumpTs = negativeJumps.length > 0 ? negativeJumps[negativeJumps.length - 1]!.tsMs : null;
+    const allocValPre = allocVal;
+    const allocNum = num(allocValPre);
     const allocStateUpper = allocInfo?.state?.toUpperCase() ?? null;
     const depStateUpper = dep?.state?.toUpperCase() ?? null;
     const accStateUpper = accMeta?.state?.toUpperCase() ?? null;
@@ -1358,7 +1410,15 @@ export async function queryObservedAlphas(
       || allocStateUpper === "RECALLED" || allocStateUpper === "CLOSED" || allocStateUpper === "ARCHIVED"
       || depStateUpper === "RECALLED" || depStateUpper === "CLOSED" || depStateUpper === "ARCHIVED"
       || accStateUpper === "RETIRED" || accStateUpper === "CLOSED"
-      || ((allocNum ?? 0) === 0 && (retNum ?? 0) > 0);
+      || ((allocNum ?? 0) === 0 && (s7ReturnedNum ?? 0) > 0);
+    const useJumpReturned = returnedJumpsSum > 1.0 && (!isArchived || (s7ReturnedNum ?? 0) <= 0.01);
+    const returnedVal = useJumpReturned
+      ? (() => {
+          metricSources.returned_capital = "CORE_OBSERVED";
+          return fmt(returnedJumpsSum, 6);
+        })()
+      : pickLive("returned_capital", returnedS7, null);
+    const retNum = num(returnedVal);
 
     // Live NAV vs cash balance
     const navLive = lastSnap ? fmt(lastSnap.equity, 6) : (balRow ? fmt(balRow.total, 6) : dep?.balance_total ?? null);
@@ -1570,8 +1630,8 @@ export async function queryObservedAlphas(
       inceptionTsMs,
       lastSnapTsMs: lastSnapTs,
       launchCapital: launchCapNum,
-      s7Returned: retNum,
-      returnedTsMs: facts?.get("returned_capital")?.effectiveAtMs ?? lastSnapTs ?? allocInfo?.updatedAtMs ?? null,
+      s7Returned: s7ReturnedNum,
+      returnedTsMs: useJumpReturned ? lastNegJumpTs : (facts?.get("returned_capital")?.effectiveAtMs ?? lastSnapTs ?? allocInfo?.updatedAtMs ?? null),
       maxCapital: num(maxCapVal),
       recalling: Math.max(0, recallingNum),
       netRealizedPnl: num(realizedVal),
@@ -1826,7 +1886,7 @@ export async function queryObservedPortfolios(
             account_id: m.account_id || null,
             detail: `Capital top-up on ${m.label}`,
           });
-        } else if (j.delta < -1.0 && (meta?.s7Returned ?? null) === null) {
+        } else if (j.delta < -1.0 && (!isArchived || (meta?.s7Returned ?? 0) <= 0.01)) {
           const absW = Math.abs(j.delta);
           returnedSum += absW;
           returnedPrincipalSum += absW;
@@ -1865,6 +1925,7 @@ export async function queryObservedPortfolios(
           returnedSum += cashReturned;
           returnedPrincipalSum += principalPart;
           returnedRealizedSum += realizedPart;
+          hasReturned = true;
           const realizedLabel = realizedPart !== 0
             ? ` (${fmt(principalPart, 2)} principal ${realizedPart >= 0 ? "+" : ""}${fmt(realizedPart, 2)} realized)`
             : "";
@@ -1878,7 +1939,6 @@ export async function queryObservedPortfolios(
             detail: `Returned from archived ${m.label}${realizedLabel}`,
           });
         }
-        hasReturned = true;
       }
 
       if (isArchived) {
@@ -1998,8 +2058,22 @@ export async function queryObservedPortfolios(
           netPnl: s.netPnl,
           drawdown: s.drawdown,
         }));
+    const accountsInPfRows = new Set(pfRows.map(r => r.accountId));
+    let priorRetiredNetPnl = 0;
+    if (matchedByKey.size >= 2) {
+      for (const m of members) {
+        const meta = alphasResult.metaByAlpha.get(m.alpha_id);
+        const isArchived = meta?.isArchived ?? m.is_archived;
+        if (!isArchived) continue;
+        if (m.account_id && accountsInPfRows.has(m.account_id)) continue;
+        if (meta?.lastSnapTsMs !== null && meta?.lastSnapTsMs !== undefined && meta.lastSnapTsMs < since.getTime()) {
+          priorRetiredNetPnl += meta.netPnl ?? num(m.net_pnl) ?? 0;
+        }
+      }
+    }
+    const priorRetiredMap = Math.abs(priorRetiredNetPnl) > 0 ? new Map([[ccy, priorRetiredNetPnl]]) : undefined;
     const pfSeriesParts = pfRows.length >= 2
-      ? computeOverviewTimeSeries(pfRows, window, nowMs, new Map([[ccy, Math.max(1, members.length)]]))
+      ? computeOverviewTimeSeries(pfRows, window, nowMs, new Map([[ccy, Math.max(1, members.length)]]), priorRetiredMap)
       : [];
     const pfSeriesPart = pfSeriesParts.find(part => part.currency === ccy) ?? pfSeriesParts[0];
     const pfSeries = pfSeriesPart ? downsampleByIndex(pfSeriesPart.points, 96) : [];
