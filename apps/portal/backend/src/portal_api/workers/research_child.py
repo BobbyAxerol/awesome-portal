@@ -1150,7 +1150,7 @@ def _run_p17_imported_signal_notional(receipt: dict[str, Any], *, receipt_dir: P
         raise ValueError("E17 imported source has no entrypoint")
     entrypoint, contract = _load_imported_entrypoint(source_text, expected_entrypoint=entrypoint_name)
     parameters = receipt.get("parameters")
-    if not isinstance(parameters, dict) or len(parameters) > 12:
+    if not isinstance(parameters, dict) or len(parameters) > 64:
         raise ValueError("E17 imported parameters are invalid")
     market = pd.read_parquet(market_path)
     if not 2 <= len(market) <= IMPORTED_ALPHA_MAX_SIGNAL_POINTS:
@@ -1189,13 +1189,25 @@ def _run_p17_imported_signal_notional(receipt: dict[str, Any], *, receipt_dir: P
             raise ValueError("E17 imported Alpha returned an invalid signal notional")
         signals.append(float(value))
     signal = pd.Series(signals, index=market.index, dtype="float64")
-    endpoint = QuantBTGateway().signal_notional_endpoint(
-        initial_capital=20_000,
-        leverage=3,
-        alloc_per_trade=2_000,
-        fee_rate=0.0005,
-        use_funding=False,
-    )
+    q130_account = receipt.get("q130_account")
+    if q130_account is None:
+        endpoint = QuantBTGateway().signal_notional_endpoint(
+            initial_capital=20_000,
+            leverage=3,
+            alloc_per_trade=2_000,
+            fee_rate=0.0005,
+            use_funding=False,
+        )
+    else:
+        # QuantBT 1.3.0 account, margin, fee and slippage declared on the request (q130_*), never a default the reader did not see.
+        import importlib
+
+        from portal_api.adapters.quantbt_130_runner import AccountMarginConfig
+
+        if not isinstance(q130_account, dict):
+            raise ValueError("E17 q130 account configuration is invalid")
+        account_config = AccountMarginConfig.from_mapping(q130_account)
+        endpoint = QuantBTGateway().signal_notional_endpoint(**account_config.to_endpoint_kwargs(importlib.import_module("quantbt")))
     result = endpoint.backtest(data=market, signal=signal)
     report = result.full_report()
     output: dict[str, Any] = {
@@ -1206,6 +1218,7 @@ def _run_p17_imported_signal_notional(receipt: dict[str, Any], *, receipt_dir: P
         "num_trades": int(report["num_trades"]),
         "source_digest": source_digest,
         "execution_profile_digest": IMPORTED_ALPHA_PROFILE_DIGEST,
+        **({"q130_account": account_config.to_dict()} if q130_account is not None else {}),
     }
     oos_start_utc_ms = receipt.get("oos_start_utc_ms")
     if isinstance(oos_start_utc_ms, int) and not isinstance(oos_start_utc_ms, bool) and oos_start_utc_ms >= 0:

@@ -169,7 +169,7 @@ class ResearchRunProducerEnvelope(PortalModel):
     imported_source_digest: str | None = Field(default=None, pattern=_DIGEST)
     imported_entrypoint: str | None = Field(default=None, pattern=r"^[A-Za-z][A-Za-z0-9_]{0,127}$")
     imported_parameters: Annotated[
-        dict[str, str | int | float | bool], Field(max_length=12)
+        dict[str, str | int | float | bool], Field(max_length=64)
     ] | None = None
     imported_search_binding: dict[str, Any] | None = Field(default=None, max_length=7)
     work_digest: str = Field(pattern=_DIGEST)

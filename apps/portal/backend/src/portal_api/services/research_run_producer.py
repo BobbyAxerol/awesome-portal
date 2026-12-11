@@ -25,6 +25,7 @@ import time
 from dataclasses import dataclass, field, replace
 from decimal import Decimal, InvalidOperation, ROUND_CEILING, ROUND_HALF_EVEN
 from pathlib import Path
+from collections.abc import Mapping
 from typing import Any
 
 import pandas as pd
@@ -417,6 +418,30 @@ class ResearchRunProducerExecutor:
                 running.exception()  # Consume a child failure after cancellation.
             raise
 
+    @staticmethod
+    def _q130_account(requested_spec: Mapping[str, Any]) -> dict[str, Any] | None:
+        """The QuantBT 1.3.0 account declaration of the request, or None when it declares none.
+
+        Only the account/margin/fee keys count; `q130_mode` and `q130_symbols` select a protocol,
+        not an account. An invalid declaration is a refusal here, never a silent default.
+        """
+        client = requested_spec.get("client")
+        if not isinstance(client, Mapping) or client.get("engine_release_id") != "er_quantbt_130":
+            return None
+        config = requested_spec.get("optimization_config")
+        if not isinstance(config, Mapping):
+            return None
+        keys = {key: value for key, value in config.items() if isinstance(key, str) and key.startswith("q130_")
+                and key not in {"q130_mode", "q130_symbols"}}
+        if not keys:
+            return None
+        from portal_api.adapters.quantbt_130_runner import AccountMarginConfig
+
+        try:
+            return AccountMarginConfig.from_mapping(keys).to_dict()
+        except (TypeError, ValueError) as exc:
+            raise ResearchRunProducerError(f"q130 account declaration is invalid: {exc}", code="CAPABILITY_MISMATCH") from exc
+
     def retire_terminal_scratch(
         self, *, job_id: str, run_id: str, worker_attempt_id: str, lease_epoch: int
     ) -> bool:
@@ -575,6 +600,7 @@ class ResearchRunProducerExecutor:
                     oos_start_utc_ms=int(oos_start.value // 1_000_000),
                     is_start_utc_ms=int(is_start.value // 1_000_000),
                     source_windows=source_windows,
+                    q130_account=self._q130_account(research.requested_spec),
                 )
             else:
                 assert research.p04_parameters is not None
