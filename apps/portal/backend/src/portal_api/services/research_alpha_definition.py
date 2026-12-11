@@ -109,7 +109,7 @@ def validate_research_alpha_definition(
         contract = ast.literal_eval(assignment.value)
     except (ValueError, TypeError, MemoryError, RecursionError):
         _fail("ALPHA_CONTRACT must be a literal object")
-    if not isinstance(contract, dict) or contract.get("schema_version") != "research.alpha-source.v1" or contract.get("entrypoint") != expected_entrypoint:
+    if not isinstance(contract, dict) or contract.get("schema_version") not in {"research.alpha-source.v1", "research.alpha-source.v2"} or contract.get("entrypoint") != expected_entrypoint:
         _fail("literal contract and admitted entrypoint must match")
     functions = [node for node in body if isinstance(node, ast.FunctionDef)]
     classes = [node for node in body if isinstance(node, ast.ClassDef)]

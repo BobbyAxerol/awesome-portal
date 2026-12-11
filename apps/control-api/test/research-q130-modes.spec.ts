@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ResearchRequestedSpecSchema } from "../src/research/preflight.contract";
 import { declarationConditions } from "../src/research/declaration-conditions";
+import { hasNonQ130OptimizationConfig } from "../src/research/run-admission.service";
 import { DeclarationEstimateSchema } from "../src/research/dataset-index.contract";
 
 const root = resolve(process.env.PORTAL_CONTRACTS_DIR ?? resolve(__dirname, "../../../packages/contracts"), "fixtures");
@@ -102,5 +103,38 @@ describe("QuantBT 1.3.0 multi-mode protocols and account config overrides", () =
       ["1h"],
     );
     expect(nonQ130Res.conditions.find((c) => c.key === "optimizer_overrides")?.state).toBe("FAIL");
+  });
+
+  it("run-admission helper allows q130_* overrides only on er_quantbt_130 and refuses foreign keys", () => {
+    const q130ThreeWinSpec = {
+      ...baseFullWindowSpec,
+      protocol: "three_window_decay" as const,
+      full_window: undefined,
+      windows: {
+        is: { start: "2024-01-01T00:00:00Z", end_exclusive: "2024-02-01T00:00:00Z" },
+        oos: { start: "2024-02-01T00:00:00Z", end_exclusive: "2024-03-01T00:00:00Z" },
+        holdout: { start: "2024-03-01T00:00:00Z", end_exclusive: "2024-04-01T00:00:00Z" },
+      },
+      optimization_config: {
+        q130_mode: "mode5_fullset",
+        q130_initial_capital_usd: 20000,
+        q130_margin_mode: "CROSS",
+        q130_leverage: 5,
+        q130_oms_mode: "NETTING",
+      },
+    };
+    expect(hasNonQ130OptimizationConfig(q130ThreeWinSpec as any)).toBe(false);
+    expect(
+      hasNonQ130OptimizationConfig({
+        ...q130ThreeWinSpec,
+        optimization_config: { ...q130ThreeWinSpec.optimization_config, pruner: "median" },
+      } as any),
+    ).toBe(true);
+    expect(
+      hasNonQ130OptimizationConfig({
+        ...q130ThreeWinSpec,
+        client: { engine_release_id: "er_quantbt_111", config_digest: "a".repeat(64) },
+      } as any),
+    ).toBe(true);
   });
 });

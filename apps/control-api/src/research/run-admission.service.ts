@@ -21,6 +21,12 @@ import type { ResearchPreflightManifestRecord, ResearchScope } from "./contracts
 import { FixedUtcProvenanceSchema, ResearchRequestedSpecSchema, type ResearchRequestedSpec } from "./preflight.contract";
 import { sha256ResearchJson } from "./preflight.service";
 import type { SetupRefusal } from "./run-setup.contract";
+
+export function hasNonQ130OptimizationConfig(spec: ResearchRequestedSpec): boolean {
+  const keys = Object.keys(spec.optimization_config ?? {});
+  if (keys.length === 0) return false;
+  return !(spec.client.engine_release_id === "er_quantbt_130" && keys.every((k) => k.startsWith("q130_")));
+}
 import {
   DELTA_WFO_PROFILE,
   DELTA_WFO_PROFILE_DIGEST,
@@ -318,7 +324,7 @@ export class ResearchRunAdmissionService {
       ||spec.execution_route!==p.execution_route||!isCompatibleCryptoDataset(spec.data.dataset_id,p.dataset_id)||spec.data.timeframe!=='1h'
       ||!['BTCUSDT','ETHUSDT','SOLUSDT'].includes(spec.data.symbol)||!recipeTrialCountAdmitted(row,spec.optuna_trials,this.config)
       ||spec.optimization_mode!==(optimized?'mode_4_is_only_robust':'mode_1_decay')||spec.optimization_schedule!=='global'||spec.random_seed!==(optimized?42:null)
-      ||!optimized&&spec.early_stopping!==null||Object.keys(spec.route_params??{}).length||Object.keys(spec.optimization_config??{}).length
+      ||!optimized&&spec.early_stopping!==null||Object.keys(spec.route_params??{}).length||hasNonQ130OptimizationConfig(spec)
       ||spec.parameter_space_overrides.length||!spec.windows)
       return optimized ? 'Native Limit/OCO admits 2–400 IS-native trials, seed 42, exact 1h source, no overrides.'
         : 'Native Delta admits one fixed three-window run, exact 1h source, no scalar optimizer/overrides.';
@@ -441,7 +447,7 @@ export class ResearchRunAdmissionService {
         :!isCompatibleCryptoDataset(requested.data.dataset_id,row.descriptor.dataset_id)?["data","dataset_id"]
         :!recipeTrialCountAdmitted(row,requested.optuna_trials,this.config)?["optuna_trials"]
         :Object.keys(requested.route_params).length?["route_params"]
-        :Object.keys(requested.optimization_config).length?["optimization_config"]:null;
+        :hasNonQ130OptimizationConfig(requested)?["optimization_config"]:null;
       if(axis)return reject("The imported request does not match its exact bounded recipe.","IMPORTED_RECIPE_AXIS_NOT_ADMITTED",axis);
       const result=bindImportedSearch(requested,declaration,"0".repeat(64),entrypoint);
       if(result.refusal)return reject(`The imported request is refused: ${result.refusal.reason_code}.`,result.refusal.reason_code,result.refusal.field_path);
@@ -450,7 +456,8 @@ export class ResearchRunAdmissionService {
     if (requested.schema_version !== "research.requested-spec.v1") {
       return reject("The installed imported Alpha adapter accepts requested-spec v1 only.", "REQUESTED_SPEC_EXECUTOR_NOT_INSTALLED", ["schema_version"]);
     }
-    if (declaration.schema_version !== IMPORTED_ALPHA_PROFILE.source_contract || declaration.entrypoint !== entrypoint) {
+    if (declaration.schema_version !== IMPORTED_ALPHA_PROFILE.source_contract &&
+        declaration.schema_version !== "research.alpha-source.v2" || declaration.entrypoint !== entrypoint) {
       return reject("The imported Alpha source declaration no longer matches its immutable entrypoint.", "ALPHA_DECLARATION_NOT_PUBLISHED", ["alpha_binding"]);
     }
     const engineMatch = isCompatibleEngineRelease(requested.client.engine_release_id, IMPORTED_ALPHA_PROFILE.engine_release_id);
@@ -464,7 +471,7 @@ export class ResearchRunAdmissionService {
           : requested.execution_route !== IMPORTED_ALPHA_PROFILE.execution_route ? ["execution_route"] : ["protocol"]);
     }
     if (Object.keys(requested.route_params).length !== 0 || requested.optuna_trials !== 1 ||
-        requested.early_stopping !== null || Object.keys(requested.optimization_config).length !== 0) {
+        requested.early_stopping !== null || hasNonQ130OptimizationConfig(requested)) {
       const axis = Object.keys(requested.route_params).length ? "route_params" : requested.optuna_trials !== 1 ? "optuna_trials"
         : requested.early_stopping !== null ? "early_stopping" : "optimization_config";
       return reject("The imported Alpha fixed profile accepts no route configuration, optimizer study or early stopping.",
@@ -547,7 +554,7 @@ export class ResearchRunAdmissionService {
     const p=row.public_profile,d=manifest.datasetBinding,prov=FixedUtcProvenanceSchema.safeParse(d.provenance);
     if(spec.schema_version!==row.descriptor.requested_spec_version||!isCompatibleEngineRelease(spec.client.engine_release_id,p.engine_release_id)
       ||spec.execution_route!==p.execution_route||!isCompatibleCryptoDataset(spec.data.dataset_id,p.dataset_id)||!recipeTrialCountAdmitted(row,spec.optuna_trials,this.config)
-      ||spec.random_seed!==42||Object.keys(spec.route_params).length||Object.keys(spec.optimization_config).length)
+      ||spec.random_seed!==42||Object.keys(spec.route_params).length||hasNonQ130OptimizationConfig(spec))
       return "The imported request must match its exact bounded recipe axes and trial budget.";
     if(!prov.success||d.timezone!=="UTC"||d.closed_bar_policy!=="CLOSED_BARS_ONLY"
       ||prov.data.metadata_index_source_manifest_digest!==d.source_manifest_digest||prov.data.warmup_start_utc_ms!==d.range_start_utc_ms)
@@ -628,8 +635,7 @@ export class ResearchRunAdmissionService {
       return "The qualified per-fold-decay recipe searches the installed Delta space without parameter overrides.";
     }
     const pinReason = siblingPinReason(requested.parameter_space_overrides);
-    if (pinReason !== null ||
-        (requested.optimization_config && Object.keys(requested.optimization_config).length !== 0)) {
+    if (pinReason !== null || hasNonQ130OptimizationConfig(requested)) {
       return pinReason ?? "The Delta walk-forward profile searches only the installed Delta parameter space and accepts no overrides.";
     }
     // Preview's 400-trial GLOBAL exception must not become 400 per fold.
@@ -718,7 +724,7 @@ export class ResearchRunAdmissionService {
       return "The declared trial count is outside the selected recipe's per-study limits.";
     if (requested.random_seed !== profile.random_seed)
       return "The optimized Three Window recipe requires random seed 42.";
-    if (requested.route_params && Object.keys(requested.route_params).length || requested.optimization_config && Object.keys(requested.optimization_config).length)
+    if (requested.route_params && Object.keys(requested.route_params).length || hasNonQ130OptimizationConfig(requested))
       return "Optimized Three Window accepts no route or optimizer override.";
     const pins = siblingPinReason(requested.parameter_space_overrides);
     if (pins !== null) return pins;
@@ -769,7 +775,7 @@ export class ResearchRunAdmissionService {
     if (requested.route_params && Object.keys(requested.route_params).length !== 0) {
       return "The installed Delta adapter does not accept route-specific parameters in this release.";
     }
-    if (requested.parameter_space_overrides.length !== 0 || requested.optimization_config && Object.keys(requested.optimization_config).length !== 0 ||
+    if (requested.parameter_space_overrides.length !== 0 || hasNonQ130OptimizationConfig(requested) ||
         requested.optuna_trials !== 1 || requested.early_stopping !== null || requested.random_seed !== null) {
       return "The installed Delta adapter is a fixed-parameter qualification path and does not accept optimization overrides.";
     }

@@ -13,6 +13,7 @@ import json
 import hashlib
 import math
 import re
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
@@ -70,6 +71,17 @@ _PREFLIGHT = r"^rpft_[A-Za-z0-9][A-Za-z0-9_.-]{0,159}$"
 _SNAPSHOT = r"^dss_[0-9a-f]{32}$"
 _PARAMETER_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,63}$")
 _EXACT_DECIMAL = re.compile(r"^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$")
+
+
+def _has_non_q130_optimization_config(spec: Mapping[str, Any]) -> bool:
+    cfg = spec.get("optimization_config")
+    if not isinstance(cfg, Mapping) or not cfg:
+        return False
+    client = spec.get("client")
+    release_id = client.get("engine_release_id") if isinstance(client, Mapping) else None
+    if release_id == "er_quantbt_130" and all(isinstance(k, str) and k.startswith("q130_") for k in cfg):
+        return False
+    return True
 
 _P04_DELTA_FIXED_PARAMETERS: dict[str, int | float] = {
     "window": 32,
@@ -273,7 +285,7 @@ class ResearchRunProducerEnvelope(PortalModel):
                     or self.requested_spec.get("data") != {"dataset_id": "crypto-binance-1m", "symbol": "BTCUSDT", "timeframe": "1h"}
                     or self.requested_spec.get("optuna_trials") != 1 or self.requested_spec.get("early_stopping") is not None
                     or self.requested_spec.get("random_seed") is not None
-                    or self.requested_spec.get("optimization_config") not in ({}, None)
+                    or _has_non_q130_optimization_config(self.requested_spec)
                     or self.requested_spec.get("parameter_space_overrides") != []):
                 raise ValueError("ENGINE_QUALIFICATION_FIXED_PROFILE_ONLY")
         if self.is_final_audit:
@@ -494,7 +506,7 @@ class ResearchRunProducerEnvelope(PortalModel):
             raise ValueError("the Delta WFO profile accepts exactly random seed 42")
         if spec.get("optimization_mode") != profile["optimization_mode"] or spec.get("optimization_schedule") != profile["optimization_schedule"]:
             raise ValueError("the Delta WFO profile accepts only mode_1_decay/global")
-        if (causal or per_fold_decay) and (spec.get("optimization_config") or spec.get("route_params")):
+        if (causal or per_fold_decay) and (_has_non_q130_optimization_config(spec) or spec.get("route_params")):
             raise ValueError("per-fold execution admits no optimizer or route overrides")
         _validate_sibling_pins(spec.get("parameter_space_overrides"))
         data = spec.get("data")
@@ -537,7 +549,7 @@ class ResearchRunProducerEnvelope(PortalModel):
                 or type(spec.get("optuna_trials")) is not int
                 or not row["public_profile"]["trial_count"]["min"] <= spec["optuna_trials"] <= row["public_profile"]["trial_count"]["max"]
                 or type(spec.get("random_seed")) is not int or spec["random_seed"] != p["random_seed"]
-                or spec.get("optimization_config") or spec.get("route_params")
+                or _has_non_q130_optimization_config(spec) or spec.get("route_params")
                 or not isinstance(client, dict) or not is_compatible_engine_release(client.get("engine_release_id"), p["engine_release_id"])):
             raise ValueError("FULL-03 spec does not match its exact immutable Alpha/recipe binding")
         data = spec.get("data")
@@ -575,7 +587,7 @@ class ResearchRunProducerEnvelope(PortalModel):
                 or spec.get("optimization_schedule") != p["optimization_schedule"]
                 or type(spec.get("optuna_trials")) is not int
                 or not row["public_profile"]["trial_count"]["min"] <= spec["optuna_trials"] <= row["public_profile"]["trial_count"]["max"] or spec.get("random_seed") != 42
-                or spec.get("optimization_config") or spec.get("route_params")
+                or _has_non_q130_optimization_config(spec) or spec.get("route_params")
                 or not is_compatible_engine_release(spec.get("client", {}).get("engine_release_id"), p["engine_release_id"])
                 or not is_compatible_crypto_dataset(spec.get("data", {}).get("dataset_id"), p["dataset_id"]) or spec.get("data", {}).get("timeframe") != p["timeframe"]
                 or spec.get("alpha_binding") != {"alpha_id": self.alpha_id, "alpha_version_id": self.alpha_version_id}
@@ -630,7 +642,7 @@ class ResearchRunProducerEnvelope(PortalModel):
                 or type(spec.get("optuna_trials")) is not int or not trial_range["min"] <= spec["optuna_trials"] <= trial_range["max"]
                 or type(spec.get("random_seed")) is not int or spec["random_seed"] != 42
                 or spec.get("walk_forward") is not None
-                or spec.get("optimization_config") or spec.get("route_params")
+                or _has_non_q130_optimization_config(spec) or spec.get("route_params")
                 or spec.get("data", {}).get("timeframe") != profile["timeframe"]
                 or not is_compatible_engine_release(spec.get("client", {}).get("engine_release_id"), "er_quantbt_111")):
             raise ValueError("optimized Three Window requires its declared trial range and seed-42 Delta profile")

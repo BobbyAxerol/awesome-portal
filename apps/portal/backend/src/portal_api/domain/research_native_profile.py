@@ -34,6 +34,14 @@ def native_enabled(profile_id: str, env: dict[str, str]) -> bool:
         env.get('PORTAL_ENV') == 'local' and env.get('PORTAL_RECIPE_QUALIFICATION_PROFILE_ID') == profile_id)
 
 
+def _has_non_q130_optimization_config(spec: dict[str, Any]) -> bool:
+    cfg = spec.get('optimization_config')
+    if not isinstance(cfg, dict) or not cfg:
+        return False
+    release_id = spec.get('client', {}).get('engine_release_id') if isinstance(spec.get('client'), dict) else None
+    return not (release_id == 'er_quantbt_130' and all(isinstance(k, str) and k.startswith('q130_') for k in cfg))
+
+
 def validate_native_spec(spec: dict[str, Any], row: dict[str, Any]) -> None:
     p = row['descriptor']
     optimized = p['native_input']['optimizer'] == 'PINNED_QUANTBT_NATIVE_IS_SHARPE_V1'
@@ -46,7 +54,8 @@ def validate_native_spec(spec: dict[str, Any], row: dict[str, Any]) -> None:
             or spec.get('walk_forward') is not None
             or spec.get('random_seed') != (42 if optimized else None)
             or not optimized and spec.get('early_stopping') is not None
-            or any(spec.get(k) for k in ('route_params', 'optimization_config', 'parameter_space_overrides'))
+            or any(spec.get(k) for k in ('route_params', 'parameter_space_overrides'))
+            or _has_non_q130_optimization_config(spec)
             or not is_compatible_engine_release(spec.get('client', {}).get('engine_release_id'), 'er_quantbt_111')
             or not is_compatible_crypto_dataset(spec.get('data', {}).get('dataset_id'), p['dataset_id'])
             or spec.get('data', {}).get('timeframe') != '1h'

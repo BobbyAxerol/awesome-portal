@@ -110,7 +110,7 @@ def validate_imported_search_binding(binding: object, *, spec: Mapping[str, Any]
     if not isinstance(binding, dict) or set(binding) != fields or binding["schema_version"] != "research.imported-search-binding.v1":
         raise ValueError("ALPHA_DECLARATION_NOT_PUBLISHED")
     declaration = binding["declaration"]
-    if not isinstance(declaration, dict) or declaration.get("schema_version") != "research.alpha-source.v1" or declaration.get("entrypoint") != binding["entrypoint"]:
+    if not isinstance(declaration, dict) or declaration.get("schema_version") not in {"research.alpha-source.v1", "research.alpha-source.v2"} or declaration.get("entrypoint") != binding["entrypoint"]:
         raise ValueError("ALPHA_DECLARATION_NOT_PUBLISHED")
     if not isinstance(binding["source_digest"], str) or not re.fullmatch(r"[a-f0-9]{64}", binding["source_digest"]):
         raise ValueError("ALPHA_SOURCE_DIGEST_MISMATCH")

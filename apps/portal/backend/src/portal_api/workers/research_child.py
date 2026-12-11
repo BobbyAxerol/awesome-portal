@@ -1048,7 +1048,7 @@ def _load_imported_entrypoint(source_text: str, *, expected_entrypoint: str) -> 
         contract = ast.literal_eval(assignment.value)
     except (ValueError, TypeError, MemoryError, RecursionError) as exc:
         raise ValueError("E17 imported Alpha contract is not literal") from exc
-    if not isinstance(contract, dict) or contract.get("schema_version") != "research.alpha-source.v1" or contract.get("entrypoint") != expected_entrypoint:
+    if not isinstance(contract, dict) or contract.get("schema_version") not in {"research.alpha-source.v1", "research.alpha-source.v2"} or contract.get("entrypoint") != expected_entrypoint:
         raise ValueError("E17 imported Alpha contract does not match the admitted source identity")
     warmup = contract.get("warmup_bars")
     required = contract.get("required_columns")
