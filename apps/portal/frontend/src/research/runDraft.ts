@@ -1295,3 +1295,152 @@ export function parameterEntriesFrom(
       };
     });
 }
+
+/* ---------------------------------------- QuantBT 1.3.0 modes & account cfg */
+
+export const Q130_BACKTEST_MODES = [
+  { id: "standard", label: "Standard (3W / WFO)", summary: "Uses the declared three-window or walk-forward protocol." },
+  { id: "mode5_fullset", label: "Mode 5 Full-Set", summary: "Full-sample QuantBT 1.3.0 mode5 calibration (development-only claim)." },
+  { id: "single_pass_replay", label: "Single-Pass Replay", summary: "Full chronological replay with pinned params (zero fold split)." },
+  { id: "portfolio_multi_symbol", label: "Portfolio Multi-Symbol", summary: "Shared-account multi-symbol evaluation across selected symbols." },
+] as const;
+
+export type Q130BacktestMode = (typeof Q130_BACKTEST_MODES)[number]["id"];
+
+export const OKX_CORE_5_SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "DOGEUSDT", "BNBUSDT"] as const;
+
+export const Q130_EXEC_MODES = [
+  "signal_notional",
+  "pct_equity",
+  "fill_replay",
+  "intrabar_bracket_chronological",
+  "taker_quantbt",
+  "limit_timeout_k5",
+  "adaptive_twap_2pct",
+  "hybrid_twap",
+] as const;
+
+export interface Q130AccountConfig {
+  initialCapitalUsd: string;
+  marginMode: "CROSS" | "ISOLATED";
+  leverage: string;
+  navPct: string;
+  execMode: string;
+  makerFeeBps: string;
+  takerFeeBps: string;
+  slippageBps: string;
+  omsMode: "NETTING" | "HEDGING";
+}
+
+export const DEFAULT_Q130_ACCOUNT_CONFIG: Q130AccountConfig = {
+  initialCapitalUsd: "20000",
+  marginMode: "CROSS",
+  leverage: "5",
+  navPct: "100",
+  execMode: "signal_notional",
+  makerFeeBps: "2",
+  takerFeeBps: "5",
+  slippageBps: "2",
+  omsMode: "NETTING",
+};
+
+const ACCOUNT_OVERRIDE_KEYS: ReadonlyArray<readonly [keyof Q130AccountConfig, string]> = [
+  ["initialCapitalUsd", "q130_initial_capital_usd"],
+  ["marginMode", "q130_margin_mode"],
+  ["leverage", "q130_leverage"],
+  ["navPct", "q130_nav_pct"],
+  ["execMode", "q130_exec_mode"],
+  ["makerFeeBps", "q130_maker_fee_bps"],
+  ["takerFeeBps", "q130_taker_fee_bps"],
+  ["slippageBps", "q130_slippage_bps"],
+  ["omsMode", "q130_oms_mode"],
+];
+
+export function readQ130Mode(draft: RunDraft): Q130BacktestMode {
+  const raw = draft.optimizationConfigOverrides.q130_mode;
+  if (raw === "mode5_fullset" || raw === "single_pass_replay" || raw === "portfolio_multi_symbol") {
+    return raw;
+  }
+  return "standard";
+}
+
+export function patchQ130Mode(draft: RunDraft, mode: Q130BacktestMode): Partial<RunDraft> {
+  const next: Record<string, string | number | boolean> = { ...draft.optimizationConfigOverrides };
+  if (mode === "standard") {
+    delete next.q130_mode;
+    delete next.q130_symbols;
+    return { optimizationConfigOverrides: next };
+  }
+  next.q130_mode = mode;
+  if (mode === "portfolio_multi_symbol" && typeof next.q130_symbols !== "string") {
+    next.q130_symbols = OKX_CORE_5_SYMBOLS.join(",");
+  } else if (mode !== "portfolio_multi_symbol") {
+    delete next.q130_symbols;
+  }
+  return { optimizationConfigOverrides: next };
+}
+
+export function readQ130Symbols(draft: RunDraft): string[] {
+  const raw = draft.optimizationConfigOverrides.q130_symbols;
+  if (typeof raw === "string" && raw.trim() !== "") {
+    return raw
+      .split(",")
+      .map((s) => s.trim().toUpperCase())
+      .filter(Boolean);
+  }
+  const fallback = draft.symbol.trim().toUpperCase();
+  return fallback ? [fallback] : [...OKX_CORE_5_SYMBOLS];
+}
+
+export function patchQ130Symbols(draft: RunDraft, symbols: readonly string[]): Partial<RunDraft> {
+  const clean = Array.from(new Set(symbols.map((s) => s.trim().toUpperCase()).filter(Boolean)));
+  const next: Record<string, string | number | boolean> = { ...draft.optimizationConfigOverrides };
+  if (clean.length === 0) {
+    delete next.q130_symbols;
+  } else {
+    next.q130_symbols = clean.join(",").slice(0, 191);
+  }
+  return { optimizationConfigOverrides: next };
+}
+
+export function readQ130AccountConfig(draft: RunDraft): Q130AccountConfig {
+  const cfg = draft.optimizationConfigOverrides;
+  const str = (key: string, def: string) => (cfg[key] !== undefined ? String(cfg[key]) : def);
+  const mm = str("q130_margin_mode", DEFAULT_Q130_ACCOUNT_CONFIG.marginMode);
+  const oms = str("q130_oms_mode", DEFAULT_Q130_ACCOUNT_CONFIG.omsMode);
+  return {
+    initialCapitalUsd: str("q130_initial_capital_usd", DEFAULT_Q130_ACCOUNT_CONFIG.initialCapitalUsd),
+    marginMode: mm === "ISOLATED" ? "ISOLATED" : "CROSS",
+    leverage: str("q130_leverage", DEFAULT_Q130_ACCOUNT_CONFIG.leverage),
+    navPct: str("q130_nav_pct", DEFAULT_Q130_ACCOUNT_CONFIG.navPct),
+    execMode: str("q130_exec_mode", DEFAULT_Q130_ACCOUNT_CONFIG.execMode),
+    makerFeeBps: str("q130_maker_fee_bps", DEFAULT_Q130_ACCOUNT_CONFIG.makerFeeBps),
+    takerFeeBps: str("q130_taker_fee_bps", DEFAULT_Q130_ACCOUNT_CONFIG.takerFeeBps),
+    slippageBps: str("q130_slippage_bps", DEFAULT_Q130_ACCOUNT_CONFIG.slippageBps),
+    omsMode: oms === "HEDGING" ? "HEDGING" : "NETTING",
+  };
+}
+
+export function patchQ130AccountConfig(draft: RunDraft, update: Partial<Q130AccountConfig>): Partial<RunDraft> {
+  const merged: Q130AccountConfig = { ...readQ130AccountConfig(draft), ...update };
+  const next: Record<string, string | number | boolean> = { ...draft.optimizationConfigOverrides };
+  for (const [field, overrideKey] of ACCOUNT_OVERRIDE_KEYS) {
+    const val = merged[field];
+    if (val === DEFAULT_Q130_ACCOUNT_CONFIG[field] || val.trim() === "") {
+      delete next[overrideKey];
+    } else if (
+      field === "initialCapitalUsd" ||
+      field === "leverage" ||
+      field === "navPct" ||
+      field === "makerFeeBps" ||
+      field === "takerFeeBps" ||
+      field === "slippageBps"
+    ) {
+      const parsed = Number(val);
+      next[overrideKey] = Number.isFinite(parsed) ? parsed : val;
+    } else {
+      next[overrideKey] = val;
+    }
+  }
+  return { optimizationConfigOverrides: next };
+}

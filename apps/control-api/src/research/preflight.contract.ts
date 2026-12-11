@@ -51,8 +51,10 @@ export const ResearchRequestedSpecSchema = z.object({
   ]),
   route_params: RouteParameters,
   data: z.object({ dataset_id: Identifier, symbol: z.string().min(1).max(64), timeframe: Identifier }).strict(),
-  protocol: z.enum(["three_window_decay", "advanced"]),
+  protocol: z.enum(["three_window_decay", "advanced", "mode5_fullset", "single_pass_replay", "portfolio_multi_symbol"]),
   windows: z.object({ is: Interval, oos: Interval, holdout: Interval }).strict().optional(),
+  full_window: Interval.optional(),
+  symbols: z.array(z.string().min(1).max(64)).min(1).max(32).optional(),
   walk_forward: z.object({
     start: z.string().min(1).max(64), end_exclusive: z.string().min(1).max(64),
     split_mode: Identifier, frequency: Identifier, window_mode: Identifier,
@@ -89,6 +91,18 @@ export const ResearchRequestedSpecSchema = z.object({
   }
   if (value.protocol === "advanced" && (!value.walk_forward || value.windows)) {
     context.addIssue({ code: z.ZodIssueCode.custom, path: ["protocol"], message: "advanced requires walk_forward and forbids windows." });
+  }
+  if (
+    value.protocol === "mode5_fullset" ||
+    value.protocol === "single_pass_replay" ||
+    value.protocol === "portfolio_multi_symbol"
+  ) {
+    if (value.walk_forward) {
+      context.addIssue({ code: z.ZodIssueCode.custom, path: ["protocol"], message: `${value.protocol} forbids walk_forward.` });
+    }
+    if (!value.full_window && !value.windows) {
+      context.addIssue({ code: z.ZodIssueCode.custom, path: ["full_window"], message: `${value.protocol} requires full_window or windows.` });
+    }
   }
   const expected: Record<string, "intrabar" | "portfolio" | "reactive" | "dca" | undefined> = {
     intrabar_bracket: "intrabar", portfolio: "portfolio", reactive: "reactive", dca_ladder: "dca",

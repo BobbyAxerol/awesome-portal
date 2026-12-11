@@ -134,6 +134,15 @@ import {
   pinnedCount,
   sweptCount,
   usesSpecV2,
+  Q130_BACKTEST_MODES,
+  OKX_CORE_5_SYMBOLS,
+  Q130_EXEC_MODES,
+  readQ130Mode,
+  patchQ130Mode,
+  readQ130Symbols,
+  patchQ130Symbols,
+  readQ130AccountConfig,
+  patchQ130AccountConfig,
 } from "./runDraft";
 import type { AtlasRelease } from "./foundationClient";
 import type { RegistryEntry } from "./alphaImportClient";
@@ -852,6 +861,207 @@ function ProtocolToggle({ draft, patch }: { draft: RunDraft; patch: (change: Par
         </button>
       ))}
     </div>
+  );
+}
+
+function QuantBt130ModeStrip({ draft, patch }: { draft: RunDraft; patch: (change: Partial<RunDraft>) => void }) {
+  const activeMode = readQ130Mode(draft);
+  const activeMeta = Q130_BACKTEST_MODES.find((item) => item.id === activeMode) ?? Q130_BACKTEST_MODES[0];
+  const selectedSymbols = readQ130Symbols(draft);
+  const symbolPool = Array.from(new Set([...OKX_CORE_5_SYMBOLS, ...selectedSymbols]));
+
+  const toggleSymbol = (sym: string) => {
+    const exists = selectedSymbols.includes(sym);
+    const next = exists ? selectedSymbols.filter((item) => item !== sym) : [...selectedSymbols, sym];
+    if (next.length === 0) return;
+    patch(patchQ130Symbols(draft, next));
+  };
+
+  return (
+    <div
+      className="flex flex-col gap-2 rounded-[6px] border px-3 py-2"
+      style={{ borderColor: "var(--line-soft)", background: "var(--paper)" }}
+      data-q130-mode-strip
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="mono text-[9.5px] uppercase tracking-[.06em]" style={{ color: "var(--ink-faint)" }}>
+          QuantBT 1.3.0 Engine Mode
+        </span>
+        <span className="mono text-[9.5px]" style={{ color: "var(--ink-soft)" }}>
+          {activeMeta.summary}
+        </span>
+      </div>
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="QuantBT 1.3.0 Engine Mode">
+        {Q130_BACKTEST_MODES.map((item) => {
+          const selected = activeMode === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              data-q130-mode={item.id}
+              data-selected={selected}
+              title={item.summary}
+              onClick={() => patch(patchQ130Mode(draft, item.id))}
+              className="mono rounded-[5px] border px-2.5 py-1 text-[10px]"
+              style={{
+                borderColor: selected ? "var(--accent)" : "var(--line)",
+                background: selected ? "var(--accent-soft)" : "var(--paper-raised)",
+                color: selected ? "var(--accent)" : "var(--ink-soft)",
+              }}
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+      {activeMode === "portfolio_multi_symbol" ? (
+        <div className="flex flex-col gap-1.5 pt-1" data-q130-symbols>
+          <span className="mono text-[9.5px]" style={{ color: "var(--ink-soft)" }}>
+            Portfolio Multi-Symbol Basket ({selectedSymbols.length} selected)
+          </span>
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Portfolio Multi-Symbol Basket">
+            {symbolPool.map((sym) => {
+              const checked = selectedSymbols.includes(sym);
+              return (
+                <button
+                  key={sym}
+                  type="button"
+                  data-q130-symbol={sym}
+                  data-selected={checked}
+                  onClick={() => toggleSymbol(sym)}
+                  className="mono rounded-[5px] border px-2 py-0.5 text-[10px]"
+                  style={{
+                    borderColor: checked ? "var(--accent)" : "var(--line)",
+                    background: checked ? "var(--accent-soft)" : "var(--paper-raised)",
+                    color: checked ? "var(--accent)" : "var(--ink-soft)",
+                  }}
+                >
+                  {sym}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function QuantBt130AccountPanel({ draft, patch }: { draft: RunDraft; patch: (change: Partial<RunDraft>) => void }) {
+  const cfg = readQ130AccountConfig(draft);
+  const update = (change: Parameters<typeof patchQ130AccountConfig>[1]) => patch(patchQ130AccountConfig(draft, change));
+  return (
+    <details
+      className="rounded-[6px] border px-3 py-2"
+      style={{ borderColor: "var(--line-soft)", background: "var(--paper)" }}
+      data-account-config
+    >
+      <summary className="mono cursor-pointer select-none text-[10px]" style={{ color: "var(--ink-soft)" }}>
+        Account, Margin &amp; Execution Config (QuantBT 1.3.0) · {cfg.marginMode} {cfg.leverage}x · {cfg.navPct}% NAV · ${cfg.initialCapitalUsd} · {cfg.execMode}
+      </summary>
+      <div className="mt-2.5 flex flex-wrap gap-2.5">
+        <Field label="Initial capital ($)">
+          <input
+            className={INPUT_CLASS}
+            style={inputStyle()}
+            aria-label="Initial capital USD"
+            data-account-field="initialCapitalUsd"
+            value={cfg.initialCapitalUsd}
+            onChange={(e) => update({ initialCapitalUsd: e.target.value })}
+          />
+        </Field>
+        <Field label="Margin mode">
+          <select
+            className={INPUT_CLASS}
+            style={inputStyle()}
+            aria-label="Margin mode"
+            data-account-field="marginMode"
+            value={cfg.marginMode}
+            onChange={(e) => update({ marginMode: e.target.value === "ISOLATED" ? "ISOLATED" : "CROSS" })}
+          >
+            <option value="CROSS">CROSS</option>
+            <option value="ISOLATED">ISOLATED</option>
+          </select>
+        </Field>
+        <Field label="Leverage (x)">
+          <input
+            className={INPUT_CLASS}
+            style={inputStyle()}
+            aria-label="Leverage multiplier"
+            data-account-field="leverage"
+            value={cfg.leverage}
+            onChange={(e) => update({ leverage: e.target.value })}
+          />
+        </Field>
+        <Field label="NAV allocation (%)">
+          <input
+            className={INPUT_CLASS}
+            style={inputStyle()}
+            aria-label="NAV allocation percent"
+            data-account-field="navPct"
+            value={cfg.navPct}
+            onChange={(e) => update({ navPct: e.target.value })}
+          />
+        </Field>
+        <Field label="Execution model">
+          <select
+            className={INPUT_CLASS}
+            style={inputStyle()}
+            aria-label="Execution model"
+            data-account-field="execMode"
+            value={cfg.execMode}
+            onChange={(e) => update({ execMode: e.target.value })}
+          >
+            {Q130_EXEC_MODES.map((m) => (
+              <option key={m} value={m}>{m}</option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Maker fee (bps)">
+          <input
+            className={INPUT_CLASS}
+            style={inputStyle()}
+            aria-label="Maker fee bps"
+            data-account-field="makerFeeBps"
+            value={cfg.makerFeeBps}
+            onChange={(e) => update({ makerFeeBps: e.target.value })}
+          />
+        </Field>
+        <Field label="Taker fee (bps)">
+          <input
+            className={INPUT_CLASS}
+            style={inputStyle()}
+            aria-label="Taker fee bps"
+            data-account-field="takerFeeBps"
+            value={cfg.takerFeeBps}
+            onChange={(e) => update({ takerFeeBps: e.target.value })}
+          />
+        </Field>
+        <Field label="Slippage (bps)">
+          <input
+            className={INPUT_CLASS}
+            style={inputStyle()}
+            aria-label="Slippage bps"
+            data-account-field="slippageBps"
+            value={cfg.slippageBps}
+            onChange={(e) => update({ slippageBps: e.target.value })}
+          />
+        </Field>
+        <Field label="OMS mode">
+          <select
+            className={INPUT_CLASS}
+            style={inputStyle()}
+            aria-label="OMS mode"
+            data-account-field="omsMode"
+            value={cfg.omsMode}
+            onChange={(e) => update({ omsMode: e.target.value === "HEDGING" ? "HEDGING" : "NETTING" })}
+          >
+            <option value="NETTING">NETTING</option>
+            <option value="HEDGING">HEDGING</option>
+          </select>
+        </Field>
+      </div>
+    </details>
   );
 }
 
@@ -1695,6 +1905,7 @@ function WindowsStep({
         </>
       ) : null}
       {recipesOffered ? null : <ProtocolToggle draft={draft} patch={setup.status === "served" ? switchProtocol : patch} />}
+      <QuantBt130ModeStrip draft={draft} patch={patch} />
       {setup.status !== "served" ? <WindowPrefillNote draft={draft} plan={prefillPlan} warmupBars={warmupBars} /> : null}
       {draft.protocol === "three_window_decay" ? (
         <div className="flex flex-col gap-2" data-three-window>
@@ -2554,6 +2765,8 @@ function OptimizationStep({
           />
         </Field>
       </div>
+
+      <QuantBt130AccountPanel draft={draft} patch={patch} />
 
       {/* A copied run (or a typed value) can sit outside the submission profile
           the Atlas lists. It is kept as entered — never replaced — and said so;

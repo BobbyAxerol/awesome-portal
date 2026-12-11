@@ -28,7 +28,8 @@ export function declarationConditions(spec: ResearchRequestedSpec, metadata: z.i
     trials: ["optuna_trials"], seed: ["random_seed"], optimization_mode: ["optimization_mode"], optimization_schedule: ["optimization_schedule"],
     early_stopping: ["early_stopping"], route_params: ["route_params"], optimizer_overrides: ["optimization_config"], parameter_overrides: ["parameter_space_overrides"],
     fold_frequency: ["walk_forward", "frequency"], window_mode: ["walk_forward", "window_mode"], inner_validation: ["walk_forward", "inner"],
-    span: ["walk_forward"], profile_folds: ["walk_forward"], fold_plan: spec.protocol === "advanced" ? ["walk_forward"] : ["windows"],
+    span: ["walk_forward"], profile_folds: ["walk_forward"],
+    fold_plan: spec.protocol === "advanced" ? ["walk_forward"] : spec.full_window ? ["full_window"] : ["windows"],
     warmup: ["walk_forward", "start"],
   };
   const add = (key: string, pass: boolean | null, reason: string, observed: unknown, required: string, field_path = paths[key]) => rows.push({
@@ -48,7 +49,14 @@ export function declarationConditions(spec: ResearchRequestedSpec, metadata: z.i
     narrow(row => row.symbol === spec.data.symbol, "PROFILE_SYMBOL_NOT_ADMITTED", ["data", "symbol"]);
     narrow(row => row.timeframe === spec.data.timeframe, "PROFILE_TIMEFRAME_NOT_ADMITTED", ["data", "timeframe"]);
   }
-  narrow(row => row.protocol === spec.protocol, "PROFILE_PROTOCOL_NOT_ADMITTED", ["protocol"]);
+  const q130ExtendedProtocol = spec.protocol === "mode5_fullset" || spec.protocol === "single_pass_replay" || spec.protocol === "portfolio_multi_symbol";
+  narrow(
+    row => q130ExtendedProtocol && spec.client.engine_release_id === "er_quantbt_130"
+      ? (row.protocol === "three_window_decay" || row.protocol === "advanced")
+      : row.protocol === spec.protocol,
+    "PROFILE_PROTOCOL_NOT_ADMITTED",
+    ["protocol"],
+  );
   narrow(row => row.execution_route === spec.execution_route, "PROFILE_ROUTE_NOT_ADMITTED", ["execution_route"]);
   narrow(row => row.optimization_mode === spec.optimization_mode, "PROFILE_MODE_NOT_ADMITTED", ["optimization_mode"]);
   narrow(row => row.optimization_schedule === spec.optimization_schedule, "PROFILE_SCHEDULE_NOT_ADMITTED", ["optimization_schedule"]);
@@ -84,8 +92,10 @@ export function declarationConditions(spec: ResearchRequestedSpec, metadata: z.i
     add("early_stopping", stopping === null, stopping?.reason_code ?? "PROFILE_EARLY_STOPPING_NOT_ADMITTED",
       spec.early_stopping, earlyStoppingPolicy(profile) === "OPTIONAL" ? `null or 1…${spec.optuna_trials} per study` : "null");
     add("route_params", Object.keys(spec.route_params).length === 0, "PROFILE_ROUTE_PARAMS_NOT_ADMITTED", Object.keys(spec.route_params).length, "0 overrides");
-    add("optimizer_overrides", Object.keys(spec.optimization_config).length === 0,
-      "PROFILE_OPTIMIZER_OVERRIDES_NOT_ADMITTED", Object.keys(spec.optimization_config).length, "0 overrides");
+    const optKeys = Object.keys(spec.optimization_config);
+    const q130ConfigOnly = spec.client.engine_release_id === "er_quantbt_130" && optKeys.length > 0 && optKeys.every(k => k.startsWith("q130_"));
+    add("optimizer_overrides", optKeys.length === 0 || q130ConfigOnly,
+      "PROFILE_OPTIMIZER_OVERRIDES_NOT_ADMITTED", optKeys.length, "0 overrides");
     if (profile.protocol === "three_window_decay" && profile.parameter_policy !== "DECLARED_PINS_ONLY"
         && profile.parameter_policy !== "DELTA_SEARCH_WITH_QUALIFIED_PINS" && profile.parameter_policy !== "DECLARED_SEARCH_WITH_PINS") add("parameter_overrides", spec.parameter_space_overrides.length === 0,
       "FIXED_PROFILE_PARAMETER_OVERRIDES_NOT_ADMITTED", spec.parameter_space_overrides.length, "0 overrides");
