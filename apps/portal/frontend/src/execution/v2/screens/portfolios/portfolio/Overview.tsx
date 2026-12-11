@@ -462,11 +462,12 @@ function CapitalCard({ ctx }: { ctx: TabCtx }) {
       case "returned_capital": {
         if (cf.returnedCapital == null) return { node: null, found: false };
         const ev = summarizePfFlowEvents(cf.events, "RETURNED");
+        const firstRetTs = cf.events?.filter((e) => e.kind === "RETURNED").sort((a, b) => a.tsMs - b.tsMs)[0]?.tsMs ?? null;
         const princ = cf.returnedPrincipal ?? obs.returnedPrincipal;
         const rPnl = cf.returnedRealizedPnl ?? obs.returnedRealizedPnl;
         const rNum = rPnl != null ? Number(rPnl) : NaN;
         const splitSub = princ != null && rPnl != null && Number.isFinite(rNum) && Math.abs(rNum) > 0.01
-          ? `${ev.short ? `${ev.short} · ` : ""}Princ. ${Number(princ).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${rNum >= 0 ? "+" : ""}${rNum.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+          ? `${firstRetTs !== null ? `${formatObsDateShort(firstRetTs)} · ` : ""}Princ. ${Number(princ).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${rNum >= 0 ? "+" : ""}${rNum.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
           : ev.short;
         return {
           found: true,

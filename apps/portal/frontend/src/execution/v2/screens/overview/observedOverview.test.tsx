@@ -359,4 +359,115 @@ describe("observed ON: the four TS caveats, no margin, lane off", () => {
     expect(liveBtn.querySelector(".exec-ov-beacon")?.getAttribute("data-live")).toBe("false");
     expect(document.querySelector(".exec-ov-v2")?.getAttribute("data-live-pulse")).toBe("false");
   });
+
+  it("treats fund-wide Budget & Headroom as Unbounded when any active portfolio is uncapped", async () => {
+    const obs = structuredClone(cases.paper) as { figures: Array<Record<string, unknown>> };
+    const api: ExecutionApi = {
+      ...httpApi(),
+      withReadSignal: undefined,
+      getObservedOverview: vi.fn(async () => ({ ok: true as const, value: readObservedOverview(obs) as ObservedOverview })),
+      getObservedPortfolios: vi.fn(async () => ({
+        ok: true as const,
+        value: {
+          environment: "paper",
+          profileId: "PAPER_OKX_SWAP",
+          window: "90d" as const,
+          asOfMs: Date.parse("2026-12-11T05:15:00Z"),
+          portfolios: [
+            {
+              portfolioId: "pf_capped",
+              name: "crossec-v1-paper",
+              baseCurrency: "USDT",
+              owner: null,
+              environments: ["paper"],
+              state: "ACTIVE",
+              nav: "1260000",
+              netPnl: "0",
+              realizedPnl: "0",
+              unrealizedPnl: "0",
+              netExternalFlows: "1260000",
+              returnFraction: "0",
+              maxDrawdownFraction: "0",
+              concentrationFraction: null,
+              observedScore: null,
+              approvedBudget: "1260000",
+              allocatedTotal: "1260000",
+              headroom: "0",
+              balanceTotal: "1260000",
+              balanceFree: "1260000",
+              balanceLocked: "0",
+              windowDays: 26,
+              sourceKind: "CORE_OBSERVED" as const,
+              capitalFlow: {
+                currency: "USDT",
+                initialFunds: "740000",
+                addedFunds: "1120000",
+                returnedCapital: "600000",
+                netExternalFlows: "1260000",
+                nav: "1260000",
+                realizedPnl: "0",
+                unrealizedPnl: "0",
+                netPnl: "0",
+                budget: "1260000",
+                approvedBudget: "1260000",
+                allocatedTotal: "1260000",
+                headroom: "0",
+                balanceTotal: "1260000",
+                alphas: [],
+              },
+            },
+            {
+              portfolioId: "pf_uncapped",
+              name: "dynamic-grid-v1-paper",
+              baseCurrency: "USDT",
+              owner: null,
+              environments: ["paper"],
+              state: "ACTIVE",
+              nav: "80000",
+              netPnl: "0",
+              realizedPnl: "0",
+              unrealizedPnl: "0",
+              netExternalFlows: "70899.22",
+              returnFraction: "0",
+              maxDrawdownFraction: "0",
+              concentrationFraction: null,
+              observedScore: null,
+              approvedBudget: null,
+              allocatedTotal: "40000",
+              headroom: null,
+              balanceTotal: "80000",
+              balanceFree: "80000",
+              balanceLocked: "0",
+              windowDays: 16,
+              sourceKind: "CORE_OBSERVED" as const,
+              capitalFlow: {
+                currency: "USDT",
+                initialFunds: "20000",
+                addedFunds: "80000",
+                returnedCapital: "29100.78",
+                netExternalFlows: "70899.22",
+                nav: "80000",
+                realizedPnl: "0",
+                unrealizedPnl: "0",
+                netPnl: "0",
+                budget: null,
+                approvedBudget: null,
+                allocatedTotal: "40000",
+                headroom: null,
+                balanceTotal: "80000",
+                alphas: [],
+              },
+            },
+          ],
+        },
+      })),
+    };
+    mount(api, true);
+    await loaded();
+    await waitFor(() => expect(screen.getByRole("table", { name: "Capital" }).textContent).toContain("1,300,000.00 USDT"));
+    const capText = screen.getByRole("table", { name: "Capital" }).textContent ?? "";
+    expect(capText).toContain("Unbounded");
+    expect(capText).toContain("Partial cap 1,260,000.00 USDT · 1 uncapped");
+    expect(screen.getByLabelText("Observed allocation ratio").textContent).toContain("Allocated vs Net funded");
+  });
 });

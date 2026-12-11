@@ -135,6 +135,9 @@ interface ObsCapitalBucket {
   recalling: number; hasRecalling: boolean;
   headroom: number; hasHeadroom: boolean;
   archivedResidual: number; hasArchivedResidual: boolean;
+  cappedPortfolioCount: number;
+  uncappedPortfolioCount: number;
+  uncappedPortfolioNames: string[];
   events: ObservedCapitalFlowEvent[];
 }
 
@@ -163,6 +166,9 @@ function aggregateObservedCapital(portfolios: readonly ObservedPortfolioItem[] |
       recalling: 0, hasRecalling: false,
       headroom: 0, hasHeadroom: false,
       archivedResidual: 0, hasArchivedResidual: false,
+      cappedPortfolioCount: 0,
+      uncappedPortfolioCount: 0,
+      uncappedPortfolioNames: [],
       events: [],
     };
     const addM = (
@@ -188,7 +194,15 @@ function aggregateObservedCapital(portfolios: readonly ObservedPortfolioItem[] |
     addM(p.capitalFlow.netPnl ?? p.netPnl, "netPnl", "hasNetPnl");
     addM(p.capitalFlow.archivedRealizedPnl ?? p.archivedRealizedPnl, "archivedRealized", "hasArchivedRealized");
     // Explicit approved cap only — never fabricate budget = allocated
-    addM(p.capitalFlow.approvedBudget ?? p.approvedBudget ?? p.capitalFlow.budget, "budget", "hasBudget");
+    const budgetRaw = p.capitalFlow.approvedBudget ?? p.approvedBudget ?? p.capitalFlow.budget;
+    addM(budgetRaw, "budget", "hasBudget");
+    const allocRawNum = Number(p.allocatedTotal ?? p.capitalFlow.allocatedTotal ?? 0);
+    if (budgetRaw !== null && budgetRaw !== undefined && budgetRaw !== "" && Number.isFinite(Number(budgetRaw))) {
+      cur.cappedPortfolioCount += 1;
+    } else if (Number.isFinite(allocRawNum) && allocRawNum > 0) {
+      cur.uncappedPortfolioCount += 1;
+      cur.uncappedPortfolioNames.push(p.name);
+    }
     addM(p.balanceTotal ?? p.capitalFlow.balanceTotal, "balance", "hasBalance");
     addM(p.balanceFree ?? p.capitalFlow.balanceFree, "balanceFree", "hasBalanceFree");
     addM(p.cashLocked ?? p.balanceLocked ?? p.capitalFlow.cashLocked, "cashLocked", "hasCashLocked");
@@ -1071,7 +1085,36 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
                   signed: true,
                   extraHint: () => "Realized + Unrealized",
                 });
-                case "current_budget": return renderObsCapital("hasBudget", "budget");
+                case "current_budget": {
+                  const partialUncapped = obsEntries.filter(([, v]) => v.uncappedPortfolioCount > 0);
+                  if (partialUncapped.length > 0) {
+                    return (
+                      <div className="exec-ov-lines">
+                        {obsEntries.map(([ccy, v]) => {
+                          if (v.uncappedPortfolioCount === 0 && v.hasBudget) {
+                            const formatted = seriesValueText({ unit: "MONEY", ratioScale: null, currency: ccy }, String(v.budget));
+                            return (
+                              <span key={ccy} className="exec-ov-cap-cell">
+                                <span className="exec-ov-num" title={`${v.budget} ${ccy}`}><FigureUnit text={formatted} /></span>
+                              </span>
+                            );
+                          }
+                          const partialCapHint = v.hasBudget && v.budget > 0
+                            ? `Partial cap ${seriesValueText({ unit: "MONEY", ratioScale: null, currency: ccy }, String(v.budget))} · ${v.uncappedPortfolioCount} uncapped`
+                            : `${v.uncappedPortfolioCount} uncapped`;
+                          const tip = `Uncapped portfolios: ${v.uncappedPortfolioNames.join(", ")}`;
+                          return (
+                            <span key={ccy} className="exec-ov-cap-cell">
+                              <span className="exec-ov-na" title={tip}>Unbounded</span>
+                              <span className="exec-ov-cap-sub" title={tip}>{partialCapHint}</span>
+                            </span>
+                          );
+                        })}
+                      </div>
+                    );
+                  }
+                  return renderObsCapital("hasBudget", "budget");
+                }
                 case "balance_total": return renderObsCapital("hasBalance", "balance", {
                   extraHint: (b, ccy) => b.hasArchivedResidual ? `Active only · Arch. ${seriesValueText({ unit: "MONEY", ratioScale: null, currency: ccy }, String(b.archivedResidual))}` : null,
                 });
@@ -1080,7 +1123,12 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
                 });
                 case "allocation": return renderObsCapital("hasAllocated", "allocated");
                 case "recalling": return renderObsCapital("hasRecalling", "recalling");
-                case "headroom": return renderObsCapital("hasHeadroom", "headroom");
+                case "headroom": {
+                  if (obsEntries.some(([, v]) => v.uncappedPortfolioCount > 0)) {
+                    return null;
+                  }
+                  return renderObsCapital("hasHeadroom", "headroom");
+                }
                 default: return null;
               }
             };
@@ -1170,9 +1218,9 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
                   </tbody>
                 </table>
                 <BudgetBar list={statements} />
-                {!publishes(statements, "current_budget") && obsEntries.some(([, v]) => v.hasBudget && v.hasAllocated && v.budget > 0) ? (
+                {!publishes(statements, "current_budget") && obsEntries.some(([, v]) => v.hasBudget && v.uncappedPortfolioCount === 0 && v.hasAllocated && v.budget > 0) ? (
                   <div className="exec-ov-cap-meters" aria-label="Observed capital utilization">
-                    {obsEntries.filter(([, v]) => v.hasBudget && v.hasAllocated && v.budget > 0).map(([ccy, v]) => {
+                    {obsEntries.filter(([, v]) => v.hasBudget && v.uncappedPortfolioCount === 0 && v.hasAllocated && v.budget > 0).map(([ccy, v]) => {
                       const pct = Math.max(0, Math.min(100, Math.round((v.allocated / v.budget) * 1000) / 10));
                       const allocText = seriesValueText({ unit: "MONEY", ratioScale: null, currency: ccy }, String(v.allocated));
                       const budgetText = seriesValueText({ unit: "MONEY", ratioScale: null, currency: ccy }, String(v.budget));
@@ -1190,9 +1238,9 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
                       );
                     })}
                   </div>
-                ) : !publishes(statements, "current_budget") && obsEntries.some(([, v]) => !v.hasBudget && v.hasAllocated && v.hasNetExternal && v.netExternal > 0) ? (
+                ) : !publishes(statements, "current_budget") && obsEntries.some(([, v]) => (!v.hasBudget || v.uncappedPortfolioCount > 0) && v.hasAllocated && v.hasNetExternal && v.netExternal > 0) ? (
                   <div className="exec-ov-cap-meters" aria-label="Observed allocation ratio">
-                    {obsEntries.filter(([, v]) => !v.hasBudget && v.hasAllocated && v.hasNetExternal && v.netExternal > 0).map(([ccy, v]) => {
+                    {obsEntries.filter(([, v]) => (!v.hasBudget || v.uncappedPortfolioCount > 0) && v.hasAllocated && v.hasNetExternal && v.netExternal > 0).map(([ccy, v]) => {
                       const pct = Math.max(0, Math.min(100, Math.round((v.allocated / v.netExternal) * 1000) / 10));
                       const allocText = seriesValueText({ unit: "MONEY", ratioScale: null, currency: ccy }, String(v.allocated));
                       const fundedText = seriesValueText({ unit: "MONEY", ratioScale: null, currency: ccy }, String(v.netExternal));

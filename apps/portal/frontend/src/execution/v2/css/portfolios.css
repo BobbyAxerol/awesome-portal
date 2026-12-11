@@ -755,33 +755,58 @@ select.exec-pf-select {
 /* Capital statements: label left, value right, one row per statement. */
 .exec-pf-captable {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   font: var(--exec-font-data);
   color: var(--ink-soft);
 }
 .exec-pf-captable th {
-  padding: 6px 0;
+  width: 38%;
+  padding: 6px 8px 6px 0;
   font: var(--exec-font-body);
   color: var(--ink-soft);
   text-align: left;
   text-transform: none;
   letter-spacing: normal;
+  vertical-align: top;
+  overflow-wrap: break-word;
   border-bottom: 1px solid var(--line-soft);
 }
+.exec-pf-captable tr.exec-pf-grp th {
+  width: auto;
+  padding-right: 0;
+}
 .exec-pf-captable td {
-  padding: 6px 0;
+  width: 62%;
+  padding: 6px 0 6px 8px;
   text-align: right;
+  vertical-align: top;
+  min-width: 0;
+  overflow-wrap: break-word;
   border-bottom: 1px solid var(--line-soft);
 }
 .exec-pf-capval {
-  display: inline-flex;
+  display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 1px;
+  gap: 2px;
+  min-width: 0;
+  max-width: 100%;
+}
+.exec-pf-capval > .exec-pf-num,
+.exec-pf-captable td > .exec-pf-num {
+  white-space: nowrap;
+  max-width: 100%;
 }
 .exec-pf-capsub {
+  display: block;
+  max-width: 100%;
   font: var(--exec-font-label);
+  line-height: 1.3;
   color: var(--ink-faint);
+  white-space: normal;
+  text-align: right;
+  overflow-wrap: anywhere;
 }
 .exec-pf-cap-meter {
   margin-top: var(--space-2);
