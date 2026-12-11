@@ -15,6 +15,7 @@ import { SplitScreen } from "./SplitDetail";
 import { RouteCursorNotice } from "./CursorNotice";
 import { observedFoldsFor, useEvidenceCursor, type EvidenceCursor } from "./evidenceCursor";
 import { useSplit } from "./useSplit";
+import { ResearchAiNativeEntryRow } from "./ResearchAiNativeEntryRow";
 
 export function SplitRoute() {
   const { runId = "" } = useParams<{ runId: string }>();
@@ -72,6 +73,10 @@ export function SplitRouteBody({
   }, [clampToObserved, observed, knownKey, cursor.fold]);
 
   return (
+    <>
+      {embedded || split.refusal !== null || split.state.state === "denied" || (split.detail === null && split.retained === null) ? null : (
+        <ResearchAiNativeEntryRow runId={runId} from="split_detail" />
+      )}
       <SplitScreen
         runId={runId}
         workspaceId={search.get("workspace_id") || undefined}
@@ -86,5 +91,6 @@ export function SplitRouteBody({
       onReread={split.reread}
       embedded={embedded}
     />
+    </>
   );
 }

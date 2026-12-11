@@ -228,7 +228,7 @@ export function Sidebar({
                     end={end}
                     className={({ isActive }) => `portal-navitem${(isActive && !shadowed) || feature.id === screenOwnerId ? " portal-navitem-active" : ""}`}
                     aria-current={shadowed ? "false" : undefined}
-                    style={{ opacity: off !== null ? 0.55 : previewMounted ? 1 : presentation.opacity }}
+                    style={{ opacity: off !== null ? 0.55 : previewMounted || feature.id === "AI_NATIVE_LOOP" ? 1 : presentation.opacity }}
                     title={off !== null ? `${label} — ${off}` : collapsed ? `${label} — ${feature.description}` : feature.description}
                     data-maturity={feature.maturity}
                     data-runtime={off !== null ? "off" : undefined}

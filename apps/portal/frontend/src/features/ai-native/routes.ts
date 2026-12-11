@@ -134,7 +134,12 @@ export const NAVIGATION_TARGETS = {
      run id percent-encoded, nothing else carried. */
   ai_native_read: (ref: string | null) => (ref ? readResultsPath(ref) : AI_NATIVE_READ),
   evidence_hub: (ref: string | null) => (ref ? runScreenPath(ref, "hub") : null),
+  split_detail: (ref: string | null) => (ref ? runScreenPath(ref, "split") : null),
+  search_detail: (ref: string | null) => (ref ? runScreenPath(ref, "search") : null),
+  freeze_detail: (ref: string | null) => (ref ? runScreenPath(ref, "freeze") : null),
   execute_replay: (ref: string | null) => (ref ? runScreenPath(ref, "execute") : null),
+  run_report: (ref: string | null) => (ref ? runScreenPath(ref, "report") : null),
+  release_candidate: (ref: string | null) => (ref ? runScreenPath(ref, "release-candidate") : null),
   /* `Send to full verification`: New Run. S12-P4A (VD-F04-1 closed): with a registered version it opens New Run bound to it
      through New Run's own prefill query (`?alpha=&av=`, percent-encoded, never parsed here); New Run submits nothing by itself. */
   new_run: (_ref: string | null = null, binding?: NewRunBinding | null) =>

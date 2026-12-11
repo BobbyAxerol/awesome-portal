@@ -31,7 +31,8 @@ import type {
 } from "./foundationClient";
 import { ResearchPanel } from "./ResearchPanel";
 import { PageHeader } from "./PageHeader";
-import { isAiNativeEntryKey, journeyCardScope, needsAlphaToOpen, needsRunToOpen, opensWithRunId, pickRunHref, resolveJourneyCardRoute } from "./screenRoutes";
+import { isAiNativeEntryKey, journeyCardScope, needsAlphaToOpen, needsRunToOpen, opensWithRunId, pickRunHref, resolveJourneyCardRoute, resolveScreenRoute } from "./screenRoutes";
+import { aiNativeEntryPath } from "../features/ai-native/state/returnContext";
 import type { AiNativeAvailabilityView } from "../features/ai-native/state/entryAvailability"; // A3-G (B4)
 import type { ResearchState } from "./state";
 import { CursorNotice } from "./CursorNotice";
@@ -271,7 +272,30 @@ export function isOffSequence(card: Pick<JourneyCard, "target_key">): boolean {
   return OFF_SEQUENCE_KEYS.includes(card.target_key);
 }
 
-function PhaseRow({ phase, runId, aiNative }: { phase: JourneyPhase; runId: string | null; aiNative?: AiNativeAvailabilityView }) {
+function PhaseRow({
+  phase,
+  runId,
+  aiNative,
+  revision,
+}: {
+  phase: JourneyPhase;
+  runId: string | null;
+  aiNative?: AiNativeAvailabilityView;
+  revision?: number;
+}) {
+  const cleanV5 = (revision ?? 0) >= 5;
+  const hidePaperSoon = cleanV5 && import.meta.env.VITE_EXECUTION_PREVIEW_ENABLED === "true";
+  const researchKeys = cleanV5
+    ? new Set(phase.cards.filter((c) => c.target_kind === "RESEARCH_SCREEN").map((c) => c.target_key))
+    : null;
+  const visibleCards = cleanV5
+    ? phase.cards.filter((card) => {
+        if (card.card_id === "login") return false;
+        if (hidePaperSoon && card.card_id === "paper-soon") return false;
+        if (card.target_kind === "SHIPPED" && researchKeys?.has(card.target_key)) return false;
+        return true;
+      })
+    : phase.cards;
   return (
     <section className="flex flex-wrap items-start gap-3.5" data-phase={phase.phase_id}>
       <div className="w-[150px] flex-none pt-1.5">
@@ -286,11 +310,11 @@ function PhaseRow({ phase, runId, aiNative }: { phase: JourneyPhase; runId: stri
         className="flex min-w-0 flex-1 flex-wrap items-stretch gap-2 border-l-2 py-1.5 pl-3.5"
         style={{ borderColor: "var(--line-soft)" }}
       >
-        {phase.cards.map((card, index) => (
+        {visibleCards.map((card, index) => (
           /* The arrow leads the card it points at, in the same non-wrapping group: when the
              row wraps it starts the next line instead of dangling at the right edge. */
           <span key={card.card_id} className="flex min-w-0 max-w-[320px] flex-1 items-stretch gap-2 max-[720px]:basis-full min-[721px]:min-w-[200px]" data-card-group>
-            {index > 0 && !isOffSequence(card) && !isOffSequence(phase.cards[index - 1]) ? (
+            {index > 0 && !isOffSequence(card) && !isOffSequence(visibleCards[index - 1]) ? (
               <span aria-hidden="true" data-arrow className="self-center text-[12px]" style={{ color: "var(--line-strong)" }}>
                 →
               </span>
@@ -422,6 +446,54 @@ export function JourneyMap({ descriptor, inspection, state, linkProblems = [], r
         </div>
       </PageHeader>
 
+      <div
+        className="no-print flex flex-wrap items-center justify-between gap-2 rounded border px-3 py-2 text-[11px]"
+        style={{ borderColor: "var(--line)", background: "var(--paper-raised)" }}
+        data-research-loop-strip
+      >
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="mono text-[10px] font-semibold uppercase tracking-[0.06em]" style={{ color: "var(--ink-faint)" }}>
+            Research loop
+          </span>
+          <Link to={resolveScreenRoute("alpha_import") ?? "/research/quantbt/alpha-import"} className="rounded border px-2 py-0.5 font-medium" style={{ borderColor: "var(--line)", color: "var(--ink)" }}>
+            Alpha Import
+          </Link>
+          <span aria-hidden="true" style={{ color: "var(--line-strong)" }}>→</span>
+          <Link to={libraryHref()} className="rounded border px-2 py-0.5 font-medium" style={{ borderColor: "var(--line)", color: "var(--ink)" }}>
+            Run Library
+          </Link>
+          <span aria-hidden="true" style={{ color: "var(--ink-faint)" }}>·</span>
+          <Link to={resolveScreenRoute("new_run") ?? "/research/quantbt/runs/new"} className="rounded border px-2 py-0.5 font-medium" style={{ borderColor: "var(--line)", color: "var(--ink)" }}>
+            New Run
+          </Link>
+          <span aria-hidden="true" style={{ color: "var(--accent)" }}>⇄</span>
+          <Link
+            to={aiNativeEntryPath("ai_native_loop", { from: "journey_map", fromRef: runId })}
+            className="rounded border px-2 py-0.5 font-semibold"
+            style={{ borderColor: "var(--accent)", color: "var(--accent)" }}
+            data-loop-ai-native
+          >
+            AI Native Loop
+          </Link>
+        </div>
+        <div className="flex items-center gap-2">
+          {import.meta.env.VITE_EXECUTION_PREVIEW_ENABLED === "true" ? (
+            <Link
+              to={resolveScreenRoute("approval_inbox") ?? "/governance/approvals"}
+              className="mono rounded border px-2 py-0.5 text-[10px] font-medium"
+              style={{ borderColor: "var(--line)", color: "var(--ink-soft)" }}
+              data-loop-approvals
+            >
+              Approvals · R1 / R2 →
+            </Link>
+          ) : (
+            <span className="mono text-[10px]" style={{ color: "var(--ink-faint)" }}>
+              Approvals · R1 / R2
+            </span>
+          )}
+        </div>
+      </div>
+
       <ResearchPanel
         title="journey"
         variant="plain"
@@ -432,7 +504,7 @@ export function JourneyMap({ descriptor, inspection, state, linkProblems = [], r
         {descriptor ? (
           <div className="flex flex-col gap-3" data-phases>
             {descriptor.phases.map((phase) => (
-              <PhaseRow key={phase.phase_id} phase={phase} runId={runId} aiNative={aiNative} />
+              <PhaseRow key={phase.phase_id} phase={phase} runId={runId} aiNative={aiNative} revision={descriptor.revision} />
             ))}
             <p className="sr-only" aria-hidden="true" data-descriptor-digest>
               {descriptor.descriptor_id} · {descriptor.content_sha256}

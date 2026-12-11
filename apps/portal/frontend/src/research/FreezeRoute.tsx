@@ -16,6 +16,7 @@ import { useEvidenceCursor } from "./evidenceCursor";
 import { useFreeze } from "./useFreeze";
 import { useRunIdentity } from "./retainedLane";
 import { StageDenied } from "./StageDenied";
+import { ResearchAiNativeEntryRow } from "./ResearchAiNativeEntryRow";
 
 export function FreezeRoute({ embedded = false }: { embedded?: boolean } = {}) {
   const { runId = "" } = useParams<{ runId: string }>();
@@ -39,6 +40,9 @@ function FreezeRouteBody({ runId, workspaceId, embedded }: { runId: string; work
   return (
     <>
       {embedded ? null : <RouteCursorNotice problems={problems} />}
+      {embedded || freeze.state.state === "denied" || (freeze.detail === null && freeze.retained === null) ? null : (
+        <ResearchAiNativeEntryRow runId={runId} from="freeze_detail" />
+      )}
       <FreezeScreen
         runId={runId}
         workspaceId={workspaceId}

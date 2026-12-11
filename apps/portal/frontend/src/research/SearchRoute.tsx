@@ -22,6 +22,7 @@ import { RouteCursorNotice } from "./CursorNotice";
 import { DEFAULT_CURSOR, clampFold, observedFoldsFor, useEvidenceCursor } from "./evidenceCursor";
 import { useFoldLedger } from "./useFoldLedger";
 import { SEARCH_FOLD_MAX, retainedSearchOf, useRetainedRunFacts, useSearch } from "./useSearch";
+import { ResearchAiNativeEntryRow } from "./ResearchAiNativeEntryRow";
 
 export function SearchRoute({ embedded = false }: { embedded?: boolean } = {}) {
   const { runId = "" } = useParams<{ runId: string }>();
@@ -119,6 +120,9 @@ function SearchRouteBody({ runId, workspaceId, embedded }: { runId: string; work
   return (
     <>
       {embedded ? null : <RouteCursorNotice problems={problems} notes={notes} frame={1560} />}
+      {embedded || search.refusal !== null || search.state.state === "denied" || (search.detail === null && search.ledger === null) ? null : (
+        <ResearchAiNativeEntryRow runId={runId} from="search_detail" maxWidth="max-w-[1560px]" />
+      )}
       {linkNotes.length > 0 && !embedded ? (
         <div role="status" className="mono mx-auto w-full max-w-[1560px] px-4 text-[11px]" style={{ color: "var(--ink-soft)" }} data-link-notice>
           {linkNotes.join(" ")}

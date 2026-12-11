@@ -31,6 +31,7 @@ import { Badge, Chip, StateView } from "../../components/ui";
 import { api, canOpenRunResults, isTerminal, type RunSummary } from "../../lib/api";
 import { fmtShortHash } from "../../lib/format";
 import { QuantBTSubnav } from "./QuantBTSubnav";
+import { ResearchSubnav } from "../../research/ResearchSubnav";
 import { RunExportAction } from "./RunExportAction";
 import { RunPassport } from "./RunPassport";
 import { QUANTBT_ROOT, isQuantBTTab, producerOverviewTarget, runPath, runTabPath } from "./routes";
@@ -403,6 +404,7 @@ export function QuantBTModule() {
         className={onResearchScreen ? "research-screen" : undefined}
         data-own-frame={OWN_FRAME_SCREEN.test(location.pathname) || undefined}
       >
+      {onResearchScreen && !/\/report\/?$/.test(location.pathname) ? <ResearchSubnav /> : null}
       <Routes>
         <Route path="new" element={<LegacyScreenRedirect to={`${QUANTBT_ROOT}/runs/new`} />} />
         {/* The quarantine inbox lives under QuantBT because it is about the

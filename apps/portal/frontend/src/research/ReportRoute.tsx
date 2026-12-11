@@ -21,6 +21,7 @@ import { useReport } from "./useReport";
 import { useReportExport } from "./useReportExport";
 import { LinkedAuditConsumer } from "./LinkedAuditConsumer";
 import { WindowAnalyticsSupplement } from "./WindowAnalyticsSupplement";
+import { ResearchAiNativeEntryRow } from "./ResearchAiNativeEntryRow";
 
 export const PRINT_SHEET_ATTRIBUTE = "data-research-print-sheet";
 
@@ -39,9 +40,14 @@ function ReportContainer({ runId }: { runId: string }) {
     return () => root.removeAttribute(PRINT_SHEET_ATTRIBUTE);
   }, []);
 
-  return <ReportScreen runId={runId} workspaceId={workspaceId} cursor={link.cursor ?? null} window={link.window ?? null} controller={controller} exporter={exporter} requestedRevision={requestedRevision}
-    supplement={controller.report ? <WindowAnalyticsSupplement key={`${workspaceId ?? ""}|${runId}`} runId={runId} workspaceId={workspaceId} sealedRevision={controller.report.report_revision} /> : undefined}
-    linkedAudit={controller.report ? <LinkedAuditConsumer runId={runId} workspaceId={workspaceId} onSettled={controller.retry} applicable={controller.report.final_audit_applicable} targetKind={coreV2(controller.report.frozen_core)?.final_audit?.audit_target_kind ?? null} /> : undefined} />;
+  return (
+    <>
+      {!controller.unavailable && controller.report ? <ResearchAiNativeEntryRow runId={runId} from="run_report" /> : null}
+      <ReportScreen runId={runId} workspaceId={workspaceId} cursor={link.cursor ?? null} window={link.window ?? null} controller={controller} exporter={exporter} requestedRevision={requestedRevision}
+        supplement={controller.report ? <WindowAnalyticsSupplement key={`${workspaceId ?? ""}|${runId}`} runId={runId} workspaceId={workspaceId} sealedRevision={controller.report.report_revision} /> : undefined}
+        linkedAudit={controller.report ? <LinkedAuditConsumer runId={runId} workspaceId={workspaceId} onSettled={controller.retry} applicable={controller.report.final_audit_applicable} targetKind={coreV2(controller.report.frozen_core)?.final_audit?.audit_target_kind ?? null} /> : undefined} />
+    </>
+  );
 }
 
 export function ReportRoute() {

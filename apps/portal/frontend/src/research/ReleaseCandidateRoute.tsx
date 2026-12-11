@@ -24,6 +24,7 @@ import { useRunStatus } from "./useRunStatus";
 import { useReleaseCandidate, useReleaseCandidatePack } from "./useReleaseCandidate";
 import { useReleaseCandidatePublication } from "./useReleaseCandidatePublication";
 import { LinkedAuditConsumer, LinkedAuditForRun } from "./LinkedAuditConsumer";
+import { ResearchAiNativeEntryRow } from "./ResearchAiNativeEntryRow";
 
 function ComposeContainer({ runId }: { runId: string }) {
   /* One writer for the screen: a save, a seal and a publish never overlap. */
@@ -42,9 +43,14 @@ function ComposeContainer({ runId }: { runId: string }) {
     onDenied: controller.lock,
     onSettled: controller.retry,
   });
-  return <ReleaseCandidateScreen mode="compose" runId={runId} controller={controller} publication={publication} status={status} link={link}
-    linkedAudit={controller.compose ? <LinkedAuditConsumer runId={runId} workspaceId={workspaceId} writer={writer} applicable={controller.compose.final_audit_applicable}
-      writesLocked={controller.writesLocked || publication.publication?.state === "DELIVERED"} onSettled={controller.retry} /> : undefined} />;
+  return (
+    <>
+      {controller.compose ? <ResearchAiNativeEntryRow runId={runId} from="release_candidate" /> : null}
+      <ReleaseCandidateScreen mode="compose" runId={runId} controller={controller} publication={publication} status={status} link={link}
+        linkedAudit={controller.compose ? <LinkedAuditConsumer runId={runId} workspaceId={workspaceId} writer={writer} applicable={controller.compose.final_audit_applicable}
+          writesLocked={controller.writesLocked || publication.publication?.state === "DELIVERED"} onSettled={controller.retry} /> : undefined} />
+    </>
+  );
 }
 
 function PackContainer({ releaseCandidateId }: { releaseCandidateId: string }) {

@@ -47,7 +47,12 @@ export type EntryTarget = (typeof ENTRY_TARGETS)[number];
 export const RETURN_ORIGINS = {
   quantbt: { label: "QuantBT", build: () => QUANTBT_ROOT },
   evidence_hub: { label: "Evidence Hub", build: (ref: string | null) => NAVIGATION_TARGETS.evidence_hub(ref) },
+  split_detail: { label: "Split", build: (ref: string | null) => NAVIGATION_TARGETS.split_detail(ref) },
+  search_detail: { label: "Search", build: (ref: string | null) => NAVIGATION_TARGETS.search_detail(ref) },
+  freeze_detail: { label: "Freeze", build: (ref: string | null) => NAVIGATION_TARGETS.freeze_detail(ref) },
   execute_replay: { label: "Execute Replay", build: (ref: string | null) => NAVIGATION_TARGETS.execute_replay(ref) },
+  run_report: { label: "Run Report", build: (ref: string | null) => NAVIGATION_TARGETS.run_report(ref) },
+  release_candidate: { label: "Release Candidate", build: (ref: string | null) => NAVIGATION_TARGETS.release_candidate(ref) },
   run_progress: { label: "Run Progress", build: (ref: string | null) => NAVIGATION_TARGETS.run_progress(ref) },
   run_library: { label: "Run Library", build: () => NAVIGATION_TARGETS.run_library() },
   /* A3-G (DX-420): the link was on that alpha's registry row, which step 3 (Register) lists: Back lands there, not on step 1. */
@@ -197,7 +202,12 @@ export function returnContextOf(state: unknown): ReturnContext | null {
 /** The Research screens a link leaves AI Native for: what `useResolveNavigation` hands the return context to. */
 export const RESEARCH_TARGETS: readonly NavigationTargetKey[] = [
   "evidence_hub",
+  "split_detail",
+  "search_detail",
+  "freeze_detail",
   "execute_replay",
+  "run_report",
+  "release_candidate",
   "run_progress",
   "run_overview_legacy",
   "run_library",
