@@ -4,7 +4,9 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 import importlib
+import itertools
 import math
+import random
 from statistics import mean, median, pstdev
 from typing import Any, Literal, Mapping, Sequence
 
@@ -85,7 +87,7 @@ class AccountMarginConfig:
             raise ValueError(f"unsupported oms_mode: {self.oms_mode!r}")
 
     def to_account_kwargs(self) -> dict[str, Any]:
-        """Translate into QuantBTEndpoint account keyword arguments."""
+        """Translate into flat account keyword arguments for legacy/stub callers."""
         return {
             "initial_capital": float(self.initial_capital_usd),
             "leverage": float(self.leverage),
@@ -94,6 +96,36 @@ class AccountMarginConfig:
             "slippage": float(self.slippage_bps) / 10_000.0,
             "maintenance_margin_ratio": float(self.maintenance_margin_ratio),
         }
+
+    def to_endpoint_kwargs(self, qbt: Any) -> dict[str, Any]:
+        """Translate into QuantBTEndpoint factory kwargs (AccountConfig for real quantbt 1.3.0)."""
+        if hasattr(qbt, "AccountConfig") and hasattr(qbt, "MarginMode") and hasattr(qbt, "OmsMode"):
+            margin_enum = qbt.MarginMode.ISOLATED if self.margin_mode == "ISOLATED" else qbt.MarginMode.CROSS
+            oms_enum = qbt.OmsMode.HEDGING if self.oms_mode == "HEDGING" else qbt.OmsMode.NETTING
+            account = qbt.AccountConfig(
+                initial_capital=float(self.initial_capital_usd),
+                leverage=float(self.leverage),
+                maintenance_ratio=float(self.maintenance_margin_ratio),
+                margin_mode=margin_enum,
+                oms_mode=oms_enum,
+            )
+            kwargs: dict[str, Any] = {
+                "account": account,
+                "fee": float(self.taker_fee_bps) / 10_000.0,
+                "slippage": float(self.slippage_bps) / 10_000.0,
+                "alloc_per_trade": float(self.initial_capital_usd) * (float(self.nav_pct) / 100.0),
+            }
+            execution_cls = getattr(qbt, "ExecutionConfig", None)
+            if execution_cls is None:
+                try:
+                    endpoint_mod = importlib.import_module("quantbt.endpoint")
+                    execution_cls = getattr(endpoint_mod, "ExecutionConfig", None)
+                except Exception:
+                    execution_cls = None
+            if execution_cls is not None:
+                kwargs["execution"] = execution_cls(slippage_bps=float(self.slippage_bps))
+            return kwargs
+        return self.to_account_kwargs()
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -773,6 +805,11 @@ def inspect_quantbt_130_capabilities(quantbt_module: Any | None = None) -> dict[
         route_flags[name] = callable(getattr(endpoint, name, None)) if endpoint is not None else False
 
     mode5_mod = getattr(qbt, "mode5", None)
+    if mode5_mod is None and quantbt_module is None:
+        try:
+            mode5_mod = importlib.import_module("quantbt.mode5")
+        except Exception:
+            mode5_mod = None
     mode5_caps: dict[str, Any] = {}
     if mode5_mod is not None and callable(getattr(mode5_mod, "mode5_capabilities", None)):
         raw_caps = mode5_mod.mode5_capabilities()
@@ -787,6 +824,10 @@ def inspect_quantbt_130_capabilities(quantbt_module: Any | None = None) -> dict[
     }
 
 
+def _is_real_quantbt(qbt: Any) -> bool:
+    return hasattr(qbt, "AccountConfig") and hasattr(qbt, "MarginMode") and hasattr(qbt, "OmsMode")
+
+
 def _extract_timestamps(data: Any, expected_len: int) -> list[Any] | None:
     idx = getattr(data, "index", None)
     if idx is None or callable(idx) or not hasattr(idx, "__len__"):
@@ -794,7 +835,90 @@ def _extract_timestamps(data: Any, expected_len: int) -> list[Any] | None:
     return list(idx) if len(idx) == expected_len else None
 
 
-def _extract_equity_and_trades(endpoint: Any, result: Any, fallback_capital: float) -> tuple[list[float], list[dict[str, Any]]]:
+def _derive_trades_from_positions(result: Any, data: Any, equity: Sequence[float]) -> list[dict[str, Any]]:
+    """Derive closed/active position episodes for MAE/MFE & KPI analytics when vectorized trades are empty."""
+    positions_raw = getattr(result, "positions", None)
+    if positions_raw is None or data is None or not hasattr(data, "__getitem__") or "close" not in data:
+        return []
+    if getattr(positions_raw, "ndim", 1) != 1:
+        return []
+    pos_vals = _to_float_list(positions_raw)
+    closes = _to_float_list(data["close"])
+    n = min(len(pos_vals), len(closes), len(equity))
+    if n < 2:
+        return []
+    highs = _to_float_list(data["high"])[:n] if "high" in data else closes[:n]
+    lows = _to_float_list(data["low"])[:n] if "low" in data else closes[:n]
+
+    episodes: list[dict[str, Any]] = []
+    active_sign = 0
+    entry_idx = 0
+    anchor_idx = 0
+
+    def close_episode(exit_idx: int, sign: int) -> None:
+        entry_px = closes[entry_idx]
+        exit_px = closes[exit_idx]
+        if entry_px <= 0:
+            return
+        direction = 1.0 if sign > 0 else -1.0
+        ret_pct = ((exit_px - entry_px) / entry_px) * direction * 100.0
+        pnl = float(equity[exit_idx]) - float(equity[anchor_idx])
+        win_low = min(lows[entry_idx : exit_idx + 1])
+        win_high = max(highs[entry_idx : exit_idx + 1])
+        if sign > 0:
+            mae_pct = ((win_low - entry_px) / entry_px) * 100.0
+            mfe_pct = ((win_high - entry_px) / entry_px) * 100.0
+        else:
+            mae_pct = ((entry_px - win_high) / entry_px) * 100.0
+            mfe_pct = ((entry_px - win_low) / entry_px) * 100.0
+        episodes.append(
+            {
+                "trade_id": f"ep_{len(episodes) + 1}",
+                "side": "LONG" if sign > 0 else "SHORT",
+                "entry_idx": entry_idx,
+                "exit_idx": exit_idx,
+                "entry_price": _round4(entry_px),
+                "exit_price": _round4(exit_px),
+                "net_pnl": _round2(pnl),
+                "return_pct": _round4(ret_pct),
+                "mae_pct": _round4(min(0.0, mae_pct)),
+                "mfe_pct": _round4(max(0.0, mfe_pct)),
+                "order_type": "SIGNAL_NOTIONAL",
+                "arm": "SIGNAL",
+                "leg": "POSITION_EPISODE",
+                "is_maker": False,
+                "fee_usd": 0.0,
+            }
+        )
+
+    for idx in range(n):
+        val = pos_vals[idx]
+        sign = 1 if val > 1e-12 else (-1 if val < -1e-12 else 0)
+        if active_sign == 0:
+            if sign != 0:
+                active_sign = sign
+                entry_idx = idx
+                anchor_idx = max(0, idx - 1)
+        elif sign != active_sign:
+            close_episode(idx, active_sign)
+            if sign != 0:
+                active_sign = sign
+                entry_idx = idx
+                anchor_idx = idx
+            else:
+                active_sign = 0
+
+    if active_sign != 0 and entry_idx < n - 1:
+        close_episode(n - 1, active_sign)
+    return episodes
+
+
+def _extract_equity_and_trades(
+    endpoint: Any,
+    result: Any,
+    fallback_capital: float,
+    data: Any | None = None,
+) -> tuple[list[float], list[dict[str, Any]]]:
     eq_raw = None
     for attr in ("equity_curve", "equity"):
         eq_raw = getattr(result, attr, None)
@@ -804,9 +928,86 @@ def _extract_equity_and_trades(endpoint: Any, result: Any, fallback_capital: flo
         eq_raw = result.metadata.get("equity_curve")
     if eq_raw is None:
         eq_raw = [fallback_capital, fallback_capital]
-    trades_raw = getattr(result, "trades", None) or []
-    trades_list = [dict(t) if isinstance(t, Mapping) else {} for t in trades_raw]
-    return _to_float_list(eq_raw), trades_list
+    eq = _to_float_list(eq_raw)
+    trades_raw = getattr(result, "trades", None)
+    if trades_raw is None:
+        trades_list: list[dict[str, Any]] = []
+    elif hasattr(trades_raw, "to_dict"):
+        trades_list = [dict(r) for r in trades_raw.to_dict("records")]
+    else:
+        trades_list = [dict(t) if isinstance(t, Mapping) else {} for t in trades_raw]
+    if not trades_list and data is not None:
+        trades_list = _derive_trades_from_positions(result, data, eq)
+    return eq, trades_list
+
+
+def _expand_param_spec(spec: object) -> list[Any]:
+    if isinstance(spec, Mapping):
+        kind = str(spec.get("kind", "")).lower()
+        if kind == "fixed" and "value" in spec:
+            return [spec["value"]]
+        if kind == "categorical" and isinstance(spec.get("choices"), (list, tuple)):
+            return list(spec["choices"]) or [None]
+        if kind in {"int_range", "float_range"} and "low" in spec and "high" in spec:
+            spec = (spec["low"], spec["high"], spec.get("step", 1 if kind == "int_range" else 0.1))
+    if isinstance(spec, (tuple, list)):
+        if len(spec) == 3 and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in spec):
+            low, high, step = spec
+            if step > 0 and high >= low:
+                is_int = isinstance(low, int) and isinstance(high, int) and isinstance(step, int)
+                vals: list[Any] = []
+                cur = float(low)
+                while cur <= float(high) + 1e-12 and len(vals) < 64:
+                    vals.append(int(round(cur)) if is_int else round(cur, 6))
+                    cur += float(step)
+                return vals or [low]
+        return list(spec) or [None]
+    return [spec]
+
+
+def _sample_param_candidates(param_ranges: Mapping[str, object], max_trials: int, seed: int) -> list[dict[str, Any]]:
+    if not param_ranges:
+        return [{}]
+    keys = sorted(param_ranges.keys())
+    grids = [_expand_param_spec(param_ranges[k]) for k in keys]
+    limit = max(1, min(int(max_trials), 64))
+    total = 1
+    for g in grids:
+        total *= max(1, len(g))
+    if total <= limit:
+        return [dict(zip(keys, combo)) for combo in itertools.product(*grids)]
+    rng = random.Random(int(seed))
+    seen: set[tuple[Any, ...]] = set()
+    candidates: list[dict[str, Any]] = []
+    for _ in range(limit * 6):
+        pick = tuple(rng.choice(g) for g in grids)
+        if pick in seen:
+            continue
+        seen.add(pick)
+        candidates.append(dict(zip(keys, pick)))
+        if len(candidates) >= limit:
+            break
+    return candidates or [dict(zip(keys, [g[0] for g in grids]))]
+
+
+def _invoke_strategy(strategy_fn: Any, data: Any, params: Mapping[str, Any]) -> Any:
+    try:
+        return strategy_fn(data, **params)
+    except TypeError:
+        return strategy_fn(data, dict(params))
+
+
+def _score_report(report: Mapping[str, Any], equity: Sequence[float]) -> tuple[float, float]:
+    sharpe = report.get("sharpe")
+    ret = report.get("total_return_pct")
+    s_val = float(sharpe) if isinstance(sharpe, (int, float)) and math.isfinite(float(sharpe)) else 0.0
+    if isinstance(ret, (int, float)) and math.isfinite(float(ret)):
+        r_val = float(ret)
+    elif len(equity) >= 2 and equity[0] > 0:
+        r_val = ((equity[-1] / equity[0]) - 1.0) * 100.0
+    else:
+        r_val = 0.0
+    return (s_val, r_val)
 
 
 def run_mode5_fullset_calibration(
@@ -833,15 +1034,36 @@ def run_mode5_fullset_calibration(
     opt_cfg.setdefault("selector", selector)
 
     endpoint_cls = getattr(qbt, "QuantBTEndpoint")
-    endpoint = endpoint_cls.signal_notional(**cfg.to_account_kwargs()) if target_mode == "signal_notional" else endpoint_cls.pct_equity(**cfg.to_account_kwargs())
-    result = endpoint.backtest(strategy=strategy_fn, data=data, param_ranges=dict(param_ranges))
+    ep_kwargs = cfg.to_endpoint_kwargs(qbt)
+    def build_ep() -> Any:
+        return endpoint_cls.signal_notional(**ep_kwargs) if target_mode == "signal_notional" else endpoint_cls.pct_equity(**ep_kwargs)
 
-    report = endpoint.full_report(trading_days=365, scope="auto") if callable(getattr(endpoint, "full_report", None)) else {}
-    eq, trades = _extract_equity_and_trades(endpoint, result, cfg.initial_capital_usd)
+    if _is_real_quantbt(qbt):
+        candidates = _sample_param_candidates(param_ranges, optuna_trials, random_seed)
+        best_score: tuple[float, float] | None = None
+        best_bundle: tuple[dict[str, Any], Any, Any, Mapping[str, Any]] | None = None
+        for cand in candidates:
+            ep = build_ep()
+            sig = _invoke_strategy(strategy_fn, data, cand)
+            res = ep.backtest(data=data, signal=sig)
+            rep = ep.full_report(trading_days=365, scope="auto") if callable(getattr(ep, "full_report", None)) else {}
+            ep_eq, _ = _extract_equity_and_trades(ep, res, cfg.initial_capital_usd)
+            sc = _score_report(rep if isinstance(rep, Mapping) else {}, ep_eq)
+            if best_score is None or sc > best_score:
+                best_score = sc
+                best_bundle = (cand, ep, res, rep if isinstance(rep, Mapping) else {})
+        assert best_bundle is not None
+        best_params, endpoint, result, report = best_bundle
+    else:
+        endpoint = build_ep()
+        result = endpoint.backtest(strategy=strategy_fn, data=data, param_ranges=dict(param_ranges))
+        report = endpoint.full_report(trading_days=365, scope="auto") if callable(getattr(endpoint, "full_report", None)) else {}
+        best_params = dict(getattr(result, "best_params", None) or (result.metadata.get("best_params", {}) if isinstance(getattr(result, "metadata", None), Mapping) else {}))
+
+    eq, trades = _extract_equity_and_trades(endpoint, result, cfg.initial_capital_usd, data=data)
     timestamps = _extract_timestamps(data, len(eq))
     analytics = compute_institutional_analytics(eq, trades, timestamps=timestamps, margin_config=cfg)
 
-    best_params = dict(getattr(result, "best_params", None) or (result.metadata.get("best_params", {}) if isinstance(getattr(result, "metadata", None), Mapping) else {}))
     return {
         "mode": "mode5_fullset",
         "validation_claim": "none_full_sample_calibration",
@@ -870,25 +1092,32 @@ def run_single_pass_replay(
     cfg = margin_config or AccountMarginConfig()
     qbt = _resolve_quantbt(quantbt_module)
     endpoint_cls = getattr(qbt, "QuantBTEndpoint")
+    ep_kwargs = cfg.to_endpoint_kwargs(qbt)
 
     if target_mode == "fill_replay" and callable(getattr(endpoint_cls, "fill_replay", None)):
-        endpoint = endpoint_cls.fill_replay(report_level="audit", invariant_checks=True, **cfg.to_account_kwargs())
+        endpoint = endpoint_cls.fill_replay(report_level="audit", invariant_checks=True, **ep_kwargs)
     elif target_mode == "pct_equity":
-        endpoint = endpoint_cls.pct_equity(**cfg.to_account_kwargs())
+        endpoint = endpoint_cls.pct_equity(**ep_kwargs)
     else:
-        endpoint = endpoint_cls.signal_notional(**cfg.to_account_kwargs())
+        endpoint = endpoint_cls.signal_notional(**ep_kwargs)
 
     kwargs: dict[str, Any] = {"data": data}
-    if strategy_fn is not None:
-        kwargs["strategy"] = strategy_fn
-    if signal is not None:
-        kwargs["signal"] = signal
-    if params is not None:
-        kwargs["params"] = dict(params)
+    if _is_real_quantbt(qbt):
+        if signal is None and strategy_fn is not None:
+            signal = _invoke_strategy(strategy_fn, data, dict(params or {}))
+        if signal is not None:
+            kwargs["signal"] = signal
+    else:
+        if strategy_fn is not None:
+            kwargs["strategy"] = strategy_fn
+        if signal is not None:
+            kwargs["signal"] = signal
+        if params is not None:
+            kwargs["params"] = dict(params)
     result = endpoint.backtest(**kwargs)
 
     report = endpoint.full_report(trading_days=365, scope="auto") if callable(getattr(endpoint, "full_report", None)) else {}
-    eq, trades = _extract_equity_and_trades(endpoint, result, cfg.initial_capital_usd)
+    eq, trades = _extract_equity_and_trades(endpoint, result, cfg.initial_capital_usd, data=data)
     timestamps = _extract_timestamps(data, len(eq))
     analytics = compute_institutional_analytics(eq, trades, timestamps=timestamps, margin_config=cfg)
 
@@ -923,12 +1152,15 @@ def run_portfolio_multi_symbol(
     weight_total = sum(abs(v) for v in norm_weights.values()) or 1.0
     norm_weights = {s: v / weight_total for s, v in norm_weights.items()}
 
+    ep_kwargs = cfg.to_endpoint_kwargs(qbt)
     if callable(getattr(endpoint_cls, "portfolio", None)):
-        endpoint = endpoint_cls.portfolio(portfolio_mode=portfolio_mode, **cfg.to_account_kwargs())
+        endpoint = endpoint_cls.portfolio(portfolio_mode=portfolio_mode, **ep_kwargs)
     else:
-        endpoint = endpoint_cls.signal_notional(**cfg.to_account_kwargs())
+        endpoint = endpoint_cls.signal_notional(**ep_kwargs)
 
     closes: dict[str, Any] = {}
+    highs: dict[str, Any] = {}
+    lows: dict[str, Any] = {}
     symbol_returns: dict[str, list[float]] = {}
     combined_trades: list[dict[str, Any]] = []
 
@@ -936,27 +1168,52 @@ def run_portfolio_multi_symbol(
         if hasattr(frame, "__getitem__") and "close" in frame:
             close_vals = _to_float_list(frame["close"])
             closes[sym] = frame["close"]
+            if "high" in frame:
+                highs[sym] = frame["high"]
+            if "low" in frame:
+                lows[sym] = frame["low"]
             if len(close_vals) >= 2:
                 symbol_returns[sym] = [(close_vals[i + 1] / close_vals[i]) - 1.0 for i in range(len(close_vals) - 1)]
 
     backtest_kwargs: dict[str, Any] = {"symbols": symbols}
-    if closes:
-        backtest_kwargs["closes"] = closes
+    timestamps = None
+    if _is_real_quantbt(qbt) and closes:
+        pd = importlib.import_module("pandas")
+        closes_df = pd.DataFrame({s: closes[s] for s in symbols}).dropna()
+        pos_cols: dict[str, Any] = {}
+        for sym in symbols:
+            if strategy_fn is not None:
+                sig = _invoke_strategy(strategy_fn, data_by_symbol[sym], dict(params or {}))
+                pos_cols[sym] = pd.Series(sig, index=closes_df.index).fillna(0.0) * norm_weights[sym]
+            else:
+                pos_cols[sym] = pd.Series(norm_weights[sym], index=closes_df.index)
+        backtest_kwargs["closes"] = {s: closes_df[s] for s in symbols}
+        backtest_kwargs["positions"] = pd.DataFrame(pos_cols, index=closes_df.index)
+        if len(highs) == len(symbols) and len(lows) == len(symbols):
+            backtest_kwargs["highs"] = {s: highs[s].reindex(closes_df.index) for s in symbols}
+            backtest_kwargs["lows"] = {s: lows[s].reindex(closes_df.index) for s in symbols}
+        timestamps = list(closes_df.index)
     else:
-        backtest_kwargs["data"] = next(iter(data_by_symbol.values()))
-    if strategy_fn is not None:
-        backtest_kwargs["strategy"] = strategy_fn
-    if params is not None:
-        backtest_kwargs["params"] = dict(params)
+        if closes:
+            backtest_kwargs["closes"] = closes
+        else:
+            backtest_kwargs["data"] = next(iter(data_by_symbol.values()))
+        if strategy_fn is not None:
+            backtest_kwargs["strategy"] = strategy_fn
+        if params is not None:
+            backtest_kwargs["params"] = dict(params)
 
     result = endpoint.backtest(**backtest_kwargs)
     report = endpoint.full_report(trading_days=365, scope="auto") if callable(getattr(endpoint, "full_report", None)) else {}
     eq, trades = _extract_equity_and_trades(endpoint, result, cfg.initial_capital_usd)
     combined_trades.extend(trades)
+    if timestamps is not None and len(timestamps) != len(eq):
+        timestamps = None
 
     analytics = compute_institutional_analytics(
         eq,
         combined_trades,
+        timestamps=timestamps,
         margin_config=cfg,
         symbol_returns=symbol_returns or None,
     )

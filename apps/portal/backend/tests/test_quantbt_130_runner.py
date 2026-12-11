@@ -217,3 +217,99 @@ def test_quantbt_130_entrypoints_with_stub() -> None:
     assert port_res["mode"] == "portfolio_multi_symbol"
     assert len(port_res["symbols"]) == 5
     assert port_res["analytics"]["portfolio_attribution"]["effective_n"] >= 1.0
+
+
+def test_quantbt_130_real_endpoint_config_and_position_episode_derivation() -> None:
+    import enum
+    import pandas as pd
+
+    class _MarginMode(enum.Enum):
+        CROSS = "cross"
+        ISOLATED = "isolated"
+
+    class _OmsMode(enum.Enum):
+        NETTING = "netting"
+        HEDGING = "hedging"
+
+    @dataclass
+    class _AccountConfig:
+        initial_capital: float
+        leverage: float = 1.0
+        maintenance_ratio: float = 0.005
+        margin_mode: Any = _MarginMode.CROSS
+        oms_mode: Any = _OmsMode.NETTING
+
+    @dataclass
+    class _ExecutionConfig:
+        slippage_bps: float = 0.0
+
+    @dataclass
+    class _V2Result:
+        equity: Any
+        positions: Any
+        trades: tuple[Any, ...] = ()
+
+    class _StrictEndpoint:
+        def __init__(self, **kwargs: Any) -> None:
+            allowed = {"account", "fee", "slippage", "alloc_per_trade", "execution"}
+            unexpected = set(kwargs) - allowed
+            if unexpected:
+                raise TypeError(f"Unexpected EndpointConfig kwargs: {unexpected}")
+            self.kwargs = kwargs
+            self._last_report: dict[str, Any] = {}
+
+        def backtest(self, **kwargs: Any) -> _V2Result:
+            if "strategy" in kwargs or "param_ranges" in kwargs:
+                raise ValueError("signal_notional does not consume strategy/param_ranges directly")
+            sig = kwargs["signal"]
+            eq = pd.Series([20_000.0 + float(sig.iloc[-1]) * 100.0 * idx for idx in range(len(sig))], index=sig.index)
+            self._last_report = {"sharpe": float(sig.mean()) * 2.0 + 1.0, "total_return_pct": 2.5}
+            return _V2Result(equity=eq, positions=sig)
+
+        def full_report(self, trading_days: int = 365, scope: str = "auto") -> dict[str, Any]:
+            return dict(self._last_report)
+
+    class _RealLikeQbt:
+        __version__ = "1.3.0"
+        AccountConfig = _AccountConfig
+        MarginMode = _MarginMode
+        OmsMode = _OmsMode
+        ExecutionConfig = _ExecutionConfig
+
+        class QuantBTEndpoint:
+            @staticmethod
+            def signal_notional(**kwargs: Any) -> _StrictEndpoint:
+                return _StrictEndpoint(**kwargs)
+
+            @staticmethod
+            def pct_equity(**kwargs: Any) -> _StrictEndpoint:
+                return _StrictEndpoint(**kwargs)
+
+    idx = pd.date_range("2025-10-01", periods=6, freq="1h", tz="UTC")
+    df = pd.DataFrame(
+        {
+            "open": [100.0, 101.0, 102.0, 103.0, 101.0, 100.0],
+            "high": [102.0, 105.0, 106.0, 104.0, 102.0, 101.0],
+            "low": [99.0, 100.0, 101.0, 99.5, 98.0, 97.5],
+            "close": [101.0, 104.0, 103.0, 100.0, 99.0, 98.0],
+            "volume": [10.0] * 6,
+        },
+        index=idx,
+    )
+
+    def strat(frame: pd.DataFrame, thresh: int = 1) -> pd.Series:
+        return pd.Series([0.0, 1.0, 1.0, 1.0, -1.0, 0.0], index=frame.index) * float(thresh)
+
+    out = run_mode5_fullset_calibration(
+        strategy_fn=strat,
+        data=df,
+        param_ranges={"thresh": (1, 3, 1)},
+        margin_config=AccountMarginConfig(margin_mode="ISOLATED", oms_mode="HEDGING", nav_pct=50.0),
+        optuna_trials=3,
+        random_seed=42,
+        quantbt_module=_RealLikeQbt,
+    )
+    assert out["best_params"] == {"thresh": 3}
+    assert out["analytics"]["summary_kpis"]["trade_count"] == 2
+    assert out["analytics"]["mae_mfe"]["summary"]["count"] == 2
+    assert out["analytics"]["mae_mfe"]["summary"]["mean_mfe_pct"] > 0
