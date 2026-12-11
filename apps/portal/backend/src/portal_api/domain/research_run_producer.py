@@ -44,7 +44,12 @@ from .research_full02_profiles import (
     DELTA_THREE_WINDOW_OPTIMIZED_PROFILE_ID, DELTA_THREE_WINDOW_OPTIMIZED_PROFILE_DIGEST, DELTA_THREE_WINDOW_OPTIMIZED_PROFILE,
     per_fold_decay_controls,
 )
-from .research_execution_recipes import execution_recipe, recipe_digest
+from .research_execution_recipes import (
+    execution_recipe,
+    is_compatible_crypto_dataset,
+    is_compatible_engine_release,
+    recipe_digest,
+)
 from .research_full03_profiles import full03_recipe, full03_controls, is_full03_profile
 from .research_native_profile import is_native_profile, native_profile, validate_native_spec, native_work_digest
 from .research_whatif_profile import WHATIF_MAX_EVALUATIONS, WHATIF_PROFILE_DIGEST, WHATIF_PROFILE_ID
@@ -450,7 +455,8 @@ class ResearchRunProducerEnvelope(PortalModel):
         ):
             raise ValueError("the imported Alpha profile accepts only one fixed three-window signal-notional run")
         client = spec.get("client")
-        if not isinstance(client, dict) or client.get("engine_release_id") not in {profile["engine_release_id"], "er_quantbt_130"}:
+        release_id = client.get("engine_release_id") if isinstance(client, dict) else None
+        if not is_compatible_engine_release(release_id, profile["engine_release_id"]):
             raise ValueError("the imported Alpha profile is bound to QuantBT 1.1.1 or 1.3.0")
 
     def _validate_delta_wfo_profile(self) -> None:
@@ -495,7 +501,8 @@ class ResearchRunProducerEnvelope(PortalModel):
         if not isinstance(data, dict) or data.get("timeframe") != profile["timeframe"]:
             raise ValueError("the Delta WFO profile accepts only the 1h timeframe")
         client = spec.get("client")
-        if not isinstance(client, dict) or client.get("engine_release_id") != profile["engine_release_id"]:
+        release_id = client.get("engine_release_id") if isinstance(client, dict) else None
+        if not is_compatible_engine_release(release_id, profile["engine_release_id"]):
             raise ValueError("the Delta WFO profile is bound to engine release er_quantbt_111")
         walk_forward = spec.get("walk_forward")
         if not isinstance(walk_forward, dict):
@@ -531,11 +538,11 @@ class ResearchRunProducerEnvelope(PortalModel):
                 or not row["public_profile"]["trial_count"]["min"] <= spec["optuna_trials"] <= row["public_profile"]["trial_count"]["max"]
                 or type(spec.get("random_seed")) is not int or spec["random_seed"] != p["random_seed"]
                 or spec.get("optimization_config") or spec.get("route_params")
-                or not isinstance(client, dict) or client.get("engine_release_id") != p["engine_release_id"]):
+                or not isinstance(client, dict) or not is_compatible_engine_release(client.get("engine_release_id"), p["engine_release_id"])):
             raise ValueError("FULL-03 spec does not match its exact immutable Alpha/recipe binding")
         data = spec.get("data")
         if (not isinstance(data, dict) or set(data) != {"dataset_id", "symbol", "timeframe"}
-                or data["dataset_id"] != "crypto-binance-1m" or data["timeframe"] != p["timeframe"]
+                or not isinstance(data["dataset_id"], str) or not is_compatible_crypto_dataset(data["dataset_id"], "crypto-binance-1m") or data["timeframe"] != p["timeframe"]
                 or not isinstance(data["symbol"], str) or not re.fullmatch(r"[A-Z0-9][A-Z0-9_-]{1,31}", data["symbol"])):
             raise ValueError("FULL-03 data does not match its exact observed crypto timeframe")
         from decimal import InvalidOperation
@@ -569,8 +576,8 @@ class ResearchRunProducerEnvelope(PortalModel):
                 or type(spec.get("optuna_trials")) is not int
                 or not row["public_profile"]["trial_count"]["min"] <= spec["optuna_trials"] <= row["public_profile"]["trial_count"]["max"] or spec.get("random_seed") != 42
                 or spec.get("optimization_config") or spec.get("route_params")
-                or spec.get("client", {}).get("engine_release_id") != p["engine_release_id"]
-                or spec.get("data", {}).get("dataset_id") != p["dataset_id"] or spec.get("data", {}).get("timeframe") != p["timeframe"]
+                or not is_compatible_engine_release(spec.get("client", {}).get("engine_release_id"), p["engine_release_id"])
+                or not is_compatible_crypto_dataset(spec.get("data", {}).get("dataset_id"), p["dataset_id"]) or spec.get("data", {}).get("timeframe") != p["timeframe"]
                 or spec.get("alpha_binding") != {"alpha_id": self.alpha_id, "alpha_version_id": self.alpha_version_id}
                 or spec.get("strategy_id") != self.alpha_id):
             raise ValueError("FULL05 spec does not match its immutable source/recipe binding")
@@ -625,7 +632,7 @@ class ResearchRunProducerEnvelope(PortalModel):
                 or spec.get("walk_forward") is not None
                 or spec.get("optimization_config") or spec.get("route_params")
                 or spec.get("data", {}).get("timeframe") != profile["timeframe"]
-                or spec.get("client", {}).get("engine_release_id") != "er_quantbt_111"):
+                or not is_compatible_engine_release(spec.get("client", {}).get("engine_release_id"), "er_quantbt_111")):
             raise ValueError("optimized Three Window requires its declared trial range and seed-42 Delta profile")
         _validate_sibling_pins(spec.get("parameter_space_overrides"))
         windows = spec.get("windows", {})
@@ -642,7 +649,12 @@ class ResearchRunProducerEnvelope(PortalModel):
             raise ValueError("optimized Three Window requires three explicit windows") from exc
 
     def _validate_full02_work(self, encoded_spec: bytes) -> None:
-        from .research_execution_recipes import execution_recipe, recipe_digest
+        from .research_execution_recipes import (
+    execution_recipe,
+    is_compatible_crypto_dataset,
+    is_compatible_engine_release,
+    recipe_digest,
+)
         phase = "FULL-03" if self.is_full03 else "FULL-02"
         if hashlib.sha256(encoded_spec).hexdigest() != self.requested_spec_digest:
             raise ValueError(f"{phase} requested spec does not match its retained digest")

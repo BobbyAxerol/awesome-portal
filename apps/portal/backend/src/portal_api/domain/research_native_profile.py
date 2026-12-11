@@ -5,7 +5,12 @@ import json
 import re
 from datetime import datetime, timezone
 from typing import Any
-from .research_execution_recipes import execution_recipe, execution_recipe_qualification
+from .research_execution_recipes import (
+    execution_recipe,
+    execution_recipe_qualification,
+    is_compatible_crypto_dataset,
+    is_compatible_engine_release,
+)
 
 
 def is_native_profile(profile_id: str) -> bool:
@@ -42,8 +47,8 @@ def validate_native_spec(spec: dict[str, Any], row: dict[str, Any]) -> None:
             or spec.get('random_seed') != (42 if optimized else None)
             or not optimized and spec.get('early_stopping') is not None
             or any(spec.get(k) for k in ('route_params', 'optimization_config', 'parameter_space_overrides'))
-            or spec.get('client', {}).get('engine_release_id') != 'er_quantbt_111'
-            or spec.get('data', {}).get('dataset_id') != p['dataset_id']
+            or not is_compatible_engine_release(spec.get('client', {}).get('engine_release_id'), 'er_quantbt_111')
+            or not is_compatible_crypto_dataset(spec.get('data', {}).get('dataset_id'), p['dataset_id'])
             or spec.get('data', {}).get('timeframe') != '1h'
             or spec.get('data', {}).get('symbol') not in {'BTCUSDT', 'ETHUSDT', 'SOLUSDT'}
             or spec.get('alpha_binding', {}).get('alpha_version_id') != p['alpha_binding_requirements']['alpha_version_id']):

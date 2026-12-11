@@ -57,6 +57,30 @@ def execution_recipe_budgets(profile_id: str, env: Mapping[str, str]) -> dict[st
     return result
 
 
+COMPATIBLE_CRYPTO_DATASETS = frozenset({
+    "crypto-binance-1m",
+    "crypto-okx-1m",
+    "crypto-binance-spot-1m",
+    "crypto-binance-quarterly-1m",
+})
+
+
+def is_compatible_engine_release(source_release_id: str | None, recipe_release_id: str) -> bool:
+    """Allow er_quantbt_130 (QuantBT 1.3.0) to execute frozen er_quantbt_111-certified recipes."""
+    return source_release_id == recipe_release_id or (
+        source_release_id == "er_quantbt_130" and recipe_release_id == "er_quantbt_111"
+    )
+
+
+def is_compatible_crypto_dataset(requested_dataset_id: str | None, recipe_dataset_id: str | None) -> bool:
+    """Unlock compatible multi-venue 1m crypto datasets alongside crypto-binance-1m."""
+    if not requested_dataset_id or not recipe_dataset_id:
+        return False
+    return requested_dataset_id == recipe_dataset_id or (
+        requested_dataset_id in COMPATIBLE_CRYPTO_DATASETS and recipe_dataset_id in COMPATIBLE_CRYPTO_DATASETS
+    )
+
+
 def execution_recipe_qualification(profile_id: str) -> dict[str, Any]:
     execution_recipe(profile_id)
     return json.loads(_QUALIFICATIONS[profile_id])

@@ -28,7 +28,7 @@ import { ResearchPreflightError } from "./preflight.error";
 import { ResearchMetadataRepository } from "./repository";
 import { VN_OBSERVED_FIXED_PROFILE } from "./vn-observed-fixed.profile";
 import type { SetupRefusal } from "./run-setup.contract";
-import { EXECUTION_MAX_WARMUP_BARS } from "./execution-recipes";
+import { EXECUTION_MAX_WARMUP_BARS, isCompatibleEngineRelease } from "./execution-recipes";
 
 const DEFAULT_COLUMNS = ["open", "high", "low", "close", "volume"] as const;
 const MAX_ALPHA_WARMUP_BARS = EXECUTION_MAX_WARMUP_BARS;
@@ -340,7 +340,8 @@ export class ResearchPreflightService {
       && requestedSpec.schema_version === "research.requested-spec.v1"
       && requestedSpec.data.dataset_id === vn.dataset_id && requestedSpec.data.symbol === vn.symbol && requestedSpec.data.timeframe === vn.timeframe
       && requestedSpec.execution_route === vn.execution_route && requestedSpec.protocol === vn.protocol
-      && requestedSpec.client.engine_release_id === vn.engine_release_id && result.capability.engine_release_id === vn.engine_release_id
+      && isCompatibleEngineRelease(requestedSpec.client.engine_release_id, vn.engine_release_id)
+      && isCompatibleEngineRelease(result.capability.engine_release_id, vn.engine_release_id)
       && binding.dataset_id === vn.dataset_id && binding.symbol === vn.symbol && binding.timeframe === vn.timeframe
       && binding.timezone === vn.source_timezone && snapshot.timezone === vn.source_timezone
       && snapshot.calendar_policy === "SOURCE_DECLARED" && binding.calendar_policy === snapshot.calendar_policy

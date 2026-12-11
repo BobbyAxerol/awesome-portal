@@ -5,6 +5,7 @@ import type { ResearchRequestedSpec } from "./preflight.contract";
 import type { ResearchPortalAdmission } from "./foundation.contract";
 import type { SetupRefusal } from "./run-setup.contract";
 import { earlyStoppingPolicy, earlyStoppingRefusal } from "./early-stopping";
+import { isCompatibleCryptoDataset, isCompatibleEngineRelease } from "./execution-recipes";
 type CheckProfile = Pick<ResearchPortalAdmission["profiles"][number],
   "profile_id" | "state" | "protocol" | "execution_route" | "optimization_mode" | "optimization_schedule"
   | "engine_release_id" | "timeframe" | "trial_count" | "random_seed" | "max_span_days" | "fold_bounds"> & {
@@ -34,8 +35,8 @@ export function declarationConditions(spec: ResearchRequestedSpec, metadata: z.i
     key, state: pass === null ? "NOT_PUBLISHED" : pass ? "PASS" : "FAIL", reason_code: pass ? null : reason,
     observed: observed === null || observed === undefined ? null : String(observed).slice(0, 200), required,
     ...(field_path ? {field_path} : {}) });
-  const sourceQualified = profiles.some(row => row.dataset_id === spec.data.dataset_id);
-  let matching = profiles.filter(row => sourceQualified ? row.dataset_id === spec.data.dataset_id : row.dataset_id === undefined);
+  const sourceQualified = profiles.some(row => isCompatibleCryptoDataset(spec.data.dataset_id, row.dataset_id));
+  let matching = profiles.filter(row => sourceQualified ? isCompatibleCryptoDataset(spec.data.dataset_id, row.dataset_id) : row.dataset_id === undefined);
   let mismatch: SetupRefusal | null = null;
   const narrow = (predicate: (row: CheckProfile) => boolean, reason_code: string, field_path: string[]) => {
     if (mismatch) return;
@@ -66,7 +67,7 @@ export function declarationConditions(spec: ResearchRequestedSpec, metadata: z.i
   add("declared_timeframe", declaredTimeframes.includes(spec.data.timeframe), "ALPHA_TIMEFRAME_NOT_DECLARED", spec.data.timeframe, declaredTimeframes.join(", "));
   add("executor_version", !mismatch && profile !== undefined, primary.reason_code, spec.schema_version, "Installed executor for this setup", primary.field_path);
   if (profile) {
-    add("engine_release", spec.client.engine_release_id === profile.engine_release_id, "ENGINE_RELEASE_MISMATCH", spec.client.engine_release_id, profile.engine_release_id);
+    add("engine_release", isCompatibleEngineRelease(spec.client.engine_release_id, profile.engine_release_id), "ENGINE_RELEASE_MISMATCH", spec.client.engine_release_id, profile.engine_release_id);
     add("profile_timeframe", spec.data.timeframe === profile.timeframe, "PROFILE_TIMEFRAME_NOT_ADMITTED", spec.data.timeframe, profile.timeframe);
     add("trials", spec.optuna_trials >= profile.trial_count.min && spec.optuna_trials <= profile.trial_count.max,
       "PROFILE_TRIAL_COUNT_NOT_ADMITTED", spec.optuna_trials, `${profile.trial_count.min}…${profile.trial_count.max}`);

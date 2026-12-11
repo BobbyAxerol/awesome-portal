@@ -1,4 +1,5 @@
 import type { ResearchEngineAtlasPrivate, ResearchEngineAtlasPublic, ResearchPortalAdmission } from "./foundation.contract";
+import { isCompatibleEngineRelease } from "./execution-recipes";
 
 /** Bump whenever this Portal-owned projection changes; it is not a manifest revision. */
 export const RESEARCH_ATLAS_PRESENTATION_REVISION = "research.atlas-presentation.v3" as const;
@@ -16,7 +17,7 @@ export function presentResearchAtlas(atlas: ResearchEngineAtlasPrivate, admissio
       ...route,
       axes_scope: "PINNED_ENGINE_CATALOGUE_NOT_RUNTIME_ADMISSION" as const,
       recipes_enabled: [...new Set(admission.profiles.filter(profile => profile.state === "ENABLED"
-        && profile.engine_release_id === atlas.current_release.release_id
+        && isCompatibleEngineRelease(atlas.current_release.release_id, profile.engine_release_id)
         && profile.execution_route === route.route_id).map(profile => profile.profile_id))].sort(),
     })) } : {}),
     modes: atlas.modes.map(mode => {

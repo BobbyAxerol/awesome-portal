@@ -1803,11 +1803,12 @@ def _full03_strategy_callable(history: Any) -> Any:
 def _validate_full03_market(frame: Any, receipt: dict[str, Any], row: dict[str, Any]) -> None:
     """Validate observed fixed-clock bars without manufacturing missing candles."""
     import pandas as pd
+    from portal_api.domain.research_execution_recipes import is_compatible_crypto_dataset
     from portal_api.domain.research_full03_profiles import validate_full03_execution_binding
 
     validate_full03_execution_binding(receipt.get("execution_binding"), row)
     profile = row["descriptor"]
-    if receipt.get("dataset_id") != "crypto-binance-1m" or not isinstance(receipt.get("symbol"), str):
+    if not is_compatible_crypto_dataset(receipt.get("dataset_id"), "crypto-binance-1m") or not isinstance(receipt.get("symbol"), str):
         raise ValueError("FULL-03 child requires its immutable crypto data binding")
     if not 0 < len(frame) <= row["budgets"]["planning_max_bars"]:
         raise ValueError("FULL-03 tape exceeds its admitted bar budget")

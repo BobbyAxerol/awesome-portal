@@ -86,6 +86,26 @@ export function executionRecipeResources(row: ExecutionRecipe, flags: RecipeFlag
   const b = executionRecipeBudgets(row, flags);
   return {memoryBytes:b.memory_bytes, cpuSeconds:b.cpu_seconds, scratchBytes:b.scratch_bytes, ioBytes:b.io_bytes};
 }
+/** Compatible crypto 1m dataset IDs shared across Binance/OKX research adapters. */
+export const COMPATIBLE_CRYPTO_DATASETS = [
+  "crypto-binance-1m",
+  "crypto-okx-1m",
+  "crypto-binance-spot-1m",
+  "crypto-binance-quarterly-1m",
+] as const;
+
+export function isCompatibleCryptoDataset(
+  requestedDatasetId: string | null | undefined,
+  recipeDatasetId: string | null | undefined,
+): boolean {
+  if (!requestedDatasetId || !recipeDatasetId) return false;
+  if (requestedDatasetId === recipeDatasetId) return true;
+  return (
+    (COMPATIBLE_CRYPTO_DATASETS as readonly string[]).includes(requestedDatasetId) &&
+    (COMPATIBLE_CRYPTO_DATASETS as readonly string[]).includes(recipeDatasetId)
+  );
+}
+
 /** Allow er_quantbt_130 (QuantBT 1.3.0) to execute frozen 1.1.1-certified recipes while keeping digest identity. */
 export function isCompatibleEngineRelease(sourceReleaseId: string | undefined, recipeReleaseId: string): boolean {
   return sourceReleaseId === recipeReleaseId || (sourceReleaseId === "er_quantbt_130" && recipeReleaseId === "er_quantbt_111");

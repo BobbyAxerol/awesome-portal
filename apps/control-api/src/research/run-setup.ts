@@ -11,7 +11,7 @@ import { sha256ResearchJson } from "./preflight.service";
 import { RunSetupOptionsSchema, RunVersionOptionsSchema, type RunSetupContext, type RunSetupProfile, type SetupRefusal } from "./run-setup.contract";
 import { recipePresentation, RECIPE_PRESENTATION_REVISION } from "./recipe-presentation";
 import { WHATIF_PROFILE } from "./whatif.profile";
-import {executionRecipe, executionRecipeBudgets, executionRecipeQualification, EXECUTION_RECIPE_REVISION, EXECUTION_SETUP_BOUNDS, isCompatibleEngineRelease} from "./execution-recipes";
+import {executionRecipe, executionRecipeBudgets, executionRecipeQualification, EXECUTION_RECIPE_REVISION, EXECUTION_SETUP_BOUNDS, isCompatibleCryptoDataset, isCompatibleEngineRelease} from "./execution-recipes";
 
 type Version = NonNullable<Awaited<ReturnType<ResearchMetadataRepository["loadRunAdapterEligibility"]>>>;
 type AdmissionProfile = ResearchPortalAdmission["profiles"][number];
@@ -93,7 +93,7 @@ export function runSetupOptions(user: PortalUser, config: ControlApiConfig, vers
     const nativeOptimized = "native_input" in recipe.descriptor
       && recipe.descriptor.native_input.optimizer === "PINNED_QUANTBT_NATIVE_IS_SHARPE_V1";
     const refusals = [...common, ...refusal(versionProfileReason(version, declaration, row), ["alpha_binding"]),
-      ...refusal(row.dataset_id ? row.dataset_id !== context.dataset_id ? "PROFILE_DATASET_NOT_ADMITTED" : null
+      ...refusal(row.dataset_id ? !isCompatibleCryptoDataset(context.dataset_id, row.dataset_id) ? "PROFILE_DATASET_NOT_ADMITTED" : null
         : context.dataset_id === "vn-stock-daily" ? "PROFILE_DATASET_NOT_ADMITTED" : null, ["data", "dataset_id"]),
       ...refusal(row.symbol && row.symbol !== context.symbol ? "PROFILE_SYMBOL_NOT_ADMITTED" : null, ["data", "symbol"]),
       ...refusal("native_input" in recipe.descriptor&&!['BTCUSDT','ETHUSDT','SOLUSDT'].includes(context.symbol)?'PROFILE_SYMBOL_NOT_ADMITTED':null,['data','symbol']),

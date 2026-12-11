@@ -8,7 +8,7 @@
 
 import { Inject, Injectable } from "@nestjs/common";
 import { earlyStoppingRefusal } from "./early-stopping";
-import {executionRecipe, executionRecipeActivationReason, wfoExecutionRecipe} from "./execution-recipes";
+import {executionRecipe, executionRecipeActivationReason, isCompatibleCryptoDataset, isCompatibleEngineRelease, wfoExecutionRecipe} from "./execution-recipes";
 import { DELTA_THREE_WINDOW_OPTIMIZED_PROFILE_ID, DELTA_PER_FOLD_DECAY_PROFILE_ID } from "./full02.profiles";
 import {isIndexedDeltaBinding as isFull03DeltaBinding} from "./full06-delta.binding";
 import {executionRecipes, preferredIntakeRecipes, recipeTrialCountAdmitted} from "./execution-recipes";
@@ -315,7 +315,7 @@ export class ResearchRunAdmissionService {
     const reason=executionRecipeActivationReason(row,this.config,{engine_release_id:spec.client.engine_release_id,verified:true});
     if(reason)return `Native route is unavailable: ${reason}.`;
     if(spec.schema_version!=='research.requested-spec.v1'||spec.protocol!=='three_window_decay'||spec.walk_forward
-      ||spec.execution_route!==p.execution_route||spec.data.dataset_id!==p.dataset_id||spec.data.timeframe!=='1h'
+      ||spec.execution_route!==p.execution_route||!isCompatibleCryptoDataset(spec.data.dataset_id,p.dataset_id)||spec.data.timeframe!=='1h'
       ||!['BTCUSDT','ETHUSDT','SOLUSDT'].includes(spec.data.symbol)||!recipeTrialCountAdmitted(row,spec.optuna_trials,this.config)
       ||spec.optimization_mode!==(optimized?'mode_4_is_only_robust':'mode_1_decay')||spec.optimization_schedule!=='global'||spec.random_seed!==(optimized?42:null)
       ||!optimized&&spec.early_stopping!==null||Object.keys(spec.route_params??{}).length||Object.keys(spec.optimization_config??{}).length
@@ -359,7 +359,10 @@ export class ResearchRunAdmissionService {
     manifest:ResearchPreflightManifestRecord):string|null {
     if(row.source_requirement!=="FULL03_IMMUTABLE_DELTA_BINDING")return null;
     const p=row.descriptor;
-    if(requested.data.dataset_id!==p.dataset_id || requested.alpha_binding?.alpha_version_id!==p.alpha_binding_requirements.alpha_version_id)
+    const datasetOk = p.schema_version === "research.native-route-profile.v1"
+      ? isCompatibleCryptoDataset(requested.data.dataset_id, p.dataset_id)
+      : requested.data.dataset_id === p.dataset_id;
+    if (!datasetOk || requested.alpha_binding?.alpha_version_id !== p.alpha_binding_requirements.alpha_version_id)
       return "The indexed recipe requires its exact dataset and immutable AlphaVersion binding.";
     const binding=manifest.datasetBinding, provenance=FixedUtcProvenanceSchema.safeParse(binding.provenance);
     if(binding.timeframe!==p.timeframe || binding.symbol!==requested.data.symbol || binding.dataset_id!==requested.data.dataset_id
@@ -433,9 +436,9 @@ export class ResearchRunAdmissionService {
       const activation=executionRecipeActivationReason(row,this.config,{engine_release_id:requested.client.engine_release_id,verified:true});
       if(activation)return reject(`The imported search recipe is not admitted: ${activation}.`,activation,["profile_id"]);
       const p=row.public_profile;
-      const axis=requested.client.engine_release_id!==p.engine_release_id?["client","engine_release_id"]
+      const axis=!isCompatibleEngineRelease(requested.client.engine_release_id,p.engine_release_id)?["client","engine_release_id"]
         :requested.execution_route!==p.execution_route?["execution_route"]
-        :requested.data.dataset_id!==row.descriptor.dataset_id?["data","dataset_id"]
+        :!isCompatibleCryptoDataset(requested.data.dataset_id,row.descriptor.dataset_id)?["data","dataset_id"]
         :!recipeTrialCountAdmitted(row,requested.optuna_trials,this.config)?["optuna_trials"]
         :Object.keys(requested.route_params).length?["route_params"]
         :Object.keys(requested.optimization_config).length?["optimization_config"]:null;
@@ -450,13 +453,14 @@ export class ResearchRunAdmissionService {
     if (declaration.schema_version !== IMPORTED_ALPHA_PROFILE.source_contract || declaration.entrypoint !== entrypoint) {
       return reject("The imported Alpha source declaration no longer matches its immutable entrypoint.", "ALPHA_DECLARATION_NOT_PUBLISHED", ["alpha_binding"]);
     }
-    if (requested.client.engine_release_id !== IMPORTED_ALPHA_PROFILE.engine_release_id ||
+    const engineMatch = isCompatibleEngineRelease(requested.client.engine_release_id, IMPORTED_ALPHA_PROFILE.engine_release_id);
+    if (!engineMatch ||
         requested.execution_route !== IMPORTED_ALPHA_PROFILE.execution_route ||
         requested.protocol !== IMPORTED_ALPHA_PROFILE.protocol || !requested.windows || requested.walk_forward) {
       return reject("The imported Alpha adapter accepts only the QuantBT 1.1.1 three-window signal-notional profile.",
-        requested.client.engine_release_id !== IMPORTED_ALPHA_PROFILE.engine_release_id ? "ENGINE_RELEASE_MISMATCH"
+        !engineMatch ? "ENGINE_RELEASE_MISMATCH"
           : requested.execution_route !== IMPORTED_ALPHA_PROFILE.execution_route ? "PROFILE_ROUTE_NOT_ADMITTED" : "PROFILE_PROTOCOL_NOT_ADMITTED",
-        requested.client.engine_release_id !== IMPORTED_ALPHA_PROFILE.engine_release_id ? ["client", "engine_release_id"]
+        !engineMatch ? ["client", "engine_release_id"]
           : requested.execution_route !== IMPORTED_ALPHA_PROFILE.execution_route ? ["execution_route"] : ["protocol"]);
     }
     if (Object.keys(requested.route_params).length !== 0 || requested.optuna_trials !== 1 ||
@@ -541,8 +545,8 @@ export class ResearchRunAdmissionService {
     row:ReturnType<typeof executionRecipe>,binding:ImportedSearchBinding):string|null {
     if(row.adapter_kind!=="IMPORTED_SEARCH")return "The imported search recipe is not installed.";
     const p=row.public_profile,d=manifest.datasetBinding,prov=FixedUtcProvenanceSchema.safeParse(d.provenance);
-    if(spec.schema_version!==row.descriptor.requested_spec_version||spec.client.engine_release_id!==p.engine_release_id
-      ||spec.execution_route!==p.execution_route||spec.data.dataset_id!==p.dataset_id||!recipeTrialCountAdmitted(row,spec.optuna_trials,this.config)
+    if(spec.schema_version!==row.descriptor.requested_spec_version||!isCompatibleEngineRelease(spec.client.engine_release_id,p.engine_release_id)
+      ||spec.execution_route!==p.execution_route||!isCompatibleCryptoDataset(spec.data.dataset_id,p.dataset_id)||!recipeTrialCountAdmitted(row,spec.optuna_trials,this.config)
       ||spec.random_seed!==42||Object.keys(spec.route_params).length||Object.keys(spec.optimization_config).length)
       return "The imported request must match its exact bounded recipe axes and trial budget.";
     if(!prov.success||d.timezone!=="UTC"||d.closed_bar_policy!=="CLOSED_BARS_ONLY"
@@ -600,7 +604,7 @@ export class ResearchRunAdmissionService {
         (engine as Record<string, unknown>).engine_release_id !== requested.client.engine_release_id) {
       return "The effective preflight engine binding no longer matches the submitted request.";
     }
-    if (requested.client.engine_release_id !== profile.engine_release_id) {
+    if (!isCompatibleEngineRelease(requested.client.engine_release_id, profile.engine_release_id)) {
       return "The Delta walk-forward profile is bound to engine release er_quantbt_111.";
     }
     if (requested.execution_route !== profile.execution_route) {
@@ -700,7 +704,9 @@ export class ResearchRunAdmissionService {
     if (reason !== null) return `The optimized Three Window recipe is not admitted: ${reason}.`;
     const source=this.full03SourceReason(row,requested,manifest);if(source)return source;
     const engine = manifest.effectiveSpec.engine as Record<string, unknown> | undefined;
-    if (!engine || engine.execution_route !== profile.execution_route || engine.engine_release_id !== profile.engine_release_id)
+    if (!engine || engine.execution_route !== profile.execution_route
+        || !isCompatibleEngineRelease(typeof engine.engine_release_id === "string" ? engine.engine_release_id : undefined, profile.engine_release_id)
+        || engine.engine_release_id !== requested.client.engine_release_id)
       return "The effective preflight engine binding does not match the optimized Three Window recipe.";
     if (requested.schema_version !== "research.requested-spec.v1" || requested.execution_route !== profile.execution_route
         || requested.optimization_mode !== profile.optimization_mode || requested.optimization_schedule !== profile.optimization_schedule
@@ -746,7 +752,7 @@ export class ResearchRunAdmissionService {
         (engine as Record<string, unknown>).engine_release_id !== requested.client.engine_release_id) {
       return "The effective preflight engine binding no longer matches the submitted request.";
     }
-    if (requested.client.engine_release_id !== P04_DELTA_DECLARED_CONTRACT.execution.engine_release_id) {
+    if (!isCompatibleEngineRelease(requested.client.engine_release_id, P04_DELTA_DECLARED_CONTRACT.execution.engine_release_id)) {
       if (!(engine110QualificationEnabled(this.config) && requested.client.engine_release_id === "er_quantbt_110"
           && requested.schema_version === "research.requested-spec.v1" && requested.data.dataset_id === "crypto-binance-1m"
           && requested.data.symbol === "BTCUSDT" && requested.data.timeframe === "1h")) {
