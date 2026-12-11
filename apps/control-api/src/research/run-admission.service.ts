@@ -477,6 +477,11 @@ export class ResearchRunAdmissionService {
       return reject("The imported Alpha worker runs the standard three-window protocol; Mode 5, single-pass and portfolio protocols are not installed in it yet.",
         "Q130_MODE_EXECUTOR_NOT_INSTALLED", ["optimization_config"]);
     }
+    const accountConfig = requested.optimization_config as Record<string, unknown> | undefined;
+    if (accountConfig?.q130_margin_mode === "ISOLATED" || accountConfig?.q130_oms_mode === "HEDGING") {
+      // The engine's linear native account supports CROSS margin and NETTING only; anything else would fail inside the worker.
+      return reject("The signal-notional account supports CROSS margin and NETTING only.", "Q130_ACCOUNT_NOT_SUPPORTED_BY_ROUTE", ["optimization_config"]);
+    }
     if (Object.keys(requested.route_params).length !== 0 || requested.optuna_trials !== 1 ||
         requested.early_stopping !== null || hasNonQ130OptimizationConfig(requested)) {
       const axis = Object.keys(requested.route_params).length ? "route_params" : requested.optuna_trials !== 1 ? "optuna_trials"

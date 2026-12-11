@@ -183,7 +183,11 @@ describe("S02 Alpha-bound setup without admission widening",()=>{
     const mode5=p04Requested({random_seed:42,client,optimization_config:{q130_mode:"mode5_fullset"}});
     expect(admissionService.importedConfigurationRefusal(mode5 as never,declaration,declaration.entrypoint))
       .toEqual({reason_code:"Q130_MODE_EXECUTOR_NOT_INSTALLED",field_path:["optimization_config"]});
-    const account=p04Requested({random_seed:42,client,optimization_config:{q130_leverage:8,q130_margin_mode:"ISOLATED"}});
+    const account=p04Requested({random_seed:42,client,optimization_config:{q130_leverage:8,q130_margin_mode:"CROSS",q130_oms_mode:"NETTING"}});
+    for (const config of [{q130_margin_mode:"ISOLATED"},{q130_oms_mode:"HEDGING"}]) {
+      expect(admissionService.importedConfigurationRefusal(p04Requested({random_seed:42,client,optimization_config:config}) as never,declaration,declaration.entrypoint))
+        .toEqual({reason_code:"Q130_ACCOUNT_NOT_SUPPORTED_BY_ROUTE",field_path:["optimization_config"]});
+    }
     // The account declaration is not what refuses it (the Delta fixture's ranges still need pins): never the optimizer/mode gates.
     const accountRefusal=admissionService.importedConfigurationRefusal(account as never,declaration,declaration.entrypoint);
     expect(accountRefusal?.reason_code).not.toBe("Q130_MODE_EXECUTOR_NOT_INSTALLED");
