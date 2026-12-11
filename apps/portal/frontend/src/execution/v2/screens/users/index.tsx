@@ -261,6 +261,27 @@ export default function UsersScreen({ client = DEFAULT_CLIENT, grantsClient, leg
     setPendingAction({ account, action, idempotencyKey: newIdempotencyKey() });
   }, []);
 
+  useEffect(() => {
+    if (!stepUpOpen && !pendingAction) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      if (stepUpOpen) {
+        if (!stepUpPending) {
+          setStepUpOpen(false);
+          setStepUpFailure(null);
+        }
+        return;
+      }
+      if (pendingAction && !actionPending) {
+        setPendingAction(null);
+        setActionFailure(null);
+      }
+    };
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => document.removeEventListener("keydown", onKeyDown, true);
+  }, [stepUpOpen, stepUpPending, pendingAction, actionPending]);
+
   const [roster, setRoster] = useState<RosterState>({ phase: "loading" });
   const hasLastSignIn = roster.phase === "ready" && roster.accounts.some((a) => a.lastSignInAt !== undefined && a.lastSignInAt !== null);
   const columns = useMemo(() => columnsFor(me, hasLastSignIn, openConfirm), [me, hasLastSignIn, openConfirm]);
@@ -519,42 +540,72 @@ export default function UsersScreen({ client = DEFAULT_CLIENT, grantsClient, leg
       </header>
 
       {handoff ? (
-        <ActivationHandoff
-          username={handoff.username}
-          token={handoff.token}
-          onAcknowledge={() => setHandoff(null)}
-        />
-      ) : null}
-
-      {stepUpOpen ? (
-        <StepUpPrompt
-          pending={stepUpPending}
-          failure={stepUpFailure}
-          onSubmit={submitStepUp}
-          onCancel={() => {
-            setStepUpOpen(false);
-            setStepUpFailure(null);
-          }}
-        />
+        <div className="ex-modal-backdrop" data-testid="activation-handoff-modal">
+          <div className="ex-modal-sheet">
+            <ActivationHandoff
+              username={handoff.username}
+              token={handoff.token}
+              onAcknowledge={() => setHandoff(null)}
+            />
+          </div>
+        </div>
       ) : null}
 
       {pendingAction ? (
-        <AccountActionConfirm
-          account={pendingAction.account}
-          action={pendingAction.action}
-          stepUpState={effectiveStepUp}
-          pending={actionPending}
-          failure={actionFailure}
-          onConfirm={confirmPending}
-          onCancel={() => {
-            setPendingAction(null);
-            setActionFailure(null);
+        <div
+          className="ex-modal-backdrop"
+          data-testid="account-action-modal"
+          onClick={(event) => {
+            if (event.target === event.currentTarget && !actionPending) {
+              setPendingAction(null);
+              setActionFailure(null);
+            }
           }}
-          onStepUp={() => {
-            setStepUpFailure(null);
-            setStepUpOpen(true);
+        >
+          <div className="ex-modal-sheet">
+            <AccountActionConfirm
+              account={pendingAction.account}
+              action={pendingAction.action}
+              stepUpState={effectiveStepUp}
+              pending={actionPending}
+              failure={actionFailure}
+              onConfirm={confirmPending}
+              onCancel={() => {
+                setPendingAction(null);
+                setActionFailure(null);
+              }}
+              onStepUp={() => {
+                setStepUpFailure(null);
+                setStepUpOpen(true);
+              }}
+            />
+          </div>
+        </div>
+      ) : null}
+
+      {stepUpOpen ? (
+        <div
+          className="ex-modal-backdrop ex-modal-backdrop--top"
+          data-testid="step-up-modal"
+          onClick={(event) => {
+            if (event.target === event.currentTarget && !stepUpPending) {
+              setStepUpOpen(false);
+              setStepUpFailure(null);
+            }
           }}
-        />
+        >
+          <div className="ex-modal-sheet">
+            <StepUpPrompt
+              pending={stepUpPending}
+              failure={stepUpFailure}
+              onSubmit={submitStepUp}
+              onCancel={() => {
+                setStepUpOpen(false);
+                setStepUpFailure(null);
+              }}
+            />
+          </div>
+        </div>
       ) : null}
 
       {actionFailure && !pendingAction ? (

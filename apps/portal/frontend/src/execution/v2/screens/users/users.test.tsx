@@ -526,6 +526,58 @@ describe("drawer", () => {
     await waitFor(() => expect(accountAction).toHaveBeenCalledWith("usr_0002", "disable", 3, expect.any(String)));
   });
 
+  it("renders Enable confirmation and Step-Up prompt inside centered modal overlays for disabled admin rows", async () => {
+    const accountAction = vi.fn(async () => ({
+      outcome: "APPLIED" as const,
+      operationId: "op_enable_1",
+      accountRevision: 2,
+      rollbackDescription: "Disable account",
+      activationToken: "ACT-MODAL-TOKEN",
+    }));
+    const grantStepUp = vi.fn(async () => ({ state: "ACTIVE" as const, expiresAt: "2026-10-17T12:11:00Z" }));
+    const disabledAdmin = {
+      userId: "usr_claude_admin",
+      username: "claude-v13-admin",
+      displayName: "claude-v13-admin",
+      role: "ADMIN" as const,
+      accountState: "DISABLED" as const,
+      mustChangePassword: false,
+      accountRevision: 1,
+      locked: false,
+    };
+    const client: UsersClient = {
+      roster: async () => ({
+        accounts: [disabledAdmin],
+        page: { limit: 50, returnedCount: 1, hasMore: false, nextCursor: null },
+        counts: { total: 1, matching: 1, byState: { ACTIVE: 0, INVITED: 0, DISABLED: 1, ARCHIVED: 0 }, byRole: { ADMIN: 1, USER: 0 }, locked: 0, awaitingFirstPassword: 0 },
+      }),
+      detail: async () => ({ account: disabledAdmin, history: [] }),
+      stepUp: async () => ({ state: "REQUIRED", expiresAt: null }),
+      accountAction,
+      grantStepUp,
+    };
+    mount("/administration/users", { client });
+    await loaded();
+    fireEvent.click(screen.getByRole("button", { name: "Enable claude-v13-admin" }));
+    const confirmModal = await screen.findByTestId("account-action-modal");
+    expect(confirmModal.className).toContain("ex-modal-backdrop");
+    expect(within(confirmModal).getByTestId("account-action-confirm")).toBeTruthy();
+
+    fireEvent.click(within(confirmModal).getByRole("button", { name: "Re-enter password" }));
+    const stepModal = await screen.findByTestId("step-up-modal");
+    expect(stepModal.className).toContain("ex-modal-backdrop--top");
+    const stepForm = within(stepModal).getByTestId("step-up-prompt");
+    fireEvent.change(within(stepForm).getByLabelText("Your password"), { target: { value: "owner-pw" } });
+    fireEvent.submit(stepForm);
+    await waitFor(() => expect(grantStepUp).toHaveBeenCalledWith("owner-pw"));
+    await waitFor(() => expect(screen.queryByTestId("step-up-modal")).toBeNull());
+
+    fireEvent.click(within(confirmModal).getByTestId("account-action-submit"));
+    await waitFor(() => expect(accountAction).toHaveBeenCalledWith("usr_claude_admin", "enable", 1, expect.any(String)));
+    const handoffModal = await screen.findByTestId("activation-handoff-modal");
+    expect(within(handoffModal).getByText(/ACT-MODAL-TOKEN/)).toBeTruthy();
+  });
+
   it("an id the roster does not hold says so instead of showing an empty account", async () => {
     mount("/administration/users?sel=usr_NOT_FOUND");
     const dock = await screen.findByRole("complementary");

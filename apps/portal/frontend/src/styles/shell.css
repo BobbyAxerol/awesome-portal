@@ -2302,6 +2302,32 @@ html {
   font: inherit;
 }
 
+/* Modal wrapper for scrolled admin/users tables so confirm & step-up
+ * prompts always open centered in viewport rather than off-screen above row 1. */
+.ex-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(7, 10, 16, 0.72);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  overflow-y: auto;
+}
+.ex-modal-backdrop--top {
+  z-index: 130;
+}
+.ex-modal-sheet {
+  width: min(560px, 100%);
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  border-radius: var(--radius-md);
+  background: var(--paper-raised, var(--raised, #121722));
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+}
+
 /* The confirmation. It is a panel in the flow rather than an overlay: an
  * overlay hides the row you are acting on, and the one thing this screen must
  * never do is let somebody confirm against the wrong account. */
