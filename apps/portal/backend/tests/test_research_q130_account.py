@@ -25,15 +25,21 @@ def test_no_account_keys_keep_the_fixed_e17_account() -> None:
 
 def test_account_keys_become_a_validated_account_configuration() -> None:
     account = ResearchRunProducerExecutor._q130_account(spec({
-        "q130_leverage": 8, "q130_margin_mode": "ISOLATED", "q130_nav_pct": 50, "q130_initial_capital_usd": 50_000, "q130_taker_fee_bps": 4,
+        "q130_leverage": 8, "q130_margin_mode": "CROSS", "q130_nav_pct": 50, "q130_initial_capital_usd": 50_000, "q130_taker_fee_bps": 4,
     }))
     assert account is not None
-    assert (account["leverage"], account["margin_mode"], account["nav_pct"], account["initial_capital_usd"], account["taker_fee_bps"]) == (8.0, "ISOLATED", 50.0, 50_000.0, 4.0)
+    assert (account["leverage"], account["margin_mode"], account["nav_pct"], account["initial_capital_usd"], account["taker_fee_bps"]) == (8.0, "CROSS", 50.0, 50_000.0, 4.0)
 
 
 def test_an_invalid_account_is_refused_not_defaulted() -> None:
     with pytest.raises(ResearchRunProducerError):
         ResearchRunProducerExecutor._q130_account(spec({"q130_leverage": 500}))
+
+
+@pytest.mark.parametrize("config", [{"q130_margin_mode": "ISOLATED"}, {"q130_oms_mode": "HEDGING"}])
+def test_accounts_the_engine_cannot_run_are_refused_before_the_child(config: dict[str, object]) -> None:
+    with pytest.raises(ResearchRunProducerError):
+        ResearchRunProducerExecutor._q130_account(spec(config))
 
 
 def test_receipt_payload_carries_the_account_only_when_declared(tmp_path: Path) -> None:

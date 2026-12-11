@@ -438,7 +438,10 @@ class ResearchRunProducerExecutor:
         from portal_api.adapters.quantbt_130_runner import AccountMarginConfig
 
         try:
-            return AccountMarginConfig.from_mapping(keys).to_dict()
+            account = AccountMarginConfig.from_mapping(keys)
+            if account.margin_mode != "CROSS" or account.oms_mode != "NETTING":
+                raise ValueError("the signal-notional account supports CROSS margin and NETTING only")
+            return account.to_dict()
         except (TypeError, ValueError) as exc:
             raise ResearchRunProducerError(f"q130 account declaration is invalid: {exc}", code="CAPABILITY_MISMATCH") from exc
 
