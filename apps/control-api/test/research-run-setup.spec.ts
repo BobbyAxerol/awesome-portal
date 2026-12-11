@@ -176,6 +176,20 @@ describe("S02 Alpha-bound setup without admission widening",()=>{
     expect(admissionService.importedConfigurationRefusal({...missing,random_seed:42,protocol:"advanced",windows:null} as never,v.declaredContract,v.entrypoint))
       .toEqual({reason_code:"PROFILE_NOT_OPENED",field_path:["protocol"]});
   });
+  it("refuses a QuantBT 1.3.0 protocol the imported worker does not execute, and keeps standard + account admitted",()=>{
+    const declaration={...P04_DELTA_DECLARED_CONTRACT,schema_version:"research.alpha-source.v1",determinism:{seed_required:true}};
+    const admissionService=new ResearchRunAdmissionService({} as never,config);
+    const client={engine_release_id:"er_quantbt_130",config_digest:"a".repeat(64)};
+    const mode5=p04Requested({random_seed:42,client,optimization_config:{q130_mode:"mode5_fullset"}});
+    expect(admissionService.importedConfigurationRefusal(mode5 as never,declaration,declaration.entrypoint))
+      .toEqual({reason_code:"Q130_MODE_EXECUTOR_NOT_INSTALLED",field_path:["optimization_config"]});
+    const account=p04Requested({random_seed:42,client,optimization_config:{q130_leverage:8,q130_margin_mode:"ISOLATED"}});
+    // The account declaration is not what refuses it (the Delta fixture's ranges still need pins): never the optimizer/mode gates.
+    const accountRefusal=admissionService.importedConfigurationRefusal(account as never,declaration,declaration.entrypoint);
+    expect(accountRefusal?.reason_code).not.toBe("Q130_MODE_EXECUTOR_NOT_INSTALLED");
+    expect(accountRefusal?.reason_code).not.toBe("PROFILE_OPTIMIZER_OVERRIDES_NOT_ADMITTED");
+    expect(accountRefusal?.field_path).not.toEqual(["optimization_config"]);
+  });
   it("gives imported DRAFT its own pins-only recipe, not Delta WFO",()=>{
     const declaration={...P04_DELTA_DECLARED_CONTRACT,schema_version:"research.alpha-source.v1",determinism:{seed_required:true}};
     const v={...version,lifecycleState:"DRAFT",declaredContract:declaration,sourceDigest:"b".repeat(64),

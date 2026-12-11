@@ -470,6 +470,13 @@ export class ResearchRunAdmissionService {
         !engineMatch ? ["client", "engine_release_id"]
           : requested.execution_route !== IMPORTED_ALPHA_PROFILE.execution_route ? ["execution_route"] : ["protocol"]);
     }
+    const q130Mode = (requested.optimization_config as Record<string, unknown> | undefined)?.q130_mode;
+    if (q130Mode !== undefined && q130Mode !== "standard") {
+      // The imported-alpha worker executes the declared three-window run with the declared QuantBT 1.3.0 account.
+      // Mode 5, single-pass and portfolio protocols are not installed in it, so none is admitted as if it were.
+      return reject("The imported Alpha worker runs the standard three-window protocol; Mode 5, single-pass and portfolio protocols are not installed in it yet.",
+        "Q130_MODE_EXECUTOR_NOT_INSTALLED", ["optimization_config"]);
+    }
     if (Object.keys(requested.route_params).length !== 0 || requested.optuna_trials !== 1 ||
         requested.early_stopping !== null || hasNonQ130OptimizationConfig(requested)) {
       const axis = Object.keys(requested.route_params).length ? "route_params" : requested.optuna_trials !== 1 ? "optuna_trials"
