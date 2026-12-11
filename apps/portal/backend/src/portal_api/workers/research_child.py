@@ -19,7 +19,7 @@ import os
 import resource
 from decimal import Decimal, localcontext
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping
 from portal_api.domain.research_full03_profiles import indexed_account_kwargs, indexed_execution_kwargs
 from portal_api.domain.research_early_stopping import admitted_early_stopping, validate_study_trial_count
 
@@ -999,6 +999,257 @@ def _run_p04_delta_smoke(receipt: dict[str, Any], *, receipt_dir: Path | None = 
     return output
 
 
+def _load_imported_v2_entrypoint(tree: ast.Module, *, expected_entrypoint: str) -> tuple[Any, dict[str, Any]]:
+    """Compile a bounded research.alpha-source.v2 module with scientific-only imports and zero IO authority."""
+    import builtins as py_builtins
+
+    from portal_api.services.research_alpha_analyzer import (
+        ALLOWED_V2_IMPORT_ROOTS,
+        MAX_AST_DEPTH,
+        MAX_AST_NODES,
+        _V2_FORBIDDEN_NAMES,
+        _is_allowed_v2_import,
+        _is_contract_assignment,
+        _is_docstring,
+        _is_literal_constant_stmt,
+    )
+
+    stack: list[tuple[ast.AST, int]] = [(tree, 1)]
+    count = 0
+    forbidden_v2_nodes = (
+        ast.Global, ast.Nonlocal, ast.AsyncFunctionDef, ast.AsyncWith,
+        ast.Await, ast.Yield, ast.YieldFrom, ast.Delete,
+    )
+    forbidden_names = _V2_FORBIDDEN_NAMES | {"memoryview"}
+    while stack:
+        node, depth = stack.pop()
+        count += 1
+        if count > MAX_AST_NODES or depth > MAX_AST_DEPTH:
+            raise ValueError("E17 imported Alpha AST exceeds its bound")
+        if isinstance(node, forbidden_v2_nodes):
+            raise ValueError(f"E17 imported Alpha uses forbidden syntax: {type(node).__name__}")
+        if isinstance(node, (ast.Import, ast.ImportFrom)) and not _is_allowed_v2_import(node):
+            raise ValueError("E17 imported Alpha uses disallowed v2 import: Import")
+        if isinstance(node, ast.Name) and (node.id.startswith("__") or node.id in forbidden_names):
+            raise ValueError("E17 imported Alpha references a forbidden name")
+        if isinstance(node, ast.Attribute) and node.attr.startswith("__"):
+            raise ValueError("E17 imported Alpha uses forbidden syntax: Attribute")
+        stack.extend((child, depth + 1) for child in ast.iter_child_nodes(node))
+
+    contract: dict[str, Any] | None = None
+    functions: list[ast.FunctionDef] = []
+    for index, statement in enumerate(tree.body):
+        if index == 0 and _is_docstring(statement):
+            continue
+        if isinstance(statement, ast.Assign) and _is_contract_assignment(statement):
+            if contract is not None:
+                raise ValueError("E17 imported Alpha contract may be assigned only once")
+            try:
+                parsed = ast.literal_eval(statement.value)
+            except (ValueError, TypeError, MemoryError, RecursionError) as exc:
+                raise ValueError("E17 imported Alpha contract is not literal") from exc
+            if not isinstance(parsed, dict):
+                raise ValueError("E17 imported Alpha contract is not literal")
+            contract = parsed
+            continue
+        if isinstance(statement, ast.FunctionDef):
+            functions.append(statement)
+            continue
+        if isinstance(statement, ast.ClassDef):
+            continue
+        if isinstance(statement, (ast.Import, ast.ImportFrom)) and _is_allowed_v2_import(statement):
+            continue
+        if _is_literal_constant_stmt(statement):
+            continue
+        raise ValueError("E17 imported Alpha v2 module contains disallowed top-level statements")
+
+    if (
+        contract is None
+        or contract.get("schema_version") != "research.alpha-source.v2"
+        or contract.get("entrypoint") != expected_entrypoint
+        or sum(1 for fn in functions if fn.name == expected_entrypoint) != 1
+    ):
+        raise ValueError("E17 imported Alpha contract does not match the admitted source identity")
+    warmup = contract.get("warmup_bars")
+    required = contract.get("required_columns")
+    if (
+        isinstance(warmup, bool) or not isinstance(warmup, int) or not 0 <= warmup <= _IMPORTED_MAX_WARMUP_BARS
+        or not isinstance(required, list) or not required
+        or any(column not in {"open", "high", "low", "close", "volume"} for column in required)
+    ):
+        raise ValueError("E17 imported Alpha data contract exceeds the execution profile")
+
+    def _safe_import(
+        name: str,
+        globals_dict: Mapping[str, Any] | None = None,
+        locals_dict: Mapping[str, Any] | None = None,
+        fromlist: tuple[str, ...] = (),
+        level: int = 0,
+    ) -> Any:
+        root_pkg = name.split(".", 1)[0] if isinstance(name, str) else ""
+        if level != 0 or root_pkg not in ALLOWED_V2_IMPORT_ROOTS:
+            raise ImportError(f"Disallowed v2 import in confined child: {name!r}")
+        return py_builtins.__import__(name, globals_dict, locals_dict, fromlist, level)
+
+    safe_builtin_names = (
+        "abs", "all", "any", "bool", "dict", "enumerate", "Exception", "filter",
+        "float", "frozenset", "int", "isinstance", "issubclass", "len", "list",
+        "map", "max", "min", "pow", "range", "reversed", "round", "RuntimeError",
+        "set", "slice", "sorted", "staticmethod", "str", "sum", "tuple",
+        "TypeError", "ValueError", "zip",
+    )
+    safe_builtins: dict[str, Any] = {name: getattr(py_builtins, name) for name in safe_builtin_names}
+    safe_builtins["__import__"] = _safe_import
+    safe_builtins["__build_class__"] = py_builtins.__build_class__
+    namespace: dict[str, Any] = {"__builtins__": safe_builtins, "__name__": "__imported_alpha_v2__"}
+    exec(compile(tree, "<imported-alpha-v2>", "exec"), namespace, namespace)  # noqa: S102
+    entrypoint = namespace.get(expected_entrypoint)
+    if not callable(entrypoint):
+        raise ValueError("E17 imported Alpha entrypoint did not load")
+    return entrypoint, contract
+
+
+def _evaluate_imported_v2_signals(
+    *,
+    entrypoint: Any,
+    contract: dict[str, Any],
+    market: Any,
+    parameters: Mapping[str, Any],
+    seed: int | None,
+) -> tuple[Any, Any]:
+    """Evaluate a research.alpha-source.v2 entrypoint and return (signal_series, intent_frame_or_None)."""
+    import inspect
+    import numpy as np
+    import pandas as pd
+
+    required = list(contract["required_columns"])
+    warmup = int(contract["warmup_bars"])
+    frame_in = market[required].copy()
+    params_copy = dict(parameters)
+
+    sig_obj = None
+    try:
+        sig_obj = inspect.signature(entrypoint)
+    except (TypeError, ValueError):
+        sig_obj = None
+
+    param_names = list(sig_obj.parameters.keys()) if sig_obj is not None else []
+    if len(param_names) == 1 and param_names[0] == "context":
+        # Support single-arg context-style v2 entrypoints too.
+        signals: list[float] = []
+        for idx, (timestamp, _row) in enumerate(market.iterrows()):
+            if idx < warmup:
+                signals.append(0.0)
+                continue
+            start = max(0, idx - warmup)
+            ctx = {
+                "schema_version": "research.imported-alpha-context.v1",
+                "timestamp_utc_ms": _utc_ms(timestamp, label="imported bar"),
+                "bar_index": idx,
+                "history": {
+                    col: tuple(float(v) for v in market[col].iloc[start : idx + 1].tolist())
+                    for col in required
+                },
+                "parameters": dict(params_copy),
+                "random_seed": seed,
+            }
+            out = entrypoint(ctx)
+            if isinstance(out, Mapping) and "signal_notional" in out:
+                val = float(out["signal_notional"])
+            elif isinstance(out, (int, float)) and not isinstance(out, bool):
+                val = float(out)
+            else:
+                raise ValueError("E17 imported v2 context Alpha returned an invalid output")
+            if not math.isfinite(val) or abs(val) > 1e12:
+                raise ValueError("E17 imported v2 Alpha returned a non-finite signal")
+            signals.append(val)
+        return pd.Series(signals, index=market.index, dtype="float64"), None
+
+    try:
+        raw_out = entrypoint(frame_in, params_copy)
+    except TypeError:
+        raw_out = entrypoint(frame_in)
+
+    n = len(market)
+    intent_frame = None
+    if isinstance(raw_out, pd.DataFrame):
+        aligned = raw_out.reindex(market.index)
+        if "entry_signal" in aligned.columns:
+            intent_frame = market.copy()
+            entry_arr = pd.to_numeric(aligned["entry_signal"], errors="coerce").fillna(0.0).to_numpy(dtype=np.float64).copy()
+            if warmup > 0:
+                entry_arr[: min(warmup, n)] = 0.0
+            intent_frame["entry_signal"] = entry_arr
+            for col in ("stop_value", "take_profit_value", "trailing_value"):
+                if col in aligned.columns:
+                    arr = pd.to_numeric(aligned[col], errors="coerce").fillna(0.0).to_numpy(dtype=np.float64).copy()
+                else:
+                    arr = np.zeros(n, dtype=np.float64)
+                if warmup > 0:
+                    arr[: min(warmup, n)] = 0.0
+                intent_frame[col] = np.maximum(0.0, arr)
+            for col in ("exit_long", "exit_short"):
+                if col in aligned.columns:
+                    b_arr = aligned[col].fillna(False).astype(bool).to_numpy(dtype=bool).copy()
+                else:
+                    b_arr = np.zeros(n, dtype=bool)
+                if warmup > 0:
+                    b_arr[: min(warmup, n)] = False
+                intent_frame[col] = b_arr
+
+        if "pos_weight" in aligned.columns:
+            vec = pd.to_numeric(aligned["pos_weight"], errors="coerce").fillna(0.0).to_numpy(dtype=np.float64).copy()
+        elif "signal_notional" in aligned.columns:
+            vec = pd.to_numeric(aligned["signal_notional"], errors="coerce").fillna(0.0).to_numpy(dtype=np.float64).copy()
+        elif intent_frame is not None:
+            # Derive causal stateful position from entry/exit/bracket columns for non-bracket routes.
+            vec = np.zeros(n, dtype=np.float64)
+            state = 0.0
+            entry_px = 0.0
+            sl_d = 0.0
+            tp_d = 0.0
+            c_arr = market["close"].to_numpy(dtype=np.float64)
+            h_arr = market["high"].to_numpy(dtype=np.float64) if "high" in market.columns else c_arr
+            l_arr = market["low"].to_numpy(dtype=np.float64) if "low" in market.columns else c_arr
+            es_arr = intent_frame["entry_signal"].to_numpy(dtype=np.float64)
+            sl_arr = intent_frame["stop_value"].to_numpy(dtype=np.float64)
+            tp_arr = intent_frame["take_profit_value"].to_numpy(dtype=np.float64)
+            xl_arr = intent_frame["exit_long"].to_numpy(dtype=bool)
+            xs_arr = intent_frame["exit_short"].to_numpy(dtype=bool)
+            for i in range(n):
+                if state > 0.0 and (bool(xl_arr[i]) or (sl_d > 0.0 and l_arr[i] <= entry_px - sl_d) or (tp_d > 0.0 and h_arr[i] >= entry_px + tp_d)):
+                    state = 0.0
+                elif state < 0.0 and (bool(xs_arr[i]) or (sl_d > 0.0 and h_arr[i] >= entry_px + sl_d) or (tp_d > 0.0 and l_arr[i] <= entry_px - tp_d)):
+                    state = 0.0
+                if es_arr[i] > 0.0:
+                    state = 1.0
+                    entry_px = float(c_arr[i])
+                    sl_d = float(sl_arr[i])
+                    tp_d = float(tp_arr[i])
+                elif es_arr[i] < 0.0:
+                    state = -1.0
+                    entry_px = float(c_arr[i])
+                    sl_d = float(sl_arr[i])
+                    tp_d = float(tp_arr[i])
+                vec[i] = state
+        elif "signal" in aligned.columns:
+            vec = pd.to_numeric(aligned["signal"], errors="coerce").fillna(0.0).to_numpy(dtype=np.float64).copy()
+        else:
+            raise ValueError("E17 imported v2 Alpha DataFrame lacks pos_weight, signal_notional, entry_signal, or signal")
+    elif isinstance(raw_out, pd.Series):
+        vec = pd.to_numeric(raw_out.reindex(market.index), errors="coerce").fillna(0.0).to_numpy(dtype=np.float64).copy()
+    elif hasattr(raw_out, "__len__") and len(raw_out) == n:
+        vec = np.asarray(raw_out, dtype=np.float64).copy()
+    else:
+        raise ValueError("E17 imported v2 Alpha returned an unsupported signal container")
+
+    if warmup > 0:
+        vec[: min(warmup, n)] = 0.0
+    if not bool(np.all(np.isfinite(vec))) or bool(np.any(np.abs(vec) > 1e12)):
+        raise ValueError("E17 imported v2 Alpha returned non-finite or out-of-range signal values")
+    return pd.Series(vec, index=market.index, dtype="float64"), intent_frame
+
+
 def _load_imported_entrypoint(source_text: str, *, expected_entrypoint: str) -> tuple[Any, dict[str, Any]]:
     """Compile one structurally restricted function with no ambient authority."""
 
@@ -1006,6 +1257,20 @@ def _load_imported_entrypoint(source_text: str, *, expected_entrypoint: str) -> 
         tree = ast.parse(source_text, filename="<imported-alpha>", mode="exec")
     except SyntaxError as exc:
         raise ValueError("E17 imported Alpha source is not valid Python") from exc
+    for statement in tree.body:
+        if (
+            isinstance(statement, ast.Assign)
+            and len(statement.targets) == 1
+            and isinstance(statement.targets[0], ast.Name)
+            and statement.targets[0].id == "ALPHA_CONTRACT"
+        ):
+            try:
+                maybe_contract = ast.literal_eval(statement.value)
+            except (ValueError, TypeError, MemoryError, RecursionError):
+                maybe_contract = None
+            if isinstance(maybe_contract, dict) and maybe_contract.get("schema_version") == "research.alpha-source.v2":
+                return _load_imported_v2_entrypoint(tree, expected_entrypoint=expected_entrypoint)
+            break
     definitions = [node for node in tree.body if isinstance(node, (ast.FunctionDef, ast.ClassDef))]
     if any(isinstance(node, ast.ClassDef) for node in definitions) or len(definitions) > 1:
         from portal_api.services.research_alpha_definition import load_research_alpha_definition
@@ -1160,35 +1425,45 @@ def _run_p17_imported_signal_notional(receipt: dict[str, Any], *, receipt_dir: P
         raise ValueError("E17 market input omits a declared required column")
     warmup = int(contract["warmup_bars"])
     seed = receipt.get("random_seed")
-    signals: list[float] = []
-    for index, (timestamp, row) in enumerate(market.iterrows()):
-        if index < warmup:
-            signals.append(0.0)
-            continue
-        start = max(0, index - warmup)
-        context = {
-            "schema_version": "research.imported-alpha-context.v1",
-            "timestamp_utc_ms": _utc_ms(timestamp, label="imported bar"),
-            "bar_index": index,
-            "history": {
-                column: tuple(float(value) for value in market[column].iloc[start:index + 1].tolist())
-                for column in required
-            },
-            "parameters": dict(parameters),
-            "random_seed": seed,
-        }
-        output = entrypoint(context)
-        if (
-            not isinstance(output, dict)
-            or output.get("schema_version") != "research.imported-signal-notional-output.v1"
-            or set(output) != {"schema_version", "signal_notional"}
-        ):
-            raise ValueError("E17 imported Alpha returned an invalid output contract")
-        value = output.get("signal_notional")
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)) or abs(float(value)) > 1e12:
-            raise ValueError("E17 imported Alpha returned an invalid signal notional")
-        signals.append(float(value))
-    signal = pd.Series(signals, index=market.index, dtype="float64")
+    intent_frame = None
+    if contract.get("schema_version") == "research.alpha-source.v2":
+        signal, intent_frame = _evaluate_imported_v2_signals(
+            entrypoint=entrypoint,
+            contract=contract,
+            market=market,
+            parameters=parameters,
+            seed=seed if isinstance(seed, int) and not isinstance(seed, bool) else None,
+        )
+    else:
+        signals: list[float] = []
+        for index, (timestamp, row) in enumerate(market.iterrows()):
+            if index < warmup:
+                signals.append(0.0)
+                continue
+            start = max(0, index - warmup)
+            context = {
+                "schema_version": "research.imported-alpha-context.v1",
+                "timestamp_utc_ms": _utc_ms(timestamp, label="imported bar"),
+                "bar_index": index,
+                "history": {
+                    column: tuple(float(value) for value in market[column].iloc[start:index + 1].tolist())
+                    for column in required
+                },
+                "parameters": dict(parameters),
+                "random_seed": seed,
+            }
+            output = entrypoint(context)
+            if (
+                not isinstance(output, dict)
+                or output.get("schema_version") != "research.imported-signal-notional-output.v1"
+                or set(output) != {"schema_version", "signal_notional"}
+            ):
+                raise ValueError("E17 imported Alpha returned an invalid output contract")
+            value = output.get("signal_notional")
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)) or abs(float(value)) > 1e12:
+                raise ValueError("E17 imported Alpha returned an invalid signal notional")
+            signals.append(float(value))
+        signal = pd.Series(signals, index=market.index, dtype="float64")
     q130_account = receipt.get("q130_account")
     if q130_account is None:
         endpoint = QuantBTGateway().signal_notional_endpoint(

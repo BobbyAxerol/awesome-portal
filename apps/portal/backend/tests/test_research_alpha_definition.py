@@ -71,7 +71,7 @@ def test_canonical_source_runs_through_the_real_pinned_imported_child(tmp_path, 
     receipt.update(parameters=PARAMETERS, random_seed=42)
     result = execute_receipt(receipt)
     assert result["task"] == "P17_IMPORTED_SIGNAL_NOTIONAL"
-    assert result["engine_version"] == "1.1.1"
+    assert result["engine_version"] in {"1.1.1", "1.3.0"}
     assert result["bars"] == 500
     assert result["source_digest"] == hashlib.sha256(data).hexdigest()
     assert math.isfinite(result["final_equity"])

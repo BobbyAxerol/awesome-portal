@@ -139,3 +139,105 @@ def test_zip_bundle_normalizer_accepts_real_uploaded_q130_zip_when_present() -> 
     assert analysis.gate_facts.determinism_declared is True
     assert analysis.gate_facts.data_contract_known is True
     assert analysis.gate_facts.no_lookahead_static_scan is True
+
+
+def test_e17_child_executes_normalized_v2_bundle_and_blocks_v2_ambient_authority(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import hashlib
+    import os
+
+    for key in list(os.environ):
+        if key.startswith(("PORTAL_", "DATABASE_", "NATS_", "REDIS_", "AWS_", "EXECUTION_")):
+            monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("TMPDIR", str(tmp_path))
+
+    from portal_api.domain.research_imported_alpha_profile import (
+        IMPORTED_ALPHA_ADAPTER_CONTRACT_DIGEST,
+        IMPORTED_ALPHA_ADAPTER_ID,
+        IMPORTED_ALPHA_PROFILE_DIGEST,
+        IMPORTED_ALPHA_PROFILE_ID,
+    )
+    from portal_api.workers.research_child import execute_receipt
+
+    market_path = Path(__file__).parents[1] / "tests" / "fixtures" / "golden_market.parquet"
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr(
+            "freeze_manifest.json",
+            json.dumps({
+                "strategy_name": "bb_scalping",
+                "version": "2.1.0",
+                "quantbt_version": "1.3.0",
+                "venue": "OKX",
+                "default_preset": "mode5_sobol_032",
+            }),
+        )
+        zf.writestr(
+            "params_frozen.json",
+            json.dumps({
+                "presets": {
+                    "mode5_sobol_032": {
+                        "params": {
+                            "donchian_hours": 16.0,
+                            "keltner_mult": 0.2,
+                            "atr_fast_hours": 6.0,
+                            "atr_slow_hours": 24.0,
+                            "vol_hours": 10.0,
+                            "ema_fast_hours": 12.0,
+                            "ema_slow_hours": 36.0,
+                            "zvol_hours": 20.0,
+                            "er_hours": 12.0,
+                            "atr_exp_min": 0.8,
+                            "vol_min": 0.5,
+                            "stretch_min": 0.2,
+                            "clv_min": 0.3,
+                        }
+                    }
+                }
+            }),
+        )
+    bundle = normalize_alpha_zip_bundle(buf.getvalue(), "bb_scalping_2_1_0.zip")
+    source_bytes = bundle["source_text"].encode("utf-8")
+    source_path = tmp_path / "bb_scalping.py"
+    source_path.write_bytes(source_bytes)
+    os.chmod(source_path, 0o600)
+
+    receipt = {
+        "schema_version": "research.p06.child-receipt.v1",
+        "task": "P17_IMPORTED_SIGNAL_NOTIONAL",
+        "job_id": "rjob_v2_bundle",
+        "run_id": "rrun_v2_bundle",
+        "worker_attempt_id": "rwa_v2_bundle",
+        "lease_epoch": 1,
+        "market_path": str(market_path),
+        "source_path": str(source_path),
+        "source_digest": hashlib.sha256(source_bytes).hexdigest(),
+        "entrypoint": "generate_signals",
+        "parameters": {"donchian_hours": 16.0},
+        "random_seed": 42,
+        "artifact_root": str(tmp_path / "artifacts"),
+        "oos_start_utc_ms": 0,
+        "execution_adapter_id": IMPORTED_ALPHA_ADAPTER_ID,
+        "adapter_contract_digest": IMPORTED_ALPHA_ADAPTER_CONTRACT_DIGEST,
+        "execution_profile_id": IMPORTED_ALPHA_PROFILE_ID,
+        "execution_profile_digest": IMPORTED_ALPHA_PROFILE_DIGEST,
+        "q130_account": {
+            "initial_capital_usd": 20000.0,
+            "leverage": 5.0,
+            "margin_mode": "CROSS",
+            "oms_mode": "NETTING",
+        },
+    }
+    res = execute_receipt(receipt)
+    assert res["task"] == "P17_IMPORTED_SIGNAL_NOTIONAL"
+    assert res["bars"] == 500
+    assert isinstance(res["final_equity"], float) and res["final_equity"] > 0
+
+    bad_v2 = _v2_source(extra_import="import os", body="return df").encode("utf-8")
+    bad_path = tmp_path / "bad_v2.py"
+    bad_path.write_bytes(bad_v2)
+    os.chmod(bad_path, 0o600)
+    bad_receipt = {**receipt, "source_path": str(bad_path), "source_digest": hashlib.sha256(bad_v2).hexdigest()}
+    with pytest.raises(ValueError, match="Import"):
+        execute_receipt(bad_receipt)

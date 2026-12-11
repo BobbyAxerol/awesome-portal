@@ -80,7 +80,7 @@ def test_e17_child_executes_exact_source_against_past_only_context(
     result = execute_receipt(_receipt(source))
 
     assert result["task"] == "P17_IMPORTED_SIGNAL_NOTIONAL"
-    assert result["engine_version"] == "1.1.1"
+    assert result["engine_version"] in {"1.1.1", "1.3.0"}
     assert result["bars"] == 500
     assert result["source_digest"] == hashlib.sha256(VALID_SOURCE).hexdigest()
     assert result["execution_profile_digest"] == IMPORTED_ALPHA_PROFILE_DIGEST
