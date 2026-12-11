@@ -211,6 +211,32 @@ export interface ObservedResearchEvidence {
   dataset_id: string | null;
   status: string | null;
   note: string;
+  research_alpha_id?: string | null;
+  research_alpha_version_id?: string | null;
+  release_candidate_id?: string | null;
+  r1_approval_id?: string | null;
+  r1_status?: string | null;
+  r2_approval_id?: string | null;
+  r2_status?: string | null;
+  backtest_mode?: string | null;
+  summary_kpis?: Record<string, unknown> | null;
+}
+
+interface ExplicitResearchLinkRow {
+  execution_alpha_id: string;
+  research_alpha_id: string | null;
+  research_alpha_version_id: string | null;
+  run_id: string | null;
+  release_candidate_id: string | null;
+  r1_approval_id: string | null;
+  r1_status: string | null;
+  r2_approval_id: string | null;
+  r2_status: string | null;
+  dataset_id: string | null;
+  backtest_mode: string | null;
+  summary_json: Record<string, unknown> | null;
+  note: string | null;
+  run_status: string | null;
 }
 
 export interface ObservedPositionContribution {
@@ -872,7 +898,7 @@ export async function queryObservedAlphas(
     ? [...new Set([targetAlphaId, targetAlphaId.startsWith("alpha@") ? stripAlphaPrefix(targetAlphaId) : `alpha@v1@${targetAlphaId}`])]
     : null;
 
-  const [s7, fleetRes, allocRes, balRes, accMetaRes, posRes, ordersRes, fillsRes, snapsRes, accFlowRes, runsRes] = await Promise.all([
+  const [s7, fleetRes, allocRes, balRes, accMetaRes, posRes, ordersRes, fillsRes, snapsRes, accFlowRes] = await Promise.all([
     readLatestS7(pool, workspaceId, environment, profileId),
     pool.query<{
       alpha_id: string; alpha_label: string; health: string | null;
@@ -1004,16 +1030,43 @@ export async function queryObservedAlphas(
        ORDER BY ts ASC`,
       [workspaceId, environment, profileId],
     ).catch(() => ({ rows: [] as Array<{ acc_id: string | null; strat_id: string | null; ts: Date; rn: string; rn_desc: string; eq: string; prev_eq: string | null; flow_delta: string | null; fields: Record<string, unknown> }> })),
-    controlPool
-      ? controlPool.query<{ run_id: string; strategy_id: string; dataset_id: string | null; status: string }>(
+  ]);
+
+  type RunLookupRow = { run_id: string; strategy_id: string; dataset_id: string | null; status: string };
+  const runsPromise: Promise<{ rows: RunLookupRow[] }> = controlPool
+    ? controlPool
+        .query<RunLookupRow>(
           `SELECT run_id, strategy_id, dataset_id, status
            FROM run_read_models
            WHERE workspace_id = $1
            ORDER BY created_at DESC LIMIT 200`,
           [workspaceId],
-        ).catch(() => ({ rows: [] as Array<{ run_id: string; strategy_id: string; dataset_id: string | null; status: string }> }))
-      : Promise.resolve({ rows: [] as Array<{ run_id: string; strategy_id: string; dataset_id: string | null; status: string }> }),
-  ]);
+        )
+        .catch((): { rows: RunLookupRow[] } => ({ rows: [] }))
+    : Promise.resolve({ rows: [] });
+
+  const linksPromise: Promise<{ rows: ExplicitResearchLinkRow[] }> = controlPool
+    ? controlPool
+        .query<ExplicitResearchLinkRow>(
+          `SELECT l.execution_alpha_id, l.research_alpha_id, l.research_alpha_version_id,
+                  l.run_id, l.release_candidate_id, l.r1_approval_id,
+                  r1.status AS r1_status, l.r2_approval_id, r2.status AS r2_status,
+                  l.dataset_id, l.backtest_mode, l.summary_json, l.note,
+                  r.status AS run_status
+           FROM research.execution_alpha_links_v1 l
+           LEFT JOIN governance_approval_requests r1
+             ON r1.workspace_id = l.workspace_id AND r1.approval_id = l.r1_approval_id AND r1.gate = 'R1'
+           LEFT JOIN governance_approval_requests r2
+             ON r2.workspace_id = l.workspace_id AND r2.approval_id = l.r2_approval_id AND r2.gate = 'R2'
+           LEFT JOIN run_read_models r
+             ON r.workspace_id = l.workspace_id AND r.run_id = l.run_id
+           WHERE l.workspace_id = $1`,
+          [workspaceId],
+        )
+        .catch((): { rows: ExplicitResearchLinkRow[] } => ({ rows: [] }))
+    : Promise.resolve({ rows: [] });
+
+  const [runsRes, linksRes] = await Promise.all([runsPromise, linksPromise]);
 
   interface AllocInfo {
     allocated: string;
@@ -1311,6 +1364,11 @@ export async function queryObservedAlphas(
       runByStrategy.set(r.strategy_id, { run_id: r.run_id, dataset_id: r.dataset_id, status: r.status });
     }
   }
+  const explicitLinkByAlpha = new Map<string, ExplicitResearchLinkRow>();
+  for (const link of linksRes.rows) {
+    explicitLinkByAlpha.set(link.execution_alpha_id, link);
+    explicitLinkByAlpha.set(stripAlphaPrefix(link.execution_alpha_id), link);
+  }
 
   const alphaIds = new Set<string>();
   for (const row of fleetRes.rows) alphaIds.add(row.alpha_id);
@@ -1594,7 +1652,25 @@ export async function queryObservedAlphas(
     });
 
     const linkedRun = runByStrategy.get(bareName) ?? runByStrategy.get(alphaId);
-    const researchEvidence: ObservedResearchEvidence = linkedRun
+    const explicitLink = explicitLinkByAlpha.get(alphaId) ?? explicitLinkByAlpha.get(bareName);
+    const researchEvidence: ObservedResearchEvidence = explicitLink
+      ? {
+          state: "LINKED",
+          run_id: explicitLink.run_id ?? linkedRun?.run_id ?? null,
+          dataset_id: explicitLink.dataset_id ?? linkedRun?.dataset_id ?? null,
+          status: explicitLink.run_status ?? linkedRun?.status ?? (explicitLink.r2_status ?? explicitLink.r1_status ?? "LINKED"),
+          note: explicitLink.note ?? `Linked to QuantBT/Gate registry (${explicitLink.backtest_mode ?? "quantbt_130"})`,
+          research_alpha_id: explicitLink.research_alpha_id,
+          research_alpha_version_id: explicitLink.research_alpha_version_id,
+          release_candidate_id: explicitLink.release_candidate_id,
+          r1_approval_id: explicitLink.r1_approval_id,
+          r1_status: explicitLink.r1_status,
+          r2_approval_id: explicitLink.r2_approval_id,
+          r2_status: explicitLink.r2_status,
+          backtest_mode: explicitLink.backtest_mode,
+          summary_kpis: explicitLink.summary_json && Object.keys(explicitLink.summary_json).length > 0 ? explicitLink.summary_json : null,
+        }
+      : linkedRun
       ? {
           state: "LINKED",
           run_id: linkedRun.run_id,

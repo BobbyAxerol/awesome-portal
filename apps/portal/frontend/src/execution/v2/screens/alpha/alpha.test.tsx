@@ -409,7 +409,7 @@ describe("tabs on one URL", () => {
     mount(`/deployments/alphas/${ALPHA_DOUBLE_ID}`);
     await ready();
     expect(tabs().getAllByRole("tab").map((t) => t.textContent)).toEqual([
-      "Performance", "Deployments", "Research Evidence", "Regime Fit", "Orders & Fills", "Activity & Decisions", "Trade Replay", "Positions", "Reconciliation",
+      "Performance", "Deployments", "Research Evidence", "Deep Analysis", "Regime Fit", "Orders & Fills", "Activity & Decisions", "Trade Replay", "Positions", "Reconciliation",
     ]);
     expect(screen.queryByRole("button", { name: "More" })).toBeNull();
     // Trade Replay is a page of its own (WP-C): its tab opens that screen at the same address; Back lands on Alpha 360 again.

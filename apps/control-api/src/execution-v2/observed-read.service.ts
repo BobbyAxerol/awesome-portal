@@ -11,7 +11,7 @@ import { retainedRelationAction } from "../execution/retained-operation-page";
 import { ExecutionReadScopeError, ExecutionReadScopes, type AuthorizedExecutionReadScope, type ReadScopePrincipal } from "./read-scope";
 import {
   OBSERVED_READ_SCHEMA_VERSION, OBSERVED_THRESHOLDS, ObservedReadError, observedReadResponse,
-  type ObservedReadResponse,
+  type ObservedReadResponse, type ObservedResearchLinkUpsertBody,
 } from "./observed-read.contract";
 import { computeObservedFigures, type ObservedAccountCensusInput, type ObservedRelationInput } from "./observed-read.figures";
 import {
@@ -325,5 +325,119 @@ export class ObservedReadService {
       throw new ObservedReadError("EXECUTION_OBSERVED_NOT_AVAILABLE_SCOPED_WORKSPACE", 409);
     }
     return queryArchivedAlphas(this.repository.pool, principal.workspaceId, allowedEnvs, this.clock());
+  }
+
+  async getAlphaResearchLink(principal: ReadScopePrincipal, alphaId: string) {
+    if (!this.enabled()) throw new ObservedReadError("EXECUTION_OBSERVED_READ_DISABLED", 404);
+    if (!this.controlPool) throw new ObservedReadError("EXECUTION_OBSERVED_UNAVAILABLE", 503);
+    const res = await this.controlPool.query<{
+      execution_alpha_id: string;
+      research_alpha_id: string | null;
+      research_alpha_version_id: string | null;
+      run_id: string | null;
+      release_candidate_id: string | null;
+      r1_approval_id: string | null;
+      r1_status: string | null;
+      r2_approval_id: string | null;
+      r2_status: string | null;
+      dataset_id: string | null;
+      backtest_mode: string | null;
+      summary_json: Record<string, unknown> | null;
+      note: string | null;
+      run_status: string | null;
+      updated_at: Date;
+    }>(
+      `SELECT l.execution_alpha_id, l.research_alpha_id, l.research_alpha_version_id,
+              l.run_id, l.release_candidate_id, l.r1_approval_id,
+              r1.status AS r1_status, l.r2_approval_id, r2.status AS r2_status,
+              l.dataset_id, l.backtest_mode, l.summary_json, l.note,
+              r.status AS run_status, l.updated_at
+       FROM research.execution_alpha_links_v1 l
+       LEFT JOIN governance_approval_requests r1
+         ON r1.workspace_id = l.workspace_id AND r1.approval_id = l.r1_approval_id AND r1.gate = 'R1'
+       LEFT JOIN governance_approval_requests r2
+         ON r2.workspace_id = l.workspace_id AND r2.approval_id = l.r2_approval_id AND r2.gate = 'R2'
+       LEFT JOIN run_read_models r
+         ON r.workspace_id = l.workspace_id AND r.run_id = l.run_id
+       WHERE l.workspace_id = $1 AND l.execution_alpha_id = $2
+       LIMIT 1`,
+      [principal.workspaceId, alphaId],
+    );
+    const row = res.rows[0] ?? null;
+    if (!row) {
+      return {
+        schema_version: "portal.execution.observed-alpha-research-link.v1",
+        execution_alpha_id: alphaId,
+        state: "UNLINKED" as const,
+        link: null,
+      };
+    }
+    return {
+      schema_version: "portal.execution.observed-alpha-research-link.v1",
+      execution_alpha_id: row.execution_alpha_id,
+      state: "LINKED" as const,
+      link: {
+        research_alpha_id: row.research_alpha_id,
+        research_alpha_version_id: row.research_alpha_version_id,
+        run_id: row.run_id,
+        run_status: row.run_status,
+        release_candidate_id: row.release_candidate_id,
+        r1_approval_id: row.r1_approval_id,
+        r1_status: row.r1_status,
+        r2_approval_id: row.r2_approval_id,
+        r2_status: row.r2_status,
+        dataset_id: row.dataset_id,
+        backtest_mode: row.backtest_mode,
+        summary_kpis: row.summary_json ?? {},
+        note: row.note,
+        updated_at: row.updated_at instanceof Date ? row.updated_at.toISOString() : String(row.updated_at),
+      },
+    };
+  }
+
+  async upsertAlphaResearchLink(
+    principal: ReadScopePrincipal,
+    alphaId: string,
+    body: ObservedResearchLinkUpsertBody,
+  ) {
+    if (!this.enabled()) throw new ObservedReadError("EXECUTION_OBSERVED_READ_DISABLED", 404);
+    if (!this.controlPool) throw new ObservedReadError("EXECUTION_OBSERVED_UNAVAILABLE", 503);
+    await this.controlPool.query(
+      `INSERT INTO research.execution_alpha_links_v1 (
+         workspace_id, execution_alpha_id, research_alpha_id, research_alpha_version_id,
+         run_id, release_candidate_id, r1_approval_id, r2_approval_id,
+         dataset_id, backtest_mode, summary_json, note, linked_by_user_id, updated_at
+       )
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12, $13, now())
+       ON CONFLICT (workspace_id, execution_alpha_id) DO UPDATE SET
+         research_alpha_id = COALESCE(EXCLUDED.research_alpha_id, research.execution_alpha_links_v1.research_alpha_id),
+         research_alpha_version_id = COALESCE(EXCLUDED.research_alpha_version_id, research.execution_alpha_links_v1.research_alpha_version_id),
+         run_id = COALESCE(EXCLUDED.run_id, research.execution_alpha_links_v1.run_id),
+         release_candidate_id = COALESCE(EXCLUDED.release_candidate_id, research.execution_alpha_links_v1.release_candidate_id),
+         r1_approval_id = COALESCE(EXCLUDED.r1_approval_id, research.execution_alpha_links_v1.r1_approval_id),
+         r2_approval_id = COALESCE(EXCLUDED.r2_approval_id, research.execution_alpha_links_v1.r2_approval_id),
+         dataset_id = COALESCE(EXCLUDED.dataset_id, research.execution_alpha_links_v1.dataset_id),
+         backtest_mode = COALESCE(EXCLUDED.backtest_mode, research.execution_alpha_links_v1.backtest_mode),
+         summary_json = CASE WHEN EXCLUDED.summary_json = '{}'::jsonb THEN research.execution_alpha_links_v1.summary_json ELSE EXCLUDED.summary_json END,
+         note = COALESCE(EXCLUDED.note, research.execution_alpha_links_v1.note),
+         linked_by_user_id = EXCLUDED.linked_by_user_id,
+         updated_at = now()`,
+      [
+        principal.workspaceId,
+        alphaId,
+        body.research_alpha_id ?? null,
+        body.research_alpha_version_id ?? null,
+        body.run_id ?? null,
+        body.release_candidate_id ?? null,
+        body.r1_approval_id ?? null,
+        body.r2_approval_id ?? null,
+        body.dataset_id ?? null,
+        body.backtest_mode ?? null,
+        JSON.stringify(body.summary_kpis ?? {}),
+        body.note ?? null,
+        principal.user.userId,
+      ],
+    );
+    return this.getAlphaResearchLink(principal, alphaId);
   }
 }

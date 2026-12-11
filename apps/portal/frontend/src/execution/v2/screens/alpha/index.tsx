@@ -540,7 +540,7 @@ function Alpha360({ api, alphaId, workspaceId }: AlphaScreenProps) {
                   observedAlpha={obsAlpha}
                 />
               ) : null}
-              {tab === "evidence" ? <EvidenceTab view={view} researchReason={drift.phase === "ready" ? drift.value.researchReason : null} observedEvidence={obsAlpha?.researchEvidence ?? null} /> : null}
+              {tab === "evidence" ? <EvidenceTab view={view} researchReason={drift.phase === "ready" ? drift.value.researchReason : null} observedEvidence={obsAlpha?.researchEvidence ?? null} alphaId={alphaId} env={env} /> : null}
               {tab === "deep" ? <AlphaDeepAnalysisTab alphaLabel={label} observedDeep={observedDeep} observedAlpha={obsAlpha} /> : null}
               {tab === "regime" ? <RegimeTab observedRegime={obsAlpha?.regimeFit ?? null} observedDeep={observedDeep} /> : null}
               {tab === "orders" ? <OrdersTab alphaId={alphaId} book={book} activity={rollup} focusOrder={focusOrder} linkTo={linkTo} /> : null}

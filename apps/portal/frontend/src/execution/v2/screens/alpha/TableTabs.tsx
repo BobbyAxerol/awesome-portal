@@ -8,6 +8,7 @@
  * and never a zero. A table shows at most `ROW_CAP` rows and says "top N of
  * total" when it cuts.
  */
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { CardsTable, type CardsColumn } from "../../cardsTable";
@@ -16,7 +17,7 @@ import { AbsentValue, NaWhy, NotAvailableLine, SectionPanel, type UnavailableFac
 import { PanelState } from "../../../components/states";
 import { formatAsOf } from "../../boundary";
 import { shortDeploymentId } from "../../opaqueId";
-import type { ObservedAlphaDeep, ObservedAlphaItem } from "../../readers/observedAnalytics";
+import { saveAlphaResearchLink, type ObservedAlphaDeep, type ObservedAlphaItem } from "../../readers/observedAnalytics";
 import type { ObservedAsync } from "../../readers/useObservedAnalytics";
 import { LiveMarketRegimeBanner, RegimeDeepBlocks } from "./RegimeDeepBlocks";
 import { Dec, At, Na } from "./cells";
@@ -156,27 +157,141 @@ export function EvidenceTab({
   view,
   researchReason,
   observedEvidence = null,
+  alphaId,
+  env = "paper",
 }: {
   view: AlphaView | null;
   researchReason: string | null;
   observedEvidence?: ObservedAlphaItem["researchEvidence"] | null;
+  alphaId?: string;
+  env?: "paper" | "sandbox" | "live";
 }) {
   const here = view !== null && view.present ? view : null;
-  const linked = observedEvidence?.state === "LINKED";
+  const targetAlphaId = alphaId ?? here?.alphaId ?? "";
+  const [savedOverride, setSavedOverride] = useState<ObservedAlphaItem["researchEvidence"] | null>(null);
+  useEffect(() => {
+    setSavedOverride(null);
+  }, [targetAlphaId, observedEvidence?.runId, observedEvidence?.r1ApprovalId, observedEvidence?.r2ApprovalId]);
+
+  const activeEvidence = savedOverride ?? observedEvidence;
+  const linked = activeEvidence?.state === "LINKED";
   const bindingText = researchReason === "N28_RESEARCH_EVIDENCE_JOIN_NOT_ACTIVATED"
     ? "No backtest run linked in Core research registry yet."
     : researchReason;
+
+  const [formResearchAlphaId, setFormResearchAlphaId] = useState(activeEvidence?.researchAlphaId ?? "");
+  const [formRunId, setFormRunId] = useState(activeEvidence?.runId ?? "");
+  const [formRcId, setFormRcId] = useState(activeEvidence?.releaseCandidateId ?? "");
+  const [formR1Id, setFormR1Id] = useState(activeEvidence?.r1ApprovalId ?? "");
+  const [formR2Id, setFormR2Id] = useState(activeEvidence?.r2ApprovalId ?? "");
+  const [formMode, setFormMode] = useState(activeEvidence?.backtestMode ?? "mode5_fullset");
+  const [saving, setSaving] = useState(false);
+  const [saveMessage, setSaveMessage] = useState<string | null>(null);
+
+  const handleSaveLink = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!targetAlphaId) return;
+    setSaving(true);
+    setSaveMessage(null);
+    try {
+      const res = await saveAlphaResearchLink(targetAlphaId, {
+        environment: env,
+        research_alpha_id: formResearchAlphaId.trim() || null,
+        run_id: formRunId.trim() || null,
+        release_candidate_id: formRcId.trim() || null,
+        r1_approval_id: formR1Id.trim() || null,
+        r2_approval_id: formR2Id.trim() || null,
+        backtest_mode: formMode.trim() || null,
+      });
+      const link = res.link;
+      if (link) {
+        setSavedOverride({
+          state: "LINKED",
+          runId: (link.run_id as string | null) ?? (formRunId.trim() || null),
+          datasetId: (link.dataset_id as string | null) ?? activeEvidence?.datasetId ?? null,
+          status: (link.run_status as string | null) ?? (link.r2_status as string | null) ?? (link.r1_status as string | null) ?? "LINKED",
+          note: (link.note as string | null) ?? `Linked (${formMode})`,
+          researchAlphaId: (link.research_alpha_id as string | null) ?? (formResearchAlphaId.trim() || null),
+          releaseCandidateId: (link.release_candidate_id as string | null) ?? (formRcId.trim() || null),
+          r1ApprovalId: (link.r1_approval_id as string | null) ?? (formR1Id.trim() || null),
+          r1Status: (link.r1_status as string | null) ?? null,
+          r2ApprovalId: (link.r2_approval_id as string | null) ?? (formR2Id.trim() || null),
+          r2Status: (link.r2_status as string | null) ?? null,
+          backtestMode: (link.backtest_mode as string | null) ?? (formMode.trim() || null),
+          summaryKpis: (link.summary_kpis as Record<string, unknown> | null) ?? activeEvidence?.summaryKpis ?? null,
+        });
+      }
+      setSaveMessage("Linked to Core database.");
+    } catch (err) {
+      setSaveMessage(err instanceof Error ? err.message : "Failed to save link.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <SectionPanel title="Research Evidence" aside={linked ? "Linked" : undefined}>
       {here !== null && here.name === null && here.version === null && !linked ? null : (
         <table className="exec-alp2-kv">
           <tbody>
             {here ? <tr><th scope="row">Alpha version</th><td>{here.titleWithVersion}</td></tr> : null}
-            {linked && observedEvidence ? (
+            {linked && activeEvidence ? (
               <>
-                <tr><th scope="row">Bound research run</th><td className="exec-blk-id">{observedEvidence.runId ?? <Na />}</td></tr>
-                <tr><th scope="row">Dataset</th><td className="exec-blk-id">{observedEvidence.datasetId ?? <Na />}</td></tr>
-                <tr><th scope="row">Run status</th><td>{observedEvidence.status ?? <Na />}</td></tr>
+                <tr>
+                  <th scope="row">Bound research run</th>
+                  <td className="exec-blk-id">
+                    {activeEvidence.runId ? (
+                      <Link to={`/research/quantbt/runs/${encodeURIComponent(activeEvidence.runId)}`}>{activeEvidence.runId}</Link>
+                    ) : <Na />}
+                  </td>
+                </tr>
+                {activeEvidence.researchAlphaId ? (
+                  <tr><th scope="row">Research Alpha</th><td className="exec-blk-id">{activeEvidence.researchAlphaId}{activeEvidence.researchAlphaVersionId ? ` · ${activeEvidence.researchAlphaVersionId}` : ""}</td></tr>
+                ) : null}
+                <tr><th scope="row">Dataset</th><td className="exec-blk-id">{activeEvidence.datasetId ?? <Na />}</td></tr>
+                <tr><th scope="row">Run status</th><td>{activeEvidence.status ?? <Na />}</td></tr>
+                {activeEvidence.backtestMode ? (
+                  <tr><th scope="row">Backtest mode</th><td className="exec-blk-id">{activeEvidence.backtestMode}</td></tr>
+                ) : null}
+                {activeEvidence.releaseCandidateId ? (
+                  <tr><th scope="row">Release candidate (P21)</th><td className="exec-blk-id">{activeEvidence.releaseCandidateId}</td></tr>
+                ) : null}
+                {activeEvidence.r1ApprovalId ? (
+                  <tr>
+                    <th scope="row">Gate R1</th>
+                    <td>
+                      <Link to={`/execution/requests/${encodeURIComponent(activeEvidence.r1ApprovalId)}`} className="exec-blk-id">
+                        {activeEvidence.r1ApprovalId}
+                      </Link>
+                      {activeEvidence.r1Status ? (
+                        <> <Flag kind={activeEvidence.r1Status === "APPROVED" ? "ok" : activeEvidence.r1Status === "REJECTED" ? "rejected" : "pending"} label={activeEvidence.r1Status} size="sm" /></>
+                      ) : null}
+                    </td>
+                  </tr>
+                ) : null}
+                {activeEvidence.r2ApprovalId ? (
+                  <tr>
+                    <th scope="row">Gate R2</th>
+                    <td>
+                      <Link to={`/execution/requests/${encodeURIComponent(activeEvidence.r2ApprovalId)}`} className="exec-blk-id">
+                        {activeEvidence.r2ApprovalId}
+                      </Link>
+                      {activeEvidence.r2Status ? (
+                        <> <Flag kind={activeEvidence.r2Status === "APPROVED" ? "ok" : activeEvidence.r2Status === "REJECTED" ? "rejected" : "pending"} label={activeEvidence.r2Status} size="sm" /></>
+                      ) : null}
+                    </td>
+                  </tr>
+                ) : null}
+                {activeEvidence.summaryKpis && Object.keys(activeEvidence.summaryKpis).length > 0 ? (
+                  <tr>
+                    <th scope="row">Backtest KPIs</th>
+                    <td className="exec-blk-id">
+                      {Object.entries(activeEvidence.summaryKpis)
+                        .map(([k, v]) => `${k}: ${String(v)}`)
+                        .join(" · ")}
+                    </td>
+                  </tr>
+                ) : null}
               </>
             ) : null}
           </tbody>
@@ -195,10 +310,91 @@ export function EvidenceTab({
           className="exec-alp2-nal"
         />
       )}
-      {observedEvidence?.note ? (
-        <p className="exec-alp2-cap"><span>{observedEvidence.note}</span></p>
+      {activeEvidence?.note ? (
+        <p className="exec-alp2-cap"><span>{activeEvidence.note}</span></p>
       ) : bindingText !== null ? (
         <p className="exec-alp2-cap"><span>{bindingText}</span></p>
+      ) : null}
+      {targetAlphaId ? (
+        <details className="exec-alp2-details" data-research-link-drawer>
+          <summary>Link QuantBT Backtest / R1-R2 Gate</summary>
+          <form onSubmit={handleSaveLink} className="mt-2 flex flex-col gap-2" data-research-link-form>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <label className="flex flex-col gap-0.5 text-[11px]">
+                <span>Research Alpha ID</span>
+                <input
+                  aria-label="Research Alpha ID"
+                  data-link-field="research_alpha_id"
+                  value={formResearchAlphaId}
+                  onChange={(e) => setFormResearchAlphaId(e.target.value)}
+                  placeholder="v2_1_q130"
+                  className="exec-blk-id border px-2 py-1"
+                />
+              </label>
+              <label className="flex flex-col gap-0.5 text-[11px]">
+                <span>QuantBT Run ID</span>
+                <input
+                  aria-label="QuantBT Run ID"
+                  data-link-field="run_id"
+                  value={formRunId}
+                  onChange={(e) => setFormRunId(e.target.value)}
+                  placeholder="rrun_..."
+                  className="exec-blk-id border px-2 py-1"
+                />
+              </label>
+              <label className="flex flex-col gap-0.5 text-[11px]">
+                <span>Release Candidate ID (P21)</span>
+                <input
+                  aria-label="Release Candidate ID"
+                  data-link-field="release_candidate_id"
+                  value={formRcId}
+                  onChange={(e) => setFormRcId(e.target.value)}
+                  placeholder="rc_..."
+                  className="exec-blk-id border px-2 py-1"
+                />
+              </label>
+              <label className="flex flex-col gap-0.5 text-[11px]">
+                <span>Gate R1 Approval ID</span>
+                <input
+                  aria-label="Gate R1 Approval ID"
+                  data-link-field="r1_approval_id"
+                  value={formR1Id}
+                  onChange={(e) => setFormR1Id(e.target.value)}
+                  placeholder="apr_..."
+                  className="exec-blk-id border px-2 py-1"
+                />
+              </label>
+              <label className="flex flex-col gap-0.5 text-[11px]">
+                <span>Gate R2 Approval ID</span>
+                <input
+                  aria-label="Gate R2 Approval ID"
+                  data-link-field="r2_approval_id"
+                  value={formR2Id}
+                  onChange={(e) => setFormR2Id(e.target.value)}
+                  placeholder="apr_..."
+                  className="exec-blk-id border px-2 py-1"
+                />
+              </label>
+              <label className="flex flex-col gap-0.5 text-[11px]">
+                <span>Backtest Mode</span>
+                <input
+                  aria-label="Backtest Mode"
+                  data-link-field="backtest_mode"
+                  value={formMode}
+                  onChange={(e) => setFormMode(e.target.value)}
+                  placeholder="mode5_fullset"
+                  className="exec-blk-id border px-2 py-1"
+                />
+              </label>
+            </div>
+            <div className="flex items-center gap-2">
+              <button type="submit" disabled={saving} data-action="save-research-link" className="border px-3 py-1 text-[11px] font-medium">
+                {saving ? "Saving…" : "Save link to Core DB"}
+              </button>
+              {saveMessage ? <span className="text-[11px]" data-research-link-status>{saveMessage}</span> : null}
+            </div>
+          </form>
+        </details>
       ) : null}
       <details className="exec-alp2-details">
         <summary>Provenance</summary>

@@ -1,16 +1,27 @@
-import { Controller, Get, Header, Inject, Param, Query, Req, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Header, HttpCode, Inject, Param, Post, Query, Req, UseGuards } from "@nestjs/common";
 import { FastifyRequest } from "fastify";
 import { AuthSession, PortalUser } from "../domain";
+import { mutationSecurityDenial } from "../auth/mutation-security";
 import { SessionGuard } from "../facade/session.guard";
 import { WorkspacesRepository } from "../repos/workspaces";
 import { ControlApiConfig } from "../config";
 import { CONTROL_API_CONFIG } from "../tokens";
 import { ExecutionReadScopeError } from "./read-scope";
-import { ObservedReadError, observedAnalyticsQuery, observedArchivedAlphasQuery, observedOverviewQuery } from "./observed-read.contract";
+import {
+  ObservedReadError,
+  observedAnalyticsQuery,
+  observedArchivedAlphasQuery,
+  observedOverviewQuery,
+  observedResearchLinkQuery,
+  observedResearchLinkUpsertBody,
+} from "./observed-read.contract";
 import { ObservedReadService } from "./observed-read.service";
 
 interface ObservedRequest extends FastifyRequest {
-  portalUser: PortalUser; portalSession: AuthSession; portalWorkspaceId: string; portalViewerWorkspaceId?: string;
+  portalUser: PortalUser;
+  portalSession: AuthSession & { csrfSecretHash?: string };
+  portalWorkspaceId: string;
+  portalViewerWorkspaceId?: string;
 }
 
 const VALID_ALPHA_ID = /^[A-Za-z0-9@._:-]{1,256}$/;
@@ -133,5 +144,47 @@ export class ObservedReadController {
       throw new ObservedReadError("EXECUTION_OBSERVED_QUERY_INVALID", 400);
     }
     return this.observed.portfolioDeep(principal, query.environment, portfolioId, query.window);
+  }
+
+  @Get("/alphas/:alphaId/research-link") @Header("Cache-Control", "private, no-store")
+  async getAlphaResearchLink(@Req() request: ObservedRequest, @Param("alphaId") alphaId: string, @Query() raw: unknown) {
+    const { principal } = await this.gate(request, raw, observedResearchLinkQuery);
+    if (!alphaId || !VALID_ALPHA_ID.test(alphaId)) {
+      throw new ObservedReadError("EXECUTION_OBSERVED_QUERY_INVALID", 400);
+    }
+    return this.observed.getAlphaResearchLink(principal, alphaId);
+  }
+
+  @Post("/alphas/:alphaId/research-link") @HttpCode(200) @Header("Cache-Control", "private, no-store")
+  async upsertAlphaResearchLink(@Req() request: ObservedRequest, @Param("alphaId") alphaId: string, @Body() rawBody: unknown) {
+    if (!this.observed.enabled()) throw new ObservedReadError("EXECUTION_OBSERVED_READ_DISABLED", 404);
+    const denial = mutationSecurityDenial(request, {
+      csrfSecretHash: request.portalSession.csrfSecretHash ?? "",
+      allowedOrigin: this.config.PORTAL_PUBLIC_ORIGIN,
+    });
+    if (denial) throw new ObservedReadError("EXECUTION_OBSERVED_FORBIDDEN", 403);
+    if (!alphaId || !VALID_ALPHA_ID.test(alphaId)) {
+      throw new ObservedReadError("EXECUTION_OBSERVED_QUERY_INVALID", 400);
+    }
+    const parsed = observedResearchLinkUpsertBody.safeParse(rawBody ?? {});
+    if (!parsed.success) throw new ObservedReadError("EXECUTION_OBSERVED_QUERY_INVALID", 400);
+    const body = parsed.data;
+    const workspace = body.workspace_id ?? request.portalWorkspaceId;
+    if (!(await this.workspaces.canReadExecution(workspace, request.portalUser.userId, body.environment))) {
+      throw new ExecutionReadScopeError("EXECUTION_READ_NOT_AVAILABLE", 404);
+    }
+    if (!this.config.EXECUTION_LOCAL_PROJECTION_WORKSPACE_ID || workspace !== this.config.EXECUTION_LOCAL_PROJECTION_WORKSPACE_ID) {
+      throw new ExecutionReadScopeError("EXECUTION_READ_NOT_AVAILABLE", 404);
+    }
+    return this.observed.upsertAlphaResearchLink(
+      {
+        user: request.portalUser,
+        session: request.portalSession,
+        workspaceId: workspace,
+        viewerWorkspaceId: request.portalViewerWorkspaceId ?? request.portalWorkspaceId,
+      },
+      alphaId,
+      body,
+    );
   }
 }

@@ -29,6 +29,8 @@ export const OBSERVED_THRESHOLDS = Object.freeze({
 export type ObservedErrorCode =
   | "EXECUTION_OBSERVED_READ_DISABLED"
   | "EXECUTION_OBSERVED_QUERY_INVALID"
+  | "EXECUTION_OBSERVED_FORBIDDEN"
+  | "EXECUTION_OBSERVED_UNAVAILABLE"
   | "EXECUTION_OBSERVED_NOT_AVAILABLE_SCOPED_WORKSPACE";
 
 /** Typed public refusal. The HTTP filter maps `code` and `status` only. */
@@ -163,3 +165,26 @@ export const observedArchivedAlphasQuery = z.object({
   workspace_id: text.optional(),
 }).strict();
 export type ObservedArchivedAlphasQuery = z.infer<typeof observedArchivedAlphasQuery>;
+
+const optText = z.string().min(1).max(256).regex(/^[^\u0000-\u001f\u007f]+$(?![\s\S])/u).nullable().optional();
+
+export const observedResearchLinkQuery = z.object({
+  environment: z.enum(["paper", "sandbox", "live"]).default("paper"),
+  workspace_id: text.optional(),
+}).strict();
+
+export const observedResearchLinkUpsertBody = z.object({
+  environment: z.enum(["paper", "sandbox", "live"]).default("paper"),
+  workspace_id: text.optional(),
+  research_alpha_id: optText,
+  research_alpha_version_id: optText,
+  run_id: optText,
+  release_candidate_id: optText,
+  r1_approval_id: optText,
+  r2_approval_id: optText,
+  dataset_id: optText,
+  backtest_mode: optText,
+  summary_kpis: z.record(z.string().max(64), z.union([z.string().max(128), z.number().finite(), z.boolean(), z.null()])).nullable().optional(),
+  note: z.string().max(512).nullable().optional(),
+}).strict();
+export type ObservedResearchLinkUpsertBody = z.infer<typeof observedResearchLinkUpsertBody>;

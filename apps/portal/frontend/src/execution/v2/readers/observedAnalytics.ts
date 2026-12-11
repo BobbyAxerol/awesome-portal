@@ -3,6 +3,7 @@
  * used as fallback ONLY when S7 Manager Publication has not yet published a metric or series.
  */
 import type { ExecWindow } from "../urlState";
+import { CSRF_HEADER, csrfTokenFromCookie } from "../../../auth/authApi";
 
 export type ObservedApiWindow = "7d" | "30d" | "90d" | "1y";
 
@@ -254,6 +255,15 @@ export interface ObservedAlphaItem {
     readonly datasetId: string | null;
     readonly status: string | null;
     readonly note: string;
+    readonly researchAlphaId?: string | null;
+    readonly researchAlphaVersionId?: string | null;
+    readonly releaseCandidateId?: string | null;
+    readonly r1ApprovalId?: string | null;
+    readonly r1Status?: string | null;
+    readonly r2ApprovalId?: string | null;
+    readonly r2Status?: string | null;
+    readonly backtestMode?: string | null;
+    readonly summaryKpis?: Readonly<Record<string, unknown>> | null;
   };
   readonly positionContributions?: readonly ObservedPositionContribution[];
   readonly spark: readonly number[];
@@ -411,6 +421,15 @@ function readAlpha(raw: unknown): ObservedAlphaItem | null {
       datasetId: str(re.dataset_id),
       status: str(re.status),
       note: str(re.note) ?? "",
+      researchAlphaId: str(re.research_alpha_id),
+      researchAlphaVersionId: str(re.research_alpha_version_id),
+      releaseCandidateId: str(re.release_candidate_id),
+      r1ApprovalId: str(re.r1_approval_id),
+      r1Status: str(re.r1_status),
+      r2ApprovalId: str(re.r2_approval_id),
+      r2Status: str(re.r2_status),
+      backtestMode: str(re.backtest_mode),
+      summaryKpis: rec(re.summary_kpis),
     } : { state: "UNLINKED", runId: null, datasetId: null, status: null, note: "" },
     positionContributions,
     spark: sparkRaw,
@@ -1170,5 +1189,53 @@ export function readObservedArchivedAlphas(raw: unknown): ObservedArchivedAlphas
     as_of_ms: asOfMs,
     count: num(o.count) ?? items.length,
     items,
+  };
+}
+
+export interface SaveAlphaResearchLinkInput {
+  environment?: "paper" | "sandbox" | "live";
+  research_alpha_id?: string | null;
+  research_alpha_version_id?: string | null;
+  run_id?: string | null;
+  release_candidate_id?: string | null;
+  r1_approval_id?: string | null;
+  r2_approval_id?: string | null;
+  dataset_id?: string | null;
+  backtest_mode?: string | null;
+  summary_kpis?: Readonly<Record<string, string | number | boolean | null>> | null;
+  note?: string | null;
+}
+
+export async function saveAlphaResearchLink(
+  alphaId: string,
+  payload: SaveAlphaResearchLinkInput,
+): Promise<{
+  state: "LINKED" | "UNLINKED";
+  link: Record<string, unknown> | null;
+}> {
+  const csrf = csrfTokenFromCookie();
+  const response = await fetch(`/api/v1/execution/observed/alphas/${encodeURIComponent(alphaId)}/research-link`, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: {
+      "content-type": "application/json",
+      ...(csrf ? { [CSRF_HEADER]: csrf } : {}),
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    let msg = `Link save failed (${response.status})`;
+    try {
+      const errBody = (await response.json()) as { error?: { message?: string } };
+      if (errBody?.error?.message) msg = errBody.error.message;
+    } catch {
+      /* keep HTTP message */
+    }
+    throw new Error(msg);
+  }
+  const body = (await response.json()) as { state?: string; link?: Record<string, unknown> | null };
+  return {
+    state: body.state === "LINKED" ? "LINKED" : "UNLINKED",
+    link: body.link ?? null,
   };
 }
