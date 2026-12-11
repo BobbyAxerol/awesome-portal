@@ -916,6 +916,8 @@ export interface AlphaImportProps {
   sourceText: string;
   fileName: string | null;
   onSourceChange: (text: string, fileName: string | null) => void;
+  onUploadBundle?: (file: File) => void;
+  bundleMeta?: Record<string, unknown> | null;
   /** The one step the outstanding refusal belongs to (its panel prints the refusal). */
   refusalStep?: "parse" | "gates" | "register" | "activate" | null;
   /** Set once the user offered more than one file. */
@@ -1028,6 +1030,8 @@ export function AlphaImport(props: AlphaImportProps) {
     sourceText,
     fileName,
     onSourceChange,
+    onUploadBundle,
+    bundleMeta = null,
     multiFileRejected,
     onMultiFileRejected,
     parse,
@@ -1073,6 +1077,7 @@ export function AlphaImport(props: AlphaImportProps) {
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const [dragOver, setDragOver] = useState(false);
+  const [bundleNote, setBundleNote] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const [view, setView] = useState<ImportStep>(() => {
@@ -1345,6 +1350,58 @@ export function AlphaImport(props: AlphaImportProps) {
                 <p role="alert" className="m-0 text-[11px]" style={{ color: "var(--bad)" }} data-file-error>
                   {fileNote}
                 </p>
+              ) : null}
+
+              {onUploadBundle ? (
+                <div
+                  className="flex flex-wrap items-center justify-between gap-2 rounded border px-2.5 py-1.5"
+                  style={{ borderColor: "var(--line-soft)", background: "var(--paper-raised)" }}
+                  data-bundle-panel
+                >
+                  <span className="text-[11px]" style={{ color: "var(--ink-soft)" }}>
+                    QuantBT package bundle (.zip)
+                  </span>
+                  <label className="ai-btn cursor-pointer" data-quiet data-bundle-upload>
+                    Upload .zip package
+                    <input
+                      type="file"
+                      accept=".zip"
+                      className="sr-only"
+                      aria-label="Alpha package bundle (.zip)"
+                      data-bundle-input
+                      onChange={(event) => {
+                        const picked = event.target.files?.[0];
+                        event.target.value = "";
+                        if (!picked) return;
+                        if (!/\.zip$/i.test(picked.name)) {
+                          setBundleNote(".zip packages only.");
+                          return;
+                        }
+                        setBundleNote(null);
+                        setFileNote(null);
+                        onUploadBundle(picked);
+                      }}
+                    />
+                  </label>
+                </div>
+              ) : null}
+
+              {bundleNote ? (
+                <p role="alert" className="m-0 text-[11px]" style={{ color: "var(--bad)" }} data-bundle-error>
+                  {bundleNote}
+                </p>
+              ) : null}
+
+              {bundleMeta ? (
+                <div
+                  className="mono rounded border px-2.5 py-1.5 text-[10.5px]"
+                  style={{ borderColor: "var(--line)", color: "var(--ink-soft)" }}
+                  data-bundle-meta
+                >
+                  QuantBT {String(bundleMeta.quantbt_version ?? "1.3.0")} · {String(bundleMeta.venue ?? "OKX")}
+                  {bundleMeta.default_preset ? ` · preset ${String(bundleMeta.default_preset)}` : ""}
+                  {typeof bundleMeta.bundle_sha256 === "string" ? ` · sha256 ${bundleMeta.bundle_sha256.slice(0, 12)}` : ""}
+                </div>
               ) : null}
 
               {replacedPaste !== null && fileName !== null ? (

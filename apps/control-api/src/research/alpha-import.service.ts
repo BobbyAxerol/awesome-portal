@@ -122,6 +122,33 @@ export class ResearchAlphaImportService {
     };
   }
 
+  async parseBundle(
+    user: PortalUser,
+    scope: ResearchScope,
+    input: { originalFilename: string; bundleBase64: string },
+    requestId: string,
+  ): Promise<ResearchAlphaImportParseResponse> {
+    const normalized = await this.analyzer.normalizeBundle(user, {
+      originalFilename: input.originalFilename,
+      bundleBase64: input.bundleBase64,
+      requestId,
+    });
+    const parsed = await this.parse(
+      user,
+      scope,
+      {
+        originalFilename: normalized.original_filename,
+        sourceText: normalized.source_text,
+        expectedSourceDigest: normalized.source_digest,
+      },
+      requestId,
+    );
+    return {
+      ...parsed,
+      bundle_metadata: normalized.bundle_metadata,
+    };
+  }
+
   async gates(
     user: PortalUser,
     scope: ResearchScope,
@@ -204,7 +231,10 @@ export class ResearchAlphaImportService {
       entrypoint,
       // Server-owned E17 binding permits evidence execution while DRAFT;
       // publication still requires the independent ACTIVE lifecycle.
-      dependencyRef: "research.alpha-source.v1:restricted-definition",
+      dependencyRef:
+        analysis.declared_contract.schema_version === "research.alpha-source.v2"
+          ? "research.alpha-source.v2:quantbt-130"
+          : "research.alpha-source.v1:restricted-definition",
       declaredContract: analysis.declared_contract,
     }, {
       adapterId: IMPORTED_ALPHA_ADAPTER_ID,

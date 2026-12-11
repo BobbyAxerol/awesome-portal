@@ -50,7 +50,9 @@ function AlphaImportContainer({ workspaceId }: { workspaceId?: string }) {
       contextAlpha={ALPHA_QUERY.test(initialAlpha) ? initialAlpha : null}
       sourceText={controller.sourceText}
       fileName={controller.fileName}
+      bundleMeta={controller.bundleMeta}
       onSourceChange={controller.onSourceChange}
+      onUploadBundle={controller.onUploadBundle}
       multiFileRejected={controller.multiFileRejected}
       onMultiFileRejected={controller.onMultiFileRejected}
       parse={controller.parse}

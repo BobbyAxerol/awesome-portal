@@ -12,12 +12,32 @@ const WorkspaceIdSchema = z.string().regex(/^[A-Za-z0-9._-]{1,128}$/).optional()
 const SourceFileRefSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,159}$/);
 const DigestSchema = z.string().regex(/^[0-9a-f]{64}$/);
 
-export const ResearchAlphaImportParseRequestSchema = z.object({
+export const ResearchAlphaImportParsePyRequestSchema = z.object({
   workspace_id: WorkspaceIdSchema,
   original_filename: z.string().min(4).max(128).regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}[.]py$/),
   source_text: z.string().min(1).max(256 * 1024),
   expected_source_digest: DigestSchema.optional(),
 }).strict();
+
+export const ResearchAlphaImportParseBundleRequestSchema = z.object({
+  workspace_id: WorkspaceIdSchema,
+  original_filename: z.string().min(5).max(128).regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}[.]zip$/),
+  bundle_base64: z.string().min(16).max(22_000_000),
+}).strict();
+
+export const ResearchAlphaImportParseRequestSchema = z.union([
+  ResearchAlphaImportParsePyRequestSchema,
+  ResearchAlphaImportParseBundleRequestSchema,
+]);
+
+export const ResearchAlphaBundleNormalizeResponseSchema = z.object({
+  original_filename: z.string().min(4).max(128),
+  source_text: z.string().min(1).max(256 * 1024),
+  source_digest: DigestSchema,
+  bundle_metadata: z.record(z.unknown()),
+}).strict();
+
+export type ResearchAlphaBundleNormalizeResponse = z.infer<typeof ResearchAlphaBundleNormalizeResponseSchema>;
 
 export const ResearchAlphaImportGatesRequestSchema = z.object({
   workspace_id: WorkspaceIdSchema,
@@ -144,6 +164,7 @@ export interface ResearchAlphaImportParseResponse {
   parse_ok: boolean;
   expires_at_utc_ms: number;
   mirror: readonly (ResearchAlphaAnalysis["mirror"][number])[];
+  bundle_metadata?: Record<string, unknown>;
 }
 
 export interface ResearchAlphaImportGatesResponse {

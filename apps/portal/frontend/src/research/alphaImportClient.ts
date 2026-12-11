@@ -27,6 +27,14 @@ import { refusalCopy, stateOfStatus } from "./researchRefusal";
 type Schemas = components["schemas"];
 
 export type ParseRequest = Schemas["ParseRequest"];
+export type BundleParseRequest = {
+  workspace_id?: string;
+  original_filename: string;
+  bundle_base64: string;
+};
+export type BundleSourceResponse = Schemas["SourceResponse"] & {
+  bundle_metadata?: Record<string, unknown>;
+};
 export type GatesRequest = Schemas["GatesRequest"];
 export type RegisterRequest = Schemas["RegisterRequest"];
 export type ActivateRequest = Schemas["ActivateRequest"];
@@ -130,6 +138,9 @@ export const alphaImportApi = {
 
   parse:(body: ParseRequest) =>
     call<SourceResponse>(`${BASE}/import/parse`, { method: "POST", body: JSON.stringify(body) }),
+
+  parseBundle: (body: BundleParseRequest) =>
+    call<BundleSourceResponse>(`${BASE}/import/parse`, { method: "POST", body: JSON.stringify(body) }),
 
   gates: (body: GatesRequest) =>
     call<GatesResponse>(`${BASE}/import/gates`, { method: "POST", body: JSON.stringify(body) }),

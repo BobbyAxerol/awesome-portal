@@ -8,6 +8,8 @@ remains the owner of custody, TTL, receipts and immutable version binding.
 
 from __future__ import annotations
 
+import base64
+import binascii
 import os
 from pathlib import Path
 
@@ -19,6 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from portal_api.auth.internal_principal import InternalPrincipalError, require_internal_principal
 from portal_api.services.research_alpha_analyzer import MAX_SOURCE_BYTES, analyze_alpha_source
+from portal_api.services.research_alpha_bundle import normalize_alpha_zip_bundle
 from portal_api.services.durable_runs import AttemptRegistry, DurableRunError
 from portal_api.services.research_dataset_catalog import (
     ResearchDatasetCatalogError,
@@ -42,6 +45,13 @@ class AlphaAnalysisRequest(BaseModel):
 
     original_filename: str = Field(min_length=1, max_length=128)
     source_text: str = Field(min_length=1, max_length=MAX_SOURCE_BYTES)
+
+
+class AlphaBundleNormalizeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    original_filename: str = Field(min_length=5, max_length=128)
+    bundle_base64: str = Field(min_length=16, max_length=22_000_000)
 
 
 class PreflightSnapshotRequest(BaseModel):
@@ -130,6 +140,22 @@ async def analyze_imported_alpha(
         return analyze_alpha_source(body.source_text, body.original_filename).as_dict()
     except ValueError as exc:
         raise HTTPException(status_code=400, detail="invalid single-file import contract") from exc
+
+
+@router.post("/alpha-bundle-normalize")
+async def normalize_imported_alpha_bundle(
+    request: Request,
+    body: AlphaBundleNormalizeRequest,
+) -> dict[str, object]:
+    try:
+        require_internal_principal(request.headers)
+    except InternalPrincipalError as exc:
+        raise HTTPException(status_code=401, detail="private service authentication failed") from exc
+    try:
+        zip_bytes = base64.b64decode(body.bundle_base64, validate=True)
+        return normalize_alpha_zip_bundle(zip_bytes, body.original_filename)
+    except (ValueError, binascii.Error) as exc:
+        raise HTTPException(status_code=400, detail="invalid quantbt alpha zip bundle") from exc
 
 
 @router.get("/engine-atlas")

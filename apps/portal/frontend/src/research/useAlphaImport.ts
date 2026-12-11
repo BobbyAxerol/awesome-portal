@@ -40,6 +40,8 @@ export interface AlphaImportController {
   fileName: string | null;
   multiFileRejected: boolean;
   onSourceChange: (text: string, fileName: string | null) => void;
+  onUploadBundle?: (file: File) => void;
+  bundleMeta?: Record<string, unknown> | null;
   onMultiFileRejected: () => void;
 
   parse: SourceResponse | null;
@@ -92,6 +94,7 @@ const ALPHA_ID_PATTERN = /^[a-z][a-z0-9-]{2,63}$/;
 export function useAlphaImport(workspaceId?: string, initialAlphaId = ""): AlphaImportController {
   const [sourceText, setSourceText] = useState("");
   const [fileName, setFileName] = useState<string | null>(null);
+  const [bundleMeta, setBundleMeta] = useState<Record<string, unknown> | null>(null);
   const [multiFileRejected, setMultiFileRejected] = useState(false);
   const [alphaId, setAlphaId] = useState(initialAlphaId);
 
@@ -185,6 +188,7 @@ export function useAlphaImport(workspaceId?: string, initialAlphaId = ""): Alpha
   /** Everything the current bytes produced. Dropped whenever the bytes change. */
   const dropReceipts = useCallback(() => {
     setParse(null);
+    setBundleMeta(null);
     setGates(null);
     setRegistration(null);
     setActivation(null);
@@ -218,6 +222,7 @@ export function useAlphaImport(workspaceId?: string, initialAlphaId = ""): Alpha
     if (pending !== null || sourceText.trim().length === 0) return;
     setPending("parse");
     setRefusal(null);
+    setBundleMeta(null);
     setGates(null);
     setRegistration(null);
     setActivation(null);
@@ -233,6 +238,41 @@ export function useAlphaImport(workspaceId?: string, initialAlphaId = ""): Alpha
       })
       .catch(fail);
   }, [fail, fileName, pending, sourceText, workspaceId]);
+
+  const onUploadBundle = useCallback(
+    (file: File) => {
+      if (pending !== null) return;
+      setPending("parse");
+      setRefusal(null);
+      setBundleMeta(null);
+      setGates(null);
+      setRegistration(null);
+      setActivation(null);
+      void file
+        .arrayBuffer()
+        .then((buf) => {
+          const bytes = new Uint8Array(buf);
+          let binary = "";
+          for (let i = 0; i < bytes.length; i += 8192) {
+            binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+          }
+          return alphaImportApi.parseBundle({
+            workspace_id: workspaceId,
+            original_filename: file.name,
+            bundle_base64: btoa(binary),
+          });
+        })
+        .then((response) => {
+          setFileName(file.name);
+          setSourceText("");
+          setParse(response);
+          setBundleMeta(response.bundle_metadata ?? null);
+          setPending(null);
+        })
+        .catch(fail);
+    },
+    [fail, pending, workspaceId],
+  );
 
   const onRunGates = useCallback(() => {
     if (pending !== null || !parse?.parse_ok) return;
@@ -334,8 +374,10 @@ export function useAlphaImport(workspaceId?: string, initialAlphaId = ""): Alpha
   return {
     sourceText,
     fileName,
+    bundleMeta,
     multiFileRejected,
     onSourceChange,
+    onUploadBundle,
     onMultiFileRejected: () => setMultiFileRejected(true),
 
     parse,

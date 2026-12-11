@@ -60,9 +60,18 @@ export class ResearchAlphaImportController {
     if (!parsed.success) this.invalid();
     const workspaceId = await this.workspace(request, parsed.data.workspace_id);
     try {
+      const scope = { workspaceId, actorUserId: request.portalUser.userId };
+      if ("bundle_base64" in parsed.data) {
+        return await this.service.parseBundle(
+          request.portalUser,
+          scope,
+          { originalFilename: parsed.data.original_filename, bundleBase64: parsed.data.bundle_base64 },
+          this.requestId(request),
+        );
+      }
       return await this.service.parse(
         request.portalUser,
-        { workspaceId, actorUserId: request.portalUser.userId },
+        scope,
         { originalFilename: parsed.data.original_filename, sourceText: parsed.data.source_text, expectedSourceDigest: parsed.data.expected_source_digest },
         this.requestId(request),
       );

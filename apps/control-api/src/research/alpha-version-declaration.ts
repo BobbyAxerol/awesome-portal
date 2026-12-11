@@ -37,6 +37,7 @@ const ENTRYPOINT = /^[A-Za-z][A-Za-z0-9_.:]{0,159}$/;
 const TIMEFRAME = /^[1-9][0-9]*(?:m|h|d|w)$/;
 const PARAMETER = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
 const MAX_PARAMETERS = 12;
+const MAX_PARAMETERS_V2 = 64;
 const MAX_CATEGORICAL_VALUES = 64;
 
 function object(value: unknown, label: string): Record<string, unknown> {
@@ -140,7 +141,8 @@ export function projectResearchAlphaVersionDeclaration(
 
   const sourceParameters = object(contract.parameter_space, "declared_contract.parameter_space");
   const parameterNames = Object.keys(sourceParameters).sort();
-  if (parameterNames.length > MAX_PARAMETERS || parameterNames.some((name) => !PARAMETER.test(name))) {
+  const maxParams = contract.schema_version === "research.alpha-source.v2" ? MAX_PARAMETERS_V2 : MAX_PARAMETERS;
+  if (parameterNames.length > maxParams || parameterNames.some((name) => !PARAMETER.test(name))) {
     throw new ResearchAlphaVersionDeclarationError("declared_contract.parameter_space is outside the bounded parameter vocabulary.");
   }
   const parameterSpace = Object.fromEntries(parameterNames.map((name) => [name, parameter(name, sourceParameters[name])])) as Record<string, ResearchAlphaParameterDeclaration>;

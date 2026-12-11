@@ -18,6 +18,7 @@ code-execution path.
 from __future__ import annotations
 
 import ast
+import copy
 import hashlib
 import json
 import math
@@ -27,12 +28,35 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 SOURCE_SCHEMA_VERSION = "research.alpha-source.v1"
+SOURCE_SCHEMA_VERSION_V2 = "research.alpha-source.v2"
+SUPPORTED_SOURCE_SCHEMAS = frozenset({SOURCE_SCHEMA_VERSION, SOURCE_SCHEMA_VERSION_V2})
 ANALYSIS_SCHEMA_VERSION = "research.alpha-analysis.v1"
 MAX_SOURCE_BYTES = 256 * 1024
 MAX_AST_NODES = 20_000
 MAX_AST_DEPTH = 96
 MAX_PARAMETERS = 12
+MAX_PARAMETERS_V2 = 64
 SUPPORTED_CANDLE_COLUMNS = frozenset({"open", "high", "low", "close", "volume"})
+ALLOWED_V2_IMPORT_ROOTS = frozenset({
+    "__future__",
+    "collections",
+    "dataclasses",
+    "datetime",
+    "enum",
+    "functools",
+    "itertools",
+    "math",
+    "numba",
+    "numpy",
+    "pandas",
+    "quantbt",
+    "statistics",
+    "typing",
+})
+_V2_FORBIDDEN_NAMES = frozenset({
+    "open", "eval", "exec", "compile", "globals", "locals",
+    "getattr", "setattr", "delattr", "vars", "dir", "input", "breakpoint", "__import__",
+})
 
 _FILENAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}[.]py$")
 _IDENTIFIER_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,127}$")
@@ -137,14 +161,17 @@ def analyze_alpha_source(source_text: str, original_filename: str) -> AlphaSourc
     (contract, contract_error, entrypoint_node, entrypoint_error), (contract_ok, normalized_contract, contract_message) = timed(
         "contract_complete", contract_check
     )
+    is_v2 = normalized_contract.get("schema_version") == SOURCE_SCHEMA_VERSION_V2
     entrypoint_ok, entrypoint_message = timed("entrypoint_restricted_definition_load", lambda: _restricted_definition_check(
         tree,
         normalized_contract.get("entrypoint"),
         entrypoint_node,
         entrypoint_error,
+        is_v2=is_v2,
     ))
     parameter_ok, parameter_message = timed("parameter_space_sane", lambda: _validate_parameter_space(
-        normalized_contract.get("parameter_space")
+        normalized_contract.get("parameter_space"),
+        max_params=MAX_PARAMETERS_V2 if is_v2 else MAX_PARAMETERS,
     ))
     determinism_ok, determinism_message = timed("determinism_declared", lambda: _validate_determinism(
         normalized_contract.get("determinism")
@@ -222,11 +249,51 @@ def _bounded_tree_error(tree: ast.AST) -> str | None:
     return None
 
 
+def _detect_is_v2(tree: ast.Module) -> bool:
+    for statement in tree.body:
+        if isinstance(statement, ast.Assign) and _is_contract_assignment(statement):
+            try:
+                value = ast.literal_eval(statement.value)
+            except (ValueError, TypeError, MemoryError, RecursionError):
+                return False
+            return isinstance(value, dict) and value.get("schema_version") == SOURCE_SCHEMA_VERSION_V2
+    return False
+
+
+def _is_allowed_v2_import(statement: ast.Import | ast.ImportFrom) -> bool:
+    if isinstance(statement, ast.Import):
+        return bool(statement.names) and all(
+            alias.name.split(".", 1)[0] in ALLOWED_V2_IMPORT_ROOTS for alias in statement.names
+        )
+    return (
+        statement.level == 0
+        and isinstance(statement.module, str)
+        and statement.module.split(".", 1)[0] in ALLOWED_V2_IMPORT_ROOTS
+    )
+
+
+def _is_literal_constant_stmt(statement: ast.stmt) -> bool:
+    if isinstance(statement, ast.AnnAssign):
+        if statement.value is None:
+            return True
+        target = statement.value
+    elif isinstance(statement, ast.Assign):
+        target = statement.value
+    else:
+        return False
+    try:
+        ast.literal_eval(target)
+        return True
+    except (ValueError, TypeError, MemoryError, RecursionError):
+        return False
+
+
 def _extract_module_contract(
     tree: ast.Module,
 ) -> tuple[dict[str, object], str | None, ast.FunctionDef | None, str | None]:
     """Extract only literal contract data and one side-effect-free definition."""
 
+    is_v2 = _detect_is_v2(tree)
     contract: dict[str, object] | None = None
     entrypoint: ast.FunctionDef | None = None
     contract_error: str | None = None
@@ -258,7 +325,15 @@ def _extract_module_contract(
             # admits only bounded stateless @staticmethod helper definitions.
             continue
         if isinstance(statement, (ast.Import, ast.ImportFrom)):
-            entrypoint_error = "Top-level imports are not permitted in the single-file v1 contract."
+            if is_v2 and _is_allowed_v2_import(statement):
+                continue
+            entrypoint_error = (
+                "Disallowed top-level imports in research.alpha-source.v2."
+                if is_v2
+                else "Top-level imports are not permitted in the single-file v1 contract."
+            )
+            continue
+        if is_v2 and _is_literal_constant_stmt(statement):
             continue
         entrypoint_error = "Only a literal ALPHA_CONTRACT and pure definitions are permitted at module scope."
 
@@ -302,8 +377,8 @@ def _validate_contract(
     missing = sorted(key for key in required if key not in normalized)
     if missing:
         return False, normalized, f"ALPHA_CONTRACT is missing required fields: {', '.join(missing)}."
-    if normalized.get("schema_version") != SOURCE_SCHEMA_VERSION:
-        return False, normalized, f"schema_version must be {SOURCE_SCHEMA_VERSION}."
+    if normalized.get("schema_version") not in SUPPORTED_SOURCE_SCHEMAS:
+        return False, normalized, f"schema_version must be {SOURCE_SCHEMA_VERSION} or {SOURCE_SCHEMA_VERSION_V2}."
     version = normalized.get("version")
     if not isinstance(version, str) or not _SEMVER_RE.fullmatch(version):
         return False, normalized, "version must be a semantic version such as 0.3.0."
@@ -327,11 +402,30 @@ def _json_compatible_contract(value: object) -> dict[str, object]:
     return parsed if isinstance(parsed, dict) else {}
 
 
+def _strip_v2_function_for_compile(entrypoint: ast.FunctionDef) -> ast.FunctionDef:
+    fn = copy.deepcopy(entrypoint)
+    fn.decorator_list = []
+    fn.returns = None
+    if hasattr(fn, "type_params"):
+        fn.type_params = []
+    fn.args.defaults = []
+    fn.args.kw_defaults = [None for _ in fn.args.kw_defaults]
+    for arg in [*fn.args.posonlyargs, *fn.args.args, *fn.args.kwonlyargs]:
+        arg.annotation = None
+    if fn.args.vararg is not None:
+        fn.args.vararg.annotation = None
+    if fn.args.kwarg is not None:
+        fn.args.kwarg.annotation = None
+    return fn
+
+
 def _restricted_definition_check(
     tree: ast.Module,
     declared_entrypoint: object,
     entrypoint: ast.FunctionDef | None,
     extraction_error: str | None,
+    *,
+    is_v2: bool = False,
 ) -> tuple[bool, str]:
     if extraction_error is not None:
         return False, extraction_error
@@ -339,6 +433,27 @@ def _restricted_definition_check(
         return False, "Declared entrypoint is not available for restricted-definition loading."
     if entrypoint.name != declared_entrypoint:
         return False, "The declared entrypoint does not match the source function name."
+    contract_assignment = next(
+        (statement for statement in tree.body if isinstance(statement, ast.Assign) and _is_contract_assignment(statement)),
+        None,
+    )
+    if contract_assignment is None:
+        return False, "ALPHA_CONTRACT is not available for restricted-definition loading."
+    if is_v2:
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Name) and node.id in _V2_FORBIDDEN_NAMES:
+                return False, f"Disallowed identifier '{node.id}' in v2 definition."
+        sandbox_module = ast.fix_missing_locations(
+            ast.Module(body=[contract_assignment, _strip_v2_function_for_compile(entrypoint)], type_ignores=[])
+        )
+        namespace: dict[str, object] = {"__builtins__": {}}
+        try:
+            exec(compile(sandbox_module, "<research-alpha-definition-v2>", "exec"), namespace, namespace)  # noqa: S102
+        except (SyntaxError, TypeError, ValueError, MemoryError, RecursionError):
+            return False, "Restricted-definition loading rejected the v2 entrypoint."
+        if not callable(namespace.get(declared_entrypoint)):
+            return False, "Restricted-definition loading did not produce the declared entrypoint."
+        return True, "Restricted-definition v2 sandbox verified the declared entrypoint."
     if entrypoint.decorator_list or entrypoint.returns is not None or getattr(entrypoint, "type_params", ()):
         return False, "Entrypoint decorators, return annotations and type parameters are not permitted."
     args = entrypoint.args
@@ -350,12 +465,6 @@ def _restricted_definition_check(
         or any(argument.annotation is not None for argument in [*args.posonlyargs, *args.args, *args.kwonlyargs])
     ):
         return False, "Entrypoint defaults, variadics and annotations are not permitted in v1."
-    contract_assignment = next(
-        (statement for statement in tree.body if isinstance(statement, ast.Assign) and _is_contract_assignment(statement)),
-        None,
-    )
-    if contract_assignment is None:
-        return False, "ALPHA_CONTRACT is not available for restricted-definition loading."
     if any(isinstance(statement, ast.ClassDef) for statement in tree.body) or sum(
         isinstance(statement, ast.FunctionDef) for statement in tree.body
     ) > 1:
@@ -379,11 +488,11 @@ def _restricted_definition_check(
     return True, "Restricted-definition sandbox loaded the entrypoint without calling strategy code."
 
 
-def _validate_parameter_space(value: object) -> tuple[bool, str]:
+def _validate_parameter_space(value: object, *, max_params: int = MAX_PARAMETERS) -> tuple[bool, str]:
     if not isinstance(value, dict):
         return False, "parameter_space must be a literal object."
-    if len(value) > MAX_PARAMETERS:
-        return False, f"parameter_space declares {len(value)} parameters; the maximum is {MAX_PARAMETERS}."
+    if len(value) > max_params:
+        return False, f"parameter_space declares {len(value)} parameters; the maximum is {max_params}."
     for name, spec in value.items():
         if not isinstance(name, str) or not _PARAMETER_RE.fullmatch(name):
             return False, "parameter_space names must be bounded Python identifiers."
@@ -411,7 +520,7 @@ def _validate_parameter_space(value: object) -> tuple[bool, str]:
                 return False, f"parameter_space.{name} categorical shape is invalid."
             continue
         return False, f"parameter_space.{name} has an unsupported kind."
-    return True, f"parameter_space is sane ({len(value)} declared parameters, maximum {MAX_PARAMETERS})."
+    return True, f"parameter_space is sane ({len(value)} declared parameters, maximum {max_params})."
 
 
 def _finite_number(value: object) -> bool:
@@ -539,12 +648,15 @@ def _mirror(
             "gate": gate,
             "note": note if present else "This field is not declared in the submitted source; no value has been inferred.",
         })
+    is_v2 = contract.get("schema_version") == SOURCE_SCHEMA_VERSION_V2
+    default_tf = contract.get("default_timeframe") if is_v2 else None
     rows.insert(4, {
         "field": "default_timeframe",
-        "state": "not_in_contract",
-        "check": "NOT_APPLICABLE",
+        "state": "parsed" if default_tf is not None else "not_in_contract",
+        **({"value": default_tf} if default_tf is not None else {}),
+        "check": "PASS" if default_tf is not None else "NOT_APPLICABLE",
         "gate": None,
-        "note": "v1 declares a timeframe list, not a default; New Run makes the reader choose.",
+        "note": "Declared default timeframe from v2 bundle/source." if default_tf is not None else "v1 declares a timeframe list, not a default; New Run makes the reader choose.",
     })
     rows.append({
         "field": "artifact.digest",
@@ -555,13 +667,24 @@ def _mirror(
         "note": "SHA-256 of the exact submitted bytes, computed by the server; gate 3 checks it is not already registered.",
     })
     for name in ("structural_contract", "supported_endpoint_ids", "execution_contracts", "output_contract"):
-        rows.append({
-            "field": name,
-            "state": "not_in_contract",
-            "check": "NOT_APPLICABLE",
-            "gate": None,
-            "note": NOT_IN_V1_NOTE,
-        })
+        v2_val = contract.get(name) if is_v2 else None
+        if v2_val is not None:
+            rows.append({
+                "field": name,
+                "state": "parsed",
+                "value": v2_val,
+                "check": "PASS",
+                "gate": None,
+                "note": "Declared v2 bundle/engine metadata.",
+            })
+        else:
+            rows.append({
+                "field": name,
+                "state": "not_in_contract",
+                "check": "NOT_APPLICABLE",
+                "gate": None,
+                "note": NOT_IN_V1_NOTE,
+            })
     return tuple(rows)
 
 
@@ -619,9 +742,13 @@ def _analysis_digest(
 
 
 __all__ = [
+    "ALLOWED_V2_IMPORT_ROOTS",
     "ANALYSIS_SCHEMA_VERSION",
+    "MAX_PARAMETERS",
+    "MAX_PARAMETERS_V2",
     "MAX_SOURCE_BYTES",
     "SOURCE_SCHEMA_VERSION",
+    "SOURCE_SCHEMA_VERSION_V2",
     "AlphaSourceAnalysis",
     "GateFacts",
     "analyze_alpha_source",
