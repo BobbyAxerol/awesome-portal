@@ -423,8 +423,7 @@ select.exec-usr-select {
 .exec-rv-field-label {
   font: var(--exec-font-label);
   color: var(--ink-faint);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 .exec-rv-ws-fieldset {
   margin: 0;
