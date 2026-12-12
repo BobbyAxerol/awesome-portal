@@ -109,6 +109,19 @@ describe("E17 immutable imported read alignment", () => {
     expect(binding).not.toBeNull();
     expect(binding!.public.parameters).toHaveLength(52);
   });
+  it("binds a Mode 5 QuantBT 1.3.0 run with unpinned and swept range parameters", () => {
+    const row = importedRow();
+    const work = (row.legacyRequest as any).research;
+    work.requested_spec.client = { engine_release_id: "er_quantbt_130", config_digest: "a".repeat(64) };
+    work.requested_spec.optimization_config = { q130_mode: "mode5_fullset" };
+    work.requested_spec.optuna_trials = 8;
+    work.requested_spec.parameter_space_overrides = [{ name: "window", kind: "sweep", low: 16, high: 48 }];
+    work.imported_parameters = { window: 32, regime: "normal", exposure: 0.5 };
+    row.requestedSpecDigest = sha256ResearchJson(work.requested_spec);
+    const binding = importedAlphaReadBinding(row);
+    expect(binding).not.toBeNull();
+    expect(binding!.public.parameters.find((p) => p.name === "window")?.value).toBe(32);
+  });
   it.each(["version", "source", "parameter", "categorical", "profile"])("rejects immutable %s drift", (kind) => {
     const row = importedRow(); const work = (row.legacyRequest as any).research;
     if (kind === "version") row.importedAlphaVersion!.alphaVersionId = "av_other";

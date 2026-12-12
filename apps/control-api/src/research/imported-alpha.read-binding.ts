@@ -44,6 +44,8 @@ export function importedAlphaReadBinding(row: SplitHubRow): {
   try {
     const declaration = projectResearchAlphaVersionDeclaration(version.declaredContract, version.entrypoint);
     if (Object.keys(pins).length !== Object.keys(declaration.parameter_space).length) return null;
+    const isMode5 = requested.data.client.engine_release_id === "er_quantbt_130" &&
+      (requested.data.optimization_config as Record<string, unknown> | undefined)?.q130_mode === "mode5_fullset";
     const values: Record<string, number> = {};
     const space: Record<string, DeclaredRange> = {};
     const parameters = Object.entries(declaration.parameter_space).map(([name, spec]) => {
@@ -54,15 +56,25 @@ export function importedAlphaReadBinding(row: SplitHubRow): {
       }
       if (spec.kind === "fixed" && value !== spec.value ||
           spec.kind === "categorical" && !spec.values.includes(value)) throw new Error("Imported pin drifted");
-      if (spec.kind !== "fixed" && (override?.kind !== "pin" || override.value !== value) ||
-          spec.kind === "fixed" && override && (override.kind !== "pin" || override.value !== value)) {
+      if (!isMode5 && (
+          spec.kind !== "fixed" && (override?.kind !== "pin" || override.value !== value) ||
+          spec.kind === "fixed" && override && (override.kind !== "pin" || override.value !== value))) {
+        throw new Error("Imported pin differs from the immutable requested specification");
+      }
+      if (isMode5 && override?.kind === "pin" && override.value !== value) {
         throw new Error("Imported pin differs from the immutable requested specification");
       }
       if (spec.kind === "int_range" || spec.kind === "float_range") {
         if (typeof value !== "number" || value < spec.low || value > spec.high ||
             spec.kind === "int_range" && !Number.isInteger(value) ||
             Math.abs((value - spec.low) / spec.step - Math.round((value - spec.low) / spec.step)) > 1e-9 ||
-            override?.kind !== "pin" || override.value !== value) throw new Error("Imported range pin drifted");
+            (!isMode5 && (override?.kind !== "pin" || override.value !== value))) throw new Error("Imported range pin drifted");
+        if (isMode5 && override?.kind === "sweep") {
+          const low = Number(override.low), high = Number(override.high);
+          if (!Number.isFinite(low) || !Number.isFinite(high) || value < low || value > high) {
+            throw new Error("Imported range sweep value left declared bounds");
+          }
+        }
         // A zero-width range is a real pin, but has no range placement.
         // Keep it in the complete typed pin list rather than fabricating a %.
         if (spec.low < spec.high) {

@@ -12,7 +12,7 @@ import { RunSetupOptionsSchema, RunVersionOptionsSchema, type RunSetupContext, t
 import { recipePresentation, RECIPE_PRESENTATION_REVISION } from "./recipe-presentation";
 import { WHATIF_PROFILE } from "./whatif.profile";
 import {executionRecipe, executionRecipeBudgets, executionRecipeQualification, EXECUTION_RECIPE_REVISION, EXECUTION_SETUP_BOUNDS, isCompatibleCryptoDataset, isCompatibleEngineRelease} from "./execution-recipes";
-import { isQ130RouteProfileId } from "./portal-admission";
+import { isQ130RouteProfileId, Q130_EXECUTABLE_IMPORTED_ROUTES } from "./portal-admission";
 
 type Version = NonNullable<Awaited<ReturnType<ResearchMetadataRepository["loadRunAdapterEligibility"]>>>;
 type AdmissionProfile = ResearchPortalAdmission["profiles"][number];
@@ -20,7 +20,9 @@ type AdmissionProfile = ResearchPortalAdmission["profiles"][number];
 function versionProfileReason(version: Version, declaration: ReturnType<typeof projectResearchAlphaVersionDeclaration>, row: AdmissionProfile) {
   const imported = version.binding?.adapterId === IMPORTED_ALPHA_ADAPTER_ID;
   if (isQ130RouteProfileId(row.profile_id)) {
-    return imported && declaration.warmup_bars > 4096 ? "IMPORTED_WARMUP_EXCEEDS_EXECUTOR_LIMIT" : null;
+    if (!imported) return "ALPHA_EXECUTOR_MISMATCH";
+    if (!(Q130_EXECUTABLE_IMPORTED_ROUTES as readonly string[]).includes(row.execution_route)) return "PROFILE_ROUTE_NOT_ADMITTED";
+    return declaration.warmup_bars > 4096 ? "IMPORTED_WARMUP_EXCEEDS_EXECUTOR_LIMIT" : null;
   }
   const recipe = executionRecipe(row.profile_id);
   const importedSearch = recipe.adapter_kind === "IMPORTED_SEARCH";
@@ -121,7 +123,7 @@ export function runSetupOptions(user: PortalUser, config: ControlApiConfig, vers
         early_stopping_policy: earlyStoppingPolicy(row), early_stopping_guidance: EARLY_STOPPING_GUIDANCE,
         max_span_days: row.max_span_days, fold_bounds: row.fold_bounds,
         frequencies: [], window_modes: [],
-        parameter_policy: imported ? "DECLARED_PINS_ONLY" : "FIXED_NO_OVERRIDES",
+        parameter_policy: imported ? "DECLARED_SEARCH_WITH_PINS" : "FIXED_NO_OVERRIDES",
         allowed_pin_names: imported ? Object.keys(declaration.parameter_space) : [],
         inner_validation: "NOT_APPLICABLE", inner_constraints: null,
         temporal_guards: { policy: "NOT_APPLICABLE", defaults: null, max_bars: null, zero_semantics: "ZERO_APPLIES_NO_TEMPORAL_GUARD" },
@@ -129,7 +131,6 @@ export function runSetupOptions(user: PortalUser, config: ControlApiConfig, vers
         ...(row.execution_route === "pct_equity" ? {
           account_model: "QUANTBT_PERCENT_EQUITY_V1" as const,
           account: {
-            schema_version: "research.pct-equity-account.v1" as const,
             initial_capital: 20_000,
             leverage: 3,
             alloc_per_trade: 0.1,
@@ -193,10 +194,12 @@ export function runSetupOptions(user: PortalUser, config: ControlApiConfig, vers
       requested_spec_versions: config.FEATURE_RESEARCH_Q130_ROUTES === "true"
         ? ["research.requested-spec.v1", "research.requested-spec.v2"] : ["research.requested-spec.v1"],
       timeframe: context.timeframe,
-      trial_count: { min: 1, max: 1 }, trial_default: 1, trial_scope: "GLOBAL_STUDY", max_total_trials: null,
+      trial_count: config.FEATURE_RESEARCH_Q130_ROUTES === "true" ? { min: 1, max: 64 } : { min: 1, max: 1 },
+      trial_default: 1, trial_scope: "GLOBAL_STUDY", max_total_trials: null,
       seed_policy: declaration.determinism.seed_required ? "REQUIRED" : "OPTIONAL", random_seed: null,
       early_stopping_policy: "FORBIDDEN", early_stopping_guidance: EARLY_STOPPING_GUIDANCE,
-      max_span_days: null, fold_bounds: null, frequencies: [], window_modes: [], parameter_policy: "DECLARED_PINS_ONLY",
+      max_span_days: null, fold_bounds: null, frequencies: [], window_modes: [],
+      parameter_policy: config.FEATURE_RESEARCH_Q130_ROUTES === "true" ? "DECLARED_SEARCH_WITH_PINS" : "DECLARED_PINS_ONLY",
       allowed_pin_names: Object.keys(declaration.parameter_space),
       inner_validation: "NOT_APPLICABLE", inner_constraints: null,
       temporal_guards: { policy: "NOT_APPLICABLE", defaults: null, max_bars: null, zero_semantics: "ZERO_APPLIES_NO_TEMPORAL_GUARD" },

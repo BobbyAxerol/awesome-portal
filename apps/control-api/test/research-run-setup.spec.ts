@@ -282,4 +282,82 @@ describe("S02 Alpha-bound setup without admission widening",()=>{
       await expect(client.suggest(w1Admin,body)).rejects.toMatchObject({status:502});
     } finally {stub.mockRestore();}
   });
+  it("admits QuantBT 1.3.0 modes and 6 executable routes when FEATURE_RESEARCH_Q130_ROUTES=true while keeping ISOLATED/HEDGING and unexecutable routes refused", () => {
+    const q130Flags = { ...config as any, FEATURE_RESEARCH_FULL03_PROFILE: "true", FEATURE_RESEARCH_Q130_ROUTES: "true" };
+    const q130Admission = researchPortalAdmission(q130Flags, { release_id: "er_quantbt_130", verified: true });
+    expect(q130Admission.profiles.some((p) => p.profile_id === "q130.intrabar_bracket.v1" && p.state === "ENABLED")).toBe(true);
+
+    const declaration = {
+      ...P04_DELTA_DECLARED_CONTRACT,
+      schema_version: "research.alpha-source.v2",
+      determinism: { seed_required: true },
+      parameter_space: Object.fromEntries(
+        Object.entries(P04_DELTA_DECLARED_CONTRACT.parameter_space).map(([name, range]) => [
+          name,
+          {
+            kind: Number.isInteger(range.minimum) && Number.isInteger(range.maximum) && Number.isInteger(range.step) ? "int_range" : "float_range",
+            low: range.minimum,
+            high: range.maximum,
+            step: range.step,
+          },
+        ]),
+      ),
+    };
+    const importedVersion = {
+      ...version,
+      lifecycleState: "ACTIVE" as const,
+      declaredContract: declaration,
+      sourceDigest: "b".repeat(64),
+      binding: { ...version.binding, adapterId: IMPORTED_ALPHA_ADAPTER_ID, contractDigest: IMPORTED_ALPHA_ADAPTER_CONTRACT_DIGEST },
+    };
+    const setup = runSetupOptions(w1Admin, q130Flags, importedVersion as never, context, q130Admission,
+      read("research-dataset-catalog.v2.healthy.valid.json"), guards);
+    for (const route of ["signal_notional", "pct_equity", "intrabar_bracket", "dca_ladder", "fill_replay", "portfolio"]) {
+      expect(setup.profiles.some((p) => p.profile_id === `q130.${route}.v1` && p.state === "ENABLED"), route).toBe(true);
+    }
+    expect(setup.profiles.find((p) => p.profile_id === "q130.basket.v1")?.reason_code).toBe("PROFILE_ROUTE_NOT_ADMITTED");
+
+    const admissionService = new ResearchRunAdmissionService({} as never, q130Flags);
+    const client = { engine_release_id: "er_quantbt_130", config_digest: "a".repeat(64) };
+    const pins = Object.entries(P04_DELTA_DECLARED_CONTRACT.parameter_space).map(([name, range]) => ({
+      name, kind: "pin" as const, value: range.minimum,
+    }));
+
+    for (const route of ["signal_notional", "pct_equity", "intrabar_bracket", "dca_ladder", "fill_replay", "portfolio"] as const) {
+      const routeParams = route === "intrabar_bracket"
+        ? { intrabar: { level_mode: "percent_distance", same_bar_policy: "conservative", tick_size: "0.01" } }
+        : route === "portfolio" ? { portfolio: { mode: "longshort", sizing: "target_weight" } }
+        : route === "dca_ladder" ? { dca: { base_order_usd: "1000", safety_orders: 3, step_scale: "1.5" } } : {};
+      const req = p04Requested({
+        schema_version: "research.requested-spec.v2" as never,
+        execution_route: route as never,
+        route_params: routeParams as never,
+        random_seed: 42,
+        client,
+        parameter_space_overrides: pins as never,
+        optimization_config: { q130_mode: "single_pass_replay", q130_leverage: 8 } as never,
+      });
+      expect(admissionService.importedConfigurationRefusal(req as never, declaration, declaration.entrypoint), route).toBeNull();
+    }
+
+    const mode5Req = p04Requested({
+      schema_version: "research.requested-spec.v2" as never,
+      random_seed: 42,
+      optuna_trials: 8,
+      client,
+      parameter_space_overrides: [{ name: "rvol", kind: "sweep", low: 1.2, high: 2.0 }] as never,
+      optimization_config: { q130_mode: "mode5_fullset", q130_selector: "full_pareto_chebyshev" } as never,
+    });
+    expect(admissionService.importedConfigurationRefusal(mode5Req as never, declaration, declaration.entrypoint)).toBeNull();
+
+    const basketReq = p04Requested({ schema_version: "research.requested-spec.v2" as never, execution_route: "basket" as never, random_seed: 42, client, parameter_space_overrides: pins as never });
+    expect(admissionService.importedConfigurationRefusal(basketReq as never, declaration, declaration.entrypoint))
+      .toMatchObject({ reason_code: "PROFILE_ROUTE_NOT_ADMITTED", field_path: ["execution_route"] });
+
+    for (const badCfg of [{ q130_margin_mode: "ISOLATED" }, { q130_oms_mode: "HEDGING" }]) {
+      const badReq = p04Requested({ schema_version: "research.requested-spec.v2" as never, random_seed: 42, client, parameter_space_overrides: pins as never, optimization_config: badCfg as never });
+      expect(admissionService.importedConfigurationRefusal(badReq as never, declaration, declaration.entrypoint))
+        .toEqual({ reason_code: "Q130_ACCOUNT_NOT_SUPPORTED_BY_ROUTE", field_path: ["optimization_config"] });
+    }
+  });
 });

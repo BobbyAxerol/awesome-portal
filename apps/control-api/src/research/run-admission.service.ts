@@ -8,7 +8,8 @@
 
 import { Inject, Injectable } from "@nestjs/common";
 import { earlyStoppingRefusal } from "./early-stopping";
-import {executionRecipe, executionRecipeActivationReason, isCompatibleCryptoDataset, isCompatibleEngineRelease, wfoExecutionRecipe} from "./execution-recipes";
+import { executionRecipe, executionRecipeActivationReason, isCompatibleCryptoDataset, isCompatibleEngineRelease, wfoExecutionRecipe } from "./execution-recipes";
+import { Q130_EXECUTABLE_IMPORTED_ROUTES } from "./portal-admission";
 import { DELTA_THREE_WINDOW_OPTIMIZED_PROFILE_ID, DELTA_PER_FOLD_DECAY_PROFILE_ID } from "./full02.profiles";
 import {isIndexedDeltaBinding as isFull03DeltaBinding} from "./full06-delta.binding";
 import {executionRecipes, preferredIntakeRecipes, recipeTrialCountAdmitted} from "./execution-recipes";
@@ -26,6 +27,38 @@ export function hasNonQ130OptimizationConfig(spec: ResearchRequestedSpec): boole
   const keys = Object.keys(spec.optimization_config ?? {});
   if (keys.length === 0) return false;
   return !(spec.client.engine_release_id === "er_quantbt_130" && keys.every((k) => k.startsWith("q130_")));
+}
+
+const Q130_EXECUTABLE_MODES = new Set(["standard", "mode5_fullset", "single_pass_replay", "portfolio_multi_symbol"]);
+const Q130_MODE5_SELECTORS = new Set(["full_dro_cvar", "full_sam_basin", "full_pareto_chebyshev", "full_alpha_adaptive_invariant"]);
+const Q130_ROUTE_PARAM_KEY: Record<string, string | undefined> = {
+  intrabar_bracket: "intrabar",
+  portfolio: "portfolio",
+  dca_ladder: "dca",
+};
+const Q130_EXECUTABLE_ROUTE_SET = new Set<string>(Q130_EXECUTABLE_IMPORTED_ROUTES);
+
+function decimalPlaces(value: number): number {
+  const text = String(value);
+  const dot = text.indexOf(".");
+  return dot === -1 ? 0 : Math.min(10, text.length - dot - 1);
+}
+
+/** Deterministic step-aligned midpoint inside declared range bounds for Mode 5 unpinned/swept defaults. */
+export function snapQ130RangeMidpoint(
+  low: number,
+  high: number,
+  step: number,
+  integral: boolean,
+  anchorLow: number = low,
+): number {
+  const kLow = Math.max(0, Math.round((low - anchorLow) / step));
+  const kHigh = Math.max(kLow, Math.round((high - anchorLow) / step));
+  const kMid = Math.floor((kLow + kHigh) / 2);
+  const raw = anchorLow + kMid * step;
+  if (integral) return Math.round(raw);
+  const scale = Math.max(decimalPlaces(anchorLow), decimalPlaces(step), 0);
+  return Number(raw.toFixed(scale));
 }
 import {
   DELTA_WFO_PROFILE,
@@ -190,6 +223,8 @@ export class ResearchRunAdmissionService {
     if (requestedSpec.alpha_binding === null || requestedSpec.not_publishable) {
       return denied("RESEARCH_RUN_EXECUTION_ADAPTER_UNAVAILABLE", "Scratch specifications have no installed execution adapter.");
     }
+    const reqQ130Mode = (requestedSpec.optimization_config as Record<string, unknown> | undefined)?.q130_mode;
+    const isQ130Exec = this.isQ130ImportedExecution(requestedSpec);
     const eligibility = await this.repository.loadRunAdapterEligibility(
       scope,
       requestedSpec.alpha_binding.alpha_id,
@@ -221,7 +256,7 @@ export class ResearchRunAdmissionService {
       if (eligibility.binding.contractDigest !== IMPORTED_ALPHA_ADAPTER_CONTRACT_DIGEST || eligibility.sourceDigest === null) {
         return denied("RESEARCH_RUN_EXECUTION_ADAPTER_UNAVAILABLE", "The imported AlphaVersion is not bound to the installed restricted adapter contract.");
       }
-      if(requestedSpec.protocol==="advanced"||requestedSpec.optuna_trials>1){
+      if (requestedSpec.protocol === "advanced" || (requestedSpec.optuna_trials > 1 && !(isQ130Exec && reqQ130Mode === "mode5_fullset"))) {
         const row=importedSearchRecipe(requestedSpec,this.config);
         if(!row)return denied("RESEARCH_RUN_EXECUTION_ADAPTER_UNAVAILABLE","No exact imported search recipe matches this request.");
         const activation=executionRecipeActivationReason(row,this.config,{engine_release_id:requestedSpec.client.engine_release_id,verified:true});
@@ -425,10 +460,20 @@ export class ResearchRunAdmissionService {
     return null;
   }
 
+  private isQ130ImportedExecution(requested: ResearchRequestedSpec): boolean {
+    return (
+      this.config.FEATURE_RESEARCH_Q130_ROUTES === "true" &&
+      requested.client.engine_release_id === "er_quantbt_130" &&
+      requested.protocol === "three_window_decay" &&
+      Boolean(requested.windows) &&
+      !requested.walk_forward
+    );
+  }
+
   /**
-   * E17 admits one deliberately small source-as-data contract. All variable
-   * parameters must be pinned inside the P07 declaration; a range is never
-   * silently optimized and a fixed value is never overridden.
+   * E17 admits one deliberately small source-as-data contract, plus QuantBT 1.3.0
+   * multi-mode and 6 executable route extensions when `FEATURE_RESEARCH_Q130_ROUTES`
+   * is enabled for `er_quantbt_130`.
    */
   private importedUnsupportedReason(
     requested: ResearchRequestedSpec,
@@ -436,7 +481,10 @@ export class ResearchRunAdmissionService {
     entrypoint: string,
   ): { reason: string | null; parameters: Readonly<Record<string, string | number | boolean>> | null; refusal?: SetupRefusal } {
     const reject = (reason: string, reason_code: string, field_path: string[]) => ({reason, parameters: null, refusal: {reason_code, field_path}});
-    if(requested.protocol==="advanced"||requested.optuna_trials>1){
+    const accountConfig = requested.optimization_config as Record<string, unknown> | undefined;
+    const q130Mode = accountConfig?.q130_mode;
+    const q130Exec = this.isQ130ImportedExecution(requested);
+    if (requested.protocol === "advanced" || (requested.optuna_trials > 1 && !(q130Exec && q130Mode === "mode5_fullset"))) {
       const row=importedSearchRecipe(requested,this.config);
       if(!row)return reject("No exact imported recipe is opened for this configuration.","PROFILE_NOT_OPENED",["protocol"]);
       const activation=executionRecipeActivationReason(row,this.config,{engine_release_id:requested.client.engine_release_id,verified:true});
@@ -453,7 +501,9 @@ export class ResearchRunAdmissionService {
       if(result.refusal)return reject(`The imported request is refused: ${result.refusal.reason_code}.`,result.refusal.reason_code,result.refusal.field_path);
       return {reason:null,parameters:null};
     }
-    if (requested.schema_version !== "research.requested-spec.v1") {
+    const specVersionAllowed = requested.schema_version === "research.requested-spec.v1"
+      || (q130Exec && requested.schema_version === "research.requested-spec.v2");
+    if (!specVersionAllowed) {
       return reject("The installed imported Alpha adapter accepts requested-spec v1 only.", "REQUESTED_SPEC_EXECUTOR_NOT_INSTALLED", ["schema_version"]);
     }
     if (declaration.schema_version !== IMPORTED_ALPHA_PROFILE.source_contract &&
@@ -461,32 +511,46 @@ export class ResearchRunAdmissionService {
       return reject("The imported Alpha source declaration no longer matches its immutable entrypoint.", "ALPHA_DECLARATION_NOT_PUBLISHED", ["alpha_binding"]);
     }
     const engineMatch = isCompatibleEngineRelease(requested.client.engine_release_id, IMPORTED_ALPHA_PROFILE.engine_release_id);
-    if (!engineMatch ||
-        requested.execution_route !== IMPORTED_ALPHA_PROFILE.execution_route ||
+    const routeAllowed = q130Exec
+      ? Q130_EXECUTABLE_ROUTE_SET.has(requested.execution_route)
+      : requested.execution_route === IMPORTED_ALPHA_PROFILE.execution_route;
+    if (!engineMatch || !routeAllowed ||
         requested.protocol !== IMPORTED_ALPHA_PROFILE.protocol || !requested.windows || requested.walk_forward) {
-      return reject("The imported Alpha adapter accepts only the QuantBT 1.1.1 three-window signal-notional profile.",
+      return reject("The imported Alpha adapter accepts only admitted routes and the three-window protocol.",
         !engineMatch ? "ENGINE_RELEASE_MISMATCH"
-          : requested.execution_route !== IMPORTED_ALPHA_PROFILE.execution_route ? "PROFILE_ROUTE_NOT_ADMITTED" : "PROFILE_PROTOCOL_NOT_ADMITTED",
+          : !routeAllowed ? "PROFILE_ROUTE_NOT_ADMITTED" : "PROFILE_PROTOCOL_NOT_ADMITTED",
         !engineMatch ? ["client", "engine_release_id"]
-          : requested.execution_route !== IMPORTED_ALPHA_PROFILE.execution_route ? ["execution_route"] : ["protocol"]);
+          : !routeAllowed ? ["execution_route"] : ["protocol"]);
     }
-    const q130Mode = (requested.optimization_config as Record<string, unknown> | undefined)?.q130_mode;
     if (q130Mode !== undefined && q130Mode !== "standard") {
-      // The imported-alpha worker executes the declared three-window run with the declared QuantBT 1.3.0 account.
-      // Mode 5, single-pass and portfolio protocols are not installed in it, so none is admitted as if it were.
-      return reject("The imported Alpha worker runs the standard three-window protocol; Mode 5, single-pass and portfolio protocols are not installed in it yet.",
-        "Q130_MODE_EXECUTOR_NOT_INSTALLED", ["optimization_config"]);
+      if (!(q130Exec && typeof q130Mode === "string" && Q130_EXECUTABLE_MODES.has(q130Mode))) {
+        return reject("The imported Alpha worker runs the standard three-window protocol; Mode 5, single-pass and portfolio protocols are not installed in it yet.",
+          "Q130_MODE_EXECUTOR_NOT_INSTALLED", ["optimization_config"]);
+      }
     }
-    const accountConfig = requested.optimization_config as Record<string, unknown> | undefined;
+    if (accountConfig?.q130_selector !== undefined) {
+      if (!q130Exec || typeof accountConfig.q130_selector !== "string" || !Q130_MODE5_SELECTORS.has(accountConfig.q130_selector)) {
+        return reject("The requested QuantBT 1.3.0 Mode 5 selector is not admitted.", "PROFILE_OPTIMIZER_OVERRIDES_NOT_ADMITTED", ["optimization_config"]);
+      }
+    }
     if (accountConfig?.q130_margin_mode === "ISOLATED" || accountConfig?.q130_oms_mode === "HEDGING") {
       // The engine's linear native account supports CROSS margin and NETTING only; anything else would fail inside the worker.
       return reject("The signal-notional account supports CROSS margin and NETTING only.", "Q130_ACCOUNT_NOT_SUPPORTED_BY_ROUTE", ["optimization_config"]);
     }
-    if (Object.keys(requested.route_params).length !== 0 || requested.optuna_trials !== 1 ||
+    const suppliedRouteKeys = Object.keys(requested.route_params);
+    const expectedRouteParamKey = Q130_ROUTE_PARAM_KEY[requested.execution_route];
+    const routeParamsValid = q130Exec
+      ? suppliedRouteKeys.length === 0 || (expectedRouteParamKey !== undefined && suppliedRouteKeys.length === 1 && suppliedRouteKeys[0] === expectedRouteParamKey)
+      : suppliedRouteKeys.length === 0;
+    const isMode5 = q130Exec && q130Mode === "mode5_fullset";
+    const trialsValid = isMode5
+      ? Number.isSafeInteger(requested.optuna_trials) && requested.optuna_trials >= 1 && requested.optuna_trials <= 64
+      : requested.optuna_trials === 1;
+    if (!routeParamsValid || !trialsValid ||
         requested.early_stopping !== null || hasNonQ130OptimizationConfig(requested)) {
-      const axis = Object.keys(requested.route_params).length ? "route_params" : requested.optuna_trials !== 1 ? "optuna_trials"
+      const axis = !routeParamsValid ? "route_params" : !trialsValid ? "optuna_trials"
         : requested.early_stopping !== null ? "early_stopping" : "optimization_config";
-      return reject("The imported Alpha fixed profile accepts no route configuration, optimizer study or early stopping.",
+      return reject("The imported Alpha configuration is outside the admitted route, trial or optimizer bounds.",
         axis === "route_params" ? "PROFILE_ROUTE_PARAMS_NOT_ADMITTED" : axis === "optuna_trials" ? "PROFILE_TRIAL_COUNT_NOT_ADMITTED"
           : axis === "early_stopping" ? "PROFILE_EARLY_STOPPING_NOT_ADMITTED" : "PROFILE_OPTIMIZER_OVERRIDES_NOT_ADMITTED", [axis]);
     }
@@ -508,7 +572,7 @@ export class ResearchRunAdmissionService {
       return reject("The imported Alpha parameter declaration is unavailable.", "ALPHA_DECLARATION_NOT_PUBLISHED", ["alpha_binding"]);
     }
     const overrides = new Map(requested.parameter_space_overrides.map((row) => [row.name, row]));
-    if (requested.parameter_space_overrides.some((row) => row.kind !== "pin")) {
+    if (!isMode5 && requested.parameter_space_overrides.some((row) => row.kind !== "pin")) {
       return reject("The imported Alpha fixed profile accepts parameter pins only; sweeps require a separately versioned adapter.", "IMPORTED_PARAMETER_PIN_REQUIRED", ["parameter_space_overrides"]);
     }
     const parameters: Record<string, string | number | boolean> = {};
@@ -529,28 +593,48 @@ export class ResearchRunAdmissionService {
         }
         parameters[name] = value as string | number | boolean;
       } else {
-        if (!override || override.kind !== "pin") {
+        if (!isMode5 && (!override || override.kind !== "pin")) {
           return reject(`The imported Alpha parameter ${name} must be pinned for this execution profile.`, "IMPORTED_PARAMETER_PIN_REQUIRED", ["parameter_space_overrides"]);
         }
         if (spec.kind === "categorical") {
-          if (!Array.isArray(spec.values) || !spec.values.some((value) => value === override.value)) {
-            return reject(`The imported Alpha parameter ${name} is outside its categorical declaration.`, "ALPHA_PARAMETER_OUTSIDE_DECLARATION", ["parameter_space_overrides"]);
+          if (!Array.isArray(spec.values) || spec.values.length === 0) {
+            return reject(`The imported Alpha parameter ${name} has an invalid categorical declaration.`, "ALPHA_DECLARATION_NOT_PUBLISHED", ["alpha_binding"]);
+          }
+          if (override) {
+            if (override.kind !== "pin" || !spec.values.some((value) => value === override.value)) {
+              return reject(`The imported Alpha parameter ${name} is outside its categorical declaration.`, "ALPHA_PARAMETER_OUTSIDE_DECLARATION", ["parameter_space_overrides"]);
+            }
+            parameters[name] = override.value;
+          } else {
+            parameters[name] = spec.values[0] as string | number | boolean;
           }
         } else if (spec.kind === "int_range" || spec.kind === "float_range") {
-          const value = override.value;
           const low = spec.low;
           const high = spec.high;
           const step = spec.step;
-          if (typeof value !== "number" || !Number.isFinite(value) || typeof low !== "number" ||
-              typeof high !== "number" || typeof step !== "number" || step <= 0 || value < low || value > high ||
-              Math.abs((value - low) / step - Math.round((value - low) / step)) > 1e-9 ||
-              (spec.kind === "int_range" && !Number.isInteger(value))) {
-            return reject(`The imported Alpha parameter ${name} is outside its declared range/step.`, "ALPHA_PARAMETER_OUTSIDE_DECLARATION", ["parameter_space_overrides"]);
+          if (typeof low !== "number" || typeof high !== "number" || typeof step !== "number" || step <= 0 || low > high) {
+            return reject(`The imported Alpha parameter ${name} has an invalid range declaration.`, "ALPHA_DECLARATION_NOT_PUBLISHED", ["alpha_binding"]);
+          }
+          const onGrid = (value: unknown): value is number =>
+            typeof value === "number" && Number.isFinite(value) && value >= low && value <= high &&
+            Math.abs((value - low) / step - Math.round((value - low) / step)) <= 1e-9 &&
+            (spec.kind !== "int_range" || Number.isInteger(value));
+          if (override?.kind === "pin") {
+            if (!onGrid(override.value)) {
+              return reject(`The imported Alpha parameter ${name} is outside its declared range/step.`, "ALPHA_PARAMETER_OUTSIDE_DECLARATION", ["parameter_space_overrides"]);
+            }
+            parameters[name] = override.value;
+          } else if (override?.kind === "sweep") {
+            if (!onGrid(override.low) || !onGrid(override.high) || override.low > override.high) {
+              return reject(`The imported Alpha parameter ${name} sweep bounds are outside its declared range/step.`, "ALPHA_PARAMETER_OUTSIDE_DECLARATION", ["parameter_space_overrides"]);
+            }
+            parameters[name] = snapQ130RangeMidpoint(override.low, override.high, step, spec.kind === "int_range", low);
+          } else {
+            parameters[name] = snapQ130RangeMidpoint(low, high, step, spec.kind === "int_range", low);
           }
         } else {
           return reject(`The imported Alpha parameter ${name} has an unsupported declaration kind.`, "ALPHA_DECLARATION_NOT_PUBLISHED", ["alpha_binding"]);
         }
-        parameters[name] = override.value;
       }
       overrides.delete(name);
     }

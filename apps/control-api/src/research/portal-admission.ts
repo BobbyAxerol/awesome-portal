@@ -8,6 +8,15 @@ type AdmissionFlags = Pick<ControlApiConfig,
   "FEATURE_RESEARCH_RUN_PRODUCER" | "FEATURE_RESEARCH_WFO_PROFILE" | "FEATURE_RESEARCH_PREVIEW_LONG_WFO">
   & Partial<Pick<ControlApiConfig, "FEATURE_RESEARCH_VN_OBSERVED_PROFILE" | "FEATURE_RESEARCH_FULL02_PROFILE" | "FEATURE_RESEARCH_FULL03_PROFILE" | "FEATURE_RESEARCH_FULL04_PROFILE" | "FEATURE_RESEARCH_FULL05_PROFILE" | "FEATURE_RESEARCH_FULL06_PROFILE" | "FEATURE_RESEARCH_Q130_ROUTES" | "FEATURE_RESEARCH_IMPORTED_EXECUTION" | "RESEARCH_RECIPE_QUALIFICATION_PROFILE_ID" | "PORTAL_ENV" | "AUTH_MODE">>;
 
+export const Q130_EXECUTABLE_IMPORTED_ROUTES = [
+  "signal_notional",
+  "pct_equity",
+  "intrabar_bracket",
+  "dca_ladder",
+  "fill_replay",
+  "portfolio",
+] as const;
+
 export const Q130_ADMITTED_ROUTES = [
   "signal_notional",
   "pct_equity",
@@ -22,6 +31,8 @@ export const Q130_ADMITTED_ROUTES = [
   "arbitrage",
   "portfolio",
 ] as const;
+
+const Q130_EXECUTABLE_ROUTE_SET = new Set<string>(Q130_EXECUTABLE_IMPORTED_ROUTES);
 
 export function isQ130RouteProfileId(profileId: string): boolean {
   return profileId.startsWith("q130.") && profileId.endsWith(".v1");
@@ -76,9 +87,12 @@ export function researchPortalAdmission(
     && release.verified
   ) {
     for (const route of Q130_ADMITTED_ROUTES) {
-      if (profiles.some((p) => p.state === "ENABLED" && p.execution_route === route)) continue;
+      const profileId = `q130.${route}.v1`;
+      if (Q130_EXECUTABLE_ROUTE_SET.has(route)
+        ? profiles.some((p) => p.profile_id === profileId)
+        : profiles.some((p) => p.state === "ENABLED" && p.execution_route === route)) continue;
       profiles.push({
-        profile_id: `q130.${route}.v1`,
+        profile_id: profileId,
         state: "ENABLED",
         reason: null,
         engine_release_id: "er_quantbt_130",
@@ -88,7 +102,7 @@ export function researchPortalAdmission(
         optimization_schedule: "global",
         requested_spec_versions: ["research.requested-spec.v1", "research.requested-spec.v2"],
         timeframe: "1h",
-        trial_count: { min: 1, max: 400 },
+        trial_count: Q130_EXECUTABLE_ROUTE_SET.has(route) ? { min: 1, max: 64 } : { min: 1, max: 400 },
         trial_default: 1,
         seed_policy: "OPTIONAL",
         random_seed: null,
