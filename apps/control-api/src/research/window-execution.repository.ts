@@ -4,6 +4,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import type { Pool,PoolClient } from "pg";
 import { CONTROL_API_POOL } from "../tokens";
 import { RESEARCH_DB_BUDGET,RESEARCH_DB_RUNTIME_ROLE,type ResearchScope } from "./contracts";
+import { RESEARCH_WORKSPACE_ACCESS_SQL,RESEARCH_WORKSPACE_WRITE_ACCESS_SQL } from "./workspace-access";
 import { acquireResearchPoolClient,BoundedResearchReadAdmission } from "./bounded-read";
 import { retainedExposureAuthority } from "./retained-exposure";
 import { canonicalResearchJson,sha256ResearchJson } from "./preflight.service";
@@ -203,7 +204,7 @@ export class ResearchWindowExecutionRepository {
       await c.query(`SELECT set_config('statement_timeout',$1,true),set_config('lock_timeout',$2,true),set_config('idle_in_transaction_session_timeout',$3,true),
         set_config('research.workspace_id',$4,true),set_config('research.actor_user_id',$5,true)`,[`${RESEARCH_DB_BUDGET.statementTimeoutMs}ms`,`${RESEARCH_DB_BUDGET.lockTimeoutMs}ms`,
         `${RESEARCH_DB_BUDGET.idleTransactionTimeoutMs}ms`,scope.workspaceId,scope.actorUserId]);
-      const member=await c.query("SELECT 1 FROM workspace_members WHERE workspace_id=$1 AND user_id=$2",[scope.workspaceId,scope.actorUserId]);
+      const member=await c.query(readOnly?RESEARCH_WORKSPACE_ACCESS_SQL:RESEARCH_WORKSPACE_WRITE_ACCESS_SQL,[scope.workspaceId,scope.actorUserId]);
       if(!member.rowCount)throw new ResearchReplayError("RESEARCH_REPLAY_NOT_FOUND","Research workspace was not found.",404);
       const value=await work(c);if(signal?.aborted)throw unavailable();await c.query("COMMIT");return value;
     }catch(e){if(began)await c.query("ROLLBACK").catch(()=>undefined);if(e instanceof ResearchReplayError||e instanceof ResearchCurrentSourceError)throw e;const error=unavailable();(error as any).cause=e;throw error;}

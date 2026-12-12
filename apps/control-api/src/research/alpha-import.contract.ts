@@ -60,7 +60,8 @@ export const ResearchAlphaActivateRequestSchema = z.object({
 }).strict();
 
 export const ResearchAlphaListQuerySchema = z.object({
-  workspace_id: WorkspaceIdSchema,
+  workspace_id: WorkspaceIdSchema.optional(),
+  scope: z.enum(["all", "workspace"]).optional(),
   alpha_id: z.string().regex(/^[a-z][a-z0-9-]{2,63}$/).optional(),
   cursor: z.string().min(1).max(4096).optional(),
 }).strict();
@@ -207,6 +208,13 @@ export interface ResearchAlphaRegistryEntry {
   };
   /** Additive for old clients; new server responses always publish it. */
   import_attestation?: ResearchAlphaImportAttestation;
+  workspace_id?: string;
+  workspace_name?: string | null;
+  registered_by?: {
+    user_id: string | null;
+    username: string | null;
+    display_name: string | null;
+  };
 }
 
 export interface ResearchAlphaImportRegisterResponse {

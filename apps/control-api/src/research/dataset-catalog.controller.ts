@@ -4,6 +4,7 @@ import { FastifyRequest } from "fastify";
 import { PortalUser } from "../domain";
 import { SessionGuard } from "../facade/session.guard";
 import { WorkspacesRepository } from "../repos/workspaces";
+import { resolveResearchWorkspaceAccess } from "./workspace-access";
 import { ResearchDatasetCatalogClient } from "./dataset-catalog.client";
 import { ResearchDatasetCatalogQuerySchema, type ResearchDatasetCatalog } from "./dataset-catalog.contract";
 import { ResearchPreflightError } from "./preflight.error";
@@ -28,8 +29,14 @@ export class ResearchDatasetCatalogController {
     if (!query.success) {
       throw new ResearchPreflightError("RESEARCH_PREFLIGHT_INVALID", "Invalid research dataset catalog request.", 400);
     }
-    const workspaceId = query.data.workspace_id ?? request.portalWorkspaceId;
-    if (!(await this.workspaces.isMember(workspaceId, request.portalUser.userId))) {
+    const workspaceId = await resolveResearchWorkspaceAccess(
+      this.workspaces,
+      query.data.workspace_id,
+      request.portalWorkspaceId,
+      request.portalUser.userId,
+      { mode: "READ" },
+    );
+    if (!workspaceId) {
       throw new ResearchPreflightError("RESEARCH_PREFLIGHT_NOT_FOUND", "Workspace not found.", 404);
     }
     return this.client.read(request.portalUser);

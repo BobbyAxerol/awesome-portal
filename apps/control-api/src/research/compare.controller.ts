@@ -6,6 +6,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import type { PortalUser } from "../domain";
 import { SessionGuard } from "../facade/session.guard";
 import { WorkspacesRepository } from "../repos/workspaces";
+import { resolveResearchWorkspaceAccess } from "./workspace-access";
 import { ResearchCompareAlphaIdSchema, ResearchCompareQuerySchema } from "./compare.contract";
 import { ResearchCompareError } from "./compare.error";
 import { ResearchCompareService } from "./compare.service";
@@ -38,7 +39,7 @@ export class ResearchCompareController {
     if (!ResearchCompareAlphaIdSchema.safeParse(alphaId).success) this.invalid();
     const query = ResearchCompareQuerySchema.safeParse(rawQuery);
     if (!query.success) this.invalid();
-    const workspaceId = await this.workspace(request, query.data.workspace_id);
+    const workspaceId = await this.workspace(request, query.data.workspace_id, alphaId);
     const response = await this.service.detail(
       { workspaceId, actorUserId: request.portalUser.userId },
       alphaId,
@@ -58,12 +59,18 @@ export class ResearchCompareController {
     throw new ResearchCompareError("RESEARCH_COMPARE_INVALID", "Invalid Research Compare request.", 400);
   }
 
-  private async workspace(request: CompareRequest, rawWorkspaceId: string | undefined): Promise<string> {
-    const workspaceId = rawWorkspaceId ?? request.portalWorkspaceId;
-    if (!(await this.workspaces.isMember(workspaceId, request.portalUser.userId))) {
+  private async workspace(request: CompareRequest, rawWorkspaceId: string | undefined, alphaId?: string): Promise<string> {
+    const resolved = await resolveResearchWorkspaceAccess(
+      this.workspaces,
+      rawWorkspaceId,
+      request.portalWorkspaceId,
+      request.portalUser.userId,
+      { alphaId, mode: "READ" },
+    );
+    if (!resolved) {
       // Do not turn this reader into a workspace/Alpha/run existence oracle.
       throw new ResearchCompareError("RESEARCH_COMPARE_NOT_FOUND", "Research workspace was not found.", 404);
     }
-    return workspaceId;
+    return resolved;
   }
 }

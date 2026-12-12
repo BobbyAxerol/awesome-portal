@@ -8,6 +8,7 @@ import { ControlApiConfig } from "../config";
 import { PortalUser } from "../domain";
 import { SessionGuard } from "../facade/session.guard";
 import { WorkspacesRepository } from "../repos/workspaces";
+import { resolveResearchWorkspaceAccess } from "./workspace-access";
 import { CONTROL_API_CONFIG } from "../tokens";
 import { ResearchRunCreateError } from "./run-create.error";
 import { ResearchP04DeltaBindingService } from "./p04-delta-binding.service";
@@ -51,11 +52,17 @@ export class ResearchP04DeltaBindingController {
   }
 
   private async workspace(request: P04BindingRequest, rawWorkspaceId: string | undefined): Promise<string> {
-    const workspaceId = rawWorkspaceId ?? request.portalWorkspaceId;
-    if (!(await this.workspaces.isMember(workspaceId, request.portalUser.userId))) {
+    const resolved = await resolveResearchWorkspaceAccess(
+      this.workspaces,
+      rawWorkspaceId,
+      request.portalWorkspaceId,
+      request.portalUser.userId,
+      { mode: "WRITE" },
+    );
+    if (!resolved) {
       throw new ResearchRunCreateError("RESEARCH_RUN_NOT_FOUND", "Research workspace was not found.", 404);
     }
-    return workspaceId;
+    return resolved;
   }
 
   private assertMutationSecurity(request: P04BindingRequest): void {

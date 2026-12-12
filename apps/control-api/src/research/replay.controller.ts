@@ -5,6 +5,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 
 import { SessionGuard } from "../facade/session.guard";
 import { WorkspacesRepository } from "../repos/workspaces";
+import { resolveResearchWorkspaceAccess } from "./workspace-access";
 import { ResearchReplayReadQuerySchema, ResearchReplayRunIdSchema } from "./replay.contract";
 import { ResearchReplayError } from "./replay.error";
 import { ResearchReplayService } from "./replay.service";
@@ -31,7 +32,7 @@ export class ResearchReplayController {
   ) {
     const runId = this.runId(rawRunId);
     const query = this.query(rawQuery);
-    const workspaceId = await this.workspace(request, query.workspace_id);
+    const workspaceId = await this.workspace(request, query.workspace_id, runId);
     // Stop waiting in the Research-owned queue when the caller has already
     // gone away.  This never cancels a shared-pool query that is running; the
     // repository's finite statement/acquire budgets still own that boundary.
@@ -70,13 +71,19 @@ export class ResearchReplayController {
     throw new ResearchReplayError("RESEARCH_REPLAY_INVALID", "Invalid Research Replay request.", 400);
   }
 
-  private async workspace(request: ReplayRequest, rawWorkspaceId: string | undefined): Promise<string> {
-    const workspaceId = rawWorkspaceId ?? request.portalWorkspaceId;
-    if (!(await this.workspaces.isMember(workspaceId, request.portalUser.userId))) {
+  private async workspace(request: ReplayRequest, rawWorkspaceId: string | undefined, runId?: string): Promise<string> {
+    const resolved = await resolveResearchWorkspaceAccess(
+      this.workspaces,
+      rawWorkspaceId,
+      request.portalWorkspaceId,
+      request.portalUser.userId,
+      { runId, mode: "READ" },
+    );
+    if (!resolved) {
       // Match other Research BFFs: do not disclose a run's existence across
       // a workspace boundary.
       throw new ResearchReplayError("RESEARCH_REPLAY_NOT_FOUND", "Research run was not found.", 404);
     }
-    return workspaceId;
+    return resolved;
   }
 }

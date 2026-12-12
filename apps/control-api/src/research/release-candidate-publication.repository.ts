@@ -3,6 +3,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import type { Pool, PoolClient } from "pg";
 import { CONTROL_API_POOL } from "../tokens";
 import { RESEARCH_DB_BUDGET, RESEARCH_DB_RUNTIME_ROLE, type ResearchScope } from "./contracts";
+import { RESEARCH_WORKSPACE_ACCESS_SQL, RESEARCH_WORKSPACE_WRITE_ACCESS_SQL } from "./workspace-access";
 import { canonicalResearchJson } from "./preflight.service";
 import { ResearchReleaseCandidateError } from "./release-candidate.error";
 
@@ -246,8 +247,8 @@ export class ResearchReleaseCandidatePublicationRepository {
     } };
   }
 
-  private async member(client: PoolClient, scope: ResearchScope): Promise<void> {
-    const result = await client.query("SELECT 1 FROM workspace_members WHERE workspace_id = $1 AND user_id = $2", [scope.workspaceId, scope.actorUserId]);
+  private async member(client: PoolClient, scope: ResearchScope, readOnly = true): Promise<void> {
+    const result = await client.query(readOnly ? RESEARCH_WORKSPACE_ACCESS_SQL : RESEARCH_WORKSPACE_WRITE_ACCESS_SQL, [scope.workspaceId, scope.actorUserId]);
     if (result.rowCount !== 1) this.notFound();
   }
   private async transaction<T>(scope: ResearchScope, readOnly: boolean, work: (client: PoolClient) => Promise<T>): Promise<T> {

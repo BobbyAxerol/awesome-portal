@@ -5,6 +5,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 
 import { SessionGuard } from "../facade/session.guard";
 import { WorkspacesRepository } from "../repos/workspaces";
+import { resolveResearchWorkspaceAccess } from "./workspace-access";
 import { ResearchSearchReadQuerySchema, ResearchSearchRunIdSchema } from "./search.contract";
 import { ResearchSearchError } from "./search.error";
 import { ResearchSearchService } from "./search.service";
@@ -33,7 +34,7 @@ export class ResearchSearchController {
     const runId = this.runId(rawRunId);
     const query = ResearchSearchReadQuerySchema.safeParse(rawQuery);
     if (!query.success) this.invalid();
-    const workspaceId = await this.workspace(request, query.data.workspace_id);
+    const workspaceId = await this.workspace(request, query.data.workspace_id, runId);
     const body = await this.service.detail(
       { workspaceId, actorUserId: request.portalUser.userId },
       runId,
@@ -55,11 +56,17 @@ export class ResearchSearchController {
     throw new ResearchSearchError("RESEARCH_SEARCH_INVALID", "Invalid Research Search request.", 400);
   }
 
-  private async workspace(request: SearchRequest, rawWorkspaceId: string | undefined): Promise<string> {
-    const workspaceId = rawWorkspaceId ?? request.portalWorkspaceId;
-    if (!(await this.workspaces.isMember(workspaceId, request.portalUser.userId))) {
+  private async workspace(request: SearchRequest, rawWorkspaceId: string | undefined, runId?: string): Promise<string> {
+    const resolved = await resolveResearchWorkspaceAccess(
+      this.workspaces,
+      rawWorkspaceId,
+      request.portalWorkspaceId,
+      request.portalUser.userId,
+      { runId, mode: "READ" },
+    );
+    if (!resolved) {
       throw new ResearchSearchError("RESEARCH_SEARCH_NOT_FOUND", "Research workspace was not found.", 404);
     }
-    return workspaceId;
+    return resolved;
   }
 }

@@ -215,6 +215,7 @@ import { ResearchProgressService } from "./research/progress.service";
 import { ResearchProgressRepository } from "./research/progress.repository";
 import { ResearchProgressFanout } from "./research/progress.fanout";
 import { ResearchProgressPortalClient } from "./research/progress.portal-client";
+import { ResearchRunAttributionController } from "./research/run-attribution.controller";
 import { ResearchRunLibraryController } from "./research/run-library.controller";
 import { ResearchRunLibraryRepository } from "./research/run-library.repository";
 import { ResearchRunLibraryService } from "./research/run-library.service";
@@ -502,6 +503,7 @@ export class AppModule implements OnApplicationShutdown {
         ResearchProgressController,
         ResearchProgressIngressController,
         ResearchRunLibraryController,
+        ResearchRunAttributionController,
         ResearchEvidenceController,
         ResearchSplitController,
         ResearchSearchController,

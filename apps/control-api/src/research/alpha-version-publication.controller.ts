@@ -4,6 +4,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import type { PortalUser } from "../domain";
 import { SessionGuard } from "../facade/session.guard";
 import { WorkspacesRepository } from "../repos/workspaces";
+import { resolveResearchWorkspaceAccess } from "./workspace-access";
 import { ResearchReleaseCandidateReadQuerySchema } from "./release-candidate.contract";
 import { ResearchReleaseCandidateError } from "./release-candidate.error";
 import { ResearchReleaseCandidatePublicationService } from "./release-candidate-publication.service";
@@ -37,8 +38,14 @@ export class ResearchAlphaVersionPublicationController {
         "RESEARCH_RELEASE_CANDIDATE_INVALID", "Invalid Alpha version publication request.", 400,
       );
     }
-    const workspaceId = parsed.data.workspace_id ?? request.portalWorkspaceId;
-    if (!(await this.workspaces.isMember(workspaceId, request.portalUser.userId))) {
+    const workspaceId = await resolveResearchWorkspaceAccess(
+      this.workspaces,
+      parsed.data.workspace_id,
+      request.portalWorkspaceId,
+      request.portalUser.userId,
+      { alphaVersionId: rawId, mode: "READ" },
+    );
+    if (!workspaceId) {
       throw new ResearchReleaseCandidateError(
         "RESEARCH_RELEASE_CANDIDATE_NOT_FOUND", "Alpha version publication was not found.", 404,
       );

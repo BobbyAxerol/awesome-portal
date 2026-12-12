@@ -6,6 +6,7 @@ import type { PortalUser } from "../domain";
 import { SessionGuard } from "../facade/session.guard";
 import { KeysetCursorCodec } from "../query";
 import { WorkspacesRepository } from "../repos/workspaces";
+import { resolveResearchWorkspaceAccess } from "./workspace-access";
 import { CONTROL_API_CONFIG } from "../tokens";
 import { constantTimeEqual, sha256 } from "../auth/argon";
 import { csrfCookieFrom, CSRF_HEADER, originAllowed } from "../auth/cookies";
@@ -35,9 +36,15 @@ export class ResearchDatasetIndexController {
     @Inject(ResearchRunAdmissionService) private readonly runAdmission: ResearchRunAdmissionService) {
     this.cursors = new KeysetCursorCodec({ activeKeyId: config.QUERY_CURSOR_ACTIVE_KEY_ID, keys: querySigningKeys(config), ttlSeconds: config.QUERY_CURSOR_TTL_SECONDS });
   }
-  private async scope(request: Request, workspace?: string): Promise<string> {
-    const id = workspace ?? request.portalWorkspaceId;
-    if (!(await this.workspaces.isMember(id, request.portalUser.userId))) throw this.missing();
+  private async scope(request: Request, workspace?: string, opts?: { alphaId?: string; alphaVersionId?: string }): Promise<string> {
+    const id = await resolveResearchWorkspaceAccess(
+      this.workspaces,
+      workspace,
+      request.portalWorkspaceId,
+      request.portalUser.userId,
+      { alphaId: opts?.alphaId, alphaVersionId: opts?.alphaVersionId, mode: "READ" },
+    );
+    if (!id) throw this.missing();
     return id;
   }
   private missing() { return new ResearchPreflightError("RESEARCH_PREFLIGHT_NOT_FOUND", "Dataset or workspace not found.", 404); }
@@ -78,7 +85,10 @@ export class ResearchDatasetIndexController {
       throw new ResearchPreflightError("RESEARCH_PREFLIGHT_INVALID", "Declaration request security refused.", 403);
     const parsed = DeclarationEstimateRequestSchema.safeParse(raw);
     if (!parsed.success) throw this.invalid();
-    const workspaceId = await this.scope(request, parsed.data.workspace_id), spec = parsed.data.requested_spec;
+    const workspaceId = await this.scope(request, parsed.data.workspace_id, {
+      alphaId: parsed.data.requested_spec.alpha_binding?.alpha_id,
+      alphaVersionId: parsed.data.requested_spec.alpha_binding?.alpha_version_id,
+    }), spec = parsed.data.requested_spec;
     const windows = spec.walk_forward ? {walk_forward:spec.walk_forward}
       : spec.windows ? Object.fromEntries(Object.entries(spec.windows).map(([key, value]) => [`windows.${key}`,value]))
       : spec.full_window ? {full_window:spec.full_window} : {};
@@ -123,7 +133,9 @@ export class ResearchDatasetIndexController {
       const refusal = this.runAdmission.importedConfigurationRefusal(spec, version.declaredContract, version.entrypoint);
       result.conditions.push({key:"imported_executor", state: refusal ? "FAIL" : "PASS",
         reason_code: refusal?.reason_code ?? null, observed: null,
-        required: "Restricted imported fixed executor: declared pins, one trial, requested-spec v1",
+        required: this.config.FEATURE_RESEARCH_Q130_ROUTES === "true"
+          ? "QuantBT 1.3.0 imported executor: declared parameters, admitted Q130 route/mode, trials 1–64"
+          : "Restricted imported fixed executor: declared pins, one trial, requested-spec v1",
         field_path: refusal?.field_path ?? ["alpha_binding"]});
       // A missing recipe must not simultaneously claim "wrong Alpha" and
       // "executor version absent". Both rows describe the same exact refusal.

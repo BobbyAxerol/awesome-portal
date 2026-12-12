@@ -14,6 +14,7 @@ import { newUlid } from "../id";
 import { CONTROL_API_POOL } from "../tokens";
 import { canonicalResearchJson, sha256ResearchJson } from "./preflight.service";
 import { RESEARCH_DB_BUDGET, RESEARCH_DB_RUNTIME_ROLE, type ResearchScope } from "./contracts";
+import { RESEARCH_WORKSPACE_ACCESS_SQL } from "./workspace-access";
 import {
   currentSourceImportDigest,
   type CurrentSourceBatchDigestRow,
@@ -1083,7 +1084,7 @@ export class ResearchReleaseCandidateRepository {
   }
 
   private async requireMembership(client: PoolClient, scope: ResearchScope): Promise<void> {
-    const member = await client.query("SELECT 1 FROM workspace_members WHERE workspace_id = $1 AND user_id = $2", [scope.workspaceId, scope.actorUserId]);
+    const member = await client.query(RESEARCH_WORKSPACE_ACCESS_SQL, [scope.workspaceId, scope.actorUserId]);
     if (member.rowCount !== 1) throw new ResearchReleaseCandidateError("RESEARCH_RELEASE_CANDIDATE_FORBIDDEN", "Access denied.", 403);
   }
 

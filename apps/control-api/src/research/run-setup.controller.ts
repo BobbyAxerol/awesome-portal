@@ -6,6 +6,7 @@ import type { ControlApiConfig } from "../config";
 import type { PortalUser } from "../domain";
 import { SessionGuard } from "../facade/session.guard";
 import { WorkspacesRepository } from "../repos/workspaces";
+import { resolveResearchWorkspaceAccess } from "./workspace-access";
 import { CONTROL_API_CONFIG } from "../tokens";
 import { ResearchDatasetIndexClient } from "./dataset-index.client";
 import { ResearchFoundationService } from "./foundation.service";
@@ -32,8 +33,15 @@ export class ResearchRunSetupController {
   async versionOptions(@Req() request: Request, @Query() raw: unknown, @Res({ passthrough: true }) reply: FastifyReply) {
     const parsed = RunVersionContextSchema.safeParse(raw);
     if (!parsed.success) throw this.error("Invalid AlphaVersion setup context.", 400, parsed.error.issues.map(row => row.path.map(String)));
-    const context = {...parsed.data, workspace_id: parsed.data.workspace_id ?? request.portalWorkspaceId};
-    if (!(await this.workspaces.isMember(context.workspace_id, request.portalUser.userId))) throw this.error("Workspace or AlphaVersion not found.", 404);
+    const workspaceId = await resolveResearchWorkspaceAccess(
+      this.workspaces,
+      parsed.data.workspace_id,
+      request.portalWorkspaceId,
+      request.portalUser.userId,
+      { alphaId: parsed.data.alpha_id, alphaVersionId: parsed.data.alpha_version_id, mode: "READ" },
+    );
+    if (!workspaceId) throw this.error("Workspace or AlphaVersion not found.", 404);
+    const context = { ...parsed.data, workspace_id: workspaceId };
     const version = await this.repository.loadRunAdapterEligibility({workspaceId: context.workspace_id, actorUserId: request.portalUser.userId}, context.alpha_id, context.alpha_version_id);
     if (!version) throw this.error("Workspace or AlphaVersion not found.", 404);
     const atlas = await this.foundation.atlas(request.portalUser, {});
@@ -99,8 +107,14 @@ export class ResearchRunSetupController {
   }
 
   private async load(request: Request, context: RunSetupContext) {
-    const workspace_id = context.workspace_id ?? request.portalWorkspaceId;
-    if (!(await this.workspaces.isMember(workspace_id, request.portalUser.userId))) throw this.error("Workspace or AlphaVersion not found.", 404);
+    const workspace_id = await resolveResearchWorkspaceAccess(
+      this.workspaces,
+      context.workspace_id,
+      request.portalWorkspaceId,
+      request.portalUser.userId,
+      { alphaId: context.alpha_id, alphaVersionId: context.alpha_version_id, mode: "READ" },
+    );
+    if (!workspace_id) throw this.error("Workspace or AlphaVersion not found.", 404);
     const version = await this.repository.loadRunAdapterEligibility({workspaceId: workspace_id, actorUserId: request.portalUser.userId}, context.alpha_id, context.alpha_version_id);
     if (!version) throw this.error("Workspace or AlphaVersion not found.", 404);
     const [atlas, catalog] = await Promise.all([this.foundation.atlas(request.portalUser, {}), this.client.catalog(request.portalUser)]);

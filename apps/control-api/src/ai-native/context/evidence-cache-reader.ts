@@ -38,6 +38,8 @@
  */
 
 import type { ControlApiConfig } from "../../config";
+import type { WorkspacesRepository } from "../../repos/workspaces";
+import { canAccessResolvedResearchWorkspace } from "../../research/workspace-access";
 import type { ResearchEvidenceHubResponse } from "../../research/evidence.contract";
 import type { EvaluationScopeMode } from "./cutoff";
 import { AiNativeEvidenceCache, type EvidenceCacheKeyInput } from "./evidence-cache";
@@ -179,12 +181,12 @@ function keyOf(input: AiNativeEvidenceReadInput, revision: string, facts: Eviden
 export function evidenceReaderFor(
   config: Pick<ControlApiConfig, "FEATURE_AI_NATIVE_FIXTURE_EVIDENCE"> & Partial<Pick<ControlApiConfig, "FEATURE_AI_NATIVE_CONTEXT_V1">>,
   research: AiNativeEvidenceReader,
-  workspaces: { isMember(workspaceId: string, userId: string): Promise<boolean> },
+  workspaces: Pick<WorkspacesRepository, "isMember"> & Partial<Pick<WorkspacesRepository, "canAccessResearchWorkspace">>,
   /** The process monotonic clock for the age bound (never the injected AiNativeClock, whose reads tests and benchmarks count). */
   now: () => number = () => performance.now(),
 ): AiNativeEvidenceReader {
   if (config.FEATURE_AI_NATIVE_FIXTURE_EVIDENCE === "true") return new FixtureEvidenceReader();
   if (config.FEATURE_AI_NATIVE_CONTEXT_V1 !== "true" || research.kind !== "REAL") return research;
-  return new CachedEvidenceReader(research, (workspaceId, actorUserId) => workspaces.isMember(workspaceId, actorUserId),
+  return new CachedEvidenceReader(research, (workspaceId, actorUserId) => canAccessResolvedResearchWorkspace(workspaces, workspaceId, actorUserId, "READ"),
     { maxEntries: AI_NATIVE_EVIDENCE_CACHE_LIMITS.maxEntries, ttlMs: AI_NATIVE_EVIDENCE_CACHE_LIMITS.ttlMs, now });
 }

@@ -23,6 +23,7 @@ import { type AuthSession, type PortalUser } from "../domain";
 import { SessionGuard } from "../facade/session.guard";
 import { newUlid } from "../id";
 import { WorkspacesRepository } from "../repos/workspaces";
+import { canAccessResolvedResearchWorkspace, resolveResearchWorkspaceAccess } from "./workspace-access";
 import { CONTROL_API_CONFIG } from "../tokens";
 import {
   ResearchProgressCancelRequestSchema,
@@ -72,7 +73,7 @@ export class ResearchProgressController {
     const runId = this.runId(rawRunId);
     const query = ResearchProgressReadQuerySchema.safeParse(rawQuery);
     if (!query.success) this.invalid();
-    const workspaceId = await this.workspace(request, query.data.workspace_id);
+    const workspaceId = await this.workspace(request, query.data.workspace_id, runId);
     return this.service.read(request.portalUser, { workspaceId, actorUserId: request.portalUser.userId }, runId);
   }
 
@@ -90,7 +91,7 @@ export class ResearchProgressController {
     const runId = this.runId(rawRunId);
     const query = ResearchProgressReadQuerySchema.safeParse(rawQuery);
     if (!query.success) this.invalid();
-    const workspaceId = await this.workspace(request, query.data.workspace_id);
+    const workspaceId = await this.workspace(request, query.data.workspace_id, runId);
     return this.service.requestedSpec({ workspaceId, actorUserId: request.portalUser.userId }, runId);
   }
 
@@ -103,7 +104,7 @@ export class ResearchProgressController {
     const runId = this.runId(rawRunId);
     const query = ResearchProgressPageQuerySchema.safeParse(rawQuery);
     if (!query.success) this.invalid();
-    const workspaceId = await this.workspace(request, query.data.workspace_id);
+    const workspaceId = await this.workspace(request, query.data.workspace_id, runId);
     return this.service.console(
       { workspaceId, actorUserId: request.portalUser.userId },
       runId,
@@ -124,7 +125,7 @@ export class ResearchProgressController {
       const runId = this.runId(rawRunId);
       const query = ResearchProgressPageQuerySchema.safeParse(rawQuery);
       if (!query.success) this.invalid();
-      const workspaceId = await this.workspace(request, query.data.workspace_id);
+      const workspaceId = await this.workspace(request, query.data.workspace_id, runId);
       const scope = { workspaceId, actorUserId: request.portalUser.userId };
       const afterSequence = this.streamAfterSequence(request, rawQuery, query.data.after_seq);
       let lastSent = afterSequence;
@@ -247,7 +248,7 @@ export class ResearchProgressController {
             request.portalSession.sessionVersion,
             new Date(),
           ),
-          this.workspaces.isMember(workspaceId, request.portalUser.userId),
+          canAccessResolvedResearchWorkspace(this.workspaces, workspaceId, request.portalUser.userId, "READ"),
         ]).then(([active, member]) => {
           if (!active || !member) {
             send("auth.expired", {
@@ -289,7 +290,7 @@ export class ResearchProgressController {
     const runId = this.runId(rawRunId);
     const body = ResearchProgressCancelRequestSchema.safeParse(rawBody);
     if (!body.success) this.invalid();
-    const workspaceId = await this.workspace(request, body.data.workspace_id);
+    const workspaceId = await this.workspace(request, body.data.workspace_id, runId, "WRITE");
     return this.service.cancel(
       request.portalUser,
       { workspaceId, actorUserId: request.portalUser.userId },
@@ -307,12 +308,23 @@ export class ResearchProgressController {
     throw new ResearchProgressError("RESEARCH_PROGRESS_INVALID", "Invalid Research progress request.", 400);
   }
 
-  private async workspace(request: ProgressRequest, rawWorkspaceId: string | undefined): Promise<string> {
-    const workspaceId = rawWorkspaceId ?? request.portalWorkspaceId;
-    if (!(await this.workspaces.isMember(workspaceId, request.portalUser.userId))) {
+  private async workspace(
+    request: ProgressRequest,
+    rawWorkspaceId: string | undefined,
+    runId?: string,
+    mode: "READ" | "WRITE" = "READ",
+  ): Promise<string> {
+    const resolved = await resolveResearchWorkspaceAccess(
+      this.workspaces,
+      rawWorkspaceId,
+      request.portalWorkspaceId,
+      request.portalUser.userId,
+      { runId, mode },
+    );
+    if (!resolved) {
       throw new ResearchProgressError("RESEARCH_PROGRESS_NOT_FOUND", "Research workspace was not found.", 404);
     }
-    return workspaceId;
+    return resolved;
   }
 
   private streamAfterSequence(request: FastifyRequest, rawQuery: unknown, fallback: number): number {

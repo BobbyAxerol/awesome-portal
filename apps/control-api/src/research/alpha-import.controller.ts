@@ -18,6 +18,7 @@ import {
 } from "./alpha-import.contract";
 import { ResearchAlphaImportError } from "./alpha-import.error";
 import { asResearchAlphaImportError, ResearchAlphaImportService } from "./alpha-import.service";
+import { resolveResearchWorkspaceAccess } from "./workspace-access";
 
 interface AlphaImportRequest extends FastifyRequest {
   portalUser: PortalUser;
@@ -39,13 +40,32 @@ export class ResearchAlphaImportController {
   async list(@Req() request: AlphaImportRequest, @Query() rawQuery: unknown) {
     const query = ResearchAlphaListQuerySchema.safeParse(rawQuery);
     if (!query.success) this.invalid();
-    const workspaceId = await this.workspace(request, query.data.workspace_id);
+    let workspaceIds: string[] | undefined;
+    let workspaceId: string;
+    if (!query.data.workspace_id && query.data.scope !== "workspace"
+        && typeof this.workspaces.listAccessibleResearchWorkspaces === "function") {
+      const accessible = await this.workspaces.listAccessibleResearchWorkspaces(request.portalUser.userId);
+      if (accessible.length > 0) {
+        workspaceIds = accessible.map((w) => w.workspaceId);
+        workspaceId = accessible.some((w) => w.workspaceId === request.portalWorkspaceId)
+          ? request.portalWorkspaceId
+          : accessible[0]!.workspaceId;
+      } else {
+        workspaceId = await this.workspace(request, query.data.workspace_id, { mode: "READ" });
+      }
+    } else {
+      workspaceId = await this.workspace(request, query.data.workspace_id, {
+        mode: "READ",
+        alphaId: query.data.alpha_id,
+      });
+    }
     try {
       return await this.service.listPage(
         request.portalUser,
         { workspaceId, actorUserId: request.portalUser.userId },
         query.data.alpha_id,
         query.data.cursor,
+        workspaceIds,
       );
     } catch (error) {
       return asResearchAlphaImportError(error);
@@ -58,7 +78,7 @@ export class ResearchAlphaImportController {
     this.assertMutationSecurity(request);
     const parsed = ResearchAlphaImportParseRequestSchema.safeParse(body);
     if (!parsed.success) this.invalid();
-    const workspaceId = await this.workspace(request, parsed.data.workspace_id);
+    const workspaceId = await this.workspace(request, parsed.data.workspace_id, { mode: "WRITE" });
     try {
       const scope = { workspaceId, actorUserId: request.portalUser.userId };
       if ("bundle_base64" in parsed.data) {
@@ -86,7 +106,7 @@ export class ResearchAlphaImportController {
     this.assertMutationSecurity(request);
     const parsed = ResearchAlphaImportGatesRequestSchema.safeParse(body);
     if (!parsed.success) this.invalid();
-    const workspaceId = await this.workspace(request, parsed.data.workspace_id);
+    const workspaceId = await this.workspace(request, parsed.data.workspace_id, { mode: "WRITE" });
     try {
       return await this.service.gates(
         request.portalUser,
@@ -105,7 +125,7 @@ export class ResearchAlphaImportController {
     this.assertMutationSecurity(request);
     const parsed = ResearchAlphaImportRegisterRequestSchema.safeParse(body);
     if (!parsed.success) this.invalid();
-    const workspaceId = await this.workspace(request, parsed.data.workspace_id);
+    const workspaceId = await this.workspace(request, parsed.data.workspace_id, { mode: "WRITE" });
     try {
       return await this.service.register(
         request.portalUser,
@@ -132,7 +152,10 @@ export class ResearchAlphaImportController {
     this.assertMutationSecurity(request);
     const parsed = ResearchAlphaActivateRequestSchema.safeParse(body);
     if (!parsed.success) this.invalid();
-    const workspaceId = await this.workspace(request, parsed.data.workspace_id);
+    const workspaceId = await this.workspace(request, parsed.data.workspace_id, {
+      mode: "WRITE",
+      alphaVersionId,
+    });
     try {
       return await this.service.activate(
         request.portalUser,
@@ -148,12 +171,22 @@ export class ResearchAlphaImportController {
     throw new ResearchAlphaImportError("RESEARCH_ALPHA_IMPORT_INVALID", "Invalid Alpha import request.", 400);
   }
 
-  private async workspace(request: AlphaImportRequest, rawWorkspaceId: string | undefined): Promise<string> {
-    const workspaceId = rawWorkspaceId ?? request.portalWorkspaceId;
-    if (!(await this.workspaces.isMember(workspaceId, request.portalUser.userId))) {
+  private async workspace(
+    request: AlphaImportRequest,
+    rawWorkspaceId: string | undefined,
+    opts?: { mode?: "READ" | "WRITE"; alphaId?: string; alphaVersionId?: string },
+  ): Promise<string> {
+    const resolved = await resolveResearchWorkspaceAccess(
+      this.workspaces,
+      rawWorkspaceId,
+      request.portalWorkspaceId,
+      request.portalUser.userId,
+      { mode: opts?.mode ?? "READ", alphaId: opts?.alphaId, alphaVersionId: opts?.alphaVersionId },
+    );
+    if (!resolved) {
       throw new ResearchAlphaImportError("RESEARCH_ALPHA_IMPORT_SOURCE_NOT_FOUND", "Workspace not found.", 404);
     }
-    return workspaceId;
+    return resolved;
   }
 
   private assertMutationSecurity(request: AlphaImportRequest): void {

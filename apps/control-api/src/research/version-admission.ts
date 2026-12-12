@@ -30,7 +30,8 @@ export function researchRunVersionPrecheck(
     return deny("RESEARCH_RUN_CREATE_FORBIDDEN", "The current account is not eligible to create a Research run.");
   }
   if (config.FEATURE_RESEARCH_IMPORTED_EXECUTION === "true" && version.binding === null &&
-      version.sourceDigest !== null && version.declaredContract.schema_version === IMPORTED_ALPHA_PROFILE.source_contract &&
+      version.sourceDigest !== null && (version.declaredContract.schema_version === IMPORTED_ALPHA_PROFILE.source_contract ||
+        version.declaredContract.schema_version === "research.alpha-source.v2") &&
       (version.lifecycleState === "DRAFT" || version.lifecycleState === "ACTIVE")) {
     return deny("RESEARCH_RUN_EXECUTION_ADAPTER_UNAVAILABLE", "The imported AlphaVersion has no installed execution adapter binding.");
   }

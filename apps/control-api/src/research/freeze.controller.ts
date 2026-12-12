@@ -8,6 +8,7 @@ import { csrfCookieFrom, CSRF_HEADER, originAllowed } from "../auth/cookies";
 import { ControlApiConfig } from "../config";
 import { SessionGuard } from "../facade/session.guard";
 import { WorkspacesRepository } from "../repos/workspaces";
+import { resolveResearchWorkspaceAccess } from "./workspace-access";
 import { CONTROL_API_CONFIG } from "../tokens";
 import { ResearchFreezeReadQuerySchema, ResearchFreezeRunIdSchema } from "./freeze.contract";
 import { ResearchFreezeError } from "./freeze.error";
@@ -41,7 +42,7 @@ export class ResearchFreezeController {
   ) {
     const runId = this.runId(rawRunId);
     const query = this.query(rawQuery);
-    const workspaceId = await this.workspace(request, query.workspace_id);
+    const workspaceId = await this.workspace(request, query.workspace_id, runId);
     const body = await this.service.detail(
       { workspaceId, actorUserId: request.portalUser.userId }, runId,
       { ...(query.fold === undefined ? {} : { fold: query.fold }) },
@@ -63,7 +64,7 @@ export class ResearchFreezeController {
     this.assertActionSecurity(request);
     const runId = this.runId(rawRunId);
     const query = this.query(rawQuery);
-    const workspaceId = await this.workspace(request, query.workspace_id);
+    const workspaceId = await this.workspace(request, query.workspace_id, runId, "WRITE");
     const scope = { workspaceId, actorUserId: request.portalUser.userId };
     try {
       return await this.utility.withSlot(scope, runId, () => this.service.verify(
@@ -93,12 +94,23 @@ export class ResearchFreezeController {
     throw new ResearchFreezeError("RESEARCH_FREEZE_INVALID", "Invalid Research Freeze request.", 400);
   }
 
-  private async workspace(request: FreezeRequest, rawWorkspaceId: string | undefined): Promise<string> {
-    const workspaceId = rawWorkspaceId ?? request.portalWorkspaceId;
-    if (!(await this.workspaces.isMember(workspaceId, request.portalUser.userId))) {
+  private async workspace(
+    request: FreezeRequest,
+    rawWorkspaceId: string | undefined,
+    runId?: string,
+    mode: "READ" | "WRITE" = "READ",
+  ): Promise<string> {
+    const resolved = await resolveResearchWorkspaceAccess(
+      this.workspaces,
+      rawWorkspaceId,
+      request.portalWorkspaceId,
+      request.portalUser.userId,
+      { runId, mode },
+    );
+    if (!resolved) {
       throw new ResearchFreezeError("RESEARCH_FREEZE_NOT_FOUND", "Research workspace was not found.", 404);
     }
-    return workspaceId;
+    return resolved;
   }
 
   private assertActionSecurity(request: FreezeRequest): void {

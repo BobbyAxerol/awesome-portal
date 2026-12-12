@@ -93,8 +93,8 @@ export function researchPortalAdmission(
         : profiles.some((p) => p.state === "ENABLED" && p.execution_route === route)) continue;
       profiles.push({
         profile_id: profileId,
-        state: "ENABLED",
-        reason: null,
+        state: Q130_EXECUTABLE_ROUTE_SET.has(route) ? "ENABLED" : "DISABLED",
+        reason: Q130_EXECUTABLE_ROUTE_SET.has(route) ? null : "SOURCE_PROFILE_UNQUALIFIED",
         engine_release_id: "er_quantbt_130",
         execution_route: route,
         protocol: "three_window_decay",
@@ -106,7 +106,7 @@ export function researchPortalAdmission(
         trial_default: 1,
         seed_policy: "OPTIONAL",
         random_seed: null,
-        early_stopping_policy: "OPTIONAL",
+        early_stopping_policy: "FORBIDDEN",
         max_span_days: null,
         fold_bounds: null,
         frequency: null,

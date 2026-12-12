@@ -12,6 +12,7 @@ import type { Pool, PoolClient } from "pg";
 import { CONTROL_API_POOL } from "../tokens";
 import { acquireResearchPoolClient, BoundedResearchReadAdmission } from "./bounded-read";
 import { RESEARCH_DB_BUDGET, RESEARCH_DB_RUNTIME_ROLE, type ResearchScope } from "./contracts";
+import { RESEARCH_WORKSPACE_ACCESS_SQL } from "./workspace-access";
 import { runDisplayLabel, runDisplayOrdinal, runDisplayOrdinalSql } from "./run-display-label";
 import { ResearchEvidenceError } from "./evidence.error";
 import type { ProgressIngressScope } from "./progress.repository";
@@ -654,7 +655,7 @@ export class ResearchEvidenceRepository {
     try {
       return await this.withTransaction(scope.workspaceId, scope.actorUserId, true, async (client) => {
         const membership = await client.query(
-          "SELECT 1 FROM workspace_members WHERE workspace_id = $1 AND user_id = $2",
+          RESEARCH_WORKSPACE_ACCESS_SQL,
           [scope.workspaceId, scope.actorUserId],
         );
         if (membership.rowCount !== 1) {

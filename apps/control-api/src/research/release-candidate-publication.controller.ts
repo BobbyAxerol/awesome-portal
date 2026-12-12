@@ -8,6 +8,7 @@ import type { PortalUser } from "../domain";
 import { SessionGuard } from "../facade/session.guard";
 import { newUlid } from "../id";
 import { WorkspacesRepository } from "../repos/workspaces";
+import { resolveResearchWorkspaceAccess } from "./workspace-access";
 import { CONTROL_API_CONFIG } from "../tokens";
 import { ResearchReleaseCandidateIdSchema, ResearchReleaseCandidateReadQuerySchema } from "./release-candidate.contract";
 import { ResearchReleaseCandidatePublishRequestSchema } from "./release-candidate-publication.contract";
@@ -59,7 +60,7 @@ export class ResearchReleaseCandidatePublicationController {
     if (query.workspace_id !== undefined && parsed.data.workspace_id !== undefined
       && query.workspace_id !== parsed.data.workspace_id) this.invalid();
     const input = { ...parsed.data, ...(query.workspace_id === undefined ? {} : { workspace_id: query.workspace_id }) };
-    const workspaceId = await this.workspace(request, input.workspace_id);
+    const workspaceId = await this.workspace(request, input.workspace_id, "WRITE");
     const requestId = typeof request.id === "string" && request.id.length > 0 && request.id.length <= 128
       ? request.id : newUlid("req");
     return this.service.publish(
@@ -79,12 +80,18 @@ export class ResearchReleaseCandidatePublicationController {
   private invalid(): never {
     throw new ResearchReleaseCandidateError("RESEARCH_RELEASE_CANDIDATE_INVALID", "Invalid publication request.", 400);
   }
-  private async workspace(request: PublicationRequest, raw: string | undefined): Promise<string> {
-    const workspaceId = raw ?? request.portalWorkspaceId;
-    if (!(await this.workspaces.isMember(workspaceId, request.portalUser.userId))) {
+  private async workspace(request: PublicationRequest, raw: string | undefined, mode: "READ" | "WRITE" = "READ"): Promise<string> {
+    const resolved = await resolveResearchWorkspaceAccess(
+      this.workspaces,
+      raw,
+      request.portalWorkspaceId,
+      request.portalUser.userId,
+      { mode },
+    );
+    if (!resolved) {
       throw new ResearchReleaseCandidateError("RESEARCH_RELEASE_CANDIDATE_NOT_FOUND", "Release Candidate was not found.", 404);
     }
-    return workspaceId;
+    return resolved;
   }
   private assertMutationSecurity(request: PublicationRequest): void {
     if (typeof request.headers.origin !== "string" || !originAllowed(request, this.config.PORTAL_PUBLIC_ORIGIN)) {

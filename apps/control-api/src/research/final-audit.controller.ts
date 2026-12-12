@@ -6,6 +6,7 @@ import type { ControlApiConfig } from "../config";
 import type { PortalUser } from "../domain";
 import { SessionGuard } from "../facade/session.guard";
 import { WorkspacesRepository } from "../repos/workspaces";
+import { resolveResearchWorkspaceAccess } from "./workspace-access";
 import { CONTROL_API_CONFIG } from "../tokens";
 import { ResearchCurrentSourceReadQuerySchema, ResearchCurrentSourceRunIdSchema } from "./current-source.contract";
 import { ResearchFinalAuditCreateSchema, ResearchFinalAuditError } from "./final-audit.contract";
@@ -18,12 +19,18 @@ export class ResearchFinalAuditController {
   constructor(@Inject(ResearchFinalAuditService) private readonly service:ResearchFinalAuditService,
     @Inject(WorkspacesRepository) private readonly workspaces:WorkspacesRepository,
     @Inject(CONTROL_API_CONFIG) private readonly config:ControlApiConfig){}
-  private async scope(request:AuditRequest,runId:string,rawQuery:unknown){
+  private async scope(request:AuditRequest,runId:string,rawQuery:unknown, mode: "READ" | "WRITE" = "READ"){
     const query=ResearchCurrentSourceReadQuerySchema.safeParse(rawQuery??{});
     if(!ResearchCurrentSourceRunIdSchema.safeParse(runId).success||!query.success)
       throw new ResearchFinalAuditError("RESEARCH_FINAL_AUDIT_INVALID","Invalid audit read.",400);
-    const workspaceId=query.data.workspace_id??request.portalWorkspaceId;
-    if(!await this.workspaces.isMember(workspaceId,request.portalUser.userId))
+    const workspaceId = await resolveResearchWorkspaceAccess(
+      this.workspaces,
+      query.data.workspace_id,
+      request.portalWorkspaceId,
+      request.portalUser.userId,
+      { runId, mode },
+    );
+    if(!workspaceId)
       throw new ResearchFinalAuditError("RESEARCH_FINAL_AUDIT_NOT_FOUND","Research workspace was not found.",404);
     return {workspaceId,actorUserId:request.portalUser.userId};
   }
@@ -43,6 +50,6 @@ export class ResearchFinalAuditController {
       throw new ResearchFinalAuditError("RESEARCH_FINAL_AUDIT_FORBIDDEN","Origin or CSRF proof is invalid.",403);
     const input=ResearchFinalAuditCreateSchema.safeParse(body);
     if(!input.success)throw new ResearchFinalAuditError("RESEARCH_FINAL_AUDIT_INVALID","Invalid audit intent.",400);
-    return this.service.create(request.portalUser,await this.scope(request,runId,query),runId,input.data,String(request.id));
+    return this.service.create(request.portalUser,await this.scope(request,runId,query,"WRITE"),runId,input.data,String(request.id));
   }
 }

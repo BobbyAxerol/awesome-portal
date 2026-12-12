@@ -10,6 +10,7 @@ import { newUlid } from "../id";
 import { CONTROL_API_POOL } from "../tokens";
 import { canonicalResearchJson } from "./preflight.service";
 import { RESEARCH_DB_BUDGET, RESEARCH_DB_RUNTIME_ROLE, type ResearchScope } from "./contracts";
+import { RESEARCH_WORKSPACE_ACCESS_SQL } from "./workspace-access";
 import { ResearchReportError } from "./report.error";
 import { ResearchUtilitySaturated, assertUtilityCapacity } from "./utility-admission";
 import { runDisplayLabel, runDisplayOrdinal, runDisplayOrdinalSql } from "./run-display-label";
@@ -631,7 +632,7 @@ export class ResearchReportRepository {
   private leaseToken(): string { return randomBytes(32).toString("hex"); }
 
   private async requireMembership(client: PoolClient, scope: ResearchScope): Promise<void> {
-    const result = await client.query("SELECT 1 FROM workspace_members WHERE workspace_id = $1 AND user_id = $2", [scope.workspaceId, scope.actorUserId]);
+    const result = await client.query(RESEARCH_WORKSPACE_ACCESS_SQL, [scope.workspaceId, scope.actorUserId]);
     if (result.rowCount !== 1) throw new ResearchReportError("RESEARCH_REPORT_FORBIDDEN", "Access denied.", 403);
   }
 

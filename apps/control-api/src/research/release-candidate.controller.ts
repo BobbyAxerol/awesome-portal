@@ -8,6 +8,7 @@ import { csrfCookieFrom, CSRF_HEADER, originAllowed } from "../auth/cookies";
 import { ControlApiConfig } from "../config";
 import { SessionGuard } from "../facade/session.guard";
 import { WorkspacesRepository } from "../repos/workspaces";
+import { resolveResearchWorkspaceAccess } from "./workspace-access";
 import { CONTROL_API_CONFIG } from "../tokens";
 import {
   ResearchReleaseCandidateDraftPatchSchema,
@@ -48,7 +49,7 @@ export class ResearchReleaseCandidateController {
   ) {
     const runId = this.runId(rawRunId);
     const query = this.query(rawQuery);
-    const workspaceId = await this.workspace(request, query.workspace_id);
+    const workspaceId = await this.workspace(request, query.workspace_id, runId);
     const body = await this.service.detail({ workspaceId, actorUserId: request.portalUser.userId }, runId);
     reply.header("cache-control", "private, no-store");
     return reply.send(body);
@@ -69,7 +70,7 @@ export class ResearchReleaseCandidateController {
       ...(query.workspace_id === undefined ? {} : { workspace_id: query.workspace_id }),
     });
     if (!input.success) this.invalid();
-    const workspaceId = await this.workspace(request, input.data.workspace_id);
+    const workspaceId = await this.workspace(request, input.data.workspace_id, runId, "WRITE");
     return this.service.patchDraft({ workspaceId, actorUserId: request.portalUser.userId }, runId, input.data);
   }
 
@@ -89,7 +90,7 @@ export class ResearchReleaseCandidateController {
       ...(query.workspace_id === undefined ? {} : { workspace_id: query.workspace_id }),
     });
     if (!input.success) this.invalid();
-    const workspaceId = await this.workspace(request, input.data.workspace_id);
+    const workspaceId = await this.workspace(request, input.data.workspace_id, runId, "WRITE");
     return this.service.seal({ workspaceId, actorUserId: request.portalUser.userId }, runId, input.data);
   }
 
@@ -123,13 +124,24 @@ export class ResearchReleaseCandidateController {
     throw new ResearchReleaseCandidateError("RESEARCH_RELEASE_CANDIDATE_INVALID", "Invalid Release Candidate request.", 400);
   }
 
-  private async workspace(request: ReleaseCandidateRequest, rawWorkspaceId: string | undefined): Promise<string> {
-    const workspaceId = rawWorkspaceId ?? request.portalWorkspaceId;
-    if (!(await this.workspaces.isMember(workspaceId, request.portalUser.userId))) {
+  private async workspace(
+    request: ReleaseCandidateRequest,
+    rawWorkspaceId: string | undefined,
+    runId?: string,
+    mode: "READ" | "WRITE" = "READ",
+  ): Promise<string> {
+    const resolved = await resolveResearchWorkspaceAccess(
+      this.workspaces,
+      rawWorkspaceId,
+      request.portalWorkspaceId,
+      request.portalUser.userId,
+      { runId, mode },
+    );
+    if (!resolved) {
       // Foreign run/RC IDs are never exposed as a membership oracle.
       throw new ResearchReleaseCandidateError("RESEARCH_RELEASE_CANDIDATE_NOT_FOUND", "Release Candidate was not found.", 404);
     }
-    return workspaceId;
+    return resolved;
   }
 
   private assertActionSecurity(request: ReleaseCandidateRequest): void {

@@ -21,6 +21,7 @@ import { ResearchRunLibraryError } from "./run-library.error";
 import { runDisplayOrdinalSql } from "./run-display-label";
 import { DELTA_CAUSAL_INNER_PROFILE } from "./delta-causal-inner.profile";
 import { freezeReadValue } from "./immutable-read-json";
+import { RESEARCH_WORKSPACE_ACCESS_SQL } from "./workspace-access";
 
 type JsonRecord = Record<string, unknown>;
 type JsonColumn = JsonRecord | string | null;
@@ -100,6 +101,10 @@ export interface RunLibraryRow {
   display_profile_id: string | null;
   /** D1: this run's position among the logical runs of its own kind. */
   display_ordinal: string | number | null;
+  workspace_name?: string | null;
+  created_by_user_id?: string | null;
+  created_by_username?: string | null;
+  created_by_display_name?: string | null;
 }
 
 export interface RunLibrarySparklineSource {
@@ -191,6 +196,12 @@ export interface RunLibraryFilterCatalog {
   scratchAvailable: boolean;
 }
 
+export interface RunLibraryOwnerFacet {
+  userId: string;
+  username: string;
+  displayName: string | null;
+}
+
 export interface RunLibraryPage {
   rows: RunLibraryRow[];
   /** Present (including empty) on the current repository's snapshot. */
@@ -205,6 +216,7 @@ export interface RunLibraryPage {
   claimLedger: RunLibraryClaimLedger;
   statusCounts: RunLibraryStatusCounts;
   filterCatalog: RunLibraryFilterCatalog;
+  availableOwners?: RunLibraryOwnerFacet[];
 }
 
 interface SnapshotTimestampRow { as_of_utc_ms: string | number; }
@@ -253,6 +265,7 @@ interface PendingPageRead {
 interface PendingPageBatch {
   query: ResearchRunLibraryQuery;
   boundary: RunLibraryBoundary | null;
+  workspaceIds?: readonly string[];
   entries: PendingPageRead[];
   timer: NodeJS.Timeout;
 }
@@ -328,20 +341,27 @@ export class ResearchRunLibraryRepository {
   /** Workspace run alpha facets, independently keyset-paged. The query and
    * membership fence share one repeatable-read snapshot. Names come from the
    * same max(recorded name) rule as the original Library facet. */
-  async alphaCatalogue(scope: ResearchScope, after: string | null, limit: number): Promise<{
+  async alphaCatalogue(
+    scope: ResearchScope,
+    after: string | null,
+    limit: number,
+    workspaceIds?: readonly string[],
+  ): Promise<{
     items: Array<{ alphaId: string; alphaName: string }>; hasMore: boolean; asOfUtcMs: number;
   }> {
     this.assertScope(scope);
+    const normalizedWs = workspaceIds ? [...new Set(workspaceIds)].sort() : undefined;
+    const multiWs = Boolean(normalizedWs && normalizedWs.length > 0 && !(normalizedWs.length === 1 && normalizedWs[0] === scope.workspaceId));
     return this.withScopedRead(scope, async client => {
       const result = await client.query<{ as_of_utc_ms: string | number; items: AlphaFacetRow[] }>({
         ...this.preparedRead(`SELECT floor(extract(epoch FROM transaction_timestamp()) * 1000)::bigint AS as_of_utc_ms,
           COALESCE((SELECT jsonb_agg(facet ORDER BY facet.alpha_id COLLATE "C") FROM (
             SELECT alpha_id, max(alpha_name) AS alpha_name
               FROM research.run_library_rows_v1
-             WHERE workspace_id = $1 AND alpha_id IS NOT NULL AND alpha_name IS NOT NULL
+             WHERE ${multiWs ? "workspace_id = ANY($1::text[])" : "workspace_id = $1"} AND alpha_id IS NOT NULL AND alpha_name IS NOT NULL
                AND ($2::text IS NULL OR alpha_id COLLATE "C" > $2::text COLLATE "C")
              GROUP BY alpha_id ORDER BY alpha_id COLLATE "C" LIMIT $3
-          ) facet), '[]'::jsonb) AS items`, [scope.workspaceId, after, limit + 1]),
+          ) facet), '[]'::jsonb) AS items`, [multiWs ? normalizedWs : scope.workspaceId, after, limit + 1]),
       });
       const row = result.rows[0];
       if (!row || !Array.isArray(row.items) || row.items.length > limit + 1) {
@@ -354,6 +374,7 @@ export class ResearchRunLibraryRepository {
 
   async list(
     scope: ResearchScope, query: ResearchRunLibraryQuery, boundary: RunLibraryBoundary | null,
+    workspaceIds?: readonly string[],
   ): Promise<RunLibraryPage> {
     this.assertScope(scope);
     // No cache survives this bounded in-flight batch. One database snapshot
@@ -365,11 +386,15 @@ export class ResearchRunLibraryRepository {
       );
     }
     this.pendingPageReaders += 1;
-    const key = JSON.stringify([scope.workspaceId, query, boundary]);
+    const normalizedWsIds = workspaceIds ? [...new Set(workspaceIds)].sort() : undefined;
+    const key = JSON.stringify([scope.workspaceId, normalizedWsIds ?? null, query, boundary]);
     return new Promise<RunLibraryPage>((resolve, reject) => {
       let batch = this.pendingPages.get(key);
       if (!batch) {
-        batch = { query, boundary, entries: [], timer: setTimeout(() => this.flushPageBatch(key), RUN_LIBRARY_PAGE_BATCH_WAIT_MS) };
+        batch = {
+          query, boundary, workspaceIds: normalizedWsIds, entries: [],
+          timer: setTimeout(() => this.flushPageBatch(key), RUN_LIBRARY_PAGE_BATCH_WAIT_MS),
+        };
         this.pendingPages.set(key, batch);
       }
       batch.entries.push({ scope, resolve, reject });
@@ -389,19 +414,19 @@ export class ResearchRunLibraryRepository {
     const leader = entries[0]!;
     try {
       if (entries.length === 1) {
-        leader.resolve(await this.listOnce(leader.scope, batch.query, batch.boundary));
+        leader.resolve(await this.listOnce(leader.scope, batch.query, batch.boundary, undefined, batch.workspaceIds));
         return;
       }
       const actors = [...new Set(entries.map((entry) => entry.scope.actorUserId))];
       let shared: SharedPageRead;
       try {
-        shared = await this.listOnce(leader.scope, batch.query, batch.boundary, actors);
+        shared = await this.listOnce(leader.scope, batch.query, batch.boundary, actors, batch.workspaceIds);
       } catch (error) {
         // If the elected leader was revoked after controller authorization,
         // preserve every other actor's individual membership decision.
         if (!(error instanceof ResearchRunLibraryError) || error.status !== 403) throw error;
         const settled = await Promise.allSettled(entries.map((entry) =>
-          this.listOnce(entry.scope, batch.query, batch.boundary)));
+          this.listOnce(entry.scope, batch.query, batch.boundary, undefined, batch.workspaceIds)));
         settled.forEach((result, index) => {
           if (result.status === "fulfilled") entries[index]!.resolve(result.value);
           else entries[index]!.reject(result.reason);
@@ -433,22 +458,24 @@ export class ResearchRunLibraryRepository {
 
   private async listOnce(
     scope: ResearchScope, query: ResearchRunLibraryQuery, boundary: RunLibraryBoundary | null,
+    actors: undefined, workspaceIds?: readonly string[],
   ): Promise<RunLibraryPage>;
   private async listOnce(
     scope: ResearchScope, query: ResearchRunLibraryQuery, boundary: RunLibraryBoundary | null,
-    actors: readonly string[],
+    actors: readonly string[], workspaceIds?: readonly string[],
   ): Promise<SharedPageRead>;
   private async listOnce(
     scope: ResearchScope, query: ResearchRunLibraryQuery, boundary: RunLibraryBoundary | null,
-    actors?: readonly string[],
+    actors?: readonly string[], workspaceIds?: readonly string[],
   ): Promise<RunLibraryPage | SharedPageRead> {
+    const multiWs = Boolean(workspaceIds && workspaceIds.length > 0 && !(workspaceIds.length === 1 && workspaceIds[0] === scope.workspaceId));
     return this.withScopedRead(scope, async (client) => {
-      const filter = this.buildFilter(scope.workspaceId, query);
+      const filter = this.buildFilter(scope.workspaceId, query, multiWs ? workspaceIds : undefined);
       // The unfiltered Screen-01 census is exactly the workspace catalog.
       // Reuse one narrow materialized view scan for its facets and counts;
       // filtered searches retain their indexed source and exact predicate.
       const unfiltered = !query.q && query.status.length === 0 && query.mode.length === 0
-        && query.alpha.length === 0 && query.ids.length === 0;
+        && query.alpha.length === 0 && query.ids.length === 0 && (query.owner?.length ?? 0) === 0;
       const aggregateSource = unfiltered ? "workspace_catalog library" : filter.fromSql;
       const aggregatePredicate = unfiltered ? "TRUE" : filter.whereSql;
       const claimState = unfiltered ? "library.claim_state" : "library.progress_snapshot->'claim'->>'state'";
@@ -517,7 +544,7 @@ export class ResearchRunLibraryRepository {
            SELECT alpha_id, alpha_name, source_kind, alpha_filter_key,
                   requested_spec->>'optimization_mode' AS mode_key
                   ${unfiltered ? ", relationship_kind, run_kind, current_worker_ordinal, effective_status, progress_snapshot->'claim'->>'state' AS claim_state" : ""}
-             FROM research.run_library_rows_v1 WHERE workspace_id = $1
+             FROM research.run_library_rows_v1 WHERE ${multiWs ? "workspace_id = ANY($1::text[])" : "workspace_id = $1"}
          )
          SELECT
              floor(extract(epoch FROM transaction_timestamp()) * 1000)::bigint AS as_of_utc_ms,
@@ -571,6 +598,61 @@ export class ResearchRunLibraryRepository {
             WHERE ${aggregatePredicate}`, filter.params),
       });
       const counter = summary.rows[0];
+      if (orderedRows.length > 0) {
+        const attrRows = await client.query<{
+          workspace_id: string;
+          run_id: string;
+          workspace_name: string | null;
+          created_by_user_id: string | null;
+          created_by_username: string | null;
+          created_by_display_name: string | null;
+        }>(
+          `SELECT wanted.workspace_id,
+                  wanted.run_id,
+                  w.name AS workspace_name,
+                  COALESCE(r.created_by_user_id, w.owner_user_id) AS created_by_user_id,
+                  u.username AS created_by_username,
+                  COALESCE(NULLIF(trim(u.display_name), ''), u.username) AS created_by_display_name
+             FROM unnest($1::text[], $2::text[]) AS wanted(workspace_id, run_id)
+             JOIN public.workspaces w ON w.workspace_id = wanted.workspace_id
+             LEFT JOIN research.runs r
+               ON r.workspace_id = wanted.workspace_id
+              AND r.run_id = wanted.run_id
+             LEFT JOIN public.portal_users u
+               ON u.user_id = COALESCE(r.created_by_user_id, w.owner_user_id)`,
+          [orderedRows.map((row) => row.workspace_id ?? scope.workspaceId), orderedRows.map((row) => row.run_id)],
+        );
+        if (attrRows.rows.length > 0) {
+          const byKey = new Map(attrRows.rows.map((item) => [`${item.workspace_id}\0${item.run_id}`, item] as const));
+          for (const row of orderedRows) {
+            const match = byKey.get(`${row.workspace_id ?? scope.workspaceId}\0${row.run_id}`);
+            if (match) {
+              row.workspace_name = match.workspace_name;
+              row.created_by_user_id = match.created_by_user_id;
+              row.created_by_username = match.created_by_username;
+              row.created_by_display_name = match.created_by_display_name;
+            }
+          }
+        }
+      }
+      const ownerFacetRows = await client.query<{
+        user_id: string;
+        username: string;
+        display_name: string | null;
+      }>(
+        `SELECT DISTINCT u.user_id, u.username, COALESCE(NULLIF(trim(u.display_name), ''), u.username) AS display_name
+           FROM (
+             SELECT COALESCE(r.created_by_user_id, w.owner_user_id) AS owner_user_id
+               FROM research.run_library_rows_v1 lib
+               JOIN public.workspaces w ON w.workspace_id = lib.workspace_id
+               LEFT JOIN research.runs r ON r.workspace_id = lib.workspace_id AND r.run_id = lib.run_id
+              WHERE ${multiWs ? "lib.workspace_id = ANY($1::text[])" : "lib.workspace_id = $1"}
+           ) src
+           JOIN public.portal_users u ON u.user_id = src.owner_user_id
+          ORDER BY u.username ASC
+          LIMIT 64`,
+        [multiWs ? workspaceIds : scope.workspaceId],
+      );
       const asOfUtcMs = asNonNegativeInteger(counter?.as_of_utc_ms, "snapshot timestamp");
       const claim = counter;
       const status = counter;
@@ -610,20 +692,49 @@ export class ResearchRunLibraryRepository {
           modes: (counter?.modes ?? []).map((row) => ({ key: row.mode_key, display: row.mode_key })),
           scratchAvailable: counter?.scratch_available === true,
         },
+        availableOwners: ownerFacetRows.rows.map((row) => ({
+          userId: row.user_id,
+          username: row.username,
+          displayName: row.display_name,
+        })),
       };
       if (!actors) return page;
       const memberRows = await client.query<{ user_id: string }>(
-        "SELECT user_id FROM workspace_members WHERE workspace_id = $1 AND user_id = ANY($2::text[])",
-        [scope.workspaceId, actors],
+        multiWs
+          ? `SELECT user_id
+               FROM unnest($2::text[]) AS candidate(user_id)
+              WHERE NOT EXISTS (
+                SELECT 1
+                  FROM unnest($1::text[]) AS target(workspace_id)
+                 WHERE NOT EXISTS (
+                   SELECT 1 FROM workspace_members m WHERE m.workspace_id = target.workspace_id AND m.user_id = candidate.user_id
+                   UNION ALL
+                   SELECT 1 FROM public.research_visibility_grants g
+                    WHERE g.user_id = candidate.user_id
+                      AND g.state = 'ACTIVE'
+                      AND (g.scope = 'ALL_WORKSPACES' OR target.workspace_id = ANY(g.workspace_ids))
+                 )
+              )`
+          : `SELECT user_id FROM workspace_members WHERE workspace_id = $1 AND user_id = ANY($2::text[])
+             UNION ALL
+             SELECT user_id FROM public.research_visibility_grants
+              WHERE user_id = ANY($2::text[])
+                AND state = 'ACTIVE'
+                AND (scope = 'ALL_WORKSPACES' OR $1 = ANY(workspace_ids))`,
+        [multiWs ? workspaceIds : scope.workspaceId, actors],
       );
       const members = new Set(memberRows.rows.map((row) => row.user_id));
       const drafts = new Map<string, string>();
       if (page.rows.length > 0 && members.size > 0) {
         const draftRows = await client.query<{ actor_user_id: string; run_id: string; draft_id: string }>(
-          `SELECT actor_user_id, run_id, draft_id
-             FROM research.release_candidate_drafts_v1
-            WHERE workspace_id = $1 AND actor_user_id = ANY($2::text[]) AND run_id = ANY($3::text[])`,
-          [scope.workspaceId, [...members], page.rows.map((row) => row.run_id)],
+          multiWs
+            ? `SELECT actor_user_id, run_id, draft_id
+                 FROM research.release_candidate_drafts_v1
+                WHERE workspace_id = ANY($1::text[]) AND actor_user_id = ANY($2::text[]) AND run_id = ANY($3::text[])`
+            : `SELECT actor_user_id, run_id, draft_id
+                 FROM research.release_candidate_drafts_v1
+                WHERE workspace_id = $1 AND actor_user_id = ANY($2::text[]) AND run_id = ANY($3::text[])`,
+          [multiWs ? workspaceIds : scope.workspaceId, [...members], page.rows.map((row) => row.run_id)],
         );
         for (const row of draftRows.rows) drafts.set(`${row.actor_user_id}\0${row.run_id}`, row.draft_id);
       }
@@ -979,9 +1090,10 @@ export class ResearchRunLibraryRepository {
     return { name: `research_p12_v2_${createHash("sha256").update(text).digest("hex").slice(0, 32)}`, text, values };
   }
 
-  private buildFilter(workspaceId: string, query: ResearchRunLibraryQuery): BuiltFilter {
-    const clauses = ["library.workspace_id = $1"];
-    const params: unknown[] = [workspaceId];
+  private buildFilter(workspaceId: string, query: ResearchRunLibraryQuery, workspaceIds?: readonly string[]): BuiltFilter {
+    const multiWs = Boolean(workspaceIds && workspaceIds.length > 0);
+    const clauses = [multiWs ? "library.workspace_id = ANY($1::text[])" : "library.workspace_id = $1"];
+    const params: unknown[] = [multiWs ? workspaceIds : workspaceId];
     let fromSql = "research.run_library_rows_v1 library";
     const parameter = (value: unknown): string => {
       params.push(value);
@@ -1012,6 +1124,23 @@ export class ResearchRunLibraryRepository {
       clauses.push("library.source_kind = 'RESEARCH_DURABLE'");
     }
     if (query.ids.length > 0) clauses.push(`library.run_id = ANY(${parameter(query.ids)}::text[])`);
+    if (query.owner && query.owner.length > 0) {
+      const lowered = query.owner.map((value) => value.replace(/^@/, "").toLowerCase());
+      clauses.push(
+        `EXISTS (
+           SELECT 1
+             FROM public.workspaces owner_ws
+             LEFT JOIN research.runs owner_run
+               ON owner_run.workspace_id = library.workspace_id
+              AND owner_run.run_id = library.run_id
+             JOIN public.portal_users owner_user
+               ON owner_user.user_id = COALESCE(owner_run.created_by_user_id, owner_ws.owner_user_id)
+            WHERE owner_ws.workspace_id = library.workspace_id
+              AND (owner_user.user_id = ANY(${parameter(query.owner)}::text[])
+                OR lower(owner_user.username) = ANY(${parameter(lowered)}::text[]))
+         )`,
+      );
+    }
     return { fromSql, whereSql: clauses.join(" AND "), params };
   }
 
@@ -1091,7 +1220,7 @@ export class ResearchRunLibraryRepository {
           `${RESEARCH_DB_BUDGET.idleTransactionTimeoutMs}ms`, scope.workspaceId, scope.actorUserId],
       );
       const membership = await client.query(
-        "SELECT 1 FROM workspace_members WHERE workspace_id = $1 AND user_id = $2",
+        RESEARCH_WORKSPACE_ACCESS_SQL,
         [scope.workspaceId, scope.actorUserId],
       );
       if (membership.rowCount !== 1) {

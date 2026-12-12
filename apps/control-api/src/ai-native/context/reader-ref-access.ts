@@ -32,6 +32,7 @@ import { Inject, Injectable, Optional } from "@nestjs/common";
 
 import type { ControlApiConfig } from "../../config";
 import { WorkspacesRepository } from "../../repos/workspaces";
+import { canAccessResolvedResearchWorkspace } from "../../research/workspace-access";
 import { AiNativeClock } from "../clock";
 import { AI_NATIVE_AUTHORING_STORE, type AiNativeAuthoringStore } from "../authoring/authoring.store";
 import { AI_NATIVE_DRAFTS_STORE, type AiNativeDraftsStore } from "../drafts/drafts.store";
@@ -55,7 +56,7 @@ type Scope = { actorUserId: string; workspaceId: string };
 @Injectable()
 export class ReaderRefAccess implements AiNativeRefAccess {
   constructor(
-    @Inject(WorkspacesRepository) private readonly workspaces: Pick<WorkspacesRepository, "isMember">,
+    @Inject(WorkspacesRepository) private readonly workspaces: Pick<WorkspacesRepository, "isMember"> & Partial<Pick<WorkspacesRepository, "canAccessResearchWorkspace">>,
     @Inject(AiNativeClock) private readonly clock: AiNativeClock,
     @Optional() @Inject(AI_NATIVE_EVIDENCE_READER) private readonly evidence: Pick<AiNativeEvidenceReader, "read"> | null = null,
     @Optional() @Inject(AI_NATIVE_RUN_LIBRARY_READER) private readonly library: Pick<AiNativeRunLibraryReader, "read"> | null = null,
@@ -77,7 +78,7 @@ export class ReaderRefAccess implements AiNativeRefAccess {
     const alphas = new Map<string, string>();
     if (input.versions.length === 0 || !this.versions || this.versions.kind !== "REAL") return { alphas, unavailable: false };
     const scope: Scope = { actorUserId: input.actorUserId, workspaceId: input.workspaceId };
-    if (!(await this.workspaces.isMember(scope.workspaceId, scope.actorUserId))) return { alphas, unavailable: false };
+    if (!(await canAccessResolvedResearchWorkspace(this.workspaces, scope.workspaceId, scope.actorUserId, "READ"))) return { alphas, unavailable: false };
     let unavailable = false;
     for (let start = 0; start < input.versions.length; start += READ_CONCURRENCY) {
       await Promise.all(input.versions.slice(start, start + READ_CONCURRENCY).map(async (version) => {
@@ -99,7 +100,7 @@ export class ReaderRefAccess implements AiNativeRefAccess {
     if (judged.length === 0) return new Set<string>();
     const scope: Scope = { actorUserId: input.actorUserId, workspaceId: input.workspaceId };
     // A revoked member resolves nothing (DX-68), whatever the kind.
-    if (!(await this.workspaces.isMember(scope.workspaceId, scope.actorUserId))) return new Set(input.refs.map(refKey));
+    if (!(await canAccessResolvedResearchWorkspace(this.workspaces, scope.workspaceId, scope.actorUserId, "READ"))) return new Set(input.refs.map(refKey));
     const denied = new Set<string>();
     for (let start = 0; start < judged.length; start += READ_CONCURRENCY) {
       const slice = judged.slice(start, start + READ_CONCURRENCY);

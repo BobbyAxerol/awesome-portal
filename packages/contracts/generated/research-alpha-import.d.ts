@@ -230,6 +230,13 @@ export interface components {
                 /** @enum {unknown} */
                 code: "RESEARCH_RUN_PRODUCER_UNAVAILABLE" | "RESEARCH_RUN_CREATE_FORBIDDEN" | "RESEARCH_RUN_ALPHA_NOT_ACTIVE" | "RESEARCH_RUN_EXECUTION_ADAPTER_UNAVAILABLE" | null;
             };
+            workspace_id?: string;
+            workspace_name?: string | null;
+            registered_by?: {
+                user_id: string | null;
+                username: string | null;
+                display_name: string | null;
+            };
         };
         RegistryListResponse: {
             /** @constant */
@@ -367,6 +374,7 @@ export interface components {
     parameters: {
         Csrf: string;
         WorkspaceId: string;
+        ScopeOptional: "all" | "workspace";
         AlphaIdOptional: components["schemas"]["AlphaId"];
         RegistryCursor: string;
         AlphaVersionId: components["schemas"]["OpaqueId"];
@@ -381,6 +389,7 @@ export interface operations {
         parameters: {
             query?: {
                 workspace_id?: components["parameters"]["WorkspaceId"];
+                scope?: components["parameters"]["ScopeOptional"];
                 alpha_id?: components["parameters"]["AlphaIdOptional"];
                 cursor?: components["parameters"]["RegistryCursor"];
             };

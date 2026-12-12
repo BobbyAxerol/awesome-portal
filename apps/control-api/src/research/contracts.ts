@@ -323,6 +323,13 @@ export interface ResearchAlphaRegistryRecord {
   alphaRevision: number;
   registeredAt: Date;
   registeredAtCursor: string;
+  workspaceId?: string;
+  workspaceName?: string | null;
+  registeredBy?: {
+    userId: string;
+    username: string;
+    displayName: string;
+  } | null;
 }
 
 export interface ResearchAttemptInput {

@@ -37,6 +37,7 @@ import { ResearchEvidenceHubResponseSchema, type ResearchEvidenceHubResponse } f
 import { ResearchEvidenceError } from "../../research/evidence.error";
 import { ResearchEvidenceService } from "../../research/evidence.service";
 import { WorkspacesRepository } from "../../repos/workspaces";
+import { canAccessResolvedResearchWorkspace } from "../../research/workspace-access";
 import type { AiNativeEvidenceSourceKind } from "../session.contract";
 // S11-E1 (C1 leftover): the cache facts a tool read carries (`evidence-cache-reader.ts`).
 import type { EvidenceCacheFacts } from "./evidence-cache-reader";
@@ -125,11 +126,11 @@ export class ResearchEvidenceReader implements AiNativeEvidenceReader {
   constructor(
     @Inject(ResearchEvidenceService) private readonly evidence: ResearchEvidenceService,
     /** Re-checked on every read, like the Evidence controller does per request: a membership revoked after the session was created closes the tool (DX-68). */
-    @Inject(WorkspacesRepository) private readonly workspaces: Pick<WorkspacesRepository, "isMember">,
+    @Inject(WorkspacesRepository) private readonly workspaces: Pick<WorkspacesRepository, "isMember"> & Partial<Pick<WorkspacesRepository, "canAccessResearchWorkspace">>,
   ) {}
 
   async read(input: AiNativeEvidenceReadInput): Promise<AiNativeEvidenceRead> {
-    if (!(await this.workspaces.isMember(input.workspaceId, input.actorUserId))) throw new AiNativeEvidenceReadError("NOT_READABLE");
+    if (!(await canAccessResolvedResearchWorkspace(this.workspaces, input.workspaceId, input.actorUserId, "READ"))) throw new AiNativeEvidenceReadError("NOT_READABLE");
     let hub: ResearchEvidenceHubResponse;
     try {
       hub = await this.evidence.hub({ workspaceId: input.workspaceId, actorUserId: input.actorUserId }, input.runId, input.signal);

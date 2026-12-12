@@ -12,6 +12,7 @@ import type { Pool, PoolClient } from "pg";
 import { newUlid } from "../id";
 import { CONTROL_API_POOL } from "../tokens";
 import { RESEARCH_DB_BUDGET, RESEARCH_DB_RUNTIME_ROLE, type ResearchScope } from "./contracts";
+import { RESEARCH_WORKSPACE_ACCESS_SQL, RESEARCH_WORKSPACE_WRITE_ACCESS_SQL } from "./workspace-access";
 import { DELTA_WFO_PROFILE_ID } from "./delta-wfo.profile";
 import { WHATIF_PROFILE_ID } from "./whatif.profile";
 import { ResearchWhatIfError } from "./whatif.error";
@@ -272,7 +273,7 @@ export class ResearchWhatIfRepository {
       await client.query("SELECT set_config('research.actor_user_id', $1, true)", [scope.actorUserId]);
       if (requireMembership) {
         const membership = await client.query(
-          "SELECT 1 FROM workspace_members WHERE workspace_id = $1 AND user_id = $2",
+          readOnly ? RESEARCH_WORKSPACE_ACCESS_SQL : RESEARCH_WORKSPACE_WRITE_ACCESS_SQL,
           [scope.workspaceId, scope.actorUserId],
         );
         if (membership.rowCount !== 1) throw new ResearchWhatIfError("RESEARCH_WHATIF_FORBIDDEN", "Access denied.", 403);

@@ -287,17 +287,24 @@ export class ResearchAlphaImportService {
     user: PortalUser,
     scope: ResearchScope,
     alphaId?: string,
+    workspaceIds?: readonly string[],
   ): Promise<readonly ResearchAlphaRegistryEntry[]> {
-    return (await this.listPage(user, scope, alphaId)).entries;
+    return (await this.listPage(user, scope, alphaId, undefined, workspaceIds)).entries;
   }
 
   async listPage(
-    user: PortalUser, scope: ResearchScope, alphaId?: string, cursor?: string,
+    user: PortalUser, scope: ResearchScope, alphaId?: string, cursor?: string, workspaceIds?: readonly string[],
   ): Promise<ResearchAlphaRegistryListResponse> {
+    const normalizedWs = workspaceIds ? [...new Set(workspaceIds)].sort() : undefined;
+    const multiWs = normalizedWs && normalizedWs.length > 0 ? normalizedWs : undefined;
     const resourceId = "research.alpha-registry.v1";
+    const filters = [
+      ...(alphaId ? [{ field: "alpha_id", op: "eq" as const, value: alphaId, values: [alphaId] }] : []),
+      ...(multiWs ? [{ field: "workspace_ids", op: "in" as const, value: multiWs.join(","), values: multiWs }] : []),
+    ];
     const fingerprint = queryFingerprint({
       resourceId, limit: 200,
-      filters: alphaId ? [{ field: "alpha_id", op: "eq", value: alphaId, values: [alphaId] }] : [],
+      filters,
       sort: [{ field: "registered_at", direction: "desc" }, { field: "alpha_version_id", direction: "desc" }],
     });
     let boundary: { registeredAt: string; alphaVersionId: string } | null = null;
@@ -316,7 +323,7 @@ export class ResearchAlphaImportService {
         throw new ResearchAlphaImportError("RESEARCH_ALPHA_REGISTRY_CURSOR_INVALID", "Alpha registry cursor is invalid or expired for this workspace or filter.", 400);
       }
     }
-    const page = await this.repository.listImportedAlphaVersions(scope, alphaId, boundary);
+    const page = await this.repository.listImportedAlphaVersions(scope, alphaId, boundary, multiWs);
     try {
       const entries: ResearchAlphaRegistryEntry[] = page.rows.map((row) => {
         const runAdmission = researchRunVersionPrecheck(user, this.config, {
@@ -352,6 +359,17 @@ export class ResearchAlphaImportService {
               : "VERSION_NOT_ACTIVATABLE",
           import_attestation: researchAlphaImportAttestation(row.sourceDigest),
           run_admission: { may_create_run: runAdmission.may_create_run, code: runAdmission.code },
+          ...(row.workspaceId ? { workspace_id: row.workspaceId } : {}),
+          ...(row.workspaceName !== undefined ? { workspace_name: row.workspaceName } : {}),
+          ...(row.registeredBy
+            ? {
+                registered_by: {
+                  user_id: row.registeredBy.userId,
+                  username: row.registeredBy.username,
+                  display_name: row.registeredBy.displayName,
+                },
+              }
+            : {}),
         };
       });
       const last = page.rows[page.rows.length - 1];

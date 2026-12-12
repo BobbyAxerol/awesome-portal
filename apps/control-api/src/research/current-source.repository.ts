@@ -19,6 +19,7 @@ import type { ControlApiConfig } from "../config";
 import { CONTROL_API_CONFIG, CONTROL_API_POOL } from "../tokens";
 import { acquireResearchPoolClient, BoundedResearchReadAdmission } from "./bounded-read";
 import { RESEARCH_DB_BUDGET, RESEARCH_DB_RUNTIME_ROLE, type ResearchScope } from "./contracts";
+import { RESEARCH_WORKSPACE_ACCESS_SQL } from "./workspace-access";
 import { ResearchCurrentSourceError } from "./current-source.error";
 import { candidatePopulationIds } from "./current-source-facts";
 import { CurrentSourceSummarySchema, CurrentSourceCandidatePayloadSchema } from "./current-source.payload";
@@ -1327,7 +1328,7 @@ export class ResearchCurrentSourceRepository {
     const release = await this.readAdmission.acquire(signal);
     try {
       return await this.withTransaction(scope, true, async (client) => {
-        const membership = await client.query("SELECT 1 FROM workspace_members WHERE workspace_id = $1 AND user_id = $2", [scope.workspaceId, scope.actorUserId]);
+        const membership = await client.query(RESEARCH_WORKSPACE_ACCESS_SQL, [scope.workspaceId, scope.actorUserId]);
         if (membership.rowCount !== 1) {
           throw new ResearchCurrentSourceError("RESEARCH_CURRENT_SOURCE_FORBIDDEN", "Access denied.", 403);
         }

@@ -14,6 +14,7 @@
         "summary": "List bounded Research-owned imported Alpha versions",
         "parameters": [
           { "$ref": "#/components/parameters/WorkspaceId" },
+          { "$ref": "#/components/parameters/ScopeOptional" },
           { "$ref": "#/components/parameters/AlphaIdOptional" },
           { "$ref": "#/components/parameters/RegistryCursor" }
         ],
@@ -107,6 +108,7 @@
     "parameters": {
       "Csrf": { "name": "x-portal-csrf", "in": "header", "required": true, "schema": { "type": "string", "minLength": 1, "maxLength": 512 } },
       "WorkspaceId": { "name": "workspace_id", "in": "query", "required": false, "schema": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[A-Za-z0-9._-]{1,128}$" } },
+      "ScopeOptional": { "name": "scope", "in": "query", "required": false, "schema": { "enum": ["all", "workspace"] } },
       "AlphaIdOptional": { "name": "alpha_id", "in": "query", "required": false, "schema": { "$ref": "#/components/schemas/AlphaId" } },
       "RegistryCursor": { "name": "cursor", "in": "query", "required": false, "schema": { "type": "string", "minLength": 1, "maxLength": 4096 } },
       "AlphaVersionId": { "name": "alpha_version_id", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/OpaqueId" } }

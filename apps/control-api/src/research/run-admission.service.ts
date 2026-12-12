@@ -242,7 +242,8 @@ export class ResearchRunAdmissionService {
     // imported lane is off; when it is on, report the actual absent binding.
     if (this.config.FEATURE_RESEARCH_IMPORTED_EXECUTION === "true" &&
         eligibility.binding === null && eligibility.sourceDigest !== null &&
-        eligibility.declaredContract.schema_version === IMPORTED_ALPHA_PROFILE.source_contract &&
+        (eligibility.declaredContract.schema_version === IMPORTED_ALPHA_PROFILE.source_contract ||
+          eligibility.declaredContract.schema_version === "research.alpha-source.v2") &&
         (eligibility.lifecycleState === "DRAFT" || eligibility.lifecycleState === "ACTIVE")) {
       return denied("RESEARCH_RUN_EXECUTION_ADAPTER_UNAVAILABLE", "The imported AlphaVersion has no installed execution adapter binding.");
     }
@@ -256,7 +257,7 @@ export class ResearchRunAdmissionService {
       if (eligibility.binding.contractDigest !== IMPORTED_ALPHA_ADAPTER_CONTRACT_DIGEST || eligibility.sourceDigest === null) {
         return denied("RESEARCH_RUN_EXECUTION_ADAPTER_UNAVAILABLE", "The imported AlphaVersion is not bound to the installed restricted adapter contract.");
       }
-      if (requestedSpec.protocol === "advanced" || (requestedSpec.optuna_trials > 1 && !(isQ130Exec && reqQ130Mode === "mode5_fullset"))) {
+      if (requestedSpec.protocol === "advanced" || (requestedSpec.optuna_trials > 1 && !isQ130Exec)) {
         const row=importedSearchRecipe(requestedSpec,this.config);
         if(!row)return denied("RESEARCH_RUN_EXECUTION_ADAPTER_UNAVAILABLE","No exact imported search recipe matches this request.");
         const activation=executionRecipeActivationReason(row,this.config,{engine_release_id:requestedSpec.client.engine_release_id,verified:true});
@@ -484,7 +485,7 @@ export class ResearchRunAdmissionService {
     const accountConfig = requested.optimization_config as Record<string, unknown> | undefined;
     const q130Mode = accountConfig?.q130_mode;
     const q130Exec = this.isQ130ImportedExecution(requested);
-    if (requested.protocol === "advanced" || (requested.optuna_trials > 1 && !(q130Exec && q130Mode === "mode5_fullset"))) {
+    if (requested.protocol === "advanced" || (requested.optuna_trials > 1 && !q130Exec)) {
       const row=importedSearchRecipe(requested,this.config);
       if(!row)return reject("No exact imported recipe is opened for this configuration.","PROFILE_NOT_OPENED",["protocol"]);
       const activation=executionRecipeActivationReason(row,this.config,{engine_release_id:requested.client.engine_release_id,verified:true});

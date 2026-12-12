@@ -8,6 +8,7 @@ import { csrfCookieFrom, CSRF_HEADER, originAllowed } from "../auth/cookies";
 import { ControlApiConfig } from "../config";
 import { SessionGuard } from "../facade/session.guard";
 import { WorkspacesRepository } from "../repos/workspaces";
+import { resolveResearchWorkspaceAccess } from "./workspace-access";
 import { CONTROL_API_CONFIG } from "../tokens";
 import {
   ResearchReportExportCreateSchema,
@@ -44,7 +45,7 @@ export class ResearchReportController {
   ) {
     const runId = this.runId(rawRunId);
     const query = this.readQuery(rawQuery);
-    const workspaceId = await this.workspace(request, query.workspace_id);
+    const workspaceId = await this.workspace(request, query.workspace_id, runId);
     const body = await this.service.read({ workspaceId, actorUserId: request.portalUser.userId }, runId);
     return sendRevalidatable(reply, request, body);
   }
@@ -65,7 +66,7 @@ export class ResearchReportController {
       ...(query.workspace_id === undefined ? {} : { workspace_id: query.workspace_id }),
     });
     if (!input.success) this.invalid();
-    const workspaceId = await this.workspace(request, input.data.workspace_id);
+    const workspaceId = await this.workspace(request, input.data.workspace_id, runId, "WRITE");
     return this.service.requestExport({ workspaceId, actorUserId: request.portalUser.userId }, runId, input.data.format);
   }
 
@@ -80,7 +81,7 @@ export class ResearchReportController {
     const runId = this.runId(rawRunId);
     const jobId = this.jobId(rawJobId);
     const query = this.exportQuery(rawQuery);
-    const workspaceId = await this.workspace(request, query.workspace_id);
+    const workspaceId = await this.workspace(request, query.workspace_id, runId);
     return this.service.readExport({ workspaceId, actorUserId: request.portalUser.userId }, runId, jobId);
   }
 
@@ -95,7 +96,7 @@ export class ResearchReportController {
     const runId = this.runId(rawRunId);
     const jobId = this.jobId(rawJobId);
     const query = this.exportQuery(rawQuery);
-    const workspaceId = await this.workspace(request, query.workspace_id);
+    const workspaceId = await this.workspace(request, query.workspace_id, runId);
     const result = await this.service.download({ workspaceId, actorUserId: request.portalUser.userId }, runId, jobId);
     // Filename is generated server-side from vetted IDs only; never reflect a
     // browser path/name parameter in either Content-Disposition or storage.
@@ -133,14 +134,25 @@ export class ResearchReportController {
     throw new ResearchReportError("RESEARCH_REPORT_INVALID", "Invalid Research Report request.", 400);
   }
 
-  private async workspace(request: ReportRequest, rawWorkspaceId: string | undefined): Promise<string> {
-    const workspaceId = rawWorkspaceId ?? request.portalWorkspaceId;
-    if (!(await this.workspaces.isMember(workspaceId, request.portalUser.userId))) {
+  private async workspace(
+    request: ReportRequest,
+    rawWorkspaceId: string | undefined,
+    runId?: string,
+    mode: "READ" | "WRITE" = "READ",
+  ): Promise<string> {
+    const resolved = await resolveResearchWorkspaceAccess(
+      this.workspaces,
+      rawWorkspaceId,
+      request.portalWorkspaceId,
+      request.portalUser.userId,
+      { runId, mode },
+    );
+    if (!resolved) {
       // A foreign report/export URL is deliberately indistinguishable from a
       // nonexistent one. This holds for the manifest, job status and bytes.
       throw new ResearchReportError("RESEARCH_REPORT_NOT_FOUND", "Research report was not found.", 404);
     }
-    return workspaceId;
+    return resolved;
   }
 
   private assertActionSecurity(request: ReportRequest): void {

@@ -5,6 +5,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 
 import { SessionGuard } from "../facade/session.guard";
 import { WorkspacesRepository } from "../repos/workspaces";
+import { resolveResearchWorkspaceAccess } from "./workspace-access";
 import {
   ResearchCurrentSourceEvidenceSeriesQuerySchema,
   ResearchCurrentSourceReplayQuerySchema,
@@ -35,7 +36,7 @@ export class ResearchCurrentSourceController {
   async evidence(@Req() request: CurrentSourceRequest, @Res() reply: FastifyReply, @Param("runId") rawRunId: string, @Query() rawQuery: unknown) {
     const runId = this.runId(rawRunId);
     const query = this.parse(ResearchCurrentSourceReadQuerySchema, rawQuery);
-    const scope = await this.scope(request, query.workspace_id);
+    const scope = await this.scope(request, query.workspace_id, runId);
     return this.conditional(reply, request, await this.abortable(request, (signal) => this.service.evidence(scope, runId, signal)));
   }
 
@@ -43,7 +44,7 @@ export class ResearchCurrentSourceController {
   async evidenceSeries(@Req() request: CurrentSourceRequest, @Res() reply: FastifyReply, @Param("runId") rawRunId: string, @Query() rawQuery: unknown) {
     const runId = this.runId(rawRunId);
     const query = this.parse(ResearchCurrentSourceEvidenceSeriesQuerySchema, rawQuery);
-    const scope = await this.scope(request, query.workspace_id);
+    const scope = await this.scope(request, query.workspace_id, runId);
     return this.conditional(reply, request, await this.abortable(request, (signal) => this.service.evidenceSeries(scope, runId, query.kind, signal)));
   }
 
@@ -51,7 +52,7 @@ export class ResearchCurrentSourceController {
   async split(@Req() request: CurrentSourceRequest, @Res() reply: FastifyReply, @Param("runId") rawRunId: string, @Query() rawQuery: unknown) {
     const runId = this.runId(rawRunId);
     const query = this.parse(ResearchCurrentSourceReadQuerySchema, rawQuery);
-    const scope = await this.scope(request, query.workspace_id);
+    const scope = await this.scope(request, query.workspace_id, runId);
     return this.conditional(reply, request, await this.abortable(request, (signal) => this.service.split(scope, runId, signal)));
   }
 
@@ -59,7 +60,7 @@ export class ResearchCurrentSourceController {
   async search(@Req() request: CurrentSourceRequest, @Res() reply: FastifyReply, @Param("runId") rawRunId: string, @Query() rawQuery: unknown) {
     const runId = this.runId(rawRunId);
     const query = this.parse(ResearchCurrentSourceSearchQuerySchema, rawQuery);
-    const scope = await this.scope(request, query.workspace_id);
+    const scope = await this.scope(request, query.workspace_id, runId);
     // Search carries renewable relation-bound cursors. Do not let an ETag 304
     // reuse a stale cursor payload across a browser session.
     reply.header("cache-control", "private, no-store");
@@ -70,7 +71,7 @@ export class ResearchCurrentSourceController {
   async freeze(@Req() request: CurrentSourceRequest, @Res() reply: FastifyReply, @Param("runId") rawRunId: string, @Query() rawQuery: unknown) {
     const runId = this.runId(rawRunId);
     const query = this.parse(ResearchCurrentSourceReadQuerySchema, rawQuery);
-    const scope = await this.scope(request, query.workspace_id);
+    const scope = await this.scope(request, query.workspace_id, runId);
     return this.conditional(reply, request, await this.abortable(request, (signal) => this.service.freeze(scope, runId, signal)));
   }
 
@@ -78,7 +79,7 @@ export class ResearchCurrentSourceController {
   async replay(@Req() request: CurrentSourceRequest, @Res() reply: FastifyReply, @Param("runId") rawRunId: string, @Query() rawQuery: unknown) {
     const runId = this.runId(rawRunId);
     const query = this.parse(ResearchCurrentSourceReplayQuerySchema, rawQuery);
-    const scope = await this.scope(request, query.workspace_id);
+    const scope = await this.scope(request, query.workspace_id, runId);
     // Cursor-bearing pages must not get a 304 that reuses a possibly expired
     // token. A full refetch remains cheap/bounded and is the correct renewal.
     reply.header("cache-control", "private, no-store");
@@ -90,7 +91,7 @@ export class ResearchCurrentSourceController {
   async replayTransitions(@Req() request: CurrentSourceRequest, @Res() reply: FastifyReply, @Param("runId") rawRunId: string, @Query() rawQuery: unknown) {
     const runId = this.runId(rawRunId);
     const query = this.parse(ResearchCurrentSourceTransitionsQuerySchema, rawQuery);
-    const scope = await this.scope(request, query.workspace_id);
+    const scope = await this.scope(request, query.workspace_id, runId);
     reply.header("cache-control", "private, no-store");
     return reply.send(await this.abortable(request, (signal) => this.service.replayTransitions(scope, runId, query, signal)));
   }
@@ -100,7 +101,7 @@ export class ResearchCurrentSourceController {
   async replayChildAudit(@Req() request: CurrentSourceRequest, @Res() reply: FastifyReply, @Param("runId") rawRunId: string, @Query() rawQuery: unknown) {
     const runId = this.runId(rawRunId);
     const query = this.parse(ResearchCurrentSourceChildAuditQuerySchema, rawQuery);
-    const scope = await this.scope(request, query.workspace_id);
+    const scope = await this.scope(request, query.workspace_id, runId);
     return this.conditional(reply, request, await this.abortable(request, (signal) => this.service.replayChildAudit(scope, runId, query, signal)));
   }
 
@@ -115,9 +116,15 @@ export class ResearchCurrentSourceController {
     return parsed.data;
   }
 
-  private async scope(request: CurrentSourceRequest, rawWorkspaceId: string | undefined) {
-    const workspaceId = rawWorkspaceId ?? request.portalWorkspaceId;
-    if (!(await this.workspaces.isMember(workspaceId, request.portalUser.userId))) {
+  private async scope(request: CurrentSourceRequest, rawWorkspaceId: string | undefined, runId?: string) {
+    const workspaceId = await resolveResearchWorkspaceAccess(
+      this.workspaces,
+      rawWorkspaceId,
+      request.portalWorkspaceId,
+      request.portalUser.userId,
+      { runId, mode: "READ" },
+    );
+    if (!workspaceId) {
       // Same external behavior as the other Research BFFs: no run disclosure
       // across a workspace boundary.
       throw new ResearchCurrentSourceError("RESEARCH_CURRENT_SOURCE_NOT_FOUND", "Research workspace was not found.", 404);

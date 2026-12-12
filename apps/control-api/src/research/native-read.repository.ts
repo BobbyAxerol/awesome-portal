@@ -2,6 +2,7 @@ import {Inject,Injectable} from "@nestjs/common";
 import type {Pool,PoolClient} from "pg";
 import {CONTROL_API_POOL} from "../tokens";
 import {RESEARCH_DB_BUDGET,RESEARCH_DB_RUNTIME_ROLE,type ResearchScope} from "./contracts";
+import {RESEARCH_WORKSPACE_ACCESS_SQL} from "./workspace-access";
 import {acquireResearchPoolClient,BoundedResearchReadAdmission} from "./bounded-read";
 import {NativeCustodySchema,type NativeCustody} from "./native-read.contract";
 import {sha256ResearchJson} from "./preflight.service";
@@ -62,7 +63,7 @@ export class ResearchNativeReadRepository {
       await c.query(`SELECT set_config('research.workspace_id',$1,true),set_config('research.actor_user_id',$2,true),
         set_config('statement_timeout',$3,true),set_config('lock_timeout',$4,true),set_config('idle_in_transaction_session_timeout',$5,true)`,
         [scope.workspaceId,scope.actorUserId,`${RESEARCH_DB_BUDGET.statementTimeoutMs}ms`,`${RESEARCH_DB_BUDGET.lockTimeoutMs}ms`,`${RESEARCH_DB_BUDGET.idleTransactionTimeoutMs}ms`]);
-      const member=await c.query("SELECT 1 FROM workspace_members WHERE workspace_id=$1 AND user_id=$2",[scope.workspaceId,scope.actorUserId]);
+      const member=await c.query(RESEARCH_WORKSPACE_ACCESS_SQL,[scope.workspaceId,scope.actorUserId]);
       if(!member.rowCount)throw new ResearchReportError("RESEARCH_REPORT_FORBIDDEN","Access denied.",403);
       const result=await work(c);await c.query("COMMIT");return result;
     }catch(e){if(began)await c.query("ROLLBACK").catch(()=>undefined);if(e instanceof ResearchReportError)throw e;

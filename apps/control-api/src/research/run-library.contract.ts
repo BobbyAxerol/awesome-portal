@@ -28,8 +28,13 @@ const publicList = <T extends z.ZodTypeAny>(item: T, maximum: number) => z.prepr
  * used `status[]`, while generated clients conventionally emit `status` with
  * `explode=true`.  The normalized output has one deterministic array.
  */
+const OwnerFilterSchema = z.string().regex(/^[A-Za-z0-9._@-]{1,128}$/);
+
 const WireQuerySchema = z.object({
   workspace_id: WorkspaceIdSchema.optional(),
+  scope: z.enum(["all", "workspace"]).optional(),
+  owner: publicList(OwnerFilterSchema, 16).optional(),
+  "owner[]": publicList(OwnerFilterSchema, 16).optional(),
   q: RunLibraryQueryTextSchema.optional(),
   status: publicList(z.enum([
     "COMPLETED", "RUNNING", "FAILED", "QUEUED", "DRAFT", "CANCELLED", "RECOVERY_REQUIRED",
@@ -57,6 +62,7 @@ export const ResearchRunLibraryWorkspaceQuerySchema = z.object({
  * not a cursor over this population. Each request rechecks membership. */
 export const ResearchRunLibraryAlphaCatalogueQuerySchema = z.object({
   workspace_id: WorkspaceIdSchema.optional(),
+  scope: z.enum(["all", "workspace"]).optional(),
   cursor: z.string().min(1).max(4096).optional(),
   limit: z.coerce.number().int().min(1).max(200).default(100),
 }).strict();
@@ -92,7 +98,8 @@ export const ResearchRunLibraryQuerySchema = WireQuerySchema.transform((value, c
   if (ids.length > 0 && (value.cursor !== undefined || value.before !== undefined || value.q !== undefined ||
       (value.status?.length ?? 0) > 0 || (value["status[]"]?.length ?? 0) > 0 ||
       (value.mode?.length ?? 0) > 0 || (value["mode[]"]?.length ?? 0) > 0 ||
-      (value.alpha?.length ?? 0) > 0 || (value["alpha[]"]?.length ?? 0) > 0)) {
+      (value.alpha?.length ?? 0) > 0 || (value["alpha[]"]?.length ?? 0) > 0 ||
+      (value.owner?.length ?? 0) > 0 || (value["owner[]"]?.length ?? 0) > 0)) {
     context.addIssue({
       code: z.ZodIssueCode.custom,
       message: "ids polling is mutually exclusive with cursor and library filters",
@@ -101,6 +108,8 @@ export const ResearchRunLibraryQuerySchema = WireQuerySchema.transform((value, c
   }
   return {
     workspace_id: value.workspace_id,
+    scope: value.scope,
+    owner: mergeUnique(value.owner, value["owner[]"]),
     q: value.q,
     status: mergeUnique(value.status, value["status[]"]),
     mode: mergeUnique(value.mode, value["mode[]"]),
@@ -182,6 +191,18 @@ const MetricCellSchema = z.object({
     });
   }
 });
+
+const RunCreatedBySchema = z.object({
+  user_id: z.string().min(1).max(128).nullable(),
+  username: z.string().min(1).max(128).nullable(),
+  display_name: z.string().min(1).max(240).nullable(),
+}).strict();
+
+const RunLibraryOwnerFacetSchema = z.object({
+  user_id: z.string().min(1).max(128),
+  username: z.string().min(1).max(128),
+  display_name: z.string().min(1).max(240).nullable(),
+}).strict();
 
 const AlphaBindingSchema = z.object({
   alpha_id: AlphaIdSchema,
@@ -297,6 +318,9 @@ export const ResearchRunLibraryItemSchema = z.object({
   /** RF-05 additive: the persisted P13 projection revision the stats/sparkline came from. */
   evidence_revision: z.string().regex(/^p13r[0-9]+_[0-9a-f]{64}$/).nullable(),
   source_updated_at_utc_ms: UtcMsSchema,
+  workspace_id: WorkspaceIdSchema.optional(),
+  workspace_name: z.string().min(1).max(240).nullable().optional(),
+  created_by: RunCreatedBySchema.optional(),
 }).strict();
 
 /**
@@ -356,6 +380,8 @@ export const ResearchRunLibraryResponseSchema = z.object({
     modes: z.array(z.object({ key: z.string().min(1).max(120), display: z.string().min(1).max(240) }).strict()).max(32),
     scratch_available: z.boolean(),
   }).strict(),
+  scope: z.enum(["all", "workspace"]).optional(),
+  available_owners: z.array(RunLibraryOwnerFacetSchema).max(64).optional(),
   as_of_utc_ms: UtcMsSchema,
 }).strict();
 

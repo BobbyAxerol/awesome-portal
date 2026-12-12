@@ -15,6 +15,7 @@ import { ControlApiConfig } from "../config";
 import { PortalUser } from "../domain";
 import { SessionGuard } from "../facade/session.guard";
 import { WorkspacesRepository } from "../repos/workspaces";
+import { resolveResearchWorkspaceAccess } from "./workspace-access";
 import { CONTROL_API_CONFIG } from "../tokens";
 import { ResearchCurrentSourceReadQuerySchema, ResearchCurrentSourceRunIdSchema } from "./current-source.contract";
 import { ResearchCurrentSourceService } from "./current-source.service";
@@ -52,8 +53,14 @@ export class ResearchWhatIfController {
     if (!query.success) this.invalid();
     const parsed = ResearchWhatIfEvaluateRequestSchema.safeParse(body);
     if (!parsed.success) this.invalid();
-    const workspaceId = query.data.workspace_id ?? request.portalWorkspaceId;
-    if (!(await this.workspaces.isMember(workspaceId, request.portalUser.userId))) {
+    const workspaceId = await resolveResearchWorkspaceAccess(
+      this.workspaces,
+      query.data.workspace_id,
+      request.portalWorkspaceId,
+      request.portalUser.userId,
+      { runId: rawRunId, mode: "WRITE" },
+    );
+    if (!workspaceId) {
       throw new ResearchWhatIfError("RESEARCH_WHATIF_NOT_FOUND", "Research workspace was not found.", 404);
     }
     const scope = { workspaceId, actorUserId: request.portalUser.userId };

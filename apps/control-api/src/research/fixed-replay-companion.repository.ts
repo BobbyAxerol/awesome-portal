@@ -4,6 +4,7 @@ import type { Pool, PoolClient } from "pg";
 import { CONTROL_API_POOL } from "../tokens";
 import { acquireResearchPoolClient, BoundedResearchReadAdmission } from "./bounded-read";
 import { RESEARCH_DB_BUDGET, RESEARCH_DB_RUNTIME_ROLE, type ResearchScope } from "./contracts";
+import { RESEARCH_WORKSPACE_ACCESS_SQL } from "./workspace-access";
 import { ResearchCurrentSourceError } from "./current-source.error";
 import { ResearchReplayError } from "./replay.error";
 import { retainedExposureAuthority } from "./retained-exposure";
@@ -246,7 +247,7 @@ export class ResearchFixedReplayCompanionRepository {
       await client.query(`SELECT set_config('statement_timeout',$1,true),set_config('lock_timeout',$2,true),
         set_config('idle_in_transaction_session_timeout',$3,true),set_config('research.workspace_id',$4,true),set_config('research.actor_user_id',$5,true)`,
         [`${RESEARCH_DB_BUDGET.statementTimeoutMs}ms`,`${RESEARCH_DB_BUDGET.lockTimeoutMs}ms`,`${RESEARCH_DB_BUDGET.idleTransactionTimeoutMs}ms`,scope.workspaceId,scope.actorUserId]);
-      const member=await client.query("SELECT 1 FROM workspace_members WHERE workspace_id=$1 AND user_id=$2",[scope.workspaceId,scope.actorUserId]);
+      const member=await client.query(RESEARCH_WORKSPACE_ACCESS_SQL,[scope.workspaceId,scope.actorUserId]);
       if(!member.rowCount) throw new ResearchReplayError("RESEARCH_REPLAY_NOT_FOUND","Research workspace was not found.",404);
       const value=await work(client);
       if(signal?.aborted) throw unavailable();

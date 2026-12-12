@@ -917,6 +917,13 @@ export interface components {
             /** @description One-for-one with eligible_methodology_claim_ids. Grade/state remain null with typed metadata absence when the R1 source stores only ids; the run-level certificate is not assigned to each id. */
             methodology_claims?: components["schemas"]["RunMethodologyClaim"][] | null;
             methodology_claims_availability?: components["schemas"]["Availability"];
+            workspace_id?: components["schemas"]["WorkspaceId"];
+            workspace_name?: string | null;
+            created_by?: {
+                user_id: string | null;
+                username: string | null;
+                display_name: string | null;
+            };
         };
         RunLibraryAlphaCatalogueResponse: {
             /** @constant */
@@ -989,6 +996,13 @@ export interface components {
                 }[];
                 scratch_available: boolean;
             };
+            /** @enum {unknown} */
+            scope?: "all" | "workspace";
+            available_owners?: {
+                user_id: string;
+                username: string;
+                display_name: string | null;
+            }[];
             as_of_utc_ms: components["schemas"]["UtcMilliseconds"];
         };
         RunSparklineResponse: {
@@ -1038,6 +1052,8 @@ export interface components {
     };
     parameters: {
         WorkspaceId: components["schemas"]["WorkspaceId"];
+        RunLibraryScope: "all" | "workspace";
+        RunLibraryOwner: string[];
         RunId: components["schemas"]["RunId"];
         RunLibraryQuery: string;
         RunLibraryStatus: components["schemas"]["RunStatus"][];
@@ -1062,6 +1078,8 @@ export interface operations {
         parameters: {
             query?: {
                 workspace_id?: components["parameters"]["WorkspaceId"];
+                scope?: components["parameters"]["RunLibraryScope"];
+                owner?: components["parameters"]["RunLibraryOwner"];
                 q?: components["parameters"]["RunLibraryQuery"];
                 status?: components["parameters"]["RunLibraryStatus"];
                 /** @description Exact optimization mode (requested_spec.optimization_mode). A protocol key or a legacy row never matches. */
@@ -1101,6 +1119,7 @@ export interface operations {
         parameters: {
             query?: {
                 workspace_id?: components["parameters"]["WorkspaceId"];
+                scope?: components["parameters"]["RunLibraryScope"];
                 cursor?: string;
                 limit?: number;
             };

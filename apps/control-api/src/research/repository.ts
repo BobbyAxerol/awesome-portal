@@ -8,6 +8,7 @@ import { z } from "zod";
 
 import { newUlid } from "../id";
 import { CONTROL_API_POOL } from "../tokens";
+import { RESEARCH_WORKSPACE_ACCESS_SQL, RESEARCH_WORKSPACE_WRITE_ACCESS_SQL } from "./workspace-access";
 // W2A U-R4 (A3 §6.2, §11.2): the one compute occupancy authority (HEAVY jobs + AI Native analyses, places, fair order).
 import { COMPUTE_OCCUPANCY_COUNTS_SQL, countsOf, heavyRefusal, occupancyBody, RESEARCH_COMPUTE_OCCUPANCY_POLICY_V1,
   type ComputeOccupancyRow, type ResearchComputeOccupancy } from "./compute-occupancy";
@@ -138,6 +139,11 @@ interface AlphaImportVersionRow {
 }
 
 interface AlphaImportRegistryRow {
+  workspace_id?: string;
+  workspace_name?: string | null;
+  owner_user_id?: string | null;
+  owner_username?: string | null;
+  owner_display_name?: string | null;
   alpha_id: string;
   alpha_version_id: string;
   display_name: string;
@@ -1362,23 +1368,32 @@ export class ResearchMetadataRepository {
   async listImportedAlphaVersions(
     scope: ResearchScope, alphaId?: string,
     boundary: { registeredAt: string; alphaVersionId: string } | null = null,
+    workspaceIds?: readonly string[],
   ): Promise<{ rows: ResearchAlphaRegistryRecord[]; total: number; hasMore: boolean }> {
     this.assertScope(scope);
     if (alphaId !== undefined) requireAlphaId(alphaId);
+    const multiWorkspace = Array.isArray(workspaceIds) && workspaceIds.length > 0;
+    const scopeFilter = multiWorkspace ? "version.workspace_id = ANY($1::text[])" : "version.workspace_id = $1";
+    const scopeParam: string | readonly string[] = multiWorkspace ? workspaceIds : scope.workspaceId;
     return this.withScopedRead(scope, async (client) => {
       // Count and page share this scoped REPEATABLE READ snapshot.
       const count = await client.query<{ total: string }>(
         `SELECT count(*)::text AS total FROM research.alpha_versions version
-          WHERE version.workspace_id = $1
+          WHERE ${scopeFilter}
             AND ($2::text IS NULL OR version.alpha_id = $2)
             AND (version.source_file_ref IS NOT NULL OR EXISTS (
               SELECT 1 FROM research.execution_adapter_bindings binding
                WHERE binding.workspace_id = version.workspace_id
                  AND binding.alpha_version_id = version.alpha_version_id
-            ))`, [scope.workspaceId, alphaId ?? null],
+            ))`, [scopeParam, alphaId ?? null],
       );
       const result = await client.query<AlphaImportRegistryRow>(
-        `SELECT version.alpha_id, version.alpha_version_id,
+        `SELECT version.workspace_id,
+                ws.name AS workspace_name,
+                version.registered_by_user_id AS owner_user_id,
+                owner_user.username AS owner_username,
+                owner_user.display_name AS owner_display_name,
+                version.alpha_id, version.alpha_version_id,
                 COALESCE('av_' || replace(version.declared_contract->>'version', '.', '_'), version.alpha_version_id) AS version_label,
                 version.lifecycle_state,
                 (version.source_file_ref IS NOT NULL) AS is_imported,
@@ -1397,11 +1412,15 @@ export class ResearchMetadataRepository {
            FROM research.alpha_versions version
            JOIN research.alphas alpha
              ON alpha.workspace_id = version.workspace_id AND alpha.alpha_id = version.alpha_id
+           LEFT JOIN public.workspaces ws
+             ON ws.workspace_id = version.workspace_id
+           LEFT JOIN public.portal_users owner_user
+             ON owner_user.user_id = version.registered_by_user_id
            LEFT JOIN research.import_sources source
              ON source.workspace_id = version.workspace_id AND source.source_file_ref = version.source_file_ref
            LEFT JOIN research.execution_adapter_bindings binding
              ON binding.workspace_id = version.workspace_id AND binding.alpha_version_id = version.alpha_version_id
-          WHERE version.workspace_id = $1
+          WHERE ${scopeFilter}
             -- P07 imported versions retain a source receipt. P10's one
             -- installed P04 binding is also safe to disclose as a declaration
             -- only: it is explicitly bound, never exposes source/path/bytes,
@@ -1419,7 +1438,7 @@ export class ResearchMetadataRepository {
             AND ($3::timestamptz IS NULL OR (version.registered_at, version.alpha_version_id) < ($3::timestamptz, $4::text))
           ORDER BY version.registered_at DESC, version.alpha_version_id DESC
           LIMIT 201`,
-        [scope.workspaceId, alphaId ?? null, boundary?.registeredAt ?? null, boundary?.alphaVersionId ?? null],
+        [scopeParam, alphaId ?? null, boundary?.registeredAt ?? null, boundary?.alphaVersionId ?? null],
       );
       const hasMore = result.rows.length > 200;
       const rows = result.rows.slice(0, 200).map((row) => ({
@@ -1447,6 +1466,17 @@ export class ResearchMetadataRepository {
         alphaRevision: asNumber(row.alpha_revision),
         registeredAt: row.registered_at,
         registeredAtCursor: row.registered_at_cursor,
+        ...(row.workspace_id ? { workspaceId: row.workspace_id } : {}),
+        ...(row.workspace_name !== undefined ? { workspaceName: row.workspace_name } : {}),
+        ...(row.owner_user_id && row.owner_username
+          ? {
+              registeredBy: {
+                userId: row.owner_user_id,
+                username: row.owner_username,
+                displayName: row.owner_display_name ?? row.owner_username,
+              },
+            }
+          : {}),
       }));
       return { rows, total: asNumber(count.rows[0]!.total), hasMore };
     });
@@ -5696,7 +5726,7 @@ export class ResearchMetadataRepository {
       await client.query("SELECT set_config('research.workspace_id', $1, true)", [scope.workspaceId]);
       await client.query("SELECT set_config('research.actor_user_id', $1, true)", [scope.actorUserId]);
       const membership = await client.query(
-        `SELECT 1 FROM workspace_members WHERE workspace_id = $1 AND user_id = $2`,
+        readOnly ? RESEARCH_WORKSPACE_ACCESS_SQL : RESEARCH_WORKSPACE_WRITE_ACCESS_SQL,
         [scope.workspaceId, scope.actorUserId],
       );
       if (membership.rowCount !== 1) {

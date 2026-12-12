@@ -14,6 +14,7 @@ import type { Pool, PoolClient } from "pg";
 import { newUlid } from "../id";
 import { CONTROL_API_POOL } from "../tokens";
 import { RESEARCH_DB_BUDGET, RESEARCH_DB_RUNTIME_ROLE, type ResearchScope } from "./contracts";
+import { RESEARCH_WORKSPACE_ACCESS_SQL, RESEARCH_WORKSPACE_WRITE_ACCESS_SQL } from "./workspace-access";
 import {
   ARTIFACT_BYTE_VERIFICATION_SCHEMA_VERSION,
   type ArtifactByteMismatch,
@@ -186,7 +187,7 @@ export class ResearchArtifactVerifyRepository {
       await client.query("SELECT set_config('statement_timeout', $1, true)", [`${RESEARCH_DB_BUDGET.statementTimeoutMs}ms`]);
       await client.query("SELECT set_config('lock_timeout', $1, true)", [`${RESEARCH_DB_BUDGET.lockTimeoutMs}ms`]);
       const membership = await client.query(
-        "SELECT 1 FROM workspace_members WHERE workspace_id = $1 AND user_id = $2",
+        readOnly ? RESEARCH_WORKSPACE_ACCESS_SQL : RESEARCH_WORKSPACE_WRITE_ACCESS_SQL,
         [scope.workspaceId, scope.actorUserId],
       );
       if (membership.rowCount !== 1) throw new ArtifactVerifyStoreError("FORBIDDEN", "Access denied.");

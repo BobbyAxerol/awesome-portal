@@ -9,6 +9,7 @@ import { PortalUser } from "../domain";
 import { SessionGuard } from "../facade/session.guard";
 import { newUlid } from "../id";
 import { WorkspacesRepository } from "../repos/workspaces";
+import { resolveResearchWorkspaceAccess } from "./workspace-access";
 import { CONTROL_API_CONFIG } from "../tokens";
 import {
   ResearchPreflightCreateRequestSchema,
@@ -43,7 +44,12 @@ export class ResearchPreflightController {
     this.assertMutationSecurity(request);
     const parsed = ResearchPreflightCreateRequestSchema.safeParse(body);
     if (!parsed.success) this.invalid(parsed.error.issues);
-    const workspaceId = await this.workspace(request, parsed.data.workspace_id);
+    const binding = (parsed.data.requested_spec as { alpha_binding?: { alpha_id?: string; alpha_version_id?: string } } | undefined)?.alpha_binding;
+    const workspaceId = await this.workspace(request, parsed.data.workspace_id, {
+      mode: "WRITE",
+      alphaId: binding?.alpha_id,
+      alphaVersionId: binding?.alpha_version_id,
+    });
     try {
       const scope = { workspaceId, actorUserId: request.portalUser.userId };
       const response = await this.service.create(
@@ -131,12 +137,22 @@ export class ResearchPreflightController {
     );
   }
 
-  private async workspace(request: PreflightRequest, rawWorkspaceId: string | undefined): Promise<string> {
-    const workspaceId = rawWorkspaceId ?? request.portalWorkspaceId;
-    if (!(await this.workspaces.isMember(workspaceId, request.portalUser.userId))) {
+  private async workspace(
+    request: PreflightRequest,
+    rawWorkspaceId: string | undefined,
+    opts?: { mode?: "READ" | "WRITE"; alphaId?: string; alphaVersionId?: string },
+  ): Promise<string> {
+    const resolved = await resolveResearchWorkspaceAccess(
+      this.workspaces,
+      rawWorkspaceId,
+      request.portalWorkspaceId,
+      request.portalUser.userId,
+      { mode: opts?.mode ?? "READ", alphaId: opts?.alphaId, alphaVersionId: opts?.alphaVersionId },
+    );
+    if (!resolved) {
       throw new ResearchPreflightError("RESEARCH_PREFLIGHT_NOT_FOUND", "Workspace not found.", 404);
     }
-    return workspaceId;
+    return resolved;
   }
 
   private assertMutationSecurity(request: PreflightRequest): void {

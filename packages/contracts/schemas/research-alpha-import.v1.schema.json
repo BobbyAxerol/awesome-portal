@@ -321,6 +321,18 @@
             "may_create_run": { "type": "boolean" },
             "code": { "enum": ["RESEARCH_RUN_PRODUCER_UNAVAILABLE", "RESEARCH_RUN_CREATE_FORBIDDEN", "RESEARCH_RUN_ALPHA_NOT_ACTIVE", "RESEARCH_RUN_EXECUTION_ADAPTER_UNAVAILABLE", null] }
           }
+        },
+        "workspace_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[A-Za-z0-9._-]{1,128}$" },
+        "workspace_name": { "type": ["string", "null"], "minLength": 1, "maxLength": 240 },
+        "registered_by": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["user_id", "username", "display_name"],
+          "properties": {
+            "user_id": { "type": ["string", "null"], "minLength": 1, "maxLength": 128 },
+            "username": { "type": ["string", "null"], "minLength": 1, "maxLength": 128 },
+            "display_name": { "type": ["string", "null"], "minLength": 1, "maxLength": 240 }
+          }
         }
       }
     },

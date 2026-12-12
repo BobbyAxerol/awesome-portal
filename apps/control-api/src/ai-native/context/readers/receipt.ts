@@ -20,6 +20,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 
 import type { WorkspacesRepository } from "../../../repos/workspaces";
+import { canAccessResolvedResearchWorkspace } from "../../../research/workspace-access";
 import {
   AiNativeReadReceiptSchema,
   type AiNativeEvidenceSourceKind,
@@ -122,10 +123,10 @@ export function classifyResearchReadError(error: unknown): AiNativeReadError | n
 
 /** Re-check membership on every read (DX-68): a revoked member reads nothing, answered like a missing resource. */
 export async function assertReaderMember(
-  workspaces: Pick<WorkspacesRepository, "isMember">,
+  workspaces: Pick<WorkspacesRepository, "isMember"> & Partial<Pick<WorkspacesRepository, "canAccessResearchWorkspace">>,
   input: Pick<ReaderInput, "workspaceId" | "actorUserId">,
 ): Promise<void> {
-  if (!(await workspaces.isMember(input.workspaceId, input.actorUserId))) throw new AiNativeReadError("NOT_READABLE");
+  if (!(await canAccessResolvedResearchWorkspace(workspaces, input.workspaceId, input.actorUserId, "READ"))) throw new AiNativeReadError("NOT_READABLE");
 }
 
 export interface ReceiptFields {

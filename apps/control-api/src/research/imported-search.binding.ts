@@ -23,7 +23,7 @@ export function importedSearchRecipe(spec:ResearchRequestedSpec,flags:RecipeFlag
 export function bindImportedSearch(spec:ResearchRequestedSpec,declaration:Record<string,unknown>,sourceDigest:string,
   entrypoint:string):{binding:ImportedSearchBinding|null;refusal:SetupRefusal|null} {
   const reject=(reason_code:string,field_path:string[])=>({binding:null,refusal:{reason_code,field_path}});
-  if(!/^[a-f0-9]{64}$/.test(sourceDigest)||declaration.schema_version!=="research.alpha-source.v1"
+  if(!/^[a-f0-9]{64}$/.test(sourceDigest)||(declaration.schema_version!=="research.alpha-source.v1" && declaration.schema_version!=="research.alpha-source.v2")
     ||declaration.entrypoint!==entrypoint)return reject("ALPHA_DECLARATION_NOT_PUBLISHED",["alpha_binding"]);
   if(!Array.isArray(declaration.timeframes)||!declaration.timeframes.includes(spec.data.timeframe))
     return reject("ALPHA_TIMEFRAME_NOT_DECLARED",["data","timeframe"]);
@@ -31,7 +31,8 @@ export function bindImportedSearch(spec:ResearchRequestedSpec,declaration:Record
     return reject("IMPORTED_WARMUP_EXCEEDS_EXECUTOR_LIMIT",["alpha_binding"]);
   if(spec.random_seed!==42)return reject("ALPHA_RANDOM_SEED_REQUIRED",["random_seed"]);
   const raw=declaration.parameter_space;
-  if(!raw||typeof raw!=="object"||Array.isArray(raw)||Object.keys(raw).length<1||Object.keys(raw).length>12)
+  const maxParams = declaration.schema_version === "research.alpha-source.v2" ? 32 : 12;
+  if(!raw||typeof raw!=="object"||Array.isArray(raw)||Object.keys(raw).length<1||Object.keys(raw).length>maxParams)
     return reject("ALPHA_DECLARATION_NOT_PUBLISHED",["alpha_binding"]);
   const space:Record<string,Parameter>={};
   const overrides=new Map(spec.parameter_space_overrides.map(row=>[row.name,row]));

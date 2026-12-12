@@ -4,6 +4,7 @@ import { FastifyReply, FastifyRequest } from "fastify";
 import { PortalUser } from "../domain";
 import { SessionGuard } from "../facade/session.guard";
 import { WorkspacesRepository } from "../repos/workspaces";
+import { resolveResearchWorkspaceAccess } from "./workspace-access";
 import { ResearchAtlasQuerySchema, ResearchJourneyQuerySchema } from "./foundation.contract";
 import { ResearchFoundationError } from "./foundation.error";
 import { asResearchFoundationError, ResearchFoundationService } from "./foundation.service";
@@ -63,11 +64,17 @@ export class ResearchFoundationController {
   }
 
   private async workspace(request: FoundationRequest, rawWorkspaceId: string | undefined): Promise<string> {
-    const workspaceId = rawWorkspaceId ?? request.portalWorkspaceId;
-    if (!(await this.workspaces.isMember(workspaceId, request.portalUser.userId))) {
+    const resolved = await resolveResearchWorkspaceAccess(
+      this.workspaces,
+      rawWorkspaceId,
+      request.portalWorkspaceId,
+      request.portalUser.userId,
+      { mode: "READ" },
+    );
+    if (!resolved) {
       throw new ResearchFoundationError("RESEARCH_FOUNDATION_NOT_FOUND", "Research workspace was not found.", 404);
     }
-    return workspaceId;
+    return resolved;
   }
 
   private withEtag<T extends { etag: string }>(request: FastifyRequest, reply: FastifyReply, payload: T): T | undefined {

@@ -9,6 +9,7 @@ import type { Pool, PoolClient } from "pg";
 import { CONTROL_API_POOL } from "../tokens";
 import { canonicalResearchJson } from "./preflight.service";
 import { RESEARCH_DB_BUDGET, RESEARCH_DB_RUNTIME_ROLE, type ResearchScope } from "./contracts";
+import { RESEARCH_WORKSPACE_ACCESS_SQL } from "./workspace-access";
 import { ResearchReleaseCandidateError } from "./release-candidate.error";
 
 export interface P22FinalAuditFacts {
@@ -177,7 +178,7 @@ export class P22PublicationBridgeService {
   }
 
   private async member(client: PoolClient, scope: ResearchScope): Promise<void> {
-    const result = await client.query("SELECT 1 FROM workspace_members WHERE workspace_id = $1 AND user_id = $2", [scope.workspaceId, scope.actorUserId]);
+    const result = await client.query(RESEARCH_WORKSPACE_ACCESS_SQL, [scope.workspaceId, scope.actorUserId]);
     if (result.rowCount !== 1) throw new ResearchReleaseCandidateError("RESEARCH_RELEASE_CANDIDATE_NOT_FOUND", "Release Candidate was not found.", 404);
   }
 

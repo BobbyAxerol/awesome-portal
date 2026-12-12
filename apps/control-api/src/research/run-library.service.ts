@@ -398,6 +398,8 @@ function canonicalJson(value: unknown): string {
 
 function filtersFor(query: ResearchRunLibraryQuery): NormalizedFilter[] {
   const values: NormalizedFilter[] = [];
+  if (query.scope) values.push({ field: "scope", op: "eq", value: query.scope, values: [query.scope] });
+  if (query.owner && query.owner.length > 0) values.push({ field: "owner", op: "in", value: query.owner.join(","), values: query.owner });
   if (query.q) values.push({ field: "q", op: "contains", value: query.q, values: [query.q] });
   if (query.status.length > 0) values.push({ field: "status", op: "in", value: query.status.join(","), values: query.status });
   if (query.mode.length > 0) values.push({ field: "mode", op: "in", value: query.mode.join(","), values: query.mode });
@@ -434,7 +436,11 @@ export class ResearchRunLibraryService {
     });
   }
 
-  async list(scope: ResearchScope, query: ResearchRunLibraryQuery): Promise<ResearchRunLibraryResponse> {
+  async list(
+    scope: ResearchScope,
+    query: ResearchRunLibraryQuery,
+    workspaceIds?: readonly string[],
+  ): Promise<ResearchRunLibraryResponse> {
     this.requireEnabled();
     const fingerprint = queryFingerprint({
       resourceId: RESOURCE_ID,
@@ -443,7 +449,7 @@ export class ResearchRunLibraryService {
       sort: ORDER,
     });
     const boundary = this.decodeBoundary(query, scope.workspaceId, fingerprint);
-    const page = await this.repository.list(scope, query, boundary);
+    const page = await this.repository.list(scope, query, boundary, workspaceIds);
     /*
      * E11 (audit 01-7): a run whose evidence the P13 hub never published is
      * not a run without evidence — a Delta walk-forward seals its evidence in
@@ -509,6 +515,14 @@ export class ResearchRunLibraryService {
         modes: page.filterCatalog.modes,
         scratch_available: page.filterCatalog.scratchAvailable,
       },
+      ...(query.scope ? { scope: query.scope } : workspaceIds && workspaceIds.length > 1 ? { scope: "all" as const } : {}),
+      ...(page.availableOwners ? {
+        available_owners: page.availableOwners.map((owner) => ({
+          user_id: owner.userId,
+          username: owner.username,
+          display_name: owner.displayName,
+        })),
+      } : {}),
       // The repository supplies the database transaction timestamp shared by
       // the page, totals, facets and counters.  Do not substitute the API
       // host clock: callers use this as provenance, not a render timestamp.
@@ -526,10 +540,15 @@ export class ResearchRunLibraryService {
     return { ...parsed.data, items: validatedItems };
   }
 
-  async alphaCatalogue(scope: ResearchScope, query: ResearchRunLibraryAlphaCatalogueQuery) {
+  async alphaCatalogue(
+    scope: ResearchScope,
+    query: ResearchRunLibraryAlphaCatalogueQuery,
+    workspaceIds?: readonly string[],
+  ) {
     this.requireEnabled();
     const fingerprint = queryFingerprint({ resourceId: ALPHA_CATALOGUE_RESOURCE_ID, limit: query.limit,
-      filters: [], sort: ALPHA_CATALOGUE_ORDER });
+      filters: query.scope ? [{ field: "scope", op: "eq", value: query.scope, values: [query.scope] }] : [],
+      sort: ALPHA_CATALOGUE_ORDER });
     let after: string | null = null;
     if (query.cursor) {
       try {
@@ -540,7 +559,7 @@ export class ResearchRunLibraryService {
         throw new ResearchRunLibraryError("RESEARCH_RUN_LIBRARY_CURSOR_INVALID", "Alpha catalogue cursor is invalid or expired; reload the catalogue.", 400);
       }
     }
-    const result = await this.repository.alphaCatalogue(scope, after, query.limit);
+    const result = await this.repository.alphaCatalogue(scope, after, query.limit, workspaceIds);
     const last = result.items.at(-1);
     if (result.hasMore && !last) throw new ResearchRunLibraryError("RESEARCH_RUN_LIBRARY_UNAVAILABLE", "Alpha catalogue page is incompatible.", 503);
     const next = result.hasMore && last ? this.cursors.encode({ resource_id: ALPHA_CATALOGUE_RESOURCE_ID,
@@ -960,6 +979,17 @@ export class ResearchRunLibraryService {
       },
       evidence_revision: this.evidenceEnabled() ? this.evidenceRevision(row.evidence_revision) : null,
       source_updated_at_utc_ms: utcMs(sourceUpdated, "source update timestamp"),
+      ...(row.workspace_id ? { workspace_id: row.workspace_id } : {}),
+      ...(row.workspace_name !== undefined ? { workspace_name: row.workspace_name ?? null } : {}),
+      ...(row.created_by_user_id !== undefined || row.created_by_username !== undefined
+        ? {
+            created_by: {
+              user_id: row.created_by_user_id ?? null,
+              username: row.created_by_username ?? null,
+              display_name: row.created_by_display_name ?? null,
+            },
+          }
+        : {}),
     };
     const parsed = ResearchRunLibraryItemSchema.safeParse(item);
     if (!parsed.success) {
