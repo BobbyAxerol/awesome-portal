@@ -41,6 +41,23 @@ const fmtUsd = (v: number) => `$${v.toLocaleString("en-US", { minimumFractionDig
 const fmtPct = (v: number, digits = 2) => `${v >= 0 ? "+" : "\u2212"}${Math.abs(v).toFixed(digits)}%`;
 const fmtNum = (v: number, digits = 2) => (Number.isFinite(v) ? v.toFixed(digits) : "0.00");
 
+function formatParamSpec(v: unknown): string {
+  if (v !== null && typeof v === "object" && !Array.isArray(v)) {
+    const o = v as Record<string, unknown>;
+    if ((o.kind === "int_range" || o.kind === "float_range") && o.low !== undefined && o.high !== undefined) {
+      return `${String(o.low)} .. ${String(o.high)}${o.step !== undefined ? ` · step ${String(o.step)}` : ""}`;
+    }
+    if (o.kind === "fixed" && o.value !== undefined) {
+      return `fixed: ${String(o.value)}`;
+    }
+    if (o.kind === "categorical" && Array.isArray(o.choices)) {
+      return `choices: ${o.choices.map((c) => String(c)).join(", ")}`;
+    }
+    return JSON.stringify(v);
+  }
+  return String(v);
+}
+
 function KpiTile({ label, value, tone }: { label: string; value: string; tone?: string }) {
   return (
     <div
@@ -571,7 +588,7 @@ export function InstitutionalEvidenceSuite({
                   {Object.entries(diagnostics.declaredParams).map(([k, v]) => (
                     <tr key={k} className="border-t" style={{ borderColor: "var(--line-soft)" }}>
                       <th className="py-1 pr-3 font-medium" style={{ color: "var(--ink-faint)" }}>{k}</th>
-                      <td className="py-1">{typeof v === "object" ? JSON.stringify(v) : String(v)}</td>
+                      <td className="py-1">{formatParamSpec(v)}</td>
                     </tr>
                   ))}
                 </tbody>

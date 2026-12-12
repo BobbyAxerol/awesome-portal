@@ -74,7 +74,10 @@ function timeAxisLabel(value: number): string {
 function mergeAxis(
   base: Record<string, unknown>,
   override: unknown,
-): Record<string, unknown> {
+): Record<string, unknown> | Record<string, unknown>[] {
+  if (Array.isArray(override)) {
+    return override.map((item) => mergeAxis(base, item) as Record<string, unknown>);
+  }
   const merged = { ...base, ...(typeof override === "object" && override !== null ? override : {}) };
   if (merged.type === "time" && !(merged.axisLabel as { formatter?: unknown })?.formatter) {
     merged.axisLabel = { ...(merged.axisLabel as object), formatter: timeAxisLabel };

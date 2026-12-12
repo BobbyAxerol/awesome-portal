@@ -4164,10 +4164,19 @@ function SummaryTab({
                 ? (declFact.declaration.parameter_space as Record<string, unknown>)
                 : null;
             const protocolDisclosure = (retained as Partial<CurrentSourceEvidence> | null)?.protocol_disclosure;
+            const declRecord = declFact && declFact.state === "AVAILABLE" && declFact.declaration
+              ? (declFact.declaration as unknown as Record<string, unknown>)
+              : null;
+            const rawAdapter = hub.core.source_adapter_id ?? null;
             return {
               equityPoints,
               protocol: protocolDisclosure?.protocol ?? (verdicts && verdicts.rows.length > 1 ? "advanced" : "three_window_decay"),
-              optimizationMode: protocolDisclosure?.engine_operation ?? null,
+              optimizationMode: protocolDisclosure?.engine_operation ?? rawAdapter ?? null,
+              executionRoute: declRecord?.execution_route
+                ? String(declRecord.execution_route)
+                : rawAdapter?.includes("pct-equity")
+                  ? "pct_equity"
+                  : null,
               declaredParams,
               engineVersion: hub.core.engine_version ?? null,
               freezeDigest: hub.core.source_transform_digest ?? null,

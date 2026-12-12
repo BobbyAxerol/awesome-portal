@@ -1865,19 +1865,31 @@ export function ReportScreen({ runId, workspaceId, linkedAudit, supplement, curs
             <Warnings core={core} />
             <AllTimeSupplement read={enrichedOfReport(report)} absentCode={enrichedAbsenceOfReport(report)} />
             <InstitutionalReportSync
-              input={{
-                equityPoints:
-                  core.equity.state === "AVAILABLE"
-                    ? core.equity.points
-                        .map((pt) => ({ tsMs: pt.at_utc_ms, equity: Number(pt.equity) }))
-                        .filter((pt) => Number.isFinite(pt.tsMs) && Number.isFinite(pt.equity) && pt.equity > 0)
-                    : [],
-                protocol: core.folds.state === "AVAILABLE" && core.folds.rows.length > 1 ? "advanced" : "three_window_decay",
-                engineVersion:
-                  core.identity.find((f) => f.key === "engine_release")?.value ??
-                  core.provenance.read_model_revision,
-                freezeDigest: core.source_digests.effective_spec_digest ?? core.source_digests.dataset_binding_digest ?? null,
-              }}
+              input={(() => {
+                const idVal = (k: string): string | null => {
+                  const row = core.identity.find((f) => f.key === k);
+                  return row && row.availability.state === "AVAILABLE" ? row.value : null;
+                };
+                const optProfile = idVal("optimization") ?? idVal("execution_profile") ?? idVal("source_adapter") ?? null;
+                const routeRaw = idVal("route");
+                return {
+                  equityPoints:
+                    core.equity.state === "AVAILABLE"
+                      ? core.equity.points
+                          .map((pt) => ({ tsMs: pt.at_utc_ms, equity: Number(pt.equity) }))
+                          .filter((pt) => Number.isFinite(pt.tsMs) && Number.isFinite(pt.equity) && pt.equity > 0)
+                      : [],
+                  protocol: idVal("protocol") ?? (core.folds.state === "AVAILABLE" && core.folds.rows.length > 1 ? "advanced" : "three_window_decay"),
+                  optimizationMode: optProfile,
+                  executionRoute: routeRaw
+                    ? routeRaw.replace(/\s+/g, "_")
+                    : optProfile?.includes("pct-equity")
+                      ? "pct_equity"
+                      : null,
+                  engineVersion: idVal("engine_version") ?? idVal("engine_release") ?? core.provenance.read_model_revision,
+                  freezeDigest: core.source_digests.effective_spec_digest ?? core.source_digests.dataset_binding_digest ?? null,
+                };
+              })()}
             />
             <div className="rr-pp rr-keep" data-promotion-provenance>
               <Promotion core={core} runId={runId} link={link} />

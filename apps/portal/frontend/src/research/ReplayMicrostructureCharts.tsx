@@ -47,10 +47,11 @@ export function ReplayMicrostructureCharts({
     const winners = events.filter((e) => e.netPnl > 0).map((e) => [e.maePct, e.mfePct, e.id]);
     const losers = events.filter((e) => e.netPnl <= 0).map((e) => [e.maePct, e.mfePct, e.id]);
     return baseOption({
+      grid: { left: 52, right: 24, top: 34, bottom: 42, containLabel: true },
       dataZoom: undefined,
       tooltip: { trigger: "item" },
-      xAxis: { type: "value", name: "MAE (%)" },
-      yAxis: { type: "value", name: "MFE (%)" },
+      xAxis: { type: "value", name: "MAE (%)", nameLocation: "middle", nameGap: 24 },
+      yAxis: { type: "value", name: "MFE (%)", nameLocation: "middle", nameGap: 36 },
       series: [
         { name: "Winners", type: "scatter", symbolSize: 7, itemStyle: { color: tokens.good }, data: winners },
         { name: "Losers", type: "scatter", symbolSize: 7, itemStyle: { color: tokens.bad }, data: losers },

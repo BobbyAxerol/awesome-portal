@@ -39,6 +39,7 @@ export interface InstitutionalAnalyticsInput {
   symbolReturns?: Readonly<Record<string, readonly number[]>>;
   protocol?: string | null;
   optimizationMode?: string | null;
+  executionRoute?: string | null;
   optimizationConfig?: Readonly<Record<string, unknown>> | null;
   declaredParams?: Readonly<Record<string, unknown>> | null;
   freezeDigest?: string | null;
@@ -286,7 +287,13 @@ export function detectQ130Mode(input: Pick<InstitutionalAnalyticsInput, "protoco
   if (q130 === "mode5_fullset" || q130 === "single_pass_replay" || q130 === "portfolio_multi_symbol") {
     return q130;
   }
-  if (input.optimizationMode === "mode_5_full_robust") return "mode5_fullset";
+  if (
+    input.optimizationMode === "mode_5_full_robust"
+    || (typeof input.optimizationMode === "string" && /mode[_ -]?5/i.test(input.optimizationMode))
+    || (typeof input.protocol === "string" && /mode[_ -]?5/i.test(input.protocol))
+  ) {
+    return "mode5_fullset";
+  }
   if (input.protocol === "mode5_fullset" || input.protocol === "single_pass_replay" || input.protocol === "portfolio_multi_symbol") {
     return input.protocol;
   }
@@ -365,7 +372,7 @@ export function deriveInstitutionalAnalytics(input: InstitutionalAnalyticsInput)
     marginMode: String(cfg.q130_margin_mode ?? "CROSS").toUpperCase() === "ISOLATED" ? "ISOLATED" : "CROSS",
     leverage: Math.max(1, numOpt(cfg, "q130_leverage", 5)),
     navPct: Math.max(1, numOpt(cfg, "q130_nav_pct", 100)),
-    execMode: String(cfg.q130_exec_mode ?? "signal_notional"),
+    execMode: String(cfg.q130_exec_mode ?? input.executionRoute ?? "signal_notional"),
     makerFeeBps: numOpt(cfg, "q130_maker_fee_bps", 2),
     takerFeeBps: numOpt(cfg, "q130_taker_fee_bps", 5),
     slippageBps: numOpt(cfg, "q130_slippage_bps", 2),

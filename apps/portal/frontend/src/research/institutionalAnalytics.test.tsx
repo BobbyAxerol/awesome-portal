@@ -9,6 +9,7 @@ import {
 } from "./institutionalAnalytics";
 import { InstitutionalEvidenceSuite } from "./InstitutionalEvidenceSuite";
 import { InstitutionalReportSync } from "./InstitutionalReportSync";
+import { baseOption } from "../charts/theme";
 
 afterEach(cleanup);
 
@@ -81,8 +82,24 @@ describe("QuantBT 1.3.0 deriveInstitutionalAnalytics", () => {
   it("detects protocol mode from optimizationConfig, optimizationMode, and protocol", () => {
     expect(detectQ130Mode({ optimizationConfig: { q130_mode: "portfolio_multi_symbol" } })).toBe("portfolio_multi_symbol");
     expect(detectQ130Mode({ optimizationMode: "mode_5_full_robust" })).toBe("mode5_fullset");
+    expect(detectQ130Mode({ optimizationMode: "full06.quantbt-pct-equity-mode5-global-1h.v2" })).toBe("mode5_fullset");
     expect(detectQ130Mode({ protocol: "advanced_walk_forward" })).toBe("advanced");
     expect(detectQ130Mode({ protocol: "three_window_decay" })).toBe("three_window_decay");
+  });
+
+  it("preserves dual-axis arrays in baseOption, forwards executionRoute, and formats parameter specs cleanly", () => {
+    const opt = baseOption({ yAxis: [{ type: "value", name: "A" }, { type: "value", name: "B" }] });
+    expect(Array.isArray(opt.yAxis)).toBe(true);
+    expect(opt.yAxis).toHaveLength(2);
+    expect((opt.yAxis as Array<Record<string, unknown>>)[0]?.name).toBe("A");
+    expect((opt.yAxis as Array<Record<string, unknown>>)[1]?.name).toBe("B");
+
+    const analytics = deriveInstitutionalAnalytics({
+      ...sampleInput(),
+      optimizationConfig: null,
+      executionRoute: "pct_equity",
+    });
+    expect(analytics.accountConfig.execMode).toBe("pct_equity");
   });
 });
 
@@ -106,7 +123,21 @@ describe("InstitutionalEvidenceSuite & InstitutionalReportSync", () => {
     fireEvent.click(document.querySelector("[data-corr-metric='pearson']") as HTMLElement);
 
     fireEvent.click(document.querySelector("[data-q130-view='diagnostics']") as HTMLElement);
-    expect(document.querySelector("[data-q130-panel='diagnostics']")?.textContent).toContain("bb_mult");
+    const diagText = document.querySelector("[data-q130-panel='diagnostics']")?.textContent ?? "";
+    expect(diagText).toContain("bb_mult");
+
+    render(
+      <InstitutionalEvidenceSuite
+        input={sampleInput({
+          declaredParams: { len_atr1: { kind: "int_range", low: 5, high: 20, step: 1 } },
+        })}
+      />,
+    );
+    const buttons = document.querySelectorAll("[data-q130-view='diagnostics']");
+    fireEvent.click(buttons[buttons.length - 1] as HTMLElement);
+    const panels = document.querySelectorAll("[data-q130-panel='diagnostics']");
+    expect(panels[panels.length - 1]?.textContent).toContain("5 .. 20 · step 1");
+    expect(panels[panels.length - 1]?.textContent).not.toContain('"kind":"int_range"');
   });
 
   it("renders synchronized Report block with pure HTML/SVG and keeps ReportDetail free of chart libraries", () => {
