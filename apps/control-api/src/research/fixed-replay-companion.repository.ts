@@ -10,6 +10,8 @@ import { retainedExposureAuthority } from "./retained-exposure";
 import { sha256ResearchJson } from "./preflight.service";
 import { executionRecipes, isCompatibleCryptoDataset } from "./execution-recipes";
 import { isVnObservedFixedProfile, vnObservedSourceDateMs } from "./vn-observed-fixed.profile";
+import { IMPORTED_ALPHA_PROFILE_DIGEST, IMPORTED_ALPHA_PROFILE_ID } from "./imported-alpha.profile";
+import { Q130_EXECUTABLE_IMPORTED_ROUTES } from "./portal-admission";
 import { FixedReplayCompanionBatchIngressSchema, FixedReplayCompanionSealIngressSchema,
   FixedReplayCompanionManifestSchema, FixedReplayCompanionRowSchema, fixedReplayCustodyProof, isFixedReplayProfile,
   type FixedReplayCompanionBatchIngress, type FixedReplayCompanionSealIngress,
@@ -199,7 +201,14 @@ export class ResearchFixedReplayCompanionRepository {
     const native=executionRecipes.find(row=>row.descriptor.schema_version==='research.native-route-profile.v1'
       &&row.profile_id===binding.execution_profile_id&&row.profile_digest===binding.execution_profile_digest);
     const sourceDate=(value:unknown)=>vnObserved ? vnObservedSourceDateMs(value) : Date.parse(value as string);
-    if(spec?.protocol!=="three_window_decay" || spec.execution_route!==(native?.descriptor.execution_route??"signal_notional") || typeof spec.data?.symbol!=="string"
+    const importedQ130 = binding.execution_profile_id === IMPORTED_ALPHA_PROFILE_ID
+      && binding.execution_profile_digest === IMPORTED_ALPHA_PROFILE_DIGEST;
+    const routeAllowed = native
+      ? spec?.execution_route === native.descriptor.execution_route
+      : importedQ130
+        ? (Q130_EXECUTABLE_IMPORTED_ROUTES as readonly string[]).includes(String(spec?.execution_route ?? ""))
+        : spec?.execution_route === "signal_notional";
+    if(spec?.protocol!=="three_window_decay" || !routeAllowed || typeof spec.data?.symbol!=="string"
       || spec.data.symbol!==manifest.market_symbol
       || native?.descriptor.schema_version==='research.native-route-profile.v1' && (!isCompatibleCryptoDataset(spec.data.dataset_id,'crypto-binance-1m')||spec.data.timeframe!=='1h'
         ||!['BTCUSDT','ETHUSDT','SOLUSDT'].includes(spec.data.symbol)

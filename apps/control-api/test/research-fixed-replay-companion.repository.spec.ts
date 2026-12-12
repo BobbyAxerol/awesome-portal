@@ -6,6 +6,8 @@ import { ResearchFixedReplayCompanionRepository } from "../src/research/fixed-re
 import { FixedReplayCompanionQuerySchema } from "../src/research/fixed-replay-companion.contract";
 import { sha256ResearchJson } from "../src/research/preflight.service";
 import { VN_OBSERVED_FIXED_PROFILE_ID, VN_OBSERVED_FIXED_PROFILE_DIGEST } from "../src/research/vn-observed-fixed.profile";
+import { IMPORTED_ALPHA_PROFILE_DIGEST, IMPORTED_ALPHA_PROFILE_ID } from "../src/research/imported-alpha.profile";
+import { Q130_EXECUTABLE_IMPORTED_ROUTES } from "../src/research/portal-admission";
 import { executionRecipes } from "../src/research/execution-recipes";
 import { replayBatch,replayBinding,replayParts,replayRow,replayScope,replaySeal } from "./research-fixed-replay-companion.fixture";
 const result=(rows:any[])=>({rows,rowCount:rows.length});
@@ -201,5 +203,33 @@ describe("bounded fixed replay repository reads",()=>{
       "pg_advisory_xact_lock","FOREIGN KEY(workspace_id,artifact_id)","lag(at_utc_ms)","state='SEALED'"])
       expect(sql).toContain(marker);
     expect(sql).not.toContain("GRANT UPDATE");expect(sql).not.toContain("GRANT DELETE");
+  });
+  it("admits all 6 Q130 executable imported routes under p17.imported-signal-notional.v1 while rejecting non-executable or legacy non-signal routes",async()=>{
+    const hash=(s:string)=>createHash("sha256").update(s).digest("hex");
+    const makeSealForImported=(route:string)=>{
+      const h=privateHarness([],true);
+      const receipt={...JSON.parse(h.seal.run_receipt_json),execution_profile_id:IMPORTED_ALPHA_PROFILE_ID,
+        execution_profile_digest:IMPORTED_ALPHA_PROFILE_DIGEST};
+      const run_receipt_json=JSON.stringify(receipt),artifact=JSON.parse(h.seal.artifact_manifest_json);
+      Object.assign(artifact.documents[0],{sha256:hash(run_receipt_json),bytes:Buffer.byteLength(run_receipt_json)});
+      const artifact_manifest_json=JSON.stringify(artifact),manifest_digest=hash(artifact_manifest_json);
+      const manifest={...h.seal.manifest,manifest_digest,execution_profile_id:IMPORTED_ALPHA_PROFILE_ID,
+        execution_profile_digest:IMPORTED_ALPHA_PROFILE_DIGEST};
+      const seal={...h.seal,manifest_digest,manifest,companion_digest:sha256ResearchJson(manifest),artifact_manifest_json,run_receipt_json};
+      h.state.binding={...manifest,requested_spec:{protocol:"three_window_decay",execution_route:route,
+        data:{dataset_id:"crypto-okx-1m",symbol:manifest.market_symbol,timeframe:"1h"},
+        windows:{oos:{start:new Date(manifest.source.oos_start_utc_ms).toISOString(),
+          end_exclusive:new Date(manifest.source.oos_end_exclusive_utc_ms).toISOString()}}}} as any;
+      return {h,seal};
+    };
+    for(const route of Q130_EXECUTABLE_IMPORTED_ROUTES){
+      const {h,seal}=makeSealForImported(route);
+      expect(await h.repository.seal(replayScope,seal)).toEqual({replayed:false});
+    }
+    const refused=makeSealForImported("basket");
+    await expect(refused.h.repository.seal(replayScope,refused.seal)).rejects.toMatchObject({status:409});
+    const legacy=privateHarness([],true);
+    legacy.state.binding.requested_spec.execution_route="pct_equity";
+    await expect(legacy.repository.seal(replayScope,legacy.seal)).rejects.toMatchObject({status:409});
   });
 });
