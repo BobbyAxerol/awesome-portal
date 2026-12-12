@@ -358,3 +358,53 @@ def test_build_research_dataset_catalog_normalizes_spot_contract_kind():
         "BTC-USDT-SWAP": "PERPETUAL",
         "BTC-USDT-260327": "QUARTERLY",
     }
+
+
+def test_sync_existing_index_if_drifted_rebuilds_when_manifest_changes(tmp_path: Path):
+    from portal_api.services.enrich_dataset_catalog import sync_existing_index_if_drifted
+
+    class SyncProvider(Provider):
+        def __init__(self, manifest_digest: str):
+            super().__init__(missing=())
+            self._runtime = SimpleNamespace(manifest_digest=manifest_digest)
+        def load(self, query):
+            self.calls.append(query)
+            stamps = pd.date_range(query.start, query.end_exclusive - pd.Timedelta(1, "min"), freq="1min")
+            return SimpleNamespace(frame=pd.DataFrame(index=stamps))
+
+    store = DatasetIndexStore(tmp_path)
+    p1 = SyncProvider("a" * 64)
+    # No pointer yet -> never builds from scratch
+    assert sync_existing_index_if_drifted(p1, store) is None
+    assert len(p1.calls) == 0
+
+    # Publish initial index anchored to manifest "a"*64
+    initial_indexes = build_symbol_indexes(
+        p1,
+        dataset_id="crypto-binance-1m",
+        symbol="BTCUSDT",
+        timeframes=["1h"],
+        start_ms=BASE,
+        end_ms=BASE + 10 * HOUR,
+        as_of_ms=BASE + 10 * HOUR,
+    )
+    rev1 = store.publish({
+        "schema_version": "research.dataset-index.v1",
+        "source_manifest_digest": "a" * 64,
+        "as_of_utc_ms": BASE + 10 * HOUR,
+        "entries": [{"dataset_id": "crypto-binance-1m", "symbol": "BTCUSDT", "index": initial_indexes[0]}],
+    })
+
+    # Matching digest -> no-op
+    calls_before = len(p1.calls)
+    assert sync_existing_index_if_drifted(p1, store) is None
+    assert len(p1.calls) == calls_before
+
+    # Advanced manifest digest -> rebuilds cleanly and store.read(new_digest) succeeds
+    p2 = SyncProvider("b" * 64)
+    rev2 = sync_existing_index_if_drifted(p2, store)
+    assert rev2 is not None and rev2 != rev1
+    read_rev, read_doc, reason = store.read("b" * 64)
+    assert read_rev == rev2 and reason is None and read_doc is not None
+    assert read_doc["source_manifest_digest"] == "b" * 64
+    assert read_doc["entries"][0]["index"]["timeframe"] == "1h"

@@ -152,6 +152,24 @@ def create_app(
         lifespan=lifespan,
     )
     app.state.market_data_provider = market_data_provider or _default_provider()
+    if (
+        market_data_provider is None
+        and os.getenv("PORTAL_HISTORICAL_DATA_MODE", "disabled").strip().lower() == "required"
+        and os.getenv("PORTAL_HMD_INDEX_AUTO_SYNC", "1").strip() != "0"
+    ):
+        import logging
+        import threading
+        from portal_api.services.enrich_dataset_catalog import DatasetIndexStore, sync_existing_index_if_drifted
+
+        sync_store = DatasetIndexStore()
+        if (sync_store.root / "current").exists():
+            def _auto_sync_index() -> None:
+                try:
+                    sync_existing_index_if_drifted(app.state.market_data_provider, sync_store)
+                except Exception:
+                    logging.getLogger(__name__).exception("HMD metadata index background auto-sync failed")
+
+            threading.Thread(target=_auto_sync_index, name="hmd-index-auto-sync", daemon=True).start()
     app.state.strategy_registry = strategy_registry or StrategyRegistry()
     app.state.quantbt_gateway = quantbt_gateway or QuantBTGateway()
     app.state.artifact_repository = artifact_repository or ArtifactRepository(

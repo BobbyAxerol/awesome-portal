@@ -692,6 +692,107 @@ def merge_index_documents(previous: dict, incoming: dict) -> dict:
     return result
 
 
+def sync_existing_index_if_drifted(provider, store: DatasetIndexStore | None = None) -> str | None:
+    """Refresh an already-built crypto HMD index when the mounted CAS manifest advances.
+
+    Never bootstraps a missing index from scratch and never mutates VN observed-date
+    qualification revisions. Returns the newly published revision hash, or None when
+    no index exists, the source manifest digest is unchanged, or no entry rebuilt.
+    """
+    active_store = store or DatasetIndexStore()
+    pointer = active_store.root / "current"
+    if not pointer.exists():
+        return None
+    digest = source_digest(provider)
+    if not digest:
+        return None
+    revision = pointer.read_text().strip()
+    if not _DIGEST.fullmatch(revision):
+        return None
+    revision_path = active_store.root / f"{revision}.json"
+    if not revision_path.is_file():
+        return None
+    previous = validate_document(json.loads(revision_path.read_bytes()))
+    if previous.get("source_manifest_digest") == digest:
+        return None
+
+    grouped: dict[tuple[str, str], tuple[set[str], int]] = {}
+    for row in previous.get("entries", ()):
+        ds_id = str(row["dataset_id"])
+        if ds_id == VN_STOCK_DAILY_DATASET_ID:
+            continue
+        sym = str(row["symbol"])
+        ix = row["index"]
+        tf = str(ix["timeframe"])
+        start_ms = int(ix["start_utc_ms"])
+        prev_entry = grouped.get((ds_id, sym))
+        if prev_entry is None:
+            grouped[(ds_id, sym)] = ({tf}, start_ms)
+        else:
+            prev_entry[0].add(tf)
+            grouped[(ds_id, sym)] = (prev_entry[0], min(prev_entry[1], start_ms))
+    if not grouped:
+        return None
+
+    catalog = build_research_dataset_catalog(provider)
+    by_dataset = {
+        row["dataset_id"]: row
+        for row in catalog.get("datasets", ())
+        if row.get("availability") == "available"
+    }
+    clock = int(datetime.now(timezone.utc).timestamp() * 1000)
+    entries: list[dict[str, object]] = []
+    for (ds_id, sym), (tfs, prev_start_ms) in sorted(grouped.items()):
+        ds_row = by_dataset.get(ds_id)
+        if ds_row is None:
+            continue
+        allowed_tfs = {str(x) for x in ds_row.get("timeframes", ())}
+        supported_tfs = sorted(tf for tf in tfs if tf in allowed_tfs)
+        if not supported_tfs:
+            continue
+        sym_items = {item["symbol"]: item for item in ds_row["symbols"]["items"]}
+        if sym not in sym_items:
+            continue
+        left = prev_start_ms
+        right = clock
+        coverage = sym_items[sym].get("coverage")
+        if coverage:
+            cov_left = int(pd.Timestamp(coverage["first_month"], tz="UTC").value // 1_000_000)
+            cov_right = int((pd.Timestamp(coverage["last_month"], tz="UTC") + pd.offsets.MonthBegin(1)).value // 1_000_000)
+            left = max(left, cov_left)
+            right = min(right, cov_right)
+        max_span_ms = (MAX_CHUNKS - 1) * 31 * DAY_MS
+        if right - left > max_span_ms:
+            left = right - max_span_ms
+        if left >= min(right, clock):
+            continue
+        try:
+            built = build_symbol_indexes(
+                provider,
+                dataset_id=ds_id,
+                symbol=sym,
+                timeframes=supported_tfs,
+                start_ms=left,
+                end_ms=right,
+                as_of_ms=clock,
+            )
+        except (DatasetIndexError, DatasetNotFoundError, OSError):
+            continue
+        for index in built:
+            entries.append({"dataset_id": ds_id, "symbol": sym, "index": index})
+
+    if not entries:
+        return None
+    document = {
+        "schema_version": "research.dataset-index.v1",
+        "source_manifest_digest": digest,
+        "as_of_utc_ms": clock,
+        "entries": entries,
+    }
+    validate_document(document)
+    return active_store.publish(document)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Explicit read-only HMD timestamp-index builder; no backtest.")
     parser.add_argument("--dataset-id", default="crypto-binance-1m")
