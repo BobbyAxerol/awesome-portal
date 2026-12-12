@@ -4158,6 +4158,9 @@ function SummaryTab({
             const equityPoints = eqRaw
               .map((pt) => ({ tsMs: pt.at_utc_ms, equity: Number(pt.equity) }))
               .filter((pt) => Number.isFinite(pt.tsMs) && Number.isFinite(pt.equity) && pt.equity > 0);
+            const benchmarkPoints = (v2?.benchmark_curve ?? [])
+              .map((pt) => ({ tsMs: pt.at_utc_ms, equity: Number(pt.value) }))
+              .filter((pt) => Number.isFinite(pt.tsMs) && Number.isFinite(pt.equity) && pt.equity > 0);
             const declFact = hub.run_declaration;
             const declaredParams =
               declFact && declFact.state === "AVAILABLE" && declFact.declaration
@@ -4174,6 +4177,7 @@ function SummaryTab({
               ?? null;
             return {
               equityPoints,
+              benchmarkPoints,
               protocol: protocolDisclosure?.protocol ?? (verdicts && verdicts.rows.length > 1 ? "advanced" : "three_window_decay"),
               optimizationMode: protocolDisclosure?.engine_operation ?? rawAdapter ?? null,
               executionRoute: declRecord?.execution_route

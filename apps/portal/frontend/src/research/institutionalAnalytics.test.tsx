@@ -101,6 +101,27 @@ describe("QuantBT 1.3.0 deriveInstitutionalAnalytics", () => {
     });
     expect(analytics.accountConfig.execMode).toBe("pct_equity");
   });
+
+  it("derives deep Tab 1–5 analytics including E-Ratio horizons, equity campaigns, Markov transitions, cohorts, and quality radar", () => {
+    const out = deriveInstitutionalAnalytics(
+      sampleInput({
+        trades: [],
+        symbolReturns: undefined,
+        declaredParams: { len_atr1: { kind: "int_range", low: 5, high: 20, step: 1 } },
+      }),
+    );
+    expect(out.maeMfe.source).toBe("equity_campaigns");
+    expect(out.maeMfe.points.length).toBeGreaterThan(0);
+    expect(out.edgeRatioByHorizon.length).toBeGreaterThanOrEqual(3);
+    expect(out.returnDistribution.bins).toHaveLength(15);
+    expect(out.seasonality.byWeekday).toHaveLength(7);
+    expect(out.costSensitivity).toHaveLength(6);
+    expect(out.marginTimeline.tsMs.length).toBe(out.rollingSeries.tsMs.length);
+    expect(out.regimeTransitions.regimes.length).toBeGreaterThanOrEqual(1);
+    expect(out.paramSpaceAnalysis[0]?.levels).toBe(16);
+    expect(out.robustnessRadar).toHaveLength(6);
+    expect(out.quarterlyStability.length).toBeGreaterThanOrEqual(1);
+  });
 });
 
 describe("InstitutionalEvidenceSuite & InstitutionalReportSync", () => {

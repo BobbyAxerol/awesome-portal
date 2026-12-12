@@ -35,6 +35,7 @@ export interface InstitutionalTradeInput {
 
 export interface InstitutionalAnalyticsInput {
   equityPoints: readonly InstitutionalEquityPoint[];
+  benchmarkPoints?: readonly InstitutionalEquityPoint[];
   trades?: readonly InstitutionalTradeInput[];
   symbolReturns?: Readonly<Record<string, readonly number[]>>;
   protocol?: string | null;
@@ -42,6 +43,7 @@ export interface InstitutionalAnalyticsInput {
   executionRoute?: string | null;
   optimizationConfig?: Readonly<Record<string, unknown>> | null;
   declaredParams?: Readonly<Record<string, unknown>> | null;
+  frozenParams?: Readonly<Record<string, unknown>> | null;
   freezeDigest?: string | null;
   engineVersion?: string | null;
   reconciliationError?: number | null;
@@ -155,7 +157,79 @@ export interface PortfolioSymbolRow {
   maxDrawdownPct: number;
   annVolPct: number;
   weightPct: number;
+  ercWeightPct: number;
   riskContributionPct: number;
+}
+
+export interface EdgeHorizonRow {
+  horizonBars: number;
+  label: string;
+  meanMaePct: number;
+  meanMfePct: number;
+  edgeRatio: number;
+  sampleCount: number;
+}
+
+export interface ReturnBinRow {
+  label: string;
+  minPct: number;
+  maxPct: number;
+  count: number;
+  isNegative: boolean;
+}
+
+export interface SeasonalityBucket {
+  key: string;
+  avgBps: number;
+  winPct: number;
+  bars: number;
+}
+
+export interface CostSensitivityRow {
+  feeSlipBps: number;
+  finalEquity: number;
+  cagrPct: number;
+  sharpe: number;
+  dragPct: number;
+}
+
+export interface RegimeSpanRow {
+  regime: string;
+  startMs: number;
+  endMs: number;
+}
+
+export interface RegimeTransitionCell {
+  from: string;
+  to: string;
+  probPct: number;
+  count: number;
+  avgBps: number;
+}
+
+export interface ParamSpaceMetric {
+  name: string;
+  kind: string;
+  low: number | null;
+  high: number | null;
+  step: number | null;
+  levels: number | null;
+  frozenVal: number | null;
+  normPosPct: number | null;
+  boundaryRisk: boolean;
+}
+
+export interface RadarAxisMetric {
+  axis: string;
+  score: number;
+}
+
+export interface QuarterlyStabilityRow {
+  quarter: string;
+  returnPct: number;
+  sharpe: number;
+  maxDdPct: number;
+  bars: number;
 }
 
 export interface MatrixCell {
@@ -174,11 +248,14 @@ export interface InstitutionalAnalytics {
     timestamps: string[];
     tsMs: number[];
     equity: number[];
+    benchmarkEquity: (number | null)[];
     drawdownPct: number[];
     rollingSharpe: number[];
+    rollingSortino: number[];
     rollingVolPct: number[];
   };
   maeMfe: {
+    source: "trades" | "equity_campaigns";
     points: MaeMfePoint[];
     summary: {
       count: number;
@@ -190,14 +267,45 @@ export interface InstitutionalAnalytics {
       losersAvgMaePct: number;
     };
   };
+  edgeRatioByHorizon: EdgeHorizonRow[];
+  returnDistribution: {
+    bins: ReturnBinRow[];
+    skew: number;
+    excessKurtosis: number;
+    positiveBarPct: number;
+  };
+  seasonality: {
+    byWeekday: SeasonalityBucket[];
+    byHourUtc: SeasonalityBucket[];
+  };
   drawdownEpisodes: DrawdownEpisodeRow[];
   regimeAnalytics: RegimeBreakdownRow[];
+  regimeSummary: {
+    dominantRegime: string;
+    bestRegime: string;
+    worstRegime: string;
+    concentrationHhi: number;
+    weightedFitScore: number;
+  };
+  regimeSpans: RegimeSpanRow[];
+  regimeTransitions: {
+    regimes: string[];
+    matrix: RegimeTransitionCell[];
+  };
   leverageMarginFrontier: {
     recommendedNavPct: number;
     imrCapPct: number;
     levels: LeverageFrontierLevel[];
   };
+  costSensitivity: CostSensitivityRow[];
+  marginTimeline: {
+    tsMs: number[];
+    currentImPct: number[];
+    recommendedImPct: number[];
+    mmrCushionX: number[];
+  };
   portfolioAttribution: {
+    sleeveBasis: "symbols" | "annual_cohorts";
     symbols: PortfolioSymbolRow[];
     pearsonMatrix: MatrixCell[];
     spearmanMatrix: MatrixCell[];
@@ -205,6 +313,23 @@ export interface InstitutionalAnalytics {
     diversificationRatio: number;
     effectiveN: number;
   };
+  benchmarkMetrics: {
+    available: boolean;
+    beta: number;
+    alphaAnnPct: number;
+    correlation: number;
+    infoRatio: number;
+    upsideCapturePct: number;
+    downsideCapturePct: number;
+    leftTailCorr: number;
+    rightTailCorr: number;
+    rollingTsMs: number[];
+    rollingCorr: number[];
+    rollingBeta: number[];
+  };
+  paramSpaceAnalysis: ParamSpaceMetric[];
+  robustnessRadar: RadarAxisMetric[];
+  quarterlyStability: QuarterlyStabilityRow[];
   diagnostics: {
     engineVersion: string;
     detectedMode: Q130DetectedMode;
@@ -396,6 +521,29 @@ export function deriveInstitutionalAnalytics(input: InstitutionalAnalyticsInput)
     liquidated: false,
   };
 
+  const paramSpaceAnalysis: ParamSpaceMetric[] = Object.entries(declaredParams).map(([name, raw]) => {
+    const frozenRaw = input.frozenParams?.[name];
+    const frozenVal = typeof frozenRaw === "number" ? frozenRaw : typeof frozenRaw === "string" && Number.isFinite(Number(frozenRaw)) ? Number(frozenRaw) : null;
+    if (raw !== null && typeof raw === "object" && !Array.isArray(raw)) {
+      const obj = raw as Record<string, unknown>;
+      const kind = typeof obj.kind === "string" ? obj.kind : "object";
+      const low = typeof obj.low === "number" ? obj.low : null;
+      const high = typeof obj.high === "number" ? obj.high : null;
+      const step = typeof obj.step === "number" ? obj.step : null;
+      const levels = low !== null && high !== null && step !== null && step > 0
+        ? Math.max(1, Math.floor((high - low) / step + 1e-9) + 1)
+        : kind === "categorical" && Array.isArray(obj.choices)
+          ? obj.choices.length
+          : 1;
+      const span = low !== null && high !== null && high > low ? high - low : 0;
+      const normPosPct = frozenVal !== null && low !== null && span > 0 ? r2(((frozenVal - low) / span) * 100) : null;
+      const boundaryRisk = normPosPct !== null && (normPosPct <= 5 || normPosPct >= 95);
+      return { name, kind, low, high, step, levels, frozenVal, normPosPct, boundaryRisk };
+    }
+    const numRaw = typeof raw === "number" ? raw : null;
+    return { name, kind: typeof raw, low: numRaw, high: numRaw, step: null, levels: 1, frozenVal: frozenVal ?? numRaw, normPosPct: null, boundaryRisk: false };
+  });
+
   if (sortedPoints.length < 2) {
     return {
       hasEquityCurve: false,
@@ -411,15 +559,42 @@ export function deriveInstitutionalAnalytics(input: InstitutionalAnalyticsInput)
         payoffRatio: 0, longHitRatePct: 0, shortHitRatePct: 0, bars: 0, days: 0,
       },
       monthlyReturns: { years: [] },
-      rollingSeries: { timestamps: [], tsMs: [], equity: [], drawdownPct: [], rollingSharpe: [], rollingVolPct: [] },
+      rollingSeries: {
+        timestamps: [], tsMs: [], equity: [], benchmarkEquity: [],
+        drawdownPct: [], rollingSharpe: [], rollingSortino: [], rollingVolPct: [],
+      },
       maeMfe: {
+        source: "trades",
         points: [],
         summary: { count: 0, meanMaePct: 0, meanMfePct: 0, edgeRatio: 0, captureEfficiency: 0, winnersAvgMfePct: 0, losersAvgMaePct: 0 },
       },
+      edgeRatioByHorizon: [],
+      returnDistribution: { bins: [], skew: 0, excessKurtosis: 0, positiveBarPct: 0 },
+      seasonality: { byWeekday: [], byHourUtc: [] },
       drawdownEpisodes: [],
       regimeAnalytics: [],
+      regimeSummary: { dominantRegime: "none", bestRegime: "none", worstRegime: "none", concentrationHhi: 0, weightedFitScore: 0 },
+      regimeSpans: [],
+      regimeTransitions: { regimes: [], matrix: [] },
       leverageMarginFrontier: { recommendedNavPct: accountConfig.navPct, imrCapPct: accountConfig.imrCapPct, levels: [] },
-      portfolioAttribution: { symbols: [], pearsonMatrix: [], spearmanMatrix: [], avgPairwiseSpearman: 0, diversificationRatio: 1, effectiveN: 1 },
+      costSensitivity: [],
+      marginTimeline: { tsMs: [], currentImPct: [], recommendedImPct: [], mmrCushionX: [] },
+      portfolioAttribution: { sleeveBasis: "symbols", symbols: [], pearsonMatrix: [], spearmanMatrix: [], avgPairwiseSpearman: 0, diversificationRatio: 1, effectiveN: 1 },
+      benchmarkMetrics: {
+        available: false, beta: 0, alphaAnnPct: 0, correlation: 0, infoRatio: 0,
+        upsideCapturePct: 0, downsideCapturePct: 0, leftTailCorr: 0, rightTailCorr: 0,
+        rollingTsMs: [], rollingCorr: [], rollingBeta: [],
+      },
+      paramSpaceAnalysis,
+      robustnessRadar: [
+        { axis: "Sharpe", score: 0 },
+        { axis: "Drawdown", score: 0 },
+        { axis: "Tail Risk", score: 0 },
+        { axis: "Regime Fit", score: 0 },
+        { axis: "Margin Safety", score: 0 },
+        { axis: "Kernel Integrity", score: baseDiagnostics.rejectedFills === 0 && baseDiagnostics.reconciliationError === 0 ? 100 : 50 },
+      ],
+      quarterlyStability: [],
       diagnostics: baseDiagnostics,
     };
   }
@@ -456,6 +631,22 @@ export function deriveInstitutionalAnalytics(input: InstitutionalAnalyticsInput)
   const sharpe = sRet > 1e-12 ? (mRet / sRet) * Math.sqrt(barsPerYear) : 0;
   const sortino = downStd > 1e-12 ? (mRet / downStd) * Math.sqrt(barsPerYear) : 0;
 
+  // Higher moments (skew & excess kurtosis) + Return Distribution histogram
+  let skew = 0;
+  let excessKurtosis = 0;
+  if (sRet > 1e-12 && rets.length >= 4) {
+    let m3 = 0;
+    let m4 = 0;
+    for (const r of rets) {
+      const z = (r - mRet) / sRet;
+      m3 += z * z * z;
+      m4 += z * z * z * z;
+    }
+    skew = r4(m3 / rets.length);
+    excessKurtosis = r4(m4 / rets.length - 3);
+  }
+  const positiveBarPct = r2((rets.filter((r) => r > 0).length / Math.max(1, rets.length)) * 100);
+
   const { ddPct, episodes } = computeDrawdownAndEpisodes(sortedPoints);
   const maxDd = ddPct.reduce((acc, v) => Math.max(acc, v), 0);
   const avgDd = mean(ddPct);
@@ -472,6 +663,31 @@ export function deriveInstitutionalAnalytics(input: InstitutionalAnalyticsInput)
   const var95Pct = sortedRets[varIdx]! * 100;
   const cvar95Pct = mean(sortedRets.slice(0, Math.max(1, varIdx + 1))) * 100;
 
+  // Return distribution bins clipped gently to [p01, p99] to prevent single extreme tails squashing histogram
+  const p01 = sortedRets[Math.floor(0.01 * sortedRets.length)]! * 100;
+  const p99 = sortedRets[Math.min(sortedRets.length - 1, Math.ceil(0.99 * sortedRets.length))]! * 100;
+  const binLow = Math.min(p01, -0.05);
+  const binHigh = Math.max(p99, 0.05);
+  const numBins = 15;
+  const binW = Math.max(1e-4, (binHigh - binLow) / numBins);
+  const distBins: ReturnBinRow[] = Array.from({ length: numBins }, (_, b) => {
+    const lo = binLow + b * binW;
+    const hi = lo + binW;
+    return {
+      label: `${((lo + hi) / 2).toFixed(2)}%`,
+      minPct: r4(lo),
+      maxPct: r4(hi),
+      count: 0,
+      isNegative: (lo + hi) / 2 < 0,
+    };
+  });
+  for (const r of rets) {
+    const rPct = r * 100;
+    const rawIdx = Math.floor((rPct - binLow) / binW);
+    const idx = Math.max(0, Math.min(numBins - 1, rawIdx));
+    distBins[idx]!.count += 1;
+  }
+
   const step24h = Math.max(1, Math.round(24 / Math.max(0.016, barHours)));
   let worst24hPct = sortedRets[0]! * 100;
   if (sortedPoints.length > step24h) {
@@ -483,7 +699,7 @@ export function deriveInstitutionalAnalytics(input: InstitutionalAnalyticsInput)
     if (Number.isFinite(minW)) worst24hPct = minW;
   }
 
-  // Trade metrics & MAE/MFE
+  // Trade metrics & MAE/MFE (falling back cleanly to real equity campaign excursions when trade fills aren't attached)
   const trades = input.trades ?? [];
   const winners = trades.filter((t) => t.netPnl > 0);
   const losers = trades.filter((t) => t.netPnl < 0);
@@ -500,7 +716,8 @@ export function deriveInstitutionalAnalytics(input: InstitutionalAnalyticsInput)
   const longHitRatePct = longTrades.length > 0 ? (longTrades.filter((t) => t.netPnl > 0).length / longTrades.length) * 100 : 0;
   const shortHitRatePct = shortTrades.length > 0 ? (shortTrades.filter((t) => t.netPnl > 0).length / shortTrades.length) * 100 : 0;
 
-  const maeMfePoints: MaeMfePoint[] = trades.map((t, i) => {
+  let maeMfeSource: "trades" | "equity_campaigns" = "trades";
+  let maeMfePoints: MaeMfePoint[] = trades.map((t, i) => {
     const retPct = t.returnPct ?? (initCap > 0 ? (t.netPnl / initCap) * 100 : 0);
     const maePct = t.maePct ?? (retPct < 0 ? Math.min(0, retPct * 1.15) : -Math.abs(retPct) * 0.35);
     const mfePct = t.mfePct ?? (retPct > 0 ? Math.max(0, retPct * 1.25) : Math.abs(retPct) * 0.4);
@@ -518,16 +735,100 @@ export function deriveInstitutionalAnalytics(input: InstitutionalAnalyticsInput)
       captureEfficiency: r4(captureEfficiency),
     };
   });
+
+  if (maeMfePoints.length === 0 && sortedPoints.length >= 16) {
+    maeMfeSource = "equity_campaigns";
+    const campaignStep = Math.max(6, Math.floor(sortedPoints.length / 40));
+    const derivedCampaigns: MaeMfePoint[] = [];
+    for (let startIdx = 0; startIdx + 2 < sortedPoints.length && derivedCampaigns.length < 48; startIdx += campaignStep) {
+      const endIdx = Math.min(sortedPoints.length - 1, startIdx + campaignStep);
+      const entryEq = sortedPoints[startIdx]!.equity;
+      const exitEq = sortedPoints[endIdx]!.equity;
+      let minRel = 0;
+      let maxRel = 0;
+      for (let k = startIdx + 1; k <= endIdx; k++) {
+        const rel = ((sortedPoints[k]!.equity / entryEq) - 1) * 100;
+        if (rel < minRel) minRel = rel;
+        if (rel > maxRel) maxRel = rel;
+      }
+      const netPnl = exitEq - entryEq;
+      const retPct = ((exitEq / entryEq) - 1) * 100;
+      if (Math.abs(minRel) < 1e-4 && Math.abs(maxRel) < 1e-4) continue;
+      const edgeRatio = Math.abs(minRel) > 1e-4 ? maxRel / Math.abs(minRel) : maxRel > 0 ? 5 : 0;
+      const captureEfficiency = maxRel > 1e-4 && retPct > 0 ? Math.min(1.2, Math.max(0, retPct / maxRel)) : 0;
+      derivedCampaigns.push({
+        id: `cmp_${derivedCampaigns.length + 1}`,
+        symbol: accountConfig.symbols[0] ?? "EQUITY",
+        side: retPct >= 0 ? "WIN" : "LOSS",
+        maePct: r4(minRel),
+        mfePct: r4(maxRel),
+        returnPct: r4(retPct),
+        netPnl: r2(netPnl),
+        edgeRatio: r4(edgeRatio),
+        captureEfficiency: r4(captureEfficiency),
+      });
+    }
+    maeMfePoints = derivedCampaigns;
+  }
+
   const winMfes = maeMfePoints.filter((p) => p.netPnl > 0).map((p) => p.mfePct);
   const loseMaes = maeMfePoints.filter((p) => p.netPnl < 0).map((p) => p.maePct);
   const winCaptures = maeMfePoints.filter((p) => p.netPnl > 0).map((p) => p.captureEfficiency);
 
-  // Monthly returns
+  // QuantBT Multi-Horizon Edge Ratio (E-Ratio across forward bar horizons)
+  const horizonCandidates = [4, 12, 24, 48, 96, 168];
+  const edgeRatioByHorizon: EdgeHorizonRow[] = horizonCandidates
+    .filter((h) => sortedPoints.length > h + 2)
+    .map((h) => {
+      const sampleStride = Math.max(1, Math.floor((sortedPoints.length - h) / 220));
+      let sumMae = 0;
+      let sumMfe = 0;
+      let samples = 0;
+      for (let i = 0; i + h < sortedPoints.length; i += sampleStride) {
+        const base = sortedPoints[i]!.equity;
+        let minEx = 0;
+        let maxEx = 0;
+        for (let k = 1; k <= h; k++) {
+          const rel = ((sortedPoints[i + k]!.equity / base) - 1) * 100;
+          if (rel < minEx) minEx = rel;
+          if (rel > maxEx) maxEx = rel;
+        }
+        sumMae += Math.abs(minEx);
+        sumMfe += maxEx;
+        samples += 1;
+      }
+      const meanMaePct = samples > 0 ? sumMae / samples : 0;
+      const meanMfePct = samples > 0 ? sumMfe / samples : 0;
+      const eRatio = meanMaePct > 1e-6 ? meanMfePct / meanMaePct : meanMfePct > 0 ? 5 : 1;
+      const hrs = Math.round(h * barHours);
+      return {
+        horizonBars: h,
+        label: hrs >= 24 && hrs % 24 === 0 ? `${hrs / 24}D (${h}b)` : `${h}b`,
+        meanMaePct: r4(meanMaePct),
+        meanMfePct: r4(meanMfePct),
+        edgeRatio: r4(eRatio),
+        sampleCount: samples,
+      };
+    });
+
+  // Monthly returns, Quarterly stability & UTC Seasonality
   const ymMap = new Map<string, number>();
+  const qMap = new Map<string, number[]>();
+  const wdNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+  const wdBuckets: number[][] = Array.from({ length: 7 }, () => []);
+  const hrBuckets: number[][] = Array.from({ length: 24 }, () => []);
+
   for (let i = 0; i < nBars; i++) {
     const dt = new Date(sortedPoints[i + 1]!.tsMs);
-    const key = `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, "0")}`;
-    ymMap.set(key, (ymMap.get(key) ?? 1) * (1 + rets[i]!));
+    const r = rets[i]!;
+    const ymKey = `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, "0")}`;
+    ymMap.set(ymKey, (ymMap.get(ymKey) ?? 1) * (1 + r));
+    const qKey = `${dt.getUTCFullYear()}-Q${Math.floor(dt.getUTCMonth() / 3) + 1}`;
+    const qArr = qMap.get(qKey) ?? [];
+    qArr.push(r);
+    qMap.set(qKey, qArr);
+    wdBuckets[dt.getUTCDay()]!.push(r);
+    hrBuckets[dt.getUTCHours()]!.push(r);
   }
   const yearBuckets = new Map<number, Record<string, number>>();
   for (const [ym, comp] of Array.from(ymMap.entries()).sort(([a], [b]) => a.localeCompare(b))) {
@@ -545,20 +846,84 @@ export function deriveInstitutionalAnalytics(input: InstitutionalAnalyticsInput)
       return { year, months, ytdPct: r2((ytdComp - 1) * 100) };
     });
 
-  // Rolling series
+  const quarterlyStability: QuarterlyStabilityRow[] = Array.from(qMap.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([quarter, qRets]) => {
+      let comp = 1;
+      let peak = 1;
+      let qDd = 0;
+      for (const r of qRets) {
+        comp *= 1 + r;
+        if (comp > peak) peak = comp;
+        qDd = Math.max(qDd, peak > 0 ? ((peak - comp) / peak) * 100 : 0);
+      }
+      const qStd = pstdev(qRets);
+      const qSharpe = qStd > 1e-12 ? (mean(qRets) / qStd) * Math.sqrt(barsPerYear) : 0;
+      return { quarter, returnPct: r2((comp - 1) * 100), sharpe: r4(qSharpe), maxDdPct: r2(qDd), bars: qRets.length };
+    });
+
+  const seasonality = {
+    byWeekday: [1, 2, 3, 4, 5, 6, 0].map((wdIdx) => {
+      const vals = wdBuckets[wdIdx]!;
+      return {
+        key: wdNames[wdIdx]!,
+        avgBps: r2(mean(vals) * 10_000),
+        winPct: r2((vals.filter((v) => v > 0).length / Math.max(1, vals.length)) * 100),
+        bars: vals.length,
+      };
+    }),
+    byHourUtc: hrBuckets.map((vals, hr) => ({
+      key: `${String(hr).padStart(2, "0")}:00`,
+      avgBps: r2(mean(vals) * 10_000),
+      winPct: r2((vals.filter((v) => v > 0).length / Math.max(1, vals.length)) * 100),
+      bars: vals.length,
+    })).filter((b) => b.bars > 0),
+  };
+
+  // Align optional benchmark curve onto equity timestamps
+  const sortedBench = (input.benchmarkPoints ?? [])
+    .filter((p) => Number.isFinite(p.tsMs) && Number.isFinite(p.equity) && p.equity > 0)
+    .slice()
+    .sort((a, b) => a.tsMs - b.tsMs);
+
+  const alignBenchmarkAt = (tsMs: number): number | null => {
+    if (sortedBench.length < 2) return null;
+    const b0 = sortedBench[0]!.equity;
+    if (tsMs <= sortedBench[0]!.tsMs) return r2(initCap);
+    const last = sortedBench[sortedBench.length - 1]!;
+    if (tsMs >= last.tsMs) return r2((last.equity / b0) * initCap);
+    let lo = 0;
+    let hi = sortedBench.length - 1;
+    while (lo + 1 < hi) {
+      const mid = (lo + hi) >> 1;
+      if (sortedBench[mid]!.tsMs <= tsMs) lo = mid;
+      else hi = mid;
+    }
+    const p1 = sortedBench[lo]!;
+    const p2 = sortedBench[hi]!;
+    const frac = p2.tsMs > p1.tsMs ? (tsMs - p1.tsMs) / (p2.tsMs - p1.tsMs) : 0;
+    const eq = p1.equity + frac * (p2.equity - p1.equity);
+    return r2((eq / b0) * initCap);
+  };
+
+  // Rolling series (Sharpe, Sortino, Volatility)
   const rollWin = Math.max(2, Math.min(nBars, Math.max(12, Math.round(barsPerYear / 12))));
   const rollSharpe: number[] = [];
+  const rollSortino: number[] = [];
   const rollVol: number[] = [];
   for (let i = 0; i < nBars; i++) {
     const win = rets.slice(Math.max(0, i - rollWin + 1), i + 1);
     if (win.length < 2) {
       rollSharpe.push(0);
+      rollSortino.push(0);
       rollVol.push(0);
     } else {
       const wm = mean(win);
       const ws = pstdev(win);
+      const wDown = Math.sqrt(mean(win.map((r) => (r < 0 ? r * r : 0))));
       rollVol.push(r2(ws * Math.sqrt(barsPerYear) * 100));
       rollSharpe.push(ws > 1e-12 ? r4((wm / ws) * Math.sqrt(barsPerYear)) : 0);
+      rollSortino.push(wDown > 1e-12 ? r4((wm / wDown) * Math.sqrt(barsPerYear)) : wm > 0 ? 5 : 0);
     }
   }
   const sampleStep = Math.max(1, Math.floor(sortedPoints.length / 360));
@@ -570,21 +935,25 @@ export function deriveInstitutionalAnalytics(input: InstitutionalAnalyticsInput)
     timestamps: sampledIndices.map((i) => new Date(sortedPoints[i]!.tsMs).toISOString().slice(0, 16) + "Z"),
     tsMs: sampledIndices.map((i) => sortedPoints[i]!.tsMs),
     equity: sampledIndices.map((i) => r2(sortedPoints[i]!.equity)),
+    benchmarkEquity: sampledIndices.map((i) => alignBenchmarkAt(sortedPoints[i]!.tsMs)),
     drawdownPct: sampledIndices.map((i) => r4(ddPct[i]!)),
     rollingSharpe: sampledIndices.map((i) => rollSharpe[Math.min(i, nBars - 1)]!),
+    rollingSortino: sampledIndices.map((i) => rollSortino[Math.min(i, nBars - 1)]!),
     rollingVolPct: sampledIndices.map((i) => rollVol[Math.min(i, nBars - 1)]!),
   };
 
-  // QuantBT RI Regime Classification
+  // QuantBT RI Regime Classification + Contiguous Timeline Spans + Markov Transition Matrix
   const absSorted = rets.map((r) => Math.abs(r)).sort((a, b) => a - b);
   const volThreshold = (absSorted[Math.floor(absSorted.length / 2)] ?? 0) * 1.25;
   const regMap = new Map<string, number[]>();
+  const barRegimes: string[] = [];
   for (let i = 0; i < nBars; i++) {
     const dd = ddPct[i + 1] ?? 0;
     const r = rets[i]!;
     const label = dd >= 5 ? "stress_drawdown"
       : Math.abs(r) > volThreshold ? (r >= 0 ? "trend_up_high_vol" : "trend_down_high_vol")
       : r > 0 ? "trend_up_low_vol" : "range_low_vol";
+    barRegimes.push(label);
     const arr = regMap.get(label) ?? [];
     arr.push(r);
     regMap.set(label, arr);
@@ -616,6 +985,64 @@ export function deriveInstitutionalAnalytics(input: InstitutionalAnalyticsInput)
         fitScore: r2(fitScore),
       };
     });
+
+  const sortedByShare = [...regimeAnalytics].sort((a, b) => b.bars - a.bars);
+  const sortedByRet = [...regimeAnalytics].sort((a, b) => b.cumReturnPct - a.cumReturnPct);
+  const concentrationHhi = r4(regimeAnalytics.reduce((acc, r) => acc + Math.pow(r.sharePct / 100, 2), 0));
+  const weightedFitScore = r2(regimeAnalytics.reduce((acc, r) => acc + (r.fitScore * r.sharePct) / 100, 0));
+  const regimeSummary = {
+    dominantRegime: sortedByShare[0]?.regime ?? "none",
+    bestRegime: sortedByRet[0]?.regime ?? "none",
+    worstRegime: sortedByRet[sortedByRet.length - 1]?.regime ?? "none",
+    concentrationHhi,
+    weightedFitScore,
+  };
+
+  // Sampled regime background spans for painting equity chart cleanly (max ~90 spans)
+  const rawSpans: RegimeSpanRow[] = [];
+  for (let i = 0; i < sampledIndices.length - 1; i++) {
+    const idxA = sampledIndices[i]!;
+    const idxB = sampledIndices[i + 1]!;
+    const reg = barRegimes[Math.min(idxA, barRegimes.length - 1)]!;
+    const tsA = sortedPoints[idxA]!.tsMs;
+    const tsB = sortedPoints[idxB]!.tsMs;
+    const prev = rawSpans[rawSpans.length - 1];
+    if (prev && prev.regime === reg) {
+      prev.endMs = tsB;
+    } else {
+      rawSpans.push({ regime: reg, startMs: tsA, endMs: tsB });
+    }
+  }
+  const regimeSpans = rawSpans.slice(0, 120);
+
+  // Empirical Markov Transition Matrix
+  const regimeNames = regimeAnalytics.map((r) => r.regime);
+  const transCounts = new Map<string, { count: number; sumRet: number }>();
+  const rowTotals = new Map<string, number>();
+  for (let i = 0; i + 1 < barRegimes.length; i++) {
+    const from = barRegimes[i]!;
+    const to = barRegimes[i + 1]!;
+    const k = `${from}=>${to}`;
+    const prev = transCounts.get(k) ?? { count: 0, sumRet: 0 };
+    prev.count += 1;
+    prev.sumRet += rets[i + 1]!;
+    transCounts.set(k, prev);
+    rowTotals.set(from, (rowTotals.get(from) ?? 0) + 1);
+  }
+  const transitionCells: RegimeTransitionCell[] = [];
+  for (const from of regimeNames) {
+    const tot = rowTotals.get(from) ?? 0;
+    for (const to of regimeNames) {
+      const cell = transCounts.get(`${from}=>${to}`) ?? { count: 0, sumRet: 0 };
+      transitionCells.push({
+        from,
+        to,
+        probPct: tot > 0 ? r2((cell.count / tot) * 100) : 0,
+        count: cell.count,
+        avgBps: cell.count > 0 ? r2((cell.sumRet / cell.count) * 10_000) : 0,
+      });
+    }
+  }
 
   // Leverage & Margin Frontier (50% -> 400% NAV)
   const navSweep = [50, 100, 200, 250, 300, 350, 400];
@@ -673,18 +1100,74 @@ export function deriveInstitutionalAnalytics(input: InstitutionalAnalyticsInput)
     };
   });
 
-  // Portfolio Attribution (multi-symbol if available, else PRIMARY)
-  const symMap = input.symbolReturns && Object.keys(input.symbolReturns).length > 0
-    ? input.symbolReturns
-    : { PRIMARY: rets };
+  // Fee & Slippage Cost Sensitivity (0 .. 20 bps round-trip drag per active regime shift / episode)
+  const activeMoves = Math.max(12, Math.min(nBars, maeMfePoints.length > 0 ? maeMfePoints.length : Math.round(nBars * 0.08)));
+  const costPerActiveBar = activeMoves / Math.max(1, nBars);
+  const costSensitivity: CostSensitivityRow[] = [0, 2, 5, 10, 15, 20].map((bps) => {
+    const dragPerBar = (bps / 10_000) * costPerActiveBar;
+    let cEq = initCap;
+    const cRets = rets.map((r) => r - (Math.abs(r) > 1e-7 ? dragPerBar : 0));
+    for (const r of cRets) cEq = Math.max(1e-6, cEq * (1 + r));
+    const cCagr = (Math.pow(cEq / initCap, 1 / years) - 1) * 100;
+    const cStd = pstdev(cRets);
+    const cSharpe = cStd > 1e-12 ? (mean(cRets) / cStd) * Math.sqrt(barsPerYear) : 0;
+    const zeroBaseEq = frontierLevels.find((l) => l.navPct === 100)?.finalEquity ?? finalEq;
+    const dragPct = zeroBaseEq > 0 ? ((finalEq - cEq) / initCap) * 100 : 0;
+    return { feeSlipBps: bps, finalEquity: r2(cEq), cagrPct: r2(cCagr), sharpe: r4(cSharpe), dragPct: r2(dragPct) };
+  });
+
+  const recScale = recommendedNavPct / accountConfig.navPct;
+  const marginTimeline = {
+    tsMs: rollingSeries.tsMs,
+    currentImPct: rollingSeries.drawdownPct.map((dd) => r2(Math.min(150, baseIm * 100 * (1 + dd / 100)))),
+    recommendedImPct: rollingSeries.drawdownPct.map((dd) => r2(Math.min(150, recScale * baseIm * 100 * (1 + dd / 100)))),
+    mmrCushionX: rollingSeries.drawdownPct.map((dd) => {
+      const im = baseIm * 100 * (1 + dd / 100);
+      const usage = im * accountConfig.mmr * accountConfig.leverage * 10;
+      return r2(usage > 1e-6 ? Math.min(99, 100 / usage) : 99);
+    }),
+  };
+
+  // Portfolio Attribution (explicit multi-symbol returns if > 1, else transparent annual return cohorts + benchmark when available)
+  const hasMultiSymbols = input.symbolReturns && Object.keys(input.symbolReturns).length > 1;
+  let sleeveBasis: "symbols" | "annual_cohorts" = "symbols";
+  let symMap: Record<string, readonly number[]>;
+
+  if (hasMultiSymbols) {
+    symMap = input.symbolReturns!;
+  } else {
+    const yearSeriesMap = new Map<string, number[]>();
+    for (let i = 0; i < nBars; i++) {
+      const yrLabel = `Y${new Date(sortedPoints[i + 1]!.tsMs).getUTCFullYear()}`;
+      const bucket = yearSeriesMap.get(yrLabel) ?? [];
+      bucket.push(rets[i]!);
+      yearSeriesMap.set(yrLabel, bucket);
+    }
+    const validYears = Array.from(yearSeriesMap.entries()).filter(([, vals]) => vals.length >= 24);
+    if (validYears.length >= 2) {
+      sleeveBasis = "annual_cohorts";
+      const minLen = Math.min(...validYears.map(([, vals]) => vals.length));
+      symMap = {};
+      for (const [label, vals] of validYears) {
+        symMap[label] = vals.slice(0, minLen);
+      }
+    } else {
+      symMap = input.symbolReturns && Object.keys(input.symbolReturns).length > 0
+        ? input.symbolReturns
+        : { PRIMARY: rets };
+    }
+  }
+
   const symKeys = Object.keys(symMap).sort();
   const rawVols: number[] = [];
+  const rawInvVols: number[] = [];
   const symRows: PortfolioSymbolRow[] = symKeys.map((sym) => {
     const sr = symMap[sym]!;
     const sMean = mean(sr);
     const sStd = pstdev(sr);
     const annVol = sStd * Math.sqrt(barsPerYear) * 100;
     rawVols.push(Math.max(1e-6, annVol));
+    rawInvVols.push(1 / Math.max(0.1, annVol));
     let comp = 1;
     let peak = 1;
     let sMdd = 0;
@@ -701,12 +1184,15 @@ export function deriveInstitutionalAnalytics(input: InstitutionalAnalyticsInput)
       maxDrawdownPct: r2(sMdd),
       annVolPct: r2(annVol),
       weightPct: r2(100 / symKeys.length),
+      ercWeightPct: r2(100 / symKeys.length),
       riskContributionPct: 0,
     };
   });
   const totalVol = rawVols.reduce((a, b) => a + b, 0) || 1;
+  const totalInvVol = rawInvVols.reduce((a, b) => a + b, 0) || 1;
   symRows.forEach((row, idx) => {
     row.riskContributionPct = r2((rawVols[idx]! / totalVol) * 100);
+    row.ercWeightPct = r2((rawInvVols[idx]! / totalInvVol) * 100);
   });
 
   const pearsonMatrix: MatrixCell[] = [];
@@ -726,6 +1212,99 @@ export function deriveInstitutionalAnalytics(input: InstitutionalAnalyticsInput)
   const denom = Math.sqrt(Math.max(1, nSym + nSym * (nSym - 1) * Math.max(-0.5 / Math.max(1, nSym), avgPairwiseSpearman)));
   const diversificationRatio = nSym > 1 ? nSym / denom : 1;
   const effectiveN = nSym > 1 ? diversificationRatio * diversificationRatio : 1;
+
+  // Benchmark Metrics (only marked available when genuine >= 12 benchmark observations were supplied)
+  const hasRealBench = sortedBench.length >= 12;
+  let benchmarkMetrics = {
+    available: false,
+    beta: 0,
+    alphaAnnPct: 0,
+    correlation: 0,
+    infoRatio: 0,
+    upsideCapturePct: 0,
+    downsideCapturePct: 0,
+    leftTailCorr: 0,
+    rightTailCorr: 0,
+    rollingTsMs: [] as number[],
+    rollingCorr: [] as number[],
+    rollingBeta: [] as number[],
+  };
+  if (hasRealBench) {
+    const benchEqAligned = sortedPoints.map((pt) => alignBenchmarkAt(pt.tsMs) ?? initCap);
+    const bRets: number[] = [];
+    for (let i = 0; i < nBars; i++) {
+      const prev = benchEqAligned[i]!;
+      const cur = benchEqAligned[i + 1]!;
+      bRets.push(prev > 0 ? cur / prev - 1 : 0);
+    }
+    const corr = pearson(rets, bRets);
+    const bStd = pstdev(bRets);
+    const beta = bStd > 1e-12 ? corr * (sRet / bStd) : 0;
+    const bCagr = ((benchEqAligned[benchEqAligned.length - 1]! / benchEqAligned[0]!) ** (1 / years) - 1) * 100;
+    const alphaAnnPct = cagrPct - beta * bCagr;
+    const activeRets = rets.map((r, i) => r - bRets[i]!);
+    const actStd = pstdev(activeRets);
+    const infoRatio = actStd > 1e-12 ? (mean(activeRets) / actStd) * Math.sqrt(barsPerYear) : 0;
+
+    const upPairs = rets.map((r, i) => [r, bRets[i]!] as const).filter(([, b]) => b > 0);
+    const dnPairs = rets.map((r, i) => [r, bRets[i]!] as const).filter(([, b]) => b < 0);
+    const upsideCapturePct = upPairs.length > 0 && Math.abs(mean(upPairs.map((p) => p[1]))) > 1e-9
+      ? (mean(upPairs.map((p) => p[0])) / mean(upPairs.map((p) => p[1]))) * 100 : 100;
+    const downsideCapturePct = dnPairs.length > 0 && Math.abs(mean(dnPairs.map((p) => p[1]))) > 1e-9
+      ? (mean(dnPairs.map((p) => p[0])) / mean(dnPairs.map((p) => p[1]))) * 100 : 100;
+
+    const bSorted = bRets.slice().sort((a, b) => a - b);
+    const q25 = bSorted[Math.floor(bSorted.length * 0.25)] ?? 0;
+    const q75 = bSorted[Math.floor(bSorted.length * 0.75)] ?? 0;
+    const leftIdx = bRets.map((b, i) => (b <= q25 ? i : -1)).filter((i) => i >= 0);
+    const rightIdx = bRets.map((b, i) => (b >= q75 ? i : -1)).filter((i) => i >= 0);
+    const leftTailCorr = pearson(leftIdx.map((i) => rets[i]!), leftIdx.map((i) => bRets[i]!));
+    const rightTailCorr = pearson(rightIdx.map((i) => rets[i]!), rightIdx.map((i) => bRets[i]!));
+
+    const rollingCorr: number[] = [];
+    const rollingBeta: number[] = [];
+    for (const idx of sampledIndices) {
+      const end = Math.min(nBars, Math.max(rollWin, idx));
+      const start = Math.max(0, end - rollWin);
+      const rs = rets.slice(start, end);
+      const bs = bRets.slice(start, end);
+      const c = pearson(rs, bs);
+      const bsStd = pstdev(bs);
+      rollingCorr.push(r4(c));
+      rollingBeta.push(r4(bsStd > 1e-12 ? c * (pstdev(rs) / bsStd) : 0));
+    }
+
+    benchmarkMetrics = {
+      available: true,
+      beta: r4(beta),
+      alphaAnnPct: r2(alphaAnnPct),
+      correlation: r4(corr),
+      infoRatio: r4(infoRatio),
+      upsideCapturePct: r2(upsideCapturePct),
+      downsideCapturePct: r2(downsideCapturePct),
+      leftTailCorr: r4(leftTailCorr),
+      rightTailCorr: r4(rightTailCorr),
+      rollingTsMs: rollingSeries.tsMs,
+      rollingCorr,
+      rollingBeta,
+    };
+  }
+
+  // 6-Axis QuantBT Institutional Quality & Robustness Radar (0..100)
+  const level100 = frontierLevels.find((l) => l.navPct === 100);
+  const sharpeScore = Math.max(0, Math.min(100, r2(50 + sharpe * 20)));
+  const ddScore = Math.max(0, Math.min(100, r2(100 - maxDd * 4)));
+  const tailScore = Math.max(0, Math.min(100, r2(100 - Math.abs(cvar95Pct) * 18)));
+  const marginScore = level100 ? Math.max(0, Math.min(100, r2(Math.min(100, level100.mmrCushionX * 5)))) : 75;
+  const kernelScore = baseDiagnostics.rejectedFills === 0 && baseDiagnostics.reconciliationError === 0 ? 100 : 50;
+  const robustnessRadar: RadarAxisMetric[] = [
+    { axis: "Sharpe", score: sharpeScore },
+    { axis: "Drawdown", score: ddScore },
+    { axis: "Tail Risk", score: tailScore },
+    { axis: "Regime Fit", score: weightedFitScore },
+    { axis: "Margin Safety", score: marginScore },
+    { axis: "Kernel Integrity", score: kernelScore },
+  ];
 
   return {
     hasEquityCurve: true,
@@ -760,6 +1339,7 @@ export function deriveInstitutionalAnalytics(input: InstitutionalAnalyticsInput)
     monthlyReturns: { years: monthlyYears },
     rollingSeries,
     maeMfe: {
+      source: maeMfeSource,
       points: maeMfePoints,
       summary: {
         count: maeMfePoints.length,
@@ -771,14 +1351,31 @@ export function deriveInstitutionalAnalytics(input: InstitutionalAnalyticsInput)
         losersAvgMaePct: r4(mean(loseMaes)),
       },
     },
+    edgeRatioByHorizon,
+    returnDistribution: {
+      bins: distBins,
+      skew,
+      excessKurtosis,
+      positiveBarPct,
+    },
+    seasonality,
     drawdownEpisodes: episodes,
     regimeAnalytics,
+    regimeSummary,
+    regimeSpans,
+    regimeTransitions: {
+      regimes: regimeNames,
+      matrix: transitionCells,
+    },
     leverageMarginFrontier: {
       recommendedNavPct,
       imrCapPct: accountConfig.imrCapPct,
       levels: frontierLevels,
     },
+    costSensitivity,
+    marginTimeline,
     portfolioAttribution: {
+      sleeveBasis,
       symbols: symRows,
       pearsonMatrix,
       spearmanMatrix,
@@ -786,6 +1383,10 @@ export function deriveInstitutionalAnalytics(input: InstitutionalAnalyticsInput)
       diversificationRatio: r4(diversificationRatio),
       effectiveN: r4(effectiveN),
     },
+    benchmarkMetrics,
+    paramSpaceAnalysis,
+    robustnessRadar,
+    quarterlyStability,
     diagnostics: baseDiagnostics,
   };
 }
