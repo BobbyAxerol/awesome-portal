@@ -83,7 +83,7 @@ const FixedProfileSchema = z.object({
   parameter_bundle_digest: DigestSchema,
   // Numeric range placements only; imported fixed/categorical pins are
   // carried losslessly by imported_alpha, never fabricated as zero-width ranges.
-  parameters: z.array(ParameterSchema).max(32),
+  parameters: z.array(ParameterSchema).max(64),
   // P14 is the source's exact current fact: the child did not publish strict
   // outer-OOS selection evidence. It is intentionally not upgraded here.
   strict_outer_oos: ResearchSearchSourceGapSchema,

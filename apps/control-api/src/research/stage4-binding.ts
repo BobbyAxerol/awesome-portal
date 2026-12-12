@@ -103,13 +103,13 @@ export const ParameterAuthoritySchema = z.object({
   /** Declared (swept or pinned) values: inside the θ (params) digest. */
   declared: z.object({
     hash_scope: z.literal("PARAMS_DIGEST"),
-    names: z.array(z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,63}$/)).max(24),
+    names: z.array(z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,63}$/)).max(64),
   }).strict(),
   /** Values the code fixes: outside the θ digest, inside the code → adapter contract digest. */
   code_fixed: z.object({
     state: z.enum(["AVAILABLE", "NOT_PUBLISHED"]),
     reason_code: Reason.nullable(),
-    values: z.array(z.object({ name: z.string().min(1).max(64), value: z.string().min(1).max(64) }).strict()).max(32),
+    values: z.array(z.object({ name: z.string().min(1).max(64), value: z.string().min(1).max(64) }).strict()).max(64),
     hash_scope: z.enum(["ADAPTER_CONTRACT_DIGEST", "SOURCE_CODE_SHA256"]),
     code_digest: Digest.nullable(),
     specification_digest: Digest.nullable(),

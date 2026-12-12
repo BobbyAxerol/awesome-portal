@@ -146,7 +146,7 @@ const FreezeDetailShape = z.object({
     data_time: DataTimeSchema,
     availability: ResearchFreezeAvailabilitySchema,
   }).strict(),
-  frozen_parameters: z.array(ParameterSchema).max(32),
+  frozen_parameters: z.array(ParameterSchema).max(64),
   integrity: IntegritySchema,
   what_if: z.object({
     state: z.enum(["NOT_APPLICABLE", "NOT_PUBLISHED"]),
