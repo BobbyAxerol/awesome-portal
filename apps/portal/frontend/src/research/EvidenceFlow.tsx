@@ -4167,19 +4167,23 @@ function SummaryTab({
             const declRecord = declFact && declFact.state === "AVAILABLE" && declFact.declaration
               ? (declFact.declaration as unknown as Record<string, unknown>)
               : null;
-            const rawAdapter = hub.core.source_adapter_id ?? null;
+            const rawAdapter =
+              retained?.provenance?.source_adapter_id
+              ?? retained?.provenance?.profile_id
+              ?? hub.core.source_adapter_id
+              ?? null;
             return {
               equityPoints,
               protocol: protocolDisclosure?.protocol ?? (verdicts && verdicts.rows.length > 1 ? "advanced" : "three_window_decay"),
               optimizationMode: protocolDisclosure?.engine_operation ?? rawAdapter ?? null,
               executionRoute: declRecord?.execution_route
                 ? String(declRecord.execution_route)
-                : rawAdapter?.includes("pct-equity")
+                : rawAdapter?.includes("pct-equity") || rawAdapter?.includes("pct_equity")
                   ? "pct_equity"
                   : null,
               declaredParams,
-              engineVersion: hub.core.engine_version ?? null,
-              freezeDigest: hub.core.source_transform_digest ?? null,
+              engineVersion: retained?.provenance?.engine_version ?? hub.core.engine_version ?? null,
+              freezeDigest: retained?.provenance?.source_transform_digest ?? hub.core.source_transform_digest ?? null,
             };
           })()}
           bands={bands?.map((b) => ({ label: b.label, startMs: b.start_ms, endMs: b.end_ms }))}

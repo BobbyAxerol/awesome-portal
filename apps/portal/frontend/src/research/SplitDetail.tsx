@@ -2725,13 +2725,13 @@ const TABLE_COLUMNS: { head: string; right: boolean }[] = [
   { head: "Δ decay", right: true },
 ];
 
-const TD = "mono whitespace-nowrap px-2 py-1.5 text-[11px]";
+const TD = "mono whitespace-nowrap px-1.5 py-1.5 text-[10.5px]";
 
 /** A cell whose value the split read does not publish: its word, small, never a dash or a zero. */
 function AbsentCell({ word = "not in read", reason, right = true }: { word?: string; reason: string; right?: boolean }) {
   return (
     <td className={`${TD} ${right ? "text-right" : ""}`} data-absent-cell>
-      <span className="text-[10.5px] italic" style={{ color: "var(--ink-faint)" }} title={reason}>
+      <span className="text-[10px] italic" style={{ color: "var(--ink-faint)" }} title={reason}>
         {word}
       </span>
     </td>
@@ -2852,7 +2852,7 @@ function FoldTable({
             {TABLE_COLUMNS.map((column, index) => (
               <th
                 key={`${column.head}-${index}`}
-                className={`border-b px-2 py-2 text-[9.5px] font-medium uppercase tracking-[.06em] ${column.right ? "text-right" : "text-left"}`}
+                className={`border-b px-1.5 py-2 text-[9px] font-medium uppercase tracking-[.04em] ${column.right ? "text-right" : "text-left"}`}
                 style={{ color: "var(--ink-faint)", borderColor: "var(--line)", fontFamily: "var(--font-body)" }}
                 data-align={column.right ? "right" : "left"}
               >
