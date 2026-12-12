@@ -320,6 +320,14 @@ export function parameterStatus(entry: ParameterEntry): ParameterStatus {
     return { name: entry.name, text: "declared", tone: "declared" };
   }
 
+  if (entry.declaredKind === "fixed") {
+    const expected = String(entry.declaredLow);
+    if (entry.dimension !== "pin" || entry.low !== expected) {
+      return { name: entry.name, text: "pin value outside declared space — refused", tone: "refused" };
+    }
+    return { name: entry.name, text: `pinned at ${entry.low} — fixed, out of sweep dims`, tone: "narrowed" };
+  }
+
   const low = asNumber(entry.low);
   const declaredLow = Number(entry.declaredLow);
   const declaredHigh = Number(entry.declaredHigh);

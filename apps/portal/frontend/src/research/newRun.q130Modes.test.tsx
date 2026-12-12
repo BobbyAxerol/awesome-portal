@@ -8,6 +8,9 @@ import {
   DEFAULT_Q130_SELECTOR,
   OKX_CORE_5_SYMBOLS,
   defaultRouteParamsFor,
+  isUntouched,
+  parameterEntriesFrom,
+  parameterStatus,
   patchQ130AccountConfig,
   patchQ130Mode,
   patchQ130Selector,
@@ -17,6 +20,7 @@ import {
   readQ130Selector,
   readQ130Symbols,
   serializeRequestedSpec,
+  validateParameters,
 } from "./runDraft";
 import { emptyDraft } from "./NewRunRoute";
 import { researchState } from "./state";
@@ -358,5 +362,35 @@ describe("NewRun QuantBT 1.3.0 mode strip, basket selector, and account config p
     expect(select.value).toBe("percent_distance");
     fireEvent.change(select, { target: { value: "absolute_price" } });
     expect(current.routeParams.intrabar?.level_mode).toBe("absolute_price");
+  });
+
+  it("accepts non-numeric and numeric fixed parameters without blocking preflight while refusing tampered fixed values", () => {
+    const entries = parameterEntriesFrom({
+      arch_id: { kind: "fixed", value: "mode5_sobol_032" },
+      core_family: { kind: "fixed", value: "donchian_keltner" },
+      enable_filter: { kind: "fixed", value: true },
+      sl_mult: { kind: "fixed", value: 2.0 },
+    } as never);
+
+    expect(entries.every((entry) => isUntouched(entry))).toBe(true);
+    for (const entry of entries) {
+      const status = parameterStatus(entry);
+      expect(status.tone).toBe("narrowed");
+      expect(status.text).toBe(`pinned at ${entry.low} — fixed, out of sweep dims`);
+    }
+
+    const cleanDraft = baseDraft({ parameters: entries });
+    expect(validateParameters(cleanDraft, LIMITS)).toBeNull();
+    expect(serializeRequestedSpec(cleanDraft).parameter_space_overrides).toEqual([]);
+
+    const tampered = { ...entries[0]!, low: "other_arch" };
+    expect(parameterStatus(tampered)).toEqual({
+      name: "arch_id",
+      text: "pin value outside declared space — refused",
+      tone: "refused",
+    });
+    expect(validateParameters(baseDraft({ parameters: [tampered, ...entries.slice(1)] }), LIMITS)).toBe(
+      "arch_id: pin value outside declared space — refused",
+    );
   });
 });
