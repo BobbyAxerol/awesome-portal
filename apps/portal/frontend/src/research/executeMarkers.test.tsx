@@ -20,7 +20,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { MarkerLayer, MarkerLegend, markerAbove, markerLetter, type CandleMarker, type ChartHandles } from "./ExecuteMarkers";
+import { MarkerLayer, MarkerLegend, computeTradePairs, markerAbove, markerLetter, type CandleMarker, type ChartHandles } from "./ExecuteMarkers";
 import { ExecuteRoute } from "./ExecuteRoute";
 import { overviewBands, windowMarkers, withLedger } from "./ExecuteCandleReplay";
 import { DEFAULT_WINDOW, bucketsInSpan, glyphSize, ordinalAt, pairTransitions, windowOf } from "./executeWindows";
@@ -524,5 +524,64 @@ describe("F2b · less text, more tooltip", () => {
     const { container } = await settled();
     expect(container.querySelector("[data-action='previous-window']")!.textContent).toBe("‹ earlier bars");
     expect(container.querySelector("[data-action='next-window']")!.textContent).toBe("later bars ›");
+    expect(container.querySelector("[data-action='stitch-next-window']")!.textContent).toBe("+ Load later bars");
+  });
+});
+
+describe("TradingView alignment, trade zones, and derived round-trip blotter", () => {
+  it("computeTradePairs computes signed LONG/SHORT returnPct, holdBars, and derived notional", () => {
+    const pairs = computeTradePairs([
+      { ordinal: 10, at: 1_000, kind: "ENTRY", side: "LONG", sideBefore: "FLAT", close: "100", positionBefore: "0", positionAfter: "0.5" },
+      { ordinal: 18, at: 5_000, kind: "FLIP", side: "SHORT", sideBefore: "LONG", close: "110", positionBefore: "0.5", positionAfter: "-0.4" },
+      { ordinal: 24, at: 9_000, kind: "EXIT", side: "FLAT", sideBefore: "SHORT", close: "99", positionBefore: "-0.4", positionAfter: "0" },
+    ]);
+    expect(pairs).toHaveLength(2);
+    expect(pairs[0]!.side).toBe("LONG");
+    expect(pairs[0]!.holdBars).toBe(8);
+    expect(pairs[0]!.returnPct).toBeCloseTo(10, 4);
+    expect(pairs[0]!.derivedNotional).toBeCloseTo(50, 4);
+    expect(pairs[1]!.side).toBe("SHORT");
+    expect(pairs[1]!.holdBars).toBe(6);
+    expect(pairs[1]!.returnPct).toBeCloseTo(10, 4);
+    expect(pairs[1]!.derivedNotional).toBeCloseTo(99, 4);
+  });
+
+  it("MarkerLayer draws close execution anchors and profit/loss zones when showZones is enabled", () => {
+    const handles: ChartHandles = {
+      timeX: (ms) => 40 + ms * 0.05,
+      priceY: (px) => 220 - px,
+    };
+    const markers: CandleMarker[] = [
+      { ordinal: 1, at: 1_000, kind: "ENTRY", side: "LONG", sideBefore: "FLAT", high: "105", low: "95", close: "100", positionBefore: "0", positionAfter: "1" },
+      { ordinal: 2, at: 3_000, kind: "EXIT", side: "FLAT", sideBefore: "LONG", high: "115", low: "108", close: "112", positionBefore: "1", positionAfter: "0" },
+    ];
+    const on = render(
+      <MarkerLayer markers={markers} handles={handles} barSpacing={12} hover={null} selected={null} onHover={() => {}} onPick={() => {}} width={400} height={260} />,
+    );
+    expect(on.container.querySelector("[data-exec-anchor='1']")?.getAttribute("cy")).toBe("120");
+    expect(on.container.querySelector("[data-exec-anchor='2']")?.getAttribute("cy")).toBe("108");
+    expect(on.container.querySelector("[data-trade-zone='1-2']")?.getAttribute("fill")).toBe("var(--good)");
+    expect(on.container.querySelector("[data-stop-marker]")).toBeNull();
+
+    const withSl = render(
+      <MarkerLayer markers={[{ ...markers[0]!, slPrice: "92" }, markers[1]!]} handles={handles} barSpacing={12} hover={null} selected={null} onHover={() => {}} onPick={() => {}} width={400} height={260} showZones={false} />,
+    );
+    expect(withSl.container.querySelector("[data-trade-zone]")).toBeNull();
+    expect(withSl.container.querySelector("[data-stop-marker='sl-1']")).toBeTruthy();
+  });
+
+  it("wraps candle stage + marker layer below readout/indicators, adds Trade Zones toggle, and renders derived round-trips", async () => {
+    const { container } = await settled();
+    const chart = container.querySelector("[data-chart='replay-candles']")!;
+    const stage = chart.querySelector("[data-candle-stage]")!;
+    expect(stage).toBeTruthy();
+    expect(stage.querySelector("[data-marker-layer]")).toBeTruthy();
+    expect(chart.querySelector("[data-crosshair-readout]")!.closest("[data-candle-stage]")).toBeNull();
+    expect(chart.querySelector("[data-tv-indicators]")!.closest("[data-candle-stage]")).toBeNull();
+    const zonesBtn = chart.querySelector("[data-tv-zones]")!;
+    expect(zonesBtn.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(zonesBtn);
+    expect(zonesBtn.getAttribute("aria-pressed")).toBe("false");
+    expect(container.querySelector("[data-derived-trade-blotter]")).toBeTruthy();
   });
 });

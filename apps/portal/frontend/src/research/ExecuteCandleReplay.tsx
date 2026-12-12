@@ -44,7 +44,16 @@ import {
   type ChildAuditRecord,
 } from "./replayClient";
 import { ReplayTransport, SPEEDS, replayKeyDown, useTransport } from "./replayTransport";
-import { CapabilityStrip, GlyphShape, MarkerLayer, MarkerLegend, type CandleMarker, type ChartHandles, type FoldBoundary } from "./ExecuteMarkers";
+import {
+  CapabilityStrip,
+  GlyphShape,
+  MarkerLayer,
+  MarkerLegend,
+  computeTradePairs,
+  type CandleMarker,
+  type ChartHandles,
+  type FoldBoundary,
+} from "./ExecuteMarkers";
 import { EXEC_WINDOWS, bucketsInSpan, ordinalAt, type ExecWindow, type OverviewBand } from "./executeWindows";
 import { type EvidenceCursor } from "./evidenceCursor";
 import { runScreenHref } from "./runScreenHref";
@@ -384,6 +393,8 @@ export function windowMarkers(rows: readonly CurrentSourceObservation[]): Candle
       close: bar.candle?.close ?? null,
       fee: bar.fee,
       turnover: bar.turnover,
+      positionBefore: bar.position_before === null ? "0" : String(bar.position_before),
+      positionAfter: String(row.accepted_position),
     });
   }
   return markers;
@@ -403,6 +414,8 @@ export function withLedger(markers: readonly CandleMarker[], ledger: readonly Tr
       close: row.close ?? marker.close,
       fee: row.fee ?? marker.fee,
       turnover: row.turnover ?? marker.turnover,
+      positionBefore: row.position_before != null ? String(row.position_before) : marker.positionBefore,
+      positionAfter: row.position_after != null ? String(row.position_after) : marker.positionAfter,
     };
   });
 }
@@ -582,6 +595,8 @@ function CandleChart({
   /* Bumped whenever the chart's own geometry moves (pan, zoom, resize, new data) so the overlay re-reads coordinates. */
   const [geometry, setGeometry] = useState(0);
   const [box, setBox] = useState({ width: 0, height: 0 });
+  const [pane0Height, setPane0Height] = useState(260);
+  const [showZones, setShowZones] = useState(true);
   /* The bar under the pointer (or the playhead's own bar, which the chart's crosshair also reports). */
   const [probe, setProbe] = useState<number | null>(null);
   const timeIndex = useRef<Map<number, number>>(new Map());
@@ -606,6 +621,8 @@ function CandleChart({
 
   useEffect(() => {
     let disposed = false;
+    let frame = 0;
+    let cleanupListeners: (() => void) | null = null;
     loadLib()
       .then((lib) => {
         const element = host.current;
@@ -638,18 +655,27 @@ function CandleChart({
         const equity = api.addSeries(lib.LineSeries, { color: pal.ink, lineWidth: 1, priceLineVisible: false, lastValueVisible: false }, 2);
         equity.applyOptions({ autoscaleInfoProvider: flatAware(() => equity.data().map((point) => (point as { value: number }).value)) });
         position.applyOptions({ autoscaleInfoProvider: flatAware(() => position.data().map((point) => (point as { value: number }).value)) });
+        const syncPane0 = () => {
+          try {
+            const h = api.panes?.()[0]?.getHeight?.();
+            if (!disposed && typeof h === "number" && h > 0) setPane0Height(Math.round(h));
+          } catch {
+            /* keep default 260 */
+          }
+        };
         try {
           const panes = api.panes();
           panes[0]?.setHeight(260);
           panes[1]?.setHeight(56);
           panes[2]?.setHeight(80);
+          syncPane0();
         } catch {
           /* pane sizing is cosmetic */
         }
         chart.current = { lib, api, candles, position, equity };
         /* The marker layer follows the chart: any pan/zoom/resize re-reads coordinates on the next frame. */
-        let frame = 0;
         const bump = () => {
+          syncPane0();
           if (frame) return;
           frame = requestAnimationFrame(() => {
             frame = 0;
@@ -666,6 +692,15 @@ function CandleChart({
         }
         try {
           api.timeScale().subscribeVisibleLogicalRangeChange?.(bump);
+          api.timeScale().subscribeVisibleTimeRangeChange?.(bump);
+          cleanupListeners = () => {
+            try {
+              api.timeScale().unsubscribeVisibleLogicalRangeChange?.(bump);
+              api.timeScale().unsubscribeVisibleTimeRangeChange?.(bump);
+            } catch {
+              /* ignore */
+            }
+          };
         } catch {
           /* geometry events are a convenience */
         }
@@ -685,6 +720,8 @@ function CandleChart({
       });
     return () => {
       disposed = true;
+      if (frame) cancelAnimationFrame(frame);
+      cleanupListeners?.();
       resizeObserver.current?.disconnect();
       resizeObserver.current = null;
       chart.current?.api.remove();
@@ -934,28 +971,46 @@ function CandleChart({
             </button>
           );
         })}
+        <span className="ml-1" style={{ color: "var(--ink-faint)" }}>|</span>
+        <button
+          type="button"
+          data-tv-zones
+          aria-pressed={showZones}
+          onClick={() => setShowZones((prev) => !prev)}
+          className="rounded-[4px] border px-2 py-0.5"
+          style={{
+            borderColor: showZones ? "var(--accent)" : "var(--line)",
+            background: showZones ? "var(--accent-soft)" : "var(--paper)",
+            color: showZones ? "var(--accent)" : "var(--ink-soft)",
+          }}
+        >
+          Trade Zones
+        </button>
       </div>
-      <div {...region.merge()}>
-        <div ref={host} className={status === "ready" && smokeMotionAllowed() ? "s08-chart-in" : undefined} style={{ height: 420 }} aria-hidden="true" />
+      <div className="relative" data-candle-stage>
+        <div {...region.merge()}>
+          <div ref={host} className={status === "ready" && smokeMotionAllowed() ? "s08-chart-in" : undefined} style={{ height: 420 }} aria-hidden="true" />
+        </div>
+        {region.nodes}
+        {status !== "ready" ? (
+          <span className="mono absolute left-3 top-3 text-[10px] italic" style={{ color: "var(--ink-faint)" }}>
+            {status === "loading" ? "drawing candles…" : "the chart could not be drawn here; every bar is listed for screen readers"}
+          </span>
+        ) : null}
+        <MarkerLayer
+          markers={visibleMarkers}
+          handles={handles}
+          barSpacing={barSpacing}
+          hover={hover}
+          selected={selected}
+          onHover={onHover}
+          onPick={onPick}
+          width={box.width || 1}
+          height={pane0Height}
+          boundaries={boundaries}
+          showZones={showZones}
+        />
       </div>
-      {region.nodes}
-      {status !== "ready" ? (
-        <span className="mono absolute left-3 top-3 text-[10px] italic" style={{ color: "var(--ink-faint)" }}>
-          {status === "loading" ? "drawing candles…" : "the chart could not be drawn here; every bar is listed for screen readers"}
-        </span>
-      ) : null}
-      <MarkerLayer
-        markers={visibleMarkers}
-        handles={handles}
-        barSpacing={barSpacing}
-        hover={hover}
-        selected={selected}
-        onHover={onHover}
-        onPick={onPick}
-        width={box.width || 1}
-        height={260}
-        boundaries={boundaries}
-      />
       {/* More than SR_TABLE_MAX_ROWS rows: the chart summary + keyboard readout stand in, and the full table sits behind "Data". */}
       {rows.length > SR_TABLE_MAX_ROWS ? (
         <details className="rr-data" data-sr-candle-table data-candle-data>
@@ -995,6 +1050,8 @@ function FoldStrip({
   split = null,
   holdout = null,
   playhead = null,
+  viewportRange = null,
+  transitionOrdinals,
 }: {
   replay: CurrentSourceReplay;
   /** The window switch (IS | OOS | HOLDOUT): which span is on show; the fold chips pick WHICH OOS slice. */
@@ -1015,6 +1072,8 @@ function FoldStrip({
   /** Under causal reveal, the cursor's source ordinal; nothing after it is drawn. */
   cutOrdinal?: number | null;
   reveal: boolean;
+  viewportRange?: { from: number; to: number } | null;
+  transitionOrdinals?: readonly number[];
 }) {
   const activeAt = replay.execution.fold_capital.segments.findIndex((segment) => segment.fold_id === activeFold);
   const capital = replay.execution.fold_capital;
@@ -1154,7 +1213,17 @@ function FoldStrip({
         </span>
       </div>
       {overview ? (
-        <OverviewStrip replay={replay} activeFold={activeFold} cutOrdinal={cutOrdinal} onFold={onFold} split={split} holdout={holdout} playhead={playhead} />
+        <OverviewStrip
+          replay={replay}
+          activeFold={activeFold}
+          cutOrdinal={cutOrdinal}
+          onFold={onFold}
+          split={split}
+          holdout={holdout}
+          playhead={playhead}
+          viewportRange={viewportRange}
+          transitionOrdinals={transitionOrdinals}
+        />
       ) : null}
     </div>
   );
@@ -1212,6 +1281,8 @@ function OverviewStrip({
   split,
   holdout,
   playhead,
+  viewportRange,
+  transitionOrdinals,
 }: {
   replay: CurrentSourceReplay;
   activeFold: string | null;
@@ -1220,6 +1291,8 @@ function OverviewStrip({
   split: CurrentSourceSplit | null;
   holdout: HoldoutFact;
   playhead: number | null;
+  viewportRange?: { from: number; to: number } | null;
+  transitionOrdinals?: readonly number[];
 }) {
   const bands = overviewBands(replay, split, activeFold);
   const facts = split ? retainedSplitBand(split, activeFold, holdout ?? null) : null;
@@ -1243,6 +1316,8 @@ function OverviewStrip({
       }}
       playhead={cutOrdinal === null ? playhead : null}
       cutOrdinal={cutOrdinal}
+      viewportRange={viewportRange}
+      transitionOrdinals={transitionOrdinals}
       scope="whole run"
       label="whole-run price range with the IS, OOS and holdout windows"
       footer={
@@ -1408,6 +1483,8 @@ export function CandleOverviewStrip({
   bands,
   onBand,
   playhead = null,
+  viewportRange = null,
+  transitionOrdinals,
   footer,
 }: {
   overview: CandleOverviewFacts;
@@ -1421,6 +1498,10 @@ export function CandleOverviewStrip({
   onBand?: (band: OverviewBand) => void;
   /** Source ordinal under the playhead: a thin cursor line on the strip. */
   playhead?: number | null;
+  /** Loaded chart window [from, to] in source ordinals, drawn outside the bucket SVG. */
+  viewportRange?: { from: number; to: number } | null;
+  /** Transition ordinals on the current ledger page, rendered as top tick marks outside SVG. */
+  transitionOrdinals?: readonly number[];
   footer?: ReactNode;
 }) {
   // A multi-bar bucket is known only after its last bar. Neither a wick,
@@ -1495,10 +1576,39 @@ export function CandleOverviewStrip({
               );
             })
         : null}
+      {transitionOrdinals && transitionOrdinals.length > 0
+        ? transitionOrdinals
+            .filter((ord) => cutOrdinal === null || ord <= cutOrdinal)
+            .slice(0, 250)
+            .map((ord) => (
+              <span
+                key={`t-${ord}`}
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 z-[2] h-[4px] w-[1.5px]"
+                style={{ left: `${x(ord)}%`, background: "var(--warn)", opacity: 0.78 }}
+                data-overview-transition={ord}
+              />
+            ))
+        : null}
+      {viewportRange && viewportRange.to >= viewportRange.from ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-0 top-0 z-[2]"
+          style={{
+            left: `${x(Math.max(0, viewportRange.from))}%`,
+            width: `${Math.max(0.6, x(Math.min(Math.max(0, n - 1), viewportRange.to)) - x(Math.max(0, viewportRange.from)))}%`,
+            border: "1.5px solid var(--ink)",
+            background: "color-mix(in srgb, var(--accent) 12%, transparent)",
+            borderRadius: 2,
+          }}
+          data-overview-viewport={`${viewportRange.from}-${viewportRange.to}`}
+          title={`Loaded chart window: bars ${viewportRange.from + 1}–${viewportRange.to + 1} of ${n}`}
+        />
+      ) : null}
       {playhead !== null ? (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-0 top-0"
+          className="pointer-events-none absolute bottom-0 top-0 z-[3]"
           style={{ left: `${x(playhead)}%`, borderLeft: "1.5px solid var(--accent)" }}
           data-overview-playhead={playhead}
         />
@@ -1683,11 +1793,12 @@ function AcrossNotice({ across }: { across: PlayAcross }) {
 }
 
 /** The playhead's own bar and checkpoint — the state a sequential replay reaches here. */
-function PlayheadState({ transport, rows }: {
+function PlayheadState({ transport, rows, fullSample = false }: {
   transport: ReplayTransport;
   rows: readonly CurrentSourceObservation[];
   reveal: boolean;
   totals: CurrentSourceReplay["execution"]["totals"];
+  fullSample?: boolean;
 }) {
   const { index } = useTransport(transport);
   const row = rows[index];
@@ -1703,7 +1814,7 @@ function PlayheadState({ transport, rows }: {
       title="Model state replayed from the retained bars, not a broker account."
     >
       <span className={cell}><b>{iso(row.at_utc_ms)}</b></span>
-      <span className={cell} data-readout-fold><b>{bar?.fold_id != null ? foldShort(bar.fold_id) : "in-sample (no fold)"}</b></span>
+      <span className={cell} data-readout-fold><b>{bar?.fold_id != null ? (fullSample ? "full sample" : foldShort(bar.fold_id)) : "in-sample (no fold)"}</b></span>
       <span className={cell} data-readout-position>position <b><Exact value={row.accepted_position} unit={null} /></b></span>
       <span className={cell}>equity <b><Exact value={row.equity} unit="currency" /></b></span>
       <span className={cell} title="Run fees so far: cumulative over the whole run up to this bar, not only this fold.">fees so far <b><Exact value={bar?.checkpoint.cumulative_fee} unit="currency" /></b></span>
@@ -1717,6 +1828,7 @@ function PlayheadState({ transport, rows }: {
 function TransitionLedger({
   slot,
   rows,
+  loadedOrdinals,
   transport,
   reveal,
   onSeek,
@@ -1729,6 +1841,7 @@ function TransitionLedger({
   slot: TransitionsSlot;
   onRetry?: () => void;
   rows: readonly CurrentSourceObservation[];
+  loadedOrdinals?: ReadonlySet<number>;
   transport: ReplayTransport;
   reveal: boolean;
   onSeek: (row: TransitionRow) => void;
@@ -1801,6 +1914,14 @@ function TransitionLedger({
                     <button type="button" className="mono underline-offset-2 hover:underline" onClick={(event) => { event.stopPropagation(); onSeek(row); }} title="move the cursor to this bar">
                       {row.transition_number}
                     </button>
+                    {!future && loadedOrdinals?.has(row.source_ordinal) ? (
+                      <span
+                        className="ml-1 inline-block h-1.5 w-1.5 rounded-full align-middle"
+                        style={{ background: "var(--accent)" }}
+                        title="Loaded on the candle chart"
+                        data-in-chart
+                      />
+                    ) : null}
                   </td>
                   {future ? null : (
                     <td className="whitespace-nowrap py-[3px] pr-3" title={`source bar ${row.source_ordinal + 1} · ${row.source_index_utc}`}>
@@ -1845,6 +1966,107 @@ function TransitionLedger({
         </span>
       </div>
     </div>
+  );
+}
+
+function DerivedRoundTripBlotter({
+  rows,
+  ledgerRows,
+  reveal,
+  cursorAt,
+  onSeek,
+}: {
+  rows: readonly CurrentSourceObservation[];
+  ledgerRows: readonly TransitionRow[] | null;
+  reveal: boolean;
+  cursorAt: number | null;
+  onSeek: (row: TransitionRow) => void;
+}) {
+  if (!ledgerRows || ledgerRows.length === 0) return null;
+  const visibleRows = reveal && cursorAt !== null ? ledgerRows.filter((row) => row.at_utc_ms <= cursorAt) : ledgerRows;
+  if (visibleRows.length < 2) return null;
+  const byOrdinal = new Map(visibleRows.map((row) => [row.source_ordinal, row]));
+  const markers: CandleMarker[] = visibleRows.map((row) => {
+    const before = Number(row.position_before ?? 0);
+    return {
+      ordinal: row.source_ordinal,
+      at: row.at_utc_ms,
+      side: row.side_after,
+      kind: row.kind,
+      sideBefore: before > 0 ? "LONG" : before < 0 ? "SHORT" : "FLAT",
+      close: row.close,
+      turnover: row.turnover,
+      fee: row.fee,
+      positionBefore: row.position_before == null ? null : String(row.position_before),
+      positionAfter: row.position_after == null ? null : String(row.position_after),
+    };
+  });
+  const pairs = computeTradePairs(markers);
+  if (pairs.length === 0) return null;
+  const loadedSet = new Set(rows.map((row) => row.source_ordinal));
+  const priced = pairs.filter((pair) => pair.returnPct !== null);
+  const wins = priced.filter((pair) => (pair.returnPct ?? 0) > 0).length;
+  const winRate = priced.length > 0 ? Math.round((wins / priced.length) * 100) : null;
+  return (
+    <Card
+      title="derived round-trips"
+      hint="Paired close-to-close from target transitions; click to seek."
+      data-derived-trade-blotter
+      aside={
+        <span className="mono text-[9.5px]" style={{ color: "var(--ink-faint)" }}>
+          {pairs.length} pairs{winRate !== null ? ` · win ${winRate}%` : ""}
+        </span>
+      }
+    >
+      <div className="max-h-[250px] overflow-auto">
+        <table className="w-full min-w-[440px] border-collapse">
+          <thead>
+            <tr className="mono text-left text-[9px] uppercase tracking-[.07em]" style={{ color: "var(--ink-faint)" }}>
+              <th className="py-1 pr-2 font-normal">#</th>
+              <th className="py-1 pr-2 font-normal">side</th>
+              <th className="py-1 pr-2 font-normal">entry → exit</th>
+              <th className="py-1 pr-2 font-normal">bars</th>
+              <th className="py-1 pr-2 font-normal">ret</th>
+              <th className="py-1 font-normal">~notional est</th>
+            </tr>
+          </thead>
+          <tbody>
+            {pairs.map((pair, idx) => {
+              const entryRow = byOrdinal.get(pair.from);
+              const inChart = loadedSet.has(pair.from);
+              return (
+                <tr
+                  key={`${pair.from}-${pair.to}`}
+                  data-derived-trade-row={`${pair.from}-${pair.to}`}
+                  onClick={() => { if (entryRow) onSeek(entryRow); }}
+                  className="mono cursor-pointer text-[10px] hover:bg-[var(--paper-sunken)]"
+                  style={{ borderBottom: "1px solid var(--line-soft)" }}
+                  title={inChart ? "Click to focus this trade in the chart" : "Click to jump to this trade's window"}
+                >
+                  <td className="py-[3px] pr-2">
+                    {idx + 1}
+                    {inChart ? <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full align-middle" style={{ background: "var(--accent)" }} /> : null}
+                  </td>
+                  <td className="py-[3px] pr-2" style={{ color: pair.side === "SHORT" ? "var(--bad)" : "var(--good)" }}>
+                    {pair.side.toLowerCase()}
+                  </td>
+                  <td className="whitespace-nowrap py-[3px] pr-2" style={{ color: "var(--ink-soft)" }}>
+                    {iso(pair.entryAt).slice(0, 16)} → {iso(pair.exitAt).slice(5, 16)}
+                  </td>
+                  <td className="py-[3px] pr-2">{pair.holdBars}</td>
+                  <td className="py-[3px] pr-2 font-semibold" style={{ color: pair.returnPct === null ? "var(--ink-faint)" : pair.returnPct >= 0 ? "var(--good)" : "var(--bad)" }}>
+                    {pair.returnPct === null ? "not published" : `${pair.returnPct >= 0 ? "+" : ""}${pair.returnPct.toFixed(2)}%`}
+                  </td>
+                  <td className="py-[3px]" style={{ color: "var(--ink-soft)" }}>
+                    {pair.derivedNotional !== null ? `~${formatMetric(pair.derivedNotional.toFixed(2), "currency") ?? pair.derivedNotional.toFixed(2)}` : "not published"}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </Card>
   );
 }
 
@@ -2198,10 +2420,11 @@ export function CandleReplayBody({
   /* Play across folds keeps the windows it has already played on the chart, so the next fold continues the same picture;
      a fold boundary is drawn where the next window begins. Nothing is stitched when the windows are not contiguous. */
   const played = useRef<{ rows: typeof rows; trail: readonly (typeof rows)[] } | null>(null);
+  const stitchPending = useRef(false);
   const trail = useMemo(() => {
     const before = played.current;
     let next: readonly (typeof rows)[] = [];
-    if (across.enabled && before) {
+    if ((across.enabled || stitchPending.current) && before) {
       if (before.rows === rows) next = before.trail;
       else {
         const last = before.rows[before.rows.length - 1]?.source_ordinal;
@@ -2213,7 +2436,12 @@ export function CandleReplayBody({
     played.current = { rows, trail: next };
     return next;
   }, [rows, across.enabled]);
+  useEffect(() => {
+    if (!inFlight) stitchPending.current = false;
+  }, [inFlight, rows]);
   const lead = useMemo(() => trail.flat(), [trail]);
+  const allRows = useMemo(() => (lead.length > 0 ? [...lead, ...rows] : rows), [lead, rows]);
+  const loadedOrdinals = useMemo(() => new Set(allRows.map((row) => row.source_ordinal)), [allRows]);
   const boundaries = useMemo<FoldBoundary[]>(() => {
     const wins = [...trail, rows];
     const out: FoldBoundary[] = [];
@@ -2302,8 +2530,8 @@ export function CandleReplayBody({
     }
   };
 
-  /* The chart's markers: the window's own transition bars, upgraded by the served ledger row where one was read. */
-  const markers = useMemo(() => withLedger(windowMarkers(rows), ledgerRows), [rows, ledgerRows]);
+  /* The chart's markers: all loaded bars (stitched trail + current window), upgraded by the served ledger row where one was read. */
+  const markers = useMemo(() => withLedger(windowMarkers(allRows), ledgerRows), [allRows, ledgerRows]);
   const pickMarker = (marker: CandleMarker) => {
     const row = ledgerRows?.find((candidate) => candidate.source_ordinal === marker.ordinal);
     if (row) {
@@ -2322,8 +2550,9 @@ export function CandleReplayBody({
   const claim = controller.retainedContext?.claim;
   const claimStrip = claim?.state === "ready" ? claim.claim : null;
   const provenance = replay.provenance;
-  const window = rows.length > 0 ? `${rows[0]!.source_ordinal + 1}–${rows.at(-1)!.source_ordinal + 1}` : "none read";
+  const window = allRows.length > 0 ? `${allRows[0]!.source_ordinal + 1}–${allRows.at(-1)!.source_ordinal + 1}` : "none read";
   const segment = foldIndex >= 0 ? segments[foldIndex]! : null;
+  const isFullSample = execution.split_shape?.window_kind === "SINGLE_FULL_WINDOW";
   /* The arriving cursor (window included) with only the fold overridden by the fold on screen. */
   const splitHref = runScreenHref(replay.run_id, "split", cursor, foldIndex >= 0 ? { fold: foldIndex + 1 } : undefined);
   const caps = replay.route_capabilities;
@@ -2415,6 +2644,8 @@ export function CandleReplayBody({
           split={band.state === "ready" ? band.folds : null}
           holdout={claimStrip?.holdout ?? null}
           playhead={playRow?.source_ordinal ?? null}
+          viewportRange={allRows.length > 0 ? { from: allRows[0]!.source_ordinal, to: allRows[allRows.length - 1]!.source_ordinal } : null}
+          transitionOrdinals={ledgerRows ? ledgerRows.map((row) => row.source_ordinal) : undefined}
         />
         {/* When play across folds asked for the read that was refused, its own notice under the
             transport carries this same sentence; it is said once, not twice. */}
@@ -2441,7 +2672,7 @@ export function CandleReplayBody({
           */}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-y py-1.5" style={{ borderColor: "var(--line-soft)" }}>
           <span className="mono flex-none text-[9.5px] uppercase tracking-[.1em]" style={{ color: "var(--ink-faint)" }} data-band-fold>
-            {segment ? foldShort(segment.fold_id) : noFoldWindow ? "fold window" : "in-sample bars (no fold)"}
+            {segment ? (isFullSample ? "full sample" : foldShort(segment.fold_id)) : noFoldWindow ? "fold window" : "in-sample bars (no fold)"}
           </span>
           {segment ? (
             <span className="mono flex-none text-[9.5px]" style={{ color: "var(--ink-faint)" }}>
@@ -2508,7 +2739,7 @@ export function CandleReplayBody({
               acrossControl={<AcrossSwitch across={across} />}
             />
             <AcrossNotice across={across} />
-            <PlayheadState transport={transport} rows={rows} reveal={reveal} totals={execution.totals} />
+            <PlayheadState transport={transport} rows={rows} reveal={reveal} totals={execution.totals} fullSample={isFullSample} />
             <div
               className="flex flex-wrap items-center gap-2"
               data-read-rule={across.enabled ? "across" : "asked"}
@@ -2519,6 +2750,19 @@ export function CandleReplayBody({
               </button>
               <button type="button" className="btn-ghost mono text-[10px]" data-action="next-window" disabled={!replay.replay.page.has_more || inFlight} title={inFlight ? "A replay window is loading." : replay.replay.page.has_more ? "Read the later bars of this fold" : "This window ends at the fold's last bar."} onClick={() => controller.retainedNextWindow?.()}>
                 later bars ›
+              </button>
+              <button
+                type="button"
+                className="btn-ghost mono text-[10px]"
+                data-action="stitch-next-window"
+                disabled={!replay.replay.page.has_more || inFlight}
+                title={inFlight ? "A replay window is loading." : replay.replay.page.has_more ? "Append the next bar window while keeping earlier bars in view (up to 4,000 bars)" : "This window ends at the fold's last bar."}
+                onClick={() => {
+                  stitchPending.current = true;
+                  controller.retainedNextWindow?.();
+                }}
+              >
+                + Load later bars
               </button>
             </div>
           </>
@@ -2587,6 +2831,7 @@ export function CandleReplayBody({
               <TransitionLedger
                 slot={controller.transitions}
                 rows={rows}
+                loadedOrdinals={loadedOrdinals}
                 transport={transport}
                 reveal={reveal}
                 onSeek={seekTransition}
@@ -2619,6 +2864,13 @@ export function CandleReplayBody({
               <FactLine label={`trades · ${counts.trades_published}`} fact={replay.route_capabilities.trades} name="trades" />
             </Card>
           )}
+          <DerivedRoundTripBlotter
+            rows={allRows}
+            ledgerRows={ledgerRows}
+            reveal={reveal}
+            cursorAt={playRow?.at_utc_ms ?? null}
+            onSeek={seekTransition}
+          />
           <CostTimeline rows={rows} replay={replay} reveal={reveal} transport={transport} windowLoaded={!noFoldWindow} />
         </div>
       </div>

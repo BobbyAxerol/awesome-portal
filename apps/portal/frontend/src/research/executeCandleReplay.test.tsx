@@ -731,4 +731,20 @@ describe("chart life · S08 candle replay, equity and position panes", () => {
     expect(positionTooltip(row)).toContain("accepted 1");
     expect(positionTooltip(row)).toContain("target not published");
   });
+
+  it("CandleOverviewStrip renders viewport highlight and transition ticks outside the bucket SVG", () => {
+    const overview = FOLD0.execution.candle_overview!;
+    const { container } = render(
+      <CandleOverviewStrip
+        overview={overview}
+        scope="whole run"
+        label="test strip"
+        viewportRange={{ from: 0, to: 167 }}
+        transitionOrdinals={[10, 42]}
+      />,
+    );
+    expect(container.querySelectorAll("svg line")).toHaveLength(overview.values.length);
+    expect(container.querySelector("[data-overview-viewport='0-167']")).toBeTruthy();
+    expect(container.querySelectorAll("[data-overview-transition]")).toHaveLength(2);
+  });
 });

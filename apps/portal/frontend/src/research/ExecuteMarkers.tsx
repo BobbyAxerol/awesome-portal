@@ -42,6 +42,79 @@ export interface CandleMarker {
   close?: string | null;
   fee?: string | null;
   turnover?: string | null;
+  /** Optional position sizing and richer order/leg/SL-TP metadata when published or available. */
+  positionBefore?: string | null;
+  positionAfter?: string | null;
+  orderType?: string | null;
+  slPrice?: string | null;
+  tpPrice?: string | null;
+  legLabel?: string | null;
+  fillKind?: string | null;
+  exitReason?: string | null;
+}
+
+export interface TradePairMetrics {
+  from: number;
+  to: number;
+  side: "LONG" | "SHORT";
+  entryAt: number;
+  exitAt: number;
+  entryPrice: number | null;
+  exitPrice: number | null;
+  returnPct: number | null;
+  derivedNotional: number | null;
+  holdBars: number;
+  entrySize: number | null;
+}
+
+export function deriveMarkerNotional(marker: Pick<CandleMarker, "close" | "turnover" | "positionBefore" | "positionAfter">): number | null {
+  if (marker.turnover != null) {
+    const exact = Number(marker.turnover);
+    if (Number.isFinite(exact) && exact > 0) return exact;
+  }
+  const px = marker.close != null ? Number(marker.close) : NaN;
+  if (!Number.isFinite(px) || px <= 0) return null;
+  const before = marker.positionBefore != null ? Number(marker.positionBefore) : NaN;
+  const after = marker.positionAfter != null ? Number(marker.positionAfter) : NaN;
+  if (Number.isFinite(before) && Number.isFinite(after)) {
+    const delta = Math.abs(after - before);
+    if (delta > 0) return delta * px;
+  }
+  if (Number.isFinite(after) && Math.abs(after) > 0) return Math.abs(after) * px;
+  return null;
+}
+
+export function computeTradePairs(markers: readonly CandleMarker[]): TradePairMetrics[] {
+  const byOrdinal = new Map(markers.map((m) => [m.ordinal, m]));
+  const out: TradePairMetrics[] = [];
+  for (const pair of pairTransitions(markers)) {
+    const a = byOrdinal.get(pair.from);
+    const b = byOrdinal.get(pair.to);
+    if (!a || !b) continue;
+    if (a.side !== "LONG" && a.side !== "SHORT") continue;
+    const entryRaw = a.close != null ? Number(a.close) : NaN;
+    const exitRaw = b.close != null ? Number(b.close) : NaN;
+    const entryPrice = Number.isFinite(entryRaw) && entryRaw > 0 ? entryRaw : null;
+    const exitPrice = Number.isFinite(exitRaw) && exitRaw > 0 ? exitRaw : null;
+    const returnPct = entryPrice !== null && exitPrice !== null
+      ? (a.side === "SHORT" ? ((entryPrice - exitPrice) / entryPrice) * 100 : ((exitPrice - entryPrice) / entryPrice) * 100)
+      : null;
+    const entrySizeRaw = a.positionAfter != null ? Math.abs(Number(a.positionAfter)) : NaN;
+    out.push({
+      from: pair.from,
+      to: pair.to,
+      side: a.side,
+      entryAt: a.at,
+      exitAt: b.at,
+      entryPrice,
+      exitPrice,
+      returnPct,
+      derivedNotional: deriveMarkerNotional(a),
+      holdBars: Math.max(0, b.ordinal - a.ordinal),
+      entrySize: Number.isFinite(entrySizeRaw) && entrySizeRaw > 0 ? entrySizeRaw : null,
+    });
+  }
+  return out;
 }
 
 const SIDE_COLOR: Record<MarkerSide, string> = { LONG: "var(--good)", SHORT: "var(--bad)", FLAT: "var(--ink-faint)" };
@@ -212,6 +285,7 @@ export function MarkerLayer({
   width,
   height,
   boundaries = [],
+  showZones = true,
 }: {
   /** Fold boundaries of the stitched view (play across folds), each a dashed rule with its fold label. */
   boundaries?: readonly FoldBoundary[];
@@ -226,6 +300,7 @@ export function MarkerLayer({
   onPick: (marker: CandleMarker) => void;
   width: number;
   height: number;
+  showZones?: boolean;
 }) {
   const s = glyphSize(barSpacing);
   const clipId = `s08clip${useId().replace(/[^A-Za-z0-9_-]/g, "")}`;
@@ -240,11 +315,25 @@ export function MarkerLayer({
     const yEdge = handles && edge != null ? handles.priceY(Number(edge)) : null;
     const y = yEdge === null ? null : yEdge + (markerAbove(marker) ? -(s * 0.85) : s * 0.85);
     const yClose = handles && marker.close != null ? handles.priceY(Number(marker.close)) : null;
-    return { marker, x, y, yClose, shown: inside(x, y) };
+    const ySl = handles && marker.slPrice != null ? handles.priceY(Number(marker.slPrice)) : null;
+    const yTp = handles && marker.tpPrice != null ? handles.priceY(Number(marker.tpPrice)) : null;
+    return { marker, x, y, yClose, ySl, yTp, shown: inside(x, y) };
   });
   const byOrdinal = new Map(positioned.map((entry) => [entry.marker.ordinal, entry]));
+  const pairMetrics = computeTradePairs(markers);
+  const pairByKey = new Map(pairMetrics.map((metric) => [`${metric.from}-${metric.to}`, metric]));
+  const metricByOrdinal = new Map<number, TradePairMetrics>();
+  for (const metric of pairMetrics) {
+    metricByOrdinal.set(metric.from, metric);
+    metricByOrdinal.set(metric.to, metric);
+  }
   const links = pairTransitions(markers)
-    .map((pair) => ({ pair, a: byOrdinal.get(pair.from), b: byOrdinal.get(pair.to) }))
+    .map((pair) => ({
+      pair,
+      a: byOrdinal.get(pair.from),
+      b: byOrdinal.get(pair.to),
+      metric: pairByKey.get(`${pair.from}-${pair.to}`) ?? null,
+    }))
     .filter((entry) => entry.a && entry.b);
   const active = hover ?? null;
   const card = active === null ? null : byOrdinal.get(active);
@@ -276,18 +365,104 @@ export function MarkerLayer({
             </g>
           );
         })}
-        {links.map(({ pair, a, b }) =>
-          a!.x !== null && b!.x !== null && a!.yClose !== null && b!.yClose !== null ? (
+        {showZones
+          ? links.map(({ pair, a, b, metric }) => {
+              if (a!.x === null || b!.x === null || a!.yClose === null || b!.yClose === null) return null;
+              const rx = Math.min(a!.x, b!.x);
+              const rw = Math.max(2, Math.abs(b!.x - a!.x));
+              const ry = Math.min(a!.yClose, b!.yClose);
+              const rh = Math.max(4, Math.abs(b!.yClose - a!.yClose));
+              const focused = hover === pair.from || hover === pair.to || selected === pair.from || selected === pair.to;
+              const tone = metric?.returnPct == null ? "var(--ink-faint)" : metric.returnPct >= 0 ? "var(--good)" : "var(--bad)";
+              return (
+                <g key={`zone-${pair.from}-${pair.to}`}>
+                  <rect
+                    x={rx}
+                    y={ry}
+                    width={rw}
+                    height={rh}
+                    fill={tone}
+                    fillOpacity={focused ? 0.2 : 0.11}
+                    stroke={tone}
+                    strokeOpacity={focused ? 0.55 : 0.22}
+                    strokeWidth={0.75}
+                    data-trade-zone={`${pair.from}-${pair.to}`}
+                  />
+                  {metric?.returnPct != null && (rw >= 42 || focused) ? (
+                    <text
+                      x={rx + rw / 2}
+                      y={ry + rh / 2 + 3}
+                      textAnchor="middle"
+                      fontSize={9}
+                      fontWeight={600}
+                      className="mono"
+                      fill={tone}
+                      stroke="var(--paper-raised)"
+                      strokeWidth={3}
+                      paintOrder="stroke"
+                      data-zone-return={`${pair.from}-${pair.to}`}
+                    >
+                      {`${metric.returnPct >= 0 ? "+" : ""}${metric.returnPct.toFixed(2)}%`}
+                    </text>
+                  ) : null}
+                </g>
+              );
+            })
+          : null}
+        {links.map(({ pair, a, b, metric }) => {
+          const lineTone = showZones && metric?.returnPct != null
+            ? metric.returnPct >= 0 ? "var(--good)" : "var(--bad)"
+            : "var(--ink-faint)";
+          return a!.x !== null && b!.x !== null && a!.yClose !== null && b!.yClose !== null ? (
             <line
               key={`${pair.from}-${pair.to}`}
               x1={a!.x} y1={a!.yClose} x2={b!.x} y2={b!.yClose}
-              stroke="var(--ink-faint)" strokeWidth={1.5} strokeDasharray="2 3"
+              stroke={lineTone} strokeWidth={1.5} strokeDasharray="2 3"
               data-marker-pair={`${pair.from}-${pair.to}`}
             />
           ) : (
             <line key={`${pair.from}-${pair.to}`} data-marker-pair={`${pair.from}-${pair.to}`} visibility="hidden" x1={0} y1={0} x2={0} y2={0} />
-          ),
-        )}
+          );
+        })}
+        </g>
+        <g clipPath={`url(#${clipId})`} data-exec-anchors>
+          {positioned.map(({ marker, x, y, yClose, ySl, yTp, shown }) => {
+            if (!shown || x === null) return null;
+            const endX = x + Math.max(24, s * 2);
+            return (
+              <g key={`anchor-${marker.ordinal}`}>
+                {yClose !== null && y !== null ? (
+                  <>
+                    <line
+                      x1={x}
+                      y1={yClose}
+                      x2={x}
+                      y2={y}
+                      stroke={inkOf(marker)}
+                      strokeWidth={1}
+                      strokeOpacity={0.55}
+                      strokeDasharray="2 2"
+                    />
+                    <circle
+                      cx={x}
+                      cy={yClose}
+                      r={3.2}
+                      fill={inkOf(marker)}
+                      stroke="var(--paper-raised)"
+                      strokeWidth={1.2}
+                      data-exec-anchor={marker.ordinal}
+                    />
+                  </>
+                ) : null}
+                {ySl !== null ? (
+                  <line x1={x} y1={ySl} x2={endX} y2={ySl} stroke="var(--bad)" strokeWidth={1.2} strokeDasharray="3 2" data-stop-marker={`sl-${marker.ordinal}`} />
+                ) : null}
+                {yTp !== null ? (
+                  <line x1={x} y1={yTp} x2={endX} y2={yTp} stroke="var(--good)" strokeWidth={1.2} strokeDasharray="3 2" data-stop-marker={`tp-${marker.ordinal}`} />
+                ) : null}
+              </g>
+            );
+          })}
         </g>
         <g clipPath={`url(#${clipId})`}>
         {positioned.map(({ marker, x, y, shown }) => {
@@ -354,17 +529,38 @@ export function MarkerLayer({
         })}
         </g>
       </svg>
-      {card && card.shown ? <MarkerCard marker={card.marker} x={card.x!} y={card.y!} width={width} /> : null}
+      {card && card.shown ? (
+        <MarkerCard
+          marker={card.marker}
+          x={card.x!}
+          y={card.y!}
+          width={width}
+          pair={metricByOrdinal.get(card.marker.ordinal) ?? null}
+        />
+      ) : null}
     </>
   );
 }
 
-function MarkerCard({ marker, x, y, width }: { marker: CandleMarker; x: number; y: number; width: number }) {
+function MarkerCard({
+  marker,
+  x,
+  y,
+  width,
+  pair = null,
+}: {
+  marker: CandleMarker;
+  x: number;
+  y: number;
+  width: number;
+  pair?: TradePairMetrics | null;
+}) {
   const absent = (value: string | null | undefined, unit: "currency" | null = null): ReactNode => (value == null ? <em>not published</em> : <span data-exact={value} title={value}>{formatMetric(value, unit) ?? value}</span>);
-  const flip = x > width - 190;
+  const derivedEst = marker.turnover == null ? deriveMarkerNotional(marker) : null;
+  const flip = x > width - 210;
   return (
     <div
-      className="mono pointer-events-none absolute z-10 rounded-[6px] border px-2.5 py-1.5 text-[10px] leading-[1.5]"
+      className="mono pointer-events-none absolute z-20 rounded-[6px] border px-2.5 py-1.5 text-[10px] leading-[1.5]"
       style={{
         left: flip ? undefined : x + 14,
         right: flip ? width - x + 14 : undefined,
@@ -379,11 +575,25 @@ function MarkerCard({ marker, x, y, width }: { marker: CandleMarker; x: number; 
     >
       <div style={{ color: inkOf(marker) }} className="font-semibold">
         {marker.kind.toLowerCase()} → {marker.side.toLowerCase()}
+        {marker.orderType ? ` · ${marker.orderType.toLowerCase()}` : ""}
+        {marker.legLabel ? ` · ${marker.legLabel}` : ""}
       </div>
       <div style={{ color: "var(--ink-soft)" }}>{iso(marker.at)}</div>
       <div>close {absent(marker.close)}</div>
+      {marker.positionBefore != null && marker.positionAfter != null ? (
+        <div>pos {marker.positionBefore} → {marker.positionAfter}</div>
+      ) : null}
       <div>notional {absent(marker.turnover, "currency")}</div>
+      {derivedEst !== null ? (
+        <div style={{ color: "var(--ink-soft)" }}>~est {formatMetric(derivedEst.toFixed(2), "currency") ?? derivedEst.toFixed(2)}</div>
+      ) : null}
       <div>fee {absent(marker.fee, "currency")}</div>
+      {pair && pair.returnPct !== null ? (
+        <div style={{ color: pair.returnPct >= 0 ? "var(--good)" : "var(--bad)" }} className="font-semibold">
+          trade {pair.returnPct >= 0 ? "+" : ""}{pair.returnPct.toFixed(2)}% · {pair.holdBars}b
+        </div>
+      ) : null}
+      {marker.exitReason ? <div style={{ color: "var(--ink-soft)" }}>reason {marker.exitReason}</div> : null}
     </div>
   );
 }
