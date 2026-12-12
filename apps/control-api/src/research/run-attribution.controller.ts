@@ -67,9 +67,9 @@ export class ResearchRunAttributionController {
       `SELECT w.workspace_id,
               w.name AS workspace_name,
               COALESCE(r.run_id, l.run_id) AS run_id,
-              COALESCE(r.alpha_id, l.alpha_id) AS alpha_id,
-              COALESCE(r.alpha_version_id, l.alpha_version_id) AS alpha_version_id,
-              COALESCE(r.created_by_user_id, w.owner_user_id) AS created_by_user_id,
+              COALESCE(av.alpha_id, l.alpha_id) AS alpha_id,
+              COALESCE(a.alpha_version_id, l.alpha_version_id) AS alpha_version_id,
+              COALESCE(r.submitted_by_user_id, w.owner_user_id) AS created_by_user_id,
               u.username AS created_by_username,
               COALESCE(NULLIF(trim(u.display_name), ''), u.username) AS created_by_display_name,
               floor(extract(epoch FROM COALESCE(r.created_at, l.created_at, w.created_at)) * 1000)::bigint AS submitted_at_utc_ms
@@ -77,11 +77,17 @@ export class ResearchRunAttributionController {
          LEFT JOIN research.runs r
            ON r.workspace_id = w.workspace_id
           AND r.run_id = $2
+         LEFT JOIN research.attempts a
+           ON a.workspace_id = r.workspace_id
+          AND a.attempt_id = r.attempt_id
+         LEFT JOIN research.alpha_versions av
+           ON av.workspace_id = a.workspace_id
+          AND av.alpha_version_id = a.alpha_version_id
          LEFT JOIN research.run_library_rows_v1 l
            ON l.workspace_id = w.workspace_id
           AND l.run_id = $2
          LEFT JOIN public.portal_users u
-           ON u.user_id = COALESCE(r.created_by_user_id, w.owner_user_id)
+           ON u.user_id = COALESCE(r.submitted_by_user_id, w.owner_user_id)
         WHERE w.workspace_id = $1
           AND (r.run_id IS NOT NULL OR l.run_id IS NOT NULL)
         LIMIT 1`,

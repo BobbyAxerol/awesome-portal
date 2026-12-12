@@ -610,7 +610,7 @@ export class ResearchRunLibraryRepository {
           `SELECT wanted.workspace_id,
                   wanted.run_id,
                   w.name AS workspace_name,
-                  COALESCE(r.created_by_user_id, w.owner_user_id) AS created_by_user_id,
+                  COALESCE(r.submitted_by_user_id, w.owner_user_id) AS created_by_user_id,
                   u.username AS created_by_username,
                   COALESCE(NULLIF(trim(u.display_name), ''), u.username) AS created_by_display_name
              FROM unnest($1::text[], $2::text[]) AS wanted(workspace_id, run_id)
@@ -619,7 +619,7 @@ export class ResearchRunLibraryRepository {
                ON r.workspace_id = wanted.workspace_id
               AND r.run_id = wanted.run_id
              LEFT JOIN public.portal_users u
-               ON u.user_id = COALESCE(r.created_by_user_id, w.owner_user_id)`,
+               ON u.user_id = COALESCE(r.submitted_by_user_id, w.owner_user_id)`,
           [orderedRows.map((row) => row.workspace_id ?? scope.workspaceId), orderedRows.map((row) => row.run_id)],
         );
         if (attrRows.rows.length > 0) {
@@ -642,7 +642,7 @@ export class ResearchRunLibraryRepository {
       }>(
         `SELECT DISTINCT u.user_id, u.username, COALESCE(NULLIF(trim(u.display_name), ''), u.username) AS display_name
            FROM (
-             SELECT COALESCE(r.created_by_user_id, w.owner_user_id) AS owner_user_id
+             SELECT COALESCE(r.submitted_by_user_id, w.owner_user_id) AS owner_user_id
                FROM research.run_library_rows_v1 lib
                JOIN public.workspaces w ON w.workspace_id = lib.workspace_id
                LEFT JOIN research.runs r ON r.workspace_id = lib.workspace_id AND r.run_id = lib.run_id
@@ -1134,7 +1134,7 @@ export class ResearchRunLibraryRepository {
                ON owner_run.workspace_id = library.workspace_id
               AND owner_run.run_id = library.run_id
              JOIN public.portal_users owner_user
-               ON owner_user.user_id = COALESCE(owner_run.created_by_user_id, owner_ws.owner_user_id)
+               ON owner_user.user_id = COALESCE(owner_run.submitted_by_user_id, owner_ws.owner_user_id)
             WHERE owner_ws.workspace_id = library.workspace_id
               AND (owner_user.user_id = ANY(${parameter(query.owner)}::text[])
                 OR lower(owner_user.username) = ANY(${parameter(lowered)}::text[]))
