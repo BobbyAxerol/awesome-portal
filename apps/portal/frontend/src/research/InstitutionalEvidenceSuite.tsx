@@ -186,8 +186,8 @@ export function InstitutionalEvidenceSuite({
     }
 
     return baseOption({
-      grid: { left: 60, right: 58, top: 38, bottom: 46, containLabel: true },
-      xAxis: { type: "time" },
+      grid: { left: 60, right: 58, top: 48, bottom: 46, containLabel: true },
+      xAxis: { type: "time", axisLabel: { hideOverlap: true, margin: 10 } },
       yAxis: [
         { type: logScale ? "log" : "value", name: "Equity ($)", scale: true },
         { type: "value", name: "DD %", max: 0, splitLine: { show: false } },
@@ -199,8 +199,8 @@ export function InstitutionalEvidenceSuite({
   const rollingOption = useMemo<EChartsOption>(() => {
     const { rollingSeries } = analytics;
     return baseOption({
-      grid: { left: 56, right: 56, top: 38, bottom: 42, containLabel: true },
-      xAxis: { type: "time" },
+      grid: { left: 56, right: 56, top: 48, bottom: 42, containLabel: true },
+      xAxis: { type: "time", axisLabel: { hideOverlap: true, margin: 10 } },
       yAxis: [
         { type: "value", name: "Sharpe / Sortino" },
         { type: "value", name: "Ann Vol %", splitLine: { show: false } },
@@ -254,7 +254,7 @@ export function InstitutionalEvidenceSuite({
     const rows = analytics.edgeRatioByHorizon;
     return baseOption({
       dataZoom: undefined,
-      grid: { left: 56, right: 56, top: 38, bottom: 38, containLabel: true },
+      grid: { left: 56, right: 56, top: 48, bottom: 38, containLabel: true },
       xAxis: { type: "category", data: rows.map((r) => r.label) },
       yAxis: [
         { type: "value", name: "E-Ratio" },
@@ -301,7 +301,7 @@ export function InstitutionalEvidenceSuite({
     const eps = analytics.drawdownEpisodes.slice(0, 8);
     return baseOption({
       dataZoom: undefined,
-      grid: { left: 54, right: 54, top: 38, bottom: 38, containLabel: true },
+      grid: { left: 54, right: 54, top: 48, bottom: 38, containLabel: true },
       xAxis: { type: "category", data: eps.map((_, i) => `DD#${i + 1}`) },
       yAxis: [
         { type: "value", name: "Depth %" },
@@ -318,7 +318,7 @@ export function InstitutionalEvidenceSuite({
     const buckets = seasonMode === "weekday" ? analytics.seasonality.byWeekday : analytics.seasonality.byHourUtc;
     return baseOption({
       dataZoom: undefined,
-      grid: { left: 54, right: 54, top: 38, bottom: 40, containLabel: true },
+      grid: { left: 54, right: 54, top: 48, bottom: 40, containLabel: true },
       xAxis: { type: "category", data: buckets.map((b) => b.key), axisLabel: seasonMode === "hour" ? { rotate: 45 } : undefined },
       yAxis: [
         { type: "value", name: "Avg bps" },
@@ -341,7 +341,7 @@ export function InstitutionalEvidenceSuite({
     const lvls = analytics.leverageMarginFrontier.levels;
     return baseOption({
       dataZoom: undefined,
-      grid: { left: 56, right: 56, top: 38, bottom: 38, containLabel: true },
+      grid: { left: 56, right: 56, top: 50, bottom: 38, containLabel: true },
       xAxis: { type: "category", data: lvls.map((l) => `${l.navPct}%`) },
       yAxis: [
         { type: "value", name: "CAGR / MDD %" },
@@ -371,7 +371,7 @@ export function InstitutionalEvidenceSuite({
     const lvls = analytics.leverageMarginFrontier.levels;
     return baseOption({
       dataZoom: undefined,
-      grid: { left: 56, right: 56, top: 38, bottom: 38, containLabel: true },
+      grid: { left: 56, right: 56, top: 50, bottom: 38, containLabel: true },
       xAxis: { type: "category", data: lvls.map((l) => `${l.navPct}%`) },
       yAxis: [
         { type: "value", name: "Calmar" },
@@ -388,7 +388,7 @@ export function InstitutionalEvidenceSuite({
     const rows = analytics.costSensitivity;
     return baseOption({
       dataZoom: undefined,
-      grid: { left: 56, right: 56, top: 38, bottom: 38, containLabel: true },
+      grid: { left: 56, right: 56, top: 50, bottom: 38, containLabel: true },
       xAxis: { type: "category", data: rows.map((r) => `${r.feeSlipBps} bps`) },
       yAxis: [
         { type: "value", name: "CAGR %" },
@@ -404,8 +404,8 @@ export function InstitutionalEvidenceSuite({
   const marginTimelineOption = useMemo<EChartsOption>(() => {
     const mt = analytics.marginTimeline;
     return baseOption({
-      grid: { left: 56, right: 56, top: 38, bottom: 42, containLabel: true },
-      xAxis: { type: "time" },
+      grid: { left: 56, right: 56, top: 50, bottom: 42, containLabel: true },
+      xAxis: { type: "time", axisLabel: { hideOverlap: true, margin: 10 } },
       yAxis: [
         { type: "value", name: "IM %" },
         { type: "value", name: "MMR Cushion (x)", splitLine: { show: false } },
@@ -430,8 +430,8 @@ export function InstitutionalEvidenceSuite({
       ];
     });
     return baseOption({
-      grid: { left: 58, right: 24, top: 38, bottom: 42, containLabel: true },
-      xAxis: { type: "time" },
+      grid: { left: 58, right: 24, top: 48, bottom: 42, containLabel: true },
+      xAxis: { type: "time", axisLabel: { hideOverlap: true, margin: 10 } },
       yAxis: { type: "value", name: "Equity ($)", scale: true },
       series: [
         {
@@ -450,7 +450,7 @@ export function InstitutionalEvidenceSuite({
     const regs = analytics.regimeAnalytics;
     return baseOption({
       dataZoom: undefined,
-      grid: { left: 56, right: 56, top: 38, bottom: 42, containLabel: true },
+      grid: { left: 56, right: 56, top: 48, bottom: 42, containLabel: true },
       xAxis: { type: "category", data: regs.map((r) => r.regime) },
       yAxis: [
         { type: "value", name: "Cum Return %" },
@@ -499,7 +499,7 @@ export function InstitutionalEvidenceSuite({
     const idxMap = new Map(regs.map((r, i) => [r, i]));
     return baseOption({
       dataZoom: undefined,
-      grid: { left: 118, right: 28, top: 24, bottom: 58, containLabel: true },
+      grid: { left: 118, right: 28, top: 24, bottom: 82, containLabel: true },
       tooltip: { position: "top", trigger: "item" },
       xAxis: { type: "category", data: regs, axisLabel: { rotate: 20 } },
       yAxis: { type: "category", data: regs },
@@ -542,7 +542,7 @@ export function InstitutionalEvidenceSuite({
     const rows = analytics.portfolioAttribution.symbols;
     return baseOption({
       dataZoom: undefined,
-      grid: { left: 54, right: 20, top: 38, bottom: 38, containLabel: true },
+      grid: { left: 54, right: 20, top: 48, bottom: 38, containLabel: true },
       xAxis: { type: "category", data: rows.map((r) => r.symbol) },
       yAxis: { type: "value", name: "Allocation / Risk %" },
       series: [
@@ -557,7 +557,7 @@ export function InstitutionalEvidenceSuite({
     const bm = analytics.benchmarkMetrics;
     if (bm.available && bm.rollingTsMs.length >= 4) {
       return baseOption({
-        grid: { left: 54, right: 54, top: 38, bottom: 42, containLabel: true },
+        grid: { left: 54, right: 54, top: 48, bottom: 42, containLabel: true },
         xAxis: { type: "time" },
         yAxis: [
           { type: "value", name: "Rolling Corr", min: -1, max: 1 },
@@ -572,7 +572,7 @@ export function InstitutionalEvidenceSuite({
     const rows = analytics.portfolioAttribution.symbols;
     return baseOption({
       dataZoom: undefined,
-      grid: { left: 54, right: 54, top: 38, bottom: 38, containLabel: true },
+      grid: { left: 54, right: 54, top: 48, bottom: 38, containLabel: true },
       xAxis: { type: "category", data: rows.map((r) => r.symbol) },
       yAxis: [
         { type: "value", name: "Total Return %" },
@@ -634,8 +634,8 @@ export function InstitutionalEvidenceSuite({
     const params = analytics.paramSpaceAnalysis;
     return baseOption({
       dataZoom: undefined,
-      grid: { left: 82, right: 24, top: 38, bottom: 36, containLabel: true },
-      xAxis: { type: "value", name: "Grid Levels" },
+      grid: { left: 88, right: 24, top: 44, bottom: 42, containLabel: true },
+      xAxis: { type: "value", name: "Grid Levels", nameLocation: "middle", nameGap: 24 },
       yAxis: { type: "category", data: params.map((p) => p.name) },
       series: [
         {
@@ -655,8 +655,8 @@ export function InstitutionalEvidenceSuite({
       tooltip: { trigger: "item" },
       radar: {
         indicator: axes.map((a) => ({ name: a.axis, max: 100 })),
-        center: ["50%", "54%"],
-        radius: "66%",
+        center: ["50%", "53%"],
+        radius: "60%",
         axisName: { color: tokens.inkFaint, fontSize: 10, fontFamily: "JetBrains Mono, monospace" },
       },
       series: [
@@ -680,7 +680,7 @@ export function InstitutionalEvidenceSuite({
     const qs = analytics.quarterlyStability;
     return baseOption({
       dataZoom: undefined,
-      grid: { left: 54, right: 54, top: 38, bottom: 44, containLabel: true },
+      grid: { left: 54, right: 54, top: 48, bottom: 48, containLabel: true },
       xAxis: { type: "category", data: qs.map((q) => q.quarter), axisLabel: { rotate: 30 } },
       yAxis: [
         { type: "value", name: "Return %" },
@@ -960,7 +960,7 @@ export function InstitutionalEvidenceSuite({
           </div>
 
           <ChartCard title="Regime Markov Transition Matrix P(Next | Current)" badge="Empirical bar-to-bar transition probability %">
-            <EChart option={regimeTransitionOption} height={240} />
+            <EChart option={regimeTransitionOption} height={275} />
           </ChartCard>
 
           <div className="overflow-x-auto rounded-[6px] border p-2.5" style={{ borderColor: "var(--line-soft)", background: "var(--paper)" }}>

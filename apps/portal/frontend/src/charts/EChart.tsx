@@ -1,6 +1,6 @@
 /** Thin ECharts React wrapper: fixed-height figure with resize handling. */
 import * as echarts from "echarts/core";
-import { BarChart, CandlestickChart, LineChart, ScatterChart, HeatmapChart, ParallelChart, GraphChart, CustomChart } from "echarts/charts";
+import { BarChart, CandlestickChart, LineChart, ScatterChart, HeatmapChart, ParallelChart, GraphChart, CustomChart, RadarChart } from "echarts/charts";
 import {
   GridComponent,
   TooltipComponent,
@@ -12,6 +12,7 @@ import {
   VisualMapComponent,
   DatasetComponent,
   ParallelComponent,
+  RadarComponent,
 } from "echarts/components";
 import { CanvasRenderer } from "echarts/renderers";
 import { useEffect, useRef } from "react";
@@ -26,6 +27,7 @@ echarts.use([
   ScatterChart,
   HeatmapChart,
   ParallelChart,
+  RadarChart,
   GridComponent,
   TooltipComponent,
   LegendComponent,
@@ -36,6 +38,7 @@ echarts.use([
   VisualMapComponent,
   DatasetComponent,
   ParallelComponent,
+  RadarComponent,
   CanvasRenderer,
 ]);
 
