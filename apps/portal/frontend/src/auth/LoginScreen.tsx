@@ -22,10 +22,103 @@
  * operator actually has at a sign-in screen.
  */
 import { Lock, ShieldCheck } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { ACCESS_LOGOUT_PATH, AuthRequestError, login, type AccessIdentity } from "./authApi";
 import { useDeploymentFacts } from "./deployment";
+
+const PIPELINE_STAGES = [
+  {
+    key: "research",
+    step: "01 Research",
+    title: "QuantBT 1.3.0 Engine",
+    caption: "Multi-regime Optuna sweeps, Mode 5 full-set search, and causal inner validation.",
+  },
+  {
+    key: "gates",
+    step: "02 Verification",
+    title: "R1 / R2 Governance Gates",
+    caption: "Immutable artifact digests, temporal embargo guards, and walk-forward decay checks.",
+  },
+  {
+    key: "execution",
+    step: "03 Execution",
+    title: "Paper · Sandbox · Live Desk",
+    caption: "Observed capital flows, real-time portfolio NAV, and isolated risk telemetry.",
+  },
+] as const;
+
+function RegimeBackdropSvg() {
+  return (
+    <svg
+      className="auth-plate-svg"
+      viewBox="0 0 640 240"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id="auth-curve-fill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="currentColor" stopOpacity="0.16" />
+          <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path
+        className="auth-svg-band"
+        d="M0 198 C 52 192, 92 162, 148 166 C 202 170, 232 126, 286 122 C 344 118, 376 144, 426 102 C 480 58, 536 74, 640 34 L 640 240 L 0 240 Z"
+        fill="url(#auth-curve-fill)"
+      />
+      <path
+        className="auth-svg-line"
+        d="M0 198 C 52 192, 92 162, 148 166 C 202 170, 232 126, 286 122 C 344 118, 376 144, 426 102 C 480 58, 536 74, 640 34"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.75"
+      />
+      <path
+        className="auth-svg-bench"
+        d="M0 208 C 68 206, 134 190, 212 184 C 296 178, 370 162, 464 148 C 538 136, 588 124, 640 112"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.1"
+        strokeDasharray="4 4"
+      />
+      <line x1="426" y1="24" x2="426" y2="232" stroke="currentColor" strokeOpacity="0.22" strokeDasharray="3 3" />
+      <line x1="548" y1="24" x2="548" y2="232" stroke="currentColor" strokeOpacity="0.22" strokeDasharray="3 3" />
+    </svg>
+  );
+}
+
+function InteractivePipelineRibbon() {
+  const [activeKey, setActiveKey] = useState<(typeof PIPELINE_STAGES)[number]["key"]>("research");
+  const activeStage = PIPELINE_STAGES.find((s) => s.key === activeKey) ?? PIPELINE_STAGES[0];
+  return (
+    <div className="auth-pipeline" data-testid="login-pipeline-ribbon">
+      <div className="auth-pipeline-tabs" role="tablist" aria-label="Portal architecture overview">
+        {PIPELINE_STAGES.map((stage) => {
+          const selected = stage.key === activeKey;
+          return (
+            <button
+              key={stage.key}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              data-stage-tab={stage.key}
+              onClick={() => setActiveKey(stage.key)}
+              className="mono auth-pipeline-tab"
+              data-selected={selected}
+            >
+              {stage.step}
+            </button>
+          );
+        })}
+      </div>
+      <div className="auth-pipeline-card" role="tabpanel">
+        <strong className="auth-pipeline-title">{activeStage.title}</strong>
+        <p className="auth-pipeline-caption">{activeStage.caption}</p>
+      </div>
+    </div>
+  );
+}
 
 /**
  * The walk-forward split, as the plate motif.
@@ -157,6 +250,14 @@ export function LoginScreen({
   const [capsLock, setCapsLock] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<AuthRequestError | null>(null);
+  const [utcNow, setUtcNow] = useState<string>(() => `${new Date().toISOString().slice(11, 19)} UTC`);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setUtcNow(`${new Date().toISOString().slice(11, 19)} UTC`);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -182,17 +283,28 @@ export function LoginScreen({
     <div className="auth-screen auth-screen-plate" data-testid="login-screen">
       <div className="auth-split">
         <aside className="auth-narrative auth-plate">
-          <p className="mono-label auth-eyebrow auth-plate-masthead">PrimusSpark · Quant Platform</p>
+          <div className="auth-plate-grid" aria-hidden="true" />
+          <RegimeBackdropSvg />
+          <div className="auth-plate-masthead-row">
+            <p className="mono-label auth-eyebrow auth-plate-masthead">PrimusSpark · Quant Platform</p>
+            <span className="mono auth-telemetry-pill" data-testid="login-utc-clock">
+              <span className="auth-telemetry-dot" aria-hidden="true" />
+              {utcNow} · Zero-Trust Gateway
+            </span>
+          </div>
 
           <div className="auth-plate-body">
             <div>
-              <h1 className="auth-narrative-title">Portal</h1>
+              <h1 className="auth-narrative-title">
+                Systematic <em>Portal</em>
+              </h1>
               <p className="auth-plate-lede">
                 Backtesting, walk-forward validation and delivery planning for systematic
                 strategies. Every figure on screen names the artifact it was read from.
               </p>
             </div>
             <FoldRibbon />
+            <InteractivePipelineRibbon />
           </div>
 
           <ServiceStrip />

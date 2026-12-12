@@ -701,3 +701,108 @@ a.exec-ov-what-title {
 .exec-ov-cap-cell .exec-ov-num[data-tone="negative"] {
   color: var(--bad);
 }
+
+/* Desk greeting bar above the Overview header (renders only when a principal session is present). */
+.exec-ov-greeting {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: var(--paper-raised);
+  border: 1px solid var(--line-strong);
+  border-top: 2px solid var(--accent);
+}
+.exec-ov-greeting[data-desk-tier="principal"] {
+  border-top-color: var(--good);
+}
+.exec-ov-greeting-main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.exec-ov-greeting-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.exec-ov-greeting-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px var(--space-2);
+  font: var(--exec-font-label);
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+}
+.exec-ov-greeting[data-desk-tier="principal"] .exec-ov-greeting-badge {
+  color: var(--good);
+  background: var(--good-bg);
+  border-color: var(--good);
+}
+.exec-ov-greeting-pulse {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--ink-faint);
+}
+.exec-ov-greeting-pulse[data-live="true"] {
+  background: var(--good);
+}
+.exec-ov-greeting-title {
+  margin: 0;
+  font: var(--exec-font-section);
+  color: var(--ink);
+}
+.exec-ov-greeting-sub {
+  margin: 0;
+  font: var(--exec-font-body);
+  color: var(--ink-soft);
+}
+.exec-ov-greeting-aside {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  min-width: 0;
+}
+.exec-ov-greeting-clock {
+  font: var(--exec-font-id);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-faint);
+}
+.exec-ov-greeting-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.exec-ov-greeting-pill {
+  padding: 2px var(--space-2);
+  font: var(--exec-font-caption);
+  color: var(--ink-soft);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+@media (max-width: 900px) {
+  .exec-ov-greeting-aside {
+    align-items: flex-start;
+  }
+  .exec-ov-greeting-pills {
+    justify-content: flex-start;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes exec-ov-greeting-beat {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+  }
+  .exec-ov-greeting-pulse[data-live="true"] {
+    animation: exec-ov-greeting-beat 2s ease-in-out infinite;
+  }
+}

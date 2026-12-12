@@ -1710,6 +1710,126 @@ html {
   justify-content: flex-start;
 }
 
+/* Creative quant terminal accents on the login plate */
+.auth-plate {
+  overflow: hidden;
+}
+.auth-plate-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, var(--line-soft) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--line-soft) 1px, transparent 1px);
+  background-size: 40px 40px;
+  opacity: 0.35;
+  mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.9) 35%, rgba(0, 0, 0, 0.35) 100%);
+}
+.auth-plate-svg {
+  position: absolute;
+  inset: auto 0 0 0;
+  width: 100%;
+  height: 210px;
+  color: var(--accent);
+  opacity: 0.45;
+  pointer-events: none;
+}
+.auth-plate-masthead-row,
+.auth-plate-body,
+.auth-services {
+  position: relative;
+  z-index: 1;
+}
+.auth-plate-masthead-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.auth-telemetry-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--paper-raised);
+  color: var(--ink-soft);
+  font-size: var(--text-2xs);
+  font-variant-numeric: tabular-nums;
+}
+.auth-telemetry-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--good);
+}
+.auth-pipeline {
+  display: grid;
+  gap: var(--space-2);
+}
+.auth-pipeline-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.auth-pipeline-tab {
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper-raised);
+  color: var(--ink-soft);
+  font-size: var(--text-2xs);
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease, background 140ms ease;
+}
+.auth-pipeline-tab[data-selected="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.auth-pipeline-card {
+  padding: 10px 12px;
+  border: 1px solid var(--line-soft);
+  border-left: 2px solid var(--accent);
+  border-radius: var(--radius-md);
+  background: var(--paper-raised);
+}
+.auth-pipeline-title {
+  display: block;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--ink);
+}
+.auth-pipeline-caption {
+  margin-top: 2px;
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+  color: var(--ink-soft);
+}
+.auth-panel-lift::before {
+  background: linear-gradient(90deg, var(--accent) 0%, var(--accent-2) 100%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes auth-pulse-dot {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+  }
+  @keyframes auth-curve-trace {
+    from { stroke-dashoffset: 36; }
+    to { stroke-dashoffset: 0; }
+  }
+  .auth-telemetry-dot {
+    animation: auth-pulse-dot 2s ease-in-out infinite;
+  }
+  .auth-svg-line {
+    stroke-dasharray: 8 4;
+    animation: auth-curve-trace 3.5s linear infinite;
+  }
+}
+
 /* The identity BFF is not in front of this build. */
 .auth-unwired {
   padding: var(--space-2) var(--space-4);

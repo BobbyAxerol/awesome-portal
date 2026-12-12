@@ -40,6 +40,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
+import { OverviewDeskGreeting } from "./OverviewDeskGreeting";
 import type { ExecutionApi } from "../../../api/ports";
 import { streamGate } from "../../../commandCenter";
 import { canonicalHref } from "../../../links";
@@ -761,6 +762,7 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
 
   return (
     <div className="exec-ov-v2" data-screen="overview-v2" data-live-pulse={autoRefresh ? "true" : "false"}>
+      <OverviewDeskGreeting environment={url.value.env} autoRefresh={autoRefresh} />
       <header className="exec-ov-head">
         <div>
           <h1 className="exec-ov-title">{heading}</h1>
