@@ -360,3 +360,97 @@ select.exec-usr-select {
     right: 0;
   }
 }
+
+/* Cross-workspace Research visibility panel: wrapped notes so Actions never clips, plus a 2-column form grid. */
+.exec-rv-note-cell {
+  display: block;
+  max-width: 30ch;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+  color: var(--ink-soft);
+}
+.exec-rv-locked {
+  display: inline-block;
+  max-width: 22ch;
+  white-space: normal;
+  line-height: 1.35;
+}
+.exec-rv-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.exec-rv-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface-2);
+  border: 1px solid var(--line-strong);
+  border-top: 2px solid var(--accent);
+}
+.exec-rv-form-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.exec-rv-form-title {
+  margin: 0;
+  font: var(--exec-font-body);
+  font-weight: 600;
+  color: var(--ink);
+}
+.exec-rv-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-3);
+  align-items: end;
+}
+.exec-rv-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.exec-rv-field .exec-usr-select,
+.exec-rv-field .exec-usr-input {
+  width: 100%;
+}
+.exec-rv-field-label {
+  font: var(--exec-font-label);
+  color: var(--ink-faint);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.exec-rv-ws-fieldset {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  background: var(--paper-raised);
+}
+.exec-rv-ws-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 6px var(--space-3);
+  margin-top: 6px;
+}
+.exec-rv-ws-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: var(--exec-font-body);
+  color: var(--ink);
+  cursor: pointer;
+}
+.exec-rv-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line-soft);
+}

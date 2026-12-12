@@ -292,16 +292,20 @@ export function ResearchVisibilityPanel({ client = researchVisibility }: { clien
             {
               key: "note",
               label: "Note",
-              render: (g) => g.note ?? "—",
+              render: (g) => (
+                <span className="exec-rv-note-cell" title={g.note ?? undefined}>
+                  {g.note ?? "—"}
+                </span>
+              ),
             },
             {
               key: "actions",
               label: "Actions",
               render: (g) =>
                 g.isOwnerAnchor ? (
-                  <span className="exec-usr-meta">Locked to full cross-workspace access</span>
+                  <span className="exec-usr-meta exec-rv-locked">Locked to full cross-workspace access</span>
                 ) : (
-                  <>
+                  <div className="exec-rv-actions">
                     <button
                       type="button"
                       className="exec-usr-btn"
@@ -309,7 +313,7 @@ export function ResearchVisibilityPanel({ client = researchVisibility }: { clien
                       aria-label={`Edit Research visibility ${g.username}`}
                     >
                       Edit
-                    </button>{" "}
+                    </button>
                     <button
                       type="button"
                       className="exec-usr-btn"
@@ -323,7 +327,7 @@ export function ResearchVisibilityPanel({ client = researchVisibility }: { clien
                     >
                       Revoke
                     </button>
-                  </>
+                  </div>
                 ),
             },
           ]}
@@ -358,116 +362,125 @@ export function ResearchVisibilityPanel({ client = researchVisibility }: { clien
         <form
           id={formId}
           noValidate
-          className="exec-usr-note"
+          className="exec-rv-form"
           aria-label={draft.mode === "grant" ? "Grant Research visibility" : `Edit Research visibility ${draft.username}`}
           onSubmit={(event) => {
             event.preventDefault();
             submitDraft();
           }}
         >
-          {draft.mode === "grant" ? (
-            <label className="exec-usr-field">
-              Account{" "}
+          <div className="exec-rv-form-head">
+            <span className="exec-rv-form-title">
+              {draft.mode === "grant" ? "Grant cross-workspace Research access" : `Editing cross-workspace Research access for @${draft.username}`}
+            </span>
+          </div>
+          <div className="exec-rv-form-grid">
+            {draft.mode === "grant" ? (
+              <label className="exec-rv-field">
+                <span className="exec-rv-field-label">Account</span>
+                <select
+                  className="exec-usr-select"
+                  value={draft.username}
+                  onChange={(e) => setDraft((prev) => prev && { ...prev, username: e.target.value })}
+                >
+                  <option value="">Choose an account</option>
+                  {grantableUsers.map((u) => (
+                    <option key={u.userId} value={u.username}>
+                      {u.displayName && u.displayName !== u.username ? `${u.displayName} (${u.username})` : u.username} ({u.status})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+            <label className="exec-rv-field">
+              <span className="exec-rv-field-label">Workspace scope</span>
               <select
                 className="exec-usr-select"
-                value={draft.username}
-                onChange={(e) => setDraft((prev) => prev && { ...prev, username: e.target.value })}
+                value={draft.scope}
+                onChange={(e) =>
+                  setDraft(
+                    (prev) =>
+                      prev && {
+                        ...prev,
+                        scope: e.target.value === "SPECIFIC_WORKSPACES" ? "SPECIFIC_WORKSPACES" : "ALL_WORKSPACES",
+                      },
+                  )
+                }
               >
-                <option value="">Choose an account</option>
-                {grantableUsers.map((u) => (
-                  <option key={u.userId} value={u.username}>
-                    {u.displayName && u.displayName !== u.username ? `${u.displayName} (${u.username})` : u.username} ({u.status})
-                  </option>
-                ))}
+                <option value="ALL_WORKSPACES">All Research workspaces</option>
+                <option value="SPECIFIC_WORKSPACES">Specific workspaces only</option>
               </select>
             </label>
-          ) : (
-            <p>
-              Editing cross-workspace Research access for <strong>{draft.username}</strong>.
-            </p>
-          )}
-          <label className="exec-usr-field">
-            Workspace scope{" "}
-            <select
-              className="exec-usr-select"
-              value={draft.scope}
-              onChange={(e) =>
-                setDraft(
-                  (prev) =>
-                    prev && {
-                      ...prev,
-                      scope: e.target.value === "SPECIFIC_WORKSPACES" ? "SPECIFIC_WORKSPACES" : "ALL_WORKSPACES",
-                    },
-                )
-              }
-            >
-              <option value="ALL_WORKSPACES">All Research workspaces</option>
-              <option value="SPECIFIC_WORKSPACES">Specific workspaces only</option>
-            </select>
-          </label>
-          <label className="exec-usr-field">
-            Access level{" "}
-            <select
-              className="exec-usr-select"
-              value={draft.accessLevel}
-              onChange={(e) =>
-                setDraft(
-                  (prev) =>
-                    prev && {
-                      ...prev,
-                      accessLevel: e.target.value === "FULL_ACCESS" ? "FULL_ACCESS" : "READ_ONLY",
-                    },
-                )
-              }
-            >
-              <option value="READ_ONLY">Read only (view runs, evidence, reports)</option>
-              <option value="FULL_ACCESS">Full access (view, preflight, launch runs)</option>
-            </select>
-          </label>
+            <label className="exec-rv-field">
+              <span className="exec-rv-field-label">Access level</span>
+              <select
+                className="exec-usr-select"
+                value={draft.accessLevel}
+                onChange={(e) =>
+                  setDraft(
+                    (prev) =>
+                      prev && {
+                        ...prev,
+                        accessLevel: e.target.value === "FULL_ACCESS" ? "FULL_ACCESS" : "READ_ONLY",
+                      },
+                  )
+                }
+              >
+                <option value="READ_ONLY">Read only (view runs, evidence, reports)</option>
+                <option value="FULL_ACCESS">Full access (view, preflight, launch runs)</option>
+              </select>
+            </label>
+            <label className="exec-rv-field">
+              <span className="exec-rv-field-label">Audit note</span>
+              <input
+                className="exec-usr-input"
+                type="text"
+                maxLength={240}
+                placeholder="Optional reason for grant"
+                value={draft.note}
+                onChange={(e) => setDraft((prev) => prev && { ...prev, note: e.target.value })}
+              />
+            </label>
+          </div>
           {draft.scope === "SPECIFIC_WORKSPACES" ? (
-            <fieldset>
-              <legend>Select accessible Research workspaces</legend>
-              {data.workspaces.map((ws) => (
-                <label key={ws.workspaceId} style={{ display: "block", marginBottom: 4 }}>
-                  <input
-                    type="checkbox"
-                    checked={draft.workspaceIds.includes(ws.workspaceId)}
-                    onChange={() => toggleWorkspace(ws.workspaceId)}
-                  />{" "}
-                  {ws.name} {ws.ownerUsername ? `(@${ws.ownerUsername})` : ""} · {ws.runCount} runs · {ws.alphaCount} alphas
-                </label>
-              ))}
+            <fieldset className="exec-rv-ws-fieldset">
+              <legend className="exec-rv-field-label">Select accessible Research workspaces</legend>
+              <div className="exec-rv-ws-list">
+                {data.workspaces.map((ws) => (
+                  <label key={ws.workspaceId} className="exec-rv-ws-option">
+                    <input
+                      type="checkbox"
+                      checked={draft.workspaceIds.includes(ws.workspaceId)}
+                      onChange={() => toggleWorkspace(ws.workspaceId)}
+                    />
+                    <span>
+                      {ws.name} {ws.ownerUsername ? `(@${ws.ownerUsername})` : ""} · {ws.runCount} runs · {ws.alphaCount} alphas
+                    </span>
+                  </label>
+                ))}
+              </div>
             </fieldset>
           ) : null}
-          <label className="exec-usr-field">
-            Audit note{" "}
-            <input
-              className="exec-usr-input"
-              type="text"
-              maxLength={240}
-              placeholder="Optional reason for grant"
-              value={draft.note}
-              onChange={(e) => setDraft((prev) => prev && { ...prev, note: e.target.value })}
-            />
-          </label>
           {draftError ? (
-            <p role="alert" data-testid="rv-draft-error">
+            <p className="exec-usr-alert" role="alert" data-testid="rv-draft-error">
               {draftError}
             </p>
           ) : null}
-          <button type="submit" className="exec-usr-btn" aria-busy={busy}>
-            {draft.mode === "grant" ? "Save grant" : "Save changes"}
-          </button>{" "}
-          <button
-            type="button"
-            className="exec-usr-btn"
-            onClick={() => {
-              setDraft(null);
-              setDraftError(null);
-            }}
-          >
-            Cancel
-          </button>
+          <div className="exec-rv-form-actions">
+            <button type="submit" className="exec-usr-btn" data-variant="primary" aria-busy={busy}>
+              {draft.mode === "grant" ? "Save grant" : "Save changes"}
+            </button>
+            <button
+              type="button"
+              className="exec-usr-btn"
+              onClick={() => {
+                setDraft(null);
+                setDraftError(null);
+              }}
+            >
+              Cancel
+            </button>
+          </div>
         </form>
       ) : (
         <button
@@ -495,38 +508,42 @@ export function ResearchVisibilityPanel({ client = researchVisibility }: { clien
 
       {needPassword ? (
         <form
-          className="exec-usr-note"
+          className="exec-rv-form"
           aria-label="Confirm Research visibility change with your password"
           onSubmit={(e) => {
             e.preventDefault();
             void submitPassword();
           }}
         >
-          <p>Step-up authentication required: enter your password to confirm this Research visibility change.</p>
-          <label className="exec-usr-field">
-            Password{" "}
-            <input
-              className="exec-usr-input"
-              type="password"
-              autoComplete="off"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </label>{" "}
-          <button type="submit" className="exec-usr-btn" aria-busy={busy}>
-            Confirm and apply
-          </button>{" "}
-          <button
-            type="button"
-            className="exec-usr-btn"
-            onClick={() => {
-              setNeedPassword(false);
-              setPending(null);
-              setPassword("");
-            }}
-          >
-            Cancel
-          </button>
+          <p className="exec-rv-form-title">Step-up authentication required: enter your password to confirm this Research visibility change.</p>
+          <div className="exec-rv-form-grid">
+            <label className="exec-rv-field">
+              <span className="exec-rv-field-label">Password</span>
+              <input
+                className="exec-usr-input"
+                type="password"
+                autoComplete="off"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </label>
+          </div>
+          <div className="exec-rv-form-actions">
+            <button type="submit" className="exec-usr-btn" data-variant="primary" aria-busy={busy}>
+              Confirm and apply
+            </button>
+            <button
+              type="button"
+              className="exec-usr-btn"
+              onClick={() => {
+                setNeedPassword(false);
+                setPending(null);
+                setPassword("");
+              }}
+            >
+              Cancel
+            </button>
+          </div>
         </form>
       ) : null}
 
