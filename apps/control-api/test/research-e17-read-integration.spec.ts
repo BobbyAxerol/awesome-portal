@@ -95,6 +95,20 @@ describe("E17 immutable imported read alignment", () => {
       { FEATURE_RESEARCH_FREEZE: "true" } as never).detail(scope, row.runId, {}))
       .rejects.toMatchObject({ code: "RESEARCH_FREEZE_UNAVAILABLE", status: 503 });
   });
+  it("binds a v2 QuantBT bundle alpha with 52 fixed parameters (beyond the v1 cap of 12)", () => {
+    const row = importedRow();
+    const fixed = Object.fromEntries(Array.from({ length: 52 }, (_, i) => [`p_${String(i).padStart(2, "0")}`, i]));
+    row.importedAlphaVersion!.declaredContract = {
+      schema_version: "research.alpha-source.v2", entrypoint: "generate_signals", timeframes: ["1h"],
+      required_columns: ["open", "high", "low", "close", "volume"], warmup_bars: 300, determinism: { seed_required: true },
+      parameter_space: Object.fromEntries(Object.entries(fixed).map(([name, value]) => [name, { kind: "fixed", value }])),
+    };
+    const work = (row.legacyRequest as any).research;
+    work.imported_parameters = fixed;
+    const binding = importedAlphaReadBinding(row);
+    expect(binding).not.toBeNull();
+    expect(binding!.public.parameters).toHaveLength(52);
+  });
   it.each(["version", "source", "parameter", "categorical", "profile"])("rejects immutable %s drift", (kind) => {
     const row = importedRow(); const work = (row.legacyRequest as any).research;
     if (kind === "version") row.importedAlphaVersion!.alphaVersionId = "av_other";

@@ -18,7 +18,7 @@ export const ImportedAlphaReadBindingSchema = z.object({
     name: z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,63}$/),
     kind: z.enum(["fixed", "int_range", "float_range", "categorical"]),
     value: z.union([z.string().max(4096), z.number().finite(), z.boolean()]),
-  }).strict()).max(12),
+  }).strict()).max(64),
 }).strict();
 
 function record(value: unknown): Record<string, unknown> | null {

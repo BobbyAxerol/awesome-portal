@@ -349,7 +349,7 @@
         },
         "parameter_space": {
           "type": "object",
-          "maxProperties": 12,
+          "maxProperties": 64,
           "propertyNames": {
             "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
           },

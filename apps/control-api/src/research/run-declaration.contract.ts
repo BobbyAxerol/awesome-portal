@@ -18,7 +18,7 @@ export const RunAlphaDeclarationSchema = z.object({
   warmup_bars: z.number().int().min(0).max(100_000),
   determinism: z.object({ seed_required: z.boolean() }).strict(),
   parameter_space: z.record(z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,63}$/), Parameter)
-    .refine(value => Object.keys(value).length <= 12),
+    .refine(value => Object.keys(value).length <= 64),
 }).strict();
 const Override = z.union([
   z.object({ kind: z.literal("pin"), name: Id, value: z.union([z.string().max(191), z.number().finite(), z.boolean()]) }).strict(),
