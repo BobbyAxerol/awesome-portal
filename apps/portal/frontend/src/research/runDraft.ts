@@ -1519,3 +1519,56 @@ export function patchQ130AccountConfig(draft: RunDraft, update: Partial<Q130Acco
   }
   return { optimizationConfigOverrides: next };
 }
+
+const DAY_MS_DRAFT = 86_400_000;
+
+function formatUtcMinute(ms: number): string {
+  return new Date(ms).toISOString().slice(0, 16);
+}
+
+function frequencyStepMs(frequency: string): number {
+  switch (frequency) {
+    case "weekly":
+      return 7 * DAY_MS_DRAFT;
+    case "monthly":
+      return 30 * DAY_MS_DRAFT;
+    case "quarterly":
+      return 90 * DAY_MS_DRAFT;
+    case "semi_yearly":
+      return 180 * DAY_MS_DRAFT;
+    case "yearly":
+      return 365 * DAY_MS_DRAFT;
+    default:
+      return 90 * DAY_MS_DRAFT;
+  }
+}
+
+/**
+ * Computes a valid UTC `walkForward.splitMode` strictly inside `(start, endExclusive)`.
+ * When `maxFolds === 1` (e.g. Mode 5 Full-Set), places the first OOS instant one frequency period
+ * before `endExclusive` so the outer fold plan yields a single fold.
+ */
+export function computeValidFirstOos(
+  start: string,
+  endExclusive: string,
+  frequency: string,
+  maxFolds: number | null,
+  existingSplit?: string,
+): string {
+  const s = utcMs(start);
+  const e = utcMs(endExclusive);
+  if (s === null || e === null || e <= s) return existingSplit ?? "";
+  if (maxFolds === 1) {
+    const candidate = e - frequencyStepMs(frequency);
+    const raw = candidate > s ? candidate : s + Math.floor((e - s) * 0.75);
+    const snapped = Math.floor(raw / DAY_MS_DRAFT) * DAY_MS_DRAFT;
+    const bounded = snapped > s && snapped < e ? snapped : Math.floor((s + e) / 2);
+    return bounded > s && bounded < e ? formatUtcMinute(bounded) : formatUtcMinute(s);
+  }
+  const cur = existingSplit ? utcMs(existingSplit) : null;
+  if (cur !== null && cur > s && cur < e) return existingSplit!;
+  const target = s + Math.floor((e - s) * 0.65);
+  const snapped = Math.floor(target / DAY_MS_DRAFT) * DAY_MS_DRAFT;
+  const bounded = snapped > s && snapped < e ? snapped : Math.floor((s + e) / 2);
+  return formatUtcMinute(bounded);
+}

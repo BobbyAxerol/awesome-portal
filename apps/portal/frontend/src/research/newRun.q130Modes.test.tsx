@@ -7,6 +7,7 @@ import {
   DEFAULT_Q130_ACCOUNT_CONFIG,
   DEFAULT_Q130_SELECTOR,
   OKX_CORE_5_SYMBOLS,
+  computeValidFirstOos,
   defaultRouteParamsFor,
   isUntouched,
   parameterEntriesFrom,
@@ -392,5 +393,54 @@ describe("NewRun QuantBT 1.3.0 mode strip, basket selector, and account config p
     expect(validateParameters(baseDraft({ parameters: [tampered, ...entries.slice(1)] }), LIMITS)).toBe(
       "arch_id: pin value outside declared space — refused",
     );
+  });
+
+  it("computeValidFirstOos keeps first OOS strictly inside (start, endExclusive) and aligns 1-fold Mode 5 windows", () => {
+    expect(computeValidFirstOos("2020-01-01T00:00", "2025-01-01T00:00", "quarterly", 1, "2026-01-01T00:00")).toBe("2024-10-03T00:00");
+    expect(computeValidFirstOos("2025-01-01T00:00", "2025-02-01T00:00", "quarterly", 1, "2026-01-01T00:00")).toBe("2025-01-24T00:00");
+    expect(computeValidFirstOos("2022-01-01T00:00", "2026-01-01T00:00", "quarterly", 8, "2024-06-01T00:00")).toBe("2024-06-01T00:00");
+    expect(computeValidFirstOos("2022-01-01T00:00", "2024-01-01T00:00", "quarterly", 8, "2026-01-01T00:00")).toBe("2023-04-20T00:00");
+
+    let current = baseDraft({
+      protocol: "advanced",
+      walkForward: {
+        start: "2020-01-01T00:00",
+        endExclusive: "2026-06-01T00:00",
+        splitMode: "2026-01-01T00:00",
+        frequency: "quarterly",
+        windowMode: "expanding",
+      },
+      optimizationMode: "mode_5_full_robust",
+      optimizationSchedule: "global",
+      optimizationConfigOverrides: { q130_mode: "mode5_fullset" },
+    });
+    render(
+      <NewRun
+        draft={current}
+        patch={(change) => {
+          current = { ...current, ...change };
+        }}
+        limits={LIMITS}
+        atlas={ATLAS}
+        atlasState={researchState({ kind: "ok", rowCount: 1 })}
+        preflight={null}
+        preflightState={researchState({ kind: "ok", rowCount: 0 })}
+        onRunPreflight={vi.fn()}
+        mayCreateRun={false}
+        canSubmit={false}
+        created={null}
+        createState={researchState({ kind: "ok", rowCount: 0 })}
+        outcomeUnknown={false}
+        onSubmit={vi.fn()}
+        onRecheck={vi.fn()}
+      />,
+    );
+    fireEvent.click(document.querySelector('[data-step-pill="windows"]') as HTMLElement);
+    const endInput = document.querySelector('input[aria-label="Analysis end exclusive"]') as HTMLInputElement;
+    expect(endInput).not.toBeNull();
+    fireEvent.change(endInput, { target: { value: "2025-01-01" } });
+    expect(current.walkForward.endExclusive).toBe("2025-01-01T00:00");
+    expect(current.walkForward.splitMode < current.walkForward.endExclusive).toBe(true);
+    expect(current.walkForward.splitMode > current.walkForward.start).toBe(true);
   });
 });

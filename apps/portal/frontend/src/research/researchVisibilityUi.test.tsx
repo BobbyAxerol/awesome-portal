@@ -322,4 +322,68 @@ describe("Research Cross-Workspace Attribution & Profiles UI", () => {
       expect(seedInput?.value).toBe("42");
     });
   });
+
+  it("AlphaProfilesPicker prioritizes runnable ACTIVE profiles, hides non-runnable behind a toggle, and disables Use profile on dead versions", () => {
+    const vRunnable: RegistryEntry = {
+      ...BASE_ENTRY,
+      alpha_id: "alpha-mix",
+      alpha_version_id: "av_run",
+      version_label: "v1.0.2",
+      lifecycle_state: "ACTIVE",
+      registered_at_utc_ms: 1_700_000_000_000,
+    };
+    const vDead: RegistryEntry = {
+      ...BASE_ENTRY,
+      alpha_id: "alpha-mix",
+      alpha_version_id: "av_dead",
+      version_label: "v1.0.3",
+      lifecycle_state: "ACTIVE",
+      registered_at_utc_ms: 1_720_000_000_000,
+    };
+    const bindings = new Map([
+      [
+        "av_run",
+        {
+          schema_version: "research.run-version-options.v1",
+          context: { alpha_id: "alpha-mix", alpha_version_id: "av_run" },
+          declared_timeframes: ["1h"],
+          routes: [{ execution_route: "pct_equity", state: "COMPATIBLE", compatible_timeframes: ["1h"], compatible_recipe_keys: ["r1", "r2"], reason_code: null }],
+        },
+      ],
+      [
+        "av_dead",
+        {
+          schema_version: "research.run-version-options.v1",
+          context: { alpha_id: "alpha-mix", alpha_version_id: "av_dead" },
+          declared_timeframes: ["1h"],
+          routes: [],
+        },
+      ],
+    ]) as never;
+
+    expect(primaryVersionIdFor([vDead, vRunnable], bindings)).toBe("av_run");
+
+    render(
+      <MemoryRouter>
+        <AlphaProfilesPicker
+          draft={{ bound: true, alphaId: "alpha-mix", alphaVersionId: "" }}
+          registry={[vDead, vRunnable]}
+          bindingsByVersion={bindings}
+          onSelectAlpha={vi.fn()}
+          onUseProfile={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+
+    expect(document.querySelector("[data-alpha-profile='av_run']")).not.toBeNull();
+    expect(document.querySelector("[data-profile-primary-badge='av_run']")).not.toBeNull();
+    expect(document.querySelector("[data-alpha-profile='av_dead']")).toBeNull();
+
+    fireEvent.click(document.querySelector("[data-toggle-non-runnable]")!);
+    expect(document.querySelector("[data-alpha-profile='av_dead']")).not.toBeNull();
+    expect(document.querySelector("[data-profile-non-runnable='av_dead']")?.textContent).toBe("NO RUNNABLE MODE");
+    const deadBtn = document.querySelector("[data-use-profile='av_dead']") as HTMLButtonElement;
+    expect(deadBtn.disabled).toBe(true);
+    expect(deadBtn.textContent).toBe("No runnable mode");
+  });
 });

@@ -115,6 +115,7 @@ import {
   SWEEP_CEILING,
   adoptGuardDefaults,
   applyCoveragePrefillFor,
+  computeValidFirstOos,
   draftIsEmpty,
   validateWindows,
   guardAppliesNoProtection,
@@ -616,7 +617,15 @@ function ContextStep({
           {draft.bound ? (
             <select className={INPUT_CLASS} style={inputStyle()} value={draft.alphaVersionId} onChange={(event) => patch({ alphaVersionId: event.target.value })} aria-label="Alpha version" data-version-selector disabled={registry.length === 0 || !draft.alphaId} title={registry.length === 0 ? "No registry entry is available for the bound declaration." : !draft.alphaId ? "Select an alpha first." : undefined}>
               <option value="">Select a version</option>
-              {registry.filter((entry) => entry.alpha_id === draft.alphaId).sort((a, b) => b.registered_at_utc_ms - a.registered_at_utc_ms).map((entry) => <option key={entry.alpha_version_id} value={entry.alpha_version_id} title={`declares timeframes ${(entry.declaration?.timeframes ?? []).join(", ") || "none"} · source ${entry.source_digest_prefix}`}>{entry.version_label} · {entry.lifecycle_state} · {(entry.declaration?.timeframes ?? []).join(" ") || "no timeframes"}{bindingWords(entry) !== null ? ` · ${bindingWords(entry)}` : ""}{supersededBy(entry) !== null ? ` · replaced by ${supersededBy(entry)}` : ""}</option>)}
+              {registry.filter((entry) => entry.alpha_id === draft.alphaId).sort((a, b) => b.registered_at_utc_ms - a.registered_at_utc_ms).map((entry) => {
+                const routeWords = bindingWords(entry);
+                const routeTag = routeWords === "no open route" ? "no runnable mode" : routeWords;
+                return (
+                  <option key={entry.alpha_version_id} value={entry.alpha_version_id} title={`declares timeframes ${(entry.declaration?.timeframes ?? []).join(", ") || "none"} · source ${entry.source_digest_prefix}`}>
+                    {entry.version_label} · {entry.lifecycle_state} · {(entry.declaration?.timeframes ?? []).join(" ") || "no timeframes"}{routeTag !== null ? ` · ${routeTag}` : ""}{supersededBy(entry) !== null ? ` · replaced by ${supersededBy(entry)}` : ""}
+                  </option>
+                );
+              })}
             </select>
           ) : <input className={INPUT_CLASS} style={inputStyle()} value={draft.alphaVersionId} onChange={(event) => patch({ alphaVersionId: event.target.value })} aria-label="Alpha version" />}
         </Field>
@@ -892,17 +901,52 @@ function ProtocolToggle({ draft, patch }: { draft: RunDraft; patch: (change: Par
   );
 }
 
-function QuantBt130ModeStrip({ draft, patch }: { draft: RunDraft; patch: (change: Partial<RunDraft>) => void }) {
+function QuantBt130ModeStrip({
+  draft,
+  patch,
+  recipes = [],
+  profile = null,
+}: {
+  draft: RunDraft;
+  patch: (change: Partial<RunDraft>) => void;
+  recipes?: readonly import("./runRecipes").Recipe[];
+  profile?: ProfilePins | null;
+}) {
   const activeMode = readQ130Mode(draft);
   const activeMeta = Q130_BACKTEST_MODES.find((item) => item.id === activeMode) ?? Q130_BACKTEST_MODES[0];
   const selectedSymbols = readQ130Symbols(draft);
   const symbolPool = Array.from(new Set([...OKX_CORE_5_SYMBOLS, ...selectedSymbols]));
+  const mode5Recipe = recipes.find((r) => r.enabled && r.optimizationMode === "mode_5_full_robust") ?? null;
+  const mode5Trials = mode5Recipe?.profile?.trials ?? profile?.trials ?? null;
 
   const toggleSymbol = (sym: string) => {
     const exists = selectedSymbols.includes(sym);
     const next = exists ? selectedSymbols.filter((item) => item !== sym) : [...selectedSymbols, sym];
     if (next.length === 0) return;
     patch(patchQ130Symbols(draft, next));
+  };
+
+  const handleModeClick = (modeId: (typeof Q130_BACKTEST_MODES)[number]["id"]) => {
+    const baseModePatch = patchQ130Mode(draft, modeId);
+    if (modeId === "mode5_fullset" && mode5Recipe) {
+      const recipePatch = mode5Recipe.patch(draft);
+      const nextWf = { ...(recipePatch.walkForward ?? draft.walkForward) };
+      const freq = nextWf.frequency || mode5Recipe.frequencyDefault || "quarterly";
+      const nextSplit =
+        nextWf.start && nextWf.endExclusive
+          ? computeValidFirstOos(nextWf.start, nextWf.endExclusive, freq, mode5Recipe.profile?.folds?.max ?? 1, nextWf.splitMode)
+          : nextWf.splitMode;
+      patch({
+        ...recipePatch,
+        ...baseModePatch,
+        walkForward: {
+          ...nextWf,
+          ...(nextSplit ? { splitMode: nextSplit } : {}),
+        },
+      });
+      return;
+    }
+    patch(baseModePatch);
   };
 
   return (
@@ -929,7 +973,7 @@ function QuantBt130ModeStrip({ draft, patch }: { draft: RunDraft; patch: (change
               data-q130-mode={item.id}
               data-selected={selected}
               title={item.summary}
-              onClick={() => patch(patchQ130Mode(draft, item.id))}
+              onClick={() => handleModeClick(item.id)}
               className="mono rounded-[5px] border px-2.5 py-1 text-[10px]"
               style={{
                 borderColor: selected ? "var(--accent)" : "var(--line)",
@@ -962,7 +1006,7 @@ function QuantBt130ModeStrip({ draft, patch }: { draft: RunDraft; patch: (change
             ))}
           </select>
           <span className="mono text-[9.5px]" style={{ color: "var(--ink-faint)" }}>
-            Set Step 7 Trials 1–64
+            {mode5Trials ? `Admitted Step 7 Trials ${mode5Trials.min}–${mode5Trials.max}` : "Set Step 7 Trials 1–64"}
           </span>
         </div>
       ) : null}
@@ -1931,12 +1975,31 @@ function WindowsStep({
   /* The run types of this Alpha for this context (one GET per ACTIVE sibling version, cached): picking one switches the version. */
   /* The server names what each version binds (`version-options`); an older server without it is read version by version through the setup. */
   const versionOptions = useVersionOptions(draft.bound && draft.alphaId !== "", registry, { workspaceId, alphaId: draft.alphaId });
-  const versionRoutes = useMemo(
-    () => new Map([...versionOptions.byVersion].map(([id, options]) => [id, compatibleRoutes(options, draft.timeframe || null)] as const)),
-    [versionOptions.byVersion, draft.timeframe],
+  const versionRoutes = useMemo(() => {
+    const map = new Map([...versionOptions.byVersion].map(([id, options]) => [id, compatibleRoutes(options, draft.timeframe || null)] as const));
+    if (setup.status === "served" && setup.options && draft.alphaVersionId !== "") {
+      const enabledProfiles = setup.options.profiles.filter((item) => item.state === "ENABLED");
+      map.set(draft.alphaVersionId, {
+        routes: [...new Set(enabledProfiles.map((item) => item.execution_route))],
+        recipes: enabledProfiles.length,
+      });
+    }
+    return map;
+  }, [versionOptions.byVersion, draft.timeframe, setup.status, setup.options, draft.alphaVersionId]);
+  const runTypeProbe = useRunTypes(
+    setup.status === "served",
+    registry,
+    setupContextFrom(draft, workspaceId),
+    { versionId: draft.alphaVersionId, options: setup.options },
   );
-  const runTypeProbe = useRunTypes(setup.status === "served" && versionOptions.status === "absent", registry, setupContextFrom(draft, workspaceId), { versionId: draft.alphaVersionId, options: setup.options });
-  const runTypes = runTypesFrom(versionOptions.status === "ready" ? versionRoutes : runTypeProbe.probed, registry.filter((entry) => entry.alpha_id === draft.alphaId), draft.alphaVersionId);
+  const effectiveRoutes = useMemo(() => {
+    if (runTypeProbe.probed.size === 0) return versionRoutes;
+    const merged = new Map(versionRoutes);
+    for (const [id, info] of runTypeProbe.probed) merged.set(id, info);
+    return merged;
+  }, [versionRoutes, runTypeProbe.probed]);
+  const runTypes = runTypesFrom(effectiveRoutes, registry.filter((entry) => entry.alpha_id === draft.alphaId), draft.alphaVersionId);
+  const runnableSiblings = runTypes.filter((item) => item.recipes > 0 && item.versionId !== draft.alphaVersionId);
   const recipesOffered = setup.status === "served" && recipes.some((recipe) => recipe.enabled);
   const defaultRecipe = recipes.find((recipe) => recipe.enabled && recipe.protocol === draft.protocol && recipe.executionRoute === draft.executionRoute)
     ?? recipes.find((recipe) => recipe.enabled && recipe.protocol === draft.protocol)
@@ -2037,7 +2100,7 @@ function WindowsStep({
         </>
       ) : null}
       {recipesOffered ? null : <ProtocolToggle draft={draft} patch={setup.status === "served" ? switchProtocol : patch} />}
-      <QuantBt130ModeStrip draft={draft} patch={patch} />
+      <QuantBt130ModeStrip draft={draft} patch={patch} recipes={recipes} profile={profile} />
       {setup.status !== "served" ? <WindowPrefillNote draft={draft} plan={prefillPlan} warmupBars={warmupBars} /> : null}
       {draft.protocol === "three_window_decay" ? (
         <div className="flex flex-col gap-2" data-three-window>
@@ -2079,19 +2142,97 @@ function WindowsStep({
           {(["is", "oos", "holdout"] as const).map((key) => <EstimateFieldRefusal key={key} status={estimateStatus} owns="windows" key2={key} />)}
           <EarliestStartOffer estimate={servedEstimate} start={draft.windows.is.start} onUse={(instant) => patch({ windows: windowsFromEdges({ ...edgesOf(draft)!, a: instant }), ...touchPatch(draft, "is.start") })} />
         </div>
-      ) : (
+      ) : (() => {
+        const maxFolds = profile?.folds?.max ?? (readQ130Mode(draft) === "mode5_fullset" ? 1 : null);
+        const effFreq = draft.walkForward.frequency || options?.frequency_default || "quarterly";
+        const advBounds = verifiedRange ?? (() => {
+          const cr = coverageRange(prefillPlan);
+          if (!cr) return null;
+          const nowDay = Math.floor(Date.now() / 86_400_000) * 86_400_000;
+          const capTo = Math.min(cr.to, nowDay);
+          return capTo > cr.from ? { from: cr.from, to: capTo } : { from: cr.from, to: cr.to };
+        })();
+        const updateAdvDates = (nextStart: string, nextEnd: string, nextFreq: string, touched?: PrefillField) => {
+          const curSplitMs = utcMs(draft.walkForward.splitMode);
+          const sMs = utcMs(nextStart);
+          const eMs = utcMs(nextEnd);
+          const needsSplitClamp =
+            sMs !== null &&
+            eMs !== null &&
+            eMs > sMs &&
+            (maxFolds === 1 || curSplitMs === null || curSplitMs <= sMs || curSplitMs >= eMs);
+          const nextSplit = needsSplitClamp
+            ? computeValidFirstOos(nextStart, nextEnd, nextFreq, maxFolds, draft.walkForward.splitMode)
+            : draft.walkForward.splitMode;
+          patch({
+            walkForward: {
+              ...draft.walkForward,
+              start: nextStart,
+              endExclusive: nextEnd,
+              splitMode: nextSplit,
+            },
+            ...(touched ? touchPatch(draft, touched) : {}),
+          });
+        };
+        const applyAdvPreset = (days: number | null) => {
+          if (!advBounds) return;
+          const dayMs = 86_400_000;
+          const endDay = Math.floor(advBounds.to / dayMs) * dayMs;
+          const floorDay = Math.ceil(advBounds.from / dayMs) * dayMs;
+          const capDays = profile?.maxSpanDays ?? 3650;
+          const spanDays = days === null ? capDays : Math.min(days, capDays);
+          const startDay = Math.max(floorDay, endDay - spanDays * dayMs);
+          if (endDay <= startDay) return;
+          const nextStart = `${new Date(startDay).toISOString().slice(0, 10)}T00:00`;
+          const nextEnd = `${new Date(endDay).toISOString().slice(0, 10)}T00:00`;
+          const nextSplit = computeValidFirstOos(nextStart, nextEnd, effFreq, maxFolds, draft.walkForward.splitMode);
+          patch({
+            walkForward: {
+              ...draft.walkForward,
+              start: nextStart,
+              endExclusive: nextEnd,
+              splitMode: nextSplit,
+            },
+            ...touchPatch(draft, "walkForward.start"),
+            ...touchPatch(draft, "walkForward.endExclusive"),
+          });
+        };
+        return (
         <div className="flex flex-wrap gap-2.5" data-advanced-window>
           <div className="w-full"><WindowSetupBar draft={draft} patch={patch} setup={setup} profileId={suggestionProfile?.profileId ?? null} unavailableReason={unavailableReason} workspaceId={workspaceId} range={verifiedRange} onProposal={setProposal} /></div>
+          {advBounds ? (
+            <div className="flex w-full flex-wrap items-center gap-1.5" data-adv-presets>
+              <span className="mono text-[9.5px] uppercase tracking-[.06em]" style={{ color: "var(--ink-faint)" }}>Range</span>
+              {([
+                ["90D", 90],
+                ["1Y", 365],
+                ["2Y", 730],
+                ["5Y", 1825],
+                ["Max", null],
+              ] as const).map(([label, spanDays]) => (
+                <button
+                  key={label}
+                  type="button"
+                  data-adv-preset={label}
+                  onClick={() => applyAdvPreset(spanDays)}
+                  className="mono rounded-[5px] border px-2 py-0.5 text-[10px]"
+                  style={{ borderColor: "var(--line)", background: "var(--paper-raised)", color: "var(--ink-soft)" }}
+                >
+                  {label}
+                </button>
+              ))}
+              {maxFolds === 1 ? (
+                <span className="mono text-[9.5px]" style={{ color: "var(--ink-faint)" }}>
+                  Auto-aligns First OOS to 1 fold
+                </span>
+              ) : null}
+            </div>
+          ) : null}
           <Field minWidth={INSTANT_FIELD_WIDTH} label="Analysis start" hint={prefillHint(draft, "walkForward.start")}>
             <DateInput
               style={inputStyle(refusedAt(estimateStatus, "walk_forward", "start"))}
               value={draft.walkForward.start}
-              onChange={(value) =>
-                patch({
-                  walkForward: { ...draft.walkForward, start: value },
-                  ...touchPatch(draft, "walkForward.start"),
-                })
-              }
+              onChange={(value) => updateAdvDates(value, draft.walkForward.endExclusive, effFreq, "walkForward.start")}
               label="Analysis start"
             />
           </Field>
@@ -2099,12 +2240,7 @@ function WindowsStep({
             <DateInput
               style={inputStyle(refusedAt(estimateStatus, "walk_forward", "end_exclusive"))}
               value={draft.walkForward.endExclusive}
-              onChange={(value) =>
-                patch({
-                  walkForward: { ...draft.walkForward, endExclusive: value },
-                  ...touchPatch(draft, "walkForward.endExclusive"),
-                })
-              }
+              onChange={(value) => updateAdvDates(draft.walkForward.start, value, effFreq, "walkForward.endExclusive")}
               label="Analysis end exclusive"
             />
           </Field>
@@ -2124,7 +2260,14 @@ function WindowsStep({
             fallback={options?.frequency_default ?? ""}
             minWidth={120}
             pinnedBy={family.length > 1 ? undefined : pinnedBy(profile, profile?.granularity ?? null, draft.walkForward.frequency || options?.frequency_default || "")}
-            onChange={(frequency) => patch({ walkForward: { ...draft.walkForward, ...walkForwardChoice("frequency", frequency) } })}
+            onChange={(frequency) => {
+              const wfChoice = walkForwardChoice("frequency", frequency);
+              const nextSplit =
+                maxFolds === 1 && draft.walkForward.start && draft.walkForward.endExclusive
+                  ? computeValidFirstOos(draft.walkForward.start, draft.walkForward.endExclusive, frequency, maxFolds, draft.walkForward.splitMode)
+                  : draft.walkForward.splitMode;
+              patch({ walkForward: { ...draft.walkForward, ...wfChoice, splitMode: nextSplit } });
+            }}
           />
           <PublishedSelect
             label="Window mode"
@@ -2195,7 +2338,8 @@ function WindowsStep({
             </div>
           ) : null}
         </div>
-      )}
+        );
+      })()}
 
       {profile?.enabled && (profile.folds !== null || profile.maxSpanDays !== null) ? (
         <p className="mono text-[9.5px]" style={{ color: "var(--ink-soft)" }} title={`profile ${profile.profileId}`} data-profile-folds={profile.profileId}>
@@ -2214,9 +2358,27 @@ function WindowsStep({
       ) : null}
 
       {contextClosure(setup.options) !== null ? (
-        <p className="mono text-[10px]" style={{ color: "var(--role-holdout)" }} data-context-closed={contextClosure(setup.options)!.reasonCode} role="status">
-          No profile runs this Alpha on {draft.symbol || "this symbol"} {draft.timeframe} · {setupReasonWords(contextClosure(setup.options)!.reasonCode)}. Change the timeframe, symbol or dataset on Market data: that, not the mode, closes every option below.
-        </p>
+        <div className="flex flex-col gap-1.5" data-context-closed={contextClosure(setup.options)!.reasonCode} role="status">
+          <p className="mono text-[10px]" style={{ color: "var(--role-holdout)" }}>
+            No profile runs this Alpha on {draft.symbol || "this symbol"} {draft.timeframe} · {setupReasonWords(contextClosure(setup.options)!.reasonCode)}. Change the timeframe, symbol or dataset on Market data, or switch to a runnable edition below.
+          </p>
+          {runnableSiblings.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-1.5" data-switch-runnable-siblings>
+              {runnableSiblings.map((sibling) => (
+                <button
+                  key={sibling.versionId}
+                  type="button"
+                  data-switch-sibling={sibling.versionId}
+                  onClick={() => patch({ alphaVersionId: sibling.versionId, optimizationMode: "", optimizationSchedule: "", optunaTrials: "" })}
+                  className="mono rounded-[5px] border px-2 py-0.5 text-[10px] font-medium"
+                  style={{ borderColor: "var(--accent)", background: "var(--accent-soft)", color: "var(--accent)" }}
+                >
+                  Switch to {sibling.label}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
       ) : null}
 
       {/* Keep invalid schedules visible but disabled; the source explains why. */}

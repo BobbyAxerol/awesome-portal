@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link as RouterLink, useInRouterContext } from "react-router-dom";
 
 import type { RegistryEntry } from "./alphaImportClient";
@@ -26,11 +26,31 @@ function SafeLink({ to, children, ...rest }: { to: string; children: React.React
   return inRouter ? <RouterLink to={to} {...rest}>{children}</RouterLink> : <a href={to} {...rest}>{children}</a>;
 }
 
-export function primaryVersionIdFor(versions: readonly RegistryEntry[]): string | null {
+function versionRunability(entry: RegistryEntry, bindingsByVersion?: ReadonlyMap<string, VersionOptions>) {
+  const options = bindingsByVersion?.get(entry.alpha_version_id);
+  if (!options) return { known: false, runnable: entry.lifecycle_state === "ACTIVE", recipes: 0, routes: [] as readonly string[] };
+  const compat = compatibleRoutes(options, null);
+  return {
+    known: true,
+    runnable: compat.recipes > 0 && compat.routes.length > 0,
+    recipes: compat.recipes,
+    routes: compat.routes,
+  };
+}
+
+export function primaryVersionIdFor(
+  versions: readonly RegistryEntry[],
+  bindingsByVersion?: ReadonlyMap<string, VersionOptions>,
+): string | null {
   if (versions.length === 0) return null;
   const active = [...versions]
     .filter((entry) => entry.lifecycle_state === "ACTIVE")
-    .sort((a, b) => (b.declaration?.timeframes?.length ?? 0) - (a.declaration?.timeframes?.length ?? 0) || a.registered_at_utc_ms - b.registered_at_utc_ms);
+    .sort((a, b) => {
+      const ra = versionRunability(a, bindingsByVersion);
+      const rb = versionRunability(b, bindingsByVersion);
+      if (ra.runnable !== rb.runnable) return ra.runnable ? -1 : 1;
+      return (b.declaration?.timeframes?.length ?? 0) - (a.declaration?.timeframes?.length ?? 0) || a.registered_at_utc_ms - b.registered_at_utc_ms;
+    });
   if (active.length > 0) return active[0]!.alpha_version_id;
   return [...versions].sort((a, b) => b.registered_at_utc_ms - a.registered_at_utc_ms)[0]!.alpha_version_id;
 }
@@ -42,8 +62,14 @@ const LIFECYCLE_ORDER: Record<RegistryEntry["lifecycle_state"], number> = {
   ABANDONED: 3,
 };
 
-function sortedVersionsFor(versions: readonly RegistryEntry[]): readonly RegistryEntry[] {
+function sortedVersionsFor(
+  versions: readonly RegistryEntry[],
+  bindingsByVersion?: ReadonlyMap<string, VersionOptions>,
+): readonly RegistryEntry[] {
   return [...versions].sort((a, b) => {
+    const ra = versionRunability(a, bindingsByVersion);
+    const rb = versionRunability(b, bindingsByVersion);
+    if (ra.runnable !== rb.runnable) return ra.runnable ? -1 : 1;
     const rank = (LIFECYCLE_ORDER[a.lifecycle_state] ?? 9) - (LIFECYCLE_ORDER[b.lifecycle_state] ?? 9);
     if (rank !== 0) return rank;
     return b.registered_at_utc_ms - a.registered_at_utc_ms;
@@ -120,6 +146,7 @@ export function AlphaProfilesPicker({
   onUseProfile,
   runsForAlpha = [],
 }: AlphaProfilesPickerProps) {
+  const [showNonRunnable, setShowNonRunnable] = useState(false);
   const alphaRuns = runsForAlpha;
 
   const parents = useMemo(() => {
@@ -131,8 +158,8 @@ export function AlphaProfilesPicker({
       byAlpha.set(entry.alpha_id, list);
     }
     return [...byAlpha.entries()].map(([alphaId, versions]) => {
-      const sorted = sortedVersionsFor(versions);
-      const primaryId = primaryVersionIdFor(versions);
+      const sorted = sortedVersionsFor(versions, bindingsByVersion);
+      const primaryId = primaryVersionIdFor(versions, bindingsByVersion);
       const primary = sorted.find((v) => v.alpha_version_id === primaryId) ?? sorted[0]!;
       return {
         alphaId,
@@ -142,14 +169,14 @@ export function AlphaProfilesPicker({
         activeCount: versions.filter((v) => v.lifecycle_state === "ACTIVE").length,
       };
     });
-  }, [registry]);
+  }, [registry, bindingsByVersion]);
 
   const versions = useMemo(() => {
     if (!draft.alphaId) return [];
-    return sortedVersionsFor(registry.filter((entry) => entry.alpha_id === draft.alphaId));
-  }, [registry, draft.alphaId]);
+    return sortedVersionsFor(registry.filter((entry) => entry.alpha_id === draft.alphaId), bindingsByVersion);
+  }, [registry, draft.alphaId, bindingsByVersion]);
 
-  const primaryId = useMemo(() => primaryVersionIdFor(versions), [versions]);
+  const primaryId = useMemo(() => primaryVersionIdFor(versions, bindingsByVersion), [versions, bindingsByVersion]);
 
   const runsByVersion = useMemo(() => {
     const grouped = new Map<string, RunLibraryItem[]>();
@@ -228,26 +255,51 @@ export function AlphaProfilesPicker({
 
   if (versions.length === 0) return null;
 
+  const isNonRunnable = (entry: RegistryEntry) => {
+    const runability = versionRunability(entry, bindingsByVersion);
+    return runability.known && !runability.runnable;
+  };
+  const runnableVersions = versions.filter((entry) => !isNonRunnable(entry));
+  const nonRunnableCount = versions.length - runnableVersions.length;
+  const displayedVersions =
+    showNonRunnable || runnableVersions.length === 0
+      ? versions
+      : versions.filter((entry) => !isNonRunnable(entry) || entry.alpha_version_id === draft.alphaVersionId);
+
   return (
     <div className="flex flex-col gap-2" data-alpha-profiles-picker={draft.alphaId}>
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="mono text-[10px] font-semibold uppercase tracking-[.06em]" style={{ color: "var(--ink-faint)" }}>
-          Executable profiles for {versions[0]?.display_name ?? draft.alphaId} ({versions.length})
+          Executable profiles for {versions[0]?.display_name ?? draft.alphaId} ({runnableVersions.length} runnable / {versions.length} total)
         </span>
-        <span className="text-[10.5px]" style={{ color: "var(--ink-soft)" }}>
-          Compare declared parameters, historical run count, and top OOS result before running
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[10.5px]" style={{ color: "var(--ink-soft)" }}>
+            Compare declared parameters, historical run count, and top OOS result before running
+          </span>
+          {nonRunnableCount > 0 && runnableVersions.length > 0 ? (
+            <button
+              type="button"
+              data-toggle-non-runnable
+              onClick={() => setShowNonRunnable((prev) => !prev)}
+              className="mono rounded-[5px] border px-2 py-0.5 text-[9.5px]"
+              style={{ borderColor: "var(--line-strong)", background: "var(--paper-raised)", color: "var(--ink-soft)" }}
+            >
+              {showNonRunnable ? `Hide ${nonRunnableCount} non-runnable` : `Show ${nonRunnableCount} non-runnable`}
+            </button>
+          ) : null}
+        </div>
       </div>
       <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
-        {versions.map((entry) => {
+        {displayedVersions.map((entry) => {
           const isPrimary = entry.alpha_version_id === primaryId;
           const isSelected = entry.alpha_version_id === draft.alphaVersionId;
           const versionRuns = runsByVersion.get(entry.alpha_version_id) ?? [];
           const completedCount = versionRuns.filter((r) => r.status === "COMPLETED").length;
           const bestRun = pickBestCompletedRun(versionRuns);
           const bestSummary = bestRun ? bestMetricsSummary(bestRun) : [];
-          const options = bindingsByVersion.get(entry.alpha_version_id);
-          const routes = options ? compatibleRoutes(options, null).routes.map(routeWord) : [];
+          const runability = versionRunability(entry, bindingsByVersion);
+          const knownNonRunnable = runability.known && !runability.runnable;
+          const routes = runability.routes.map(routeWord);
           const paramCount = Object.keys(entry.declaration?.parameter_space ?? {}).length;
           const timeframes = entry.declaration?.timeframes ?? [];
           const owner = entry.registered_by?.username ? `@${entry.registered_by.username}` : null;
@@ -262,11 +314,13 @@ export function AlphaProfilesPicker({
                 : `/research/quantbt/runs/new?from=${encodeURIComponent(bestRun.run_id)}`)
             : null;
           const lifecycleColor =
-            entry.lifecycle_state === "ACTIVE"
-              ? "var(--good)"
-              : entry.lifecycle_state === "DRAFT"
-                ? "var(--role-holdout)"
-                : "var(--ink-faint)";
+            knownNonRunnable
+              ? "var(--ink-faint)"
+              : entry.lifecycle_state === "ACTIVE"
+                ? "var(--good)"
+                : entry.lifecycle_state === "DRAFT"
+                  ? "var(--role-holdout)"
+                  : "var(--ink-faint)";
 
           return (
             <article
@@ -274,10 +328,12 @@ export function AlphaProfilesPicker({
               data-alpha-profile={entry.alpha_version_id}
               data-primary-profile={isPrimary ? "true" : undefined}
               data-selected-profile={isSelected ? "true" : undefined}
+              data-non-runnable-profile={knownNonRunnable ? "true" : undefined}
               className="flex flex-col justify-between gap-2 rounded-[6px] border px-3 py-2.5"
               style={{
-                borderColor: isSelected ? "var(--accent)" : "var(--line)",
+                borderColor: isSelected ? "var(--accent)" : knownNonRunnable ? "var(--line-soft)" : "var(--line)",
                 background: isSelected ? "var(--accent-soft)" : "var(--paper)",
+                opacity: knownNonRunnable && !isSelected ? 0.72 : 1,
               }}
             >
               <div className="flex flex-col gap-1.5">
@@ -287,8 +343,25 @@ export function AlphaProfilesPicker({
                       {entry.version_label}
                     </span>
                     <span className="mono rounded border px-1.5 py-0.5 text-[9px]" style={{ borderColor: lifecycleColor, color: lifecycleColor }}>
-                      {entry.lifecycle_state}
+                      {knownNonRunnable ? `registry: ${entry.lifecycle_state}` : entry.lifecycle_state}
                     </span>
+                    {runability.known && runability.runnable ? (
+                      <span
+                        data-profile-runnable={entry.alpha_version_id}
+                        className="mono rounded border px-1.5 py-0.5 text-[9px] font-medium"
+                        style={{ borderColor: "var(--good)", color: "var(--good)" }}
+                      >
+                        RUNNABLE · {runability.recipes} {runability.recipes === 1 ? "recipe" : "recipes"}
+                      </span>
+                    ) : knownNonRunnable ? (
+                      <span
+                        data-profile-non-runnable={entry.alpha_version_id}
+                        className="mono rounded border px-1.5 py-0.5 text-[9px] font-semibold uppercase"
+                        style={{ borderColor: "var(--bad)", color: "var(--bad)" }}
+                      >
+                        NO RUNNABLE MODE
+                      </span>
+                    ) : null}
                     {isPrimary ? (
                       <span
                         data-profile-primary-badge={entry.alpha_version_id}
@@ -310,7 +383,11 @@ export function AlphaProfilesPicker({
                 </div>
 
                 <div className="mono flex flex-wrap gap-x-3 gap-y-0.5 text-[10px]" style={{ color: "var(--ink-soft)" }}>
-                  {routes.length > 0 ? <span>Routes: {routes.join(" + ")}</span> : null}
+                  {routes.length > 0 ? (
+                    <span>Routes: {routes.join(" + ")}</span>
+                  ) : knownNonRunnable ? (
+                    <span style={{ color: "var(--bad)" }}>No runnable mode/route bound for this version</span>
+                  ) : null}
                   <span>TF: {timeframes.join(" · ") || "none"}</span>
                   {entry.declaration?.warmup_bars !== undefined ? <span>Warmup: {entry.declaration.warmup_bars}</span> : null}
                   <span>{entry.declaration?.determinism?.seed_required ? "Seed required" : "Seed optional"}</span>
@@ -363,17 +440,18 @@ export function AlphaProfilesPicker({
                 <button
                   type="button"
                   data-use-profile={entry.alpha_version_id}
-                  disabled={isSelected}
+                  disabled={isSelected || knownNonRunnable}
+                  title={knownNonRunnable && !isSelected ? "This version has no compatible execution/optimization mode to run." : undefined}
                   onClick={() => onUseProfile(entry)}
                   className="mono rounded-[5px] border px-2.5 py-1 text-[10px] font-medium"
                   style={{
-                    borderColor: isSelected ? "var(--line)" : "var(--accent)",
-                    background: isSelected ? "var(--paper-raised)" : "var(--accent)",
-                    color: isSelected ? "var(--ink-faint)" : "var(--accent-contrast)",
-                    cursor: isSelected ? "default" : "pointer",
+                    borderColor: isSelected || knownNonRunnable ? "var(--line)" : "var(--accent)",
+                    background: isSelected || knownNonRunnable ? "var(--paper-raised)" : "var(--accent)",
+                    color: isSelected || knownNonRunnable ? "var(--ink-faint)" : "var(--accent-contrast)",
+                    cursor: isSelected ? "default" : knownNonRunnable ? "not-allowed" : "pointer",
                   }}
                 >
-                  {isSelected ? "Active selection" : "Use profile"}
+                  {isSelected ? "Active selection" : knownNonRunnable ? "No runnable mode" : "Use profile"}
                 </button>
                 {cloneUrl && bestRun ? (
                   <SafeLink
