@@ -86,7 +86,7 @@ function isHead(value: Record<string, unknown>): boolean {
 }
 
 const STAT_KEYS = ["mean", "median", "var_95", "cvar_95"] as const;
-const COVERAGES: readonly string[] = ["FULL_RETAINED_OOS", "SAMPLED_RETAINED_EQUITY"];
+const COVERAGES: readonly string[] = ["FULL_RETAINED_OOS", "FULL_RETAINED_FULL_SAMPLE", "SAMPLED_RETAINED_EQUITY"];
 
 /** The Library card's block (`library_summary` inside the enrichment, `analytics_all_time` on a Library item). */
 function summaryProblem(value: unknown): string | null {
@@ -117,9 +117,10 @@ function shapeProblem(raw: Record<string, unknown>): string | null {
   if (raw.lane !== "FIXED" && raw.lane !== "WFO") return "lane";
   if (!isObject(raw.scope)) return "scope";
   const scope = raw.scope;
-  if (scope.window !== "OOS" || !COVERAGES.includes(scope.coverage as string) || !isCount(scope.source_observation_count) || !isMs(scope.first_at_utc_ms) || !isMs(scope.last_at_utc_ms) || !isCount(scope.observation_count) || !isCount(scope.fold_count) || !isString(scope.locator) || !isString(scope.benchmark_locator)) return "scope";
+  if ((scope.window !== "OOS" && scope.window !== "FULL_SAMPLE") || !COVERAGES.includes(scope.coverage as string) || !isCount(scope.source_observation_count) || !isMs(scope.first_at_utc_ms) || !isMs(scope.last_at_utc_ms) || !isCount(scope.observation_count) || !isCount(scope.fold_count) || !isString(scope.locator) || !isString(scope.benchmark_locator)) return "scope";
   if (!Array.isArray(raw.source_tables) || !raw.source_tables.every((row) => isObject(row) && isString(row.name) && isCount(row.row_count) && isString(row.digest))) return "source_tables";
-  if (!isObject(raw.windows) || !windowOk(raw.windows.is) || !windowOk(raw.windows.oos) || !windowOk(raw.windows.holdout)) return "windows";
+  const rawWindows = raw.windows as Record<string, unknown> | undefined;
+  if (!isObject(rawWindows) || !windowOk(rawWindows.is) || !windowOk(rawWindows.oos) || !windowOk(rawWindows.holdout) || (rawWindows.full_sample !== undefined && !windowOk(rawWindows.full_sample))) return "windows";
   if (!isObject(raw.facts) || !isObject(raw.facts.metrics) || !isObject(raw.facts.behaviour)) return "facts";
   for (const key of METRIC_KEYS) if (!isFact((raw.facts.metrics as Record<string, unknown>)[key])) return `facts.metrics.${key}`;
   for (const key of BEHAVIOUR_KEYS) if (!isFact((raw.facts.behaviour as Record<string, unknown>)[key])) return `facts.behaviour.${key}`;
@@ -135,7 +136,7 @@ function shapeProblem(raw: Record<string, unknown>): string | null {
     const ok = Array.isArray(monthly.values) && monthly.values.every((row) =>
       isObject(row) && isMs(row.month_start_utc_ms) && isDecimal(row.return_fraction) && isCount(row.observation_count) &&
       isCount(row.expected_observation_count) && typeof row.partial === "boolean" &&
-      (row.basis === "FIRST_OOS_CLOSE" || row.basis === "PREVIOUS_OBSERVED_MONTH_CLOSE") && isMs(row.base_at_utc_ms) && isMs(row.close_at_utc_ms));
+      (row.basis === "FIRST_OOS_CLOSE" || row.basis === "FIRST_FULL_SAMPLE_CLOSE" || row.basis === "PREVIOUS_OBSERVED_MONTH_CLOSE") && isMs(row.base_at_utc_ms) && isMs(row.close_at_utc_ms));
     if (!ok) return "monthly_returns.values";
   }
   const dist = raw.return_distribution;

@@ -104,7 +104,7 @@ import { InfoMark } from "../components/InfoMark";
 import { smokeMotionAllowed } from "../execution/smokeMotion";
 import { ShortId } from "./ShortId";
 import { AnalyticsAbsentLine, BehaviorV2, StrategyBenchmarkFigure, v2Absence, v2Of } from "./analyticsV2";
-import { deepestSpan, enrichedBlock, readIsFacts, windowBands, type EnrichedAnalysis } from "./enrichedAnalysis";
+import { deepestSpan, enrichedBlock, readIsFacts, windowBands, type EnrichedAnalysis, type WindowBand } from "./enrichedAnalysis";
 import { EnrichedAbsenceLine } from "./enrichedAvailability";
 import { companionRead, derivationTitle, derivedHeadline, derivationOf, monthCoverage, type MonthFacts } from "./allTimeSeries";
 import {
@@ -2784,6 +2784,10 @@ function RetainedEquityPanels({
   boundaries,
   inSampleAbsence,
   inSample,
+  title = "Equity — stitched OOS account",
+  windowLabel,
+  windowBands: bands,
+  isFullSample = false,
 }: {
   slot: RetainedSeriesSlot;
   onNeeded: () => void;
@@ -2791,6 +2795,10 @@ function RetainedEquityPanels({
   /** E11 / audit 04-7: why this chart has no IS series. */
   inSampleAbsence: Availability;
   inSample?: RetainedAnalytics["in_sample_equity"];
+  title?: string;
+  windowLabel?: "IS" | "Holdout" | "Full Sample" | "All";
+  windowBands?: readonly WindowBand[] | null;
+  isFullSample?: boolean;
 }) {
   useEffect(() => {
     onNeeded();
@@ -2818,25 +2826,25 @@ function RetainedEquityPanels({
       <figure className="m-0 min-w-0 rounded-[8px] border p-4" style={PANEL_STYLE} data-retained-series="EQUITY" data-series-state={slot.state}>
         <figcaption className="mb-3 flex flex-wrap items-baseline gap-2">
           <span className="text-[15px]" style={{ fontFamily: "var(--font-display)", color: "var(--ink)" }}>
-            Equity — stitched OOS account
+            {title}
           </span>
           {ready ? <RetainedSampleLine series={ready} /> : null}
         </figcaption>
         {state((drawn) => (
           <ChartFrame height={380}>
-            <EquityChart points={drawn} boundaries={boundaries} inSample={inSample?.state === "AVAILABLE" ? inSample.points : undefined} />
+            <EquityChart points={drawn} boundaries={boundaries} inSample={inSample?.state === "AVAILABLE" ? inSample.points : undefined} bands={bands} windowLabel={windowLabel} />
           </ChartFrame>
         ))}
         {/* Bind the separately published IS curve, or keep the lane's own
             typed absence. The idle prefix of a WFO account is not IS. */}
-        {inSample?.state === "AVAILABLE" ? <InSampleNote curve={inSample} /> : <p
+        {inSample?.state === "AVAILABLE" ? <InSampleNote curve={inSample} /> : !isFullSample ? <p
           className="mt-2 text-[11px] leading-[1.45]"
           style={{ color: "var(--ink-soft)" }}
           data-series-absent="EQUITY_IS"
           data-absence-reason={feLocalAbsenceId(inSampleAbsence.reason_code) === null ? inSampleAbsence.reason_code ?? undefined : undefined}
         >
           <Withheld availability={inSampleAbsence} what="IS equity" />
-        </p>}
+        </p> : null}
         {ready ? (
           <div className="mono mt-2 flex flex-wrap gap-x-4 text-[9.5px]" style={{ color: "var(--ink-faint)" }} data-retained-provenance>
             <span>source retained current-source · {ready.provenance.profile_id}</span>
@@ -2853,12 +2861,18 @@ function RetainedEquityPanels({
         </figcaption>
         {state((drawn) => (
           <ChartFrame height={180}>
-            <DrawdownChart points={drawn} boundaries={boundaries} />
+            <DrawdownChart points={drawn} boundaries={boundaries} bands={bands} windowLabel={windowLabel} />
           </ChartFrame>
         ))}
         <div className="mt-2 text-[12px] leading-[1.4]" style={{ color: "var(--ink-faint)" }}>
           <span data-fold-boundaries={boundaries.length}>
-            {boundaries.length > 0 ? "dashed = fold test start" : "fold starts — not published"}
+            {isFullSample
+              ? "full sample calibration · no fold split"
+              : bands && bands.length > 1
+                ? "dashed = window & fold split boundaries"
+                : boundaries.length > 0
+                  ? "dashed = fold test start"
+                  : "fold starts — not published"}
           </span>
         </div>
       </figure>
@@ -2971,14 +2985,17 @@ function WindowSwitcher({
   window: active,
   onWindow,
   windows = null,
+  isFullSample = false,
+  hasUnifiedBands = false,
 }: {
   window: EvidenceWindow;
   onWindow: (next: EvidenceWindow) => void;
   /** enrich_analysis: each window's own state and reason code, in place of the Hub's blanket sentence. */
   windows?: Record<EvidenceWindow, EnrichedAnalysis["windows"]["is"]> | null;
+  isFullSample?: boolean;
+  hasUnifiedBands?: boolean;
 }) {
-  /* F2b: IS / OOS / Holdout write `?window=` (the vocabulary S08 reads). The Hub still publishes OOS only,
-     so the other two say so in place of the numbers instead of showing OOS under the wrong label. */
+  /* F2b: IS / OOS / Holdout write `?window=` (the vocabulary S08 reads). Mode 5 full-sample exposes one unified window. */
   const notWindow = "no reason code was served for this window";
   const choice = (value: EvidenceWindow, label: string, why: string) => ({
     label,
@@ -2987,25 +3004,42 @@ function WindowSwitcher({
     onSelect: () => onWindow(value),
   });
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2.5" data-window-switcher>
+    <div className="flex flex-wrap items-center justify-between gap-2.5" data-window-switcher data-full-sample={isFullSample ? "true" : undefined}>
       <div className="flex flex-wrap items-center gap-2.5">
-        <Segmented
-          label="window"
-          options={[
-            choice("is", "IS", `#window=is — ${windowWhy(windows?.is, notWindow)}`),
-            choice("oos", "OOS", `#window=oos — the window every metric and series on this tab describes${windows && windows.oos.state !== "AVAILABLE" ? ` · ${windowWhy(windows.oos, "")}` : ""}`),
-            choice("holdout", "Holdout Live", `#window=holdout — ${windowWhy(windows?.holdout, notWindow)}`),
-            { label: "Compare", on: false, why: `Compare needs the IS window — ${windowWhy(windows?.is, "not published")}` },
-          ]}
-        />
-        {active === "oos" ? (
+        {isFullSample ? (
+          <Segmented
+            label="window"
+            options={[
+              {
+                label: "Full Sample (All)",
+                on: true,
+                why: "Mode 5 full-sample calibration — single unified window across all bars (no separate IS / Holdout split)",
+              },
+            ]}
+          />
+        ) : (
+          <Segmented
+            label="window"
+            options={[
+              choice("is", "IS", `#window=is — ${windowWhy(windows?.is, notWindow)}`),
+              choice(
+                "oos",
+                "OOS",
+                `#window=oos — ${hasUnifiedBands ? "unified curve with IS / OOS / Holdout split dividers" : "the window every metric and series on this tab describes"}${windows && windows.oos.state !== "AVAILABLE" ? ` · ${windowWhy(windows.oos, "")}` : ""}`,
+              ),
+              choice("holdout", "Holdout Live", `#window=holdout — ${windowWhy(windows?.holdout, notWindow)}`),
+              { label: "Compare", on: false, why: `Compare needs the IS window — ${windowWhy(windows?.is, "not published")}` },
+            ]}
+          />
+        )}
+        {isFullSample || active === "oos" ? (
           <span
             className="mono border-l-2 pl-1.5 text-[10px]"
             style={{ color: "var(--accent-2)", borderColor: "var(--accent-2)" }}
             data-window-disclosure
-            title={WINDOW_DISCLOSURE_RULE}
+            title={isFullSample ? "Full-sample calibration uses the complete series; no untouched out-of-sample window was held out." : WINDOW_DISCLOSURE_RULE}
           >
-            {WINDOW_DISCLOSURE}
+            {isFullSample ? "full sample · all bars (no holdout)" : WINDOW_DISCLOSURE}
           </span>
         ) : null}
       </div>
@@ -3959,46 +3993,59 @@ function SummaryTab({
     </SeriesPanel>
   );
 
+  const isFullSample =
+    enriched?.scope.window === "FULL_SAMPLE"
+    || views?.is.reason_code === "FULL_SAMPLE_HAS_NO_SEPARATE_TRAINING_WINDOW"
+    || (retained as Partial<CurrentSourceEvidence> | null)?.claim?.validation_claim?.value === "none_full_sample_calibration";
+  const effectiveWindow: EvidenceWindow = isFullSample ? "oos" : evidenceWindow;
+  const unifiedTitle = isFullSample
+    ? "Equity — Full Sample (All Bars)"
+    : bands.length > 1
+      ? "Equity — Unified Account (IS / OOS / Holdout)"
+      : verdicts && verdicts.rows.length > 1
+        ? `Equity — Stitched WFO Account (${verdicts.rows.length} folds)`
+        : undefined;
+
   /* §44: the completed window the reader opened. OOS keeps the Hub/lane path above; IS and Holdout (and a Walk-forward fold's IS) read the
      complete-window analytics, asked only once the lane (and so the protocol) is known. */
   const foldRows = retained !== null && (retained as Partial<CurrentSourceEvidence>).protocol_disclosure === undefined ? (verdicts?.rows ?? null) : null;
-  const windowScope = windowScopeFor({ window: evidenceWindow, walkForwardFolds: foldRows, cursorFold: cursor.fold });
+  const windowScope = windowScopeFor({ window: effectiveWindow, walkForwardFolds: foldRows, cursorFold: cursor.fold });
   const windowScopeKey = windowScope === null ? "" : `${windowScope.window}|${windowScope.foldId ?? ""}`;
   const laneKnown = passport.state !== "idle" && passport.state !== "loading";
   useEffect(() => {
     if (windowScope !== null && laneKnown) windowAnalytics.ensure(windowScope);
   }, [windowScopeKey, laneKnown, windowAnalytics.ensure]); // eslint-disable-line react-hooks/exhaustive-deps
   const completeWindow = completeWindowOf(windowAnalytics.slot(windowScope));
-  const legacyHasWindow = evidenceWindow !== "oos" && ((retained !== null && views?.[evidenceWindow].state === "AVAILABLE") || (evidenceWindow === "is" && isRead !== null && isRead.kind !== "absent"));
-  const windowSource = evidenceWindow === "oos" ? "legacy" : windowSourceOf(completeWindow, legacyHasWindow);
+  const legacyHasWindow = effectiveWindow !== "oos" && ((retained !== null && views?.[effectiveWindow].state === "AVAILABLE") || (effectiveWindow === "is" && isRead !== null && isRead.kind !== "absent"));
+  const windowSource = effectiveWindow === "oos" ? "legacy" : windowSourceOf(completeWindow, legacyHasWindow);
 
   return (
     <section data-screen-label="Summary" className="flex flex-col gap-3.5">
-      <WindowSwitcher window={evidenceWindow} onWindow={onWindow} windows={windowsShown} />
+      <WindowSwitcher window={effectiveWindow} onWindow={onWindow} windows={windowsShown} isFullSample={isFullSample} hasUnifiedBands={bands.length > 1} />
       {completeWindow !== null && completeWindow.kind === "ready" && windowSource === "analytics" ? (
         <WindowAnalyticsPanel page={completeWindow.page} />
-      ) : completeWindow !== null && completeWindow.kind === "absent" && windowSource === "absence" && evidenceWindow !== "oos" ? (
-        <WindowAbsent window={evidenceWindow} runId={runId} cursor={cursor} availability={{ state: completeWindow.absence.state, reason_code: completeWindow.absence.reasonCode }} />
-      ) : evidenceWindow !== "oos" && retained && views?.[evidenceWindow].state === "AVAILABLE" ? (
+      ) : completeWindow !== null && completeWindow.kind === "absent" && windowSource === "absence" && effectiveWindow !== "oos" ? (
+        <WindowAbsent window={effectiveWindow} runId={runId} cursor={cursor} availability={{ state: completeWindow.absence.state, reason_code: completeWindow.absence.reasonCode }} />
+      ) : effectiveWindow !== "oos" && retained && views?.[effectiveWindow].state === "AVAILABLE" ? (
         <>
           {windowSource === "legacy-with-note" && completeWindow !== null && completeWindow.kind === "absent" ? (
             <p className="mono text-[10px]" data-complete-window-absent={completeWindow.absence.reasonCode ?? completeWindow.absence.state}>
               <Withheld availability={{ state: completeWindow.absence.state, reason_code: completeWindow.absence.reasonCode }} what="Complete-window analytics" />
             </p>
           ) : null}
-          <RetainedWindowPanel evidence={retained} window={evidenceWindow} fold={cursor.fold} />
+          <RetainedWindowPanel evidence={retained} window={effectiveWindow} fold={cursor.fold} />
         </>
-      ) : evidenceWindow === "is" && isRead !== null && isRead.kind !== "absent" ? (
+      ) : effectiveWindow === "is" && isRead !== null && isRead.kind !== "absent" ? (
         <IsWindowPanel read={isRead} />
-      ) : evidenceWindow !== "oos" ? (
+      ) : effectiveWindow !== "oos" ? (
         <WindowAbsent
-          window={evidenceWindow}
+          window={effectiveWindow}
           runId={runId}
           cursor={cursor}
           availability={
-            windowsShown !== null && windowsShown[evidenceWindow].state !== "AVAILABLE"
-              ? { state: windowsShown[evidenceWindow].state as Availability["state"], reason_code: windowsShown[evidenceWindow].reason_code }
-              : windowsShown === null && evidenceWindow === "holdout" && claimHoldout !== null && claimHoldout.state === "NOT_APPLICABLE"
+            windowsShown !== null && windowsShown[effectiveWindow].state !== "AVAILABLE"
+              ? { state: windowsShown[effectiveWindow].state as Availability["state"], reason_code: windowsShown[effectiveWindow].reason_code }
+              : windowsShown === null && effectiveWindow === "holdout" && claimHoldout !== null && claimHoldout.state === "NOT_APPLICABLE"
                 ? { state: "NOT_APPLICABLE", reason_code: claimHoldout.reason_code }
                 : undefined
           }
@@ -4008,9 +4055,9 @@ function SummaryTab({
       {enrichedAbsentCode !== null ? <EnrichedAbsenceLine code={enrichedAbsentCode} /> : null}
       <NativeExecutionPanel native={hub.core.native_execution} />
 
-      {/* Every block below describes the OOS window, the only one the Hub publishes. It stays mounted (its charts
-          are not rebuilt) and is hidden while another window is chosen, so OOS numbers never sit under an IS label. */}
-      <div className="flex flex-col gap-3.5" data-window-body={evidenceWindow} style={evidenceWindow === "oos" ? undefined : { display: "none" }}>
+      {/* Every block below describes the unified/OOS or full-sample window. It stays mounted (its charts
+          are not rebuilt) and is hidden while another window is chosen. */}
+      <div className="flex flex-col gap-3.5" data-window-body={effectiveWindow} style={effectiveWindow === "oos" ? undefined : { display: "none" }}>
       {/* HiFi: five tiles to a row, never narrower than 150px. */}
       <div
         className="grid gap-2"
@@ -4033,6 +4080,10 @@ function SummaryTab({
             RETAINED_NO_SERIES,
           )}
           inSample={summary?.in_sample_equity}
+          title={unifiedTitle}
+          windowLabel={isFullSample ? "Full Sample" : bands.length > 1 ? "All" : undefined}
+          windowBands={isFullSample ? undefined : bands}
+          isFullSample={isFullSample}
         />
       ) : null}
 

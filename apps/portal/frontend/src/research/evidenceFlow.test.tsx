@@ -1967,4 +1967,20 @@ describe("S5 Claim — certification, window disclosure and the whole-run manife
     expect(container.querySelector("[data-manifest-absence]")?.getAttribute("data-manifest-absence")).toBe("idle");
     expect(container.querySelector("[data-artifact-manifest] [data-artifact]")).toBeNull();
   });
+
+  it("shows unified Full Sample (All) switcher and keeps metrics visible for Mode 5 full-sample calibration even with #window=is", () => {
+    const fullEvidence = JSON.parse(JSON.stringify(W3.evidence));
+    fullEvidence.claim.validation_claim = { ...fullEvidence.claim.validation_claim, value: "none_full_sample_calibration" };
+    const fullView = view({
+      cursor: { ...DEFAULT_CURSOR, window: "is" },
+      passport: { state: "ready", evidence: fullEvidence },
+      retainedSeries: { state: "idle" },
+    });
+    const fullSwitcher = fullView.container.querySelector("[data-window-switcher]") as HTMLElement;
+    expect(fullSwitcher.getAttribute("data-full-sample")).toBe("true");
+    expect(fullSwitcher.querySelector("[data-segment='Full Sample (All)']")).toBeTruthy();
+    expect(fullSwitcher.querySelector("[data-segment='IS']")).toBeNull();
+    expect(fullView.container.querySelector("[data-window-body='oos']")).toBeTruthy();
+    expect(fullView.container.querySelector("[data-window-absent='is']")).toBeNull();
+  });
 });

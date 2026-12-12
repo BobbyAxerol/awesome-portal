@@ -72,6 +72,26 @@ describe("B6 guard - the generated contract is the shape", () => {
     expect(readEnrichedAnalysis({ ...clone(healthy()), schema_version: "research.enriched-analysis.v2" })).toMatchObject({ reason: "UI_ENRICHED_ANALYSIS_SCHEMA_UNKNOWN" });
   });
 
+  it("accepts Mode 5 FULL_SAMPLE scope, FULL_RETAINED_FULL_SAMPLE coverage, full_sample window bounds, and FIRST_FULL_SAMPLE_CLOSE monthly basis", () => {
+    const mode5 = clone(healthy()) as unknown as Record<string, any>;
+    mode5.scope.window = "FULL_SAMPLE";
+    mode5.scope.coverage = "FULL_RETAINED_FULL_SAMPLE";
+    mode5.library_summary.coverage = "FULL_RETAINED_FULL_SAMPLE";
+    mode5.windows.full_sample = {
+      state: "AVAILABLE",
+      reason_code: null,
+      start_ms: 1639353600000,
+      end_ms: 1797033600000,
+      source_locator: "P05.native_full_sample_fold.train_start..test_end",
+      bounds_semantics: "START_INCLUSIVE_END_EXCLUSIVE",
+    };
+    if (Array.isArray(mode5.monthly_returns?.values) && mode5.monthly_returns.values.length > 0) {
+      mode5.monthly_returns.values[0].basis = "FIRST_FULL_SAMPLE_CLOSE";
+    }
+    const read = readEnrichedAnalysis(mode5);
+    expect(read.kind).toBe("block");
+  });
+
   it("the Hub's block is TOP-LEVEL: enrichedOf reads it there and never from `core`", () => {
     const hub = { ...clone(W3B.hub_evidence), enriched_analysis: healthy() } as EvidenceHub;
     expect(enrichedOf(hub).kind).toBe("block");

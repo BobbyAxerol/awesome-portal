@@ -127,7 +127,7 @@ export function entryAnimation(requested: boolean): Record<string, unknown> {
 /** Options every builder accepts: draw-in on first mount, and the deepest published drawdown as a shaded span. */
 export interface ChartOpts {
   /** Actual account role supplied by the typed window reader. */
-  windowLabel?: "IS" | "Holdout";
+  windowLabel?: "IS" | "Holdout" | "Full Sample" | "All";
   animate?: boolean;
   span?: DrawdownSpan | null;
   /** B9: the served shared histogram statistics, drawn as markers. */
@@ -679,15 +679,36 @@ export function preOosSplit(points: EquityPoint[], boundaries: readonly FoldBoun
   return index <= 0 || index >= points.length ? 0 : index;
 }
 
+/** Merge served IS/OOS/Holdout split dividers into fold boundaries so one chart can show all windows with clear separator lines. */
+function withWindowBoundaries(
+  boundaries: readonly FoldBoundary[],
+  bands: readonly WindowBand[] | null | undefined,
+  firstMs: number | undefined,
+  lastMs: number | undefined,
+): FoldBoundary[] {
+  if (!bands || bands.length === 0 || firstMs === undefined || lastMs === undefined) return [...boundaries];
+  const merged = [...boundaries];
+  for (const band of bands) {
+    if (band.start_ms <= firstMs || band.start_ms >= lastMs) continue;
+    if (merged.some((b) => Math.abs(b.at_utc_ms - band.start_ms) < 60_000)) continue;
+    merged.push({ at_utc_ms: band.start_ms, label: band.label });
+  }
+  return merged;
+}
+
 /** Exported for unit tests: jsdom never initialises a canvas, so the option is the testable surface. */
 export function equityOption(points: EquityPoint[], boundaries: readonly FoldBoundary[] = [], inSample: readonly InSampleEquityPoint[] = [], opts: ChartOpts = {}) {
   const equityName = opts.windowLabel ? `${opts.windowLabel} equity` : SERIES_NAME.equity;
   const role = roleColorsNow();
   const { inkFaint } = paletteNow();
-  const split = preOosSplit(points, boundaries);
+  const firstMs = points[0]?.at_utc_ms;
+  const lastMs = points[points.length - 1]?.at_utc_ms;
+  const allBoundaries = withWindowBoundaries(boundaries, opts.bands, firstMs, lastMs);
+  const split = preOosSplit(points, allBoundaries);
   /* The two series share the boundary point, so the line stays continuous. */
   const before = split > 0 ? points.slice(0, split + 1) : [];
   const oos = split > 0 ? points.slice(split) : points;
+  const hasBands = Boolean(opts.bands && opts.bands.length > 0);
   return evidenceBase({
     ...noChartApparatus(true),
     ...entryAnimation(opts.animate === true),
@@ -772,8 +793,8 @@ export function equityOption(points: EquityPoint[], boundaries: readonly FoldBou
         lineStyle: { width: 1.75, color: role.oos },
         itemStyle: { color: role.oos },
         emphasis: { focus: "none" as const, lineStyle: { width: 2.25 } },
-        ...boundaryMarks(boundaries),
-        ...spanMarkArea(opts.span, points[points.length - 1]?.at_utc_ms),
+        ...boundaryMarks(allBoundaries),
+        ...(hasBands ? windowMarkArea(opts.bands, opts.span, firstMs, lastMs) : spanMarkArea(opts.span, lastMs)),
       },
     ],
   });
@@ -783,13 +804,17 @@ export function drawdownOption(points: EquityPoint[], boundaries: readonly FoldB
   const drawdownName = opts.windowLabel ? `${opts.windowLabel} drawdown` : SERIES_NAME.drawdown;
   const tone = roleColorsNow().oos;
   const { ink, paperRaised } = paletteNow();
+  const firstMs = points[0]?.at_utc_ms;
+  const lastMs = points[points.length - 1]?.at_utc_ms;
+  const allBoundaries = withWindowBoundaries(boundaries, opts.bands, firstMs, lastMs);
+  const hasBands = Boolean(opts.bands && opts.bands.length > 0);
   /* A trough exists only if the series the server sent goes below zero. */
   const hasTrough = points.some((point) => Number(point.drawdown_fraction) < 0);
   return evidenceBase({
     ...noChartApparatus(true),
     ...entryAnimation(opts.animate === true),
     useUTC: true,
-    grid: { left: 56, right: 20, top: boundaries.length > 0 ? 34 : 16, bottom: 40, containLabel: true },
+    grid: { left: 56, right: 20, top: allBoundaries.length > 0 || hasBands ? 34 : 16, bottom: 40, containLabel: true },
     xAxis: TIME_AXIS,
     yAxis: {
       type: "value",
@@ -816,8 +841,8 @@ export function drawdownOption(points: EquityPoint[], boundaries: readonly FoldB
         data: points.map((point) => [point.at_utc_ms, Number(point.drawdown_fraction)]),
         lineStyle: { width: 1.25, color: tone, opacity: 0.8 },
         itemStyle: { color: tone },
-        ...boundaryMarks(boundaries),
-        ...spanMarkArea(opts.span, points[points.length - 1]?.at_utc_ms),
+        ...boundaryMarks(allBoundaries),
+        ...(hasBands ? windowMarkArea(opts.bands, opts.span, firstMs, lastMs) : spanMarkArea(opts.span, lastMs)),
         ...(hasTrough
           ? {
               markPoint: {
@@ -1163,6 +1188,7 @@ export function EquityChart({
   boundaries = NO_BOUNDARIES,
   inSample = NO_IN_SAMPLE,
   span = null,
+  bands = null,
   group = CHART_GROUP.equity,
   windowLabel,
 }: {
@@ -1173,12 +1199,13 @@ export function EquityChart({
   inSample?: readonly InSampleEquityPoint[];
   /** The deepest published drawdown episode, shaded when the service served one. */
   span?: DrawdownSpan | null;
+  bands?: readonly WindowBand[] | null;
   group?: string;
-  windowLabel?: "IS" | "Holdout";
+  windowLabel?: "IS" | "Holdout" | "Full Sample" | "All";
 }) {
   const points = given ?? ((series?.values ?? []) as EquityPoint[]);
   const animate = useEntryMotion(signatureOf(points));
-  const equity = useMemo(() => equityOption(points, boundaries, inSample, { animate, span, windowLabel }), [points, boundaries, inSample, span, windowLabel]); // eslint-disable-line react-hooks/exhaustive-deps -- animate is the first-render flag, not a trigger
+  const equity = useMemo(() => equityOption(points, boundaries, inSample, { animate, span, bands, windowLabel }), [points, boundaries, inSample, span, bands, windowLabel]); // eslint-disable-line react-hooks/exhaustive-deps -- animate is the first-render flag, not a trigger
   return (
     <ChartShell chart="equity" label={`${windowLabel ?? "OOS"} equity curve`} group={group} option={equity}>
       <div role="img" aria-label={`${windowLabel ?? "OOS"} equity curve; exact values in the table below`}>
@@ -1219,6 +1246,7 @@ export function DrawdownChart({
   height = CHART_HEIGHT.underwater,
   chart = "drawdown",
   span = null,
+  bands = null,
   group = CHART_GROUP.equity,
   windowLabel,
 }: {
@@ -1229,14 +1257,15 @@ export function DrawdownChart({
   height?: number;
   chart?: string;
   span?: DrawdownSpan | null;
+  bands?: readonly WindowBand[] | null;
   group?: string;
-  windowLabel?: "IS" | "Holdout";
+  windowLabel?: "IS" | "Holdout" | "Full Sample" | "All";
 }) {
   const points = given ?? ((series?.values ?? []) as EquityPoint[]);
   const animate = useEntryMotion(signatureOf(points));
   const drawdown = useMemo(() => {
-    return compactUnderwater(drawdownOption(points, boundaries, { animate, span, windowLabel }), height);
-  }, [points, boundaries, height, span, windowLabel]); // eslint-disable-line react-hooks/exhaustive-deps -- animate is the first-render flag, not a trigger
+    return compactUnderwater(drawdownOption(points, boundaries, { animate, span, bands, windowLabel }), height);
+  }, [points, boundaries, height, span, bands, windowLabel]); // eslint-disable-line react-hooks/exhaustive-deps -- animate is the first-render flag, not a trigger
   return (
     <ChartShell chart={chart} label={`${windowLabel ?? "OOS"} drawdown`} group={group} option={drawdown}>
       <div role="img" aria-label={`${windowLabel ?? "OOS"} drawdown, from the running peak`}>
