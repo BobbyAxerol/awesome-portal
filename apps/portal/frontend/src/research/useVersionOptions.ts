@@ -51,11 +51,11 @@ export function useVersionOptions(
     const now = Date.now();
     Promise.all(
       siblings.map(async (entry) => {
-        const key = JSON.stringify([scope.workspaceId ?? "", scope.alphaId, entry.alpha_version_id]);
+        const key = JSON.stringify([entry.workspace_id ?? scope.workspaceId ?? "", scope.alphaId, entry.alpha_version_id]);
         const hit = cache.get(key);
         if (hit && now - hit.at < TTL_MS) return { id: entry.alpha_version_id, result: "served" as const, value: hit.value };
         try {
-          const result = await get({ workspaceId: scope.workspaceId, alphaId: scope.alphaId, alphaVersionId: entry.alpha_version_id }, controller.signal);
+          const result = await get({ workspaceId: entry.workspace_id ?? scope.workspaceId, alphaId: scope.alphaId, alphaVersionId: entry.alpha_version_id }, controller.signal);
           if (result.state === "served") {
             cache.set(key, { at: Date.now(), value: result.body });
             return { id: entry.alpha_version_id, result: "served" as const, value: result.body };

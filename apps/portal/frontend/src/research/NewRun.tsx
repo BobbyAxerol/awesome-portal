@@ -160,6 +160,8 @@ import { ShortId } from "./ShortId";
 import { claimToken, formatUtc, shortDigest, shortId } from "./researchFormat";
 import { humanise } from "./humanise";
 import { useRunLabel } from "./runLabels";
+import type { RunLibraryItem } from "./runLibraryClient";
+import { AlphaProfilesPicker } from "./AlphaProfilesPicker";
 
 /* --------------------------------------------------------------- verbatim */
 
@@ -548,12 +550,14 @@ function ContextStep({
   patch,
   limits,
   registry,
+  alphaRuns = [],
 }: {
   draft: RunDraft;
   patch: (change: Partial<RunDraft>) => void;
   limits: DraftConstraints;
   registry: readonly RegistryEntry[];
   workspaceId?: string;
+  alphaRuns?: readonly RunLibraryItem[];
 }) {
   const bound = registry.find((entry) => entry.alpha_id === draft.alphaId && entry.alpha_version_id === draft.alphaVersionId);
   /* The receipt alphas the platform's own checks register cannot create runs: they are not offered (one the draft already holds stays visible). */
@@ -721,6 +725,24 @@ function ContextStep({
           </span>
         </div>
       )}
+
+      {draft.bound ? (
+        <AlphaProfilesPicker
+          draft={draft}
+          registry={registry}
+          bindingsByVersion={bindings.byVersion}
+          workspaceId={workspaceId}
+          runsForAlpha={alphaRuns}
+          onSelectAlpha={pickAlpha}
+          onUseProfile={(entry) =>
+            patch({
+              alphaId: entry.alpha_id,
+              alphaVersionId: entry.alpha_version_id,
+              strategyId: entry.strategy_id ?? entry.alpha_id,
+            })
+          }
+        />
+      ) : null}
     </Card>
   );
 }
@@ -3591,6 +3613,8 @@ export interface NewRunProps {
   declarationBound?: boolean;
   /** Exact safe registry read; no legacy Alpha API fallback. */
   registry?: readonly RegistryEntry[];
+  /** Optional historical runs for the selected alpha rendered by AlphaProfilesPicker. */
+  alphaRuns?: readonly RunLibraryItem[];
   /** Optional deep link; the route accepts only known wizard step ids. */
   initialStep?: StepId;
   /** HiFi 02-18: called with the step the reader is on, so the route can write `?step=`. */
@@ -3651,6 +3675,7 @@ export function NewRun(props: NewRunProps) {
     declarationState,
     declarationBound,
     registry = [],
+    alphaRuns = [],
     preflight,
     preflightState,
     clearedBecause,
@@ -3991,7 +4016,7 @@ export function NewRun(props: NewRunProps) {
         <div className="flex min-w-0 flex-1 flex-col gap-3">
           {step === "context" ? (
             <>
-              <ContextStep workspaceId={workspaceId} draft={draft} patch={stepPatch} limits={limits} registry={registry} />
+              <ContextStep workspaceId={workspaceId} draft={draft} patch={stepPatch} limits={limits} registry={registry} alphaRuns={alphaRuns} />
               {/* What could not be read, named. A rule the browser did not get
                   is not a rule that passed — and a blank space would read as
                   the second thing. */}

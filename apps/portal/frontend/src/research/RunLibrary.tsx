@@ -59,7 +59,7 @@ import {
 import { compareEntryHref } from "./compareClient";
 import { lineageHref } from "./lineageClient";
 import { releaseCandidatePackHref } from "./releaseCandidateClient";
-import { hubHref, progressHref, rcHref as releaseCandidateHref } from "./runLinks";
+import { hubHref, progressHref, rcHref as releaseCandidateHref, withWorkspace } from "./runLinks";
 import { runStatusWord } from "./runTerminalState";
 import { formatDuration, formatMetric, formatUtc, shortDigest, shortId, typographicMinus } from "./researchFormat";
 import { ResearchPanel } from "./ResearchPanel";
@@ -413,7 +413,7 @@ function StatusPill({ item }: { item: RunLibraryItem }) {
 /** Each stage chip opens its own stage screen for this run (HiFi 01 evidence trail → S1…S5). */
 const STAGE_SUFFIX: Record<StageCell["key"], string> = { S1: "split", S2: "search", S3: "freeze", S4: "execute", S5: "report" };
 
-function EvidenceTrail({ stages, runId, linkable }: { stages: readonly StageCell[]; runId: string; linkable: boolean }) {
+function EvidenceTrail({ stages, runId, linkable, workspaceId }: { stages: readonly StageCell[]; runId: string; linkable: boolean; workspaceId?: string }) {
   const byKey = new Map(stages.map((stage) => [stage.key, stage]));
   return (
     <span className="flex flex-none flex-col" style={{ gap: 3 }} data-trail>
@@ -459,7 +459,7 @@ function EvidenceTrail({ stages, runId, linkable }: { stages: readonly StageCell
           return linkable && stage && stage.state !== "pend" ? (
             <Link
               key={key}
-              to={`/research/quantbt/runs/${encodeURIComponent(runId)}/${STAGE_SUFFIX[key]}`}
+              to={workspaceId ? withWorkspace(`/research/quantbt/runs/${encodeURIComponent(runId)}/${STAGE_SUFFIX[key]}`, workspaceId) : `/research/quantbt/runs/${encodeURIComponent(runId)}/${STAGE_SUFFIX[key]}`}
               data-stage-link={key}
               aria-label={`open ${key} for this run`}
               title={`open ${key} · ${title}`}
@@ -1668,7 +1668,7 @@ export function rcChipFace(rc: ReleaseCandidateRef, lookup?: AlphaVersionPublica
   };
 }
 
-function RcChip({ rc, runId, alphaVersionId }: { rc: ReleaseCandidateRef; runId: string; alphaVersionId: string | null }) {
+function RcChip({ rc, runId, alphaVersionId, workspaceId }: { rc: ReleaseCandidateRef; runId: string; alphaVersionId: string | null; workspaceId?: string }) {
   const lookups = useContext(RcPublicationContext);
   /* A looked-up version with no entry yet is loading (`useAlphaVersionPublications`). */
   const lookup =
@@ -1677,11 +1677,12 @@ function RcChip({ rc, runId, alphaVersionId }: { rc: ReleaseCandidateRef; runId:
       : undefined;
   const face = rcChipFace(rc, lookup);
   const tone = RC_TONE[face.toneState] ?? "var(--ink-faint)";
+  const rcDest = rc.kind === "LOCAL_SEAL" && rc.release_candidate_id ? releaseCandidatePackHref(rc.release_candidate_id) : releaseCandidateHref(runId);
   /* Hi-fi: an <a> to Screen 11 (P21). A sealed pack opens its own read-only
      route (the one Screen 11 links to); the viewer's draft opens the composer. */
   return (
     <Link
-      to={rc.kind === "LOCAL_SEAL" && rc.release_candidate_id ? releaseCandidatePackHref(rc.release_candidate_id) : releaseCandidateHref(runId)}
+      to={workspaceId ? withWorkspace(rcDest, workspaceId) : rcDest}
       data-rc={face.fullId ?? rc.kind}
       data-rc-kind={rc.kind}
       data-rc-state={face.state}
@@ -1766,7 +1767,7 @@ export function effectivePickTarget(pickTarget: string): string {
 }
 
 /** Where a card's one link goes, by what the row is (spec 01 §15.4). `to: null` = nothing to open. */
-export function openTarget(
+function openTargetBase(
   item: RunLibraryItem,
   pickTarget?: string,
 ): { to: string | null; label: string; title?: string } {
@@ -1851,6 +1852,16 @@ export function openTarget(
     };
   }
   return { to: hubHref(item.run_id), label: "open evidence →" };
+}
+
+export function openTarget(
+  item: RunLibraryItem,
+  pickTarget?: string,
+): { to: string | null; label: string; title?: string } {
+  const result = openTargetBase(item, pickTarget);
+  return result.to !== null && item.workspace_id
+    ? { ...result, to: withWorkspace(result.to, item.workspace_id) }
+    : result;
 }
 
 /**
@@ -2094,10 +2105,30 @@ function RunCard({
         {/* 2_wiring S01: a null rc is a typed absence carrying the served
             `rc_availability` reason (never a silent gap, never a chip). */}
         {item.rc !== null ? (
-          <RcChip rc={item.rc} runId={item.run_id} alphaVersionId={item.binding?.alpha_version_id ?? null} />
+          <RcChip rc={item.rc} runId={item.run_id} alphaVersionId={item.binding?.alpha_version_id ?? null} workspaceId={item.workspace_id} />
         ) : item.rc_availability.reason_code === NO_RC_REASON ? null : (
           <Withheld availability={item.rc_availability} what="rc" />
         )}
+
+        {item.created_by?.username || item.workspace_name ? (
+          <span
+            data-run-owner={item.created_by?.username ?? undefined}
+            data-run-workspace={item.workspace_id ?? undefined}
+            title={[
+              item.created_by?.display_name ?? item.created_by?.username
+                ? `Owner: ${item.created_by?.username ? `@${item.created_by.username}` : item.created_by?.display_name}`
+                : null,
+              item.workspace_name ?? item.workspace_id
+                ? `Workspace: ${item.workspace_name ?? item.workspace_id}`
+                : null,
+            ].filter(Boolean).join(" · ")}
+            style={DATA_CHIP}
+          >
+            {item.created_by?.username ? `@${item.created_by.username}` : null}
+            {item.created_by?.username && item.workspace_name ? " · " : null}
+            {item.workspace_name ?? null}
+          </span>
+        ) : null}
 
         {/* QA S01: `cert —` never held a value; an absent certificate is no pill.
             The sentence stays on the card as data (reason code) for diagnostics. */}
@@ -2169,7 +2200,7 @@ function RunCard({
       ) : null}
 
       <div className="flex flex-wrap items-center" style={{ gap: 18, paddingTop: 8 }}>
-        <EvidenceTrail stages={item.stages} runId={item.run_id} linkable={!legacy} />
+        <EvidenceTrail stages={item.stages} runId={item.run_id} linkable={!legacy} workspaceId={item.workspace_id} />
         <Sparkline item={item} read={sparkline} onVisible={onVisible} />
         <Stats stats={item.stats} item={item} />
         <ClaimQuote item={item} />
@@ -2346,16 +2377,21 @@ function CompareBar({
           </span>
         ) : null}
       </span>
-      {mode === "ready" ? (
+      {mode === "ready" ? (() => {
+        const wsSet = new Set(selection.map((run) => run.item?.workspace_id).filter((id): id is string => Boolean(id)));
+        const compareWs = wsSet.size === 1 ? [...wsSet][0] : undefined;
+        const dest = compareEntryHref(selection.map((run) => run.runId), sharedAlpha);
+        return (
         <Link
-          to={compareEntryHref(selection.map((run) => run.runId), sharedAlpha)}
+          to={compareWs ? withWorkspace(dest, compareWs) : dest}
           data-action="open-compare"
           className="mono rounded-[6px] border px-[14px] py-[5px] text-[10px] uppercase tracking-[.05em]"
           style={{ borderColor: "var(--accent)", background: "var(--accent-soft)", color: "var(--accent)" }}
         >
           open compare →
         </Link>
-      ) : (
+        );
+      })() : (
         <button
           type="button"
           disabled
@@ -2705,8 +2741,20 @@ export function RunLibrary(props: RunLibraryProps) {
       .filter((key) => key !== "scratch" && !(catalog?.alphas ?? []).some((alpha) => alpha.alpha_id === key))
       .map((key) => ({ key, display: key, catalogued: false })),
   ];
+  const availableOwners = (response as { available_owners?: readonly { user_id: string; username: string; display_name: string | null }[] } | null)?.available_owners ?? [];
+  const ownerChips = [
+    ...availableOwners.map((owner) => ({
+      key: owner.username,
+      display: `@${owner.username}`,
+      title: owner.display_name && owner.display_name !== owner.username ? `${owner.display_name} (@${owner.username})` : `@${owner.username}`,
+      catalogued: true,
+    })),
+    ...(filters.owner ?? [])
+      .filter((key) => !availableOwners.some((owner) => owner.username === key || owner.user_id === key))
+      .map((key) => ({ key, display: key.startsWith("@") ? key : `@${key}`, title: key, catalogued: false })),
+  ];
   const showScratch = Boolean(catalog?.scratch_available) || filters.alpha.includes("scratch");
-  const anyFilter = filters.q !== "" || filters.status.length > 0 || filters.mode.length > 0 || filters.alpha.length > 0;
+  const anyFilter = filters.q !== "" || filters.status.length > 0 || filters.mode.length > 0 || filters.alpha.length > 0 || (filters.owner ?? []).length > 0;
   const clearAll = () => onFilters(clearedFilters(filters));
 
   /* One instrument on the whole page: said once beside the counter, not on every card. */
@@ -2772,9 +2820,12 @@ export function RunLibrary(props: RunLibraryProps) {
           </h1>
         </div>
         <span className="flex flex-none flex-wrap items-center" style={{ gap: 8 }}>
-          {lineageAlpha !== null ? (
+          {lineageAlpha !== null ? (() => {
+            const itemWs = new Set(items.map((row) => row.workspace_id).filter((id): id is string => Boolean(id)));
+            const wsForAlpha = itemWs.size === 1 ? [...itemWs][0] : props.workspaceId;
+            return (
             <Link
-              to={lineageHref(lineageAlpha)}
+              to={wsForAlpha ? withWorkspace(lineageHref(lineageAlpha), wsForAlpha) : lineageHref(lineageAlpha)}
               data-lineage-hint
               data-lineage-alpha={lineageAlpha}
               title="Attempt lineage of the alpha on this list"
@@ -2783,7 +2834,8 @@ export function RunLibrary(props: RunLibraryProps) {
             >
               attempt lineage →
             </Link>
-          ) : (
+            );
+          })() : (
             <button
               type="button"
               data-lineage-hint
@@ -2974,6 +3026,58 @@ export function RunLibrary(props: RunLibraryProps) {
           </button>
         ) : null}
 
+        {!props.workspaceId ? (
+          <>
+            <Divider />
+            <GroupLabel>scope</GroupLabel>
+            <button
+              type="button"
+              data-filter-scope="all"
+              data-selected={filters.scope !== "workspace"}
+              aria-pressed={filters.scope !== "workspace"}
+              onClick={() => onFilters({ ...filters, scope: undefined })}
+              style={chipStyle(filters.scope !== "workspace")}
+            >
+              all workspaces
+            </button>
+            <button
+              type="button"
+              data-filter-scope="workspace"
+              data-selected={filters.scope === "workspace"}
+              aria-pressed={filters.scope === "workspace"}
+              onClick={() => onFilters({ ...filters, scope: "workspace" })}
+              style={chipStyle(filters.scope === "workspace")}
+            >
+              my workspace
+            </button>
+          </>
+        ) : null}
+
+        {ownerChips.length > 0 ? (
+          <>
+            <Divider />
+            <GroupLabel>owner</GroupLabel>
+            {ownerChips.map((owner) => {
+              const on = (filters.owner ?? []).includes(owner.key);
+              return (
+                <button
+                  key={owner.key}
+                  type="button"
+                  data-filter-owner={owner.key}
+                  data-selected={on}
+                  data-uncatalogued={owner.catalogued ? undefined : true}
+                  aria-pressed={on}
+                  title={owner.title}
+                  onClick={() => onFilters({ ...filters, owner: toggleIn(filters.owner ?? [], owner.key) })}
+                  style={{ ...chipStyle(on), ...(owner.catalogued ? {} : { borderStyle: "dashed" }) }}
+                >
+                  {owner.display}
+                </button>
+              );
+            })}
+          </>
+        ) : null}
+
         <button
           type="button"
           data-filter-group
@@ -3087,9 +3191,12 @@ export function RunLibrary(props: RunLibraryProps) {
                         {group.rows.length} of this page
                       </span>
                     ) : null}
-                    {group.alphaId ? (
+                    {group.alphaId ? (() => {
+                      const groupWs = new Set(group.rows.map((row) => row.workspace_id).filter((id): id is string => Boolean(id)));
+                      const wsForGroup = groupWs.size === 1 ? [...groupWs][0] : props.workspaceId;
+                      return (
                       <Link
-                        to={lineageHref(group.alphaId)}
+                        to={wsForGroup ? withWorkspace(lineageHref(group.alphaId), wsForGroup) : lineageHref(group.alphaId)}
                         className="mono text-[9.5px]"
                         style={{ color: "var(--accent)" }}
                         data-action="open-lineage"
@@ -3097,7 +3204,8 @@ export function RunLibrary(props: RunLibraryProps) {
                       >
                         lineage →
                       </Link>
-                    ) : null}
+                      );
+                    })() : null}
                     <span className="flex-1" style={{ borderBottom: "1px solid var(--line)" }} />
                   </div>
                 ) : null}

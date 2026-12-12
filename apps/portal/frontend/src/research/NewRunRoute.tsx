@@ -25,7 +25,8 @@ import { useWindowMetadata } from "./useWindowMetadata";
 import { clearRunDraft, restoreRunDraft, runDraftScope, saveRunDraft, type RunDraftScope } from "./runDraftStore";
 import { useSession } from "../auth/session";
 import { useDeclarationEstimate } from "./useDeclarationEstimate";
-import { setupContextFrom, unopenedCombination, useRunSetup } from "./useRunSetup";
+import { setupContextFrom, setupProfilesOr, unopenedCombination, useRunSetup } from "./useRunSetup";
+import { runLibraryApi, type RunLibraryItem } from "./runLibraryClient";
 import { type RunRequestedSpec, cloneFailureState, readRunRequestedSpec } from "./runCloneClient";
 import { runLineageFor, useNewRun, type RunLineage } from "./useNewRun";
 import { useRunLabelRead } from "./useRunLabelRead";
@@ -367,9 +368,20 @@ function NewRunRouteBody({ onStartOver, workspaceId, draftScope }: { onStartOver
     ),
     [forkReady, forkRunId, forkCellId, cloneCopied, cloneRunId],
   );
-  const run = useNewRun(draft, limits, workspaceId, lineage);
+  const selectedAlphaEntry = useMemo(
+    () =>
+      registry.find((entry) => entry.alpha_version_id === draft.alphaVersionId) ??
+      (draft.alphaId !== ""
+        ? registry.find((entry) => entry.alpha_id === draft.alphaId && entry.lifecycle_state === "ACTIVE") ??
+          registry.find((entry) => entry.alpha_id === draft.alphaId)
+        : null) ??
+      null,
+    [registry, draft.alphaVersionId, draft.alphaId],
+  );
+  const effectiveWorkspaceId = workspaceId ?? selectedAlphaEntry?.workspace_id;
+  const run = useNewRun(draft, limits, effectiveWorkspaceId, lineage);
   /* S02 linked-window setup: the runnable options for this exact Alpha / dataset / symbol / timeframe, read when that context settles. */
-  const setup = useRunSetup(setupContextFrom(run.draft, workspaceId));
+  const setup = useRunSetup(setupContextFrom(run.draft, effectiveWorkspaceId));
   useEffect(() => {
     const routes = new Set((setup.options?.profiles ?? []).filter((profile) => profile.state === "ENABLED").map((profile) => profile.execution_route));
     setOpenedRoutes((previous) => (previous.size === routes.size && [...routes].every((route) => previous.has(route)) ? previous : routes));
@@ -520,7 +532,8 @@ function NewRunRouteBody({ onStartOver, workspaceId, draftScope }: { onStartOver
   /* LW-07: when the Atlas serves `portal_admission`, the profile the draft falls under fixes the trial
      count (or serves a default) and the seed; the single-profile `submission_constraints` (1 trial, no
      seed) is then not the source. Without profiles the old behaviour stands. */
-  const profile = selectProfile(profiles, {
+  const effectiveProfiles = useMemo(() => setupProfilesOr(setup.options, profiles), [setup.options, profiles]);
+  const profile = selectProfile(effectiveProfiles, {
     protocol: run.draft.protocol,
     executionRoute: run.draft.executionRoute,
     optimizationMode: run.draft.optimizationMode,
@@ -530,8 +543,13 @@ function NewRunRouteBody({ onStartOver, workspaceId, draftScope }: { onStartOver
     specVersion: specVersionOf(usesSpecV2(run.draft)),
   });
   const staleAccepted = document?.current_release.submission_constraints?.accepted_trial_count;
-  const accepted = profiles !== null ? (profileTrialDefault(profile) ?? undefined) : staleAccepted;
+  const accepted = effectiveProfiles !== null ? (profileTrialDefault(profile) ?? undefined) : staleAccepted;
   const pinnedSeed = seedPinned(profile);
+  const autoSeed = pinnedSeed !== null
+    ? String(pinnedSeed)
+    : (limits.seedRequired === true || profile?.seedRequirement === "required") && profile?.seed.state !== "forbidden"
+      ? "42"
+      : null;
   /* A `?from=` copy owns the trial count. Until the read of that run has
      settled — and for good once it landed — this default must not run: it fired
      in the same commit as the copy, saw the still-empty field, and wrote the
@@ -554,17 +572,16 @@ function NewRunRouteBody({ onStartOver, workspaceId, draftScope }: { onStartOver
   useEffect(() => {
     if (cloneOwnsTrials) return;
     const current = run.draft.randomSeed;
-    if (pinnedSeed !== null) {
+    if (autoSeed !== null) {
       if (current !== "" && current !== placedSeed.current) return;
-      const next = String(pinnedSeed);
-      if (current !== next) run.patch({ randomSeed: next });
-      placedSeed.current = next;
-    } else if (placedSeed.current !== null && current === placedSeed.current && profile !== null) {
-      /* The new profile pins no seed: the value an earlier profile pinned goes with it. */
+      if (current !== autoSeed) run.patch({ randomSeed: autoSeed });
+      placedSeed.current = autoSeed;
+    } else if (placedSeed.current !== null && current === placedSeed.current && (profile !== null || limits.seedRequired === false)) {
+      /* The new profile or version requires/pins no seed: the value an earlier profile placed goes with it. */
       run.patch({ randomSeed: "" });
       placedSeed.current = null;
     }
-  }, [pinnedSeed, profile, run, cloneOwnsTrials]);
+  }, [autoSeed, profile, limits.seedRequired, run, cloneOwnsTrials]);
 
   /*
    * Spec 02 T26 / §outbound: a created run leaves the form for its own
@@ -578,10 +595,10 @@ function NewRunRouteBody({ onStartOver, workspaceId, draftScope }: { onStartOver
     /* The declaration became a run: it is no longer a draft to continue. */
     clearRunDraft(draftScope);
     /* A3 §7.6: opened from an AI Native focus, the run's Progress keeps the way back (and hands this run back there). */
-    const progress = withWorkspace(`/research/quantbt/runs/${encodeURIComponent(createdId)}/progress`, workspaceId);
+    const progress = withWorkspace(`/research/quantbt/runs/${encodeURIComponent(createdId)}/progress`, effectiveWorkspaceId);
     if (returnContext) navigate(progress, { state: { return_context: returnContext } });
     else navigate(progress);
-  }, [createdId, navigate, workspaceId, draftScope, returnContext]);
+  }, [createdId, navigate, effectiveWorkspaceId, draftScope, returnContext]);
 
   /* `?route=` from the Atlas "declare →" link preselects an offered route. */
   const routeFromQuery = new URLSearchParams(location.search).get("route");
@@ -627,7 +644,7 @@ function NewRunRouteBody({ onStartOver, workspaceId, draftScope }: { onStartOver
     }
     if (stage === "protocol") {
       /* The setup answers for the copied binding; with no full context, or an answer that is absent or failed, there is no recipe to fill. */
-      if (setupContextFrom(run.draft, workspaceId) !== null && (setup.status === "idle" || setup.status === "pending")) return;
+      if (setupContextFrom(run.draft, effectiveWorkspaceId) !== null && (setup.status === "idle" || setup.status === "pending")) return;
       prefillStage.current = "recipe";
       const recipe = setup.status === "served" ? linkedRecipe(recipes, linkProtocol, run.draft) : null;
       if (recipe) run.patch(applyRecipe(recipe, run.draft));
@@ -641,7 +658,7 @@ function NewRunRouteBody({ onStartOver, workspaceId, draftScope }: { onStartOver
       setLinkedSpan(span);
       if (span.kind === "derived") run.patch({ walkForward: span.walkForward });
     }
-  }, [linkProtocol, document, cloneSettled, run, setup.status, recipes, fromRun, workspaceId]);
+  }, [linkProtocol, document, cloneSettled, run, setup.status, recipes, fromRun, effectiveWorkspaceId]);
 
   /* HiFi 02-18, extended: the wizard step is written to the address and every step is one history entry, so the
      browser Back and Forward buttons walk the steps (and only the first step's Back leaves the wizard). `context` is
@@ -684,10 +701,41 @@ function NewRunRouteBody({ onStartOver, workspaceId, draftScope }: { onStartOver
   /* B7: bars per declared window and the warmup from the index, only against a v2 catalog; the preflight's own numbers win. */
   const indexServed = readCatalogIndex(catalog) !== null;
   /* The declaration-estimate route answers the whole declaration (windows, warmup, folds, conditions) in one call. */
-  const declared = useDeclarationEstimate(run.draft, indexServed, undefined, undefined, workspaceId);
+  const declared = useDeclarationEstimate(run.draft, indexServed, undefined, undefined, effectiveWorkspaceId);
   /* The per-window bar metadata is the fallback: the route is absent (older server), failed, or the declaration is not complete enough to ask. */
   const barMetadataFallback = indexServed && (declared.status.kind === "idle" || declared.status.kind === "absent" || declared.status.kind === "error");
-  const metadataEstimate = useWindowMetadata(run.draft, limits.warmupBars, barMetadataFallback, undefined, undefined, workspaceId);
+  const metadataEstimate = useWindowMetadata(run.draft, limits.warmupBars, barMetadataFallback, undefined, undefined, effectiveWorkspaceId);
+
+  const [alphaRuns, setAlphaRuns] = useState<readonly RunLibraryItem[]>([]);
+  useEffect(() => {
+    if (!run.draft.bound || run.draft.alphaId === "") {
+      setAlphaRuns([]);
+      return;
+    }
+    const controller = new AbortController();
+    let live = true;
+    runLibraryApi
+      .list(
+        {
+          ...(workspaceId ? { workspace_id: workspaceId } : { scope: "all" as const }),
+          alpha: [run.draft.alphaId],
+          limit: 50,
+        },
+        controller.signal,
+      )
+      .then((res) => {
+        if (!live || controller.signal.aborted) return;
+        setAlphaRuns(Array.isArray(res?.items) ? res.items : []);
+      })
+      .catch(() => {
+        if (!live || controller.signal.aborted) return;
+        setAlphaRuns([]);
+      });
+    return () => {
+      live = false;
+      controller.abort();
+    };
+  }, [run.draft.bound, run.draft.alphaId, workspaceId]);
   const estimate = useMemo(
     () => mergeEstimates(preflightEstimate, declared.estimate ?? metadataEstimate),
     [preflightEstimate, declared.estimate, metadataEstimate],
@@ -742,7 +790,7 @@ function NewRunRouteBody({ onStartOver, workspaceId, draftScope }: { onStartOver
       </div>
     ) : null}
     <NewRun
-      workspaceId={workspaceId}
+      workspaceId={effectiveWorkspaceId}
       initialStep={shownStep}
       stepSyncKey={stepSyncKey}
       onStepChange={writeStep}
@@ -757,6 +805,7 @@ function NewRunRouteBody({ onStartOver, workspaceId, draftScope }: { onStartOver
       declarationState={registryState}
       declarationBound={registry.some((e) => e.alpha_version_id === run.draft.alphaVersionId)}
       registry={registry}
+      alphaRuns={alphaRuns}
       preflight={run.preflight.preflight}
       preflightState={run.preflight.preflightState}
       clearedBecause={run.preflight.clearedBecause}

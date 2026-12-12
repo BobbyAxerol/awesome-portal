@@ -54,6 +54,8 @@ export const RUNNING_POLL_MS = 10_000;
 
 export interface ListQuery {
   workspace_id?: string;
+  scope?: "all" | "workspace";
+  owner?: readonly string[];
   q?: string;
   status?: readonly RunStatus[];
   mode?: readonly string[];
@@ -65,6 +67,7 @@ export interface ListQuery {
 
 export interface IdsQuery {
   workspace_id?: string;
+  scope?: "all" | "workspace";
   ids: readonly string[];
 }
 
@@ -80,6 +83,7 @@ export class RunLibraryQueryError extends Error {}
 export function listQueryString(query: ListQuery | IdsQuery): string {
   const params = new URLSearchParams();
   if (query.workspace_id) params.set("workspace_id", query.workspace_id);
+  if (query.scope) params.set("scope", query.scope);
 
   if ("ids" in query) {
     if (query.ids.length === 0) throw new RunLibraryQueryError("ids poll needs at least one id");
@@ -94,6 +98,7 @@ export function listQueryString(query: ListQuery | IdsQuery): string {
     throw new RunLibraryQueryError("cursor and before are mutually exclusive");
   }
   if (query.q) params.set("q", query.q);
+  for (const owner of query.owner ?? []) params.append("owner", owner);
   for (const status of query.status ?? []) params.append("status", status);
   for (const mode of query.mode ?? []) params.append("mode", mode);
   for (const alpha of query.alpha ?? []) params.append("alpha", alpha);

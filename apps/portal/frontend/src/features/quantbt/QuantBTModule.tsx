@@ -32,6 +32,7 @@ import { api, canOpenRunResults, isTerminal, type RunSummary } from "../../lib/a
 import { fmtShortHash } from "../../lib/format";
 import { QuantBTSubnav } from "./QuantBTSubnav";
 import { ResearchSubnav } from "../../research/ResearchSubnav";
+import { RunAttributionBar } from "../../research/RunAttributionBar";
 import { RunExportAction } from "./RunExportAction";
 import { RunPassport } from "./RunPassport";
 import { QUANTBT_ROOT, isQuantBTTab, producerOverviewTarget, runPath, runTabPath } from "./routes";
@@ -277,6 +278,7 @@ const RESERVED_RUN_SEGMENTS = new Set(["new", "legacy"]);
 
 export function QuantBTModule() {
   const feature = useFeature("QUANTBT_RESEARCH");
+  const [searchParams] = useSearchParams();
   const location = useLocation();
   const [copied, setCopied] = useState(false);
 
@@ -404,7 +406,19 @@ export function QuantBTModule() {
         className={onResearchScreen ? "research-screen" : undefined}
         data-own-frame={OWN_FRAME_SCREEN.test(location.pathname) || undefined}
       >
-      {onResearchScreen && !/\/report\/?$/.test(location.pathname) ? <ResearchSubnav /> : null}
+      {onResearchScreen ? (() => {
+        const isReport = /\/report\/?$/.test(location.pathname);
+        const runMatch = /\/research\/quantbt\/runs\/([^/]+)/.exec(location.pathname);
+        const matchedRunId = runMatch ? decodeURIComponent(runMatch[1]) : null;
+        const attributionRunId = matchedRunId && !RESERVED_RUN_SEGMENTS.has(matchedRunId) ? matchedRunId : null;
+        const queryWorkspaceId = searchParams.get("workspace_id") || undefined;
+        return (
+          <>
+            {!isReport ? <ResearchSubnav /> : null}
+            {attributionRunId ? <RunAttributionBar runId={attributionRunId} workspaceId={queryWorkspaceId} compact={isReport} /> : null}
+          </>
+        );
+      })() : null}
       <Routes>
         <Route path="new" element={<LegacyScreenRedirect to={`${QUANTBT_ROOT}/runs/new`} />} />
         {/* The quarantine inbox lives under QuantBT because it is about the

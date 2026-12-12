@@ -107,9 +107,9 @@ export const REGISTRY_MAX_PAGES = 25;
 
 export const alphaImportApi = {
   /** `cursor` is the server's opaque `next_cursor`, sent back exactly as served and never parsed. */
-  registry: (workspaceId?: string, alphaId?: string, cursor?: string) =>
+  registry: (workspaceId?: string, alphaId?: string, cursor?: string, scope?: "all" | "workspace") =>
     call<RegistryListResponse>(
-      `${BASE}${query(workspaceId, { ...(alphaId ? { alpha_id: alphaId } : {}), ...(cursor ? { cursor } : {}) })}`,
+      `${BASE}${query(workspaceId, { ...(alphaId ? { alpha_id: alphaId } : {}), ...(cursor ? { cursor } : {}), ...(scope ? { scope } : {}) })}`,
     ),
 
   /**
@@ -119,12 +119,12 @@ export const alphaImportApi = {
    * One row per `alpha_version_id`, at the position it was first served: a version a later page repeats (the list moved
    * between two reads) is not listed twice. `complete: false` means pages were left unread; a failed page fails the read.
    */
-  registryAll: async (workspaceId?: string, maxPages = REGISTRY_MAX_PAGES): Promise<{ entries: RegistryEntry[]; complete: boolean }> => {
+  registryAll: async (workspaceId?: string, maxPages = REGISTRY_MAX_PAGES, scope?: "all" | "workspace"): Promise<{ entries: RegistryEntry[]; complete: boolean }> => {
     const entries: RegistryEntry[] = [];
     const seen = new Set<string>();
     let cursor: string | undefined;
     for (let page = 0; page < maxPages; page += 1) {
-      const response = await alphaImportApi.registry(workspaceId, undefined, cursor);
+      const response = await alphaImportApi.registry(workspaceId, undefined, cursor, scope);
       for (const entry of response.entries) {
         if (seen.has(entry.alpha_version_id)) continue;
         seen.add(entry.alpha_version_id);

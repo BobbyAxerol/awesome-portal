@@ -38,6 +38,8 @@ import { refusalState } from "./researchRefusal";
 /** Filter state, exactly as the URL carries it. */
 export interface LibraryFilters {
   q: string;
+  scope?: "all" | "workspace";
+  owner?: readonly string[];
   status: readonly RunStatus[];
   mode: readonly string[];
   alpha: readonly string[];
@@ -89,8 +91,11 @@ export function filtersFromSearch(search: string): LibraryFilters {
       .split(",")
       .map((value) => value.trim())
       .filter(Boolean);
+  const owners = list("owner");
   return {
     q: params.get("q") ?? "",
+    ...(params.get("scope") === "workspace" ? { scope: "workspace" as const } : {}),
+    ...(owners.length > 0 ? { owner: owners } : {}),
     /* A status the contract does not declare is not forwarded: a hand-edited
        URL cannot widen the query. */
     /* F3 01-10: `?status=running` is the same status as RUNNING — case is not a different value. */
@@ -109,6 +114,8 @@ export function filtersFromSearch(search: string): LibraryFilters {
 export function searchFromFilters(filters: LibraryFilters): string {
   const params = new URLSearchParams();
   if (filters.q) params.set("q", filters.q);
+  if (filters.scope === "workspace") params.set("scope", "workspace");
+  if ((filters.owner ?? []).length) params.set("owner", (filters.owner ?? []).join(","));
   if (filters.status.length) params.set("status", filters.status.join(","));
   if (filters.mode.length) params.set("mode", filters.mode.join(","));
   if (filters.alpha.length) params.set("alpha", filters.alpha.join(","));
@@ -122,17 +129,28 @@ export function searchFromFilters(filters: LibraryFilters): string {
 }
 
 /**
- * The part of the filters the server answers: text, status, mode, alpha.
+ * The part of the filters the server answers: text, scope, owner, status, mode, alpha.
  * `group` and `sel` are view state and never cost a request (FE-S01-02).
  */
 export function filterKeyOf(filters: LibraryFilters): string {
-  return searchFromFilters({ q: filters.q, status: filters.status, mode: filters.mode, alpha: filters.alpha, group: false, sel: [] });
+  return searchFromFilters({
+    q: filters.q,
+    ...(filters.scope === "workspace" ? { scope: "workspace" as const } : {}),
+    owner: filters.owner ?? [],
+    status: filters.status,
+    mode: filters.mode,
+    alpha: filters.alpha,
+    group: false,
+    sel: [],
+  });
 }
 
 /** The filter key plus the page: exactly what one list request asks. */
 export function queryKeyOf(filters: LibraryFilters): string {
   return searchFromFilters({
     q: filters.q,
+    ...(filters.scope === "workspace" ? { scope: "workspace" as const } : {}),
+    owner: filters.owner ?? [],
     status: filters.status,
     mode: filters.mode,
     alpha: filters.alpha,
@@ -145,7 +163,17 @@ export function queryKeyOf(filters: LibraryFilters): string {
 
 /** Clears every server filter; keeps grouping and the compare selection. */
 export function clearedFilters(filters: LibraryFilters): LibraryFilters {
-  return { q: "", status: [], mode: [], alpha: [], group: filters.group, sel: filters.sel, ...(filters.to ? { to: filters.to } : {}) };
+  return {
+    q: "",
+    ...(filters.scope === "workspace" ? { scope: "workspace" as const } : {}),
+    owner: [],
+    status: [],
+    mode: [],
+    alpha: [],
+    group: filters.group,
+    sel: filters.sel,
+    ...(filters.to ? { to: filters.to } : {}),
+  };
 }
 
 /** FIFO selection, capped at two (spec 01 §3.3). */
@@ -319,6 +347,8 @@ export function useRunLibrary(workspaceId?: string): RunLibraryController {
         target.status.join(",") === current.status.join(",") &&
         target.mode.join(",") === current.mode.join(",") &&
         target.alpha.join(",") === current.alpha.join(",") &&
+        (target.owner ?? []).join(",") === (current.owner ?? []).join(",") &&
+        target.scope === current.scope &&
         target.group === current.group;
       navigate({ search: withWorkspace(`${location.pathname}${searchFromFilters(target)}`, workspaceId).slice(location.pathname.length) }, { replace: typing && !selChanged && !pageChanged });
     },
@@ -342,6 +372,8 @@ export function useRunLibrary(workspaceId?: string): RunLibraryController {
       .list(
         {
           workspace_id: workspaceId,
+          scope: query.scope,
+          owner: (query.owner ?? []).length ? query.owner : undefined,
           q: query.q || undefined,
           status: query.status.length ? query.status : undefined,
           mode: query.mode.length ? query.mode : undefined,
@@ -376,7 +408,7 @@ export function useRunLibrary(workspaceId?: string): RunLibraryController {
 
     const controller = new AbortController();
     runLibraryApi
-      .list({ workspace_id: workspaceId, ids: missing }, controller.signal)
+      .list({ workspace_id: workspaceId, scope: filtersRef.current.scope, ids: missing }, controller.signal)
       .then((found) => {
         setLookedUp((previous) => {
           const next = new Map(previous);
@@ -465,7 +497,7 @@ export function useRunLibrary(workspaceId?: string): RunLibraryController {
       const ids = runningVisible();
       if (ids.length === 0) return;
       runLibraryApi
-        .list({ workspace_id: workspaceId, ids })
+        .list({ workspace_id: workspaceId, scope: filtersRef.current.scope, ids })
         .then((patch) => {
           /* Patch in place. The list keeps its positions until the next
              filter or sort — a row must not move because a status changed. */
@@ -540,7 +572,7 @@ export function useRunLibrary(workspaceId?: string): RunLibraryController {
       const runId = item.run_id;
 
       runLibraryApi
-        .sparkline(runId, workspaceId)
+        .sparkline(runId, workspaceId ?? item.workspace_id)
         .then((series) => {
           const read: SparklineRead =
             series.availability.state === "AVAILABLE" && series.values.length > 0
