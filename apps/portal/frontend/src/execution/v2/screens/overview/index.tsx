@@ -668,6 +668,7 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
   if (reads.composition.phase === "loading") {
     return (
       <div className="exec-ov-v2" data-screen="overview-v2">
+        <OverviewDeskGreeting environment={url.value.env} autoRefresh={autoRefresh} />
         <h1 className="exec-ov-title">{heading}</h1>
         <PanelSkeleton label="Loading the overview" />
       </div>
@@ -676,6 +677,7 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
   if (reads.composition.phase === "error") {
     return (
       <div className="exec-ov-v2" data-screen="overview-v2">
+        <OverviewDeskGreeting environment={url.value.env} autoRefresh={autoRefresh} />
         <h1 className="exec-ov-title">{heading}</h1>
         <PanelState
           status={reads.composition.status}
@@ -688,6 +690,7 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
   if (reads.snapshotUnreadable) {
     return (
       <div className="exec-ov-v2" data-screen="overview-v2">
+        <OverviewDeskGreeting environment={url.value.env} autoRefresh={autoRefresh} />
         <h1 className="exec-ov-title">{heading}</h1>
         <PanelState status="unavailable" reason="The command-center snapshot could not be read." actions={<button type="button" className="exec-ov-btn" onClick={reads.reload}>Try again</button>} />
       </div>
