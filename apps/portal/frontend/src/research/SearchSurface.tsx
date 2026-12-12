@@ -602,7 +602,7 @@ export function SurfaceDistributions({ surface }: { surface: Surface }) {
       <div ref={entryRef} className="flex flex-wrap" data-distributions={distributions.length}>
         {distributions.map((distribution) => (
           <div key={distribution.name} className="flex w-full flex-col gap-[3px] pb-2 pr-[14px] pt-1.5 min-[520px]:w-1/2 min-[900px]:w-1/3" data-distribution={distribution.name}>
-            <div className="flex items-baseline justify-between">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-2">
               <span className="mono text-[10.5px]">{distribution.name}</span>
               {/* D17: full coverage is said once in the header; a parameter speaks only when it is short. */}
               {distribution.regions_sampled < distribution.bins.length ? (

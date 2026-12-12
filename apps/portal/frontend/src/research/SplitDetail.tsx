@@ -2725,7 +2725,7 @@ const TABLE_COLUMNS: { head: string; right: boolean }[] = [
   { head: "Δ decay", right: true },
 ];
 
-const TD = "mono whitespace-nowrap px-3 py-1.5 text-[12px]";
+const TD = "mono whitespace-nowrap px-2 py-1.5 text-[11px]";
 
 /** A cell whose value the split read does not publish: its word, small, never a dash or a zero. */
 function AbsentCell({ word = "not in read", reason, right = true }: { word?: string; reason: string; right?: boolean }) {
@@ -2846,13 +2846,13 @@ function FoldTable({
 
   return (
     <section className="overflow-x-auto rounded-[6px] border" style={CARD_STYLE} data-card="fold-table" tabIndex={0} aria-label="fold table (scrolls sideways)" title="Click a row or use the arrow keys to move the cursor — Search follows it">
-      <table className="w-full min-w-[760px] border-collapse text-[12px]">
+      <table className="w-full min-w-[680px] border-collapse text-[11px]">
         <thead>
           <tr>
             {TABLE_COLUMNS.map((column, index) => (
               <th
                 key={`${column.head}-${index}`}
-                className={`border-b px-3 py-2 text-[10px] font-medium uppercase tracking-[.07em] ${column.right ? "text-right" : "text-left"}`}
+                className={`border-b px-2 py-2 text-[9.5px] font-medium uppercase tracking-[.06em] ${column.right ? "text-right" : "text-left"}`}
                 style={{ color: "var(--ink-faint)", borderColor: "var(--line)", fontFamily: "var(--font-body)" }}
                 data-align={column.right ? "right" : "left"}
               >

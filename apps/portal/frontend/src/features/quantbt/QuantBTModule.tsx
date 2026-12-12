@@ -457,6 +457,7 @@ export function QuantBTModule() {
           * rather than under the still-COMMISSIONED ALPHA_POOL feature.
           * Legacy `imports` below is untouched. */}
         <Route path="alpha-import" element={<AlphaImportRoute />} />
+        <Route path="import" element={<LegacyScreenRedirect to={`${QUANTBT_ROOT}/alpha-import`} />} />
         <Route path="imports" element={<LegacyScreenRedirect to={`${QUANTBT_ROOT}/alpha-import`} />} />
         {/* P19 · Screen 10. Declared before `alphas/:alphaId/:version` so a
           * reader never has to know that the static segment also outranks it. */}

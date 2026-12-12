@@ -613,11 +613,11 @@ function FrozenParameters({ parameters, blocked }: { parameters: readonly Frozen
     <div className="flex flex-col gap-1.5" data-frozen={parameters.length}>
       <table className="w-full table-fixed border-collapse" data-frozen-table>
         <colgroup>
-          <col style={{ width: "17%" }} />
-          <col style={{ width: "19%" }} />
+          <col style={{ width: "16%" }} />
+          <col style={{ width: "24%" }} />
           <col />
-          <col style={{ width: "13%" }} />
-          <col style={{ width: "25%" }} />
+          <col style={{ width: "12%" }} />
+          <col style={{ width: "23%" }} />
         </colgroup>
         <thead>
           <tr className="border-b" style={{ borderColor: "var(--line)", color: "var(--ink-faint)" }}>
@@ -649,7 +649,7 @@ function FrozenParameters({ parameters, blocked }: { parameters: readonly Frozen
               <th scope="row" className="mono truncate py-2 pr-2 text-left text-[10.5px] font-normal normal-case tracking-normal" style={{ color: "var(--ink)" }}>
                 {parameter.name}
               </th>
-              <td className="mono py-2 pr-2 text-[9.5px]" style={{ color: "var(--ink-faint)" }}>
+              <td className="mono whitespace-nowrap py-2 pr-2 text-[9.5px]" style={{ color: "var(--ink-faint)" }}>
                 {parameter.minimum} – {parameter.maximum} · step {parameter.step}
               </td>
               <td className="py-2 pr-3">

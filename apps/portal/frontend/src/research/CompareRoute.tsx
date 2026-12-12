@@ -17,8 +17,10 @@
  * Keying the container on the Alpha makes a different Alpha a fresh read.
  */
 
-import { useCallback } from "react";
-import { Navigate, useParams, useSearchParams } from "react-router-dom";
+import { useCallback, useState } from "react";
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
+
+import { alphaImportApi, type RegistryEntry } from "./alphaImportClient";
 
 import { CompareScreen, PAIR_NEEDS_TWO, RESOLVER_NEEDS_ALPHA } from "./CompareDetail";
 import { compareHref, isCompareMode, pairRuns, splitRuns, type CompareMode } from "./compareClient";
@@ -100,10 +102,119 @@ export function CompareRoute() {
   return <CompareContainer key={`${params.get("workspace_id") ?? ""}|${alphaId}`} alphaId={alphaId || null} />;
 }
 
+function AlphaComparePicker({ workspaceId }: { workspaceId?: string }) {
+  const navigate = useNavigate();
+  const [loading, setLoading] = useState(false);
+  const [alphas, setAlphas] = useState<Array<{ alphaId: string; name: string; versions: number }> | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [typedAlpha, setTypedAlpha] = useState("");
+
+  const loadWorkspaceAlphas = async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const res = await alphaImportApi.registry(workspaceId);
+      const map = new Map<string, { alphaId: string; name: string; versions: number }>();
+      for (const entry of res.entries as readonly RegistryEntry[]) {
+        const prev = map.get(entry.alpha_id);
+        if (prev) {
+          prev.versions += 1;
+        } else {
+          map.set(entry.alpha_id, { alphaId: entry.alpha_id, name: entry.display_name || entry.alpha_id, versions: 1 });
+        }
+      }
+      setAlphas([...map.values()]);
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : "Could not read workspace alphas.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <section
+      className="mt-3 rounded-[6px] border p-3.5"
+      style={{ borderColor: "var(--line)", background: "var(--paper-raised)" }}
+      data-compare-alpha-picker
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-col gap-0.5">
+          <span className="mono text-[10px] font-semibold uppercase tracking-[.06em]" style={{ color: "var(--ink-faint)" }}>
+            Choose an Alpha to compare
+          </span>
+          <span className="text-[11px]" style={{ color: "var(--ink-soft)" }}>
+            Load registered workspace Alphas or enter an Alpha ID directly.
+          </span>
+        </div>
+        <button
+          type="button"
+          data-load-compare-alphas
+          onClick={() => void loadWorkspaceAlphas()}
+          disabled={loading}
+          className="mono rounded-[5px] border px-2.5 py-1 text-[10.5px] font-medium"
+          style={{ borderColor: "var(--accent)", background: "var(--accent-soft)", color: "var(--accent)" }}
+        >
+          {loading ? "Loading Alphas…" : alphas ? "Refresh Alphas" : "Browse workspace Alphas"}
+        </button>
+      </div>
+
+      <form
+        className="mt-2.5 flex flex-wrap items-center gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const trimmed = typedAlpha.trim();
+          if (trimmed) navigate(withWorkspace(compareHref(trimmed), workspaceId));
+        }}
+      >
+        <input
+          value={typedAlpha}
+          onChange={(e) => setTypedAlpha(e.target.value)}
+          placeholder="alpha_id (e.g. delta-rsi-polynomial-alpha)"
+          aria-label="Alpha ID to compare"
+          className="mono min-w-[260px] flex-1 rounded-[5px] border px-2.5 py-1 text-[11px]"
+          style={{ borderColor: "var(--line)", background: "var(--paper)", color: "var(--ink)" }}
+        />
+        <button
+          type="submit"
+          className="mono rounded-[5px] border px-2.5 py-1 text-[10.5px]"
+          style={{ borderColor: "var(--line-strong)", color: "var(--ink)" }}
+        >
+          Open Compare →
+        </button>
+      </form>
+
+      {loadError ? (
+        <p className="mono mt-2 text-[10px]" style={{ color: "var(--bad)" }}>{loadError}</p>
+      ) : null}
+
+      {alphas ? (
+        <div className="mt-2.5 flex flex-wrap gap-1.5" data-compare-alpha-list>
+          {alphas.length === 0 ? (
+            <span className="mono text-[10px]" style={{ color: "var(--ink-faint)" }}>No registered Alphas in this workspace yet.</span>
+          ) : (
+            alphas.map((a) => (
+              <Link
+                key={a.alphaId}
+                to={withWorkspace(compareHref(a.alphaId), workspaceId)}
+                data-compare-alpha-link={a.alphaId}
+                className="mono rounded-[5px] border px-2.5 py-1 text-[10.5px]"
+                style={{ borderColor: "var(--line)", background: "var(--paper)", color: "var(--accent)" }}
+              >
+                {a.name} ({a.versions}v) →
+              </Link>
+            ))
+          )}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
 /** `/research/quantbt/compare` — resolves to the canonical route when the URL names an Alpha. */
 export function CompareResolverRoute() {
   const [params] = useSearchParams();
   const alpha = params.get("alpha");
+  const workspaceId = params.get("workspace_id") || undefined;
   if (alpha) {
     const runs = splitRuns(params.get("runs"));
     const mode = params.get("mode");
@@ -112,7 +223,12 @@ export function CompareResolverRoute() {
     const href = isCompareMode(mode) || mode === null
       ? compareHref(alpha, { mode: isCompareMode(mode) ? mode : runs ? "pair" : undefined, runs })
       : `${compareHref(alpha, { runs })}${runs ? "&" : "?"}mode=${encodeURIComponent(mode)}`;
-    return <Navigate replace to={withWorkspace(href, params.get("workspace_id") || undefined)} />;
+    return <Navigate replace to={withWorkspace(href, workspaceId)} />;
   }
-  return <CompareContainer alphaId={null} />;
+  return (
+    <>
+      <CompareContainer alphaId={null} />
+      <AlphaComparePicker workspaceId={workspaceId} />
+    </>
+  );
 }
