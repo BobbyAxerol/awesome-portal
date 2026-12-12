@@ -611,7 +611,7 @@ function ContextStep({
     const bestOpt = bindings.byVersion.get(bestId);
     const curRecipes = curOpt ? compatibleRoutes(curOpt, null).recipes : 0;
     const bestRecipes = bestOpt ? compatibleRoutes(bestOpt, null).recipes : 0;
-    if (bestRecipes > curRecipes) {
+    if (bestRecipes >= curRecipes) {
       patch({ alphaVersionId: bestId, ...resetForVersionSwitch(draft) });
     }
   }, [bindings.byVersion, draft, patch, registry]);
@@ -2267,24 +2267,33 @@ function WindowsStep({
   const runTypes = runTypesFrom(effectiveRoutes, registry.filter((entry) => entry.alpha_id === draft.alphaId), draft.alphaVersionId);
   const runnableSiblings = runTypes.filter((item) => item.recipes > 0 && item.versionId !== draft.alphaVersionId);
   const recipesOffered = setup.status === "served" && recipes.some((recipe) => recipe.enabled);
-  const defaultRecipe = recipes.find((recipe) => recipe.enabled && recipe.protocol === draft.protocol && recipe.executionRoute === draft.executionRoute)
+  const mode5DefaultRecipe =
+    readQ130Mode(draft) === "mode5_fullset"
+      ? (recipes.find((recipe) => recipe.enabled && recipe.optimizationMode === "mode_5_full_robust" && recipe.executionRoute === draft.executionRoute)
+        ?? recipes.find((recipe) => recipe.enabled && recipe.optimizationMode === "mode_5_full_robust")
+        ?? null)
+      : null;
+  const defaultRecipe = mode5DefaultRecipe
+    ?? recipes.find((recipe) => recipe.enabled && recipe.protocol === draft.protocol && recipe.executionRoute === draft.executionRoute)
     ?? recipes.find((recipe) => recipe.enabled && recipe.protocol === draft.protocol)
     ?? null;
   const suggestionProfile = profile?.enabled ? profile : (defaultRecipe?.profile ?? (family.length === 1 ? family[0]! : null));
-  /* A draft with no mode and schedule yet starts on that recipe, once per protocol: a default the reader sees and can change, never an overwrite. */
+  /* A draft with no mode and schedule yet starts on that recipe, once per protocol/version/q130Mode: a default the reader sees and can change, never an overwrite. */
   const recipeAdopted = useRef<string | null>(null);
   useEffect(() => {
     if (setup.status !== "served" || defaultRecipe === null) return;
     /* A version serves the recipes of ONE route (1.0.1 notional, 1.0.2 percent-equity): when the draft's route has none, the draft follows the
-       version to its default recipe, switching the route with it. Otherwise only an empty mode and schedule start on the default. */
+       version to its default recipe, switching the route with it. Otherwise only an empty mode and schedule start on the default, unless Mode 5 was
+       toggled before setup resolved. */
     const routeServed = recipes.some((recipe) => recipe.enabled && recipe.executionRoute === draft.executionRoute);
-    if (routeServed && (draft.optimizationMode !== "" || draft.optimizationSchedule !== "")) return;
-    const key = `${draft.protocol}|${defaultRecipe.id}`;
+    const mode5Pending = mode5DefaultRecipe !== null && draft.optimizationMode !== "mode_5_full_robust";
+    if (routeServed && !mode5Pending && (draft.optimizationMode !== "" || draft.optimizationSchedule !== "")) return;
+    const key = `${draft.alphaVersionId}|${readQ130Mode(draft)}|${draft.protocol}|${defaultRecipe.id}`;
     if (recipeAdopted.current === key) return;
     recipeAdopted.current = key;
     adopt(applyRecipe(defaultRecipe, draft));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [setup.status, defaultRecipe, recipes, draft.optimizationMode, draft.optimizationSchedule, draft.protocol, draft.executionRoute]);
+  }, [setup.status, defaultRecipe, mode5DefaultRecipe, recipes, draft.alphaVersionId, draft.optimizationMode, draft.optimizationSchedule, draft.protocol, draft.executionRoute]);
   /* Switching protocol moves to that protocol's default recipe (its trials, seed, frequency and window mode), so nothing stays from the other one. */
   const switchProtocol = (change: Partial<RunDraft>) => {
     const next = change.protocol;

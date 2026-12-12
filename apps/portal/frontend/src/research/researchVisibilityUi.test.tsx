@@ -386,4 +386,45 @@ describe("Research Cross-Workspace Attribution & Profiles UI", () => {
     expect(deadBtn.disabled).toBe(true);
     expect(deadBtn.textContent).toBe("No runnable mode");
   });
+
+  it("primaryVersionIdFor picks the newest ACTIVE version when runnable editions tie on recipe count and timeframes", () => {
+    const older: RegistryEntry = {
+      ...BASE_ENTRY,
+      alpha_id: "delta-rsi-polynomial-alpha",
+      alpha_version_id: "av_delta_101",
+      version_label: "1.0.1",
+      lifecycle_state: "ACTIVE",
+      registered_at_utc_ms: 1_710_000_000_000,
+    };
+    const newer: RegistryEntry = {
+      ...BASE_ENTRY,
+      alpha_id: "delta-rsi-polynomial-alpha",
+      alpha_version_id: "av_delta_102",
+      version_label: "1.0.2",
+      lifecycle_state: "ACTIVE",
+      registered_at_utc_ms: 1_720_000_000_000,
+    };
+    const tiedBindings = new Map([
+      [
+        "av_delta_101",
+        {
+          schema_version: "research.run-version-options.v1",
+          context: { alpha_id: "delta-rsi-polynomial-alpha", alpha_version_id: "av_delta_101" },
+          declared_timeframes: ["1h"],
+          routes: [{ execution_route: "signal_notional", state: "COMPATIBLE", compatible_timeframes: ["1h"], compatible_recipe_keys: ["r1", "r2"], reason_code: null }],
+        },
+      ],
+      [
+        "av_delta_102",
+        {
+          schema_version: "research.run-version-options.v1",
+          context: { alpha_id: "delta-rsi-polynomial-alpha", alpha_version_id: "av_delta_102" },
+          declared_timeframes: ["1h"],
+          routes: [{ execution_route: "pct_equity", state: "COMPATIBLE", compatible_timeframes: ["1h"], compatible_recipe_keys: ["r1", "r2"], reason_code: null }],
+        },
+      ],
+    ]) as never;
+
+    expect(primaryVersionIdFor([older, newer], tiedBindings)).toBe("av_delta_102");
+  });
 });

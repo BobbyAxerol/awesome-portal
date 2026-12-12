@@ -50,7 +50,7 @@ export function primaryVersionIdFor(
       const rb = versionRunability(b, bindingsByVersion);
       if (ra.runnable !== rb.runnable) return ra.runnable ? -1 : 1;
       if (ra.recipes !== rb.recipes) return rb.recipes - ra.recipes;
-      return (b.declaration?.timeframes?.length ?? 0) - (a.declaration?.timeframes?.length ?? 0) || a.registered_at_utc_ms - b.registered_at_utc_ms;
+      return (b.declaration?.timeframes?.length ?? 0) - (a.declaration?.timeframes?.length ?? 0) || b.registered_at_utc_ms - a.registered_at_utc_ms;
     });
   if (active.length > 0) return active[0]!.alpha_version_id;
   return [...versions].sort((a, b) => b.registered_at_utc_ms - a.registered_at_utc_ms)[0]!.alpha_version_id;
