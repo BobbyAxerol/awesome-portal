@@ -243,10 +243,15 @@ export class OperationalCompositionService {
     const allowed = !retainedReview(this.config) || !this.workspaces || (!!this.config.EXECUTION_LOCAL_PROJECTION_WORKSPACE_ID &&
       await this.workspaces.canReadExecution(this.config.EXECUTION_LOCAL_PROJECTION_WORKSPACE_ID,principal.user.userId));
     const sourcePrincipal = this.sourcePrincipal(principal);
-    const sourceHealth = allowed ? await this.derivations.sourceHealth(sourcePrincipal)
-      : {input_digest:digest("WORKSPACE_NOT_FOUND"),...unavailable("WORKSPACE_NOT_FOUND")};
-    const journal = allowed ? await this.redactedCommandJournal(sourcePrincipal)
-      : {digest:digest("WORKSPACE_NOT_FOUND"),...unavailable("WORKSPACE_NOT_FOUND")};
+    const [sourceHealth, journal] = allowed
+      ? await Promise.all([
+          this.derivations.sourceHealth(sourcePrincipal),
+          this.redactedCommandJournal(sourcePrincipal),
+        ])
+      : [
+          { input_digest: digest("WORKSPACE_NOT_FOUND"), ...unavailable("WORKSPACE_NOT_FOUND") },
+          { digest: digest("WORKSPACE_NOT_FOUND"), ...unavailable("WORKSPACE_NOT_FOUND") },
+        ];
     await validateBody?.();
     const lineage = {
       source_health_input_digest: sourceHealth.input_digest,

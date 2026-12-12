@@ -881,6 +881,7 @@ export async function queryObservedAlphas(
   window: ObservedWindow,
   nowMs: number,
   targetAlphaId?: string,
+  options?: { includeResearchLinks?: boolean },
 ): Promise<{
   s7Sequence: number | null;
   s7PortfolioFacts: Map<string, Map<string, { value: string; effectiveAtMs: number | null }>>;
@@ -888,6 +889,7 @@ export async function queryObservedAlphas(
   seriesByAlpha: Map<string, ObservedAlphaDetailResponse["series"]>;
   accountSnaps: AccountSnapshotRow[];
   metaByAlpha: Map<string, InternalAlphaFlowMeta>;
+  balRows: Array<{ account_id: string | null; fields: Record<string, unknown> }>;
 }> {
   const windowDays = OBSERVED_WINDOW_DAYS[window];
   const since = new Date(nowMs - windowDays * DAY_MS);
@@ -897,8 +899,42 @@ export async function queryObservedAlphas(
   const targetCandidates = targetAlphaId
     ? [...new Set([targetAlphaId, targetAlphaId.startsWith("alpha@") ? stripAlphaPrefix(targetAlphaId) : `alpha@v1@${targetAlphaId}`])]
     : null;
+  const includeResearchLinks = options?.includeResearchLinks !== false;
+  type RunLookupRow = { run_id: string; strategy_id: string; dataset_id: string | null; status: string };
+  const runsPromise: Promise<{ rows: RunLookupRow[] }> = includeResearchLinks && controlPool
+    ? controlPool
+        .query<RunLookupRow>(
+          `SELECT run_id, strategy_id, dataset_id, status
+           FROM run_read_models
+           WHERE workspace_id = $1
+           ORDER BY created_at DESC LIMIT 200`,
+          [workspaceId],
+        )
+        .catch((): { rows: RunLookupRow[] } => ({ rows: [] }))
+    : Promise.resolve({ rows: [] });
 
-  const [s7, fleetRes, allocRes, balRes, accMetaRes, posRes, ordersRes, fillsRes, snapsRes, accFlowRes] = await Promise.all([
+  const linksPromise: Promise<{ rows: ExplicitResearchLinkRow[] }> = includeResearchLinks && controlPool
+    ? controlPool
+        .query<ExplicitResearchLinkRow>(
+          `SELECT l.execution_alpha_id, l.research_alpha_id, l.research_alpha_version_id,
+                  l.run_id, l.release_candidate_id, l.r1_approval_id,
+                  r1.status AS r1_status, l.r2_approval_id, r2.status AS r2_status,
+                  l.dataset_id, l.backtest_mode, l.summary_json, l.note,
+                  r.status AS run_status
+           FROM research.execution_alpha_links_v1 l
+           LEFT JOIN governance_approval_requests r1
+             ON r1.workspace_id = l.workspace_id AND r1.approval_id = l.r1_approval_id AND r1.gate = 'R1'
+           LEFT JOIN governance_approval_requests r2
+             ON r2.workspace_id = l.workspace_id AND r2.approval_id = l.r2_approval_id AND r2.gate = 'R2'
+           LEFT JOIN run_read_models r
+             ON r.workspace_id = l.workspace_id AND r.run_id = l.run_id
+           WHERE l.workspace_id = $1`,
+          [workspaceId],
+        )
+        .catch((): { rows: ExplicitResearchLinkRow[] } => ({ rows: [] }))
+    : Promise.resolve({ rows: [] });
+
+  const [s7, fleetRes, allocRes, balRes, accMetaRes, posRes, ordersRes, fillsRes, snapsRes, accFlowRes, runsRes, linksRes] = await Promise.all([
     readLatestS7(pool, workspaceId, environment, profileId),
     pool.query<{
       alpha_id: string; alpha_label: string; health: string | null;
@@ -1030,43 +1066,9 @@ export async function queryObservedAlphas(
        ORDER BY ts ASC`,
       [workspaceId, environment, profileId],
     ).catch(() => ({ rows: [] as Array<{ acc_id: string | null; strat_id: string | null; ts: Date; rn: string; rn_desc: string; eq: string; prev_eq: string | null; flow_delta: string | null; fields: Record<string, unknown> }> })),
+    runsPromise,
+    linksPromise,
   ]);
-
-  type RunLookupRow = { run_id: string; strategy_id: string; dataset_id: string | null; status: string };
-  const runsPromise: Promise<{ rows: RunLookupRow[] }> = controlPool
-    ? controlPool
-        .query<RunLookupRow>(
-          `SELECT run_id, strategy_id, dataset_id, status
-           FROM run_read_models
-           WHERE workspace_id = $1
-           ORDER BY created_at DESC LIMIT 200`,
-          [workspaceId],
-        )
-        .catch((): { rows: RunLookupRow[] } => ({ rows: [] }))
-    : Promise.resolve({ rows: [] });
-
-  const linksPromise: Promise<{ rows: ExplicitResearchLinkRow[] }> = controlPool
-    ? controlPool
-        .query<ExplicitResearchLinkRow>(
-          `SELECT l.execution_alpha_id, l.research_alpha_id, l.research_alpha_version_id,
-                  l.run_id, l.release_candidate_id, l.r1_approval_id,
-                  r1.status AS r1_status, l.r2_approval_id, r2.status AS r2_status,
-                  l.dataset_id, l.backtest_mode, l.summary_json, l.note,
-                  r.status AS run_status
-           FROM research.execution_alpha_links_v1 l
-           LEFT JOIN governance_approval_requests r1
-             ON r1.workspace_id = l.workspace_id AND r1.approval_id = l.r1_approval_id AND r1.gate = 'R1'
-           LEFT JOIN governance_approval_requests r2
-             ON r2.workspace_id = l.workspace_id AND r2.approval_id = l.r2_approval_id AND r2.gate = 'R2'
-           LEFT JOIN run_read_models r
-             ON r.workspace_id = l.workspace_id AND r.run_id = l.run_id
-           WHERE l.workspace_id = $1`,
-          [workspaceId],
-        )
-        .catch((): { rows: ExplicitResearchLinkRow[] } => ({ rows: [] }))
-    : Promise.resolve({ rows: [] });
-
-  const [runsRes, linksRes] = await Promise.all([runsPromise, linksPromise]);
 
   interface AllocInfo {
     allocated: string;
@@ -1775,7 +1777,7 @@ export async function queryObservedAlphas(
     });
   }
 
-  return { s7Sequence: s7.sequence, s7PortfolioFacts: s7.factsByPortfolio, items, seriesByAlpha, accountSnaps, metaByAlpha };
+  return { s7Sequence: s7.sequence, s7PortfolioFacts: s7.factsByPortfolio, items, seriesByAlpha, accountSnaps, metaByAlpha, balRows: balRes.rows };
 }
 
 export async function queryObservedPortfolios(
@@ -1790,7 +1792,7 @@ export async function queryObservedPortfolios(
   const windowDays = OBSERVED_WINDOW_DAYS[window];
   const since = new Date(nowMs - windowDays * DAY_MS);
 
-  const [pfRes, pfEqRes, alphasResult, balRes] = await Promise.all([
+  const [pfRes, pfEqRes, alphasResult] = await Promise.all([
     pool.query<{
       portfolio_id: string; name: string; owner: string | null; state: string;
       base_currency: string; environments: string[]; allocated_by_currency: Array<{ currency?: string; value?: string }>;
@@ -1810,18 +1812,11 @@ export async function queryObservedPortfolios(
        ORDER BY portfolio_id, ts ASC`,
       [workspaceId, environment, profileId, since],
     ),
-    queryObservedAlphas(pool, controlPool, workspaceId, environment, profileId, window, nowMs),
-    pool.query<{ account_id: string | null; fields: Record<string, unknown> }>(
-      `SELECT account_id, fields
-       FROM execution_durable_mirror_current_entities
-       WHERE workspace_id = $1 AND environment = $2 AND profile_id = $3
-         AND relation_key = 'manager.accounts:account_balances'`,
-      [workspaceId, environment, profileId],
-    ),
+    queryObservedAlphas(pool, controlPool, workspaceId, environment, profileId, window, nowMs, undefined, { includeResearchLinks: false }),
   ]);
 
   const balByAccount = new Map<string, { total: number; free: number; locked: number }>();
-  for (const r of balRes.rows) {
+  for (const r of alphasResult.balRows) {
     const id = r.account_id ?? (typeof r.fields?.account_id === "string" ? r.fields.account_id : null);
     if (!id) continue;
     balByAccount.set(id, {

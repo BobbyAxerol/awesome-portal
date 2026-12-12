@@ -587,23 +587,37 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
   const netPnlList = figureSource(fund, "net_pnl");
   const returnList = figureSource(fund, "return_30d_pct");
   const drawdownList = figureSource(fund, "max_drawdown_pct");
+  const financialQuestionKey = `${url.value.env}|${url.value.window}|${workspaceId ?? ""}`;
+  const financialStillLoading =
+    (nav.phase === "loading" && navBody === null)
+    || (servesDataset(api) && fundRead.phase === "loading" && fund === null)
+    || (observedOn && observedEnv !== null && (
+      (observedRead.phase === "loading" && observedBody === null)
+      || (observedSeriesRead.phase === "loading" && observedSeriesRead.value === null)
+      || (observedPortfoliosRead.phase === "loading" && observedPortfoliosRead.value === null)
+    ));
+  const settledFinancialRef = useRef<string | null>(null);
+  if (settledFinancialRef.current !== financialQuestionKey && !financialStillLoading) {
+    settledFinancialRef.current = financialQuestionKey;
+  }
+  const financialInitialLoading = settledFinancialRef.current !== financialQuestionKey && financialStillLoading;
   const navFlash = useTileFlash(
-    seriesLatestNumeric(nav) ?? observedNumeric(observedCell(observedBody, "NAV")),
+    financialInitialLoading ? null : (seriesLatestNumeric(nav) ?? observedNumeric(observedCell(observedBody, "NAV"))),
     liveNonce,
     autoRefresh,
   );
   const pnlFlash = useTileFlash(
-    numericSignature(partitionMetricExact(netPnlList, "net_pnl")) ?? seriesLatestNumeric(pnlRead) ?? observedNumeric(observedCell(observedBody, "NET_PNL")),
+    financialInitialLoading ? null : (numericSignature(partitionMetricExact(netPnlList, "net_pnl")) ?? seriesLatestNumeric(pnlRead) ?? observedNumeric(observedCell(observedBody, "NET_PNL"))),
     liveNonce,
     autoRefresh,
   );
   const retFlash = useTileFlash(
-    numericSignature(partitionMetricExact(returnList, "return_30d_pct")) ?? numericSignature(obsSeriesPart?.summary.returnFraction) ?? seriesLatestNumeric(returnRead) ?? observedNumeric(observedCell(observedBody, "RETURN")),
+    financialInitialLoading ? null : (numericSignature(partitionMetricExact(returnList, "return_30d_pct")) ?? numericSignature(obsSeriesPart?.summary.returnFraction) ?? seriesLatestNumeric(returnRead) ?? observedNumeric(observedCell(observedBody, "RETURN"))),
     liveNonce,
     autoRefresh,
   );
   const ddFlash = useTileFlash(
-    numericSignature(partitionMetricExact(drawdownList, "max_drawdown_pct")) ?? observedNumeric(observedCell(observedBody, "DRAWDOWN")) ?? numericSignature(obsSeriesPart?.summary.maxDrawdownFraction),
+    financialInitialLoading ? null : (numericSignature(partitionMetricExact(drawdownList, "max_drawdown_pct")) ?? observedNumeric(observedCell(observedBody, "DRAWDOWN")) ?? numericSignature(obsSeriesPart?.summary.maxDrawdownFraction)),
     liveNonce,
     autoRefresh,
   );
@@ -772,7 +786,7 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
         </div>
       </header>
 
-      {!serves && statements.length === 0 && observedBody === null && obsEntries.length === 0 && fundRead.phase !== "loading" && nav.phase !== "loading" && observedRead.phase !== "loading" && observedPortfoliosRead.phase !== "loading" ? (() => {
+      {!financialInitialLoading && !serves && statements.length === 0 && observedBody === null && obsEntries.length === 0 && fundRead.phase !== "loading" && nav.phase !== "loading" && observedRead.phase !== "loading" && observedPortfoliosRead.phase !== "loading" && observedSeriesRead.phase !== "loading" ? (() => {
         const activeBooks = (["paper", "sandbox", "live"] as const)
           .filter((envKey) => envKey !== url.value.env && (fleet?.summary?.stageCounts[envKey.toUpperCase()] ?? 0) > 0)
           .map((envKey) => ({ env: envKey, label: ENV_WORD[envKey] ?? envKey, count: fleet!.summary!.stageCounts[envKey.toUpperCase()] ?? 0 }));
@@ -795,7 +809,7 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
       ) : null}
 
       {stale ? <div className="exec-ov-banner" role="status"><Flag kind="stale" label="Stale" size="sm" /><span>Showing the last good read</span><GapWhy name="Why the read is stale" rows={[`The last refresh failed (${stale}).`]} next={null} /></div> : null}
-      {(observedBody !== null || (composition && composition.sourceHealth.profiles.some((p) => (p.state ?? "").toUpperCase() !== "AVAILABLE"))) ? (() => {
+      {!financialInitialLoading && (observedBody !== null || (composition && composition.sourceHealth.profiles.some((p) => (p.state ?? "").toUpperCase() !== "AVAILABLE"))) ? (() => {
         const partialProfiles = composition?.sourceHealth.profiles.filter((p) => (p.state ?? "").toUpperCase() !== "AVAILABLE").map((p) => `${p.profile || "Profile"}: ${humanize(p.state ?? "partial")}`) ?? [];
         const obsFigurePartial = observedBody?.figures.some((f) => f.availability === "PARTIAL" || f.quality.completeness !== "COMPLETE" || f.quality.freshness === "STALE") ?? false;
         const obsStale = observedBody?.quality.freshness === "STALE" || (observedBody?.figures.some((f) => f.quality.freshness === "STALE") ?? false);
@@ -830,7 +844,11 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
         </ul>
       ) : null}
 
-      {(() => {
+      {financialInitialLoading ? (
+        <div className="exec-blk-kpis exec-ov-kpis" style={{ "--exec-kpi-n": 5, minHeight: 82 } as CSSProperties}>
+          <PanelSkeleton label="Loading fund figures" />
+        </div>
+      ) : (() => {
         const navPublished = (() => {
           const s = nav.phase === "ready" ? nav.value : nav.phase === "loading" || nav.phase === "error" ? nav.last : null;
           const e = s?.series[0];
@@ -990,7 +1008,11 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
 
       <div className="exec-ov-grid2 exec-ov-top">
         <SectionPanel title="Performance" lead={<MeasureSeg serves={chartServes} selected={metric} onSelect={setMeasure} />} aside={<span className="exec-ov-markers">{!serves && obsChartAvailable ? `${obsSeriesPart.summary.windowDays}D observed · ${obsSeriesPart.currency}` : <>Capital markers: <AbsentValue gap={FE_CAPITAL_EVENTS} reason={[gapTitle(FE_CAPITAL_EVENTS, null, "NO_FUND_CAPITAL_EVENTS"), "No fund-level capital event list is published, so no added or returned marker is drawn. The ledger is per portfolio."].join(" \u00b7 ")} /></>}</span>}>
-          {!serves && obsChartAvailable ? (() => {
+          {financialInitialLoading ? (
+            <div style={{ minHeight: 340 }}>
+              <PanelSkeleton label="Loading performance series" />
+            </div>
+          ) : !serves && obsChartAvailable ? (() => {
             const pts: SeriesPoint[] = obsSeriesPart.points.map((pt) => ({
               t: pt.tsMs as UtcEpochMs,
               v: metric === "NAV" ? pt.nav : metric === "NET_PNL" ? pt.netPnl : (shiftDecimalTwo(pt.returnFraction) ?? pt.returnFraction),
@@ -1030,7 +1052,11 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
           )}
         </SectionPanel>
         <SectionPanel title="Capital" aside={ENV_WORD[url.value.env] ?? url.value.env}>
-          {(() => {
+          {financialInitialLoading ? (
+            <div style={{ minHeight: 220 }}>
+              <PanelSkeleton label="Loading capital statement" />
+            </div>
+          ) : (() => {
             const renderObsCapital = (
               flagKey: "hasInitial" | "hasAdded" | "hasReturned" | "hasNetExternal" | "hasNav" | "hasRealized" | "hasUnrealized" | "hasNetPnl" | "hasBudget" | "hasBalance" | "hasCashLocked" | "hasAllocated" | "hasRecalling" | "hasHeadroom",
               sumKey: "initial" | "added" | "returned" | "netExternal" | "nav" | "realized" | "unrealized" | "netPnl" | "budget" | "balance" | "cashLocked" | "allocated" | "recalling" | "headroom",

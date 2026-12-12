@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ExecutionApi, Result } from "../../api/ports";
 import type { ExecEnv, ExecWindow } from "../urlState";
 import {
@@ -18,6 +18,13 @@ export type ObservedAsync<T> =
   | { readonly phase: "ready"; readonly value: T }
   | { readonly phase: "unavailable"; readonly value: T | null };
 
+function isTransientObservedFailure<T>(res: Result<T>): boolean {
+  if (res.ok) return false;
+  if (res.status === "denied") return false;
+  if (res.httpStatus !== undefined && res.httpStatus >= 400 && res.httpStatus < 500) return false;
+  return true;
+}
+
 function useObservedFetch<T>(
   enabled: boolean,
   depsKey: string,
@@ -25,38 +32,70 @@ function useObservedFetch<T>(
   api: ExecutionApi,
 ): ObservedAsync<T> {
   const [state, setState] = useState<ObservedAsync<T>>({ phase: "idle", value: null });
+  const lastQuestionRef = useRef<string | null>(null);
   useEffect(() => {
+    const questionKey = depsKey.replace(/\|[^|]*$/, "");
+    const questionChanged = lastQuestionRef.current !== questionKey;
+    lastQuestionRef.current = questionKey;
+
     if (!enabled) {
       setState({ phase: "idle", value: null });
       return undefined;
     }
     const controller = new AbortController();
     let cancelled = false;
-    setState((prev) => ({ phase: "loading", value: prev.value }));
-    const scoped = api.withReadSignal?.(controller.signal) ?? api;
-    let promise: Promise<Result<T>> | undefined;
-    try {
-      promise = fetcher(scoped);
-    } catch {
-      setState({ phase: "unavailable", value: null });
-      return () => { controller.abort(); };
-    }
-    if (!promise) {
-      setState({ phase: "unavailable", value: null });
-      return () => { controller.abort(); };
-    }
-    promise.then(
-      (res) => {
-        if (cancelled) return;
-        if (res.ok) setState({ phase: "ready", value: res.value });
-        else setState((prev) => ({ phase: "unavailable", value: prev.value }));
-      },
-      () => {
-        if (!cancelled) setState((prev) => ({ phase: "unavailable", value: prev.value }));
-      },
-    );
+    let retryTimer: number | undefined;
+    let initialValue: T | null = null;
+    setState((prev) => {
+      initialValue = questionChanged ? null : prev.value;
+      return { phase: "loading", value: initialValue };
+    });
+
+    const run = (retried: boolean) => {
+      const scoped = api.withReadSignal?.(controller.signal) ?? api;
+      let promise: Promise<Result<T>> | undefined;
+      try {
+        promise = fetcher(scoped);
+      } catch {
+        if (!cancelled) setState({ phase: "unavailable", value: null });
+        return;
+      }
+      if (!promise) {
+        if (!cancelled) setState({ phase: "unavailable", value: null });
+        return;
+      }
+      promise.then(
+        (res) => {
+          if (cancelled) return;
+          if (res.ok) {
+            setState({ phase: "ready", value: res.value });
+            return;
+          }
+          if (!retried && initialValue === null && isTransientObservedFailure(res)) {
+            retryTimer = window.setTimeout(() => {
+              if (!cancelled) run(true);
+            }, 250);
+            return;
+          }
+          setState((prev) => ({ phase: "unavailable", value: questionChanged ? null : prev.value }));
+        },
+        () => {
+          if (cancelled) return;
+          if (!retried && initialValue === null) {
+            retryTimer = window.setTimeout(() => {
+              if (!cancelled) run(true);
+            }, 250);
+            return;
+          }
+          setState((prev) => ({ phase: "unavailable", value: questionChanged ? null : prev.value }));
+        },
+      );
+    };
+
+    run(false);
     return () => {
       cancelled = true;
+      if (retryTimer !== undefined) window.clearTimeout(retryTimer);
       controller.abort();
     };
   }, [api, enabled, depsKey]); // eslint-disable-line react-hooks/exhaustive-deps

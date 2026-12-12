@@ -75,8 +75,14 @@ function sameMetadata(left: Metadata, right: Metadata): boolean {
  *  3. the same authorize/deliver fence the legacy readers use, serving only the LEGACY scope.
  * Numbers come only from the stored profile snapshot; there is no Edge call here.
  */
+const ANALYTICS_CACHE_TTL_MS = 2_000;
+const ANALYTICS_CACHE_MAX = 64;
+
 @Injectable()
 export class ObservedReadService {
+  private readonly analyticsCache = new Map<string, { expiresAtMs: number; value: unknown }>();
+  private readonly analyticsInflight = new Map<string, Promise<unknown>>();
+
   constructor(
     @Inject(CONTROL_API_CONFIG) private readonly config: ControlApiConfig,
     @Optional() @Inject(ExecutionReadScopes) private readonly scopes?: ExecutionReadScopes,
@@ -209,6 +215,7 @@ export class ObservedReadService {
   private async runLegacyAnalytics<T>(
     principal: ReadScopePrincipal,
     environment: ProjectionEnvironment,
+    cacheKey: string,
     run: (pool: Pool, profileId: string, nowMs: number) => Promise<T>,
   ): Promise<T> {
     if (!this.enabled()) throw new ObservedReadError("EXECUTION_OBSERVED_READ_DISABLED", 404);
@@ -230,7 +237,42 @@ export class ObservedReadService {
       },
     });
     if (scope.mode !== "LEGACY_COMPATIBILITY") return fail("EXECUTION_READ_ACCESS_CHANGED", 409);
-    return this.scopes.deliver(scope, () => run(this.repository!.pool, profileId, this.clock()));
+    return this.scopes.deliver(scope, async () => {
+      const scopedKey = [
+        cacheKey,
+        principal.user.userId,
+        principal.workspaceId,
+        environment,
+        profileId,
+        metadata?.payloadDigest ?? "",
+        metadata?.projectionEpoch ?? "",
+        String(metadata?.projectionSequence ?? 0),
+        metadata?.sourceCatalogueSha256 ?? "",
+      ].join("|");
+      const nowMs = this.clock();
+      const cached = this.analyticsCache.get(scopedKey);
+      if (cached && cached.expiresAtMs > nowMs) {
+        return cached.value as T;
+      }
+      const inflight = this.analyticsInflight.get(scopedKey);
+      if (inflight) {
+        return (await inflight) as T;
+      }
+      const pending = run(this.repository!.pool, profileId, nowMs)
+        .then((value) => {
+          if (this.analyticsCache.size >= ANALYTICS_CACHE_MAX) {
+            const oldestKey = this.analyticsCache.keys().next().value;
+            if (oldestKey !== undefined) this.analyticsCache.delete(oldestKey);
+          }
+          this.analyticsCache.set(scopedKey, { expiresAtMs: nowMs + ANALYTICS_CACHE_TTL_MS, value });
+          return value;
+        })
+        .finally(() => {
+          this.analyticsInflight.delete(scopedKey);
+        });
+      this.analyticsInflight.set(scopedKey, pending);
+      return pending;
+    });
   }
 
   async overviewSeries(
@@ -238,7 +280,7 @@ export class ObservedReadService {
     environment: ProjectionEnvironment,
     window: ObservedWindow,
   ): Promise<ObservedOverviewSeriesResponse> {
-    return this.runLegacyAnalytics(principal, environment, (pool, profileId, nowMs) =>
+    return this.runLegacyAnalytics(principal, environment, `overviewSeries:${window}`, (pool, profileId, nowMs) =>
       queryObservedOverviewSeries(pool, principal.workspaceId, environment, profileId, window, nowMs));
   }
 
@@ -247,7 +289,7 @@ export class ObservedReadService {
     environment: ProjectionEnvironment,
     window: ObservedWindow,
   ): Promise<ObservedPortfoliosResponse> {
-    return this.runLegacyAnalytics(principal, environment, (pool, profileId, nowMs) =>
+    return this.runLegacyAnalytics(principal, environment, `portfolios:${window}`, (pool, profileId, nowMs) =>
       queryObservedPortfolios(pool, this.controlPool, principal.workspaceId, environment, profileId, window, nowMs));
   }
 
@@ -256,7 +298,7 @@ export class ObservedReadService {
     environment: ProjectionEnvironment,
     window: ObservedWindow,
   ): Promise<ObservedAlphasResponse> {
-    return this.runLegacyAnalytics(principal, environment, async (pool, profileId, nowMs) => {
+    return this.runLegacyAnalytics(principal, environment, `alphas:${window}`, async (pool, profileId, nowMs) => {
       const result = await queryObservedAlphas(pool, this.controlPool, principal.workspaceId, environment, profileId, window, nowMs);
       return {
         schema_version: "portal.execution.observed-alphas.v1",
@@ -277,7 +319,7 @@ export class ObservedReadService {
     alphaId: string,
     window: ObservedWindow,
   ): Promise<ObservedAlphaDetailResponse> {
-    return this.runLegacyAnalytics(principal, environment, async (pool, profileId, nowMs) => {
+    return this.runLegacyAnalytics(principal, environment, `alphaDetail:${alphaId}:${window}`, async (pool, profileId, nowMs) => {
       const result = await queryObservedAlphas(pool, this.controlPool, principal.workspaceId, environment, profileId, window, nowMs, alphaId);
       const item = result.items.find(a => a.alpha_id === alphaId || a.label === alphaId) ?? result.items[0] ?? null;
       return {
@@ -300,7 +342,7 @@ export class ObservedReadService {
     alphaId: string,
     window: ObservedWindow,
   ): Promise<ObservedAlphaDeepResponse> {
-    return this.runLegacyAnalytics(principal, environment, (pool, profileId, nowMs) =>
+    return this.runLegacyAnalytics(principal, environment, `alphaDeep:${alphaId}:${window}`, (pool, profileId, nowMs) =>
       queryAlphaDeepAnalytics(pool, principal.workspaceId, environment, profileId, alphaId, window, nowMs));
   }
 
@@ -310,7 +352,7 @@ export class ObservedReadService {
     portfolioId: string,
     window: ObservedWindow,
   ): Promise<ObservedPortfolioDeepResponse> {
-    return this.runLegacyAnalytics(principal, environment, (pool, profileId, nowMs) =>
+    return this.runLegacyAnalytics(principal, environment, `portfolioDeep:${portfolioId}:${window}`, (pool, profileId, nowMs) =>
       queryPortfolioDeepAnalytics(pool, principal.workspaceId, environment, profileId, portfolioId, window, nowMs));
   }
 
