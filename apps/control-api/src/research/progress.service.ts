@@ -304,12 +304,24 @@ export class ResearchProgressService {
    * callback (`ingest`) and the E10 settlement of a lost terminal write
    * (`settleStranded`). Each is idempotent over the immutable journal event.
    */
+  /** Operator diagnosis only: names the failing sidecar and its typed code; never reaches a user-visible receipt. */
+  private async sidecar(name: string, runId: string, work: () => Promise<unknown>): Promise<void> {
+    try {
+      await work();
+    } catch (error) {
+      const code = typeof error === "object" && error !== null && "code" in error ? String((error as { code: unknown }).code) : "UNTYPED";
+      const message = error instanceof Error ? error.message.slice(0, 400) : "";
+      process.stderr.write(`${JSON.stringify({ event: "research_sidecar_failed", sidecar: name, run_id: runId, code, message })}\n`);
+      throw error;
+    }
+  }
+
   private async materializeSidecars(ingressScope: ProgressIngressScope, input: ResearchProgressIngress): Promise<void> {
-    await this.evidence.ingest(ingressScope, input);
+    await this.sidecar("evidence", input.run_id, () => this.evidence.ingest(ingressScope, input));
     // P14 follows the same terminal-only idempotent sidecar rule as P13.
     // Its reader has a separate feature flag; persisting a verified source
     // receipt does not activate a browser route or any holdout operation.
-    await this.split.ingest(ingressScope, input);
+    await this.sidecar("split", input.run_id, () => this.split.ingest(ingressScope, input));
     // P18 is an optional terminal sidecar over the already persisted P13--17
     // projections. It is never an engine/export trigger: a duplicate sealed
     // completion callback is the only recovery path if report assembly needs
@@ -341,7 +353,7 @@ export class ResearchProgressService {
           code:'NATIVE_IS_OPTIMIZATION_NOT_FIXED_P04_REPORT'})}\n`);
       }
     } else if (!pair && ingressScope.executionProfileId !== WHATIF_PROFILE_ID) {
-      await this.reports.materializeTerminal(ingressScope, input);
+      await this.sidecar("report", input.run_id, () => this.reports.materializeTerminal(ingressScope, input));
     } else if (ingressScope.executionProfileId !== WHATIF_PROFILE_ID) {
       // W6a (P18 over current-source): the WFO report is sealed from the
       // retained lane, which the worker seals before `run_completed`. It is a

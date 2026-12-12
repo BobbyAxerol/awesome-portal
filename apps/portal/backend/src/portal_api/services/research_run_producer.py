@@ -17,6 +17,7 @@ import asyncio
 import errno
 import hashlib
 import json
+import logging
 import math
 import os
 import re
@@ -724,6 +725,10 @@ class ResearchRunProducerExecutor:
             })
             progress("stage_completed", {"stage": "S4"})
         except ResearchSupervisorError as exc:
+            # Operator-only diagnosis: the bounded child stderr tail stays in the worker log, never in the user-visible receipt.
+            logging.getLogger(__name__).error(
+                "isolated research child failed run=%s code=%s detail=%s", request.run_id, exc.code, str(exc)[:2000]
+            )
             raise ResearchRunProducerError(
                 "E17 isolated imported Alpha qualification exceeded its resource budget"
                 if imported and exc.code == "RESOURCE_EXCEEDED"
