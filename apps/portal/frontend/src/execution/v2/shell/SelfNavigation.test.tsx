@@ -83,4 +83,32 @@ describe("the controller", () => {
     off.view.unmount();
     expect(off.views.at(-1)?.notice).toBeNull();
   });
+
+  it("ignores cross-workspace research workspace_id query params and resolves via caller self-context", async () => {
+    const read = vi.fn(async () => fail());
+    const readContext = vi.fn(async () => ({
+      kind: "ok" as const,
+      context: {
+        currentOnly: true as const,
+        advisoryOnly: true as const,
+        observedAtMs: Date.now(),
+        validUntilMs: Date.now() + 60_000,
+        defaultWorkspace: { state: "RESOLVED" as const, workspaceId: "ws_caller_own", rule: "SOLE_MEMBERSHIP" as const },
+        selfEntry: { permission: "ALLOWED" as const, route: "/administration/my-access" as const, reasonClass: null },
+        accountOperations: [{
+          operation: "REVISE_BINDING" as const,
+          scope: "CREDENTIAL_ONLY" as const,
+          targetKind: "BINDING" as const,
+          availability: "NOT_COMMISSIONED" as const,
+          reasonClass: "COMMAND_FAMILY_NOT_COMMISSIONED" as const,
+          basis: "NONE_PUBLISHED" as const,
+          stepUpRequired: null,
+        }] as const,
+      },
+    }));
+    mount("/research/quantbt/runs/rrun_foreign/evidence?workspace_id=ws_foreign&env=paper", { read, readContext });
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+    expect(readContext).toHaveBeenCalledWith({ sessionKey: "sess_1" }, expect.any(AbortSignal));
+    expect(read).toHaveBeenCalledWith({ workspaceId: "ws_caller_own", environment: "paper", sessionKey: "sess_1" }, expect.any(AbortSignal));
+  });
 });

@@ -117,13 +117,17 @@ export interface SelfNavigationProps {
 export default function SelfNavigation({ onView, enabled = EXECUTION_V2_SHELL, port, now }: SelfNavigationProps): null {
   const { principal } = useSession();
   const location = useLocation();
+  const pathname = location.pathname;
   const search = location.search;
   const navigate = useNavigate();
   const url = useMemo(() => parseUrlParams(search).value, [search]);
+  // On /research routes `workspace_id` names a Research workspace (possibly shared cross-workspace);
+  // Execution self-navigation must still resolve against the caller's own membership rather than failing 404.
+  const isResearchRoute = pathname === "/research" || pathname.startsWith("/research/");
   const view = useSelfNavigation({
     enabled,
     sessionKey: principal?.sessionId ?? null,
-    workspaceId: url.workspace_id,
+    workspaceId: isResearchRoute ? null : url.workspace_id,
     environment: url.env,
     port,
     now,
@@ -132,7 +136,6 @@ export default function SelfNavigation({ onView, enabled = EXECUTION_V2_SHELL, p
   const { unavailable, retry, chooser, selfEntry } = view;
   const tokens = view.gate.tokens;
   // The member's choice goes into the address as `workspace_id` (the rest of the address kept) and is a new history entry, so Back returns to the chooser.
-  const pathname = location.pathname;
   const choose = useCallback((workspaceId: string) => {
     const next = new URLSearchParams(search);
     next.set("workspace_id", workspaceId);
