@@ -325,4 +325,22 @@ describe("execution nav badges", () => {
     expect(view.container.querySelectorAll(".badge-maturity-preview")).toHaveLength(0);
     expect(view.container.textContent).not.toContain("PREVIEW");
   });
+
+  it("strips foreign research workspace_id while keeping env when leaving /research routes", () => {
+    const view = render(
+      <MemoryRouter initialEntries={["/research/quantbt/runs/rrun_1?workspace_id=ws_foreign&env=live"]}>
+        <Sidebar registry={registry} options={{ capabilities: [...V2_ROLE_PRESETS.manager, PROFILE] }} collapsed={false} v2Shell ownerEntries />
+      </MemoryRouter>,
+    );
+    const links = [...view.container.querySelectorAll("a.portal-navitem")].map((a) => ({
+      label: a.querySelector(".portal-navitem-label")?.textContent ?? "",
+      href: a.getAttribute("href") ?? "",
+    }));
+    const users = links.find((l) => l.label === "Users")?.href ?? "";
+    const overview = links.find((l) => l.label === "Overview")?.href ?? "";
+    expect(users).toBe("/administration/users?env=live");
+    expect(overview).toBe("/execution?env=live");
+    expect(users).not.toContain("ws_foreign");
+    expect(overview).not.toContain("ws_foreign");
+  });
 });

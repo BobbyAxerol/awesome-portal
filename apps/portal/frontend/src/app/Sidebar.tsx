@@ -179,13 +179,21 @@ export function Sidebar({
   selfEntryMounted?: boolean;
 }) {
   const { search, pathname } = useLocation();
+  const railSearch = (() => {
+    if (pathname !== "/research" && !pathname.startsWith("/research/")) return search;
+    const params = new URLSearchParams(search);
+    if (!params.has("workspace_id")) return search;
+    params.delete("workspace_id");
+    const next = params.toString();
+    return next ? `?${next}` : "";
+  })();
   const owner = featureForPath(registry, pathname);
-  const base = railGroups(registry, options, v2Shell, search);
+  const base = railGroups(registry, options, v2Shell, railSearch);
   // A path only a registry screen claims (Compare, `/deployments/compare`) keeps its feature's rail entry current.
   // Paths a feature route already covers are decided by NavLink alone, as before.
   const screenOwnerId = featureByRoutePrefix(registry, pathname) === null ? featureForScreenRoute(registry, pathname)?.id ?? null : null;
-  const withSelf = v2Shell && selfEntryMounted ? withSelfEntry(base, registry, selfEntry, search) : base;
-  const groups = v2Shell ? withOwnerEntries(withSelf, registry, ownerEntries, search) : withSelf;
+  const withSelf = v2Shell && selfEntryMounted ? withSelfEntry(base, registry, selfEntry, railSearch) : base;
+  const groups = v2Shell ? withOwnerEntries(withSelf, registry, ownerEntries, railSearch) : withSelf;
   const badge = usePresentationChrome()?.chrome.navBadge ?? null;
 
   return (

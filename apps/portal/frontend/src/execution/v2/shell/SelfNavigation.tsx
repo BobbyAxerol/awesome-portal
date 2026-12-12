@@ -121,13 +121,15 @@ export default function SelfNavigation({ onView, enabled = EXECUTION_V2_SHELL, p
   const search = location.search;
   const navigate = useNavigate();
   const url = useMemo(() => parseUrlParams(search).value, [search]);
-  // On /research routes `workspace_id` names a Research workspace (possibly shared cross-workspace);
-  // Execution self-navigation must still resolve against the caller's own membership rather than failing 404.
+  // On /research routes `workspace_id` names a Research workspace (possibly shared cross-workspace),
+  // and /administration/users is session-scoped rather than workspace-scoped;
+  // Execution self-navigation must resolve against the caller's own membership rather than failing 404.
   const isResearchRoute = pathname === "/research" || pathname.startsWith("/research/");
+  const ignoreAddressWorkspace = isResearchRoute || pathname === "/administration/users";
   const view = useSelfNavigation({
     enabled,
     sessionKey: principal?.sessionId ?? null,
-    workspaceId: isResearchRoute ? null : url.workspace_id,
+    workspaceId: ignoreAddressWorkspace ? null : url.workspace_id,
     environment: url.env,
     port,
     now,

@@ -415,4 +415,28 @@ describe("shell flag on: the self-only 'My access' entry (BE-P7 self_entry)", ()
     await waitFor(() => expect(railLabels()).toContain("Portfolios"));
     expect(myAccess()).toHaveLength(0);
   });
+
+  it("ignores cross-workspace research workspace_id query params and resolves self-navigation via caller self-context", async () => {
+    const { state } = await mount(
+      "/research/quantbt/runs/rrun_foreign/evidence?workspace_id=ws_foreign_owner&env=paper",
+      ON,
+      { contextAnswer: () => ok(contextBody("RESOLVED_SOLE_MEMBERSHIP")) },
+    );
+    await waitFor(() => expect(railLabels()).toContain("Portfolios"));
+    expect(state.contextAsked).toEqual([""]);
+    expect(state.asked).toEqual(["?workspace_id=ws_TEST_ONLY_personal&environment=paper"]);
+    expect(within(rail()).queryByText(/Navigation unavailable/)).toBeNull();
+  });
+
+  it("ignores foreign workspace_id on /administration/users and strips it from sidebar links leaving /research", async () => {
+    const { state } = await mount(
+      "/administration/users?workspace_id=ws_foreign_owner&env=live",
+      ON,
+      { contextAnswer: () => ok(contextBody("RESOLVED_SOLE_MEMBERSHIP")) },
+    );
+    await waitFor(() => expect(railLabels()).toContain("Portfolios"));
+    expect(state.contextAsked).toEqual([""]);
+    expect(state.asked).toEqual(["?workspace_id=ws_TEST_ONLY_personal&environment=live"]);
+    expect(within(rail()).queryByText(/Navigation unavailable/)).toBeNull();
+  });
 });
