@@ -292,6 +292,8 @@ class ImportedAlphaChildReceipt:
     source_windows: dict[str, SourceWindowMetadata] | None = None
     # QuantBT 1.3.0 account/margin/fee declaration (q130_* of the requested spec); None keeps the fixed E17 account.
     q130_account: dict[str, Any] | None = None
+    # QuantBT 1.3.0 multi-mode & route dispatch controls; None keeps legacy standard signal_notional behavior.
+    q130_execution: dict[str, Any] | None = None
 
     def as_payload(self) -> dict[str, Any]:
         return {
@@ -312,6 +314,7 @@ class ImportedAlphaChildReceipt:
             **({"is_start_utc_ms": self.is_start_utc_ms} if self.is_start_utc_ms is not None else {}),
             **({"source_windows": _source_windows_payload(self.source_windows)} if self.source_windows is not None else {}),
             **({"q130_account": dict(self.q130_account)} if self.q130_account is not None else {}),
+            **({"q130_execution": dict(self.q130_execution)} if self.q130_execution is not None else {}),
             "execution_adapter_id": IMPORTED_ALPHA_ADAPTER_ID,
             "adapter_contract_digest": IMPORTED_ALPHA_ADAPTER_CONTRACT_DIGEST,
             "execution_profile_id": IMPORTED_ALPHA_PROFILE_ID,

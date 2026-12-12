@@ -97,8 +97,18 @@ class AccountMarginConfig:
             "maintenance_margin_ratio": float(self.maintenance_margin_ratio),
         }
 
-    def to_endpoint_kwargs(self, qbt: Any) -> dict[str, Any]:
+    def to_endpoint_kwargs(self, qbt: Any, *, execution_route: str = "signal_notional") -> dict[str, Any]:
         """Translate into QuantBTEndpoint factory kwargs (AccountConfig for real quantbt 1.3.0)."""
+        if execution_route == "pct_equity":
+            # QuantBTEndpoint.pct_equity treats alloc_per_trade <= 1.0 as equity fraction and > 1.0 as percentage.
+            alloc = float(self.nav_pct) / 100.0 if self.nav_pct <= 100.0 else float(self.nav_pct)
+            return {
+                "initial_capital": float(self.initial_capital_usd),
+                "leverage": float(self.leverage),
+                "alloc_per_trade": alloc,
+                "fee": float(self.taker_fee_bps) / 10_000.0,
+                "slippage": float(self.slippage_bps) / 10_000.0,
+            }
         if hasattr(qbt, "AccountConfig") and hasattr(qbt, "MarginMode") and hasattr(qbt, "OmsMode"):
             margin_enum = qbt.MarginMode.ISOLATED if self.margin_mode == "ISOLATED" else qbt.MarginMode.CROSS
             oms_enum = qbt.OmsMode.HEDGING if self.oms_mode == "HEDGING" else qbt.OmsMode.NETTING
@@ -1037,7 +1047,7 @@ def run_mode5_fullset_calibration(
     opt_cfg.setdefault("selector", selector)
 
     endpoint_cls = getattr(qbt, "QuantBTEndpoint")
-    ep_kwargs = cfg.to_endpoint_kwargs(qbt)
+    ep_kwargs = cfg.to_endpoint_kwargs(qbt, execution_route=target_mode)
     def build_ep() -> Any:
         return endpoint_cls.signal_notional(**ep_kwargs) if target_mode == "signal_notional" else endpoint_cls.pct_equity(**ep_kwargs)
 
@@ -1095,7 +1105,7 @@ def run_single_pass_replay(
     cfg = margin_config or AccountMarginConfig()
     qbt = _resolve_quantbt(quantbt_module)
     endpoint_cls = getattr(qbt, "QuantBTEndpoint")
-    ep_kwargs = cfg.to_endpoint_kwargs(qbt)
+    ep_kwargs = cfg.to_endpoint_kwargs(qbt, execution_route=target_mode)
 
     if target_mode == "fill_replay" and callable(getattr(endpoint_cls, "fill_replay", None)):
         endpoint = endpoint_cls.fill_replay(report_level="audit", invariant_checks=True, **ep_kwargs)
@@ -1155,7 +1165,7 @@ def run_portfolio_multi_symbol(
     weight_total = sum(abs(v) for v in norm_weights.values()) or 1.0
     norm_weights = {s: v / weight_total for s, v in norm_weights.items()}
 
-    ep_kwargs = cfg.to_endpoint_kwargs(qbt)
+    ep_kwargs = cfg.to_endpoint_kwargs(qbt, execution_route=target_mode)
     if callable(getattr(endpoint_cls, "portfolio", None)):
         endpoint = endpoint_cls.portfolio(portfolio_mode=portfolio_mode, **ep_kwargs)
     else:

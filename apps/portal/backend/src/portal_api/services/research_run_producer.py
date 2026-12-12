@@ -433,7 +433,7 @@ class ResearchRunProducerExecutor:
         if not isinstance(config, Mapping):
             return None
         keys = {key: value for key, value in config.items() if isinstance(key, str) and key.startswith("q130_")
-                and key not in {"q130_mode", "q130_symbols"}}
+                and key not in {"q130_mode", "q130_symbols", "q130_selector"}}
         if not keys:
             return None
         from portal_api.adapters.quantbt_130_runner import AccountMarginConfig
@@ -445,6 +445,54 @@ class ResearchRunProducerExecutor:
             return account.to_dict()
         except (TypeError, ValueError) as exc:
             raise ResearchRunProducerError(f"q130 account declaration is invalid: {exc}", code="CAPABILITY_MISMATCH") from exc
+
+    @staticmethod
+    def _q130_execution(requested_spec: Mapping[str, Any]) -> dict[str, Any] | None:
+        """Extract QuantBT 1.3.0 route, mode, selector, symbols, and Mode 5 trial configuration."""
+        client = requested_spec.get("client")
+        if not isinstance(client, Mapping) or client.get("engine_release_id") != "er_quantbt_130":
+            return None
+        from portal_api.adapters.quantbt_130_runner import MODE5_SELECTORS_V130
+        from portal_api.domain.research_run_producer import Q130_EXECUTABLE_IMPORTED_ROUTES, Q130_EXECUTABLE_MODES
+
+        route = str(requested_spec.get("execution_route") or "signal_notional")
+        if route not in Q130_EXECUTABLE_IMPORTED_ROUTES:
+            raise ResearchRunProducerError(f"unsupported q130 execution route: {route!r}", code="CAPABILITY_MISMATCH")
+        raw_route_params = requested_spec.get("route_params")
+        route_params = dict(raw_route_params) if isinstance(raw_route_params, Mapping) else {}
+        config = requested_spec.get("optimization_config")
+        opt_cfg = config if isinstance(config, Mapping) else {}
+        q130_mode = str(opt_cfg.get("q130_mode") or "standard")
+        if q130_mode not in Q130_EXECUTABLE_MODES:
+            raise ResearchRunProducerError(f"unsupported q130 mode: {q130_mode!r}", code="CAPABILITY_MISMATCH")
+        q130_selector = opt_cfg.get("q130_selector")
+        selector = str(q130_selector) if q130_selector is not None else "full_pareto_chebyshev"
+        if selector not in MODE5_SELECTORS_V130:
+            raise ResearchRunProducerError(f"unsupported q130 Mode 5 selector: {selector!r}", code="CAPABILITY_MISMATCH")
+        trials = requested_spec.get("optuna_trials", 1)
+        if not isinstance(trials, int) or isinstance(trials, bool) or not 1 <= trials <= 64:
+            raise ResearchRunProducerError("q130 optuna_trials must be in 1..64", code="CAPABILITY_MISMATCH")
+        if route == "signal_notional" and q130_mode == "standard" and trials == 1 and not route_params:
+            return None
+        data_cfg = requested_spec.get("data")
+        primary_symbol = str(data_cfg.get("symbol") if isinstance(data_cfg, Mapping) else "") or "BTCUSDT"
+        raw_symbols = opt_cfg.get("q130_symbols")
+        if isinstance(raw_symbols, str) and raw_symbols.strip():
+            symbols = [s.strip().upper() for s in raw_symbols.split(",") if s.strip()][:16]
+        else:
+            symbols = [primary_symbol]
+        raw_overrides = requested_spec.get("parameter_space_overrides")
+        overrides = [dict(row) for row in raw_overrides if isinstance(row, Mapping)] if isinstance(raw_overrides, list) else []
+        return {
+            "execution_route": route,
+            "route_params": route_params,
+            "symbol": primary_symbol,
+            "q130_mode": q130_mode,
+            "q130_selector": selector,
+            "q130_symbols": symbols,
+            "optuna_trials": trials,
+            "parameter_space_overrides": overrides,
+        }
 
     def retire_terminal_scratch(
         self, *, job_id: str, run_id: str, worker_attempt_id: str, lease_epoch: int
@@ -605,6 +653,7 @@ class ResearchRunProducerExecutor:
                     is_start_utc_ms=int(is_start.value // 1_000_000),
                     source_windows=source_windows,
                     q130_account=self._q130_account(research.requested_spec),
+                    q130_execution=self._q130_execution(research.requested_spec),
                 )
             else:
                 assert research.p04_parameters is not None

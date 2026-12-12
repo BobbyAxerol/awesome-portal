@@ -72,6 +72,21 @@ _SNAPSHOT = r"^dss_[0-9a-f]{32}$"
 _PARAMETER_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,63}$")
 _EXACT_DECIMAL = re.compile(r"^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$")
 
+Q130_EXECUTABLE_IMPORTED_ROUTES = frozenset({
+    "signal_notional",
+    "pct_equity",
+    "intrabar_bracket",
+    "dca_ladder",
+    "fill_replay",
+    "portfolio",
+})
+Q130_EXECUTABLE_MODES = frozenset({
+    "standard",
+    "mode5_fullset",
+    "single_pass_replay",
+    "portfolio_multi_symbol",
+})
+
 
 def _has_non_q130_optimization_config(spec: Mapping[str, Any]) -> bool:
     cfg = spec.get("optimization_config")
@@ -457,6 +472,28 @@ class ResearchRunProducerEnvelope(PortalModel):
             if isinstance(value, float) and not math.isfinite(value):
                 raise ValueError("the imported Alpha parameter map contains a non-finite number")
         spec = self.requested_spec
+        client = spec.get("client")
+        release_id = client.get("engine_release_id") if isinstance(client, dict) else None
+        if release_id == "er_quantbt_130":
+            opt_cfg = spec.get("optimization_config")
+            q130_mode = opt_cfg.get("q130_mode", "standard") if isinstance(opt_cfg, dict) else "standard"
+            trials = spec.get("optuna_trials")
+            trials_ok = (
+                isinstance(trials, int)
+                and not isinstance(trials, bool)
+                and (1 <= trials <= 64 if q130_mode == "mode5_fullset" else trials == 1)
+            )
+            if (
+                spec.get("schema_version") not in {"research.requested-spec.v1", "research.requested-spec.v2"}
+                or spec.get("execution_route") not in Q130_EXECUTABLE_IMPORTED_ROUTES
+                or spec.get("protocol") != profile["protocol"]
+                or not isinstance(spec.get("windows"), dict)
+                or spec.get("walk_forward") is not None
+                or q130_mode not in Q130_EXECUTABLE_MODES
+                or not trials_ok
+            ):
+                raise ValueError("the QuantBT 1.3.0 imported Alpha profile configuration is outside admitted bounds")
+            return
         if (
             spec.get("schema_version") != "research.requested-spec.v1"
             or spec.get("execution_route") != profile["execution_route"]
@@ -466,8 +503,6 @@ class ResearchRunProducerEnvelope(PortalModel):
             or spec.get("optuna_trials") != 1
         ):
             raise ValueError("the imported Alpha profile accepts only one fixed three-window signal-notional run")
-        client = spec.get("client")
-        release_id = client.get("engine_release_id") if isinstance(client, dict) else None
         if not is_compatible_engine_release(release_id, profile["engine_release_id"]):
             raise ValueError("the imported Alpha profile is bound to QuantBT 1.1.1 or 1.3.0")
 

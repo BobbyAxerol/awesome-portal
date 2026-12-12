@@ -19,7 +19,7 @@ import os
 import resource
 from decimal import Decimal, localcontext
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Mapping, Sequence
 from portal_api.domain.research_full03_profiles import indexed_account_kwargs, indexed_execution_kwargs
 from portal_api.domain.research_early_stopping import admitted_early_stopping, validate_study_trial_count
 
@@ -1374,12 +1374,402 @@ def _execution_refusals(result) -> dict[str, Any]:
     }
 
 
-def _run_p17_imported_signal_notional(receipt: dict[str, Any], *, receipt_dir: Path | None = None) -> dict[str, Any]:
-    """Execute one exact P07 source against past-only bounded bar contexts."""
+def _evaluate_imported_strategy(
+    *,
+    entrypoint: Any,
+    contract: Mapping[str, Any],
+    market: Any,
+    parameters: Mapping[str, Any],
+    seed: Any,
+    required: Sequence[str],
+    warmup: int,
+) -> tuple[Any, Any]:
+    """Evaluate a v1 or v2 imported entrypoint under confined past-only rules."""
+    import pandas as pd
 
+    if contract.get("schema_version") == "research.alpha-source.v2":
+        return _evaluate_imported_v2_signals(
+            entrypoint=entrypoint,
+            contract=dict(contract),
+            market=market,
+            parameters=parameters,
+            seed=seed if isinstance(seed, int) and not isinstance(seed, bool) else None,
+        )
+    signals: list[float] = []
+    for index, (timestamp, _row) in enumerate(market.iterrows()):
+        if index < warmup:
+            signals.append(0.0)
+            continue
+        start = max(0, index - warmup)
+        context = {
+            "schema_version": "research.imported-alpha-context.v1",
+            "timestamp_utc_ms": _utc_ms(timestamp, label="imported bar"),
+            "bar_index": index,
+            "history": {
+                column: tuple(float(value) for value in market[column].iloc[start : index + 1].tolist())
+                for column in required
+            },
+            "parameters": dict(parameters),
+            "random_seed": seed,
+        }
+        output = entrypoint(context)
+        if (
+            not isinstance(output, dict)
+            or output.get("schema_version") != "research.imported-signal-notional-output.v1"
+            or set(output) != {"schema_version", "signal_notional"}
+        ):
+            raise ValueError("E17 imported Alpha returned an invalid output contract")
+        value = output.get("signal_notional")
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)) or abs(float(value)) > 1e12:
+            raise ValueError("E17 imported Alpha returned an invalid signal notional")
+        signals.append(float(value))
+    return pd.Series(signals, index=market.index, dtype="float64"), None
+
+
+def _synthesize_intent_frame(market: Any, signal: Any) -> Any:
+    """Derive a causal bracket intent frame when a signal-only strategy runs on intrabar_bracket."""
+    import numpy as np
+    import pandas as pd
+
+    sig_vals = pd.to_numeric(signal, errors="coerce").fillna(0.0).to_numpy(dtype=np.float64)
+    prev = np.empty_like(sig_vals)
+    prev[0] = 0.0
+    if len(sig_vals) > 1:
+        prev[1:] = sig_vals[:-1]
+    entry_signal = np.where((sig_vals > 0.0) & (prev <= 0.0), 1.0, np.where((sig_vals < 0.0) & (prev >= 0.0), -1.0, 0.0))
+    exit_long = (prev > 0.0) & (sig_vals <= 0.0)
+    exit_short = (prev < 0.0) & (sig_vals >= 0.0)
+    return pd.DataFrame(
+        {
+            "entry_signal": entry_signal,
+            "stop_value": np.full(len(market), 0.015, dtype=np.float64),
+            "take_profit_value": np.full(len(market), 0.03, dtype=np.float64),
+            "trailing_value": np.zeros(len(market), dtype=np.float64),
+            "exit_long": exit_long,
+            "exit_short": exit_short,
+        },
+        index=market.index,
+    )
+
+
+def _execute_q130_route(
+    qbt: Any,
+    *,
+    execution_route: str,
+    market: Any,
+    signal: Any,
+    intent_frame: Any,
+    account_config: Any,
+    route_params: Mapping[str, Any],
+    symbol: str,
+) -> Any:
+    """Execute one QuantBT 1.3.0 route cleanly inside the confined child."""
+    import numpy as np
+    import pandas as pd
+
+    if account_config.margin_mode != "CROSS" or account_config.oms_mode != "NETTING":
+        raise ValueError("QuantBT 1.3.0 linear routes support CROSS margin and NETTING only")
+
+    if execution_route == "signal_notional":
+        endpoint = qbt.QuantBTEndpoint.signal_notional(**account_config.to_endpoint_kwargs(qbt, execution_route="signal_notional"))
+        return endpoint.backtest(data=market, signal=signal)
+
+    if execution_route == "pct_equity":
+        endpoint = qbt.QuantBTEndpoint.pct_equity(**account_config.to_endpoint_kwargs(qbt, execution_route="pct_equity"))
+        return endpoint.backtest(data=market, signal=signal)
+
+    if execution_route == "intrabar_bracket":
+        intrabar_cfg = route_params.get("intrabar")
+        cfg = intrabar_cfg if isinstance(intrabar_cfg, Mapping) else {}
+        same_bar = str(cfg.get("same_bar_policy") or "conservative")
+        path = "OLHC" if same_bar in {"tp_first", "target_first", "olhc_path"} else "OHLC"
+        level_mode_str = str(cfg.get("level_mode") or "percent_distance")
+        if level_mode_str == "absolute_price":
+            level_mode = qbt.IntrabarLevelMode.ABSOLUTE_PRICE
+        elif level_mode_str == "price_distance":
+            level_mode = qbt.IntrabarLevelMode.PRICE_DISTANCE
+        else:
+            level_mode = qbt.IntrabarLevelMode.PERCENT_DISTANCE
+        try:
+            tick_size = float(cfg.get("tick_size") or 0.01)
+        except (TypeError, ValueError):
+            tick_size = 0.01
+        if not math.isfinite(tick_size) or tick_size <= 0.0:
+            tick_size = 0.01
+
+        src_intent = intent_frame if intent_frame is not None else _synthesize_intent_frame(market, signal)
+        base_cols = [col for col in ("open", "high", "low", "close", "volume") if col in market.columns]
+        intent_df = market[base_cols].copy()
+        for col in ("entry_signal", "stop_value", "take_profit_value", "trailing_value"):
+            if col in src_intent.columns:
+                intent_df[col] = pd.to_numeric(src_intent[col], errors="coerce").fillna(0.0).to_numpy(dtype=np.float64)
+            else:
+                intent_df[col] = np.zeros(len(market), dtype=np.float64)
+        for col in ("exit_long", "exit_short"):
+            if col in src_intent.columns:
+                intent_df[col] = src_intent[col].fillna(False).to_numpy(dtype=bool)
+            else:
+                intent_df[col] = np.zeros(len(market), dtype=bool)
+        if level_mode == qbt.IntrabarLevelMode.PERCENT_DISTANCE:
+            closes = intent_df["close"].to_numpy(dtype=np.float64)
+            for col, cap in (("stop_value", 0.5), ("take_profit_value", 0.75), ("trailing_value", 0.5)):
+                vals = intent_df[col].to_numpy(dtype=np.float64)
+                pos = vals[vals > 0.0]
+                if len(pos) > 0 and float(np.median(pos)) > 0.5:
+                    converted = np.divide(vals, closes, out=np.zeros_like(vals), where=closes > 1e-12)
+                    intent_df[col] = np.clip(converted, 0.0, cap)
+
+        endpoint = qbt.QuantBTEndpoint.intrabar_bracket_chronological(
+            path=path,
+            backend="rust",
+            close_on_last_bar=True,
+            report_level="audit",
+            level_mode=level_mode,
+            intrabar_sizing_mode=qbt.IntrabarSizingMode.FIXED_NOTIONAL,
+            initial_capital=float(account_config.initial_capital_usd),
+            leverage=float(account_config.leverage),
+            maintenance_ratio=float(account_config.maintenance_margin_ratio),
+            alloc_per_trade=float(account_config.initial_capital_usd) * (float(account_config.nav_pct) / 100.0),
+            fee_rate=float(account_config.taker_fee_bps) / 10_000.0,
+            slippage_bps=float(account_config.slippage_bps),
+            use_funding=False,
+            contract_size=1.0,
+            tick_size=tick_size,
+            qty_step=0.001,
+            min_qty=0.001,
+            min_notional=5.0,
+            source_timezone="UTC",
+            bar_timestamp_semantics="open",
+        )
+        return endpoint.backtest(
+            data=intent_df,
+            signal_col="entry_signal",
+            symbols=[symbol],
+            intent_cols={k: k for k in ("stop_value", "take_profit_value", "trailing_value", "exit_long", "exit_short")},
+        )
+
+    if execution_route == "dca_ladder":
+        dca_cfg = route_params.get("dca")
+        cfg = dca_cfg if isinstance(dca_cfg, Mapping) else {}
+        base_notional = float(cfg.get("base_order_usd") or 1000.0)
+        safety_orders = int(cfg.get("safety_orders") if cfg.get("safety_orders") is not None else 3)
+        step_scale = float(cfg.get("step_scale") or 1.5)
+        endpoint = qbt.QuantBTEndpoint.dca_ladder(
+            initial_capital=float(account_config.initial_capital_usd),
+            leverage=float(account_config.leverage),
+            fee=float(account_config.taker_fee_bps) / 10_000.0,
+            slippage=float(account_config.slippage_bps) / 10_000.0,
+            dca_kwargs={
+                "dca_base_notional": base_notional,
+                "dca_max_safety_orders": safety_orders,
+                "dca_step_scale": step_scale,
+            },
+        )
+        return endpoint.backtest(data=market, signal=signal)
+
+    if execution_route == "fill_replay":
+        alloc_usd = float(account_config.initial_capital_usd) * (float(account_config.nav_pct) / 100.0)
+        taker_fee = float(account_config.taker_fee_bps) / 10_000.0
+        slip_frac = float(account_config.slippage_bps) / 10_000.0
+        sig_arr = pd.to_numeric(signal, errors="coerce").fillna(0.0).to_numpy(dtype=np.float64)
+        closes = market["close"].to_numpy(dtype=np.float64)
+        rows: list[dict[str, Any]] = []
+        prev = 0.0
+        seq = 0
+        for idx in range(len(sig_arr)):
+            target = float(sig_arr[idx])
+            delta = target - prev
+            if abs(delta) > 1e-12:
+                px = float(closes[idx])
+                if px > 0.0 and math.isfinite(px):
+                    fill_px = px * (1.0 + slip_frac) if delta > 0.0 else px * (1.0 - slip_frac)
+                    signed_qty = (delta * alloc_usd) / fill_px
+                    fee = abs(signed_qty * fill_px) * taker_fee
+                    rows.append({
+                        "bar_index": idx,
+                        "sequence": seq,
+                        "event_id": seq + 1,
+                        "symbol": symbol,
+                        "signed_qty": signed_qty,
+                        "price": fill_px,
+                        "fee": fee,
+                    })
+                    seq += 1
+                    prev = target
+        if rows:
+            fill_df = pd.DataFrame(rows)
+        else:
+            fill_df = pd.DataFrame({
+                "bar_index": pd.Series([], dtype="int64"),
+                "sequence": pd.Series([], dtype="int64"),
+                "event_id": pd.Series([], dtype="int64"),
+                "symbol": pd.Series([], dtype="object"),
+                "signed_qty": pd.Series([], dtype="float64"),
+                "price": pd.Series([], dtype="float64"),
+                "fee": pd.Series([], dtype="float64"),
+            })
+        ftape = qbt.FillReplayTapeV2.from_frame(fill_df, symbols=[symbol], contract_sizes=[1.0], fee_rate=taker_fee)
+        endpoint = qbt.QuantBTEndpoint.fill_replay(
+            accounting_backend="rust_v2",
+            initial_capital=float(account_config.initial_capital_usd),
+            leverage=float(account_config.leverage),
+            maintenance_ratio=float(account_config.maintenance_margin_ratio),
+            report_level="audit",
+            invariant_checks=True,
+        )
+        return endpoint.backtest(data=market, fill_replay=ftape, symbols=[symbol])
+
+    if execution_route == "portfolio":
+        port_cfg = route_params.get("portfolio")
+        cfg = port_cfg if isinstance(port_cfg, Mapping) else {}
+        port_mode = str(cfg.get("mode") or "longshort")
+        if port_mode not in {"longshort", "market_neutral", "directional", "equal_weight", "risk_parity", "beta_neutral"}:
+            raise ValueError(f"unsupported portfolio mode: {port_mode!r}")
+        acc = qbt.AccountConfig(
+            initial_capital=float(account_config.initial_capital_usd),
+            leverage=float(account_config.leverage),
+            maintenance_ratio=float(account_config.maintenance_margin_ratio),
+            margin_mode=qbt.MarginMode.CROSS,
+            oms_mode=qbt.OmsMode.NETTING,
+        )
+        endpoint = qbt.QuantBTEndpoint.portfolio(
+            portfolio_mode=port_mode,
+            account=acc,
+            fee=float(account_config.taker_fee_bps) / 10_000.0,
+            slippage=float(account_config.slippage_bps) / 10_000.0,
+        )
+        scaled_sig = pd.to_numeric(signal, errors="coerce").fillna(0.0) * (float(account_config.nav_pct) / 100.0)
+        return endpoint.backtest(
+            symbols=[symbol],
+            closes={symbol: market["close"]},
+            highs={symbol: market["high"]},
+            lows={symbol: market["low"]},
+            positions=pd.DataFrame({symbol: scaled_sig}, index=market.index),
+        )
+
+    raise ValueError(f"unsupported QuantBT 1.3.0 imported route: {execution_route!r}")
+
+
+def _sample_mode5_candidates(
+    contract: Mapping[str, Any],
+    base_parameters: Mapping[str, Any],
+    overrides: Sequence[Mapping[str, Any]],
+    *,
+    trials: int,
+    seed: Any,
+) -> list[dict[str, Any]]:
+    """Build deterministic bounded Mode 5 parameter candidates within the declared contract space."""
+    import random
+
+    base = dict(base_parameters)
+    cap = 8 if contract.get("schema_version") == "research.alpha-source.v1" else 32
+    max_candidates = max(1, min(int(trials), cap))
+    if max_candidates == 1:
+        return [base]
+
+    space = contract.get("parameter_space")
+    if not isinstance(space, Mapping):
+        return [base]
+    override_map = {str(item["name"]): item for item in overrides if isinstance(item, Mapping) and "name" in item}
+
+    variable_choices: dict[str, list[Any]] = {}
+    for name, raw_spec in sorted(space.items()):
+        if not isinstance(raw_spec, Mapping):
+            continue
+        kind = raw_spec.get("kind")
+        ov = override_map.get(name)
+        if ov and ov.get("kind") == "pin":
+            continue
+        if kind == "categorical" and isinstance(raw_spec.get("values"), list) and len(raw_spec["values"]) > 1:
+            variable_choices[name] = list(raw_spec["values"])
+        elif kind in {"int_range", "float_range"}:
+            low = float(raw_spec["low"])
+            high = float(raw_spec["high"])
+            step = float(raw_spec["step"])
+            if ov and ov.get("kind") == "sweep":
+                low = max(low, float(ov["low"]))
+                high = min(high, float(ov["high"]))
+            if step <= 0.0 or low >= high:
+                continue
+            anchor = float(raw_spec["low"])
+            k_low = max(0, round((low - anchor) / step))
+            k_high = max(k_low, round((high - anchor) / step))
+            count = k_high - k_low + 1
+            if count <= 1:
+                continue
+            indices = [k_low + i for i in range(count)] if count <= 64 else [k_low + round(i * (count - 1) / 63) for i in range(64)]
+            vals: list[Any] = []
+            for k in indices:
+                val = round(anchor + k * step) if kind == "int_range" else round(anchor + k * step, 8)
+                if val not in vals:
+                    vals.append(val)
+            if len(vals) > 1:
+                variable_choices[name] = vals
+
+    if not variable_choices:
+        return [base]
+
+    rng = random.Random(int(seed) if isinstance(seed, int) and not isinstance(seed, bool) else 42)
+    candidates = [base]
+    seen = {tuple(sorted((k, repr(v)) for k, v in base.items()))}
+    for _ in range(max_candidates * 8):
+        if len(candidates) >= max_candidates:
+            break
+        cand = dict(base)
+        for name, choices in variable_choices.items():
+            cand[name] = rng.choice(choices)
+        key = tuple(sorted((k, repr(v)) for k, v in cand.items()))
+        if key not in seen:
+            seen.add(key)
+            candidates.append(cand)
+    return candidates
+
+
+def _score_mode5_candidate(result: Any, *, selector: str) -> float:
+    """Deterministic Mode 5 risk-aware candidate ranking from real QuantBT results."""
+    import numpy as np
+
+    report = result.full_report()
+    sharpe = float(report.get("sharpe") or 0.0)
+    if not math.isfinite(sharpe):
+        sharpe = 0.0
+    total_ret = float(report.get("total_return_pct") or 0.0) / 100.0
+    if not math.isfinite(total_ret):
+        total_ret = 0.0
+    max_dd = abs(float(report.get("max_drawdown_pct") or 0.0)) / 100.0
+    if not math.isfinite(max_dd):
+        max_dd = 1.0
+    num_trades = int(report.get("num_trades") or 0)
+    rets = result.returns.to_numpy(dtype=np.float64)
+    rets = rets[np.isfinite(rets)]
+    if len(rets) > 0:
+        q05 = float(np.quantile(rets, 0.05))
+        tail = rets[rets <= q05]
+        cvar_95 = abs(float(np.mean(tail))) if len(tail) > 0 else 0.0
+        vol = float(np.std(rets))
+    else:
+        cvar_95 = 0.0
+        vol = 0.0
+
+    if selector == "full_dro_cvar":
+        return sharpe - 1.5 * cvar_95 * 10.0 - 2.0 * max_dd
+    if selector == "full_sam_basin":
+        return sharpe * max(0.0, 1.0 - max_dd) - 5.0 * vol
+    if selector == "full_alpha_adaptive_invariant":
+        trade_factor = min(1.0, math.sqrt(max(0, num_trades) / 30.0))
+        return sharpe * trade_factor - 2.0 * max_dd
+    # full_pareto_chebyshev
+    return min(sharpe / 2.0, total_ret * 4.0, 1.0 - max_dd * 4.0) + 0.1 * sharpe
+
+
+def _run_p17_imported_signal_notional(receipt: dict[str, Any], *, receipt_dir: Path | None = None) -> dict[str, Any]:
+    """Execute one exact P07 source against past-only bounded bar contexts and optional Q130 route/mode."""
+
+    import importlib
     import pandas as pd
 
     from portal_api.adapters.quantbt import QuantBTGateway
+    from portal_api.adapters.quantbt_130_runner import AccountMarginConfig
     from portal_api.domain.research_imported_alpha_profile import (
         IMPORTED_ALPHA_ADAPTER_CONTRACT_DIGEST,
         IMPORTED_ALPHA_ADAPTER_ID,
@@ -1425,66 +1815,83 @@ def _run_p17_imported_signal_notional(receipt: dict[str, Any], *, receipt_dir: P
         raise ValueError("E17 market input omits a declared required column")
     warmup = int(contract["warmup_bars"])
     seed = receipt.get("random_seed")
-    intent_frame = None
-    if contract.get("schema_version") == "research.alpha-source.v2":
-        signal, intent_frame = _evaluate_imported_v2_signals(
-            entrypoint=entrypoint,
-            contract=contract,
-            market=market,
-            parameters=parameters,
-            seed=seed if isinstance(seed, int) and not isinstance(seed, bool) else None,
-        )
-    else:
-        signals: list[float] = []
-        for index, (timestamp, row) in enumerate(market.iterrows()):
-            if index < warmup:
-                signals.append(0.0)
-                continue
-            start = max(0, index - warmup)
-            context = {
-                "schema_version": "research.imported-alpha-context.v1",
-                "timestamp_utc_ms": _utc_ms(timestamp, label="imported bar"),
-                "bar_index": index,
-                "history": {
-                    column: tuple(float(value) for value in market[column].iloc[start:index + 1].tolist())
-                    for column in required
-                },
-                "parameters": dict(parameters),
-                "random_seed": seed,
-            }
-            output = entrypoint(context)
-            if (
-                not isinstance(output, dict)
-                or output.get("schema_version") != "research.imported-signal-notional-output.v1"
-                or set(output) != {"schema_version", "signal_notional"}
-            ):
-                raise ValueError("E17 imported Alpha returned an invalid output contract")
-            value = output.get("signal_notional")
-            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)) or abs(float(value)) > 1e12:
-                raise ValueError("E17 imported Alpha returned an invalid signal notional")
-            signals.append(float(value))
-        signal = pd.Series(signals, index=market.index, dtype="float64")
     q130_account = receipt.get("q130_account")
-    if q130_account is None:
-        endpoint = QuantBTGateway().signal_notional_endpoint(
-            initial_capital=20_000,
-            leverage=3,
-            alloc_per_trade=2_000,
-            fee_rate=0.0005,
-            use_funding=False,
+    q130_exec = receipt.get("q130_execution")
+
+    if q130_exec is not None and not isinstance(q130_exec, dict):
+        raise ValueError("E17 q130 execution configuration is invalid")
+    if q130_account is not None and not isinstance(q130_account, dict):
+        raise ValueError("E17 q130 account configuration is invalid")
+
+    if q130_exec is None:
+        signal, _intent_frame = _evaluate_imported_strategy(
+            entrypoint=entrypoint, contract=contract, market=market, parameters=parameters,
+            seed=seed, required=required, warmup=warmup,
         )
+        if q130_account is None:
+            endpoint = QuantBTGateway().signal_notional_endpoint(
+                initial_capital=20_000, leverage=3, alloc_per_trade=2_000, fee_rate=0.0005, use_funding=False,
+            )
+            account_config = None
+        else:
+            account_config = AccountMarginConfig.from_mapping(q130_account)
+            endpoint = QuantBTGateway().signal_notional_endpoint(**account_config.to_endpoint_kwargs(importlib.import_module("quantbt")))
+        result = endpoint.backtest(data=market, signal=signal)
+        report = result.full_report()
+        q130_summary = None
     else:
-        # QuantBT 1.3.0 account, margin, fee and slippage declared on the request (q130_*), never a default the reader did not see.
-        import importlib
-
-        from portal_api.adapters.quantbt_130_runner import AccountMarginConfig
-
-        if not isinstance(q130_account, dict):
-            raise ValueError("E17 q130 account configuration is invalid")
+        qbt = importlib.import_module("quantbt")
         account_config = AccountMarginConfig.from_mapping(q130_account)
-        endpoint = QuantBTGateway().signal_notional_endpoint(**account_config.to_endpoint_kwargs(importlib.import_module("quantbt")))
-    result = endpoint.backtest(data=market, signal=signal)
-    report = result.full_report()
+        q130_mode = str(q130_exec.get("q130_mode") or "standard")
+        execution_route = str(q130_exec.get("execution_route") or "signal_notional")
+        effective_route = "portfolio" if (q130_mode == "portfolio_multi_symbol" and execution_route == "signal_notional") else execution_route
+        route_params = q130_exec.get("route_params") if isinstance(q130_exec.get("route_params"), dict) else {}
+        symbol = str(q130_exec.get("symbol") or "BTCUSDT")
+        selector = str(q130_exec.get("q130_selector") or "full_pareto_chebyshev")
+        trials = int(q130_exec.get("optuna_trials") or 1)
+        overrides = q130_exec.get("parameter_space_overrides") if isinstance(q130_exec.get("parameter_space_overrides"), list) else []
+        requested_symbols = q130_exec.get("q130_symbols") if isinstance(q130_exec.get("q130_symbols"), list) else [symbol]
+
+        if q130_mode == "mode5_fullset":
+            candidates = _sample_mode5_candidates(contract, parameters, overrides, trials=trials, seed=seed)
+        else:
+            candidates = [dict(parameters)]
+
+        best_score = -math.inf
+        best_result = None
+        best_report = None
+        for cand in candidates:
+            signal, intent_frame = _evaluate_imported_strategy(
+                entrypoint=entrypoint, contract=contract, market=market, parameters=cand,
+                seed=seed, required=required, warmup=warmup,
+            )
+            cand_res = _execute_q130_route(
+                qbt,
+                execution_route=effective_route,
+                market=market,
+                signal=signal,
+                intent_frame=intent_frame,
+                account_config=account_config,
+                route_params=route_params,
+                symbol=symbol,
+            )
+            score = _score_mode5_candidate(cand_res, selector=selector) if len(candidates) > 1 else 0.0
+            if best_result is None or score > best_score:
+                best_score = score
+                best_result = cand_res
+                best_report = cand_res.full_report()
+        assert best_result is not None and best_report is not None
+        result = best_result
+        report = best_report
+        q130_summary = {
+            "mode": q130_mode,
+            "route": effective_route,
+            "selector": selector if q130_mode == "mode5_fullset" else None,
+            "candidates_evaluated": len(candidates),
+            "evaluated_symbols": [symbol],
+            "requested_symbols": requested_symbols[:16],
+        }
+
     output: dict[str, Any] = {
         "task": "P17_IMPORTED_SIGNAL_NOTIONAL",
         "engine_version": QuantBTGateway().version(),
@@ -1493,7 +1900,8 @@ def _run_p17_imported_signal_notional(receipt: dict[str, Any], *, receipt_dir: P
         "num_trades": int(report["num_trades"]),
         "source_digest": source_digest,
         "execution_profile_digest": IMPORTED_ALPHA_PROFILE_DIGEST,
-        **({"q130_account": account_config.to_dict()} if q130_account is not None else {}),
+        **({"q130_account": account_config.to_dict()} if (q130_account is not None and account_config is not None) else {}),
+        **({"q130_execution": q130_summary} if q130_summary is not None else {}),
     }
     oos_start_utc_ms = receipt.get("oos_start_utc_ms")
     if isinstance(oos_start_utc_ms, int) and not isinstance(oos_start_utc_ms, bool) and oos_start_utc_ms >= 0:

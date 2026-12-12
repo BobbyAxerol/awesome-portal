@@ -47,6 +47,48 @@ def test_receipt_payload_carries_the_account_only_when_declared(tmp_path: Path) 
                 source_digest="d" * 64, entrypoint="run", parameters={}, random_seed=42, artifact_root=tmp_path, oos_start_utc_ms=1)
     assert "q130_account" not in ImportedAlphaChildReceipt(**base).as_payload()
     assert ImportedAlphaChildReceipt(**base, q130_account={"leverage": 8.0}).as_payload()["q130_account"] == {"leverage": 8.0}
+    assert "q130_execution" not in ImportedAlphaChildReceipt(**base).as_payload()
+    assert ImportedAlphaChildReceipt(**base, q130_execution={"execution_route": "intrabar_bracket"}).as_payload()["q130_execution"] == {
+        "execution_route": "intrabar_bracket"
+    }
+
+
+def test_pct_equity_endpoint_kwargs_translate_nav_pct_correctly() -> None:
+    import types
+    from portal_api.adapters.quantbt_130_runner import AccountMarginConfig
+
+    dummy_qbt = types.SimpleNamespace()
+    assert AccountMarginConfig(nav_pct=50.0).to_endpoint_kwargs(dummy_qbt, execution_route="pct_equity")["alloc_per_trade"] == 0.5
+    assert AccountMarginConfig(nav_pct=100.0).to_endpoint_kwargs(dummy_qbt, execution_route="pct_equity")["alloc_per_trade"] == 1.0
+    assert AccountMarginConfig(nav_pct=250.0).to_endpoint_kwargs(dummy_qbt, execution_route="pct_equity")["alloc_per_trade"] == 250.0
+
+
+def test_q130_execution_extracts_mode_route_and_excludes_selector_from_account() -> None:
+    assert ResearchRunProducerExecutor._q130_account(spec({"q130_mode": "mode5_fullset", "q130_selector": "full_dro_cvar"})) is None
+    std_spec = {
+        "client": CLIENT,
+        "execution_route": "signal_notional",
+        "route_params": {},
+        "data": {"symbol": "BTC-USDT-SWAP"},
+        "optuna_trials": 1,
+        "optimization_config": {},
+    }
+    assert ResearchRunProducerExecutor._q130_execution(std_spec) is None
+    mode5_spec = {
+        "client": CLIENT,
+        "execution_route": "intrabar_bracket",
+        "route_params": {"intrabar": {"level_mode": "percent_distance", "same_bar_policy": "conservative", "tick_size": "0.01"}},
+        "data": {"symbol": "BTC-USDT-SWAP"},
+        "optuna_trials": 8,
+        "parameter_space_overrides": [],
+        "optimization_config": {"q130_mode": "mode5_fullset", "q130_selector": "full_dro_cvar"},
+    }
+    extracted = ResearchRunProducerExecutor._q130_execution(mode5_spec)
+    assert extracted is not None
+    assert extracted["execution_route"] == "intrabar_bracket"
+    assert extracted["q130_mode"] == "mode5_fullset"
+    assert extracted["q130_selector"] == "full_dro_cvar"
+    assert extracted["optuna_trials"] == 8
 
 
 def test_an_alpha_with_52_declared_parameters_is_within_the_producer_contract() -> None:
