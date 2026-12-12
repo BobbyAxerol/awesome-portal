@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NewRun } from "./NewRun";
+import { FIXED_OPTIONS } from "./runSetup.s02.test";
 import type { AtlasDocument } from "./atlas";
 import type { DraftConstraints, RunDraft } from "./runDraft";
 import {
@@ -442,5 +443,72 @@ describe("NewRun QuantBT 1.3.0 mode strip, basket selector, and account config p
     expect(current.walkForward.endExclusive).toBe("2025-01-01T00:00");
     expect(current.walkForward.splitMode < current.walkForward.endExclusive).toBe(true);
     expect(current.walkForward.splitMode > current.walkForward.start).toBe(true);
+  });
+
+  it("disables Mode 5 when served setup lacks a Mode 5 recipe and offers Auto-fix gates for stale earlyStopping / overrides", () => {
+    const baseFixed = FIXED_OPTIONS.profiles[0]!;
+    const setupWithoutMode5 = {
+      ...structuredClone(FIXED_OPTIONS),
+      context: { alpha_version_id: "av_01", dataset_id: "crypto-binance-1m", symbol: "BTCUSDT", timeframe: "1h" },
+      profiles: [
+        {
+          ...baseFixed,
+          profile_id: "p10.fixed.v1",
+          state: "ENABLED",
+          reason_code: null,
+          protocol: "three_window_decay",
+          execution_route: "signal_notional",
+          optimization_mode: "mode_1_decay",
+          optimization_schedule: "global",
+          trial_count: { min: 1, max: 1, default: 1 },
+          seed_policy: "FORBIDDEN",
+          random_seed: null,
+          early_stopping_policy: "FORBIDDEN",
+          recipe: { key: "fixed_3w", label: "Quick check · Three Window", rank: 1 },
+        },
+      ],
+    };
+
+    let current = baseDraft({
+      protocol: "three_window_decay",
+      executionRoute: "signal_notional",
+      optimizationMode: "mode_1_decay",
+      optimizationSchedule: "global",
+      optunaTrials: "24",
+      earlyStopping: "10",
+      optimizationConfigOverrides: { q130_mode: "mode5_fullset" },
+    });
+    render(
+      <NewRun
+        draft={current}
+        patch={(change) => {
+          current = { ...current, ...change };
+        }}
+        limits={LIMITS}
+        atlas={ATLAS}
+        atlasState={researchState({ kind: "ok", rowCount: 1 })}
+        setup={{ status: "served", options: setupWithoutMode5 as never, error: null, retry: vi.fn(), invalidate: vi.fn() }}
+        preflight={null}
+        preflightState={researchState({ kind: "ok", rowCount: 0 })}
+        onRunPreflight={vi.fn()}
+        mayCreateRun={false}
+        canSubmit={false}
+        created={null}
+        createState={researchState({ kind: "ok", rowCount: 0 })}
+        outcomeUnknown={false}
+        onSubmit={vi.fn()}
+        onRecheck={vi.fn()}
+      />,
+    );
+    fireEvent.click(document.querySelector('[data-step-pill="windows"]') as HTMLElement);
+    const mode5Btn = document.querySelector('[data-q130-mode="mode5_fullset"]') as HTMLButtonElement;
+    expect(mode5Btn.disabled).toBe(true);
+    const fixBar = document.querySelector("[data-preflight-autofix-bar]") as HTMLElement;
+    expect(fixBar).not.toBeNull();
+    expect(Number(fixBar.getAttribute("data-gate-issues"))).toBeGreaterThanOrEqual(2);
+    fireEvent.click(document.querySelector('[data-action="autofix-gates"]') as HTMLElement);
+    expect(current.earlyStopping).toBe("");
+    expect(current.optunaTrials).toBe("1");
+    expect(current.optimizationConfigOverrides.q130_mode).toBeUndefined();
   });
 });

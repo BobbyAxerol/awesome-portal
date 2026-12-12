@@ -17,7 +17,7 @@ import {
 } from "./dataDeclarationV2";
 import { humanise } from "./humanise";
 import { clockWords, routeWord } from "./nativeFacts";
-import type { RunDraft } from "./runDraft";
+import { computeValidFirstOos, utcMs, type RunDraft } from "./runDraft";
 import type { SetupOptions } from "./setupClient";
 import { engineOptionPair, profilesFromSetup } from "./useRunSetup";
 
@@ -161,6 +161,29 @@ function applyToDraft(recipe: Recipe, draft: RunDraft): Partial<RunDraft> {
   if (profile.seed.state === "fixed" && profile.seed.value !== null) change.randomSeed = String(profile.seed.value);
   else if (profile.seed.state === "forbidden") change.randomSeed = "";
 
+  const earlyTrim = draft.earlyStopping.trim();
+  if (earlyTrim !== "") {
+    const parsedEs = Number(earlyTrim);
+    const trialCap = trials ?? profile.trials?.max ?? null;
+    if (
+      profile.earlyStopping === "forbidden"
+      || !Number.isFinite(parsedEs)
+      || parsedEs <= 0
+      || (trialCap !== null && parsedEs > trialCap)
+    ) {
+      change.earlyStopping = "";
+    }
+  }
+  if (recipe.optimizationMode !== "mode_5_full_robust") {
+    const curCfg = draft.optimizationConfigOverrides;
+    if (curCfg.q130_mode === "mode5_fullset" || curCfg.q130_selector !== undefined) {
+      const nextCfg = { ...curCfg };
+      if (nextCfg.q130_mode === "mode5_fullset") delete nextCfg.q130_mode;
+      delete nextCfg.q130_selector;
+      change.optimizationConfigOverrides = nextCfg;
+    }
+  }
+
   const walkForward: RunDraft["walkForward"] = { ...draft.walkForward };
   let touched = false;
   if (recipe.protocol === "advanced") {
@@ -168,6 +191,27 @@ function applyToDraft(recipe: Recipe, draft: RunDraft): Partial<RunDraft> {
     const windowMode = pick(profile.windowModes, recipe.windowModeDefault);
     if (frequency !== null) walkForward.frequency = frequency;
     if (windowMode !== null) walkForward.windowMode = windowMode;
+    if (walkForward.start && walkForward.endExclusive) {
+      const sMs = utcMs(walkForward.start);
+      const eMs = utcMs(walkForward.endExclusive);
+      const spMs = utcMs(walkForward.splitMode);
+      const maxFolds = profile.folds?.max ?? null;
+      if (
+        sMs !== null
+        && eMs !== null
+        && eMs > sMs
+        && (maxFolds === 1 || spMs === null || spMs <= sMs || spMs >= eMs)
+      ) {
+        const aligned = computeValidFirstOos(
+          walkForward.start,
+          walkForward.endExclusive,
+          walkForward.frequency || "quarterly",
+          maxFolds,
+          walkForward.splitMode,
+        );
+        if (aligned) walkForward.splitMode = aligned;
+      }
+    }
     if (recipe.v2Only) {
       walkForward.declaredV2 = true;
       /* A v2-only recipe requires the three temporal guards: the served defaults go into the EMPTY ones (a zero applies no guard), typed values stay. */

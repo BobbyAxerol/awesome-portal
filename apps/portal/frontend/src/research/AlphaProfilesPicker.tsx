@@ -49,6 +49,7 @@ export function primaryVersionIdFor(
       const ra = versionRunability(a, bindingsByVersion);
       const rb = versionRunability(b, bindingsByVersion);
       if (ra.runnable !== rb.runnable) return ra.runnable ? -1 : 1;
+      if (ra.recipes !== rb.recipes) return rb.recipes - ra.recipes;
       return (b.declaration?.timeframes?.length ?? 0) - (a.declaration?.timeframes?.length ?? 0) || a.registered_at_utc_ms - b.registered_at_utc_ms;
     });
   if (active.length > 0) return active[0]!.alpha_version_id;
@@ -72,6 +73,7 @@ function sortedVersionsFor(
     if (ra.runnable !== rb.runnable) return ra.runnable ? -1 : 1;
     const rank = (LIFECYCLE_ORDER[a.lifecycle_state] ?? 9) - (LIFECYCLE_ORDER[b.lifecycle_state] ?? 9);
     if (rank !== 0) return rank;
+    if (ra.recipes !== rb.recipes) return rb.recipes - ra.recipes;
     return b.registered_at_utc_ms - a.registered_at_utc_ms;
   });
 }

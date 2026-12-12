@@ -140,4 +140,13 @@ describe("applyRecipe", () => {
     expect(recipeIsSelected(r, { ...picked, walkForward: { ...picked.walkForward, declaredV2: undefined } })).toBe(false);
     expect(recipeIsSelected(recipesFromSetup(FIXED_OPTIONS).find((x) => !x.enabled)!, picked)).toBe(false);
   });
+  it("clears stale out-of-bounds earlyStopping and stale q130_mode when switching to a non-Mode5 recipe", () => {
+    const patch = applyRecipe(by([FIXED], FIXED.profile_id), {
+      ...base,
+      earlyStopping: "10",
+      optimizationConfigOverrides: { q130_mode: "mode5_fullset", q130_selector: "full_dro_cvar" },
+    });
+    expect(patch.earlyStopping).toBe("");
+    expect(patch.optimizationConfigOverrides).toEqual({});
+  });
 });

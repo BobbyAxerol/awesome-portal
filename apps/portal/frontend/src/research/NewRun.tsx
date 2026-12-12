@@ -162,7 +162,7 @@ import { claimToken, formatUtc, shortDigest, shortId } from "./researchFormat";
 import { humanise } from "./humanise";
 import { useRunLabel } from "./runLabels";
 import type { RunLibraryItem } from "./runLibraryClient";
-import { AlphaProfilesPicker } from "./AlphaProfilesPicker";
+import { AlphaProfilesPicker, primaryVersionIdFor } from "./AlphaProfilesPicker";
 
 /* --------------------------------------------------------------- verbatim */
 
@@ -545,6 +545,23 @@ const LIFECYCLE_NOTE: Record<string, string> = {
   SUPERSEDED: "SUPERSEDED — runnable for comparison, but a new release candidate should come from the active version.",
 };
 
+function resetForVersionSwitch(draft: RunDraft): Partial<RunDraft> {
+  const nextCfg = { ...draft.optimizationConfigOverrides };
+  delete nextCfg.q130_mode;
+  delete nextCfg.q130_selector;
+  const hadMode5Overrides =
+    draft.optimizationConfigOverrides.q130_mode !== undefined
+    || draft.optimizationConfigOverrides.q130_selector !== undefined;
+  return {
+    optimizationMode: "",
+    optimizationSchedule: "",
+    optunaTrials: "",
+    earlyStopping: "",
+    randomSeed: "",
+    ...(hadMode5Overrides ? { optimizationConfigOverrides: nextCfg } : {}),
+  };
+}
+
 function ContextStep({
   workspaceId,
   draft,
@@ -561,25 +578,43 @@ function ContextStep({
   alphaRuns?: readonly RunLibraryItem[];
 }) {
   const bound = registry.find((entry) => entry.alpha_id === draft.alphaId && entry.alpha_version_id === draft.alphaVersionId);
+  const autoPickedAlphaRef = useRef<string | null>(null);
   /* The receipt alphas the platform's own checks register cannot create runs: they are not offered (one the draft already holds stays visible). */
   const alphaIds = [...new Set(registry.map((entry) => entry.alpha_id))].filter((id) => !RECEIPT_ALPHA.test(id) || id === draft.alphaId);
   /* An alpha with one version has nothing to choose: picking it picks the version. */
   /* An ACTIVE version a later version of the same alpha names as the one it supersedes is shown as replaced (it still runs what it declares). */
   const supersededBy = (entry: RegistryEntry): string | null =>
     registry.find((other) => other.alpha_id === entry.alpha_id && other.supersedes === entry.alpha_version_id)?.version_label ?? null;
-  const pickAlpha = (alphaId: string) => {
-    const versions = registry.filter((entry) => entry.alpha_id === alphaId);
-    /* One version is that one; several start on the newest ACTIVE (a later version may declare more timeframes: the label says which). */
-    /* One Alpha can carry editions for different routes (notional, percent equity, native); the registry does not name them, so the start is the
-       ACTIVE version declaring the most timeframes (earliest of those: the notional edition, the default route), never "the newest edition".
-       The Run type row on Walk-forward then offers the others. */
-    const newestActive = [...versions]
-      .filter((entry) => entry.lifecycle_state === "ACTIVE")
-      .sort((a, b) => (b.declaration?.timeframes?.length ?? 0) - (a.declaration?.timeframes?.length ?? 0) || a.registered_at_utc_ms - b.registered_at_utc_ms)[0];
-    patch({ alphaId, alphaVersionId: versions.length === 1 ? versions[0]!.alpha_version_id : (newestActive?.alpha_version_id ?? ""), strategyId: "" });
-  };
   /* What each version binds, read before any dataset is chosen: the version list says it ("Bracket", "Percent equity"), never inferred. */
   const bindings = useVersionOptions(draft.bound && draft.alphaId !== "", registry, { workspaceId, alphaId: draft.alphaId });
+  const pickAlpha = (alphaId: string) => {
+    const versions = registry.filter((entry) => entry.alpha_id === alphaId);
+    autoPickedAlphaRef.current = versions.length > 1 ? alphaId : null;
+    const primaryId = primaryVersionIdFor(versions, bindings.byVersion);
+    patch({
+      alphaId,
+      alphaVersionId: versions.length === 1 ? versions[0]!.alpha_version_id : (primaryId ?? ""),
+      strategyId: "",
+      ...resetForVersionSwitch(draft),
+    });
+  };
+  useEffect(() => {
+    if (!draft.bound || !draft.alphaId || autoPickedAlphaRef.current !== draft.alphaId) return;
+    const versions = registry.filter((entry) => entry.alpha_id === draft.alphaId);
+    if (versions.length < 2) return;
+    const loadedAll = versions.every((v) => bindings.byVersion.has(v.alpha_version_id));
+    if (!loadedAll) return;
+    const bestId = primaryVersionIdFor(versions, bindings.byVersion);
+    autoPickedAlphaRef.current = null;
+    if (!bestId || bestId === draft.alphaVersionId) return;
+    const curOpt = bindings.byVersion.get(draft.alphaVersionId);
+    const bestOpt = bindings.byVersion.get(bestId);
+    const curRecipes = curOpt ? compatibleRoutes(curOpt, null).recipes : 0;
+    const bestRecipes = bestOpt ? compatibleRoutes(bestOpt, null).recipes : 0;
+    if (bestRecipes > curRecipes) {
+      patch({ alphaVersionId: bestId, ...resetForVersionSwitch(draft) });
+    }
+  }, [bindings.byVersion, draft, patch, registry]);
   const bindingWords = (entry: RegistryEntry): string | null => {
     const options = bindings.byVersion.get(entry.alpha_version_id);
     if (options === undefined) return null;
@@ -615,7 +650,19 @@ function ContextStep({
         </Field>
         <Field label="Version (immutable after submit)">
           {draft.bound ? (
-            <select className={INPUT_CLASS} style={inputStyle()} value={draft.alphaVersionId} onChange={(event) => patch({ alphaVersionId: event.target.value })} aria-label="Alpha version" data-version-selector disabled={registry.length === 0 || !draft.alphaId} title={registry.length === 0 ? "No registry entry is available for the bound declaration." : !draft.alphaId ? "Select an alpha first." : undefined}>
+            <select
+              className={INPUT_CLASS}
+              style={inputStyle()}
+              value={draft.alphaVersionId}
+              onChange={(event) => {
+                autoPickedAlphaRef.current = null;
+                patch({ alphaVersionId: event.target.value, ...resetForVersionSwitch(draft) });
+              }}
+              aria-label="Alpha version"
+              data-version-selector
+              disabled={registry.length === 0 || !draft.alphaId}
+              title={registry.length === 0 ? "No registry entry is available for the bound declaration." : !draft.alphaId ? "Select an alpha first." : undefined}
+            >
               <option value="">Select a version</option>
               {registry.filter((entry) => entry.alpha_id === draft.alphaId).sort((a, b) => b.registered_at_utc_ms - a.registered_at_utc_ms).map((entry) => {
                 const routeWords = bindingWords(entry);
@@ -743,13 +790,15 @@ function ContextStep({
           workspaceId={workspaceId}
           runsForAlpha={alphaRuns}
           onSelectAlpha={pickAlpha}
-          onUseProfile={(entry) =>
+          onUseProfile={(entry) => {
+            autoPickedAlphaRef.current = null;
             patch({
               alphaId: entry.alpha_id,
               alphaVersionId: entry.alpha_version_id,
               strategyId: entry.strategy_id ?? entry.alpha_id,
-            })
-          }
+              ...resetForVersionSwitch(draft),
+            });
+          }}
         />
       ) : null}
     </Card>
@@ -906,18 +955,27 @@ function QuantBt130ModeStrip({
   patch,
   recipes = [],
   profile = null,
+  setupServed = false,
+  runnableSiblings = [],
+  onSwitchVersion,
 }: {
   draft: RunDraft;
   patch: (change: Partial<RunDraft>) => void;
   recipes?: readonly import("./runRecipes").Recipe[];
   profile?: ProfilePins | null;
+  setupServed?: boolean;
+  runnableSiblings?: readonly { versionId: string; label: string; recipes: number }[];
+  onSwitchVersion?: (versionId: string) => void;
 }) {
   const activeMode = readQ130Mode(draft);
   const activeMeta = Q130_BACKTEST_MODES.find((item) => item.id === activeMode) ?? Q130_BACKTEST_MODES[0];
   const selectedSymbols = readQ130Symbols(draft);
   const symbolPool = Array.from(new Set([...OKX_CORE_5_SYMBOLS, ...selectedSymbols]));
   const mode5Recipe = recipes.find((r) => r.enabled && r.optimizationMode === "mode_5_full_robust") ?? null;
+  const standardRecipe = recipes.find((r) => r.enabled && r.optimizationMode !== "mode_5_full_robust") ?? null;
   const mode5Trials = mode5Recipe?.profile?.trials ?? profile?.trials ?? null;
+  const mode5Unsupported = setupServed && recipes.length > 0 && mode5Recipe === null;
+  const bestSibling = [...runnableSiblings].sort((a, b) => b.recipes - a.recipes)[0] ?? null;
 
   const toggleSymbol = (sym: string) => {
     const exists = selectedSymbols.includes(sym);
@@ -926,7 +984,24 @@ function QuantBt130ModeStrip({
     patch(patchQ130Symbols(draft, next));
   };
 
+  const clearInvalidEarlyStop = (targetProfile: ProfilePins | null, targetTrials?: string): Partial<RunDraft> => {
+    const trimEs = draft.earlyStopping.trim();
+    if (trimEs === "") return {};
+    const numEs = Number(trimEs);
+    const maxT = Number(targetTrials || targetProfile?.trials?.max || draft.optunaTrials || 0);
+    if (
+      targetProfile?.earlyStopping === "forbidden"
+      || !Number.isFinite(numEs)
+      || numEs <= 0
+      || (maxT > 0 && numEs > maxT)
+    ) {
+      return { earlyStopping: "" };
+    }
+    return {};
+  };
+
   const handleModeClick = (modeId: (typeof Q130_BACKTEST_MODES)[number]["id"]) => {
+    if (modeId === "mode5_fullset" && mode5Unsupported) return;
     const baseModePatch = patchQ130Mode(draft, modeId);
     if (modeId === "mode5_fullset" && mode5Recipe) {
       const recipePatch = mode5Recipe.patch(draft);
@@ -939,6 +1014,7 @@ function QuantBt130ModeStrip({
       patch({
         ...recipePatch,
         ...baseModePatch,
+        ...clearInvalidEarlyStop(mode5Recipe.profile, recipePatch.optunaTrials),
         walkForward: {
           ...nextWf,
           ...(nextSplit ? { splitMode: nextSplit } : {}),
@@ -946,7 +1022,19 @@ function QuantBt130ModeStrip({
       });
       return;
     }
-    patch(baseModePatch);
+    if (modeId === "standard" && draft.optimizationMode === "mode_5_full_robust" && standardRecipe) {
+      const recipePatch = standardRecipe.patch(draft);
+      patch({
+        ...recipePatch,
+        ...baseModePatch,
+        ...clearInvalidEarlyStop(standardRecipe.profile, recipePatch.optunaTrials),
+      });
+      return;
+    }
+    patch({
+      ...baseModePatch,
+      ...clearInvalidEarlyStop(profile),
+    });
   };
 
   return (
@@ -966,19 +1054,24 @@ function QuantBt130ModeStrip({
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="QuantBT 1.3.0 Engine Mode">
         {Q130_BACKTEST_MODES.map((item) => {
           const selected = activeMode === item.id;
+          const disabled = item.id === "mode5_fullset" && mode5Unsupported;
           return (
             <button
               key={item.id}
               type="button"
+              disabled={disabled}
               data-q130-mode={item.id}
               data-selected={selected}
-              title={item.summary}
+              data-disabled={disabled ? "true" : undefined}
+              title={disabled ? "Mode 5 is not admitted on this Alpha version — switch to a newer edition." : item.summary}
               onClick={() => handleModeClick(item.id)}
               className="mono rounded-[5px] border px-2.5 py-1 text-[10px]"
               style={{
                 borderColor: selected ? "var(--accent)" : "var(--line)",
-                background: selected ? "var(--accent-soft)" : "var(--paper-raised)",
-                color: selected ? "var(--accent)" : "var(--ink-soft)",
+                borderStyle: disabled ? "dashed" : "solid",
+                background: disabled ? "var(--paper-sunken)" : selected ? "var(--accent-soft)" : "var(--paper-raised)",
+                color: disabled ? "var(--ink-faint)" : selected ? "var(--accent)" : "var(--ink-soft)",
+                cursor: disabled ? "not-allowed" : "pointer",
               }}
             >
               {item.label}
@@ -986,6 +1079,22 @@ function QuantBt130ModeStrip({
           );
         })}
       </div>
+      {mode5Unsupported && bestSibling && onSwitchVersion ? (
+        <div className="flex flex-wrap items-center gap-2 pt-0.5" data-q130-mode5-upgrade>
+          <span className="mono text-[9.5px]" style={{ color: "var(--ink-soft)" }}>
+            Mode 5 needs a newer edition with pct-equity/full-sample profile:
+          </span>
+          <button
+            type="button"
+            data-q130-switch-sibling={bestSibling.versionId}
+            onClick={() => onSwitchVersion(bestSibling.versionId)}
+            className="mono rounded-[5px] border px-2 py-0.5 text-[10px] font-medium"
+            style={{ borderColor: "var(--accent)", background: "var(--accent-soft)", color: "var(--accent)" }}
+          >
+            Switch to {bestSibling.label} ({bestSibling.recipes} recipes) →
+          </button>
+        </div>
+      ) : null}
       {activeMode === "mode5_fullset" ? (
         <div className="flex flex-wrap items-center gap-2 pt-1" data-q130-mode5-controls>
           <span className="mono text-[9.5px]" style={{ color: "var(--ink-soft)" }}>
@@ -1891,6 +2000,163 @@ function WindowPrefillNote({ draft, plan, warmupBars }: { draft: RunDraft; plan:
   );
 }
 
+function ActiveContractAutoFixBar({
+  draft,
+  patch,
+  profile,
+  defaultRecipe,
+  recipes,
+  setupServed,
+}: {
+  draft: RunDraft;
+  patch: (change: Partial<RunDraft>) => void;
+  profile: ProfilePins | null;
+  defaultRecipe: import("./runRecipes").Recipe | null;
+  recipes: readonly import("./runRecipes").Recipe[];
+  setupServed: boolean;
+}) {
+  const activeProf = profile?.enabled ? profile : (defaultRecipe?.profile ?? null);
+  const mode5Recipe = recipes.find((r) => r.enabled && r.optimizationMode === "mode_5_full_robust") ?? null;
+  const standardRecipe = recipes.find((r) => r.enabled && r.optimizationMode !== "mode_5_full_robust") ?? null;
+
+  const issues: string[] = [];
+  const esTrim = draft.earlyStopping.trim();
+  const esNum = Number(esTrim);
+  const trialNum = Number(draft.optunaTrials.trim());
+  const trialCeiling = activeProf?.trials?.max ?? (Number.isFinite(trialNum) && trialNum > 0 ? trialNum : 0);
+
+  if (
+    esTrim !== ""
+    && (activeProf?.earlyStopping === "forbidden"
+      || !Number.isFinite(esNum)
+      || esNum <= 0
+      || (trialCeiling > 0 && esNum > trialCeiling))
+  ) {
+    issues.push(activeProf?.earlyStopping === "forbidden" ? "early stopping forbidden by active profile" : "early stopping out of trial bounds");
+  }
+  if (
+    activeProf?.trials
+    && (draft.optunaTrials.trim() === ""
+      || !Number.isFinite(trialNum)
+      || trialNum < activeProf.trials.min
+      || trialNum > activeProf.trials.max)
+  ) {
+    issues.push(`trials outside ${activeProf.trials.min}–${activeProf.trials.max}`);
+  }
+  if (activeProf?.seed.state === "fixed" && activeProf.seed.value !== null && draft.randomSeed.trim() !== String(activeProf.seed.value)) {
+    issues.push(`seed must be ${activeProf.seed.value}`);
+  } else if (activeProf?.seed.state === "forbidden" && draft.randomSeed.trim() !== "") {
+    issues.push("random seed forbidden by active profile");
+  }
+  if (draft.protocol === "advanced" && draft.walkForward.start && draft.walkForward.endExclusive) {
+    const sMs = utcMs(draft.walkForward.start);
+    const eMs = utcMs(draft.walkForward.endExclusive);
+    const spMs = utcMs(draft.walkForward.splitMode);
+    const maxFolds = activeProf?.folds?.max ?? (readQ130Mode(draft) === "mode5_fullset" ? 1 : null);
+    const expectedSplit = sMs !== null && eMs !== null && eMs > sMs
+      ? computeValidFirstOos(draft.walkForward.start, draft.walkForward.endExclusive, draft.walkForward.frequency || "quarterly", maxFolds, draft.walkForward.splitMode)
+      : draft.walkForward.splitMode;
+    if (
+      sMs !== null
+      && eMs !== null
+      && eMs > sMs
+      && (spMs === null || spMs <= sMs || spMs >= eMs || (maxFolds === 1 && draft.walkForward.splitMode !== expectedSplit))
+    ) {
+      issues.push("first OOS instant misaligned");
+    }
+  }
+  if (setupServed && recipes.length > 0 && readQ130Mode(draft) === "mode5_fullset" && mode5Recipe === null) {
+    issues.push("Mode 5 override unsupported on current version");
+  }
+
+  if (!activeProf && issues.length === 0) return null;
+
+  const handleAutoFix = () => {
+    const nextPatch: Partial<RunDraft> = {};
+    if (setupServed && recipes.length > 0 && readQ130Mode(draft) === "mode5_fullset" && mode5Recipe === null) {
+      Object.assign(nextPatch, patchQ130Mode(draft, "standard"));
+      if (standardRecipe) Object.assign(nextPatch, standardRecipe.patch(draft));
+    }
+    const effProf = activeProf;
+    if (effProf) {
+      if (effProf.trials) {
+        const curT = Number(draft.optunaTrials.trim());
+        if (draft.optunaTrials.trim() === "" || !Number.isFinite(curT) || curT < effProf.trials.min || curT > effProf.trials.max) {
+          nextPatch.optunaTrials = String(effProf.trials.default ?? effProf.trials.min);
+        }
+      }
+      if (effProf.seed.state === "fixed" && effProf.seed.value !== null) {
+        nextPatch.randomSeed = String(effProf.seed.value);
+      } else if (effProf.seed.state === "forbidden") {
+        nextPatch.randomSeed = "";
+      }
+      const nextTrialMax = Number(nextPatch.optunaTrials ?? draft.optunaTrials) || effProf.trials?.max || 0;
+      if (
+        esTrim !== ""
+        && (effProf.earlyStopping === "forbidden"
+          || !Number.isFinite(esNum)
+          || esNum <= 0
+          || (nextTrialMax > 0 && esNum > nextTrialMax))
+      ) {
+        nextPatch.earlyStopping = "";
+      }
+    } else if (esTrim !== "") {
+      nextPatch.earlyStopping = "";
+    }
+    const nextProtocol = nextPatch.protocol ?? draft.protocol;
+    const nextWf = nextPatch.walkForward ?? draft.walkForward;
+    if (nextProtocol === "advanced" && nextWf.start && nextWf.endExclusive) {
+      const maxF = effProf?.folds?.max ?? (readQ130Mode({ ...draft, ...nextPatch }) === "mode5_fullset" ? 1 : null);
+      const aligned = computeValidFirstOos(nextWf.start, nextWf.endExclusive, nextWf.frequency || "quarterly", maxF, nextWf.splitMode);
+      if (aligned && aligned !== nextWf.splitMode) {
+        nextPatch.walkForward = { ...nextWf, splitMode: aligned };
+      }
+    }
+    if (Object.keys(nextPatch).length > 0) patch(nextPatch);
+  };
+
+  return (
+    <div
+      className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border px-3 py-1.5"
+      style={{
+        borderColor: issues.length > 0 ? "var(--role-holdout)" : "var(--line-soft)",
+        background: "var(--paper)",
+      }}
+      data-preflight-autofix-bar
+      data-gate-issues={issues.length}
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="mono text-[9px] font-bold uppercase tracking-[.07em]" style={{ color: issues.length > 0 ? "var(--role-holdout)" : "var(--ink-faint)" }}>
+          {issues.length > 0 ? `${issues.length} gate mismatch${issues.length === 1 ? "" : "es"}` : "Active contract"}
+        </span>
+        <span className="mono text-[10px]" style={{ color: "var(--ink-soft)" }}>
+          {issues.length > 0
+            ? issues.join(" · ")
+            : [
+                draft.executionRoute,
+                draft.protocol === "advanced" ? "walk-forward" : "3-window",
+                draft.optimizationMode || "auto",
+                draft.optimizationSchedule || "global",
+                activeProf?.trials ? `trials ${activeProf.trials.min}–${activeProf.trials.max}` : null,
+                activeProf?.earlyStopping === "forbidden" ? "early-stop off" : "early-stop optional",
+              ].filter(Boolean).join(" · ")}
+        </span>
+      </div>
+      {issues.length > 0 ? (
+        <button
+          type="button"
+          data-action="autofix-gates"
+          onClick={handleAutoFix}
+          className="mono rounded-[5px] border px-2.5 py-0.5 text-[10px] font-semibold"
+          style={{ borderColor: "var(--accent)", background: "var(--accent-soft)", color: "var(--accent)" }}
+        >
+          Auto-fix gates
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 function WindowsStep({
   draft,
   patch,
@@ -2088,7 +2354,7 @@ function WindowsStep({
             current={draft.alphaVersionId}
             pending={runTypeProbe.status === "pending"}
             /* A version change starts the recipe over: its mode, schedule and trials were another version's. */
-            onPick={(alphaVersionId) => patch({ alphaVersionId, optimizationMode: "", optimizationSchedule: "", optunaTrials: "" })}
+            onPick={(alphaVersionId) => patch({ alphaVersionId, ...resetForVersionSwitch(draft) })}
           />
           <RecipePicker recipes={recipes} draft={draft} onPick={patch} disabledReason={contextClosure(setup.options) !== null ? setupReasonWords(contextClosure(setup.options)!.reasonCode) : null} />
           {routeOfRecipes !== null ? (
@@ -2100,7 +2366,23 @@ function WindowsStep({
         </>
       ) : null}
       {recipesOffered ? null : <ProtocolToggle draft={draft} patch={setup.status === "served" ? switchProtocol : patch} />}
-      <QuantBt130ModeStrip draft={draft} patch={patch} recipes={recipes} profile={profile} />
+      <QuantBt130ModeStrip
+        draft={draft}
+        patch={patch}
+        recipes={recipes}
+        profile={profile}
+        setupServed={setup.status === "served"}
+        runnableSiblings={runnableSiblings}
+        onSwitchVersion={(alphaVersionId) => patch({ alphaVersionId, ...resetForVersionSwitch(draft) })}
+      />
+      <ActiveContractAutoFixBar
+        draft={draft}
+        patch={patch}
+        profile={profile}
+        defaultRecipe={defaultRecipe}
+        recipes={recipes}
+        setupServed={setup.status === "served"}
+      />
       {setup.status !== "served" ? <WindowPrefillNote draft={draft} plan={prefillPlan} warmupBars={warmupBars} /> : null}
       {draft.protocol === "three_window_decay" ? (
         <div className="flex flex-col gap-2" data-three-window>
