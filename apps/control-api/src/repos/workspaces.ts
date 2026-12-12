@@ -6,6 +6,50 @@ import { retainedReview } from "../execution/retained-read-profile";
 import { defaultWorkspaceGrantsEnabled, grantCovers, requiredEnvironments, EXECUTION_ENVIRONMENTS,
   type DefaultExecutionGrant, type ExecutionEnvironment } from "../execution/default-execution-workspace";
 
+export type ResearchVisibilityScope = "ALL_WORKSPACES" | "SPECIFIC_WORKSPACES" | "OWN_WORKSPACE_ONLY";
+export type ResearchVisibilityAccessLevel = "READ_ONLY" | "FULL_ACCESS" | "OWN_ONLY";
+
+export interface ResearchVisibilityGrantRecord {
+  grantId: string;
+  userId: string;
+  scope: "ALL_WORKSPACES" | "SPECIFIC_WORKSPACES";
+  accessLevel: "READ_ONLY" | "FULL_ACCESS";
+  workspaceIds: string[];
+  state: "ACTIVE" | "REVOKED";
+  note: string | null;
+  grantedByUserId: string | null;
+  grantedAt: Date;
+  updatedAt: Date;
+}
+
+export interface EffectiveResearchVisibility {
+  userId: string;
+  isOwnerAnchor: boolean;
+  scope: ResearchVisibilityScope;
+  accessLevel: ResearchVisibilityAccessLevel;
+  canViewAllWorkspaces: boolean;
+  workspaceIds: string[];
+  grant: ResearchVisibilityGrantRecord | null;
+}
+
+export interface ResearchWorkspaceResolveOptions {
+  runId?: string;
+  alphaId?: string;
+  alphaVersionId?: string;
+  mode?: "READ" | "WRITE";
+}
+
+export interface AccessibleResearchWorkspace {
+  workspaceId: string;
+  name: string;
+  ownerUserId: string;
+  ownerUsername: string | null;
+  accessSource: "OWNER_ANCHOR" | "MEMBERSHIP" | "GRANT";
+  accessLevel: "FULL_ACCESS" | "READ_ONLY";
+  runCount: number;
+  alphaCount: number;
+}
+
 export interface Workspace {
   workspaceId: string;
   name: string;
@@ -166,5 +210,222 @@ export class WorkspacesRepository {
         OR EXISTS(SELECT 1 FROM execution_retained_review_access g WHERE g.workspace_id=$1 AND g.user_id=u.user_id
           AND cardinality(g.execution_environments)=0 AND g.revoked_at IS NULL AND g.expires_at>now()))`,[workspaceId,userId]);
     return Boolean(result.rowCount);
+  }
+
+  /** Resolves effective cross-workspace Research visibility (owner anchor implies ALL_WORKSPACES + FULL_ACCESS). */
+  async getResearchVisibility(userId: string): Promise<EffectiveResearchVisibility> {
+    const anchor = await this.pool.query<{ user_id: string }>(
+      `SELECT user_id FROM public.portal_owner_anchor WHERE anchor_id = 'PORTAL_OWNER' LIMIT 2`,
+    );
+    const isOwnerAnchor = anchor.rowCount === 1 && anchor.rows[0]?.user_id === userId;
+
+    const grantRes = await this.pool.query<{
+      grant_id: string;
+      user_id: string;
+      scope: "ALL_WORKSPACES" | "SPECIFIC_WORKSPACES";
+      access_level: "READ_ONLY" | "FULL_ACCESS";
+      workspace_ids: string[] | null;
+      state: "ACTIVE" | "REVOKED";
+      note: string | null;
+      granted_by_user_id: string | null;
+      granted_at: Date;
+      updated_at: Date;
+    }>(
+      `SELECT grant_id, user_id, scope, access_level, workspace_ids, state, note, granted_by_user_id, granted_at, updated_at
+       FROM public.research_visibility_grants
+       WHERE user_id = $1 AND state = 'ACTIVE'
+       LIMIT 1`,
+      [userId],
+    );
+
+    const row = grantRes.rows[0];
+    const grant: ResearchVisibilityGrantRecord | null = row
+      ? {
+          grantId: row.grant_id,
+          userId: row.user_id,
+          scope: row.scope,
+          accessLevel: row.access_level,
+          workspaceIds: Array.isArray(row.workspace_ids) ? row.workspace_ids : [],
+          state: row.state,
+          note: row.note,
+          grantedByUserId: row.granted_by_user_id,
+          grantedAt: row.granted_at,
+          updatedAt: row.updated_at,
+        }
+      : null;
+
+    if (isOwnerAnchor) {
+      return {
+        userId,
+        isOwnerAnchor: true,
+        scope: "ALL_WORKSPACES",
+        accessLevel: "FULL_ACCESS",
+        canViewAllWorkspaces: true,
+        workspaceIds: [],
+        grant,
+      };
+    }
+
+    if (grant) {
+      return {
+        userId,
+        isOwnerAnchor: false,
+        scope: grant.scope,
+        accessLevel: grant.accessLevel,
+        canViewAllWorkspaces: grant.scope === "ALL_WORKSPACES",
+        workspaceIds: grant.workspaceIds,
+        grant,
+      };
+    }
+
+    return {
+      userId,
+      isOwnerAnchor: false,
+      scope: "OWN_WORKSPACE_ONLY",
+      accessLevel: "OWN_ONLY",
+      canViewAllWorkspaces: false,
+      workspaceIds: [],
+      grant: null,
+    };
+  }
+
+  /** Checks whether `userId` may READ or WRITE Research resources in `workspaceId`. */
+  async canAccessResearchWorkspace(
+    workspaceId: string,
+    userId: string,
+    mode: "READ" | "WRITE" = "READ",
+  ): Promise<boolean> {
+    if (await this.isMember(workspaceId, userId)) return true;
+    const visibility = await this.getResearchVisibility(userId);
+    if (mode === "WRITE" && visibility.accessLevel !== "FULL_ACCESS") return false;
+    if (visibility.scope === "ALL_WORKSPACES") {
+      const exists = await this.pool.query(`SELECT 1 FROM workspaces WHERE workspace_id = $1 LIMIT 1`, [workspaceId]);
+      return (exists.rowCount ?? 0) > 0;
+    }
+    if (visibility.scope === "SPECIFIC_WORKSPACES") {
+      return visibility.workspaceIds.includes(workspaceId);
+    }
+    return false;
+  }
+
+  /**
+   * Resolves the effective Research workspace ID for a request.
+   * When `workspace_id` is omitted on a `:runId` / alpha request and the object lives in
+   * another user's workspace, authorized cross-workspace principals resolve automatically.
+   */
+  async resolveResearchWorkspace(
+    requestedWorkspaceId: string | undefined,
+    fallbackWorkspaceId: string,
+    userId: string,
+    opts?: ResearchWorkspaceResolveOptions,
+  ): Promise<string | null> {
+    const mode = opts?.mode ?? "READ";
+    if (requestedWorkspaceId) {
+      return (await this.canAccessResearchWorkspace(requestedWorkspaceId, userId, mode))
+        ? requestedWorkspaceId
+        : null;
+    }
+
+    if (opts?.runId) {
+      const inFallback = await this.pool.query(
+        `SELECT 1 FROM research.runs WHERE workspace_id = $1 AND run_id = $2 LIMIT 1`,
+        [fallbackWorkspaceId, opts.runId],
+      );
+      if ((inFallback.rowCount ?? 0) === 0) {
+        const lookup = await this.pool.query<{ workspace_id: string }>(
+          `SELECT workspace_id FROM research.runs WHERE run_id = $1 ORDER BY created_at DESC LIMIT 1`,
+          [opts.runId],
+        );
+        const ownerWs = lookup.rows[0]?.workspace_id;
+        if (ownerWs) {
+          return (await this.canAccessResearchWorkspace(ownerWs, userId, mode)) ? ownerWs : null;
+        }
+      }
+    }
+
+    if (opts?.alphaVersionId) {
+      const inFallback = await this.pool.query(
+        `SELECT 1 FROM research.alpha_versions WHERE workspace_id = $1 AND alpha_version_id = $2 LIMIT 1`,
+        [fallbackWorkspaceId, opts.alphaVersionId],
+      );
+      if ((inFallback.rowCount ?? 0) === 0) {
+        const lookup = await this.pool.query<{ workspace_id: string }>(
+          `SELECT workspace_id FROM research.alpha_versions WHERE alpha_version_id = $1 ORDER BY created_at DESC LIMIT 1`,
+          [opts.alphaVersionId],
+        );
+        const ownerWs = lookup.rows[0]?.workspace_id;
+        if (ownerWs) {
+          return (await this.canAccessResearchWorkspace(ownerWs, userId, mode)) ? ownerWs : null;
+        }
+      }
+    }
+
+    if (opts?.alphaId) {
+      const inFallback = await this.pool.query(
+        `SELECT 1 FROM research.alphas WHERE workspace_id = $1 AND alpha_id = $2 LIMIT 1`,
+        [fallbackWorkspaceId, opts.alphaId],
+      );
+      if ((inFallback.rowCount ?? 0) === 0) {
+        const lookup = await this.pool.query<{ workspace_id: string }>(
+          `SELECT workspace_id FROM research.alphas WHERE alpha_id = $1 ORDER BY created_at DESC LIMIT 1`,
+          [opts.alphaId],
+        );
+        const ownerWs = lookup.rows[0]?.workspace_id;
+        if (ownerWs) {
+          return (await this.canAccessResearchWorkspace(ownerWs, userId, mode)) ? ownerWs : null;
+        }
+      }
+    }
+
+    return (await this.canAccessResearchWorkspace(fallbackWorkspaceId, userId, mode))
+      ? fallbackWorkspaceId
+      : null;
+  }
+
+  /** Lists all Research workspaces the caller may view, with owner & run/alpha counts. */
+  async listAccessibleResearchWorkspaces(userId: string): Promise<AccessibleResearchWorkspace[]> {
+    const visibility = await this.getResearchVisibility(userId);
+    const result = await this.pool.query<{
+      workspace_id: string;
+      name: string;
+      owner_user_id: string;
+      owner_username: string | null;
+      is_member: boolean;
+      run_count: string;
+      alpha_count: string;
+    }>(
+      `SELECT
+         w.workspace_id,
+         w.name,
+         w.owner_user_id,
+         u.username AS owner_username,
+         EXISTS (SELECT 1 FROM workspace_members m WHERE m.workspace_id = w.workspace_id AND m.user_id = $1) AS is_member,
+         (SELECT count(*)::text FROM research.runs r WHERE r.workspace_id = w.workspace_id) AS run_count,
+         (SELECT count(*)::text FROM research.alphas a WHERE a.workspace_id = w.workspace_id) AS alpha_count
+       FROM workspaces w
+       LEFT JOIN public.portal_users u ON u.user_id = w.owner_user_id
+       WHERE
+         EXISTS (SELECT 1 FROM workspace_members m WHERE m.workspace_id = w.workspace_id AND m.user_id = $1)
+         OR $2::boolean
+         OR ($3::boolean AND w.workspace_id = ANY($4::text[]))
+       ORDER BY w.created_at ASC, w.workspace_id ASC`,
+      [
+        userId,
+        visibility.scope === "ALL_WORKSPACES",
+        visibility.scope === "SPECIFIC_WORKSPACES",
+        visibility.workspaceIds,
+      ],
+    );
+
+    return result.rows.map((row) => ({
+      workspaceId: row.workspace_id,
+      name: row.name,
+      ownerUserId: row.owner_user_id,
+      ownerUsername: row.owner_username,
+      accessSource: row.is_member ? "MEMBERSHIP" : visibility.isOwnerAnchor ? "OWNER_ANCHOR" : "GRANT",
+      accessLevel: row.is_member || visibility.accessLevel === "FULL_ACCESS" ? "FULL_ACCESS" : "READ_ONLY",
+      runCount: Number(row.run_count) || 0,
+      alphaCount: Number(row.alpha_count) || 0,
+    }));
   }
 }

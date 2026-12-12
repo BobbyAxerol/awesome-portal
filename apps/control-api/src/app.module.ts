@@ -44,6 +44,9 @@ import { AdminGuard } from "./admin/rbac.guard";
 import { OwnerAccessController } from "./admin/owner-access.controller";
 import { AccountLifecycleController } from "./admin/account-lifecycle.controller";
 import { DefaultGrantsFlagGuard, ExecutionDefaultGrantsController } from "./admin/execution-default-grants.controller";
+import { ResearchVisibilityController } from "./admin/research-visibility.controller";
+import { ResearchVisibilitySelfController } from "./admin/research-visibility-self.controller";
+import { ResearchVisibilityService } from "./admin/research-visibility.service";
 import { OwnerStepUpController } from "./admin/owner-step-up.controller";
 import { GovernanceGrantsController } from "./admin/governance-grants.controller";
 import { GovernanceGrantsService } from "./admin/governance-grants.service";
@@ -442,6 +445,8 @@ export class AppModule implements OnApplicationShutdown {
         AccountLifecycleController,
         OwnerStepUpController,
         ExecutionDefaultGrantsController,
+        ResearchVisibilitySelfController,
+        ResearchVisibilityController,
         GovernanceGrantsController,
         OwnerAccessController,
         FacadeController,
@@ -680,6 +685,7 @@ export class AppModule implements OnApplicationShutdown {
           inject: [CONTROL_API_CONFIG, CONTROL_API_POOL, AuthService],
         },
         WorkspacesRepository,
+        ResearchVisibilityService,
         // P03 is an internal, transaction-scoped metadata boundary.  It
         // mounts no new HTTP route or worker; later Research phases opt into
         // it deliberately rather than gaining accidental authority.
@@ -884,6 +890,7 @@ export class AppModule implements OnApplicationShutdown {
             ProductAuditRepository,
             RunsRepository,
             WorkspacesRepository,
+        ResearchVisibilityService,
           ],
         },
         {
