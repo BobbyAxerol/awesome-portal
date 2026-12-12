@@ -135,12 +135,16 @@ import {
   sweptCount,
   usesSpecV2,
   Q130_BACKTEST_MODES,
+  Q130_MODE5_SELECTORS,
+  type Q130Mode5Selector,
   OKX_CORE_5_SYMBOLS,
   Q130_EXEC_MODES,
   defaultRouteParamsFor,
   normalizeRouteParamsFor,
   readQ130Mode,
   patchQ130Mode,
+  readQ130Selector,
+  patchQ130Selector,
   readQ130Symbols,
   patchQ130Symbols,
   readQ130AccountConfig,
@@ -916,6 +920,30 @@ function QuantBt130ModeStrip({ draft, patch }: { draft: RunDraft; patch: (change
           );
         })}
       </div>
+      {activeMode === "mode5_fullset" ? (
+        <div className="flex flex-wrap items-center gap-2 pt-1" data-q130-mode5-controls>
+          <span className="mono text-[9.5px]" style={{ color: "var(--ink-soft)" }}>
+            Mode 5 Selector
+          </span>
+          <select
+            className={INPUT_CLASS}
+            style={inputStyle()}
+            aria-label="QuantBT 1.3.0 Mode 5 selector"
+            data-q130-selector
+            value={readQ130Selector(draft)}
+            onChange={(e) => patch(patchQ130Selector(draft, e.target.value as Q130Mode5Selector))}
+          >
+            {Q130_MODE5_SELECTORS.map((sel) => (
+              <option key={sel} value={sel}>
+                {sel}
+              </option>
+            ))}
+          </select>
+          <span className="mono text-[9.5px]" style={{ color: "var(--ink-faint)" }}>
+            Set Step 7 Trials 1–64
+          </span>
+        </div>
+      ) : null}
       {activeMode === "portfolio_multi_symbol" ? (
         <div className="flex flex-col gap-1.5 pt-1" data-q130-symbols>
           <span className="mono text-[9.5px]" style={{ color: "var(--ink-soft)" }}>
@@ -954,7 +982,14 @@ const LINEAR_ACCOUNT_NOTE = "The engine's linear native account supports CROSS m
 
 function QuantBt130AccountPanel({ draft, patch }: { draft: RunDraft; patch: (change: Partial<RunDraft>) => void }) {
   const cfg = readQ130AccountConfig(draft);
-  const linearAccountOnly = draft.executionRoute === "signal_notional" || draft.executionRoute === "pct_equity";
+  const linearAccountOnly = [
+    "signal_notional",
+    "pct_equity",
+    "intrabar_bracket",
+    "dca_ladder",
+    "fill_replay",
+    "portfolio",
+  ].includes(draft.executionRoute);
   const update = (change: Parameters<typeof patchQ130AccountConfig>[1]) => patch(patchQ130AccountConfig(draft, change));
   return (
     <details
@@ -2772,7 +2807,7 @@ function OptimizationStep({
 }) {
   const overrides = Object.keys(draft.optimizationConfigOverrides);
   const pinnedTrials = trialsPinned(profile);
-  const trialsLocked = pinnedTrials !== null && draft.optunaTrials.trim() === String(pinnedTrials);
+  const trialsLocked = readQ130Mode(draft) !== "mode5_fullset" && pinnedTrials !== null && draft.optunaTrials.trim() === String(pinnedTrials);
   const pinnedSeed = seedPinned(profile);
   const seedLocked = pinnedSeed !== null && draft.randomSeed.trim() === String(pinnedSeed);
   /* `seed_policy: FORBIDDEN` / `early_stopping_policy: FORBIDDEN`: the profile admits no value, so an empty field is

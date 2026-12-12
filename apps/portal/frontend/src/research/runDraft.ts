@@ -1343,6 +1343,17 @@ export type Q130BacktestMode = (typeof Q130_BACKTEST_MODES)[number]["id"];
 
 export const OKX_CORE_5_SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "DOGEUSDT", "BNBUSDT"] as const;
 
+export const Q130_MODE5_SELECTORS = [
+  "full_pareto_chebyshev",
+  "full_dro_cvar",
+  "full_sam_basin",
+  "full_alpha_adaptive_invariant",
+] as const;
+
+export type Q130Mode5Selector = (typeof Q130_MODE5_SELECTORS)[number];
+
+export const DEFAULT_Q130_SELECTOR: Q130Mode5Selector = "full_pareto_chebyshev";
+
 export const Q130_EXEC_MODES = [
   "signal_notional",
   "pct_equity",
@@ -1403,13 +1414,35 @@ export function patchQ130Mode(draft: RunDraft, mode: Q130BacktestMode): Partial<
   if (mode === "standard") {
     delete next.q130_mode;
     delete next.q130_symbols;
+    delete next.q130_selector;
     return { optimizationConfigOverrides: next };
   }
   next.q130_mode = mode;
+  if (mode !== "mode5_fullset") {
+    delete next.q130_selector;
+  }
   if (mode === "portfolio_multi_symbol" && typeof next.q130_symbols !== "string") {
     next.q130_symbols = OKX_CORE_5_SYMBOLS.join(",");
   } else if (mode !== "portfolio_multi_symbol") {
     delete next.q130_symbols;
+  }
+  return { optimizationConfigOverrides: next };
+}
+
+export function readQ130Selector(draft: RunDraft): Q130Mode5Selector {
+  const raw = draft.optimizationConfigOverrides.q130_selector;
+  if (typeof raw === "string" && (Q130_MODE5_SELECTORS as readonly string[]).includes(raw)) {
+    return raw as Q130Mode5Selector;
+  }
+  return DEFAULT_Q130_SELECTOR;
+}
+
+export function patchQ130Selector(draft: RunDraft, selector: Q130Mode5Selector): Partial<RunDraft> {
+  const next: Record<string, string | number | boolean> = { ...draft.optimizationConfigOverrides };
+  if (selector === DEFAULT_Q130_SELECTOR) {
+    delete next.q130_selector;
+  } else {
+    next.q130_selector = selector;
   }
   return { optimizationConfigOverrides: next };
 }

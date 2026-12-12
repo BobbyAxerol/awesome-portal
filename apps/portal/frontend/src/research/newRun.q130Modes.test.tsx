@@ -5,13 +5,16 @@ import type { AtlasDocument } from "./atlas";
 import type { DraftConstraints, RunDraft } from "./runDraft";
 import {
   DEFAULT_Q130_ACCOUNT_CONFIG,
+  DEFAULT_Q130_SELECTOR,
   OKX_CORE_5_SYMBOLS,
   defaultRouteParamsFor,
   patchQ130AccountConfig,
   patchQ130Mode,
+  patchQ130Selector,
   patchQ130Symbols,
   readQ130AccountConfig,
   readQ130Mode,
+  readQ130Selector,
   readQ130Symbols,
   serializeRequestedSpec,
 } from "./runDraft";
@@ -129,6 +132,17 @@ describe("QuantBT 1.3.0 multi-mode draft helpers and sparse serialization", () =
 
     const reset = { ...trimmedPort, ...patchQ130Mode(trimmedPort, "standard") };
     expect(serializeRequestedSpec(reset).optimization_config).toEqual({});
+
+    const selDraft = { ...mode5Draft, ...patchQ130Selector(mode5Draft, "full_dro_cvar") };
+    expect(readQ130Selector(selDraft)).toBe("full_dro_cvar");
+    expect(serializeRequestedSpec(selDraft).optimization_config).toEqual({
+      q130_mode: "mode5_fullset",
+      q130_selector: "full_dro_cvar",
+    });
+    const resetDefaultSel = { ...selDraft, ...patchQ130Selector(selDraft, DEFAULT_Q130_SELECTOR) };
+    expect(serializeRequestedSpec(resetDefaultSel).optimization_config).toEqual({ q130_mode: "mode5_fullset" });
+    const leaveMode5 = { ...selDraft, ...patchQ130Mode(selDraft, "single_pass_replay") };
+    expect(serializeRequestedSpec(leaveMode5).optimization_config).toEqual({ q130_mode: "single_pass_replay" });
   });
 
   it("writes only non-default account/margin settings and cleans them when reset", () => {
@@ -217,6 +231,34 @@ describe("NewRun QuantBT 1.3.0 mode strip, basket selector, and account config p
     );
     expect(document.querySelector("[data-q130-symbols]")).not.toBeNull();
     expect(document.querySelectorAll("[data-q130-symbol]")).toHaveLength(5);
+
+    fireEvent.click(document.querySelector('[data-q130-mode="mode5_fullset"]') as HTMLElement);
+    rerender(
+      <NewRun
+        draft={current}
+        patch={(change) => {
+          onPatch(change);
+          current = { ...current, ...change };
+        }}
+        limits={LIMITS}
+        atlas={ATLAS}
+        atlasState={researchState({ kind: "ok", rowCount: 1 })}
+        preflight={null}
+        preflightState={researchState({ kind: "ok", rowCount: 0 })}
+        onRunPreflight={vi.fn()}
+        mayCreateRun={false}
+        canSubmit={false}
+        created={null}
+        createState={researchState({ kind: "ok", rowCount: 0 })}
+        outcomeUnknown={false}
+        onSubmit={vi.fn()}
+        onRecheck={vi.fn()}
+      />,
+    );
+    const selEl = document.querySelector("[data-q130-selector]") as HTMLSelectElement;
+    expect(selEl).not.toBeNull();
+    fireEvent.change(selEl, { target: { value: "full_dro_cvar" } });
+    expect(current.optimizationConfigOverrides.q130_selector).toBe("full_dro_cvar");
 
     fireEvent.click(document.querySelector('[data-step-pill="optimization"]') as HTMLElement);
     const panel = document.querySelector("[data-account-config]") as HTMLElement;
