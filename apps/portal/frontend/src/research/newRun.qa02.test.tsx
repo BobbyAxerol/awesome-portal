@@ -27,6 +27,7 @@ import {
   randomSeedInvalid,
   validateOptimization,
 } from "./runDraft";
+import type { SetupOptions } from "./setupClient";
 import { researchState } from "./state";
 
 afterEach(() => {
@@ -183,6 +184,43 @@ describe("U02 — the timeframe chips follow the admitted profile's timeframe", 
     expect(chip("4h")!.getAttribute("aria-disabled")).toBe("false");
     expect(qa("[data-timeframe-reason]").map((node) => node.textContent).join("|")).not.toContain("no admitted profile");
     expect(chip("4h")!.getAttribute("data-chip-reason")).toBeNull();
+  });
+
+  it("does not circularly disable 1h when setup.options narrows profiles to 1m while portalAdmission admits both", () => {
+    const setupOpts = fixture<SetupOptions>("research-run-setup-options.fixed.valid.json");
+    const baseRaw = PROFILES_RAW[0]!;
+    const bothTimeframes = [
+      { ...baseRaw, profile_id: "p04.fixed-1m.v1", timeframe: "1m" },
+      { ...baseRaw, profile_id: "p04.fixed-1h.v1", timeframe: "1h" },
+    ];
+    const narrowedSetup = {
+      status: "served" as const,
+      options: {
+        ...setupOpts,
+        context: { ...setupOpts.context, timeframe: "1m" },
+        profiles: [
+          {
+            ...setupOpts.profiles[0]!,
+            profile_id: "p04.fixed-1m.v1",
+            timeframe: "1m",
+          },
+        ],
+      },
+      error: null,
+      retry: () => undefined,
+      invalidate: () => undefined,
+    };
+    mount({
+      draft: draft({ timeframe: "1m" }),
+      limits: { ...LIMITS, declaredTimeframes: ["1m", "1h"] as const },
+      catalog: CATALOG_V2,
+      portalAdmission: bothTimeframes as never,
+      setup: narrowedSetup,
+    });
+    go("data");
+    expect(chip("1m")!.getAttribute("data-chip-state")).toBe("selected");
+    expect(chip("1h")!.getAttribute("data-chip-state")).toBe("enabled");
+    expect(chip("1h")!.getAttribute("aria-disabled")).toBe("false");
   });
 });
 

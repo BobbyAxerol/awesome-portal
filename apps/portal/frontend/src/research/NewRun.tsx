@@ -3869,7 +3869,8 @@ export function NewRun(props: NewRunProps) {
     forkSource = null,
   } = props;
   /* LW-07: the profile this declaration falls under, when exactly one does. */
-  const profiles = useMemo(() => setupProfilesOr(setup.options, readProfiles(portalAdmission)), [setup.options, portalAdmission]);
+  const admissionProfiles = useMemo(() => readProfiles(portalAdmission), [portalAdmission]);
+  const profiles = useMemo(() => setupProfilesOr(setup.options, admissionProfiles), [setup.options, admissionProfiles]);
   /* Two advanced profiles can be enabled (v1 and v2): the one whose requested-spec version the draft serializes as. */
   const v2 = usesSpecV2(draft);
   const profile = useMemo(
@@ -3981,8 +3982,8 @@ export function NewRun(props: NewRunProps) {
   const boundEntry = registry.find((entry) => entry.alpha_id === draft.alphaId && entry.alpha_version_id === draft.alphaVersionId);
   const contextBlocked = draft.bound && boundEntry?.run_admission?.may_create_run === false;
   const profileFit = useMemo(
-    () => profileTimeframes(profiles, { protocol: draft.protocol, executionRoute: draft.executionRoute, optimizationMode: draft.optimizationMode }),
-    [profiles, draft.protocol, draft.executionRoute, draft.optimizationMode],
+    () => profileTimeframes(admissionProfiles ?? profiles, { protocol: draft.protocol, executionRoute: draft.executionRoute, optimizationMode: draft.optimizationMode }),
+    [admissionProfiles, profiles, draft.protocol, draft.executionRoute, draft.optimizationMode],
   );
 
   /* Steps with nothing left to choose. A bound run's strategy is the alpha's own; the optimization step is read-only
