@@ -64,6 +64,8 @@ import { useMediaQuery } from "../../useMediaQuery";
 import { PHONE_QUERY } from "../../usePhoneRows";
 import { ExecutionGrantsPanel } from "./ExecutionGrantsPanel";
 import type { GrantsClient } from "../../../../features/admin/executionGrantsApi";
+import { ResearchVisibilityPanel } from "./ResearchVisibilityPanel";
+import type { ResearchVisibilityClient } from "../../../../features/admin/researchVisibilityApi";
 import { readDetailFromServer, readRosterPageFromServer, RosterMalformed, type RosterCounts, type RosterPage, type RosterQuery } from "./rosterReader";
 import {
   ACCOUNT_ROLES, ACCOUNT_STATES, PAGE_SIZE, PRESET_REQUESTS, ROLE_LABEL, ROW_CAP, STATE_VIEW,
@@ -100,6 +102,8 @@ export interface UsersScreenProps {
   client?: UsersClient;
   /** The DR-30 execution grants client. Omitted in tests that do not exercise the panel, which is then not mounted. */
   grantsClient?: GrantsClient | false;
+  /** Cross-workspace Research visibility grants client. False hides in isolated unit tests. */
+  researchVisibilityClient?: ResearchVisibilityClient | false;
   /** Route of the V1 Users screen, where changes are still made. */
   legacyHref?: string;
   /** Where "My access" lives, for the denied state. */
@@ -236,7 +240,7 @@ function columnsFor(
   ];
 }
 
-export default function UsersScreen({ client = DEFAULT_CLIENT, grantsClient, legacyHref, accessHref }: UsersScreenProps) {
+export default function UsersScreen({ client = DEFAULT_CLIENT, grantsClient, researchVisibilityClient, legacyHref, accessHref }: UsersScreenProps) {
   const url = useExecUrlState();
   const [params, setParams] = useSearchParams();
   const { access } = useSession();
@@ -789,6 +793,7 @@ export default function UsersScreen({ client = DEFAULT_CLIENT, grantsClient, leg
                 {capped ? <span className="exec-usr-note">Showing the first {ROW_CAP} rows. Narrow the search to see the rest.</span> : null}
               </div>
               {grantsClient === false ? null : <ExecutionGrantsPanel client={grantsClient} />}
+              {researchVisibilityClient === false ? null : <ResearchVisibilityPanel client={researchVisibilityClient} />}
               <details className="exec-usr-how" data-testid="users-how">
                 <summary>How accounts work</summary>
                 <ul>

@@ -50,6 +50,8 @@ import {
 import { useAccessEffective } from "./useAccessEffective";
 import { useRootCapitalEligibility } from "./useRootCapitalEligibility";
 import { useManageStepUp, type ReadStepUp } from "./useManageStepUp";
+import { ResearchSelfVisibilityPanel } from "./ResearchSelfVisibilityPanel";
+import type { ResearchVisibilitySelf } from "../../../../features/admin/researchVisibilityApi";
 import { breakable } from "../cockpit/breakable";
 import "../../css/access.css";
 import "./manageGrid.css";
@@ -82,6 +84,8 @@ export interface AccessSelfViewProps {
   api?: Pick<ExecutionApi, "getSelfEligibilityBatch">;
   /** Test seam for the owner step-up read (`GET /api/admin/step-up`); defaults to the account client's. */
   readStepUp?: ReadStepUp;
+  /** Test seam for independent Research cross-workspace self visibility read. */
+  researchVisibilitySelf?: () => Promise<ResearchVisibilitySelf>;
 }
 
 const ROLE_PRESET_LABELS: Record<PortalRolePreset, string> = {
@@ -116,7 +120,7 @@ type GrantsView =
   | { phase: "unavailable"; reason: string; code: string | null; requestId: string | null }
   | { phase: "ready"; effective: AccessEffective; readAt: UtcEpochMs | null; stale: { reason: string; requestId: string | null } | null };
 
-export default function AccessSelfView({ manage, sessionWorkspaceId = null, now, fetchImpl, api, readStepUp }: AccessSelfViewProps) {
+export default function AccessSelfView({ manage, sessionWorkspaceId = null, now, fetchImpl, api, readStepUp, researchVisibilitySelf }: AccessSelfViewProps) {
   const { principal, access } = useSession();
   const url = useExecUrlState();
   const location = useLocation();
@@ -481,6 +485,12 @@ export default function AccessSelfView({ manage, sessionWorkspaceId = null, now,
           </>
         ) : null}
       </section>
+
+      <ResearchSelfVisibilityPanel
+        headingId={headingId}
+        enabled={researchVisibilitySelf !== undefined || fetchImpl === undefined}
+        readSelf={researchVisibilitySelf}
+      />
 
       {effective ? (
         <section className="exec-acc-panel" aria-labelledby={`${headingId}-policy`}>
