@@ -75,6 +75,7 @@ import {
   type QueueItem,
 } from "./laneModel";
 import { KeysHelp } from "./KeysHelp";
+import { AlphaAdmissionLane } from "./AlphaAdmissionLane";
 import { familyFromView, laneFromView, lensFromUrl, waiverFromUrl, writeView, type CockpitView } from "./viewUrl";
 import { FamilyPanel, FamilyRail } from "./FamilyPanel";
 import { Queue, MAX_QUEUE_DOM, type WaiverFilter } from "./Queue";
@@ -316,7 +317,26 @@ function OwnRequests({
   writeBlockedReason?: string | null;
   requestApi?: ExecutionApi;
 }) {
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  const alphaAdmissionsOpen = params.get("view") === "alpha-admissions";
+  const setAlphaAdmissionsOpen = useCallback(
+    (open: boolean) => {
+      setParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          if (open) {
+            next.set("view", "alpha-admissions");
+            next.delete("sel");
+          } else {
+            next.delete("view");
+          }
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [setParams],
+  );
   const url = useExecUrlState();
   const composing = url.value.compose === "request";
   const composeRef = useRef(false);
@@ -417,27 +437,42 @@ function OwnRequests({
           <p className="exec-ck-sub">Read only · decisions are made by reviewers</p>
         </div>
         <div className="exec-ck-ctrls">
+          <button
+            type="button"
+            className="exec-ck-btn"
+            aria-pressed={alphaAdmissionsOpen}
+            data-testid="ck-alpha-admissions-toggle"
+            onClick={() => setAlphaAdmissionsOpen(!alphaAdmissionsOpen)}
+          >
+            Alpha Admissions
+          </button>
           <button type="button" className="exec-ck-btn" aria-haspopup="dialog" onClick={() => url.set({ compose: "request" })}>New request</button>
         </div>
       </div>
       <DockRow open={composing} drawer={drawer}>
-      {inbox.status === "loading" ? <PanelSkeleton label="Loading your requests" /> : null}
-      {inbox.failure ? <PanelState status={inbox.failure.panel} reason={inbox.failure.reason} /> : null}
-      {inbox.status === "ready" ? (
-        <section className="exec-ck-panel" aria-label="Your requests">
-          <div className="exec-ck-ph"><h2 className="exec-ck-pt">Your requests</h2><span className="exec-ck-pr">Decisions are made by reviewers</span></div>
-          <CardsTable
-            columns={columns}
-            rows={own}
-            rowKey={(row) => row.id}
-            label="Your requests"
-            empty={<PanelState status="empty" title="No requests of yours" reason="The page the server returned holds none that you created." />}
-          />
-          {unknownOwner > 0 ? (
-            <p className="exec-ck-note exec-ck-pad">{unknownOwner} rows on this page do not say who created them, so they are not listed as yours. Creator: {NOT_PUBLISHED.decisionCall}</p>
+      {alphaAdmissionsOpen ? (
+        <AlphaAdmissionLane onBack={() => setAlphaAdmissionsOpen(false)} />
+      ) : (
+        <>
+          {inbox.status === "loading" ? <PanelSkeleton label="Loading your requests" /> : null}
+          {inbox.failure ? <PanelState status={inbox.failure.panel} reason={inbox.failure.reason} /> : null}
+          {inbox.status === "ready" ? (
+            <section className="exec-ck-panel" aria-label="Your requests">
+              <div className="exec-ck-ph"><h2 className="exec-ck-pt">Your requests</h2><span className="exec-ck-pr">Decisions are made by reviewers</span></div>
+              <CardsTable
+                columns={columns}
+                rows={own}
+                rowKey={(row) => row.id}
+                label="Your requests"
+                empty={<PanelState status="empty" title="No requests of yours" reason="The page the server returned holds none that you created." />}
+              />
+              {unknownOwner > 0 ? (
+                <p className="exec-ck-note exec-ck-pad">{unknownOwner} rows on this page do not say who created them, so they are not listed as yours. Creator: {NOT_PUBLISHED.decisionCall}</p>
+              ) : null}
+            </section>
           ) : null}
-        </section>
-      ) : null}
+        </>
+      )}
       </DockRow>
     </div>
   );
@@ -501,21 +536,38 @@ function DecisionCockpit({ api, workspaceId, pathSelection, onClearPathSelection
   const composeRef = useRef(false);
   composeRef.current = composing;
   const [params, setParams] = useSearchParams();
+  const alphaAdmissionsOpen = params.get("view") === "alpha-admissions";
   // Lane, lens and waiver filter are the URL's (M9): a reload and Back restore them; a bad value reads as the default.
   const lane: Lane = laneFromView(url.value.view);
   // Archive, Reactivation and Capital are panels, not gate lanes: the gate lane then reads as All and keeps its counts.
   const family = familyFromView(url.value.view);
   const lens: Lens = lensFromUrl(params.get("lens"));
   const waiverFilter: WaiverFilter = waiverFromUrl(params.get("waiver"));
+  const setAlphaAdmissionsOpen = useCallback(
+    (open: boolean) => {
+      const next = new URLSearchParams(params);
+      if (open) {
+        next.set("view", "alpha-admissions");
+        next.delete("sel");
+        next.delete("lens");
+        next.delete("waiver");
+      } else {
+        next.delete("view");
+      }
+      setParams(next, { replace: true });
+    },
+    [params, setParams],
+  );
   const setView = useCallback((patch: CockpitView) => setParams(writeView(params, patch), { replace: true }), [params, setParams]);
   const setLane = useCallback((next: Lane) => setView({ lane: next }), [setView]);
   const setFamily = useCallback((next: FamilyLane) => setView({ family: next }), [setView]);
   const setLens = useCallback((next: Lens) => setView({ lens: next }), [setView]);
   const setWaiverFilter = useCallback((next: WaiverFilter) => setView({ waiver: next }), [setView]);
   useEffect(() => {
+    if (alphaAdmissionsOpen) return;
     const canonical = writeView(params, { lane, lens, waiver: waiverFilter, family });
     if (canonical.toString() !== params.toString()) setParams(canonical, { replace: true });
-  }, [params, setParams, lane, lens, waiverFilter, family]);
+  }, [alphaAdmissionsOpen, params, setParams, lane, lens, waiverFilter, family]);
   const [announcement, setAnnouncement] = useState("");
   const [helpOpen, setHelpOpen] = useState(false);
 
@@ -617,7 +669,7 @@ function DecisionCockpit({ api, workspaceId, pathSelection, onClearPathSelection
 
   /* keys: J/K move, Esc clears, A/R/N announce why they do nothing */
   const keyState = useRef({ keys: [] as string[], selectedKey: null as string | null, hadSel: false });
-  keyState.current = { keys: family !== null ? [] : items.slice(0, MAX_QUEUE_DOM).map((item) => item.key), selectedKey, hadSel: url.value.sel !== null };
+  keyState.current = { keys: alphaAdmissionsOpen || family !== null ? [] : items.slice(0, MAX_QUEUE_DOM).map((item) => item.key), selectedKey, hadSel: url.value.sel !== null };
   // While the shortcut list is open it owns the keyboard (it closes itself on Esc).
   const helpRef = useRef(false);
   helpRef.current = helpOpen;
@@ -675,12 +727,12 @@ function DecisionCockpit({ api, workspaceId, pathSelection, onClearPathSelection
   useEffect(() => {
     if (firstLoadDone.current || !settled) return;
     firstLoadDone.current = true;
-    if (selectedKey !== null || items.length === 0 || family !== null) return;
+    if (alphaAdmissionsOpen || selectedKey !== null || items.length === 0 || family !== null) return;
     const wide = typeof window.matchMedia === "function" ? window.matchMedia(AUTO_SELECT_QUERY).matches : true;
     if (!wide) return;
     const first = items.find((item) => item.kind === "gate" && item.row.needsYou === true) ?? items[0]!;
     urlSet({ sel: first.key }, { replace: true });
-  }, [settled, selectedKey, items, urlSet, family]);
+  }, [alphaAdmissionsOpen, settled, selectedKey, items, urlSet, family]);
 
   const total = inbox.filteredCount ?? inbox.totalCount;
   const footer =
@@ -702,6 +754,15 @@ function DecisionCockpit({ api, workspaceId, pathSelection, onClearPathSelection
         <div className="exec-ck-ctrls">
           <CountLine counts={inbox.counts} status={inbox.status} />
           <FreshnessChip status={inbox.status} receivedAt={inbox.receivedAt} />
+          <button
+            type="button"
+            className="exec-ck-btn"
+            aria-pressed={alphaAdmissionsOpen}
+            data-testid="ck-alpha-admissions-toggle"
+            onClick={() => setAlphaAdmissionsOpen(!alphaAdmissionsOpen)}
+          >
+            Alpha Admissions
+          </button>
           <button type="button" className="exec-ck-btn" aria-haspopup="dialog" onClick={() => setHelpOpen(true)}>
             <kbd>?</kbd> Keys
           </button>
@@ -718,6 +779,9 @@ function DecisionCockpit({ api, workspaceId, pathSelection, onClearPathSelection
           <RequestDrawer api={requestApi ?? api} open={composing} onClose={() => url.set({ compose: null }, { replace: true })} writeBlockedReason={writeBlockedReason} />
         }
       >
+      {alphaAdmissionsOpen ? (
+        <AlphaAdmissionLane onBack={() => setAlphaAdmissionsOpen(false)} />
+      ) : (
       <div className="exec-ck">
         <Queue
           lane={lane}
@@ -781,6 +845,7 @@ function DecisionCockpit({ api, workspaceId, pathSelection, onClearPathSelection
           )}
         </aside>
       </div>
+      )}
       </DockRow>
 
       <p className="exec-ck-live" role="status" aria-live="polite">{announcement}</p>

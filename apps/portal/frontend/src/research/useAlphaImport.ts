@@ -14,6 +14,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { alphaAdmissionApi } from "./alphaAdmissionClient";
 import {
   type ActivationResponse,
   type GatesResponse,
@@ -81,6 +82,12 @@ export interface AlphaImportController {
   onRegister: () => void;
   onActivate: () => void;
   onActivateEntry: (entry: RegistryEntry) => void;
+  onRequestAdmission: (entry: RegistryEntry, summary: string) => void;
+  onArchiveEntry: (entry: RegistryEntry, note: string) => void;
+  onRetireEntry: (entry: RegistryEntry, note: string) => void;
+  governanceBusyId?: string | null;
+  governanceFeedback?: string | null;
+  governanceError?: string | null;
   activationAttemptId: string | null;
   activationAdmitted: boolean;
   /** The step whose request is in flight; every write button is inert meanwhile. */
@@ -118,6 +125,9 @@ export function useAlphaImport(workspaceId?: string, initialAlphaId = ""): Alpha
 
   const [pending, setPending] = useState<Step | null>(null);
   const [refusal, setRefusal] = useState<ImportRefusal | null>(null);
+  const [governanceBusyId, setGovernanceBusyId] = useState<string | null>(null);
+  const [governanceFeedback, setGovernanceFeedback] = useState<string | null>(null);
+  const [governanceError, setGovernanceError] = useState<string | null>(null);
   const [registryState, setRegistryState] = useState<ResearchState>(
     researchState({ kind: "in-flight", hasAcceptedResponse: false }),
   );
@@ -343,6 +353,67 @@ export function useAlphaImport(workspaceId?: string, initialAlphaId = ""): Alpha
     }).catch(fail);
   }, [fail, loadRegistry, pending, registration, workspaceId]);
 
+  const onRequestAdmission = useCallback((entry: RegistryEntry, summary: string) => {
+    const trimmed = summary.trim();
+    if (governanceBusyId !== null || trimmed.length < 4) return;
+    setGovernanceBusyId(entry.alpha_version_id);
+    setGovernanceFeedback(null);
+    setGovernanceError(null);
+    alphaAdmissionApi
+      .requestLetter({
+        workspace_id: entry.workspace_id ?? workspaceId,
+        alpha_version_id: entry.alpha_version_id,
+        request_summary: trimmed,
+      })
+      .then((res) => {
+        setGovernanceFeedback(`Submitted admission letter ${res.letter.letter_id} for ${res.letter.alpha_id} (${res.letter.version_label}).`);
+        setGovernanceBusyId(null);
+        loadRegistry();
+      })
+      .catch((err: unknown) => {
+        setGovernanceError(err instanceof Error ? err.message : "Could not submit admission letter.");
+        setGovernanceBusyId(null);
+      });
+  }, [governanceBusyId, loadRegistry, workspaceId]);
+
+  const onArchiveEntry = useCallback((entry: RegistryEntry, note: string) => {
+    const trimmed = note.trim();
+    if (governanceBusyId !== null || trimmed.length < 4) return;
+    setGovernanceBusyId(entry.alpha_version_id);
+    setGovernanceFeedback(null);
+    setGovernanceError(null);
+    alphaAdmissionApi
+      .archiveVersion(entry.alpha_version_id, trimmed)
+      .then((res) => {
+        setGovernanceFeedback(`Archived ${res.alpha_id} (${entry.version_label}).`);
+        setGovernanceBusyId(null);
+        loadRegistry();
+      })
+      .catch((err: unknown) => {
+        setGovernanceError(err instanceof Error ? err.message : "Could not archive alpha version.");
+        setGovernanceBusyId(null);
+      });
+  }, [governanceBusyId, loadRegistry]);
+
+  const onRetireEntry = useCallback((entry: RegistryEntry, note: string) => {
+    const trimmed = note.trim();
+    if (governanceBusyId !== null || trimmed.length < 4) return;
+    setGovernanceBusyId(entry.alpha_version_id);
+    setGovernanceFeedback(null);
+    setGovernanceError(null);
+    alphaAdmissionApi
+      .retireVersion(entry.alpha_version_id, trimmed)
+      .then((res) => {
+        setGovernanceFeedback(`Retired ${res.alpha_id} (${entry.version_label}).`);
+        setGovernanceBusyId(null);
+        loadRegistry();
+      })
+      .catch((err: unknown) => {
+        setGovernanceError(err instanceof Error ? err.message : "Could not retire alpha version.");
+        setGovernanceBusyId(null);
+      });
+  }, [governanceBusyId, loadRegistry]);
+
   /* Which step the outstanding refusal belongs to. Attaching it to every panel
      would claim three failures where one happened. */
   const lastAttempted: Step | null = refusal
@@ -414,6 +485,12 @@ export function useAlphaImport(workspaceId?: string, initialAlphaId = ""): Alpha
     onRegister,
     onActivate,
     onActivateEntry,
+    onRequestAdmission,
+    onArchiveEntry,
+    onRetireEntry,
+    governanceBusyId,
+    governanceFeedback,
+    governanceError,
     activationAttemptId,
     /* The generated RegistrationResponse is the only authority for this
        affordance; never infer it from a browser-held role or lifecycle. */

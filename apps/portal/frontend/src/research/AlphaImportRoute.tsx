@@ -82,6 +82,12 @@ function AlphaImportContainer({ workspaceId }: { workspaceId?: string }) {
       onRegister={controller.onRegister}
       onActivate={controller.onActivate}
       onActivateEntry={controller.onActivateEntry}
+      onRequestAdmission={controller.onRequestAdmission}
+      onArchiveEntry={controller.onArchiveEntry}
+      onRetireEntry={controller.onRetireEntry}
+      governanceBusyId={controller.governanceBusyId}
+      governanceFeedback={controller.governanceFeedback}
+      governanceError={controller.governanceError}
       activationAttemptId={controller.activationAttemptId}
       activationAdmitted={controller.activationAdmitted}
       busyStep={controller.busyStep}

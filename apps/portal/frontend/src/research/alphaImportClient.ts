@@ -43,16 +43,33 @@ export type SourceResponse = Schemas["SourceResponse"];
 export type GatesResponse = Schemas["GatesResponse"];
 export type RegistrationResponse = Schemas["RegistrationResponse"];
 export type ActivationResponse = Schemas["ActivationResponse"];
-export type RegistryListResponse = Schemas["RegistryListResponse"];
+export type LifecycleState = Schemas["RegistryEntry"]["lifecycle_state"] | "ARCHIVED" | "RETIRED";
+
+export interface LatestAdmissionLetterSummary {
+  letter_id: string;
+  status: "PENDING" | "ACCEPTED" | "REJECTED" | "WITHDRAWN";
+  decided_by_username: string | null;
+  decision_note: string | null;
+  created_at_utc_ms: number;
+  decided_at_utc_ms: number | null;
+}
 
 /** Evidence for the registered Alpha source only; served on registration and on each registry row (14-09). */
 export type ImportAttestation = Schemas["ImportAttestation"];
 
 export type MirrorField = Schemas["MirrorField"];
 export type GateRow = Schemas["GateRow"];
-export type RegistryEntry = Schemas["RegistryEntry"];
+export type RegistryEntry = Omit<Schemas["RegistryEntry"], "lifecycle_state"> & {
+  lifecycle_state: LifecycleState;
+  may_archive?: boolean;
+  may_request_admission?: boolean;
+  admission_approval_required?: boolean;
+  latest_admission_letter?: LatestAdmissionLetterSummary | null;
+};
+export type RegistryListResponse = Omit<Schemas["RegistryListResponse"], "entries"> & {
+  entries: RegistryEntry[];
+};
 export type GateName = GateRow["name"];
-export type LifecycleState = RegistryEntry["lifecycle_state"];
 
 /** The bounded, server-projected declaration of one immutable version. */
 export type AlphaVersionDeclaration = Schemas["AlphaVersionDeclaration"];

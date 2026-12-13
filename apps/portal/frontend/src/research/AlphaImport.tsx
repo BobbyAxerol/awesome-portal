@@ -345,6 +345,7 @@ const AI_CSS = `
 .ai-reglinks { display: inline-flex; gap: 6px; font-family: var(--font-mono); font-size: 9.5px; }
 .ai-lifecycle { font-family: var(--font-mono); font-size: 9px; font-weight: 700; border: 1px solid var(--accent-2); color: var(--accent-2); border-radius: 3px; padding: 0 5px; line-height: 15px; }
 .ai-lifecycle[data-lifecycle="ACTIVE"] { border-color: var(--good); color: var(--good); }
+.ai-lifecycle[data-lifecycle="ARCHIVED"], .ai-lifecycle[data-lifecycle="RETIRED"] { border-color: var(--bad); color: var(--bad); }
 .ai-registry { display: flex; flex-wrap: wrap; gap: 6px; }
 .ai-more { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 8px; font-size: 10.5px; }
 .ai-regentry { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); padding: 6px 10px; font-size: 10px; }
@@ -771,22 +772,58 @@ function GateList({ gates, reducedMotion }: { gates: readonly GateRow[]; reduced
 function RegistryChip({
   entry,
   onActivate,
+  onRequestAdmission,
+  onArchive,
+  onRetire,
   busy,
+  governanceBusy,
   refusal,
 }: {
   entry: RegistryEntry;
   onActivate?: (entry: RegistryEntry) => void;
+  onRequestAdmission?: (entry: RegistryEntry, summary: string) => void;
+  onArchive?: (entry: RegistryEntry, note: string) => void;
+  onRetire?: (entry: RegistryEntry, note: string) => void;
   busy: boolean;
+  governanceBusy?: boolean;
   refusal: ImportRefusal | null;
 }) {
+  const [formKind, setFormKind] = useState<"request" | "archive" | "retire" | null>(null);
+  const [noteText, setNoteText] = useState("");
   const canActivate = entry.lifecycle_state === "DRAFT" && entry.may_activate && onActivate;
+  const letter = entry.latest_admission_letter ?? null;
+  const canRequestLetter =
+    entry.lifecycle_state === "DRAFT" &&
+    entry.may_request_admission === true &&
+    letter?.status !== "PENDING" &&
+    Boolean(onRequestAdmission);
+  const canHalt =
+    entry.may_archive === true &&
+    entry.lifecycle_state !== "ARCHIVED" &&
+    entry.lifecycle_state !== "RETIRED" &&
+    Boolean(onArchive || onRetire);
   const registered = formatUtc(entry.registered_at_utc_ms);
+  const trimmedNote = noteText.trim();
+  const anyBusy = busy || governanceBusy === true;
   return (
     <div className="ai-regentry" data-registry-entry={entry.alpha_version_id} data-lifecycle={entry.lifecycle_state}>
       <div className="flex flex-wrap items-baseline gap-2">
         <span className="font-semibold">{entry.display_name ?? entry.alpha_id}</span>
         <span className="mono" title={entry.alpha_version_id}>{entry.version_label}</span>
         <span className="ai-lifecycle" data-lifecycle={entry.lifecycle_state}>{entry.lifecycle_state}</span>
+        {letter ? (
+          <span
+            className="mono rounded border px-1.5 py-0 text-[8.5px]"
+            data-admission-letter-status={letter.status}
+            title={letter.decision_note ? `${letter.status}: ${letter.decision_note}` : `Letter ${letter.letter_id}`}
+            style={{
+              borderColor: letter.status === "ACCEPTED" ? "var(--good)" : letter.status === "REJECTED" ? "var(--bad)" : "var(--accent-2)",
+              color: letter.status === "ACCEPTED" ? "var(--good)" : letter.status === "REJECTED" ? "var(--bad)" : "var(--accent-2)",
+            }}
+          >
+            letter: {letter.status}
+          </span>
+        ) : null}
         <span className="mono" style={{ color: "var(--ink-mute)" }}>rev {entry.alpha_revision}</span>
         {registered ? <span className="mono" style={{ color: "var(--ink-mute)" }}>{registered}</span> : null}
         {/* F2b: every version names its way on. The run link follows the server's own
@@ -808,24 +845,129 @@ function RegistryChip({
           <LineageLink to={aiNativeEntryPath("ai_native_next", { alpha: entry.alpha_id, from: "alpha_import", fromRef: entry.alpha_id })} action="registry-next-version" title={ENTRY_LINK_TITLES.next_version}>
             next version →
           </LineageLink>
+          {letter ? (
+            <LineageLink to="/governance/approvals?view=alpha-admissions" action="registry-admission-inbox" title="Inspect Alpha Admission Letter status in Approval Inbox">
+              approvals →
+            </LineageLink>
+          ) : null}
         </span>
       </div>
-      {canActivate ? (
-        <button
-          type="button"
-          disabled={busy}
-          title={busy ? "An activation request is already in progress." : undefined}
-          onClick={() => onActivate(entry)}
-          className="ai-btn"
-          data-quiet
-          aria-label={`Activate ${entry.version_label}`}
-        >
-          {busy ? "Activating…" : "Activate"}
-        </button>
-      ) : entry.lifecycle_state === "DRAFT" && !entry.may_activate ? (
-        <span style={{ color: "var(--ink-mute)" }} data-activation-not-permitted>
-          <ActivationNotPermitted reason={entry.may_activate_reason} />
-        </span>
+      <div className="flex flex-wrap items-center gap-1.5">
+        {canActivate ? (
+          <button
+            type="button"
+            disabled={anyBusy}
+            title={busy ? "An activation request is already in progress." : undefined}
+            onClick={() => onActivate(entry)}
+            className="ai-btn"
+            data-quiet
+            aria-label={`Activate ${entry.version_label}`}
+          >
+            {busy ? "Activating…" : "Activate"}
+          </button>
+        ) : entry.lifecycle_state === "DRAFT" && !entry.may_activate ? (
+          <span style={{ color: "var(--ink-mute)" }} data-activation-not-permitted>
+            <ActivationNotPermitted reason={entry.may_activate_reason} />
+          </span>
+        ) : null}
+        {canRequestLetter ? (
+          <button
+            type="button"
+            disabled={anyBusy}
+            data-action="request-admission-open"
+            onClick={() => {
+              setFormKind(formKind === "request" ? null : "request");
+              setNoteText("");
+            }}
+            className="ai-btn"
+            data-quiet
+          >
+            Request approval
+          </button>
+        ) : null}
+        {canHalt ? (
+          <>
+            {onArchive ? (
+              <button
+                type="button"
+                disabled={anyBusy}
+                data-action="archive-entry-open"
+                onClick={() => {
+                  setFormKind(formKind === "archive" ? null : "archive");
+                  setNoteText("");
+                }}
+                className="ai-btn"
+                data-quiet
+              >
+                Archive
+              </button>
+            ) : null}
+            {onRetire ? (
+              <button
+                type="button"
+                disabled={anyBusy}
+                data-action="retire-entry-open"
+                onClick={() => {
+                  setFormKind(formKind === "retire" ? null : "retire");
+                  setNoteText("");
+                }}
+                className="ai-btn"
+                data-quiet
+              >
+                Retire
+              </button>
+            ) : null}
+          </>
+        ) : null}
+      </div>
+      {formKind ? (
+        <div className="flex w-full flex-wrap items-center gap-2 pt-1" data-registry-governance-form={formKind}>
+          <input
+            type="text"
+            value={noteText}
+            onChange={(e) => setNoteText(e.target.value)}
+            placeholder={
+              formKind === "request"
+                ? "Summary for Bobby/Stan review (min 4 chars)..."
+                : `Rationale to ${formKind} version (min 4 chars)...`
+            }
+            aria-label={formKind === "request" ? "Admission request summary" : "Governance halt rationale"}
+            className="mono min-w-[220px] flex-1 rounded-[5px] border px-2 py-1 text-[10.5px]"
+            style={{ borderColor: "var(--line)", background: "var(--paper-raised)", color: "var(--ink)" }}
+            disabled={anyBusy}
+          />
+          <button
+            type="button"
+            className="ai-btn"
+            disabled={anyBusy || trimmedNote.length < 4}
+            onClick={() => {
+              if (formKind === "request") onRequestAdmission?.(entry, trimmedNote);
+              else if (formKind === "archive") onArchive?.(entry, trimmedNote);
+              else onRetire?.(entry, trimmedNote);
+              setFormKind(null);
+              setNoteText("");
+            }}
+          >
+            {governanceBusy
+              ? "Submitting…"
+              : formKind === "request"
+                ? "Send letter"
+                : formKind === "archive"
+                  ? "Confirm Archive"
+                  : "Confirm Retire"}
+          </button>
+          <button
+            type="button"
+            className="ai-btn"
+            data-quiet
+            onClick={() => {
+              setFormKind(null);
+              setNoteText("");
+            }}
+          >
+            Cancel
+          </button>
+        </div>
       ) : null}
       {refusal ? <p role="alert" className="m-0 w-full" style={{ color: "var(--bad)" }}>{refusal.message}</p> : null}
     </div>
@@ -965,6 +1107,12 @@ export interface AlphaImportProps {
   onRegister: () => void;
   onActivate: () => void;
   onActivateEntry?: (entry: RegistryEntry) => void;
+  onRequestAdmission?: (entry: RegistryEntry, summary: string) => void;
+  onArchiveEntry?: (entry: RegistryEntry, note: string) => void;
+  onRetireEntry?: (entry: RegistryEntry, note: string) => void;
+  governanceBusyId?: string | null;
+  governanceFeedback?: string | null;
+  governanceError?: string | null;
   activationAttemptId?: string | null;
   /** True only when the server itself admitted activation for this actor. */
   activationAdmitted: boolean;
@@ -1067,6 +1215,12 @@ export function AlphaImport(props: AlphaImportProps) {
     onRegister,
     onActivate,
     onActivateEntry,
+    onRequestAdmission,
+    onArchiveEntry,
+    onRetireEntry,
+    governanceBusyId = null,
+    governanceFeedback = null,
+    governanceError = null,
     activationAttemptId = null,
     activationAdmitted,
     busyStep = null,
@@ -1747,6 +1901,30 @@ export function AlphaImport(props: AlphaImportProps) {
                 <ActivationNotPermitted reason={registration.may_activate_reason ?? registeredEntry?.may_activate_reason} />
               </p>
             ) : null}
+            {registeredEntry &&
+            lifecycle === "DRAFT" &&
+            (registeredEntry.admission_approval_required || registeredEntry.latest_admission_letter) ? (
+              <div
+                className="flex flex-col gap-1 rounded-[6px] border px-2.5 py-2 text-[10.5px]"
+                style={{ borderColor: "var(--line)", background: "var(--paper)" }}
+                data-registration-admission-box
+              >
+                <span className="mono font-semibold" style={{ color: "var(--ink)" }}>
+                  Alpha Admission Approval:{" "}
+                  {registeredEntry.latest_admission_letter?.status ?? "NOT REQUESTED"}
+                </span>
+                {registeredEntry.latest_admission_letter?.decision_note ? (
+                  <span style={{ color: "var(--ink-soft)" }}>
+                    {registeredEntry.latest_admission_letter.decision_note}
+                  </span>
+                ) : null}
+                <span>
+                  <LineageLink to="/governance/approvals?view=alpha-admissions" action="open-alpha-admissions" title="Review Alpha Admission Letters in Approval Inbox">
+                    Open Approval Inbox →
+                  </LineageLink>
+                </span>
+              </div>
+            ) : null}
           </div>
 
           <div
@@ -1834,6 +2012,16 @@ export function AlphaImport(props: AlphaImportProps) {
               </span>
             ) : null}
           </h2>
+          {governanceFeedback ? (
+            <p className="m-0 text-[10.5px]" role="status" style={{ color: "var(--good)" }} data-governance-feedback>
+              {governanceFeedback}
+            </p>
+          ) : null}
+          {governanceError ? (
+            <p className="m-0 text-[10.5px]" role="alert" style={{ color: "var(--bad)" }} data-governance-error>
+              {governanceError}
+            </p>
+          ) : null}
           {/* An answered-but-empty read is a state the panel would swallow behind its generic
               notice; the screen's own sentence is the one that says what is missing. */}
           <ResearchPanel
@@ -1854,7 +2042,11 @@ export function AlphaImport(props: AlphaImportProps) {
                     key={entry.alpha_version_id}
                     entry={entry}
                     onActivate={onActivateEntry}
+                    onRequestAdmission={onRequestAdmission}
+                    onArchive={onArchiveEntry}
+                    onRetire={onRetireEntry}
                     busy={busyStep !== null}
+                    governanceBusy={governanceBusyId === entry.alpha_version_id}
                     refusal={activationAttemptId === entry.alpha_version_id ? activationRefusal : null}
                   />
                 ))

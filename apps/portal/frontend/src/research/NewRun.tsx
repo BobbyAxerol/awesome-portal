@@ -541,8 +541,11 @@ export function supersedesFact(
 /** HiFi `avStateNote`, as the tooltip of the lifecycle value (the sentence itself is no longer printed). */
 const LIFECYCLE_NOTE: Record<string, string> = {
   ACTIVE: "This version can compose a release candidate after the run completes — the evidence lands in the pack on the Release Candidate screen.",
-  DRAFT: "DRAFT import — runnable as evidence, but activate it before any publish: a draft version cannot compose a release candidate.",
+  DRAFT: "DRAFT import — requires Bobby or Stan approval before running when the admission gate is active, and cannot compose a release candidate.",
   SUPERSEDED: "SUPERSEDED — runnable for comparison, but a new release candidate should come from the active version.",
+  ABANDONED: "ABANDONED — retired research branch; verify run admission before submitting.",
+  ARCHIVED: "ARCHIVED by governance — halted from creating new runs across workspaces.",
+  RETIRED: "RETIRED by governance — permanently halted from creating new runs across workspaces.",
 };
 
 function resetForVersionSwitch(draft: RunDraft): Partial<RunDraft> {
@@ -751,6 +754,24 @@ function ContextStep({
             <span className="flex items-baseline gap-1.5" data-run-admission="refused" title={admission?.code ?? undefined}>
               <Label>runs</Label>
               <span className="text-[10.5px] font-semibold" style={{ color: "var(--bad)" }}>cannot create runs — {blockedWords}</span>
+            </span>
+          ) : null}
+          {bound && (bound.admission_approval_required || bound.latest_admission_letter) && bound.lifecycle_state === "DRAFT" ? (
+            <span className="flex items-baseline gap-1.5" data-admission-gate-status>
+              <Label>admission</Label>
+              {bound.latest_admission_letter?.status === "PENDING" ? (
+                <span className="mono text-[10px] font-semibold" style={{ color: "var(--role-holdout)" }}>
+                  PENDING APPROVAL · <Link to="/governance/approvals?view=alpha-admissions">review queue →</Link>
+                </span>
+              ) : bound.latest_admission_letter?.status === "REJECTED" ? (
+                <span className="mono text-[10px] font-semibold" style={{ color: "var(--bad)" }}>
+                  REJECTED ({bound.latest_admission_letter.decided_by_username ?? "reviewer"}) · <Link to={`/research/quantbt/alpha-import?alpha=${encodeURIComponent(bound.alpha_id)}#step=register`}>request re-review →</Link>
+                </span>
+              ) : (
+                <span className="mono text-[10px]" style={{ color: "var(--ink-soft)" }}>
+                  Approval letter required · <Link to={`/research/quantbt/alpha-import?alpha=${encodeURIComponent(bound.alpha_id)}#step=register`}>request Bobby/Stan approval →</Link>
+                </span>
+              )}
             </span>
           ) : null}
           {lookedUp !== null ? <LastPublishedRc view={publications.get(lookedUp) ?? { state: "loading" }} /> : null}

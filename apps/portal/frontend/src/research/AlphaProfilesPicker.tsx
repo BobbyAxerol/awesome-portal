@@ -27,6 +27,9 @@ function SafeLink({ to, children, ...rest }: { to: string; children: React.React
 }
 
 function versionRunability(entry: RegistryEntry, bindingsByVersion?: ReadonlyMap<string, VersionOptions>) {
+  if (entry.lifecycle_state === "ARCHIVED" || entry.lifecycle_state === "RETIRED") {
+    return { known: true, runnable: false, recipes: 0, routes: [] as readonly string[] };
+  }
   const options = bindingsByVersion?.get(entry.alpha_version_id);
   if (!options) return { known: false, runnable: entry.lifecycle_state === "ACTIVE", recipes: 0, routes: [] as readonly string[] };
   const compat = compatibleRoutes(options, null);
@@ -61,6 +64,8 @@ const LIFECYCLE_ORDER: Record<RegistryEntry["lifecycle_state"], number> = {
   DRAFT: 1,
   SUPERSEDED: 2,
   ABANDONED: 3,
+  ARCHIVED: 4,
+  RETIRED: 5,
 };
 
 function sortedVersionsFor(
@@ -347,6 +352,23 @@ export function AlphaProfilesPicker({
                     <span className="mono rounded border px-1.5 py-0.5 text-[9px]" style={{ borderColor: lifecycleColor, color: lifecycleColor }}>
                       {knownNonRunnable ? `registry: ${entry.lifecycle_state}` : entry.lifecycle_state}
                     </span>
+                    {entry.latest_admission_letter?.status === "PENDING" ? (
+                      <span
+                        data-profile-admission-pending={entry.alpha_version_id}
+                        className="mono rounded border px-1.5 py-0.5 text-[9px] font-semibold uppercase"
+                        style={{ borderColor: "var(--role-holdout)", color: "var(--role-holdout)" }}
+                      >
+                        PENDING APPROVAL
+                      </span>
+                    ) : entry.lifecycle_state === "ARCHIVED" || entry.lifecycle_state === "RETIRED" ? (
+                      <span
+                        data-profile-halted={entry.alpha_version_id}
+                        className="mono rounded border px-1.5 py-0.5 text-[9px] font-semibold uppercase"
+                        style={{ borderColor: "var(--bad)", color: "var(--bad)" }}
+                      >
+                        {entry.lifecycle_state}
+                      </span>
+                    ) : null}
                     {runability.known && runability.runnable ? (
                       <span
                         data-profile-runnable={entry.alpha_version_id}
