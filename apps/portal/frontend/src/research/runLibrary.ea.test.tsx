@@ -227,4 +227,14 @@ describe("EA S01 - the lazy per-run sparkline is not requested when the card has
   it("does not ask when the block is present", async () => {
     expect(await sparklineRequests(SUMMARY)).toHaveLength(0);
   });
+
+  it("draws the Mode 5 FULL_RETAINED_FULL_SAMPLE sparkline instead of 'no series'", () => {
+    const mode5Summary = { ...SUMMARY, coverage: "FULL_RETAINED_FULL_SAMPLE" };
+    const read = readAllTime(withAllTime(mode5Summary));
+    expect(read.kind).toBe("summary");
+    const box = draw(withAllTime(mode5Summary));
+    expect(box.querySelector("[data-all-time-refused]")).toBeNull();
+    expect(box.getAttribute("data-sparkline-source")).toBe("all-time");
+    expect(box.querySelector("svg polyline")).toBeTruthy();
+  });
 });

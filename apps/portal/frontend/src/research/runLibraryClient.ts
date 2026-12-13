@@ -167,8 +167,8 @@ export interface AllTimeFact {
 }
 export interface AllTimeSummary {
   label: string;
-  /** FULL_RETAINED_OOS, or SAMPLED_RETAINED_EQUITY (a sampled curve, not a full daily ledger). */
-  coverage: "FULL_RETAINED_OOS" | "SAMPLED_RETAINED_EQUITY";
+  /** FULL_RETAINED_OOS, FULL_RETAINED_FULL_SAMPLE, or SAMPLED_RETAINED_EQUITY (a sampled curve, not a full daily ledger). */
+  coverage: "FULL_RETAINED_OOS" | "FULL_RETAINED_FULL_SAMPLE" | "SAMPLED_RETAINED_EQUITY";
   source_observation_count: number;
   input_digest: string;
   state: "AVAILABLE" | "NOT_PUBLISHED" | "NOT_APPLICABLE";
@@ -239,7 +239,11 @@ export function readAllTime(item: RunLibraryItem): AllTimeRead {
     return { kind: "refused", why: "the block has no state" };
   }
   if (raw.sampling !== "EXTREMA_BUCKET_V1") return { kind: "refused", why: "the block's sampling is not the contract's" };
-  if (raw.coverage !== "FULL_RETAINED_OOS" && raw.coverage !== "SAMPLED_RETAINED_EQUITY") {
+  if (
+    raw.coverage !== "FULL_RETAINED_OOS" &&
+    raw.coverage !== "FULL_RETAINED_FULL_SAMPLE" &&
+    raw.coverage !== "SAMPLED_RETAINED_EQUITY"
+  ) {
     return { kind: "refused", why: "the block declares no coverage" };
   }
   if (typeof raw.source_observation_count !== "number" || !Number.isInteger(raw.source_observation_count) || raw.source_observation_count < 0) {

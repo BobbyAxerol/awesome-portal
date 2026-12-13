@@ -82,3 +82,15 @@ def test_operator_amendment_refuses_unpublished_window_basis(monkeypatch):
     monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(protocol)))
     with pytest.raises(ValueError, match="basis is not published"):
         main()
+
+
+def test_sidecar_parses_bar_json_strings_and_derives_turnover_when_close_exists():
+    observations, folds = _rows()
+    for row in observations:
+        bar = row.pop("bar")
+        row["bar_json"] = json.dumps(bar)
+    block = derive_sidecar(observations, folds)
+    assert block["metrics"]["benchmark_return_fraction"]["state"] == "AVAILABLE"
+    assert block["metrics"]["long_hit_rate_fraction"]["state"] == "AVAILABLE"
+    assert block["behaviour"]["turnover_notional"]["state"] == "AVAILABLE"
+    assert float(block["behaviour"]["turnover_notional"]["value"]) > 0

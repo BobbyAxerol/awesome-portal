@@ -52,7 +52,9 @@ function declaredWindow(window: WindowKind, analysis: ResearchEnrichedAnalysis |
   // These are declaration bounds even when the separate IS analytics payload is absent.
   const bars = window === "HOLDOUT" ? null : window === "IS"
     ? analysis?.by_window?.is.scope.observation_count ?? null
-    : analysis?.scope.coverage === "FULL_RETAINED_OOS" ? analysis.scope.observation_count : null;
+    : analysis?.scope.coverage === "FULL_RETAINED_OOS" || analysis?.scope.coverage === "FULL_RETAINED_FULL_SAMPLE"
+      ? analysis.scope.observation_count
+      : null;
   return { ...value, start_utc_ms: head.start_ms, end_utc_ms: head.end_ms,
     bounds_semantics: "START_INCLUSIVE_END_EXCLUSIVE", bars,
     count_basis: bars === null ? null : "FULL_SOURCE_WINDOW_OBSERVATIONS",

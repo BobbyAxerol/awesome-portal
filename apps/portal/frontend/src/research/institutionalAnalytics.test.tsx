@@ -173,4 +173,19 @@ describe("InstitutionalEvidenceSuite & InstitutionalReportSync", () => {
     expect(reportSource).not.toMatch(/echarts|lightweight-charts/);
     expect(syncSource).not.toMatch(/echarts|lightweight-charts/);
   });
+
+  it("uses calendar time horizons when curve is downsampled and marks zero-straddling return bins as neutral", () => {
+    const t0 = Date.UTC(2024, 0, 1);
+    const downsampled = Array.from({ length: 120 }, (_, i) => ({
+      tsMs: t0 + i * 14 * 3_600_000,
+      equity: 20_000 + (i % 7 === 0 ? 0 : i * 25 + (i % 3 === 0 ? -40 : 60)),
+    }));
+    const out = deriveInstitutionalAnalytics(sampleInput({ equityPoints: downsampled, barHours: 1 }));
+    const labels = out.edgeRatioByHorizon.map((r) => r.label);
+    expect(labels.some((l) => l.includes("14D (24b)") || l.includes("56D (96b)"))).toBe(false);
+    expect(labels).toContain("1D");
+    const zeroBin = out.returnDistribution.bins.find((b) => b.minPct <= 0 && b.maxPct >= 0);
+    expect(zeroBin?.isNeutral).toBe(true);
+    expect(zeroBin?.isNegative).toBe(false);
+  });
 });

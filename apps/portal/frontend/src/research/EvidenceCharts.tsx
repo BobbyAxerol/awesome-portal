@@ -955,7 +955,7 @@ export function distributionOption(buckets: Bucket[], daily = false, opts: Chart
   const zero = zeroBucketIndex(buckets);
   const { ink, bad } = canvasTokens(activeTheme());
   /* B9: served statistics, positioned by the served bucket edges (category axis: bar i is centred on i). */
-  const stats = (opts.markers ?? []).flatMap((marker) => {
+  const rawStats = (opts.markers ?? []).flatMap((marker) => {
     if (marker.returnAt === null) return [];
     const at = bucketPosition(buckets.map((bucket) => ({ lower_inclusive: bucketEdges(bucket).lower, upper: bucketEdges(bucket).upper, upper_inclusive: bucketEdges(bucket).closing === "]" ? "true" : "false" })), marker.returnAt);
     if (at === null) return [];
@@ -963,15 +963,47 @@ export function distributionOption(buckets: Bucket[], daily = false, opts: Chart
     return [{
       xAxis: at - 0.5,
       name: marker.label,
-      lineStyle: { color: colour, type: marker.key === "cvar_95" ? ("dotted" as const) : ("solid" as const), width: 1.25 },
-      label: { color: colour, fontSize: 9, fontFamily: "JetBrains Mono, monospace", formatter: marker.key === "var_95" ? "VaR" : marker.key === "cvar_95" ? "CVaR" : marker.label },
+      colour,
+      lineType: marker.key === "cvar_95" ? ("dotted" as const) : ("solid" as const),
+      formatter: marker.key === "var_95" ? "VaR" : marker.key === "cvar_95" ? "CVaR" : marker.label,
     }];
   });
+  const allPlaced = [
+    ...(zero !== null ? [{ key: "zero", xAxis: zero }] : []),
+    ...rawStats.map((s, idx) => ({ key: `stat-${idx}`, xAxis: s.xAxis })),
+  ].sort((a, b) => a.xAxis - b.xAxis);
+  const rowX: number[] = [];
+  const rowByKey = new Map<string, number>();
+  for (const item of allPlaced) {
+    let row = 0;
+    while (row < rowX.length && Math.abs(item.xAxis - rowX[row]!) < 1.35) row += 1;
+    rowX[row] = item.xAxis;
+    rowByKey.set(item.key, row);
+  }
+  const hasStats = rawStats.length > 0;
+  const stats = rawStats.map((s, idx) => {
+    const row = rowByKey.get(`stat-${idx}`) ?? 0;
+    return {
+      xAxis: s.xAxis,
+      name: s.name,
+      lineStyle: { color: s.colour, type: s.lineType, width: 1.25 },
+      label: {
+        color: s.colour,
+        fontSize: 9,
+        fontFamily: "JetBrains Mono, monospace",
+        formatter: s.formatter,
+        distance: 4 + (row % 3) * 12,
+      },
+    };
+  });
+  const zeroEntry = zero === null ? [] : hasStats
+    ? [{ xAxis: zero, label: { distance: 4 + ((rowByKey.get("zero") ?? 0) % 3) * 12 } }]
+    : [{ xAxis: zero }];
   return evidenceBase({
     ...noChartApparatus(),
     /* Bars grow from the axis on first mount. */
     ...entryAnimation(opts.animate === true),
-    grid: { left: 44, right: 16, top: 20, bottom: 40, containLabel: true },
+    grid: { left: 44, right: 16, top: rowX.length > 1 ? 46 : 20, bottom: 40, containLabel: true },
     /* A tick names a bucket by its lower edge as a percentage; the exact edges
        are in the tooltip and in the table below. */
     xAxis: {
@@ -1015,7 +1047,7 @@ export function distributionOption(buckets: Bucket[], daily = false, opts: Chart
                 silent: true,
                 lineStyle: { color: accent2, type: "dashed" },
                 label: { color: accent2, fontSize: 9, fontFamily: "JetBrains Mono, monospace", formatter: "0%" },
-                data: [...(zero !== null ? [{ xAxis: zero }] : []), ...stats],
+                data: [...zeroEntry, ...stats],
               },
             }
           : {}),

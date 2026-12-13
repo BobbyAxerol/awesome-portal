@@ -239,11 +239,19 @@ def portal_analytics_v2(*, result: Any, mode: str, market_close: Any,
     behaviour.update(_episodes(positions, scoped.returns, digest))
     diagnostics = getattr(scoped, "diagnostics", None)
     turnover = None
+    turnover_locator = "QuantBT.result.diagnostics.turnover:OOS_sum"
     if isinstance(diagnostics, pd.DataFrame) and "turnover" in diagnostics:
         series = diagnostics["turnover"].reindex(index)
         if np.isfinite(series.to_numpy(dtype=float)).all():
             turnover = float(series.sum())
-    behaviour["turnover_notional"] = _fact(turnover, digest, "QuantBT.result.diagnostics.turnover:OOS_sum",
+    if turnover is None and good_close and np.isfinite(position_values).all():
+        # pct_equity / close-target routes omit diagnostics.turnover; derive exact notional turnover from |delta pos| * close.
+        if position_values.ndim == 2 and position_values.shape[1] == 1:
+            pos_1d = position_values[:, 0]
+            delta_pos = np.abs(np.diff(pos_1d, prepend=0.0))
+            turnover = float(np.sum(delta_pos * close_values))
+            turnover_locator = "QuantBT.result.positions+close:derived_turnover_OOS_sum"
+    behaviour["turnover_notional"] = _fact(turnover, digest, turnover_locator,
         reason="PORTAL_ANALYTICS_TURNOVER_NOT_PUBLISHED")
 
     strategy_curve = _curve(index, equity / equity[0] * 100)

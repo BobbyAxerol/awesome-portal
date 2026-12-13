@@ -2209,7 +2209,7 @@ function RunAnnotations({ annotations, runs }: { annotations: PairData["chart_an
             ) : (
               <>
                 <span data-annotation-scope title={`this run's own scope definition; not compared with the other run\nlocator ${scope.locator}`}>
-                  {`own scope · OOS ${DAY(scope.first_at_utc_ms)} → ${DAY(scope.last_at_utc_ms)} · ${scope.fold_count} folds · ${scope.coverage === "FULL_RETAINED_OOS" ? "full retained" : "sampled retained"}`}
+                  {`own scope · ${scope.coverage === "FULL_RETAINED_FULL_SAMPLE" ? "Full Sample" : "OOS"} ${DAY(scope.first_at_utc_ms)} → ${DAY(scope.last_at_utc_ms)} · ${scope.fold_count} folds · ${scope.coverage === "FULL_RETAINED_OOS" || scope.coverage === "FULL_RETAINED_FULL_SAMPLE" ? "full retained" : "sampled retained"}`}
                 </span>
                 {episode ? (
                   <span data-annotation-drawdown title={annotationTitle(annotation, "drawdown episode", drawdowns?.origin ?? "PORTAL_DERIVED")}>

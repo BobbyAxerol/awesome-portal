@@ -291,11 +291,14 @@ export function InstitutionalEvidenceSuite({
         {
           name: "Bar Count",
           type: "bar",
-          data: bins.map((b) => ({ value: b.count, itemStyle: { color: b.isNegative ? tokens.bad : tokens.good } })),
+          data: bins.map((b) => ({
+            value: b.count,
+            itemStyle: { color: b.isNeutral ? tokens.inkFaint : b.isNegative ? tokens.bad : tokens.good },
+          })),
         },
       ],
     });
-  }, [analytics.returnDistribution.bins, tokens.bad, tokens.good]);
+  }, [analytics.returnDistribution.bins, tokens.bad, tokens.good, tokens.inkFaint]);
 
   const ddEpisodesOption = useMemo<EChartsOption>(() => {
     const eps = analytics.drawdownEpisodes.slice(0, 8);
@@ -786,7 +789,7 @@ export function InstitutionalEvidenceSuite({
           </div>
 
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <ChartCard title="Multi-Horizon Edge Ratio (E-Ratio 4b → 168b)" badge="MFE / |MAE| forward horizon">
+            <ChartCard title="Multi-Horizon Edge Ratio (Forward E-Ratio)" badge="MFE / |MAE| forward horizon">
               <EChart option={edgeHorizonOption} height={220} />
             </ChartCard>
             <ChartCard
@@ -891,7 +894,7 @@ export function InstitutionalEvidenceSuite({
               <ChartCard title="Dynamic IMR Utilization & Liquidation Cushion Timeline">
                 <EChart option={marginTimelineOption} height={220} />
               </ChartCard>
-              <div className="overflow-x-auto rounded-[6px] border p-2.5" style={{ borderColor: "var(--line-soft)", background: "var(--paper)" }}>
+          <div className="overflow-x-auto rounded-[6px] border p-2.5" style={{ borderColor: "var(--line-soft)", background: "var(--paper)" }}>
                 <table className="w-full border-collapse text-right font-mono text-[10px]">
                   <thead>
                     <tr style={{ color: "var(--ink-faint)" }}>
@@ -1067,6 +1070,18 @@ export function InstitutionalEvidenceSuite({
             </ChartCard>
           </div>
 
+          {analytics.detectedMode === "portfolio_multi_symbol" || input.executionRoute === "arbitrage" ? (
+            <div className="rounded-[6px] border p-2.5" style={{ borderColor: "var(--line-soft)", background: "var(--paper)" }} data-q130-arb-note>
+              <div className="mono text-[10px] font-semibold uppercase tracking-[.08em]" style={{ color: "var(--ink-soft)" }}>
+                Multi-Symbol & Spread Attribution Status ({analytics.portfolioAttribution.sleeveBasis === "symbols" ? "Per-Symbol Returns Published" : "Aggregated Cohort View"})
+              </div>
+              <div className="mt-1 text-[11px]" style={{ color: "var(--ink-faint)" }}>
+                {analytics.portfolioAttribution.sleeveBasis === "symbols"
+                  ? `Showing exact pairwise Spearman/Pearson dependence, equal-weight vs Inverse-Vol ERC target weights, and risk contribution across ${analytics.portfolioAttribution.symbols.length} symbols.`
+                  : "Per-symbol sleeve curves were not attached in this run's projection, so annual cohorts are displayed while cross-symbol allocation awaits sleeve-level series export."}
+              </div>
+            </div>
+          ) : null}
           <div className="overflow-x-auto rounded-[6px] border p-2.5" style={{ borderColor: "var(--line-soft)", background: "var(--paper)" }}>
             <table className="w-full border-collapse text-right font-mono text-[10px]">
               <thead>

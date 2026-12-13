@@ -3976,11 +3976,16 @@ function SummaryTab({
         .filter((metric) => !TILE_ORDER.includes(metric.key))
         .map((metric) => <MetricTile key={metric.key} metric={metric} />);
   const passportSkip = passportSkipOf(hub);
+  const scopeLabel = enriched?.scope.window === "FULL_SAMPLE"
+    || views?.is.reason_code === "FULL_SAMPLE_HAS_NO_SEPARATE_TRAINING_WINDOW"
+    || (retained as Partial<CurrentSourceEvidence> | null)?.claim?.validation_claim?.value === "none_full_sample_calibration"
+    ? "full sample"
+    : "OOS";
   const monthlyPanel = (
     <SeriesPanel
       kind="MONTHLY_RETURNS"
       variant="card"
-      title={allTimeTitle("MONTHLY_RETURNS", "monthly returns — OOS", "monthly returns — stitched OOS")}
+      title={allTimeTitle("MONTHLY_RETURNS", `monthly returns — ${scopeLabel}`, "monthly returns — stitched OOS")}
       className={enriched !== null ? "" : "flex-[1.3_1_460px]"}
       link={linkFor("MONTHLY_RETURNS")}
       slot={slotFor("MONTHLY_RETURNS")}
@@ -4173,7 +4178,7 @@ function SummaryTab({
         ) : null}
         <SeriesPanel
           kind="RETURN_DISTRIBUTION"
-          title={allTimeTitle("RETURN_DISTRIBUTION", "Return distribution — OOS", "Return distribution — stitched OOS")}
+          title={allTimeTitle("RETURN_DISTRIBUTION", `Return distribution — ${scopeLabel}`, "Return distribution — stitched OOS")}
           className="flex-[1_1_380px]"
           link={linkFor("RETURN_DISTRIBUTION")}
           slot={slotFor("RETURN_DISTRIBUTION")}
@@ -4226,9 +4231,15 @@ function SummaryTab({
               ?? retained?.provenance?.profile_id
               ?? hub.core.source_adapter_id
               ?? null;
+            const tfRaw = String(declRecord?.timeframe ?? hub.core.data.timeframe ?? "").trim().toLowerCase();
+            const tfNum = parseFloat(tfRaw);
+            const barHours = Number.isFinite(tfNum) && tfNum > 0
+              ? (tfRaw.endsWith("m") ? tfNum / 60 : tfRaw.endsWith("d") ? tfNum * 24 : tfRaw.endsWith("w") ? tfNum * 168 : tfNum)
+              : undefined;
             return {
               equityPoints,
               benchmarkPoints,
+              barHours,
               protocol: protocolDisclosure?.protocol ?? (verdicts && verdicts.rows.length > 1 ? "advanced" : "three_window_decay"),
               optimizationMode: protocolDisclosure?.engine_operation ?? rawAdapter ?? null,
               executionRoute: declRecord?.execution_route

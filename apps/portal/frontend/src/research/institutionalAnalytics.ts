@@ -176,6 +176,7 @@ export interface ReturnBinRow {
   maxPct: number;
   count: number;
   isNegative: boolean;
+  isNeutral?: boolean;
 }
 
 export interface SeasonalityBucket {
@@ -599,17 +600,17 @@ export function deriveInstitutionalAnalytics(input: InstitutionalAnalyticsInput)
     };
   }
 
-  // Infer median bar interval in hours when timestamps span multiple points
-  let barHours = input.barHours ?? 0;
-  if (!(barHours > 0)) {
-    const diffs: number[] = [];
-    for (let i = 1; i < Math.min(sortedPoints.length, 64); i++) {
-      const dh = (sortedPoints[i]!.tsMs - sortedPoints[i - 1]!.tsMs) / 3_600_000;
-      if (dh > 0) diffs.push(dh);
-    }
-    diffs.sort((a, b) => a - b);
-    barHours = diffs.length > 0 ? diffs[Math.floor(diffs.length / 2)]! : 24;
+  // Infer true point spacing from timestamps (handles EXTREMA_BUCKET_V1 downsampled curves cleanly)
+  const diffs: number[] = [];
+  for (let i = 1; i < Math.min(sortedPoints.length, 96); i++) {
+    const dh = (sortedPoints[i]!.tsMs - sortedPoints[i - 1]!.tsMs) / 3_600_000;
+    if (dh > 0) diffs.push(dh);
   }
+  diffs.sort((a, b) => a - b);
+  const actualStepHours = diffs.length > 0 ? diffs[Math.floor(diffs.length / 2)]! : 24;
+  const barHours = actualStepHours;
+  const declaredBarHours = input.barHours && input.barHours > 0 ? input.barHours : actualStepHours;
+  const isDownsampled = input.barHours !== undefined && input.barHours > 0 && actualStepHours > input.barHours * 1.8;
   const barsPerYear = Math.max(1, (365 * 24) / Math.max(0.016, barHours));
   const initCap = sortedPoints[0]!.equity;
   const finalEq = sortedPoints[sortedPoints.length - 1]!.equity;
@@ -673,12 +674,14 @@ export function deriveInstitutionalAnalytics(input: InstitutionalAnalyticsInput)
   const distBins: ReturnBinRow[] = Array.from({ length: numBins }, (_, b) => {
     const lo = binLow + b * binW;
     const hi = lo + binW;
+    const isNeutral = lo <= 0 && hi >= 0;
     return {
       label: `${((lo + hi) / 2).toFixed(2)}%`,
       minPct: r4(lo),
       maxPct: r4(hi),
       count: 0,
-      isNegative: (lo + hi) / 2 < 0,
+      isNegative: !isNeutral && (lo + hi) / 2 < 0,
+      isNeutral,
     };
   });
   for (const r of rets) {
@@ -775,41 +778,87 @@ export function deriveInstitutionalAnalytics(input: InstitutionalAnalyticsInput)
   const loseMaes = maeMfePoints.filter((p) => p.netPnl < 0).map((p) => p.maePct);
   const winCaptures = maeMfePoints.filter((p) => p.netPnl > 0).map((p) => p.captureEfficiency);
 
-  // QuantBT Multi-Horizon Edge Ratio (E-Ratio across forward bar horizons)
-  const horizonCandidates = [4, 12, 24, 48, 96, 168];
-  const edgeRatioByHorizon: EdgeHorizonRow[] = horizonCandidates
-    .filter((h) => sortedPoints.length > h + 2)
-    .map((h) => {
-      const sampleStride = Math.max(1, Math.floor((sortedPoints.length - h) / 220));
-      let sumMae = 0;
-      let sumMfe = 0;
-      let samples = 0;
-      for (let i = 0; i + h < sortedPoints.length; i += sampleStride) {
-        const base = sortedPoints[i]!.equity;
-        let minEx = 0;
-        let maxEx = 0;
-        for (let k = 1; k <= h; k++) {
-          const rel = ((sortedPoints[i + k]!.equity / base) - 1) * 100;
-          if (rel < minEx) minEx = rel;
-          if (rel > maxEx) maxEx = rel;
+  // QuantBT Multi-Horizon Edge Ratio (time-window aware when downsampled so horizons match real calendar duration)
+  const edgeRatioByHorizon: EdgeHorizonRow[] = isDownsampled || declaredBarHours !== actualStepHours
+    ? (() => {
+        const hourHorizons = [24, 72, 168, 336, 720];
+        const lastTs = sortedPoints[sortedPoints.length - 1]!.tsMs;
+        const rows: EdgeHorizonRow[] = [];
+        for (const targetH of hourHorizons) {
+          const spanMs = targetH * 3_600_000;
+          if (sortedPoints[0]!.tsMs + spanMs > lastTs) continue;
+          const stride = Math.max(1, Math.floor(sortedPoints.length / 220));
+          let sumMae = 0;
+          let sumMfe = 0;
+          let samples = 0;
+          for (let i = 0; i < sortedPoints.length - 1; i += stride) {
+            const startTs = sortedPoints[i]!.tsMs;
+            if (startTs + spanMs > lastTs) break;
+            const base = sortedPoints[i]!.equity;
+            let minEx = 0;
+            let maxEx = 0;
+            let reached = false;
+            for (let j = i + 1; j < sortedPoints.length; j++) {
+              if (sortedPoints[j]!.tsMs > startTs + spanMs) break;
+              reached = true;
+              const rel = ((sortedPoints[j]!.equity / base) - 1) * 100;
+              if (rel < minEx) minEx = rel;
+              if (rel > maxEx) maxEx = rel;
+            }
+            if (!reached) continue;
+            sumMae += Math.abs(minEx);
+            sumMfe += maxEx;
+            samples += 1;
+          }
+          if (samples === 0) continue;
+          const meanMaePct = sumMae / samples;
+          const meanMfePct = sumMfe / samples;
+          const eRatio = meanMaePct > 1e-6 ? meanMfePct / meanMaePct : meanMfePct > 0 ? 5 : 1;
+          const label = targetH >= 24 && targetH % 24 === 0 ? `${targetH / 24}D` : `${targetH}h`;
+          rows.push({
+            horizonBars: Math.max(1, Math.round(targetH / Math.max(0.016, declaredBarHours))),
+            label,
+            meanMaePct: r4(meanMaePct),
+            meanMfePct: r4(meanMfePct),
+            edgeRatio: r4(eRatio),
+            sampleCount: samples,
+          });
         }
-        sumMae += Math.abs(minEx);
-        sumMfe += maxEx;
-        samples += 1;
-      }
-      const meanMaePct = samples > 0 ? sumMae / samples : 0;
-      const meanMfePct = samples > 0 ? sumMfe / samples : 0;
-      const eRatio = meanMaePct > 1e-6 ? meanMfePct / meanMaePct : meanMfePct > 0 ? 5 : 1;
-      const hrs = Math.round(h * barHours);
-      return {
-        horizonBars: h,
-        label: hrs >= 24 && hrs % 24 === 0 ? `${hrs / 24}D (${h}b)` : `${h}b`,
-        meanMaePct: r4(meanMaePct),
-        meanMfePct: r4(meanMfePct),
-        edgeRatio: r4(eRatio),
-        sampleCount: samples,
-      };
-    });
+        return rows;
+      })()
+    : [4, 12, 24, 48, 96, 168]
+        .filter((h) => sortedPoints.length > h + 2)
+        .map((h) => {
+          const sampleStride = Math.max(1, Math.floor((sortedPoints.length - h) / 220));
+          let sumMae = 0;
+          let sumMfe = 0;
+          let samples = 0;
+          for (let i = 0; i + h < sortedPoints.length; i += sampleStride) {
+            const base = sortedPoints[i]!.equity;
+            let minEx = 0;
+            let maxEx = 0;
+            for (let k = 1; k <= h; k++) {
+              const rel = ((sortedPoints[i + k]!.equity / base) - 1) * 100;
+              if (rel < minEx) minEx = rel;
+              if (rel > maxEx) maxEx = rel;
+            }
+            sumMae += Math.abs(minEx);
+            sumMfe += maxEx;
+            samples += 1;
+          }
+          const meanMaePct = samples > 0 ? sumMae / samples : 0;
+          const meanMfePct = samples > 0 ? sumMfe / samples : 0;
+          const eRatio = meanMaePct > 1e-6 ? meanMfePct / meanMaePct : meanMfePct > 0 ? 5 : 1;
+          const hrs = Math.round(h * barHours);
+          return {
+            horizonBars: h,
+            label: hrs >= 24 && hrs % 24 === 0 ? `${hrs / 24}D (${h}b)` : `${h}b`,
+            meanMaePct: r4(meanMaePct),
+            meanMfePct: r4(meanMfePct),
+            edgeRatio: r4(eRatio),
+            sampleCount: samples,
+          };
+        });
 
   // Monthly returns, Quarterly stability & UTC Seasonality
   const ymMap = new Map<string, number>();

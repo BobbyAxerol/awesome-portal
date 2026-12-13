@@ -15,6 +15,20 @@ from typing import Any
 from portal_api.services.research_portal_analytics import portal_analytics_v2
 
 
+def _observation_bar(row: dict[str, Any]) -> dict[str, Any] | None:
+    bar = row.get("bar")
+    if isinstance(bar, dict):
+        return bar
+    raw = row.get("bar_json")
+    if isinstance(raw, str) and raw:
+        try:
+            parsed = json.loads(raw)
+        except ValueError:
+            return None
+        return parsed if isinstance(parsed, dict) else None
+    return None
+
+
 def retained_result(observations: list[dict[str, Any]], folds: list[dict[str, Any]]):
     import pandas as pd
     from quantbt.core.results import BacktestResultV2
@@ -39,9 +53,9 @@ def retained_result(observations: list[dict[str, Any]], folds: list[dict[str, An
         raise ValueError("AN-29 equity must remain positive")
     returns = numbers("return_fraction")
     positions = numbers("accepted_position")
+    bars = [_observation_bar(row) for row in observations]
     closes: list[float] = []
-    for row in observations:
-        bar = row.get("bar")
+    for bar in bars:
         candle = bar.get("candle") if isinstance(bar, dict) else None
         close = candle.get("close") if isinstance(candle, dict) else None
         value = float(close) if close is not None else math.nan
@@ -69,7 +83,7 @@ def retained_result(observations: list[dict[str, Any]], folds: list[dict[str, An
         initial_capital=equity[0],
         metadata={"walk_forward": {"fold_table": pd.DataFrame(windows)}},
         diagnostics=pd.DataFrame({"turnover": [
-            (row.get("bar") or {}).get("turnover") for row in observations
+            (bar or {}).get("turnover") for bar in bars
         ]}, index=index).astype(float),
     )
     return result, pd.Series(closes, index=index)
