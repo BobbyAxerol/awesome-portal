@@ -518,6 +518,113 @@ export class ResearchProgressRepository {
     });
   }
 
+  /**
+   * Synchronize a sealed completed durable `rrun_*` run into the legacy
+   * `public.run_read_models` table so R1 Governance intake and Run Library
+   * list its verified artifact pin and methodology claim identifiers.
+   * Fail-closed: ignores unsealed, non-completed, or digest-less runs.
+   */
+  async syncCompletedRunReadModel(scope: ProgressIngressScope, input: ResearchProgressIngress): Promise<boolean> {
+    if (
+      input.event.event_type !== "run_completed"
+      || input.snapshot.status !== "COMPLETED"
+      || input.snapshot.readiness.mandatory !== "SEALED"
+    ) {
+      return false;
+    }
+
+    const facts = await this.withTransaction(scope.workspaceId, scope.actorUserId, true, async (client) => {
+      const meta = await client.query<{
+        alpha_id: string | null;
+        requested_by_user_id: string | null;
+        protocol: string | null;
+        dataset_id: string | null;
+        manifest_digest: string | null;
+        artifact_schema_version: string | null;
+      }>(
+        `SELECT producer.alpha_id,
+                job.requested_by_user_id,
+                preflight.requested_spec->>'protocol' AS protocol,
+                COALESCE(preflight.requested_spec->'data'->>'dataset_id', preflight.requested_spec->'data'->>'symbol') AS dataset_id,
+                artifact.manifest_digest,
+                artifact.schema_version AS artifact_schema_version
+           FROM research.run_producers producer
+           LEFT JOIN research.jobs job
+             ON job.workspace_id = producer.workspace_id AND job.job_id = producer.job_id
+           LEFT JOIN research.preflight_manifests preflight
+             ON preflight.workspace_id = producer.workspace_id AND preflight.manifest_digest = producer.requested_spec_digest
+           LEFT JOIN LATERAL (
+             SELECT manifest_digest, schema_version
+               FROM research.artifacts
+              WHERE workspace_id = producer.workspace_id
+                AND run_id = producer.run_id
+                AND state = 'SEALED'
+              ORDER BY (table_kind = 'research_bundle') DESC, artifact_revision DESC, artifact_id ASC
+              LIMIT 1
+           ) artifact ON TRUE
+          WHERE producer.workspace_id = $1 AND producer.run_id = $2
+          LIMIT 1`,
+        [scope.workspaceId, input.run_id],
+      );
+      return meta.rows[0] ?? null;
+    });
+
+    const candidateDigests = [
+      facts?.manifest_digest,
+      input.snapshot.mandatory_bundle?.digest,
+      input.event.payload.evidence_digest,
+    ];
+    const digest64 = candidateDigests.find(
+      (val): val is string => typeof val === "string" && /^[0-9a-f]{64}$/.test(val),
+    );
+    if (!digest64) return false;
+
+    const claims = new Set<string>([`claim:sha256:${digest64}`]);
+    const payloadRec = input.event.payload as { claim?: { state?: unknown; cursor?: unknown } } | undefined;
+    if (
+      payloadRec?.claim?.state === "ISSUED"
+      && typeof payloadRec.claim.cursor === "string"
+      && /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,190}$/.test(payloadRec.claim.cursor)
+    ) {
+      claims.add(payloadRec.claim.cursor);
+    }
+
+    const ownerUserId = facts?.requested_by_user_id ?? scope.actorUserId;
+    const artifactSha256 = `sha256:${digest64}`;
+    const schemaVersion = facts?.artifact_schema_version ?? "research.artifact-manifest.v1";
+
+    await this.pool.query(
+      `INSERT INTO public.run_read_models
+         (run_id, workspace_id, owner_user_id, status, protocol, strategy_id, dataset_id,
+          source_cursor, artifact_sha256, artifact_schema_version,
+          artifact_creator_user_id, methodology_claim_ids, updated_at)
+       VALUES ($1, $2, $3, 'COMPLETED', $4, $5, $6, NULL, $7, $8, $9, $10::text[], now())
+       ON CONFLICT (run_id) DO UPDATE
+         SET status = 'COMPLETED',
+             protocol = COALESCE(NULLIF(public.run_read_models.protocol, ''), EXCLUDED.protocol),
+             strategy_id = COALESCE(NULLIF(public.run_read_models.strategy_id, ''), EXCLUDED.strategy_id),
+             dataset_id = COALESCE(NULLIF(public.run_read_models.dataset_id, ''), EXCLUDED.dataset_id),
+             artifact_sha256 = EXCLUDED.artifact_sha256,
+             artifact_schema_version = COALESCE(NULLIF(public.run_read_models.artifact_schema_version, ''), EXCLUDED.artifact_schema_version),
+             artifact_creator_user_id = COALESCE(public.run_read_models.artifact_creator_user_id, public.run_read_models.owner_user_id, EXCLUDED.artifact_creator_user_id),
+             methodology_claim_ids = EXCLUDED.methodology_claim_ids,
+             updated_at = now()`,
+      [
+        input.run_id,
+        scope.workspaceId,
+        ownerUserId,
+        facts?.protocol ?? null,
+        facts?.alpha_id ?? null,
+        facts?.dataset_id ?? null,
+        artifactSha256,
+        schemaVersion,
+        ownerUserId,
+        [...claims],
+      ],
+    );
+    return true;
+  }
+
   async readRun(scope: ResearchScope, runId: string): Promise<ProgressRunRead> {
     return this.withTransaction(scope.workspaceId, scope.actorUserId, true, async (client) => {
       const result = await client.query<ReadRunRow>(

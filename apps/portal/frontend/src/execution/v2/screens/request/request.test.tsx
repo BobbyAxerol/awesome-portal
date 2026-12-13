@@ -183,6 +183,17 @@ describe("the page: what it shows", () => {
     expect(createApprovalRequest).not.toHaveBeenCalled();
     expect(screen.queryByText(/All authorized|Your alphas/i)).toBeNull();
     expect(screen.getByRole("link", { name: /^Run Library/ }).getAttribute("href")).toBe("/research/quantbt/runs");
+    expect(screen.queryByTestId("rq-open-evidence")).toBeNull();
+  });
+
+  it("shows a direct Open evidence link when an evidence run is selected", async () => {
+    const { api } = port(() => CREATED);
+    mountPage(api);
+    await loaded();
+    fireEvent.change(alphaSel(), { target: { value: "alpha_TEST_ONLY_a" } });
+    fireEvent.change(runSel(), { target: { value: "run_TEST_ONLY_a1" } });
+    const link = screen.getByTestId("rq-open-evidence");
+    expect(link.getAttribute("href")).toBe("/research/quantbt/runs/run_TEST_ONLY_a1/evidence");
   });
 
   it("offers alphas from COMPLETED runs only, once each, and nothing for a failed run", async () => {

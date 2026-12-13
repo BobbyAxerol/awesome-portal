@@ -173,9 +173,16 @@ export function NewRequestForm({ state, variant, accessHref }: NewRequestFormPro
             <label htmlFor={`${base}-run`} className="exec-rq-label">
               <span>Evidence run</span>
               {/* A new tab: navigating away would silently lose the typed summary and ids. */}
-              <Link className="exec-rq-link" to={RUN_LIBRARY_HREF} target="_blank" rel="noopener noreferrer">
-                Run Library<span className="exec-rq-sr"> (opens in a new tab)</span>
-              </Link>
+              <span className="flex items-center gap-2">
+                {f.runId.trim() !== "" ? (
+                  <Link className="exec-rq-link" to={`/research/quantbt/runs/${encodeURIComponent(f.runId.trim())}/evidence`} target="_blank" rel="noopener noreferrer" data-testid="rq-open-evidence">
+                    Open evidence →<span className="exec-rq-sr"> (opens in a new tab)</span>
+                  </Link>
+                ) : null}
+                <Link className="exec-rq-link" to={RUN_LIBRARY_HREF} target="_blank" rel="noopener noreferrer">
+                  Run Library<span className="exec-rq-sr"> (opens in a new tab)</span>
+                </Link>
+              </span>
             </label>
             <select
               id={`${base}-run`}

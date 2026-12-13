@@ -125,4 +125,85 @@ describe("P4-I / F17 research run read-model refresh", () => {
     expect(left).toBe(right);
     expect(left).toBe('{"a":{"c":"x","d":[1,2]},"b":1}');
   });
+
+  it("refreshes a sealed COMPLETED durable rrun_* from research tables into run_read_models without hitting legacy HTTP", async () => {
+    const durableId = "rrun_01TESTDURABLE000000000001";
+    const digest64 = "b".repeat(64);
+    const { upserts, repo } = repository({
+      ...queuedRow,
+      runId: durableId,
+      strategyId: "alpha-q130",
+      status: "QUEUED",
+    });
+    const queries: string[] = [];
+    const pool = {
+      connect: async () => ({
+        query: async (sql: string) => {
+          queries.push(sql);
+          if (sql.includes("FROM research.run_producers")) {
+            return {
+              rows: [{
+                alpha_id: "alpha-q130",
+                requested_by_user_id: "usr_1",
+                protocol: "mode_5_full_robust",
+                dataset_id: "ETHUSDT",
+                manifest_digest: digest64,
+                artifact_schema_version: "research.artifact-manifest.v1",
+                snapshot_status: "COMPLETED",
+                mandatory_readiness: "SEALED",
+                bundle_digest: digest64,
+                claim_cursor: null,
+                claim_state: "NOT_ISSUED",
+              }],
+            };
+          }
+          return { rows: [] };
+        },
+        release: () => undefined,
+      }),
+    };
+    const { calls, impl } = fetchDouble({});
+    const service = new ResearchRunSyncService(config, repo, impl, pool as never);
+    expect(await service.refresh(user, "ws_1", durableId)).toBe(true);
+    expect(calls).toHaveLength(0);
+    expect(queries.some((q) => q.includes("SET LOCAL ROLE"))).toBe(true);
+    expect(upserts).toEqual([expect.objectContaining({
+      runId: durableId,
+      status: "COMPLETED",
+      artifactSha256: `sha256:${digest64}`,
+      methodologyClaimIds: [`claim:sha256:${digest64}`],
+    })]);
+  });
+
+  it("refuses unsealed durable rrun_* fail-closed and never writes claims", async () => {
+    const durableId = "rrun_01TESTUNSEALED00000000001";
+    const { upserts, repo } = repository({ ...queuedRow, runId: durableId, status: "RUNNING" });
+    const pool = {
+      connect: async () => ({
+        query: async (sql: string) => (sql.includes("FROM research.run_producers")
+          ? {
+              rows: [{
+                alpha_id: "alpha-q130",
+                requested_by_user_id: "usr_1",
+                protocol: "mode_5_full_robust",
+                dataset_id: "ETHUSDT",
+                manifest_digest: null,
+                artifact_schema_version: null,
+                snapshot_status: "COMPLETED",
+                mandatory_readiness: "PENDING",
+                bundle_digest: null,
+                claim_cursor: null,
+                claim_state: "NOT_ISSUED",
+              }],
+            }
+          : { rows: [] }),
+        release: () => undefined,
+      }),
+    };
+    const { calls, impl } = fetchDouble({});
+    const service = new ResearchRunSyncService(config, repo, impl, pool as never);
+    expect(await service.refresh(user, "ws_1", durableId)).toBe(false);
+    expect(calls).toHaveLength(0);
+    expect(upserts).toHaveLength(0);
+  });
 });

@@ -284,6 +284,14 @@ export class ResearchProgressService {
     await this.applyLifecycle(ingressScope, input);
     const isTerminal = input.event.event_type === "run_completed" || input.event.event_type === "run_failed";
     if (isTerminal) await this.progress.markTerminalMaterialized(ingressScope, input);
+    if (input.event.event_type === "run_completed" && typeof this.progress.syncCompletedRunReadModel === "function") {
+      try {
+        await this.progress.syncCompletedRunReadModel(ingressScope, input);
+      } catch (error) {
+        const message = error instanceof Error ? error.message.slice(0, 400) : "";
+        process.stderr.write(`${JSON.stringify({ event: "research_run_read_model_sync_failed", run_id: input.run_id, message })}\n`);
+      }
+    }
     // Duplicate terminal delivery is the recovery mechanism after a sidecar
     // or fanout failure.  The immutable journal sequence makes the repeated
     // notification idempotent for SSE consumers.
@@ -533,6 +541,14 @@ export class ResearchProgressService {
       );
     }
     await this.progress.markTerminalMaterialized(scope, input);
+    if (input.event.event_type === "run_completed" && typeof this.progress.syncCompletedRunReadModel === "function") {
+      try {
+        await this.progress.syncCompletedRunReadModel(scope, input);
+      } catch (error) {
+        const message = error instanceof Error ? error.message.slice(0, 400) : "";
+        process.stderr.write(`${JSON.stringify({ event: "research_run_read_model_sync_failed", run_id: input.run_id, message })}\n`);
+      }
+    }
     const run = await this.progress
       .readRun({ workspaceId: scope.workspaceId, actorUserId: scope.actorUserId }, input.run_id)
       .catch(() => null);

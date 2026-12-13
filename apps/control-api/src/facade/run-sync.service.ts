@@ -1,9 +1,11 @@
 import { createHash } from "node:crypto";
 import { Inject, Injectable, Logger, Optional } from "@nestjs/common";
+import type { Pool } from "pg";
 import { ControlApiConfig } from "../config";
 import { PortalUser } from "../domain";
 import { RunsRepository } from "../repos/runs";
-import { CONTROL_API_CONFIG } from "../tokens";
+import { RESEARCH_DB_RUNTIME_ROLE } from "../research/contracts";
+import { CONTROL_API_CONFIG, CONTROL_API_POOL } from "../tokens";
 import { buildPortalUpstreamUrl } from "./proxy.service";
 
 /**
@@ -35,6 +37,7 @@ export class ResearchRunSyncService {
     @Inject(RunsRepository) private readonly runs: RunsRepository,
     /** Injectable for tests; defaults to global fetch. */
     @Optional() private readonly fetchImpl: typeof fetch = fetch,
+    @Optional() @Inject(CONTROL_API_POOL) private readonly pool?: Pool,
   ) {}
 
   enabled(): boolean {
@@ -59,6 +62,9 @@ export class ResearchRunSyncService {
         existing.methodologyClaimIds.length > 0
       ) {
         return false;
+      }
+      if (runId.startsWith("rrun_") && this.pool) {
+        return await this.refreshDurableRun(user, workspaceId, runId, existing);
       }
       const detail = await this.readJson(`/api/runs/${runId}`, user);
       const status = detail && typeof detail.status === "string" ? detail.status : null;
@@ -105,6 +111,117 @@ export class ResearchRunSyncService {
       }));
       return false;
     }
+  }
+
+  private async refreshDurableRun(
+    user: PortalUser,
+    workspaceId: string,
+    runId: string,
+    existing: Awaited<ReturnType<RunsRepository["findByRunId"]>>,
+  ): Promise<boolean> {
+    if (!this.pool || !existing) return false;
+    interface DurableRunRow {
+      alpha_id: string | null;
+      requested_by_user_id: string | null;
+      protocol: string | null;
+      dataset_id: string | null;
+      manifest_digest: string | null;
+      artifact_schema_version: string | null;
+      snapshot_status: string | null;
+      mandatory_readiness: string | null;
+      bundle_digest: string | null;
+      claim_cursor: string | null;
+      claim_state: string | null;
+    }
+    const readRow = async (): Promise<DurableRunRow | null> => {
+      const client = await this.pool!.connect();
+      try {
+        await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+        await client.query(`SET LOCAL ROLE ${RESEARCH_DB_RUNTIME_ROLE}`);
+        await client.query(
+          `SELECT set_config('research.workspace_id', $1, true),
+                  set_config('research.actor_user_id', $2, true)`,
+          [workspaceId, user.userId],
+        );
+        const res = await client.query<DurableRunRow>(
+          `SELECT producer.alpha_id,
+                  job.requested_by_user_id,
+                  preflight.requested_spec->>'protocol' AS protocol,
+                  COALESCE(preflight.requested_spec->'data'->>'dataset_id', preflight.requested_spec->'data'->>'symbol') AS dataset_id,
+                  artifact.manifest_digest,
+                  artifact.schema_version AS artifact_schema_version,
+                  snap.snapshot->>'status' AS snapshot_status,
+                  snap.snapshot->'readiness'->>'mandatory' AS mandatory_readiness,
+                  snap.snapshot->'mandatory_bundle'->>'digest' AS bundle_digest,
+                  snap.snapshot->'claim'->>'cursor' AS claim_cursor,
+                  snap.snapshot->'claim'->>'state' AS claim_state
+             FROM research.run_producers producer
+             LEFT JOIN research.jobs job
+               ON job.workspace_id = producer.workspace_id AND job.job_id = producer.job_id
+             LEFT JOIN research.preflight_manifests preflight
+               ON preflight.workspace_id = producer.workspace_id AND preflight.manifest_digest = producer.requested_spec_digest
+             LEFT JOIN research.run_progress_snapshots snap
+               ON snap.workspace_id = producer.workspace_id AND snap.run_id = producer.run_id
+             LEFT JOIN LATERAL (
+               SELECT manifest_digest, schema_version
+                 FROM research.artifacts
+                WHERE workspace_id = producer.workspace_id
+                  AND run_id = producer.run_id
+                  AND state = 'SEALED'
+                ORDER BY (table_kind = 'research_bundle') DESC, artifact_revision DESC, artifact_id ASC
+                LIMIT 1
+             ) artifact ON TRUE
+            WHERE producer.workspace_id = $1 AND producer.run_id = $2
+            LIMIT 1`,
+          [workspaceId, runId],
+        );
+        await client.query("COMMIT");
+        return res.rows[0] ?? null;
+      } catch (error) {
+        await client.query("ROLLBACK").catch(() => undefined);
+        throw error;
+      } finally {
+        client.release();
+      }
+    };
+    const row = await readRow();
+    if (!row || row.snapshot_status !== "COMPLETED" || row.mandatory_readiness !== "SEALED") {
+      return false;
+    }
+    const digest64 = [row.manifest_digest, row.bundle_digest].find(
+      (val): val is string => typeof val === "string" && /^[0-9a-f]{64}$/.test(val),
+    );
+    if (!digest64) return false;
+    const claims = new Set<string>([`claim:sha256:${digest64}`]);
+    if (
+      row.claim_state === "ISSUED"
+      && typeof row.claim_cursor === "string"
+      && /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,190}$/.test(row.claim_cursor)
+    ) {
+      claims.add(row.claim_cursor);
+    }
+    const ownerUserId = existing.ownerUserId || row.requested_by_user_id || user.userId;
+    const claimIds = [...claims];
+    await this.runs.upsert({
+      runId,
+      workspaceId,
+      ownerUserId,
+      status: "COMPLETED",
+      protocol: existing.protocol ?? row.protocol ?? null,
+      strategyId: existing.strategyId ?? row.alpha_id ?? null,
+      datasetId: existing.datasetId ?? row.dataset_id ?? null,
+      sourceCursor: existing.sourceCursor,
+      artifactSha256: `sha256:${digest64}`,
+      artifactSchemaVersion: row.artifact_schema_version ?? existing.artifactSchemaVersion ?? "research.artifact-manifest.v1",
+      artifactCreatorUserId: existing.artifactCreatorUserId ?? ownerUserId,
+      methodologyClaimIds: claimIds,
+    });
+    this.logger.log(JSON.stringify({
+      event: "research_durable_run_read_model_refreshed",
+      run_id: runId,
+      claims: claimIds,
+    }));
+    return true;
   }
 
   private async readJson(path: string, user: PortalUser): Promise<Record<string, unknown> | null> {
