@@ -89,3 +89,76 @@ def test_imported_native_retention_refuses_optimizer_setting_drift(method):
     config["calibration"]["optimization"][next(iter(descriptor["optimizer_settings"]))]="tampered"
     with pytest.raises(CurrentSourceArtifactError,match="Native mode settings"):
         adapter._assert_admission_matches_source(config,admission)
+
+
+def test_v2_supports_up_to_32_params_and_dataframe_strategy():
+    pspace_21 = {f"p_{i:02d}": {"kind": "fixed", "value": i + 1} for i in range(21)}
+    decl_v1 = {
+        "schema_version": "research.alpha-source.v1",
+        "entrypoint": "generate_signals",
+        "timeframes": ["1h"],
+        "warmup_bars": 2,
+        "determinism": {"seed_required": True},
+        "required_columns": ["close"],
+        "parameter_space": pspace_21,
+    }
+    with pytest.raises(ValueError, match="ALPHA_DECLARATION_NOT_PUBLISHED"):
+        bind_parameter_space(decl_v1, [])
+
+    decl_v2 = {
+        "schema_version": "research.alpha-source.v2",
+        "entrypoint": "generate_signals",
+        "timeframes": ["1h", "8h"],
+        "warmup_bars": 2,
+        "determinism": {"seed_required": True},
+        "required_columns": ["open", "high", "low", "close", "volume"],
+        "parameter_space": pspace_21,
+    }
+    source = (
+        "import numpy as np\n"
+        "import pandas as pd\n"
+        f"ALPHA_CONTRACT = {decl_v2!r}\n"
+        "def generate_signals(df, params):\n"
+        "    n = len(df)\n"
+        "    sig = np.zeros(n, dtype=np.float64)\n"
+        "    if n > 2:\n"
+        "        sig[2:] = 1.0 if float(params['p_00']) > 0 else -1.0\n"
+        "    out = pd.DataFrame(index=df.index)\n"
+        "    out['entry_signal'] = sig\n"
+        "    out['entry_size'] = np.where(sig != 0, 1.0, 0.0)\n"
+        "    out['stop_value'] = np.where(sig != 0, 10.0, 0.0)\n"
+        "    out['take_profit_value'] = np.where(sig != 0, 20.0, 0.0)\n"
+        "    out['trailing_value'] = np.zeros(n, dtype=np.float64)\n"
+        "    out['exit_long'] = np.zeros(n, dtype=bool)\n"
+        "    out['exit_short'] = np.zeros(n, dtype=bool)\n"
+        "    return out\n"
+    ).encode("utf-8")
+    space = bind_parameter_space(decl_v2, [])
+    assert len(space) == 21
+    binding = {
+        "schema_version": "research.imported-search-binding.v1",
+        "source_digest": hashlib.sha256(source).hexdigest(),
+        "entrypoint": "generate_signals",
+        "declaration": decl_v2,
+        "declaration_digest": recipe_digest(decl_v2),
+        "parameter_space": space,
+        "parameter_space_digest": recipe_digest(space),
+    }
+    validate_imported_search_binding(binding)
+    idx = pd.date_range("2026-06-01", periods=6, freq="h", tz="UTC")
+    frame = pd.DataFrame(
+        {
+            "open": [100.0] * 6,
+            "high": [105.0] * 6,
+            "low": [95.0] * 6,
+            "close": [101.0] * 6,
+            "volume": [500.0] * 6,
+        },
+        index=idx,
+    )
+    signal, spec, _ = imported_strategy(source, binding, frame, alpha_id="psar-v22", alpha_version_id="av_2_2_0")
+    params = {k: v["value"] for k, v in pspace_21.items()}
+    res = signal(frame.iloc[2:5], params, idx[:2], idx[2:5], None)
+    assert res.index.equals(idx[2:5])
+    assert res.tolist() == [1.0, 1.0, 1.0]
+    assert spec.strategy_id == "psar-v22"

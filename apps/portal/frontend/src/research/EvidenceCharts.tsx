@@ -976,7 +976,7 @@ export function distributionOption(buckets: Bucket[], daily = false, opts: Chart
   const rowByKey = new Map<string, number>();
   for (const item of allPlaced) {
     let row = 0;
-    while (row < rowX.length && Math.abs(item.xAxis - rowX[row]!) < 1.35) row += 1;
+    while (row < rowX.length && Math.abs(item.xAxis - rowX[row]!) < 3.2) row += 1;
     rowX[row] = item.xAxis;
     rowByKey.set(item.key, row);
   }
@@ -992,18 +992,18 @@ export function distributionOption(buckets: Bucket[], daily = false, opts: Chart
         fontSize: 9,
         fontFamily: "JetBrains Mono, monospace",
         formatter: s.formatter,
-        distance: 4 + (row % 3) * 12,
+        distance: 4 + (row % 4) * 14,
       },
     };
   });
   const zeroEntry = zero === null ? [] : hasStats
-    ? [{ xAxis: zero, label: { distance: 4 + ((rowByKey.get("zero") ?? 0) % 3) * 12 } }]
+    ? [{ xAxis: zero, label: { distance: 4 + ((rowByKey.get("zero") ?? 0) % 4) * 14 } }]
     : [{ xAxis: zero }];
   return evidenceBase({
     ...noChartApparatus(),
     /* Bars grow from the axis on first mount. */
     ...entryAnimation(opts.animate === true),
-    grid: { left: 44, right: 16, top: rowX.length > 1 ? 46 : 20, bottom: 40, containLabel: true },
+    grid: { left: 44, right: 16, top: rowX.length > 1 ? 18 + Math.min(rowX.length, 4) * 14 : 20, bottom: 40, containLabel: true },
     /* A tick names a bucket by its lower edge as a percentage; the exact edges
        are in the tooltip and in the table below. */
     xAxis: {

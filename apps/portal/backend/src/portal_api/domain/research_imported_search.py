@@ -11,7 +11,8 @@ from .research_execution_recipes import recipe_digest
 
 def bind_parameter_space(declaration: Mapping[str, Any], overrides: object) -> dict[str, Any]:
     raw = declaration.get("parameter_space")
-    if not isinstance(raw, dict) or not 1 <= len(raw) <= 12 or not isinstance(overrides, list):
+    max_params = 32 if declaration.get("schema_version") == "research.alpha-source.v2" else 12
+    if not isinstance(raw, dict) or not 1 <= len(raw) <= max_params or not isinstance(overrides, list):
         raise ValueError("ALPHA_DECLARATION_NOT_PUBLISHED")
     choices = {}
     for item in overrides:

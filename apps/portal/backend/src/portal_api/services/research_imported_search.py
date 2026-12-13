@@ -18,7 +18,14 @@ def imported_strategy(source_bytes: bytes, binding: dict[str, Any], history: Any
     validate_imported_search_binding(binding)
     if not 1 <= len(source_bytes) <= 256 * 1024 or hashlib.sha256(source_bytes).hexdigest() != binding["source_digest"]:
         raise ValueError("ALPHA_SOURCE_DIGEST_MISMATCH")
-    entrypoint, declaration = load_research_alpha_definition(source_bytes.decode("utf-8"), expected_entrypoint=binding["entrypoint"])
+    is_v2 = binding["declaration"].get("schema_version") == "research.alpha-source.v2"
+    source_text = source_bytes.decode("utf-8")
+    if is_v2:
+        from portal_api.workers.research_child import _evaluate_imported_v2_signals, _load_imported_entrypoint
+
+        entrypoint, declaration = _load_imported_entrypoint(source_text, expected_entrypoint=binding["entrypoint"])
+    else:
+        entrypoint, declaration = load_research_alpha_definition(source_text, expected_entrypoint=binding["entrypoint"])
     if declaration != binding["declaration"]:
         raise ValueError("ALPHA_DECLARATION_DIGEST_MISMATCH")
     required, warmup = declaration["required_columns"], declaration["warmup_bars"]
@@ -27,8 +34,34 @@ def imported_strategy(source_bytes: bytes, binding: dict[str, Any], history: Any
     index = pd.DatetimeIndex(history.index)
     if len(history) > 100_000 or index.tz is None or str(index.tz) != "UTC" or not index.is_unique or not index.is_monotonic_increasing:
         raise ValueError("ALPHA_HISTORY_OUTSIDE_PROFILE")
-    arrays = {column: tuple(float(v) for v in history[column]) for column in required}
     space = ParameterSpaceConfig({name: ParameterSpec(**p) for name, p in binding["parameter_space"].items()})
+
+    if is_v2:
+        def signal(data, params, train_index, test_index, fold):
+            validate_trial_parameters(binding["parameter_space"], params)
+            test_dt = pd.DatetimeIndex(test_index)
+            positions = index.get_indexer(test_dt)
+            if bool((positions < 0).any()):
+                raise ValueError("ALPHA_HISTORY_OUTSIDE_PROFILE")
+            if len(positions) == 0:
+                return pd.Series([], index=test_index, name="signal_notional", dtype="float64")
+            end_pos = int(positions.max()) + 1
+            hist_slice = history.iloc[:end_pos]
+            vec, _intent = _evaluate_imported_v2_signals(
+                entrypoint=entrypoint,
+                contract=declaration,
+                market=hist_slice,
+                parameters=params,
+                seed=42,
+            )
+            return vec.reindex(test_dt).fillna(0.0).astype("float64").rename("signal_notional")
+
+        specification = SimpleNamespace(strategy_id=alpha_id, display_name=alpha_id, version=alpha_version_id,
+            default_timeframe=declaration["timeframes"][0], required_columns=tuple(required),
+            structural_contract=declaration, parameter_space=binding["parameter_space"])
+        return signal, specification, space
+
+    arrays = {column: tuple(float(v) for v in history[column]) for column in required}
 
     def signal(data, params, train_index, test_index, fold):
         # Per-bar contexts contain past/current bars only, never scoring future,
