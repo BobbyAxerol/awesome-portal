@@ -950,6 +950,12 @@ function ProtocolToggle({ draft, patch }: { draft: RunDraft; patch: (change: Par
   );
 }
 
+function isQ130RouteRecipe(recipe: import("./runRecipes").Recipe): boolean {
+  if (!recipe.enabled) return false;
+  const profileId = recipe.profile?.profileId ?? recipe.id;
+  return profileId.startsWith("q130.");
+}
+
 function QuantBt130ModeStrip({
   draft,
   patch,
@@ -972,9 +978,13 @@ function QuantBt130ModeStrip({
   const selectedSymbols = readQ130Symbols(draft);
   const symbolPool = Array.from(new Set([...OKX_CORE_5_SYMBOLS, ...selectedSymbols]));
   const mode5Recipe = recipes.find((r) => r.enabled && r.optimizationMode === "mode_5_full_robust") ?? null;
+  const q130RouteRecipe =
+    recipes.find((r) => isQ130RouteRecipe(r) && r.executionRoute === draft.executionRoute)
+    ?? recipes.find(isQ130RouteRecipe)
+    ?? null;
   const standardRecipe = recipes.find((r) => r.enabled && r.optimizationMode !== "mode_5_full_robust") ?? null;
   const mode5Trials = mode5Recipe?.profile?.trials ?? profile?.trials ?? null;
-  const mode5Unsupported = setupServed && recipes.length > 0 && mode5Recipe === null;
+  const mode5Unsupported = setupServed && recipes.length > 0 && mode5Recipe === null && q130RouteRecipe === null;
   const bestSibling = [...runnableSiblings].sort((a, b) => b.recipes - a.recipes)[0] ?? null;
 
   const toggleSymbol = (sym: string) => {
@@ -1019,6 +1029,18 @@ function QuantBt130ModeStrip({
           ...nextWf,
           ...(nextSplit ? { splitMode: nextSplit } : {}),
         },
+      });
+      return;
+    }
+    if (modeId === "mode5_fullset" && q130RouteRecipe) {
+      const recipePatch = q130RouteRecipe.patch(draft);
+      const curTrials = Number(draft.optunaTrials.trim());
+      const nextTrials = Number.isSafeInteger(curTrials) && curTrials >= 1 && curTrials <= 64 ? String(curTrials) : "8";
+      patch({
+        ...recipePatch,
+        ...baseModePatch,
+        optunaTrials: nextTrials,
+        earlyStopping: "",
       });
       return;
     }
@@ -1115,7 +1137,7 @@ function QuantBt130ModeStrip({
             ))}
           </select>
           <span className="mono text-[9.5px]" style={{ color: "var(--ink-faint)" }}>
-            {mode5Trials ? `Admitted Step 7 Trials ${mode5Trials.min}–${mode5Trials.max}` : "Set Step 7 Trials 1–64"}
+            {mode5Trials && !(q130RouteRecipe && !mode5Recipe) ? `Admitted Step 7 Trials ${mode5Trials.min}–${mode5Trials.max}` : "Admitted Step 7 Trials 1–64"}
           </span>
         </div>
       ) : null}
@@ -2017,31 +2039,43 @@ function ActiveContractAutoFixBar({
 }) {
   const activeProf = profile?.enabled ? profile : (defaultRecipe?.profile ?? null);
   const mode5Recipe = recipes.find((r) => r.enabled && r.optimizationMode === "mode_5_full_robust") ?? null;
+  const q130RouteRecipe =
+    recipes.find((r) => isQ130RouteRecipe(r) && r.executionRoute === draft.executionRoute)
+    ?? recipes.find(isQ130RouteRecipe)
+    ?? null;
   const standardRecipe = recipes.find((r) => r.enabled && r.optimizationMode !== "mode_5_full_robust") ?? null;
+  const isQ130RouteMode5 =
+    readQ130Mode(draft) === "mode5_fullset"
+    && (Boolean(activeProf?.profileId.startsWith("q130.")) || q130RouteRecipe !== null)
+    && mode5Recipe === null;
+  const effMinTrials = isQ130RouteMode5 ? 1 : (activeProf?.trials?.min ?? null);
+  const effMaxTrials = isQ130RouteMode5 ? 64 : (activeProf?.trials?.max ?? null);
 
   const issues: string[] = [];
   const esTrim = draft.earlyStopping.trim();
   const esNum = Number(esTrim);
   const trialNum = Number(draft.optunaTrials.trim());
-  const trialCeiling = activeProf?.trials?.max ?? (Number.isFinite(trialNum) && trialNum > 0 ? trialNum : 0);
+  const trialCeiling = effMaxTrials ?? (Number.isFinite(trialNum) && trialNum > 0 ? trialNum : 0);
 
   if (
     esTrim !== ""
     && (activeProf?.earlyStopping === "forbidden"
+      || isQ130RouteMode5
       || !Number.isFinite(esNum)
       || esNum <= 0
       || (trialCeiling > 0 && esNum > trialCeiling))
   ) {
-    issues.push(activeProf?.earlyStopping === "forbidden" ? "early stopping forbidden by active profile" : "early stopping out of trial bounds");
+    issues.push(activeProf?.earlyStopping === "forbidden" || isQ130RouteMode5 ? "early stopping forbidden by active profile" : "early stopping out of trial bounds");
   }
   if (
-    activeProf?.trials
+    effMinTrials !== null
+    && effMaxTrials !== null
     && (draft.optunaTrials.trim() === ""
       || !Number.isFinite(trialNum)
-      || trialNum < activeProf.trials.min
-      || trialNum > activeProf.trials.max)
+      || trialNum < effMinTrials
+      || trialNum > effMaxTrials)
   ) {
-    issues.push(`trials outside ${activeProf.trials.min}–${activeProf.trials.max}`);
+    issues.push(`trials outside ${effMinTrials}–${effMaxTrials}`);
   }
   if (activeProf?.seed.state === "fixed" && activeProf.seed.value !== null && draft.randomSeed.trim() !== String(activeProf.seed.value)) {
     issues.push(`seed must be ${activeProf.seed.value}`);
@@ -2065,7 +2099,7 @@ function ActiveContractAutoFixBar({
       issues.push("first OOS instant misaligned");
     }
   }
-  if (setupServed && recipes.length > 0 && readQ130Mode(draft) === "mode5_fullset" && mode5Recipe === null) {
+  if (setupServed && recipes.length > 0 && readQ130Mode(draft) === "mode5_fullset" && mode5Recipe === null && q130RouteRecipe === null) {
     issues.push("Mode 5 override unsupported on current version");
   }
 
@@ -2073,16 +2107,16 @@ function ActiveContractAutoFixBar({
 
   const handleAutoFix = () => {
     const nextPatch: Partial<RunDraft> = {};
-    if (setupServed && recipes.length > 0 && readQ130Mode(draft) === "mode5_fullset" && mode5Recipe === null) {
+    if (setupServed && recipes.length > 0 && readQ130Mode(draft) === "mode5_fullset" && mode5Recipe === null && q130RouteRecipe === null) {
       Object.assign(nextPatch, patchQ130Mode(draft, "standard"));
       if (standardRecipe) Object.assign(nextPatch, standardRecipe.patch(draft));
     }
     const effProf = activeProf;
     if (effProf) {
-      if (effProf.trials) {
+      if (effMinTrials !== null && effMaxTrials !== null) {
         const curT = Number(draft.optunaTrials.trim());
-        if (draft.optunaTrials.trim() === "" || !Number.isFinite(curT) || curT < effProf.trials.min || curT > effProf.trials.max) {
-          nextPatch.optunaTrials = String(effProf.trials.default ?? effProf.trials.min);
+        if (draft.optunaTrials.trim() === "" || !Number.isFinite(curT) || curT < effMinTrials || curT > effMaxTrials) {
+          nextPatch.optunaTrials = String(isQ130RouteMode5 ? 8 : (effProf.trials?.default ?? effMinTrials));
         }
       }
       if (effProf.seed.state === "fixed" && effProf.seed.value !== null) {
@@ -2137,8 +2171,8 @@ function ActiveContractAutoFixBar({
                 draft.protocol === "advanced" ? "walk-forward" : "3-window",
                 draft.optimizationMode || "auto",
                 draft.optimizationSchedule || "global",
-                activeProf?.trials ? `trials ${activeProf.trials.min}–${activeProf.trials.max}` : null,
-                activeProf?.earlyStopping === "forbidden" ? "early-stop off" : "early-stop optional",
+                effMinTrials !== null && effMaxTrials !== null ? `trials ${effMinTrials}–${effMaxTrials}` : null,
+                activeProf?.earlyStopping === "forbidden" || isQ130RouteMode5 ? "early-stop off" : "early-stop optional",
               ].filter(Boolean).join(" · ")}
         </span>
       </div>

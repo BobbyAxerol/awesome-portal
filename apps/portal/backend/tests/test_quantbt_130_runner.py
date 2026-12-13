@@ -337,3 +337,34 @@ def test_position_episodes_unwrap_single_column_2d_positions() -> None:
     assert {t["side"] for t in flat} == {"LONG", "SHORT"}
     result.positions = positions.to_numpy()
     assert len(_derive_trades_from_positions(result, data, equity)) == 2
+
+
+def test_run_portfolio_multi_symbol_accepts_target_mode() -> None:
+    """run_portfolio_multi_symbol must bind target_mode cleanly instead of raising NameError."""
+    import pandas as pd
+
+    idx = pd.date_range("2025-10-01", periods=4, freq="1h", tz="UTC")
+    frame = pd.DataFrame(
+        {
+            "open": [100.0, 101.0, 102.0, 103.0],
+            "high": [101.0, 102.0, 103.0, 104.0],
+            "low": [99.0, 100.0, 101.0, 102.0],
+            "close": [100.5, 101.5, 102.5, 103.5],
+            "volume": [10.0] * 4,
+        },
+        index=idx,
+    )
+
+    def _strat(df: pd.DataFrame) -> pd.Series:
+        return pd.Series([0.0, 1.0, 1.0, 0.0], index=df.index)
+
+    out = run_portfolio_multi_symbol(
+        strategy_fn=_strat,
+        data_by_symbol={"BTCUSDT": frame, "ETHUSDT": frame},
+        target_mode="signal_notional",
+        quantbt_module=_StubQuantBT,
+    )
+    assert out["mode"] == "portfolio_multi_symbol"
+    assert out["portfolio_mode"] == "longshort"
+    assert out["symbols"] == ["BTCUSDT", "ETHUSDT"]
+    assert "analytics" in out

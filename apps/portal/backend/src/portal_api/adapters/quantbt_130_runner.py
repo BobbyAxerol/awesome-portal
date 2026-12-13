@@ -1151,6 +1151,7 @@ def run_portfolio_multi_symbol(
     params: Mapping[str, object] | None = None,
     margin_config: AccountMarginConfig | None = None,
     portfolio_mode: str = "longshort",
+    target_mode: Literal["pct_equity", "signal_notional"] = "signal_notional",
     quantbt_module: Any | None = None,
 ) -> dict[str, Any]:
     """Evaluate a multi-symbol shared-account portfolio and cross-symbol attribution."""

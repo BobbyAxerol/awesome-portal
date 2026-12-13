@@ -511,4 +511,103 @@ describe("NewRun QuantBT 1.3.0 mode strip, basket selector, and account config p
     expect(current.optunaTrials).toBe("1");
     expect(current.optimizationConfigOverrides.q130_mode).toBeUndefined();
   });
+
+  it("keeps Mode 5 enabled on imported q130.* route profiles and accepts 1–64 trials without gate mismatch", () => {
+    const baseFixed = FIXED_OPTIONS.profiles[0]!;
+    const setupWithQ130 = {
+      ...structuredClone(FIXED_OPTIONS),
+      context: { alpha_version_id: "av_imported_1", dataset_id: "crypto-binance-1m", symbol: "BTCUSDT", timeframe: "1h" },
+      profiles: [
+        {
+          ...baseFixed,
+          profile_id: "q130.signal_notional.v1",
+          state: "ENABLED",
+          reason_code: null,
+          protocol: "three_window_decay",
+          execution_route: "signal_notional",
+          optimization_mode: "mode_1_decay",
+          optimization_schedule: "global",
+          trial_count: { min: 1, max: 1, default: 1 },
+          seed_policy: "REQUIRED",
+          random_seed: 42,
+          early_stopping_policy: "FORBIDDEN",
+          recipe: { key: "q130_sig", label: "Q130 · Signal Notional", rank: 1 },
+        },
+      ],
+    };
+
+    let current = baseDraft({
+      protocol: "three_window_decay",
+      executionRoute: "signal_notional",
+      optimizationMode: "mode_1_decay",
+      optimizationSchedule: "global",
+      optunaTrials: "1",
+      earlyStopping: "",
+    });
+    const view = render(
+      <NewRun
+        draft={current}
+        patch={(change) => {
+          current = { ...current, ...change };
+        }}
+        limits={LIMITS}
+        atlas={ATLAS}
+        atlasState={researchState({ kind: "ok", rowCount: 1 })}
+        setup={{ status: "served", options: setupWithQ130 as never, error: null, retry: vi.fn(), invalidate: vi.fn() }}
+        preflight={null}
+        preflightState={researchState({ kind: "ok", rowCount: 0 })}
+        onRunPreflight={vi.fn()}
+        mayCreateRun={false}
+        canSubmit={false}
+        created={null}
+        createState={researchState({ kind: "ok", rowCount: 0 })}
+        outcomeUnknown={false}
+        onSubmit={vi.fn()}
+        onRecheck={vi.fn()}
+      />,
+    );
+    fireEvent.click(document.querySelector('[data-step-pill="windows"]') as HTMLElement);
+    const mode5Btn = document.querySelector('[data-q130-mode="mode5_fullset"]') as HTMLButtonElement;
+    expect(mode5Btn.disabled).toBe(false);
+    fireEvent.click(mode5Btn);
+    expect(current.optimizationConfigOverrides.q130_mode).toBe("mode5_fullset");
+    expect(current.optunaTrials).toBe("1");
+
+    const propsFor = (draft: typeof current) => ({
+      draft,
+      patch: (change: Partial<typeof current>) => {
+        current = { ...current, ...change };
+      },
+      limits: LIMITS,
+      atlas: ATLAS,
+      atlasState: researchState({ kind: "ok" as const, rowCount: 1 }),
+      setup: { status: "served" as const, options: setupWithQ130 as never, error: null, retry: vi.fn(), invalidate: vi.fn() },
+      preflight: null,
+      preflightState: researchState({ kind: "ok" as const, rowCount: 0 }),
+      onRunPreflight: vi.fn(),
+      mayCreateRun: false,
+      canSubmit: false,
+      created: null,
+      createState: researchState({ kind: "ok" as const, rowCount: 0 }),
+      outcomeUnknown: false,
+      onSubmit: vi.fn(),
+      onRecheck: vi.fn(),
+    });
+
+    view.rerender(<NewRun {...propsFor(current)} />);
+    const fixBar = document.querySelector("[data-preflight-autofix-bar]") as HTMLElement;
+    expect(fixBar).not.toBeNull();
+    expect(fixBar.getAttribute("data-gate-issues")).toBe("0");
+    expect(fixBar.textContent).toContain("trials 1–64");
+
+    current = { ...current, optunaTrials: "16" };
+    view.rerender(<NewRun {...propsFor(current)} />);
+    expect(document.querySelector("[data-preflight-autofix-bar]")?.getAttribute("data-gate-issues")).toBe("0");
+
+    current = { ...current, optunaTrials: "99" };
+    view.rerender(<NewRun {...propsFor(current)} />);
+    expect(document.querySelector("[data-preflight-autofix-bar]")?.getAttribute("data-gate-issues")).toBe("1");
+    fireEvent.click(document.querySelector('[data-action="autofix-gates"]') as HTMLElement);
+    expect(current.optunaTrials).toBe("8");
+  });
 });
