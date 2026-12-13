@@ -470,4 +470,116 @@ describe("observed ON: the four TS caveats, no margin, lane off", () => {
     expect(capText).toContain("Partial cap 1,260,000.00 USDT · 1 uncapped");
     expect(screen.getByLabelText("Observed allocation ratio").textContent).toContain("Allocated vs Net funded");
   });
+
+  it("populates Contributors from observed portfolios and active alphas when fund dataset is absent", async () => {
+    const obs = structuredClone(cases.paper) as { figures: Array<Record<string, unknown>> };
+    const api: ExecutionApi = {
+      ...httpApi(),
+      withReadSignal: undefined,
+      getObservedOverview: vi.fn(async () => ({ ok: true as const, value: readObservedOverview(obs) as ObservedOverview })),
+      getObservedPortfolios: vi.fn(async () => ({
+        ok: true as const,
+        value: {
+          environment: "paper",
+          profileId: "PAPER_OKX_SWAP",
+          window: "90d" as const,
+          asOfMs: Date.parse("2026-12-13T06:00:00Z"),
+          portfolios: [
+            {
+              portfolioId: "b202-v203-paper-crossec-v1",
+              name: "Crossec V1 Paper",
+              baseCurrency: "USDT",
+              owner: null,
+              environments: ["paper"],
+              state: "ACTIVE",
+              nav: "999620.50",
+              netPnl: "-379.50",
+              returnFraction: "-0.0004",
+              maxDrawdownFraction: "-0.0040",
+              concentrationFraction: "1.0",
+              observedScore: { score: "68.4", band: "MODERATE" },
+              allocatedTotal: "750000",
+              balanceTotal: "999620.50",
+              balanceFree: "999620.50",
+              balanceLocked: "0",
+              windowDays: 90,
+              sourceKind: "CORE_OBSERVED" as const,
+              capitalFlow: {
+                currency: "USDT",
+                initialFunds: "600000",
+                addedFunds: "400000",
+                returnedCapital: "0",
+                nav: "999620.50",
+                budget: null,
+                allocatedTotal: "750000",
+                balanceTotal: "999620.50",
+                alphas: [
+                  {
+                    alphaId: "crossec-ema-pfl-v2",
+                    label: "Crossec EMA V2",
+                    deploymentId: "dep-1",
+                    accountId: "paper-okx-1",
+                    venue: "OKX",
+                    allocation: "500000",
+                    nav: "499620.50",
+                    balance: "499620.50",
+                    netPnl: "-379.50",
+                    initialFunds: "500000",
+                    returnedCapital: "0",
+                    isArchived: false,
+                    stale: false,
+                    effectiveAtMs: Date.parse("2026-12-13T06:00:00Z"),
+                    sourceKind: "CORE_OBSERVED" as const,
+                  },
+                ],
+              },
+            },
+            {
+              portfolioId: "pf-secondary",
+              name: "Grid Secondary",
+              baseCurrency: "USDT",
+              owner: null,
+              environments: ["paper"],
+              state: "ACTIVE",
+              nav: "250120.00",
+              netPnl: "120.00",
+              returnFraction: "0.0005",
+              maxDrawdownFraction: "0",
+              concentrationFraction: "1.0",
+              observedScore: null,
+              allocatedTotal: "250000",
+              balanceTotal: "250120.00",
+              balanceFree: "250120.00",
+              balanceLocked: "0",
+              windowDays: 90,
+              sourceKind: "CORE_OBSERVED" as const,
+              capitalFlow: {
+                currency: "USDT",
+                initialFunds: "250000",
+                addedFunds: "0",
+                returnedCapital: "0",
+                nav: "250120.00",
+                budget: null,
+                allocatedTotal: "250000",
+                balanceTotal: "250120.00",
+                alphas: [],
+              },
+            },
+          ],
+        },
+      })),
+    };
+    mount(api, true);
+    await loaded();
+    const pfTable = await screen.findByTestId("observed-contributors-portfolios");
+    expect(pfTable.textContent).toContain("Crossec V1 Paper");
+    expect(pfTable.textContent).toContain("75.0% share");
+    expect(pfTable.textContent).toContain("25.0% share");
+    expect(pfTable.textContent).toContain("68.4");
+    fireEvent.click(screen.getByRole("button", { name: "Alphas" }));
+    const alphaTable = await screen.findByTestId("observed-contributors-alphas");
+    expect(alphaTable.textContent).toContain("Crossec EMA V2");
+    expect(alphaTable.textContent).toContain("100.0% share");
+    expect(alphaTable.textContent).toContain("-379.50");
+  });
 });

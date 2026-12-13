@@ -531,6 +531,192 @@ function deniedActions(status: string, accessHref: string | undefined, to: (href
   return status === "denied" && accessHref ? <Link className="exec-ov-link" to={to(accessHref)}>See what you can access</Link> : undefined;
 }
 
+function fmtSignedMoney(exact: string | null | undefined, ccy: string): { text: string; tone?: "positive" | "negative"; num: number | null } {
+  if (exact === null || exact === undefined || exact === "") return { text: "—", num: null };
+  const n = Number(exact);
+  if (!Number.isFinite(n)) return { text: "—", num: null };
+  const base = seriesValueText({ unit: "MONEY", ratioScale: null, currency: ccy }, exact);
+  const tone = signTone(n);
+  return { text: withPlus(base, tone), tone, num: n };
+}
+
+function sharePercent(value: number, totalPositive: number): number | null {
+  if (totalPositive <= 0 || !Number.isFinite(value) || value <= 0) return null;
+  return Math.max(0, Math.min(100, (value / totalPositive) * 100));
+}
+
+function ContributorAllocCell({ exact, ccy, sharePct }: { exact: string | null | undefined; ccy: string; sharePct: number | null }) {
+  return (
+    <td className="exec-ov-contrib-num">
+      <span>{exact ? seriesValueText({ unit: "MONEY", ratioScale: null, currency: ccy }, exact) : "—"}</span>
+      {sharePct !== null ? (
+        <>
+          <span className="exec-ov-sub exec-ov-contrib-id">{sharePct.toFixed(1)}% share</span>
+          <span className="exec-ov-bar-track" aria-hidden="true">
+            <span className="exec-ov-bar" style={{ width: `${sharePct.toFixed(1)}%` }} />
+          </span>
+        </>
+      ) : null}
+    </td>
+  );
+}
+
+function ContributorPnlCell({ exact, ccy, maxAbs }: { exact: string | null | undefined; ccy: string; maxAbs: number }) {
+  const pnl = fmtSignedMoney(exact, ccy);
+  const barPct = maxAbs > 0 && pnl.num !== null ? Math.min(100, Math.round((Math.abs(pnl.num) / maxAbs) * 100)) : 0;
+  return (
+    <td className="exec-ov-contrib-num" data-tone={pnl.tone}>
+      <span title={exact ?? undefined}>{pnl.text}</span>
+      {maxAbs > 0 && pnl.num !== null ? (
+        <span className="exec-ov-bar-track" aria-hidden="true">
+          <span className="exec-ov-bar" data-neg={pnl.num < 0 ? "true" : undefined} style={{ width: `${barPct}%` }} />
+        </span>
+      ) : null}
+    </td>
+  );
+}
+
+function groupAndRank<T>(
+  items: readonly T[],
+  currencyOf: (item: T) => string,
+  allocOf: (item: T) => number,
+  pnlOf: (item: T) => number,
+) {
+  const byCcy = new Map<string, T[]>();
+  for (const item of items) {
+    const ccy = currencyOf(item);
+    byCcy.set(ccy, [...(byCcy.get(ccy) ?? []), item]);
+  }
+  return [...byCcy.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([ccy, list]) => {
+      const sorted = [...list].sort((a, b) => Math.abs(allocOf(b)) - Math.abs(allocOf(a)));
+      const totalAlloc = sorted.reduce((acc, item) => {
+        const v = allocOf(item);
+        return acc + (Number.isFinite(v) && v > 0 ? v : 0);
+      }, 0);
+      const maxAbsPnl = sorted.reduce((acc, item) => {
+        const v = pnlOf(item);
+        return Number.isFinite(v) ? Math.max(acc, Math.abs(v)) : acc;
+      }, 0);
+      return { ccy, sorted, totalAlloc, maxAbsPnl };
+    });
+}
+
+function ObservedOverviewContributors({
+  portfolios,
+  tab,
+  linkOf,
+}: {
+  portfolios: readonly ObservedPortfolioItem[];
+  tab: "portfolios" | "alphas";
+  linkOf: (href: string) => string;
+}) {
+  if (tab === "portfolios") {
+    const groups = groupAndRank(
+      portfolios,
+      (p) => p.baseCurrency || p.capitalFlow.currency || "USDT",
+      (p) => Number(p.allocatedTotal ?? 0),
+      (p) => Number(p.netPnl ?? 0),
+    );
+    return (
+      <div className="exec-ov-contrib-wrap" data-testid="observed-contributors-portfolios">
+        <table className="exec-ov-contrib" aria-label="Observed contributors by portfolio">
+          <thead>
+            <tr>
+              <th scope="col">Portfolio</th>
+              <th scope="col">Basis</th>
+              <th scope="col" className="exec-ov-contrib-num">Allocated / Share</th>
+              <th scope="col" className="exec-ov-contrib-num">Net PnL</th>
+              <th scope="col" className="exec-ov-contrib-num">Return</th>
+              <th scope="col" className="exec-ov-contrib-num">Score</th>
+            </tr>
+          </thead>
+          <tbody>
+            {groups.flatMap(({ ccy, sorted, totalAlloc, maxAbsPnl }) =>
+              sorted.map((p) => {
+                const retNum = p.returnFraction !== null && p.returnFraction !== "" ? Number(p.returnFraction) : NaN;
+                const retTone = Number.isFinite(retNum) ? signTone(retNum) : undefined;
+                const retText = Number.isFinite(retNum) ? `${retNum > 0 ? "+" : ""}${(retNum * 100).toFixed(2)}%` : "—";
+                return (
+                  <tr key={p.portfolioId}>
+                    <th scope="row">
+                      <Link className="exec-ov-link" to={linkOf(`/deployments/portfolios/${encodeURIComponent(p.portfolioId)}`)}>
+                        {p.name}
+                      </Link>
+                      {!isOpaqueId(p.portfolioId) && p.portfolioId !== p.name ? (
+                        <span className="exec-ov-sub exec-ov-contrib-id">{p.portfolioId}</span>
+                      ) : null}
+                    </th>
+                    <td className="exec-ov-contrib-part">{ccy} · {p.environments.map((e) => ENV_WORD[e] ?? humanize(e)).join("/")}</td>
+                    <ContributorAllocCell exact={p.allocatedTotal} ccy={ccy} sharePct={sharePercent(Number(p.allocatedTotal ?? 0), totalAlloc)} />
+                    <ContributorPnlCell exact={p.netPnl} ccy={ccy} maxAbs={maxAbsPnl} />
+                    <td className="exec-ov-contrib-num" data-tone={retTone}>{retText}</td>
+                    <td className="exec-ov-contrib-num">
+                      {p.observedScore ? `${p.observedScore.score} · ${humanize(p.observedScore.band)}` : humanize(p.state)}
+                    </td>
+                  </tr>
+                );
+              }),
+            )}
+          </tbody>
+        </table>
+      </div>
+    );
+  }
+
+  const alphaEntries = portfolios.flatMap((p) => {
+    const ccy = p.baseCurrency || p.capitalFlow.currency || "USDT";
+    return (p.capitalFlow.alphas ?? [])
+      .filter((a) => !a.isArchived)
+      .map((a) => ({ alpha: a, portfolio: p, ccy }));
+  });
+  if (alphaEntries.length === 0) {
+    return <p className="exec-ov-na">No active alpha allocations reported in this environment.</p>;
+  }
+  const groups = groupAndRank(
+    alphaEntries,
+    (item) => item.ccy,
+    (item) => Number(item.alpha.allocation ?? 0),
+    (item) => Number(item.alpha.netPnl ?? 0),
+  );
+  return (
+    <div className="exec-ov-contrib-wrap" data-testid="observed-contributors-alphas">
+      <table className="exec-ov-contrib" aria-label="Observed contributors by alpha">
+        <thead>
+          <tr>
+            <th scope="col">Alpha</th>
+            <th scope="col">Portfolio · Basis</th>
+            <th scope="col" className="exec-ov-contrib-num">Allocated / Share</th>
+            <th scope="col" className="exec-ov-contrib-num">Net PnL</th>
+            <th scope="col" className="exec-ov-contrib-num">State</th>
+          </tr>
+        </thead>
+        <tbody>
+          {groups.flatMap(({ ccy, sorted, totalAlloc, maxAbsPnl }) =>
+            sorted.map(({ alpha, portfolio }) => (
+              <tr key={`${portfolio.portfolioId}:${alpha.deploymentId}`}>
+                <th scope="row">
+                  <Link className="exec-ov-link" to={linkOf(`/deployments/alphas/${encodeURIComponent(alpha.alphaId)}`)}>
+                    {alpha.label || alpha.alphaId}
+                  </Link>
+                  {!isOpaqueId(alpha.alphaId) && alpha.alphaId !== alpha.label ? (
+                    <span className="exec-ov-sub exec-ov-contrib-id">{alpha.alphaId}</span>
+                  ) : null}
+                </th>
+                <td className="exec-ov-contrib-part">{portfolio.name} · {ccy}</td>
+                <ContributorAllocCell exact={alpha.allocation} ccy={ccy} sharePct={sharePercent(Number(alpha.allocation ?? 0), totalAlloc)} />
+                <ContributorPnlCell exact={alpha.netPnl} ccy={ccy} maxAbs={maxAbsPnl} />
+                <td className="exec-ov-contrib-num">{alpha.stale ? "Stale" : "Active"}{alpha.venue ? ` · ${alpha.venue}` : ""}</td>
+              </tr>
+            )),
+          )}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export default function OverviewScreen({ api, workspaceId, sseFactory, accessHref, observed }: OverviewScreenProps) {
   const [params] = useSearchParams();
   const [autoRefresh, setAutoRefresh] = useState(true);
@@ -627,6 +813,7 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
   // Package 5: a bounded group page (never the 1 MiB budget raised, never a silent cut); the cursors are the opaque ones of the answer on screen and
   // are dropped the moment the workspace, environment, window, grouping, filter, sort or limit changes (the question key below).
   const [contribBy, setContribBy] = useState<ContributorsField>(CONTRIBUTORS_GROUP_FIELD);
+  const [obsContribTab, setObsContribTab] = useState<"portfolios" | "alphas">("portfolios");
   const pageKey = JSON.stringify([workspaceId ?? null, url.value.env, url.value.window, contribBy, CONTRIBUTORS_GROUP_LIMIT]);
   const [groupCursor, setGroupCursor] = useState<{ key: string; direction: "after" | "before"; cursor: string } | null>(null);
   // A cursor never outlives its question: leaving it (and coming back) starts at the first page.
@@ -1323,18 +1510,33 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
             </p>
           </SectionPanel>
         )}
-        <SectionPanel
-          title="Contributors"
-          lead={portfolioOffered ? (
-            <span className="exec-ov-seg" role="group" aria-label="Contributors grouping">
-              <button type="button" className="exec-ov-segbtn" aria-pressed={contribBy === CONTRIBUTORS_GROUP_FIELD ? "true" : "false"} onClick={() => setContribBy(CONTRIBUTORS_GROUP_FIELD)}>Amount</button>
-              <button type="button" className="exec-ov-segbtn" aria-pressed={contribBy === CONTRIBUTORS_PORTFOLIO_FIELD ? "true" : "false"} onClick={() => setContribBy(CONTRIBUTORS_PORTFOLIO_FIELD)}>Portfolios</button>
-            </span>
-          ) : undefined}
-          aside={contributors.kind === "ready" ? `Net PnL by ${contribBy === CONTRIBUTORS_PORTFOLIO_FIELD && portfolioOffered ? "portfolio" : "alpha"} · window ${url.value.window}` : "Amount · Return · Score"}
-        >
-          <ContributorsBody view={contributors} pager={contributorsPager} linkOf={(field, id) => ctx(field === "portfolio_id" ? `/deployments/portfolios/${encodeURIComponent(id)}` : `/deployments/alphas/${encodeURIComponent(id)}`)} />
-        </SectionPanel>
+        {(() => {
+          const obsPortfolios = observedPortfoliosRead.value?.portfolios ?? [];
+          const useObservedContributors = contributors.kind !== "ready" && obsPortfolios.length > 0;
+          return (
+            <SectionPanel
+              title="Contributors"
+              lead={portfolioOffered ? (
+                <span className="exec-ov-seg" role="group" aria-label="Contributors grouping">
+                  <button type="button" className="exec-ov-segbtn" aria-pressed={contribBy === CONTRIBUTORS_GROUP_FIELD ? "true" : "false"} onClick={() => setContribBy(CONTRIBUTORS_GROUP_FIELD)}>Amount</button>
+                  <button type="button" className="exec-ov-segbtn" aria-pressed={contribBy === CONTRIBUTORS_PORTFOLIO_FIELD ? "true" : "false"} onClick={() => setContribBy(CONTRIBUTORS_PORTFOLIO_FIELD)}>Portfolios</button>
+                </span>
+              ) : useObservedContributors ? (
+                <span className="exec-ov-seg" role="group" aria-label="Contributors grouping">
+                  <button type="button" className="exec-ov-segbtn" aria-pressed={obsContribTab === "portfolios" ? "true" : "false"} onClick={() => setObsContribTab("portfolios")}>Portfolios</button>
+                  <button type="button" className="exec-ov-segbtn" aria-pressed={obsContribTab === "alphas" ? "true" : "false"} onClick={() => setObsContribTab("alphas")}>Alphas</button>
+                </span>
+              ) : undefined}
+              aside={contributors.kind === "ready" ? `Net PnL by ${contribBy === CONTRIBUTORS_PORTFOLIO_FIELD && portfolioOffered ? "portfolio" : "alpha"} · window ${url.value.window}` : useObservedContributors ? "Allocated share · Net PnL · Return · Score · Observed" : "Amount · Return · Score"}
+            >
+              {useObservedContributors ? (
+                <ObservedOverviewContributors portfolios={obsPortfolios} tab={obsContribTab} linkOf={ctx} />
+              ) : (
+                <ContributorsBody view={contributors} pager={contributorsPager} linkOf={(field, id) => ctx(field === "portfolio_id" ? `/deployments/portfolios/${encodeURIComponent(id)}` : `/deployments/alphas/${encodeURIComponent(id)}`)} />
+              )}
+            </SectionPanel>
+          );
+        })()}
       </div>
 
       <SectionPanel title="Current by currency" aside="Fleet summary, current, not narrowed by the environment or window above" flush>
