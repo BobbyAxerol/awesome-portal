@@ -19,10 +19,15 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import math
+import os
 import re
+import tempfile
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any, Mapping
+from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -333,6 +338,92 @@ def _snapshot_family(market: PreparedMarketData) -> DataFamily:
         ),
         quality=QualityProfile(max_gap_ratio=0.05, max_duplicate_rows=0),
     )
+
+
+Q130_MULTI_SYMBOL_ROUTES = frozenset({"portfolio", "basket", "arbitrage"})
+
+
+def normalize_q130_symbol_alias(
+    raw_symbol: str,
+    available_symbols: set[str] | frozenset[str] = frozenset(),
+) -> str:
+    """Resolve an OKX/Binance symbol alias against known dataset symbols."""
+    sym = str(raw_symbol).strip().upper()
+    if not sym or not available_symbols or sym in available_symbols:
+        return sym
+    if sym.endswith("USDT") and not sym.endswith("-USDT-SWAP"):
+        base = sym[:-4]
+        for candidate in (f"{base}-USDT-SWAP", f"{base}-USDT"):
+            if candidate in available_symbols:
+                return candidate
+    if sym.endswith("-USDT-SWAP"):
+        candidate = f"{sym[:-10]}USDT"
+        if candidate in available_symbols:
+            return candidate
+    if sym.endswith("-USDT"):
+        candidate = f"{sym[:-5]}USDT"
+        if candidate in available_symbols:
+            return candidate
+    return sym
+
+
+def resolve_q130_symbol_candidates(
+    *,
+    requested_spec: Mapping[str, Any],
+    primary_symbol: str,
+    dataset_id: str,
+    available_symbols: tuple[str, ...] | list[str] = (),
+    q130_symbols: tuple[str, ...] | list[str] | None = None,
+    max_symbols: int = 8,
+) -> list[str]:
+    """Return ordered unique target symbols (primary first), topping up siblings when needed."""
+    avail_list = [str(item).strip().upper() for item in available_symbols if str(item).strip()]
+    avail_set = set(avail_list)
+    primary = normalize_q130_symbol_alias(primary_symbol, avail_set) or str(primary_symbol).strip().upper()
+
+    opt_cfg = requested_spec.get("optimization_config")
+    opt_map = opt_cfg if isinstance(opt_cfg, Mapping) else {}
+    raw_list: list[str] = []
+    if q130_symbols:
+        raw_list.extend(str(item) for item in q130_symbols)
+    else:
+        raw_opt = opt_map.get("q130_symbols")
+        top_syms = requested_spec.get("symbols")
+        if isinstance(raw_opt, str) and raw_opt.strip():
+            raw_list.extend(part.strip() for part in raw_opt.split(",") if part.strip())
+        elif isinstance(raw_opt, (list, tuple)):
+            raw_list.extend(str(item) for item in raw_opt)
+        elif isinstance(top_syms, (list, tuple)):
+            raw_list.extend(str(item) for item in top_syms)
+
+    route_params = requested_spec.get("route_params")
+    route_map = route_params if isinstance(route_params, Mapping) else {}
+    arb_cfg = route_map.get("arbitrage")
+    if isinstance(arb_cfg, Mapping):
+        leg_b = arb_cfg.get("leg_b_symbol")
+        if isinstance(leg_b, str) and leg_b.strip():
+            raw_list.append(leg_b.strip())
+
+    resolved: list[str] = [primary] if primary else []
+    for raw_sym in raw_list:
+        candidate = normalize_q130_symbol_alias(raw_sym, avail_set)
+        if candidate and candidate not in resolved:
+            resolved.append(candidate)
+
+    if len(resolved) < 2:
+        defaults = (
+            ("BTC-USDT-SWAP", "ETH-USDT-SWAP", "SOL-USDT-SWAP", "DOGE-USDT-SWAP", "BNB-USDT-SWAP")
+            if "okx" in dataset_id.lower() or primary.endswith("-SWAP")
+            else ("BTCUSDT", "ETHUSDT", "SOLUSDT", "DOGEUSDT", "BNBUSDT")
+        )
+        for fallback in (*defaults, *avail_list):
+            candidate = normalize_q130_symbol_alias(fallback, avail_set)
+            if candidate and candidate not in resolved and (not avail_set or candidate in avail_set):
+                resolved.append(candidate)
+            if len(resolved) >= min(5, max_symbols):
+                break
+
+    return resolved[:max_symbols]
 
 
 def _route_capability(
@@ -1587,6 +1678,19 @@ class ResearchPreflightSnapshotService:
             ("resource-estimate", resource),
         ):
             _assert_metadata_bound(label, value)
+        if not observed_vn:
+            self._materialize_q130_sibling_snapshots(
+                primary_snapshot_id=identity.snapshot_id,
+                requested=requested,
+                dataset_id=dataset_id,
+                primary_symbol=symbol,
+                timeframe=timeframe,
+                protocol=protocol,
+                query_start=query_start,
+                logical_end=logical_end,
+                query_digest=query_digest,
+                required_columns=required_columns,
+            )
         return {
             "schema_version": PREFLIGHT_SNAPSHOT_SCHEMA_VERSION,
             "requested_spec_digest": claimed_digest,
@@ -1599,6 +1703,151 @@ class ResearchPreflightSnapshotService:
             "resource_estimate": resource,
             "capability": capability,
         }
+
+    def _materialize_q130_sibling_snapshots(
+        self,
+        *,
+        primary_snapshot_id: str,
+        requested: Mapping[str, object],
+        dataset_id: str,
+        primary_symbol: str,
+        timeframe: str,
+        protocol: str,
+        query_start: pd.Timestamp,
+        logical_end: pd.Timestamp,
+        query_digest: str,
+        required_columns: tuple[str, ...],
+    ) -> None:
+        """Seal sibling-symbol snapshots in SnapshotStore for confined multi-symbol QuantBT 1.3.0 workers."""
+        execution_route = str(requested.get("execution_route") or "signal_notional")
+        opt_cfg = requested.get("optimization_config")
+        opt_map = opt_cfg if isinstance(opt_cfg, Mapping) else {}
+        q130_mode = str(opt_map.get("q130_mode") or "standard")
+        if (
+            execution_route not in Q130_MULTI_SYMBOL_ROUTES
+            and q130_mode != "portfolio_multi_symbol"
+            and protocol != "portfolio_multi_symbol"
+        ):
+            return
+
+        available_symbols: list[str] = []
+        try:
+            from portal_api.services.research_dataset_catalog import build_research_dataset_catalog
+
+            catalog = build_research_dataset_catalog(self.provider)
+            ds_entry = next(
+                (ds for ds in catalog.get("datasets", []) if isinstance(ds, Mapping) and ds.get("dataset_id") == dataset_id),
+                None,
+            )
+            if isinstance(ds_entry, Mapping):
+                sym_block = ds_entry.get("symbols")
+                sym_items = sym_block.get("items", []) if isinstance(sym_block, Mapping) else []
+                available_symbols = [
+                    str(item["symbol"]).upper()
+                    for item in sym_items
+                    if isinstance(item, Mapping) and item.get("symbol")
+                ]
+        except Exception:
+            available_symbols = []
+
+        resolved = resolve_q130_symbol_candidates(
+            requested_spec=requested,
+            primary_symbol=primary_symbol,
+            dataset_id=dataset_id,
+            available_symbols=available_symbols,
+        )
+        siblings = [sym for sym in resolved if sym != primary_symbol][:7]
+        if not siblings:
+            return
+
+        siblings_dir = self.snapshots.root / "q130-siblings"
+        siblings_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+        manifest_path = siblings_dir / f"{primary_snapshot_id}.json"
+        existing_symbols: dict[str, dict[str, str]] = {}
+        if manifest_path.is_file():
+            try:
+                loaded_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                raw_syms = loaded_manifest.get("symbols") if isinstance(loaded_manifest, Mapping) else None
+                if isinstance(raw_syms, Mapping):
+                    for key, val in raw_syms.items():
+                        if isinstance(key, str) and isinstance(val, Mapping):
+                            sid = val.get("snapshot_id")
+                            chash = val.get("content_hash")
+                            if isinstance(sid, str) and isinstance(chash, str):
+                                existing_symbols[key.upper()] = {"snapshot_id": sid, "content_hash": chash}
+            except (OSError, ValueError):
+                existing_symbols = {}
+
+        logger = logging.getLogger(__name__)
+        updated = False
+        for sym in siblings:
+            cached = existing_symbols.get(sym)
+            if cached is not None:
+                try:
+                    cached_id, _ = self.snapshots.describe(cached["snapshot_id"])
+                    if cached_id.content_hash == cached["content_hash"]:
+                        continue
+                except DataCatalogError:
+                    pass
+            try:
+                loaded = self.provider.load(
+                    MarketDataQuery(
+                        dataset_id=dataset_id,
+                        symbol=sym,
+                        timeframe=timeframe,
+                        start=query_start,
+                        end_exclusive=logical_end,
+                        columns=PREFLIGHT_REQUIRED_COLUMNS,
+                    )
+                )
+                if len(loaded.frame) < 2 or len(loaded.frame) > PREFLIGHT_MAXIMUM_SNAPSHOT_ROWS:
+                    continue
+                if any(col not in loaded.frame.columns for col in required_columns):
+                    continue
+                sub_frame = loaded.frame.loc[:, list(required_columns)].copy()
+                sub_lineage = (
+                    "contract:research.preflight-snapshot.v1",
+                    f"dataset:{dataset_id}",
+                    f"symbol:{sym}",
+                    f"timeframe:{timeframe}",
+                    f"source-content:{loaded.content_hash}",
+                    f"source-manifest:{_source_manifest_digest(loaded)}",
+                    f"query:{query_digest}",
+                )
+                sub_identity, _ = self.snapshots.register(
+                    frame=sub_frame,
+                    family=_snapshot_family(loaded),
+                    lineage=sub_lineage,
+                    expected_frequency=timeframe,
+                )
+                existing_symbols[sym] = {
+                    "snapshot_id": sub_identity.snapshot_id,
+                    "content_hash": sub_identity.content_hash,
+                }
+                updated = True
+            except Exception as exc:
+                logger.warning("skipping q130 sibling snapshot %s during preflight (%s)", sym, exc)
+                continue
+
+        if not existing_symbols or (manifest_path.is_file() and not updated):
+            return
+        payload_doc = {
+            "schema_version": "research.q130-siblings.v1",
+            "primary_snapshot_id": primary_snapshot_id,
+            "dataset_id": dataset_id,
+            "timeframe": timeframe,
+            "symbols": existing_symbols,
+        }
+        tmp_fd, tmp_name = tempfile.mkstemp(prefix=f".{primary_snapshot_id}.", dir=siblings_dir)
+        tmp_path = Path(tmp_name)
+        try:
+            with os.fdopen(tmp_fd, "w", encoding="utf-8") as handle:
+                handle.write(json.dumps(payload_doc, sort_keys=True, separators=(",", ":")))
+            os.chmod(tmp_path, 0o600)
+            os.replace(tmp_path, manifest_path)
+        finally:
+            if tmp_path.exists():
+                tmp_path.unlink(missing_ok=True)
 
 
 __all__ = [

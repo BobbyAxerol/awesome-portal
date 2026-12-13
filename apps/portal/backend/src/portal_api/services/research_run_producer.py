@@ -58,6 +58,10 @@ from portal_api.domain.research_whatif_profile import WHATIF_PROFILE_DIGEST, WHA
 from portal_api.domain.research_vn_observed_fixed_profile import vn_source_instant, vn_observed_fixed_enabled
 from portal_api.serialization import canonicalize
 from portal_api.services.data_catalog import DataCatalogError, SnapshotStore
+from portal_api.services.research_preflight_snapshot import (
+    normalize_q130_symbol_alias,
+    resolve_q130_symbol_candidates,
+)
 from portal_api.services.research_supervisor import (
     DELTA_WFO_CHILD_LIMITS,
     DELTA_WFO_PREVIEW_LONG_CHILD_LIMITS,
@@ -509,6 +513,7 @@ class ResearchRunProducerExecutor:
         primary_tape_path: Path,
         job_directory: Path,
         end_exclusive: pd.Timestamp,
+        snapshot_id: str | None = None,
     ) -> dict[str, Path]:
         """Materialize holdout-free sibling symbol parquets for portfolio, basket, and arbitrage routes."""
         if not q130_exec:
@@ -516,16 +521,6 @@ class ResearchRunProducerExecutor:
         route = str(q130_exec.get("execution_route") or "signal_notional")
         q130_mode = str(q130_exec.get("q130_mode") or "standard")
         if route not in {"portfolio", "basket", "arbitrage"} and q130_mode != "portfolio_multi_symbol":
-            return {}
-
-        provider = self.market_data_provider
-        if provider is None and os.getenv("PORTAL_HISTORICAL_DATA_MODE", "disabled").strip().lower() in {"optional", "required"}:
-            try:
-                from portal_api.main import _default_provider
-                provider = _default_provider()
-            except Exception:
-                provider = None
-        if provider is None:
             return {}
 
         data_cfg = requested_spec.get("data") if isinstance(requested_spec.get("data"), Mapping) else {}
@@ -539,9 +534,95 @@ class ResearchRunProducerExecutor:
         if primary_df.empty:
             return {}
         query_start = pd.Timestamp(primary_df.index.min())
-        if query_start.tzinfo is None:
-            query_start = query_start.tz_localize("UTC")
+        q_start_utc = query_start.tz_convert("UTC") if query_start.tzinfo is not None else query_start.tz_localize("UTC")
+        end_utc = end_exclusive.tz_convert("UTC") if end_exclusive.tzinfo is not None else end_exclusive.tz_localize("UTC")
         columns = tuple(str(col) for col in primary_df.columns)
+        logger = logging.getLogger(__name__)
+        extra_paths: dict[str, Path] = {}
+        file_idx = 1
+
+        # Stage 1: read sealed preflight sibling snapshots (preserves worker confinement with zero /data mount).
+        if snapshot_id and re.fullmatch(r"dss_[0-9a-f]{32}", snapshot_id):
+            manifest_path = self.snapshots.root / "q130-siblings" / f"{snapshot_id}.json"
+            if manifest_path.is_file():
+                try:
+                    manifest_doc = json.loads(manifest_path.read_text(encoding="utf-8"))
+                except (OSError, ValueError) as exc:
+                    logger.warning("unreadable q130 sibling manifest for %s (%s)", snapshot_id, exc)
+                    manifest_doc = None
+                raw_symbols = manifest_doc.get("symbols") if isinstance(manifest_doc, Mapping) else None
+                if isinstance(raw_symbols, Mapping) and raw_symbols:
+                    manifest_refs: dict[str, tuple[str, str]] = {}
+                    for raw_sym, meta in raw_symbols.items():
+                        if not isinstance(raw_sym, str) or not isinstance(meta, Mapping):
+                            continue
+                        sub_sid = meta.get("snapshot_id")
+                        sub_hash = meta.get("content_hash")
+                        if (
+                            isinstance(sub_sid, str)
+                            and re.fullmatch(r"dss_[0-9a-f]{32}", sub_sid)
+                            and isinstance(sub_hash, str)
+                            and re.fullmatch(r"[0-9a-f]{64}", sub_hash)
+                        ):
+                            manifest_refs[raw_sym.strip().upper()] = (sub_sid, sub_hash)
+                    avail_keys = sorted(manifest_refs.keys())
+                    ordered = resolve_q130_symbol_candidates(
+                        requested_spec=requested_spec,
+                        primary_symbol=primary_symbol,
+                        dataset_id=dataset_id,
+                        available_symbols=avail_keys,
+                        q130_symbols=list(q130_exec.get("q130_symbols") or []),
+                    )
+                    for extra_key in avail_keys:
+                        if extra_key not in ordered:
+                            ordered.append(extra_key)
+                    primary_alias = normalize_q130_symbol_alias(primary_symbol, set(avail_keys))
+                    for sym in ordered:
+                        if sym in {primary_symbol, primary_alias} or sym in extra_paths:
+                            continue
+                        ref = manifest_refs.get(sym)
+                        if ref is None:
+                            continue
+                        sub_sid, sub_hash = ref
+                        try:
+                            sub_identity, _ = self.snapshots.describe(sub_sid)
+                            if sub_identity.content_hash != sub_hash:
+                                logger.warning("q130 sibling snapshot %s hash mismatch", sub_sid)
+                                continue
+                            sub_frame_path = self.snapshots.snapshot_path(sub_sid) / "frame.parquet"
+                            if not sub_frame_path.is_file() or _sha256_file(sub_frame_path) != sub_hash:
+                                logger.warning("q130 sibling snapshot %s bytes hash mismatch", sub_sid)
+                                continue
+                            sub_df = pd.read_parquet(sub_frame_path)
+                            if sub_df.empty or any(col not in sub_df.columns for col in columns):
+                                continue
+                            idx_utc = pd.DatetimeIndex(pd.to_datetime(sub_df.index, utc=True))
+                            mask = (idx_utc >= q_start_utc) & (idx_utc < end_utc)
+                            bounded_df = sub_df.loc[mask, list(columns)].copy()
+                            if len(bounded_df) < 2:
+                                continue
+                            safe_name = re.sub(r"[^A-Za-z0-9._-]+", "_", sym)
+                            out_path = job_directory / f"symbol_{file_idx}_{safe_name}.parquet"
+                            bounded_df.to_parquet(out_path, index=True)
+                            os.chmod(out_path, 0o600)
+                            extra_paths[sym] = out_path
+                            file_idx += 1
+                            if len(extra_paths) >= 7:
+                                break
+                        except Exception as exc:
+                            logger.warning("skipping q130 sibling snapshot %s (%s)", sym, exc)
+                            continue
+
+        # Stage 2: optional direct HMD provider fallback when enabled/injected (e.g. unit tests or in-process runs).
+        provider = self.market_data_provider
+        if provider is None and os.getenv("PORTAL_HISTORICAL_DATA_MODE", "disabled").strip().lower() in {"optional", "required"}:
+            try:
+                from portal_api.main import _default_provider
+                provider = _default_provider()
+            except Exception:
+                provider = None
+        if provider is None or len(extra_paths) >= 7:
+            return extra_paths
 
         available_symbols: list[str] = []
         try:
@@ -558,54 +639,18 @@ class ResearchRunProducerExecutor:
             available_symbols = []
 
         avail_set = set(available_symbols)
-
-        def resolve_symbol(raw_sym: str) -> str:
-            sym = raw_sym.strip().upper()
-            if not avail_set or sym in avail_set:
-                return sym
-            if sym.endswith("USDT") and not sym.endswith("-USDT-SWAP"):
-                base = sym[:-4]
-                for cand in (f"{base}-USDT-SWAP", f"{base}-USDT"):
-                    if cand in avail_set:
-                        return cand
-            if sym.endswith("-USDT-SWAP"):
-                cand = sym.replace("-USDT-SWAP", "USDT")
-                if cand in avail_set:
-                    return cand
-            return sym
-
-        raw_list = list(q130_exec.get("q130_symbols") or [primary_symbol])
-        route_params = q130_exec.get("route_params") if isinstance(q130_exec.get("route_params"), Mapping) else {}
-        arb_cfg = route_params.get("arbitrage") if isinstance(route_params.get("arbitrage"), Mapping) else {}
-        leg_b = arb_cfg.get("leg_b_symbol")
-        if isinstance(leg_b, str) and leg_b.strip():
-            raw_list.append(leg_b.strip().upper())
-
-        resolved: list[str] = []
-        for sym in raw_list:
-            cand = resolve_symbol(str(sym))
-            if cand and cand not in resolved:
-                resolved.append(cand)
-        if primary_symbol not in resolved:
-            resolved.insert(0, primary_symbol)
-
-        if len(resolved) < 2:
-            defaults = (
-                ("BTC-USDT-SWAP", "ETH-USDT-SWAP", "SOL-USDT-SWAP", "DOGE-USDT-SWAP", "BNB-USDT-SWAP")
-                if "okx" in dataset_id.lower() or primary_symbol.endswith("-SWAP")
-                else ("BTCUSDT", "ETHUSDT", "SOLUSDT", "DOGEUSDT", "BNBUSDT")
-            )
-            for d_sym in (*defaults, *available_symbols):
-                d_norm = resolve_symbol(d_sym)
-                if d_norm and d_norm not in resolved and (not avail_set or d_norm in avail_set):
-                    resolved.append(d_norm)
-                if len(resolved) >= 5:
-                    break
+        resolved = resolve_q130_symbol_candidates(
+            requested_spec=requested_spec,
+            primary_symbol=primary_symbol,
+            dataset_id=dataset_id,
+            available_symbols=available_symbols,
+            q130_symbols=list(q130_exec.get("q130_symbols") or []),
+        )
+        primary_alias = normalize_q130_symbol_alias(primary_symbol, avail_set)
 
         from portal_api.adapters.market_data import MarketDataQuery
-        extra_paths: dict[str, Path] = {}
-        for idx, sym in enumerate(resolved[:8]):
-            if sym == primary_symbol:
+        for sym in resolved[:8]:
+            if sym in {primary_symbol, primary_alias} or sym in extra_paths:
                 continue
             try:
                 loaded = provider.load(
@@ -613,8 +658,8 @@ class ResearchRunProducerExecutor:
                         dataset_id=dataset_id,
                         symbol=sym,
                         timeframe=timeframe,
-                        start=query_start,
-                        end_exclusive=end_exclusive,
+                        start=q_start_utc,
+                        end_exclusive=end_utc,
                         columns=columns,
                     )
                 )
@@ -622,12 +667,15 @@ class ResearchRunProducerExecutor:
                 if len(sub_frame) < 2:
                     continue
                 safe_name = re.sub(r"[^A-Za-z0-9._-]+", "_", sym)
-                out_path = job_directory / f"symbol_{idx}_{safe_name}.parquet"
+                out_path = job_directory / f"symbol_{file_idx}_{safe_name}.parquet"
                 sub_frame.to_parquet(out_path, index=True)
                 os.chmod(out_path, 0o600)
                 extra_paths[sym] = out_path
+                file_idx += 1
+                if len(extra_paths) >= 7:
+                    break
             except Exception as exc:
-                logging.getLogger(__name__).warning(
+                logger.warning(
                     "skipping sibling symbol %s for multi-symbol q130 tape (%s)", sym, exc
                 )
                 continue
@@ -783,6 +831,7 @@ class ResearchRunProducerExecutor:
                     primary_tape_path=tape_path,
                     job_directory=job_directory,
                     end_exclusive=oos_end,
+                    snapshot_id=research.snapshot_id,
                 )
                 receipt = ImportedAlphaChildReceipt(
                     job_id=request.job_id,
