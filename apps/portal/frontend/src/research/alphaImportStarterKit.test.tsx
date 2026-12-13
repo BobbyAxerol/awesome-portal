@@ -95,7 +95,7 @@ describe("alphaImportStarterKit", () => {
 
       expect(anchorClicks.map((a) => a.download)).toEqual([
         "portal_alpha_import_starter_kit_q130.zip",
-        "alpha_template_v2.py",
+        "unified_strategy.py",
         "README_AGENT_REPLICATION.md",
       ]);
       expect(createdUrls).toHaveLength(3);

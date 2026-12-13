@@ -54,8 +54,9 @@ import { lineageHref } from "./LineageLink";
 import { ResearchScopedLineageLink as LineageLink } from "./ResearchScopedLink";
 import { ALPHA_SOURCE_SAMPLE, REQUIRED_FIELDS } from "./alphaImportSample";
 import {
+  UNIFIED_STRATEGY_TEMPLATE_PY,
   downloadStarterKitGuideMd,
-  downloadStarterKitTemplatePy,
+  downloadStarterKitUnifiedStrategyPy,
   downloadStarterKitZip,
 } from "./alphaImportStarterKit";
 import { ParameterSpaceTable, rowsFromDeclaration } from "./ParameterSpaceTable";
@@ -1512,14 +1513,14 @@ export function AlphaImport(props: AlphaImportProps) {
 
             <div className="ai-card" data-pad data-starter-kit-card>
               <div className="flex items-center justify-between gap-2">
-                <h2 className="ai-label">Starter Kit &amp; Gate Contract</h2>
+                <h2 className="ai-label">Starter Kit &amp; QuantBT 1.3.0 Unified Strategy</h2>
                 <span className="mono text-[9.5px] uppercase tracking-[.06em]" style={{ color: "var(--ink-faint)" }}>
-                  QuantBT 1.3.0 · v2
+                  unified_strategy.py · v2
                 </span>
               </div>
               <p className="ai-note m-0">
-                Single-file UTF-8 module declaring <code>ALPHA_CONTRACT</code> and <code>generate_signals(df, params)</code>.
-                Use numeric <code>fixed</code>/<code>categorical</code> pins (0/1 for flags); allowed imports: numpy, pandas, numba, math, quantbt; no future-shift or dynamic builtins.
+                Single-file 7-class template (<code>StrategyParameters</code>, <code>IndicatorEngine</code>, <code>RegimeClassifier</code>, <code>SignalModel</code>, <code>RiskEnvelope</code>, <code>PortfolioAllocator</code>, <code>UnifiedStrategy</code>) declaring <code>ALPHA_CONTRACT</code> and <code>generate_signals(df, params)</code>.
+                Unlocks WFO + all 8 QuantBT 1.3.0 routes (<code>signal_notional</code>, <code>pct_equity</code>, <code>intrabar_bracket</code>, <code>dca_ladder</code>, <code>fill_replay</code>, <code>portfolio</code>, <code>basket</code>, <code>arbitrage</code>) with numeric-only pins.
               </p>
               <div className="flex flex-wrap gap-1.5 pt-1">
                 <button
@@ -1535,9 +1536,9 @@ export function AlphaImport(props: AlphaImportProps) {
                   className="ai-btn"
                   data-quiet
                   data-action="download-starter-py"
-                  onClick={downloadStarterKitTemplatePy}
+                  onClick={downloadStarterKitUnifiedStrategyPy}
                 >
-                  Template (.py)
+                  unified_strategy.py
                 </button>
                 <button
                   type="button"
@@ -1548,6 +1549,22 @@ export function AlphaImport(props: AlphaImportProps) {
                 >
                   Agent Guide (.md)
                 </button>
+                {parse === null ? (
+                  <button
+                    type="button"
+                    className="ai-btn"
+                    data-quiet
+                    data-action="load-unified-template"
+                    title="Populate the editor with the 7-class unified_strategy.py QuantBT 1.3.0 template."
+                    onClick={() => {
+                      setReplacedPaste(null);
+                      setFileNote(null);
+                      onSourceChange(UNIFIED_STRATEGY_TEMPLATE_PY, "unified_strategy.py");
+                    }}
+                  >
+                    Load unified_strategy.py
+                  </button>
+                ) : null}
               </div>
             </div>
           </div>

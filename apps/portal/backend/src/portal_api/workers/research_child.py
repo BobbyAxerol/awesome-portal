@@ -1092,17 +1092,33 @@ def _load_imported_v2_entrypoint(tree: ast.Module, *, expected_entrypoint: str) 
         return py_builtins.__import__(name, globals_dict, locals_dict, fromlist, level)
 
     safe_builtin_names = (
-        "abs", "all", "any", "bool", "dict", "enumerate", "Exception", "filter",
-        "float", "frozenset", "int", "isinstance", "issubclass", "len", "list",
-        "map", "max", "min", "pow", "range", "reversed", "round", "RuntimeError",
-        "set", "slice", "sorted", "staticmethod", "str", "sum", "tuple",
-        "TypeError", "ValueError", "zip",
+        "abs", "all", "any", "ArithmeticError", "bool", "classmethod", "dict", "enumerate", "Exception",
+        "filter", "float", "frozenset", "hash", "int", "isinstance", "issubclass", "iter",
+        "KeyError", "IndexError", "len", "list", "map", "max", "min", "next", "NotImplementedError",
+        "object", "pow", "property", "range", "repr", "reversed", "round", "RuntimeError",
+        "set", "slice", "sorted", "staticmethod", "str", "sum", "super", "tuple",
+        "TypeError", "ValueError", "ZeroDivisionError", "zip",
     )
     safe_builtins: dict[str, Any] = {name: getattr(py_builtins, name) for name in safe_builtin_names}
     safe_builtins["__import__"] = _safe_import
     safe_builtins["__build_class__"] = py_builtins.__build_class__
-    namespace: dict[str, Any] = {"__builtins__": safe_builtins, "__name__": "__imported_alpha_v2__"}
-    exec(compile(tree, "<imported-alpha-v2>", "exec"), namespace, namespace)  # noqa: S102
+    import sys as py_sys
+    import types as py_types
+
+    mod_name = "__imported_alpha_v2__"
+    ephemeral_mod = py_types.ModuleType(mod_name)
+    ephemeral_mod.__dict__.update({"__builtins__": safe_builtins, "__name__": mod_name})
+    prev_mod = py_sys.modules.get(mod_name)
+    py_sys.modules[mod_name] = ephemeral_mod
+    try:
+        # Temporarily register module in sys.modules so @dataclass + PEP 563 works cleanly.
+        exec(compile(tree, "<imported-alpha-v2>", "exec"), ephemeral_mod.__dict__, ephemeral_mod.__dict__)  # noqa: S102
+    finally:
+        if prev_mod is None:
+            py_sys.modules.pop(mod_name, None)
+        else:
+            py_sys.modules[mod_name] = prev_mod
+    namespace = ephemeral_mod.__dict__
     entrypoint = namespace.get(expected_entrypoint)
     if not callable(entrypoint):
         raise ValueError("E17 imported Alpha entrypoint did not load")

@@ -459,6 +459,62 @@ def normalize_alpha_zip_bundle(zip_bytes: bytes, filename: str) -> dict[str, Any
                 params_frozen = json.loads(zf.read(rel_map["params_frozen.json"]).decode("utf-8"))
                 if not isinstance(params_frozen, dict):
                     raise ValueError("params_frozen.json must be a JSON object")
+
+            # Preserve self-contained single-file unified_strategy.py / ALPHA_CONTRACT strategies directly.
+            preferred_py_names = ("unified_strategy.py", "strategy_unified.py", "alpha_template_v2.py")
+            py_rel_candidates = sorted(
+                (rel for rel in rel_map if rel.endswith(".py")),
+                key=lambda rel: (
+                    0 if posixpath.basename(rel) in preferred_py_names else 1,
+                    preferred_py_names.index(posixpath.basename(rel)) if posixpath.basename(rel) in preferred_py_names else 99,
+                    rel.count("/"),
+                    rel,
+                ),
+            )
+            for rel_py in py_rel_candidates:
+                raw_py_bytes = zf.read(rel_map[rel_py])
+                if not raw_py_bytes or len(raw_py_bytes) > MAX_SOURCE_BYTES:
+                    continue
+                try:
+                    cand_source = raw_py_bytes.decode("utf-8")
+                except UnicodeDecodeError:
+                    continue
+                if "ALPHA_CONTRACT" not in cand_source:
+                    continue
+                cand_name = posixpath.basename(rel_py)
+                cand_analysis = analyze_alpha_source(cand_source, cand_name)
+                cf = cand_analysis.gate_facts
+                if (
+                    cand_analysis.parse_ok
+                    and cf.contract_complete
+                    and cf.entrypoint_restricted_definition_load
+                    and cf.parameter_space_sane
+                    and cf.determinism_declared
+                    and cf.data_contract_known
+                    and cf.no_lookahead_static_scan
+                ):
+                    dc = cand_analysis.declared_contract
+                    pspace = dc.get("parameter_space") if isinstance(dc.get("parameter_space"), dict) else {}
+                    tfs = dc.get("timeframes") if isinstance(dc.get("timeframes"), list) else []
+                    structural = dc.get("structural_contract") if isinstance(dc.get("structural_contract"), dict) else {}
+                    exec_c = dc.get("execution_contracts") if isinstance(dc.get("execution_contracts"), dict) else {}
+                    return {
+                        "original_filename": cand_name,
+                        "source_text": cand_source,
+                        "source_digest": cand_analysis.source_digest,
+                        "bundle_metadata": {
+                            "bundle_sha256": bundle_sha256,
+                            "bundle_filename": filename,
+                            "preserved_source": rel_py,
+                            "strategy_name": str(structural.get("strategy_name") or manifest.get("strategy_name") or cand_name[:-3]),
+                            "version": str(dc.get("version") or manifest.get("version") or "1.0.0"),
+                            "venue": str(exec_c.get("venue") or manifest.get("venue") or "OKX"),
+                            "quantbt_version": str(structural.get("quantbt_version") or manifest.get("quantbt_version") or "1.3.0"),
+                            "timeframes": tfs,
+                            "supported_endpoint_ids": dc.get("supported_endpoint_ids", []),
+                            "parameter_count": len(pspace),
+                        },
+                    }
     except (zipfile.BadZipFile, UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ValueError(f"Malformed .zip archive or JSON metadata: {exc}") from exc
 

@@ -154,12 +154,9 @@ def analyze_alpha_source(source_text: str, original_filename: str) -> AlphaSourc
     if shape_error is not None:
         return _with_timings(_analysis_from_failure(source_digest, shape_error), timings)
 
-    def contract_check():
-        extracted = _extract_module_contract(tree)
-        return extracted, _validate_contract(extracted[0], extracted[1])
-
-    (contract, contract_error, entrypoint_node, entrypoint_error), (contract_ok, normalized_contract, contract_message) = timed(
-        "contract_complete", contract_check
+    (contract, contract_error, entrypoint_node, entrypoint_error, declared_classes), (contract_ok, normalized_contract, contract_message) = timed(
+        "contract_complete",
+        lambda: (lambda ext: (ext, _validate_contract(ext[0], ext[1])))(_extract_module_contract(tree)),
     )
     is_v2 = normalized_contract.get("schema_version") == SOURCE_SCHEMA_VERSION_V2
     entrypoint_ok, entrypoint_message = timed("entrypoint_restricted_definition_load", lambda: _restricted_definition_check(
@@ -194,7 +191,7 @@ def analyze_alpha_source(source_text: str, original_filename: str) -> AlphaSourc
         no_lookahead_static_scan=lookahead_ok,
         no_lookahead_message=lookahead_message,
     )
-    mirror = _mirror(normalized_contract, facts, source_digest)
+    mirror = _mirror(normalized_contract, facts, source_digest, declared_classes=declared_classes if is_v2 else ())
     analysis_digest = _analysis_digest(
         source_digest=source_digest,
         parse_ok=True,
@@ -290,7 +287,7 @@ def _is_literal_constant_stmt(statement: ast.stmt) -> bool:
 
 def _extract_module_contract(
     tree: ast.Module,
-) -> tuple[dict[str, object], str | None, ast.FunctionDef | None, str | None]:
+) -> tuple[dict[str, object], str | None, ast.FunctionDef | None, str | None, tuple[str, ...]]:
     """Extract only literal contract data and one side-effect-free definition."""
 
     is_v2 = _detect_is_v2(tree)
@@ -299,6 +296,7 @@ def _extract_module_contract(
     contract_error: str | None = None
     entrypoint_error: str | None = None
     functions: list[ast.FunctionDef] = []
+    classes: list[str] = []
 
     for index, statement in enumerate(tree.body):
         if index == 0 and _is_docstring(statement):
@@ -323,6 +321,7 @@ def _extract_module_contract(
         if isinstance(statement, ast.ClassDef):
             # No class body is evaluated here. The shared validator below
             # admits only bounded stateless @staticmethod helper definitions.
+            classes.append(statement.name)
             continue
         if isinstance(statement, (ast.Import, ast.ImportFrom)):
             if is_v2 and _is_allowed_v2_import(statement):
@@ -347,7 +346,7 @@ def _extract_module_contract(
         contract_error = "ALPHA_CONTRACT is required."
     if entrypoint is None and entrypoint_error is None:
         entrypoint_error = "One entrypoint function is required."
-    return contract or {}, contract_error, entrypoint, entrypoint_error
+    return contract or {}, contract_error, entrypoint, entrypoint_error, tuple(classes)
 
 
 def _is_docstring(statement: ast.stmt) -> bool:
@@ -578,6 +577,8 @@ def _mirror(
     contract: dict[str, object],
     facts: GateFacts | None = None,
     source_digest: str | None = None,
+    *,
+    declared_classes: tuple[str, ...] = (),
 ) -> tuple[dict[str, object], ...]:
     """CG-P07-03: the HiFi's 14-field mirror, within what v1 can prove (DQ-05).
 
@@ -668,7 +669,19 @@ def _mirror(
     })
     for name in ("structural_contract", "supported_endpoint_ids", "execution_contracts", "output_contract"):
         v2_val = contract.get(name) if is_v2 else None
-        if v2_val is not None:
+        if name == "structural_contract" and is_v2 and declared_classes:
+            merged = dict(v2_val) if isinstance(v2_val, dict) else {}
+            if "ast_classes" not in merged:
+                merged["ast_classes"] = list(declared_classes)
+            rows.append({
+                "field": name,
+                "state": "parsed",
+                "value": merged,
+                "check": "PASS",
+                "gate": None,
+                "note": "Parsed v2 structural contract and AST strategy classes.",
+            })
+        elif v2_val is not None:
             rows.append({
                 "field": name,
                 "state": "parsed",

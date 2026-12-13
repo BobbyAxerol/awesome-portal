@@ -241,3 +241,74 @@ def test_e17_child_executes_normalized_v2_bundle_and_blocks_v2_ambient_authority
     bad_receipt = {**receipt, "source_path": str(bad_path), "source_digest": hashlib.sha256(bad_v2).hexdigest()}
     with pytest.raises(ValueError, match="Import"):
         execute_receipt(bad_receipt)
+
+
+def _extract_unified_strategy_template() -> str:
+    import re
+    ts_path = Path(__file__).parents[2] / "frontend" / "src" / "research" / "alphaImportStarterKit.ts"
+    ts_text = ts_path.read_text(encoding="utf-8")
+    match = re.search(r"export const UNIFIED_STRATEGY_TEMPLATE_PY = `([\s\S]*?)`;", ts_text)
+    assert match is not None
+    return match.group(1)
+
+
+def test_unified_strategy_multiclass_template_passes_gates_and_executes(tmp_path: Path) -> None:
+    import numpy as np
+    import pandas as pd
+    from portal_api.workers.research_child import _evaluate_imported_v2_signals, _load_imported_entrypoint
+
+    source_text = _extract_unified_strategy_template()
+    analysis = analyze_alpha_source(source_text, "unified_strategy.py")
+    assert analysis.parse_ok is True
+    assert analysis.gate_facts.contract_complete is True
+    assert analysis.gate_facts.entrypoint_restricted_definition_load is True
+    assert analysis.gate_facts.parameter_space_sane is True
+    assert analysis.gate_facts.determinism_declared is True
+    assert analysis.gate_facts.data_contract_known is True
+    assert analysis.gate_facts.no_lookahead_static_scan is True
+
+    rows = {r["field"]: r for r in analysis.mirror}
+    structural = rows["structural_contract"]["value"]
+    assert structural["ast_classes"] == [
+        "StrategyParameters",
+        "IndicatorEngine",
+        "RegimeClassifier",
+        "SignalModel",
+        "RiskEnvelope",
+        "PortfolioAllocator",
+        "UnifiedStrategy",
+    ]
+
+    entrypoint, contract = _load_imported_entrypoint(source_text, expected_entrypoint="generate_signals")
+    market = pd.read_parquet(Path(__file__).parents[1] / "tests" / "fixtures" / "golden_market.parquet")
+    vec, intent = _evaluate_imported_v2_signals(
+        entrypoint=entrypoint,
+        contract=contract,
+        market=market,
+        parameters={
+            "fast_len": 12,
+            "slow_len": 42,
+            "atr_len": 14,
+            "regime_er_min": 0.2,
+            "atr_sl_mult": 1.8,
+            "tp_atr_mult": 6.0,
+            "trail_atr_mult": 2.5,
+            "target_vol_pct": 2.5,
+        },
+        seed=42,
+    )
+    assert len(vec) == len(market)
+    assert bool(np.all(np.isfinite(vec.to_numpy(dtype=np.float64))))
+    assert intent is not None and "entry_signal" in intent.columns
+
+
+def test_zip_bundle_normalizer_preserves_self_contained_unified_strategy_py() -> None:
+    source_text = _extract_unified_strategy_template()
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("bundle/unified_strategy.py", source_text)
+        zf.writestr("bundle/freeze_manifest.json", json.dumps({"strategy_name": "unified_strategy_template", "version": "1.0.0"}))
+    normalized = normalize_alpha_zip_bundle(buf.getvalue(), "unified_strategy_bundle.zip")
+    assert normalized["original_filename"] == "unified_strategy.py"
+    assert normalized["source_text"] == source_text
+    assert normalized["bundle_metadata"]["preserved_source"] == "unified_strategy.py"
