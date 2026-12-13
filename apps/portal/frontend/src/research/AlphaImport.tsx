@@ -53,6 +53,11 @@ import { aiNativeEntryPath, ENTRY_LINK_TITLES } from "../features/ai-native/stat
 import { lineageHref } from "./LineageLink";
 import { ResearchScopedLineageLink as LineageLink } from "./ResearchScopedLink";
 import { ALPHA_SOURCE_SAMPLE, REQUIRED_FIELDS } from "./alphaImportSample";
+import {
+  downloadStarterKitGuideMd,
+  downloadStarterKitTemplatePy,
+  downloadStarterKitZip,
+} from "./alphaImportStarterKit";
 import { ParameterSpaceTable, rowsFromDeclaration } from "./ParameterSpaceTable";
 import { newRunPrefillHref } from "./lineageClient";
 import { smokeMotionAllowed } from "../execution/smokeMotion";
@@ -1503,6 +1508,47 @@ export function AlphaImport(props: AlphaImportProps) {
             <div className="ai-card" data-pad data-entrypoint-card>
               <h2 className="ai-label" title="One literal and one Portal entrypoint; bounded stateless helper classes/functions are allowed. No imports or external IO.">Entrypoint</h2>
               <pre className="ai-entry" title="Helpers may be plain functions or plain classes with static methods only; no inheritance, instance state or dynamic calls.">{"ALPHA_CONTRACT = { … }     # one literal\ndef generate_signals(context): …"}</pre>
+            </div>
+
+            <div className="ai-card" data-pad data-starter-kit-card>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="ai-label">Starter Kit &amp; Gate Contract</h2>
+                <span className="mono text-[9.5px] uppercase tracking-[.06em]" style={{ color: "var(--ink-faint)" }}>
+                  QuantBT 1.3.0 · v2
+                </span>
+              </div>
+              <p className="ai-note m-0">
+                Single-file UTF-8 module declaring <code>ALPHA_CONTRACT</code> and <code>generate_signals(df, params)</code>.
+                Use numeric <code>fixed</code>/<code>categorical</code> pins (0/1 for flags); allowed imports: numpy, pandas, numba, math, quantbt; no future-shift or dynamic builtins.
+              </p>
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                <button
+                  type="button"
+                  className="ai-btn"
+                  data-action="download-starter-zip"
+                  onClick={downloadStarterKitZip}
+                >
+                  Download Starter Kit (.zip)
+                </button>
+                <button
+                  type="button"
+                  className="ai-btn"
+                  data-quiet
+                  data-action="download-starter-py"
+                  onClick={downloadStarterKitTemplatePy}
+                >
+                  Template (.py)
+                </button>
+                <button
+                  type="button"
+                  className="ai-btn"
+                  data-quiet
+                  data-action="download-starter-md"
+                  onClick={downloadStarterKitGuideMd}
+                >
+                  Agent Guide (.md)
+                </button>
+              </div>
             </div>
           </div>
         </div>
