@@ -234,13 +234,17 @@ def capture_is_qualification(*, result: Any, market_close: Any, output_directory
         return absent("IS_QUALIFICATION_SOURCE_UNAVAILABLE")
     if any(at.value % 1_000_000 for at in selected):
         return absent("IS_QUALIFICATION_SOURCE_INVALID")
-    if not isinstance(market_close, pd.Series) or not market_close.index.equals(index):
-        return absent("IS_QUALIFICATION_MARKET_CLOSE_UNAVAILABLE")
     symbols = list(result.symbols)
-    if len(symbols) != 1 or not isinstance(symbols[0], str) or not _SYMBOL.fullmatch(symbols[0]) \
-            or list(result.positions.columns) != ["Position_" + symbols[0]] \
-            or list(result.closes.columns) != ["Close_" + symbols[0]]:
+    if not 1 <= len(symbols) <= 16 or len(set(symbols)) != len(symbols) \
+            or any(not isinstance(s, str) or not _SYMBOL.fullmatch(s) for s in symbols) \
+            or set(result.positions.columns) != {"Position_" + s for s in symbols} \
+            or set(result.closes.columns) != {"Close_" + s for s in symbols}:
         return absent("IS_QUALIFICATION_SOURCE_INVALID")
+    if not isinstance(market_close, pd.Series):
+        return absent("IS_QUALIFICATION_MARKET_CLOSE_UNAVAILABLE")
+    market_aligned = market_close.index.equals(index) if len(symbols) <= 1 else (bool(len(index)) and index.isin(market_close.index).all())
+    if not market_aligned:
+        return absent("IS_QUALIFICATION_MARKET_CLOSE_UNAVAILABLE")
     try:
         close = market_close.loc[selected].to_numpy(dtype=float)
         consumed_close = result.closes.loc[selected, "Close_" + symbols[0]].to_numpy(dtype=float)
@@ -273,7 +277,7 @@ def capture_is_qualification(*, result: Any, market_close: Any, output_directory
             raw, byte_count = _write_line(handle, header, byte_count)
             file_hash.update(raw + b"\n")
             for ordinal, (at, equity, returns, positions, price) in enumerate(zip(scoped.equity.index, scoped.equity,
-                    scoped.returns, scoped.positions.to_numpy(dtype=float), close, strict=True)):
+                    scoped.returns, scoped.positions[["Position_" + s for s in symbols]].to_numpy(dtype=float), close, strict=True)):
                 row = [int(at.value // 1_000_000), repr(float(equity)), repr(float(returns)),
                     [repr(float(value)) for value in np.atleast_1d(positions)], repr(float(price))]
                 previous = _row(row, symbols=len(symbols), start=start, end=end, previous=previous)
@@ -336,8 +340,9 @@ def _verify_handle(handle: BinaryIO, source: dict[str, Any], *, binding: Any, so
             or not _locator(observation["benchmark_locator"]):
         raise ValueError("IS qualification observation hash header is incompatible")
     symbols = observation["symbols"]
-    if not isinstance(symbols, list) or len(symbols) != 1 or not isinstance(symbols[0], str) \
-            or not _SYMBOL.fullmatch(symbols[0]) or observation["position_columns"] != ["Position_" + symbols[0]]:
+    if not isinstance(symbols, list) or not 1 <= len(symbols) <= 16 or len(set(symbols)) != len(symbols) \
+            or any(not isinstance(s, str) or not _SYMBOL.fullmatch(s) for s in symbols) \
+            or observation["position_columns"] != ["Position_" + s for s in symbols]:
         raise ValueError("IS qualification native symbol/position header is incompatible")
     file_hash, rows_hash = hashlib.sha256(raw), hashlib.sha256(b"[")
     observation_hash = hashlib.sha256(_json(observation))

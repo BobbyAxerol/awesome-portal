@@ -152,7 +152,7 @@ describe("Phase 2A er_quantbt_130 & multi-dataset compatibility", () => {
     });
   });
 
-  it("unlocks all 12 executable QuantBT 1.3.0 routes when FEATURE_RESEARCH_Q130_ROUTES=true without altering legacy tests", () => {
+  it("unlocks all 8 executable QuantBT 1.3.0 routes when FEATURE_RESEARCH_Q130_ROUTES=true without altering legacy tests", () => {
     const raw = readFixture("research-foundation.atlas-current.valid.json");
     const source = ResearchEngineAtlasPrivateSchema.parse(structuredClone(raw.atlas));
     source.current_release.release_id = "er_quantbt_130";
@@ -167,9 +167,11 @@ describe("Phase 2A er_quantbt_130 & multi-dataset compatibility", () => {
     );
     const presented = presentResearchAtlas(source, admission);
     const admittedRoutes = presented.routes.filter((r) => (r.recipes_enabled?.length ?? 0) > 0).map((r) => r.route_id);
-    expect(admittedRoutes).toHaveLength(12);
+    expect(admittedRoutes).toHaveLength(8);
     expect(admittedRoutes).toContain("intrabar_bracket");
     expect(admittedRoutes).toContain("portfolio");
+    expect(admittedRoutes).toContain("basket");
+    expect(admittedRoutes).toContain("arbitrage");
     expect(admittedRoutes).toContain("fill_replay");
     expect(admittedRoutes).not.toContain("options");
     expect(admittedRoutes).not.toContain("nautilus_dca_grid");

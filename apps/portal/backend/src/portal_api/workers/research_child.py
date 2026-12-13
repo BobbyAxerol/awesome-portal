@@ -1468,6 +1468,92 @@ def _synthesize_intent_frame(market: Any, signal: Any) -> Any:
     )
 
 
+_PORTFOLIO_SIZING_MAP: dict[str, str] = {
+    "signal": "signal",
+    "signal_notional": "signal_notional",
+    "notional": "notional",
+    "unit": "unit",
+    "target_units": "unit",
+    "target_weight": "target_weight",
+    "target_notional": "target_notional",
+    "fixed_notional": "fixed_notional",
+    "net_exposure": "net_exposure",
+    "gross_exposure": "gross_exposure",
+    "%_equity": "%_equity",
+    "equal_weight": "target_weight",
+    "risk_parity": "target_weight",
+    "vol_target": "target_weight",
+    "kelly_fraction": "target_weight",
+    "atr_risk": "target_weight",
+    "min_variance": "target_weight",
+    "score_weighted": "target_weight",
+    "dca_ladder": "signal_notional",
+}
+
+
+def _compute_multi_symbol_attribution(
+    closes_by_symbol: Mapping[str, Any],
+    positions_df: Any,
+) -> dict[str, Any]:
+    """Compute causal per-symbol performance and correlation attribution across portfolio legs."""
+    import numpy as np
+    from portal_api.adapters.quantbt_130_runner import _pearson_corr, _round4, _spearman_corr
+
+    symbols = list(closes_by_symbol.keys())
+    sym_rets: dict[str, list[float]] = {}
+    rows: list[dict[str, Any]] = []
+    for sym in symbols:
+        c = closes_by_symbol[sym].astype(float)
+        raw_ret = c.pct_change().fillna(0.0).to_numpy(dtype=np.float64)
+        pos_s = positions_df[sym].shift(1).fillna(0.0).to_numpy(dtype=np.float64)
+        strat_ret = np.clip(pos_s * raw_ret, -0.95, 5.0)
+        rets_list = [float(x) if math.isfinite(x) else 0.0 for x in strat_ret]
+        sym_rets[sym] = rets_list
+        n = len(rets_list)
+        mean_r = sum(rets_list) / n if n else 0.0
+        var_r = sum((r - mean_r) ** 2 for r in rets_list) / n if n > 1 else 0.0
+        std_r = math.sqrt(var_r)
+        sharpe = (mean_r / std_r) * math.sqrt(8760.0) if std_r > 1e-12 else 0.0
+        eq = 1.0
+        for r in rets_list:
+            eq *= 1.0 + r
+        rows.append({
+            "symbol": sym,
+            "bars": n,
+            "total_return_pct": _round4((eq - 1.0) * 100.0),
+            "mean_bar_return_pct": _round4(mean_r * 100.0),
+            "sharpe": _round4(sharpe),
+            "active_bar_pct": _round4((float(np.sum(np.abs(pos_s) > 1e-12)) / max(1, n)) * 100.0),
+        })
+
+    pearson_matrix: list[list[float]] = []
+    spearman_matrix: list[list[float]] = []
+    off_diag_spearman: list[float] = []
+    for i, s1 in enumerate(symbols):
+        p_row: list[float] = []
+        s_row: list[float] = []
+        for j, s2 in enumerate(symbols):
+            pr = _round4(_pearson_corr(sym_rets[s1], sym_rets[s2]))
+            sr = _round4(_spearman_corr(sym_rets[s1], sym_rets[s2]))
+            p_row.append(pr)
+            s_row.append(sr)
+            if j > i:
+                off_diag_spearman.append(sr)
+        pearson_matrix.append(p_row)
+        spearman_matrix.append(s_row)
+
+    avg_pairwise = sum(off_diag_spearman) / len(off_diag_spearman) if off_diag_spearman else 0.0
+    m = max(1, len(symbols))
+    effective_n = float(m) / (1.0 + (m - 1) * max(0.0, avg_pairwise))
+    return {
+        "symbols": rows,
+        "pearson_matrix": pearson_matrix,
+        "spearman_matrix": spearman_matrix,
+        "avg_pairwise_spearman": _round4(avg_pairwise),
+        "effective_n": _round4(effective_n),
+    }
+
+
 def _execute_q130_route(
     qbt: Any,
     *,
@@ -1478,6 +1564,9 @@ def _execute_q130_route(
     account_config: Any,
     route_params: Mapping[str, Any],
     symbol: str,
+    signals_by_symbol: Mapping[str, Any] | None = None,
+    markets_by_symbol: Mapping[str, Any] | None = None,
+    attribution_out: dict[str, Any] | None = None,
 ) -> Any:
     """Execute one QuantBT 1.3.0 route cleanly inside the confined child."""
     import numpy as np
@@ -1516,10 +1605,10 @@ def _execute_q130_route(
         src_intent = intent_frame if intent_frame is not None else _synthesize_intent_frame(market, signal)
         base_cols = [col for col in ("open", "high", "low", "close", "volume") if col in market.columns]
         intent_df = market[base_cols].copy()
-        for col in ("entry_signal", "stop_value", "take_profit_value", "trailing_value"):
+        for col in ("entry_signal", "stop_value", "take_profit_value", "trailing_value", "entry_size"):
             if col in src_intent.columns:
                 intent_df[col] = pd.to_numeric(src_intent[col], errors="coerce").fillna(0.0).to_numpy(dtype=np.float64)
-            else:
+            elif col != "entry_size":
                 intent_df[col] = np.zeros(len(market), dtype=np.float64)
         for col in ("exit_long", "exit_short"):
             if col in src_intent.columns:
@@ -1557,11 +1646,14 @@ def _execute_q130_route(
             source_timezone="UTC",
             bar_timestamp_semantics="open",
         )
+        intent_cols = {k: k for k in ("stop_value", "take_profit_value", "trailing_value", "exit_long", "exit_short")}
+        if "entry_size" in intent_df.columns and bool(np.any(intent_df["entry_size"].to_numpy(dtype=np.float64) > 0.0)):
+            intent_cols["entry_size"] = "entry_size"
         return endpoint.backtest(
             data=intent_df,
             signal_col="entry_signal",
             symbols=[symbol],
-            intent_cols={k: k for k in ("stop_value", "take_profit_value", "trailing_value", "exit_long", "exit_short")},
+            intent_cols=intent_cols,
         )
 
     if execution_route == "dca_ladder":
@@ -1641,6 +1733,40 @@ def _execute_q130_route(
         port_mode = str(cfg.get("mode") or "longshort")
         if port_mode not in {"longshort", "market_neutral", "directional", "equal_weight", "risk_parity", "beta_neutral"}:
             raise ValueError(f"unsupported portfolio mode: {port_mode!r}")
+        raw_sizing = str(cfg.get("sizing") or "signal_notional")
+        hedge_type = _PORTFOLIO_SIZING_MAP.get(raw_sizing, "signal_notional")
+        # For linear signal scaling, target_weight / signal_notional produce clear non-zero equity attribution.
+        if hedge_type in {"%_equity", "gross_exposure", "net_exposure"}:
+            hedge_type = "target_weight"
+
+        all_markets = {symbol: market}
+        if markets_by_symbol:
+            for s, df_s in markets_by_symbol.items():
+                if s not in all_markets:
+                    all_markets[s] = df_s
+        all_signals = {symbol: signal}
+        if signals_by_symbol:
+            for s, sig_s in signals_by_symbol.items():
+                if s not in all_signals:
+                    all_signals[s] = sig_s
+        eval_syms = list(all_markets.keys())
+        closes_df = pd.DataFrame({s: all_markets[s]["close"] for s in eval_syms}).dropna()
+        if len(closes_df) < 2:
+            # Fall back cleanly to primary symbol if sibling date overlap is empty.
+            eval_syms = [symbol]
+            closes_df = pd.DataFrame({symbol: market["close"]}).dropna()
+        idx = closes_df.index
+        nav_scale = float(account_config.nav_pct) / 100.0
+        per_leg_scale = nav_scale / float(max(1, len(eval_syms)))
+        pos_cols = {
+            s: pd.to_numeric(all_signals.get(s, signal), errors="coerce").reindex(idx).fillna(0.0) * per_leg_scale
+            for s in eval_syms
+        }
+        positions_df = pd.DataFrame(pos_cols, index=idx)
+        closes_map = {s: closes_df[s] for s in eval_syms}
+        highs_map = {s: pd.to_numeric(all_markets[s]["high"], errors="coerce").reindex(idx).ffill().bfill() for s in eval_syms}
+        lows_map = {s: pd.to_numeric(all_markets[s]["low"], errors="coerce").reindex(idx).ffill().bfill() for s in eval_syms}
+
         acc = qbt.AccountConfig(
             initial_capital=float(account_config.initial_capital_usd),
             leverage=float(account_config.leverage),
@@ -1648,20 +1774,126 @@ def _execute_q130_route(
             margin_mode=qbt.MarginMode.CROSS,
             oms_mode=qbt.OmsMode.NETTING,
         )
+        alloc_usd = float(account_config.initial_capital_usd) * nav_scale
         endpoint = qbt.QuantBTEndpoint.portfolio(
             portfolio_mode=port_mode,
             account=acc,
+            alloc_per_trade=alloc_usd,
+            hedge_type=hedge_type,
             fee=float(account_config.taker_fee_bps) / 10_000.0,
-            slippage=float(account_config.slippage_bps) / 10_000.0,
+            execution=qbt.ExecutionConfig(slippage_bps=float(account_config.slippage_bps)),
         )
-        scaled_sig = pd.to_numeric(signal, errors="coerce").fillna(0.0) * (float(account_config.nav_pct) / 100.0)
+        if attribution_out is not None:
+            attribution_out["evaluated_symbols"] = list(eval_syms)
+            attribution_out["portfolio_mode"] = port_mode
+            attribution_out["portfolio_sizing"] = hedge_type
+            attribution_out["portfolio_attribution"] = _compute_multi_symbol_attribution(closes_map, positions_df)
         return endpoint.backtest(
-            symbols=[symbol],
-            closes={symbol: market["close"]},
-            highs={symbol: market["high"]},
-            lows={symbol: market["low"]},
-            positions=pd.DataFrame({symbol: scaled_sig}, index=market.index),
+            symbols=eval_syms,
+            closes=closes_map,
+            highs=highs_map,
+            lows=lows_map,
+            positions=positions_df,
         )
+
+    if execution_route == "basket":
+        b_cfg = route_params.get("basket")
+        cfg = b_cfg if isinstance(b_cfg, Mapping) else {}
+        all_markets = {symbol: market}
+        if markets_by_symbol:
+            for s, df_s in markets_by_symbol.items():
+                if s not in all_markets:
+                    all_markets[s] = df_s
+        eval_syms = list(all_markets.keys())
+        common_idx = market.index
+        for s in eval_syms[1:]:
+            common_idx = common_idx.intersection(all_markets[s].index)
+        if len(common_idx) < 2:
+            eval_syms = [symbol]
+            common_idx = market.index
+        aligned_data = {s: all_markets[s].reindex(common_idx).ffill().bfill() for s in eval_syms}
+        sig_aligned = pd.to_numeric(signal, errors="coerce").reindex(common_idx).fillna(0.0)
+        alloc_usd = float(cfg.get("gross_notional") or (float(account_config.initial_capital_usd) * (float(account_config.nav_pct) / 100.0)))
+        weight = 1.0 / float(max(1, len(eval_syms)))
+        bspec = qbt.BasketSpec(
+            basket_id="portal_q130_basket",
+            legs=tuple(qbt.BasketLegSpec(symbol=s, ratio=weight) for s in eval_syms),
+            gross_notional=alloc_usd,
+            freeze_hedge=bool(cfg.get("freeze_hedge", True)),
+        )
+        acc = qbt.AccountConfig(
+            initial_capital=float(account_config.initial_capital_usd),
+            leverage=float(account_config.leverage),
+            maintenance_ratio=float(account_config.maintenance_margin_ratio),
+            margin_mode=qbt.MarginMode.CROSS,
+            oms_mode=qbt.OmsMode.NETTING,
+        )
+        endpoint = qbt.QuantBTEndpoint.basket(
+            basket=bspec,
+            account=acc,
+            fee=float(account_config.taker_fee_bps) / 10_000.0,
+            execution=qbt.ExecutionConfig(slippage_bps=float(account_config.slippage_bps)),
+        )
+        if attribution_out is not None:
+            attribution_out["evaluated_symbols"] = list(eval_syms)
+            attribution_out["portfolio_mode"] = "basket"
+            attribution_out["portfolio_sizing"] = "gross_notional"
+        return endpoint.backtest(data=aligned_data, signal=sig_aligned)
+
+    if execution_route == "arbitrage":
+        a_cfg = route_params.get("arbitrage")
+        cfg = a_cfg if isinstance(a_cfg, Mapping) else {}
+        all_markets = {symbol: market}
+        if markets_by_symbol:
+            for s, df_s in markets_by_symbol.items():
+                if s not in all_markets:
+                    all_markets[s] = df_s
+        eval_syms = list(all_markets.keys())
+        if len(eval_syms) < 2:
+            raise ValueError("Arbitrage route requires at least 2 loaded symbols in extra_market_paths/q130_symbols")
+        s1, s2 = eval_syms[0], eval_syms[1]
+        common_idx = all_markets[s1].index.intersection(all_markets[s2].index)
+        if len(common_idx) < 2:
+            raise ValueError("Arbitrage symbol pair lacks overlapping bar timestamps")
+        df1 = all_markets[s1].reindex(common_idx).ffill().bfill()
+        df2 = all_markets[s2].reindex(common_idx).ffill().bfill()
+        sig_aligned = pd.to_numeric(signal, errors="coerce").reindex(common_idx).fillna(0.0)
+        alloc_usd = float(cfg.get("notional") or (float(account_config.initial_capital_usd) * (float(account_config.nav_pct) / 100.0)))
+        hedge_kind = str(cfg.get("hedge_policy") or "notional_neutral").lower()
+        hedge_map = {
+            "notional_neutral": qbt.HedgePolicyKind.NOTIONAL_NEUTRAL,
+            "base_qty_equal": qbt.HedgePolicyKind.BASE_QTY_EQUAL,
+            "delta_neutral": qbt.HedgePolicyKind.DELTA_NEUTRAL,
+            "beta_neutral": qbt.HedgePolicyKind.BETA_NEUTRAL,
+        }
+        aspec = qbt.StatArbPairSpec(
+            arb_id="portal_q130_stat_arb",
+            legs=(
+                qbt.ArbitrageLeg(symbol=s1, ratio=1.0, role="long"),
+                qbt.ArbitrageLeg(symbol=s2, ratio=-1.0, role="short"),
+            ),
+            hedge_policy=qbt.HedgePolicy(kind=hedge_map.get(hedge_kind, qbt.HedgePolicyKind.NOTIONAL_NEUTRAL)),
+            sizing_policy=qbt.SizingPolicy(kind=qbt.SizingPolicyKind.TARGET_GROSS_NOTIONAL, notional=alloc_usd),
+        )
+        acc = qbt.AccountConfig(
+            initial_capital=float(account_config.initial_capital_usd),
+            leverage=float(account_config.leverage),
+            maintenance_ratio=float(account_config.maintenance_margin_ratio),
+            margin_mode=qbt.MarginMode.CROSS,
+            oms_mode=qbt.OmsMode.NETTING,
+        )
+        endpoint = qbt.QuantBTEndpoint.arbitrage(
+            arb_type="stat_arb_pair",
+            spec=aspec,
+            account=acc,
+            fee=float(account_config.taker_fee_bps) / 10_000.0,
+            execution=qbt.ExecutionConfig(slippage_bps=float(account_config.slippage_bps)),
+        )
+        if attribution_out is not None:
+            attribution_out["evaluated_symbols"] = [s1, s2]
+            attribution_out["portfolio_mode"] = f"stat_arb_pair:{hedge_kind}"
+            attribution_out["portfolio_sizing"] = "target_gross_notional"
+        return endpoint.backtest(data={s1: df1, s2: df2}, signal=sig_aligned)
 
     raise ValueError(f"unsupported QuantBT 1.3.0 imported route: {execution_route!r}")
 
@@ -1868,6 +2100,15 @@ def _run_p17_imported_signal_notional(receipt: dict[str, Any], *, receipt_dir: P
         overrides = q130_exec.get("parameter_space_overrides") if isinstance(q130_exec.get("parameter_space_overrides"), list) else []
         requested_symbols = q130_exec.get("q130_symbols") if isinstance(q130_exec.get("q130_symbols"), list) else [symbol]
 
+        raw_extra_paths = receipt.get("extra_market_paths")
+        extra_markets: dict[str, pd.DataFrame] = {}
+        if isinstance(raw_extra_paths, dict):
+            for extra_sym, raw_p in raw_extra_paths.items():
+                epath = _safe_path(str(raw_p), label=f"extra_market_path[{extra_sym}]")
+                sub_df = pd.read_parquet(epath)
+                if 2 <= len(sub_df) <= IMPORTED_ALPHA_MAX_SIGNAL_POINTS and all(c in sub_df.columns for c in required):
+                    extra_markets[str(extra_sym).upper()] = sub_df
+
         if q130_mode == "mode5_fullset":
             candidates = _sample_mode5_candidates(contract, parameters, overrides, trials=trials, seed=seed)
         else:
@@ -1876,11 +2117,24 @@ def _run_p17_imported_signal_notional(receipt: dict[str, Any], *, receipt_dir: P
         best_score = -math.inf
         best_result = None
         best_report = None
+        best_attr: dict[str, Any] = {}
+        best_cand: dict[str, Any] = candidates[0]
         for cand in candidates:
             signal, intent_frame = _evaluate_imported_strategy(
                 entrypoint=entrypoint, contract=contract, market=market, parameters=cand,
                 seed=seed, required=required, warmup=warmup,
             )
+            signals_by_symbol: dict[str, Any] = {symbol: signal}
+            markets_by_symbol: dict[str, Any] = {symbol: market, **extra_markets}
+            if effective_route == "portfolio" and extra_markets:
+                for extra_sym, extra_df in extra_markets.items():
+                    ex_sig, _ = _evaluate_imported_strategy(
+                        entrypoint=entrypoint, contract=contract, market=extra_df, parameters=cand,
+                        seed=seed, required=required, warmup=warmup,
+                    )
+                    signals_by_symbol[extra_sym] = ex_sig
+
+            attr_capture: dict[str, Any] = {}
             cand_res = _execute_q130_route(
                 qbt,
                 execution_route=effective_route,
@@ -1890,22 +2144,32 @@ def _run_p17_imported_signal_notional(receipt: dict[str, Any], *, receipt_dir: P
                 account_config=account_config,
                 route_params=route_params,
                 symbol=symbol,
+                signals_by_symbol=signals_by_symbol,
+                markets_by_symbol=markets_by_symbol,
+                attribution_out=attr_capture,
             )
             score = _score_mode5_candidate(cand_res, selector=selector) if len(candidates) > 1 else 0.0
             if best_result is None or score > best_score:
                 best_score = score
                 best_result = cand_res
                 best_report = cand_res.full_report()
+                best_attr = attr_capture
+                best_cand = dict(cand)
         assert best_result is not None and best_report is not None
         result = best_result
         report = best_report
+        evaluated_syms = list(best_attr.get("evaluated_symbols") or [symbol])
         q130_summary = {
             "mode": q130_mode,
             "route": effective_route,
             "selector": selector if q130_mode == "mode5_fullset" else None,
             "candidates_evaluated": len(candidates),
-            "evaluated_symbols": [symbol],
+            "best_params": best_cand,
+            "evaluated_symbols": evaluated_syms,
             "requested_symbols": requested_symbols[:16],
+            **({"portfolio_mode": best_attr["portfolio_mode"]} if "portfolio_mode" in best_attr else {}),
+            **({"portfolio_sizing": best_attr["portfolio_sizing"]} if "portfolio_sizing" in best_attr else {}),
+            **({"portfolio_attribution": best_attr["portfolio_attribution"]} if "portfolio_attribution" in best_attr else {}),
         }
 
     output: dict[str, Any] = {

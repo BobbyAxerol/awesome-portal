@@ -168,7 +168,10 @@ def capture_fixed_replay(*, result: Any, market: Any, output_directory: Path,
     if not isinstance(result, _engine_result_types()):
         raise ValueError("fixed replay requires an actual installed QuantBT result")
     index = result.equity.index
-    if index.tz is None or not index.is_unique or not index.is_monotonic_increasing or not market.index.equals(index) \
+    symbols = list(result.symbols)
+    multi_symbol = len(symbols) > 1
+    index_aligned = bool(len(index)) and index.isin(market.index).all() if multi_symbol else market.index.equals(index)
+    if index.tz is None or not index.is_unique or not index.is_monotonic_increasing or not index_aligned \
             or any(not getattr(result, name).index.equals(index) for name in ("returns", "positions", "closes")):
         raise ValueError("fixed replay requires strictly aligned chronological source arrays")
     # Structural holdout refusal, not a filter that hides accidental exposure.
@@ -183,17 +186,16 @@ def capture_fixed_replay(*, result: Any, market: Any, output_directory: Path,
     if any(name not in market.columns for name in ("open", "high", "low", "close", "volume")) \
             or not np.isfinite(market.loc[selected, ["open", "high", "low", "close", "volume"]].to_numpy(dtype=float)).all():
         return absent("FIXED_REPLAY_MARKET_FIELDS_UNAVAILABLE")
-    symbols = list(result.symbols)
-    if len(symbols) != 1 \
+    if not 1 <= len(symbols) <= 16 \
+            or len(set(symbols)) != len(symbols) \
             or any(not isinstance(symbol, str) or not _SYMBOL.fullmatch(symbol) for symbol in symbols) \
             or set(result.positions.columns) != {"Position_" + symbol for symbol in symbols} \
-            or list(result.closes.columns) != ["Close_" + symbol for symbol in symbols]:
-        # quantbt==1.1.1 native_vectorized.py materializes Position_<symbol>
-        # and Close_<symbol>. DEFAULT is an engine label, not dataset identity;
-        # immutable requested-spec/dataset binding remains in the P05 receipt.
+            or set(result.closes.columns) != {"Close_" + symbol for symbol in symbols}:
+        # quantbt native_vectorized / portfolio / basket / arbitrage materializes
+        # Position_<symbol> and Close_<symbol>. Immutable requested-spec/dataset
+        # binding remains in the P05 receipt.
         raise ValueError("fixed replay requires actual pinned engine position/close columns")
-    # This profile consumed one exact close stream. Aligned timestamps alone
-    # must not let a same-index substituted market claim engine input custody.
+    # The primary symbol close stream must match the primary consumed market close.
     if not np.array_equal(result.closes.loc[selected, "Close_" + symbols[0]].to_numpy(dtype=float),
             market.loc[selected, "close"].to_numpy(dtype=float)):
         raise ValueError("fixed replay market closes disagree with actual consumed engine closes")

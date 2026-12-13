@@ -242,6 +242,9 @@ class ResearchChildResult:
     # public evidence receipt, engine bundle or P05 manifest.
     is_qualification_source: dict[str, Any] | None = None
     is_qualification_path: Path | None = None
+    # QuantBT 1.3.0 account & multi-mode execution telemetry (for persisted receipt/report).
+    q130_account: dict[str, Any] | None = None
+    q130_execution: dict[str, Any] | None = None
 
 
 # W1 §1.1 child_limits (cpu 120 s, wall 240 s) plus the design's scratch and
@@ -294,6 +297,8 @@ class ImportedAlphaChildReceipt:
     q130_account: dict[str, Any] | None = None
     # QuantBT 1.3.0 multi-mode & route dispatch controls; None keeps legacy standard signal_notional behavior.
     q130_execution: dict[str, Any] | None = None
+    # Optional bounded sibling symbol market parquets for portfolio / basket / arbitrage multi-symbol execution.
+    extra_market_paths: dict[str, Path] | None = None
 
     def as_payload(self) -> dict[str, Any]:
         return {
@@ -315,6 +320,7 @@ class ImportedAlphaChildReceipt:
             **({"source_windows": _source_windows_payload(self.source_windows)} if self.source_windows is not None else {}),
             **({"q130_account": dict(self.q130_account)} if self.q130_account is not None else {}),
             **({"q130_execution": dict(self.q130_execution)} if self.q130_execution is not None else {}),
+            **({"extra_market_paths": {str(sym): str(path) for sym, path in self.extra_market_paths.items()}} if self.extra_market_paths else {}),
             "execution_adapter_id": IMPORTED_ALPHA_ADAPTER_ID,
             "adapter_contract_digest": IMPORTED_ALPHA_ADAPTER_CONTRACT_DIGEST,
             "execution_profile_id": IMPORTED_ALPHA_PROFILE_ID,
@@ -871,6 +877,8 @@ class IsolatedResearchSupervisor:
             fixed_replay_path=fixed_replay_path,
             is_qualification_source=is_qualification_source,
             is_qualification_path=is_qualification_path,
+            q130_account=payload.get("q130_account") if isinstance(payload.get("q130_account"), dict) else None,
+            q130_execution=payload.get("q130_execution") if isinstance(payload.get("q130_execution"), dict) else None,
         )
 
     def run_imported_alpha_qualification(
@@ -888,6 +896,8 @@ class IsolatedResearchSupervisor:
             lease_epoch=receipt.lease_epoch,
         )
         self._approved_market_input(receipt.market_path)
+        for extra_path in (receipt.extra_market_paths or {}).values():
+            self._approved_market_input(extra_path)
         self._approved_imported_source(receipt.source_path, receipt.source_digest)
         self._assert_artifact_root(receipt.artifact_root)
         launch = self._launch(
@@ -937,6 +947,8 @@ class IsolatedResearchSupervisor:
             fixed_replay_path=fixed_replay_path,
             is_qualification_source=is_qualification_source,
             is_qualification_path=is_qualification_path,
+            q130_account=payload.get("q130_account") if isinstance(payload.get("q130_account"), dict) else None,
+            q130_execution=payload.get("q130_execution") if isinstance(payload.get("q130_execution"), dict) else None,
         )
 
     def _validated_fixed_replay(

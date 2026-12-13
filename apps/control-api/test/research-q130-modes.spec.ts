@@ -156,6 +156,14 @@ describe("QuantBT 1.3.0 multi-mode protocols and account config overrides", () =
         execution_route: "dca_ladder" as const,
         route_params: { dca: { base_order_usd: "1000", safety_orders: 3, step_scale: "1.5" } },
       },
+      {
+        execution_route: "basket" as const,
+        route_params: { basket: { gross_notional: "15000", freeze_hedge: true } },
+      },
+      {
+        execution_route: "arbitrage" as const,
+        route_params: { arbitrage: { arb_type: "stat_arb_pair", hedge_policy: "notional_neutral", notional: "12000", leg_b_symbol: "ETH-USDT-SWAP" } },
+      },
     ];
     for (const c of cases) {
       const candidate = { ...baseFullWindowSpec, ...c };
@@ -178,6 +186,17 @@ describe("QuantBT 1.3.0 multi-mode protocols and account config overrides", () =
       };
       const cond = declarationConditions(candidate as any, example.metadata, [profile], ["1h"]);
       expect(cond.conditions.find((row) => row.key === "route_params")?.state, c.execution_route).toBe("PASS");
+    }
+  });
+
+  it("allows omitted route_params on optional multi-symbol routes (portfolio, basket, arbitrage)", () => {
+    for (const route of ["portfolio", "basket", "arbitrage"] as const) {
+      const parsed = ResearchRequestedSpecSchema.safeParse({
+        ...baseFullWindowSpec,
+        execution_route: route,
+        route_params: {},
+      });
+      expect(parsed.success, route).toBe(true);
     }
   });
 });

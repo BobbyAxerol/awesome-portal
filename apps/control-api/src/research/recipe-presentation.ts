@@ -2,9 +2,31 @@
 import type { RunSetupProfile } from "./run-setup.contract";
 export const RECIPE_PRESENTATION_REVISION = "research.recipe-presentation.v1" as const;
 export function recipePresentation(profile: {
+  profile_id?: string;
+  engine_release_id?: string;
   execution_route: string; protocol: string; optimization_mode: string; optimization_schedule: string;
   trial_count: { min: number; max: number };
 }): NonNullable<RunSetupProfile["recipe"]> {
+  const q130RouteLabels: Record<string, { label: string; rank: number }> = {
+    signal_notional: { label: "Signal Notional · QuantBT 1.3", rank: 10 },
+    pct_equity: { label: "Percent Equity · QuantBT 1.3", rank: 11 },
+    intrabar_bracket: { label: "Intrabar Bracket · QuantBT 1.3", rank: 12 },
+    portfolio: { label: "Portfolio Multi-Symbol · QuantBT 1.3", rank: 13 },
+    dca_ladder: { label: "DCA Ladder · QuantBT 1.3", rank: 14 },
+    fill_replay: { label: "Fill Replay Audit · QuantBT 1.3", rank: 15 },
+    basket: { label: "Multi-Leg Basket · QuantBT 1.3", rank: 16 },
+    arbitrage: { label: "Pair Arbitrage · QuantBT 1.3", rank: 17 },
+  };
+  if (profile.engine_release_id === "er_quantbt_130" || profile.profile_id?.startsWith("q130.")) {
+    const q = q130RouteLabels[profile.execution_route];
+    return {
+      key: `q130.${profile.execution_route}.${profile.protocol}.${profile.optimization_mode}.${profile.optimization_schedule}`,
+      family: profile.trial_count.max > 1 ? "THREE_WINDOW_OPTIMIZED" : "THREE_WINDOW_FIXED",
+      label: q?.label ?? `${profile.execution_route} · QuantBT 1.3`,
+      recommended_rank: q?.rank ?? 20,
+      scope: "DISPLAY_ORDER_NOT_OPTIMAL_SETUP_OR_AUTHORIZATION" as const,
+    };
+  }
   const modes: Record<string, { label: string; rank: number }> = {
     mode_1_decay: { label: "Decay robustness", rank: 1 },
     mode_2_sbb: { label: "Stationary bootstrap robustness", rank: 2 },

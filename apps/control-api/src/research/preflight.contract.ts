@@ -33,7 +33,25 @@ const Reactive = z.object({
   audit_mode: z.enum(["native_trace", "verify_against_oracle", "dual_run_sampled", "minimal", "standard", "audit"]),
 }).strict();
 const Dca = z.object({ base_order_usd: Decimal, safety_orders: z.number().int().min(0).max(2_147_483_647), step_scale: Decimal }).strict();
-const RouteParameters = z.object({ intrabar: Intrabar.optional(), portfolio: Portfolio.optional(), reactive: Reactive.optional(), dca: Dca.optional() }).strict();
+const Basket = z.object({
+  gross_notional: Decimal.optional(),
+  freeze_hedge: z.boolean().optional(),
+  execution_policy: z.enum(["best_effort", "atomic", "sequential"]).optional(),
+}).strict();
+const Arbitrage = z.object({
+  arb_type: z.enum(["stat_arb_pair", "funding", "basis", "cross_exchange"]).optional(),
+  hedge_policy: z.enum(["notional_neutral", "base_qty_equal", "delta_neutral", "beta_neutral"]).optional(),
+  notional: Decimal.optional(),
+  leg_b_symbol: z.string().min(1).max(64).optional(),
+}).strict();
+const RouteParameters = z.object({
+  intrabar: Intrabar.optional(),
+  portfolio: Portfolio.optional(),
+  reactive: Reactive.optional(),
+  dca: Dca.optional(),
+  basket: Basket.optional(),
+  arbitrage: Arbitrage.optional(),
+}).strict();
 const ParameterOverride = z.union([
   z.object({ name: Identifier, kind: z.literal("sweep"), low: Scalar, high: Scalar }).strict(),
   z.object({ name: Identifier, kind: z.literal("pin"), value: Scalar }).strict(),
@@ -117,9 +135,11 @@ export const ResearchRequestedSpecSchema = z.object({
       context.addIssue({ code: z.ZodIssueCode.custom, path: ["full_window"], message: `${value.protocol} requires full_window or windows.` });
     }
   }
-  const expected: Record<string, "intrabar" | "portfolio" | "reactive" | "dca" | undefined> = {
+  const expected: Record<string, "intrabar" | "portfolio" | "reactive" | "dca" | "basket" | "arbitrage" | undefined> = {
     intrabar_bracket: "intrabar", portfolio: "portfolio", reactive: "reactive", dca_ladder: "dca",
+    basket: "basket", arbitrage: "arbitrage",
   };
+  const optionalRouteParams = new Set(["portfolio", "basket", "arbitrage"]);
   // New immutable native editions carry server-owned input contracts. They
   // do not reinterpret legacy tick/runtime knobs, which remain unchanged.
   const nativeRoute:Record<string,string>=Object.fromEntries(NATIVE_DELTA_BINDING_TABLE.map(binding=>
@@ -127,7 +147,11 @@ export const ResearchRequestedSpecSchema = z.object({
   const native=value.alpha_binding!==null&&nativeRoute[value.alpha_binding.alpha_version_id]===value.execution_route;
   const selected = native ? undefined : expected[value.execution_route];
   const supplied = Object.keys(value.route_params);
-  if (selected ? supplied.length !== 1 || supplied[0] !== selected : supplied.length !== 0) {
+  const validRouteParams = selected
+    ? ((supplied.length === 1 && supplied[0] === selected)
+      || (optionalRouteParams.has(value.execution_route) && supplied.length === 0))
+    : supplied.length === 0;
+  if (!validRouteParams) {
     context.addIssue({ code: z.ZodIssueCode.custom, path: ["route_params"], message: "route_params does not match execution_route." });
   }
   if (value.schema_version === "research.requested-spec.v1" && value.walk_forward) {

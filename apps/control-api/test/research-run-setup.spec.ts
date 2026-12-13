@@ -282,7 +282,7 @@ describe("S02 Alpha-bound setup without admission widening",()=>{
       await expect(client.suggest(w1Admin,body)).rejects.toMatchObject({status:502});
     } finally {stub.mockRestore();}
   });
-  it("admits QuantBT 1.3.0 modes and 6 executable routes when FEATURE_RESEARCH_Q130_ROUTES=true while keeping ISOLATED/HEDGING and unexecutable routes refused", () => {
+  it("admits QuantBT 1.3.0 modes and 8 executable routes when FEATURE_RESEARCH_Q130_ROUTES=true while keeping ISOLATED/HEDGING and unexecutable routes refused", () => {
     const q130Flags = { ...config as any, FEATURE_RESEARCH_FULL03_PROFILE: "true", FEATURE_RESEARCH_Q130_ROUTES: "true" };
     const q130Admission = researchPortalAdmission(q130Flags, { release_id: "er_quantbt_130", verified: true });
     expect(q130Admission.profiles.some((p) => p.profile_id === "q130.intrabar_bracket.v1" && p.state === "ENABLED")).toBe(true);
@@ -312,10 +312,10 @@ describe("S02 Alpha-bound setup without admission widening",()=>{
     };
     const setup = runSetupOptions(w1Admin, q130Flags, importedVersion as never, context, q130Admission,
       read("research-dataset-catalog.v2.healthy.valid.json"), guards);
-    for (const route of ["signal_notional", "pct_equity", "intrabar_bracket", "dca_ladder", "fill_replay", "portfolio"]) {
+    for (const route of ["signal_notional", "pct_equity", "intrabar_bracket", "dca_ladder", "fill_replay", "portfolio", "basket", "arbitrage"]) {
       expect(setup.profiles.some((p) => p.profile_id === `q130.${route}.v1` && p.state === "ENABLED"), route).toBe(true);
     }
-    expect(setup.profiles.find((p) => p.profile_id === "q130.basket.v1")?.reason_code).toBe("PROFILE_ROUTE_NOT_ADMITTED");
+    expect(setup.profiles.find((p) => p.profile_id === "q130.reactive.v1")?.reason_code).toBe("PROFILE_ROUTE_NOT_ADMITTED");
 
     const admissionService = new ResearchRunAdmissionService({} as never, q130Flags);
     const client = { engine_release_id: "er_quantbt_130", config_digest: "a".repeat(64) };
@@ -323,11 +323,14 @@ describe("S02 Alpha-bound setup without admission widening",()=>{
       name, kind: "pin" as const, value: range.minimum,
     }));
 
-    for (const route of ["signal_notional", "pct_equity", "intrabar_bracket", "dca_ladder", "fill_replay", "portfolio"] as const) {
+    for (const route of ["signal_notional", "pct_equity", "intrabar_bracket", "dca_ladder", "fill_replay", "portfolio", "basket", "arbitrage"] as const) {
       const routeParams = route === "intrabar_bracket"
         ? { intrabar: { level_mode: "percent_distance", same_bar_policy: "conservative", tick_size: "0.01" } }
         : route === "portfolio" ? { portfolio: { mode: "longshort", sizing: "target_weight" } }
-        : route === "dca_ladder" ? { dca: { base_order_usd: "1000", safety_orders: 3, step_scale: "1.5" } } : {};
+        : route === "dca_ladder" ? { dca: { base_order_usd: "1000", safety_orders: 3, step_scale: "1.5" } }
+        : route === "basket" ? { basket: { gross_notional: "20000" } }
+        : route === "arbitrage" ? { arbitrage: { notional: "20000", hedge_policy: "notional_neutral" } }
+        : {};
       const req = p04Requested({
         schema_version: "research.requested-spec.v2" as never,
         execution_route: route as never,
@@ -350,8 +353,8 @@ describe("S02 Alpha-bound setup without admission widening",()=>{
     });
     expect(admissionService.importedConfigurationRefusal(mode5Req as never, declaration, declaration.entrypoint)).toBeNull();
 
-    const basketReq = p04Requested({ schema_version: "research.requested-spec.v2" as never, execution_route: "basket" as never, random_seed: 42, client, parameter_space_overrides: pins as never });
-    expect(admissionService.importedConfigurationRefusal(basketReq as never, declaration, declaration.entrypoint))
+    const optionsReq = p04Requested({ schema_version: "research.requested-spec.v2" as never, execution_route: "options" as never, random_seed: 42, client, parameter_space_overrides: pins as never });
+    expect(admissionService.importedConfigurationRefusal(optionsReq as never, declaration, declaration.entrypoint))
       .toMatchObject({ reason_code: "PROFILE_ROUTE_NOT_ADMITTED", field_path: ["execution_route"] });
 
     for (const badCfg of [{ q130_margin_mode: "ISOLATED" }, { q130_oms_mode: "HEDGING" }]) {

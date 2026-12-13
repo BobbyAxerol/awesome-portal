@@ -79,6 +79,8 @@ Q130_EXECUTABLE_IMPORTED_ROUTES = frozenset({
     "dca_ladder",
     "fill_replay",
     "portfolio",
+    "basket",
+    "arbitrage",
 })
 Q130_EXECUTABLE_MODES = frozenset({
     "standard",

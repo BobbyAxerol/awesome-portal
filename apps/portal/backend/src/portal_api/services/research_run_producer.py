@@ -341,6 +341,7 @@ class ResearchRunProducerExecutor:
     imported_child_limits: ResearchChildLimits = IMPORTED_ALPHA_CHILD_LIMITS
     imported_source_client: ResearchImportedSourceClient | None = None
     parent_retained_root: Path | None = None
+    market_data_provider: Any = None
 
     def causal_planned_trials(self, request: ResearchRunProducerRequest) -> int:
         """Plan against the exact immutable snapshot before opening P11."""
@@ -477,10 +478,16 @@ class ResearchRunProducerExecutor:
         data_cfg = requested_spec.get("data")
         primary_symbol = str(data_cfg.get("symbol") if isinstance(data_cfg, Mapping) else "") or "BTCUSDT"
         raw_symbols = opt_cfg.get("q130_symbols")
+        top_symbols = requested_spec.get("symbols")
         if isinstance(raw_symbols, str) and raw_symbols.strip():
             symbols = [s.strip().upper() for s in raw_symbols.split(",") if s.strip()][:16]
+        elif isinstance(top_symbols, list) and top_symbols:
+            symbols = [str(s).strip().upper() for s in top_symbols if isinstance(s, str) and s.strip()][:16]
         else:
             symbols = [primary_symbol]
+        if primary_symbol not in symbols:
+            symbols = [primary_symbol, *symbols]
+        symbols = list(dict.fromkeys(symbols))[:8]
         raw_overrides = requested_spec.get("parameter_space_overrides")
         overrides = [dict(row) for row in raw_overrides if isinstance(row, Mapping)] if isinstance(raw_overrides, list) else []
         return {
@@ -493,6 +500,138 @@ class ResearchRunProducerExecutor:
             "optuna_trials": trials,
             "parameter_space_overrides": overrides,
         }
+
+    def _write_extra_symbol_tapes(
+        self,
+        *,
+        requested_spec: Mapping[str, Any],
+        q130_exec: Mapping[str, Any] | None,
+        primary_tape_path: Path,
+        job_directory: Path,
+        end_exclusive: pd.Timestamp,
+    ) -> dict[str, Path]:
+        """Materialize holdout-free sibling symbol parquets for portfolio, basket, and arbitrage routes."""
+        if not q130_exec:
+            return {}
+        route = str(q130_exec.get("execution_route") or "signal_notional")
+        q130_mode = str(q130_exec.get("q130_mode") or "standard")
+        if route not in {"portfolio", "basket", "arbitrage"} and q130_mode != "portfolio_multi_symbol":
+            return {}
+
+        provider = self.market_data_provider
+        if provider is None and os.getenv("PORTAL_HISTORICAL_DATA_MODE", "disabled").strip().lower() in {"optional", "required"}:
+            try:
+                from portal_api.main import _default_provider
+                provider = _default_provider()
+            except Exception:
+                provider = None
+        if provider is None:
+            return {}
+
+        data_cfg = requested_spec.get("data") if isinstance(requested_spec.get("data"), Mapping) else {}
+        dataset_id = str(data_cfg.get("dataset_id") or "")
+        primary_symbol = str(data_cfg.get("symbol") or q130_exec.get("symbol") or "").strip().upper()
+        timeframe = str(data_cfg.get("timeframe") or "1h")
+        if not dataset_id or not primary_symbol:
+            return {}
+
+        primary_df = pd.read_parquet(primary_tape_path)
+        if primary_df.empty:
+            return {}
+        query_start = pd.Timestamp(primary_df.index.min())
+        if query_start.tzinfo is None:
+            query_start = query_start.tz_localize("UTC")
+        columns = tuple(str(col) for col in primary_df.columns)
+
+        available_symbols: list[str] = []
+        try:
+            from portal_api.services.research_dataset_catalog import build_research_dataset_catalog
+            catalog = build_research_dataset_catalog(provider)
+            ds_entry = next((ds for ds in catalog.get("datasets", []) if ds.get("dataset_id") == dataset_id), None)
+            if isinstance(ds_entry, dict):
+                available_symbols = [
+                    str(item["symbol"]).upper()
+                    for item in ds_entry.get("symbols", {}).get("items", [])
+                    if isinstance(item, dict) and item.get("symbol")
+                ]
+        except Exception:
+            available_symbols = []
+
+        avail_set = set(available_symbols)
+
+        def resolve_symbol(raw_sym: str) -> str:
+            sym = raw_sym.strip().upper()
+            if not avail_set or sym in avail_set:
+                return sym
+            if sym.endswith("USDT") and not sym.endswith("-USDT-SWAP"):
+                base = sym[:-4]
+                for cand in (f"{base}-USDT-SWAP", f"{base}-USDT"):
+                    if cand in avail_set:
+                        return cand
+            if sym.endswith("-USDT-SWAP"):
+                cand = sym.replace("-USDT-SWAP", "USDT")
+                if cand in avail_set:
+                    return cand
+            return sym
+
+        raw_list = list(q130_exec.get("q130_symbols") or [primary_symbol])
+        route_params = q130_exec.get("route_params") if isinstance(q130_exec.get("route_params"), Mapping) else {}
+        arb_cfg = route_params.get("arbitrage") if isinstance(route_params.get("arbitrage"), Mapping) else {}
+        leg_b = arb_cfg.get("leg_b_symbol")
+        if isinstance(leg_b, str) and leg_b.strip():
+            raw_list.append(leg_b.strip().upper())
+
+        resolved: list[str] = []
+        for sym in raw_list:
+            cand = resolve_symbol(str(sym))
+            if cand and cand not in resolved:
+                resolved.append(cand)
+        if primary_symbol not in resolved:
+            resolved.insert(0, primary_symbol)
+
+        if len(resolved) < 2:
+            defaults = (
+                ("BTC-USDT-SWAP", "ETH-USDT-SWAP", "SOL-USDT-SWAP", "DOGE-USDT-SWAP", "BNB-USDT-SWAP")
+                if "okx" in dataset_id.lower() or primary_symbol.endswith("-SWAP")
+                else ("BTCUSDT", "ETHUSDT", "SOLUSDT", "DOGEUSDT", "BNBUSDT")
+            )
+            for d_sym in (*defaults, *available_symbols):
+                d_norm = resolve_symbol(d_sym)
+                if d_norm and d_norm not in resolved and (not avail_set or d_norm in avail_set):
+                    resolved.append(d_norm)
+                if len(resolved) >= 5:
+                    break
+
+        from portal_api.adapters.market_data import MarketDataQuery
+        extra_paths: dict[str, Path] = {}
+        for idx, sym in enumerate(resolved[:8]):
+            if sym == primary_symbol:
+                continue
+            try:
+                loaded = provider.load(
+                    MarketDataQuery(
+                        dataset_id=dataset_id,
+                        symbol=sym,
+                        timeframe=timeframe,
+                        start=query_start,
+                        end_exclusive=end_exclusive,
+                        columns=columns,
+                    )
+                )
+                sub_frame = loaded.frame.loc[:, list(columns)].copy()
+                if len(sub_frame) < 2:
+                    continue
+                safe_name = re.sub(r"[^A-Za-z0-9._-]+", "_", sym)
+                out_path = job_directory / f"symbol_{idx}_{safe_name}.parquet"
+                sub_frame.to_parquet(out_path, index=True)
+                os.chmod(out_path, 0o600)
+                extra_paths[sym] = out_path
+            except Exception as exc:
+                logging.getLogger(__name__).warning(
+                    "skipping sibling symbol %s for multi-symbol q130 tape (%s)", sym, exc
+                )
+                continue
+        return extra_paths
 
     def retire_terminal_scratch(
         self, *, job_id: str, run_id: str, worker_attempt_id: str, lease_epoch: int
@@ -637,6 +776,14 @@ class ResearchRunProducerExecutor:
                 assert research.imported_source_digest is not None
                 assert research.imported_entrypoint is not None
                 assert research.imported_parameters is not None
+                q130_exec_cfg = self._q130_execution(research.requested_spec)
+                extra_market_paths = self._write_extra_symbol_tapes(
+                    requested_spec=research.requested_spec,
+                    q130_exec=q130_exec_cfg,
+                    primary_tape_path=tape_path,
+                    job_directory=job_directory,
+                    end_exclusive=oos_end,
+                )
                 receipt = ImportedAlphaChildReceipt(
                     job_id=request.job_id,
                     run_id=request.run_id,
@@ -653,7 +800,8 @@ class ResearchRunProducerExecutor:
                     is_start_utc_ms=int(is_start.value // 1_000_000),
                     source_windows=source_windows,
                     q130_account=self._q130_account(research.requested_spec),
-                    q130_execution=self._q130_execution(research.requested_spec),
+                    q130_execution=q130_exec_cfg,
+                    extra_market_paths=extra_market_paths or None,
                 )
             else:
                 assert research.p04_parameters is not None
@@ -898,6 +1046,10 @@ class ResearchRunProducerExecutor:
             # relayed through P11; it is not an artifact path or a database
             # source and does not expand P10's private input capability.
             receipt_document["evidence_source"] = child.evidence_source
+        if getattr(child, "q130_account", None) is not None:
+            receipt_document["q130_account"] = child.q130_account
+        if getattr(child, "q130_execution", None) is not None:
+            receipt_document["q130_execution"] = child.q130_execution
         if child.fixed_replay_source is not None:
             receipt_document["fixed_replay_source"] = child.fixed_replay_source
         if child.window_execution_source is not None:
@@ -914,6 +1066,7 @@ class ResearchRunProducerExecutor:
             "research_evidence": child.evidence_source,
             "research_split": split_source,
             "fixed_replay_source": child.fixed_replay_source,
+            **({"q130_execution": child.q130_execution} if getattr(child, "q130_execution", None) is not None else {}),
             # Ephemeral worker-only handles; do not add to receipt_document or
             # engine_directory, whose files become user-reviewable artifacts.
             "is_qualification_source": child.is_qualification_source,

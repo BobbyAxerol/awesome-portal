@@ -167,7 +167,7 @@ def test_envelope_admits_q130_routes_and_modes(spec_patch: dict[str, Any]) -> No
 @pytest.mark.parametrize(
     "bad_patch",
     [
-        {"execution_route": "basket"},
+        {"execution_route": "options"},
         {"optuna_trials": 4, "optimization_config": {"q130_mode": "standard"}},
         {"optuna_trials": 65, "optimization_config": {"q130_mode": "mode5_fullset"}},
         {"optimization_config": {"q130_mode": "unknown_mode"}},

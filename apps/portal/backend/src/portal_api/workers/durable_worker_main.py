@@ -70,6 +70,10 @@ async def run() -> None:
             os.getenv("PORTAL_RESEARCH_P10_SCRATCH_ROOT", str(artifact_root / "p10-scratch"))
         )
         market_root.mkdir(mode=0o700, parents=True, exist_ok=True)
+        from portal_api.main import _default_provider
+        market_data_provider = None
+        if os.getenv("PORTAL_HISTORICAL_DATA_MODE", "disabled").strip().lower() in {"optional", "required"}:
+            market_data_provider = _default_provider()
         research_executor = ResearchRunProducerExecutor(
             snapshots=SnapshotStore(snapshot_root),
             supervisor=IsolatedResearchSupervisor(
@@ -79,6 +83,7 @@ async def run() -> None:
             market_root=market_root,
             imported_source_client=ResearchImportedSourceClient.from_environment(),
             parent_retained_root=Path(store.root),
+            market_data_provider=market_data_provider,
         )
     worker = DurableQuantWorker(
         broker=broker,

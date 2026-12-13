@@ -35,6 +35,8 @@ const Q130_ROUTE_PARAM_KEY: Record<string, string | undefined> = {
   intrabar_bracket: "intrabar",
   portfolio: "portfolio",
   dca_ladder: "dca",
+  basket: "basket",
+  arbitrage: "arbitrage",
 };
 const Q130_EXECUTABLE_ROUTE_SET = new Set<string>(Q130_EXECUTABLE_IMPORTED_ROUTES);
 
@@ -585,6 +587,10 @@ export class ResearchRunAdmissionService {
       const override = overrides.get(name);
       if (spec.kind === "fixed") {
         const value = spec.value;
+        if (value === null && q130Exec) {
+          overrides.delete(name);
+          continue;
+        }
         if (!["string", "number", "boolean"].includes(typeof value) ||
             (typeof value === "number" && !Number.isFinite(value))) {
           return reject(`The imported Alpha fixed parameter ${name} is invalid.`, "ALPHA_DECLARATION_NOT_PUBLISHED", ["alpha_binding"]);
@@ -594,7 +600,7 @@ export class ResearchRunAdmissionService {
         }
         parameters[name] = value as string | number | boolean;
       } else {
-        if (!isMode5 && (!override || override.kind !== "pin")) {
+        if (!isMode5 && !q130Exec && (!override || override.kind !== "pin")) {
           return reject(`The imported Alpha parameter ${name} must be pinned for this execution profile.`, "IMPORTED_PARAMETER_PIN_REQUIRED", ["parameter_space_overrides"]);
         }
         if (spec.kind === "categorical") {

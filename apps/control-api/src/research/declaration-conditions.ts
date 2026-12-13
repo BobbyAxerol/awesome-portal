@@ -96,6 +96,8 @@ export function declarationConditions(spec: ResearchRequestedSpec, metadata: z.i
       portfolio: "portfolio",
       reactive: "reactive",
       dca_ladder: "dca",
+      basket: "basket",
+      arbitrage: "arbitrage",
     };
     const expectedParamKey = routeParamKeyMap[spec.execution_route];
     const suppliedParamKeys = Object.keys(spec.route_params);

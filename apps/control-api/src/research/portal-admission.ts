@@ -15,6 +15,8 @@ export const Q130_EXECUTABLE_IMPORTED_ROUTES = [
   "dca_ladder",
   "fill_replay",
   "portfolio",
+  "basket",
+  "arbitrage",
 ] as const;
 
 export const Q130_ADMITTED_ROUTES = [
