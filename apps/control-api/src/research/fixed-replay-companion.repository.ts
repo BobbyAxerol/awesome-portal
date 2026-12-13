@@ -66,7 +66,7 @@ export class ResearchFixedReplayCompanionRepository {
     if(!parsed.success) throw conflict();
     const input=parsed.data;
     return this.transaction(scope,false,async client=>{
-      const symbol=await this.authorizeWrite(client,scope,input);
+      const { symbol, allowMultiSymbol } = await this.authorizeWrite(client, scope, input);
       const args=[scope.workspaceId,input.run_id,input.artifact_revision];
       const prior=await client.query(`SELECT companion_digest FROM research.fixed_replay_companion_seals_v1
         WHERE workspace_id=$1 AND run_id=$2 AND artifact_revision=$3`,args);
@@ -87,7 +87,10 @@ export class ResearchFixedReplayCompanionRepository {
         if(rows.length!==source.row_count || sha256ResearchJson(rows)!==source.normalized_rows_sha256
           || rows[0]?.at_utc_ms!==source.first_observed_utc_ms || rows.at(-1)?.at_utc_ms!==source.last_observed_utc_ms
           || rows.some((r,i)=>r.source_ordinal!==i || r.at_utc_ms<source.oos_start_utc_ms || r.at_utc_ms>=source.oos_end_exclusive_utc_ms
-            || i>0 && r.at_utc_ms<=rows[i-1]!.at_utc_ms || Object.keys(r.positions).length!==1
+            || i>0 && r.at_utc_ms<=rows[i-1]!.at_utc_ms
+            || (allowMultiSymbol
+              ? Object.keys(r.positions).length < 1 || Object.keys(r.positions).length > 16
+              : Object.keys(r.positions).length !== 1)
             || !(symbol in r.positions) && !("DEFAULT" in r.positions))
           || batches.rows.length!==Math.ceil(source.row_count/200)) throw conflict();
         for(const [i,batch] of batches.rows.entries()) {
@@ -234,8 +237,12 @@ export class ResearchFixedReplayCompanionRepository {
         || row.sequence_max!==(part.sequence_max==null ? null : String(part.sequence_max))) throw conflict();
       total+=Number(row.row_count);
     }
+    const allowMultiSymbol = importedQ130 && (
+      ["portfolio", "basket", "arbitrage"].includes(String(spec?.execution_route ?? ""))
+      || spec?.optimization_config?.q130_mode === "portfolio_multi_symbol"
+    );
     if(manifest.source.state==="AVAILABLE" && total!==manifest.source.row_count) throw conflict();
-    return spec.data.symbol as string;
+    return { symbol: spec.data.symbol as string, allowMultiSymbol };
   }
 
   private async transaction<T>(scope:ResearchScope,readOnly:boolean,work:(client:PoolClient)=>Promise<T>,signal?:AbortSignal):Promise<T> {

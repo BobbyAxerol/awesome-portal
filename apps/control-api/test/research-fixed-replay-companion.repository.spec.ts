@@ -226,10 +226,44 @@ describe("bounded fixed replay repository reads",()=>{
       const {h,seal}=makeSealForImported(route);
       expect(await h.repository.seal(replayScope,seal)).toEqual({replayed:false});
     }
-    const refused=makeSealForImported("basket");
+    const refused=makeSealForImported("options");
     await expect(refused.h.repository.seal(replayScope,refused.seal)).rejects.toMatchObject({status:409});
     const legacy=privateHarness([],true);
     legacy.state.binding.requested_spec.execution_route="pct_equity";
     await expect(legacy.repository.seal(replayScope,legacy.seal)).rejects.toMatchObject({status:409});
+
+    // Multi-symbol Q130 routes (portfolio, basket, arbitrage) seal 2-symbol position vectors while single-symbol routes keep strict 1-key enforcement.
+    const multiRows=Array.from({length:3},(_,i)=>({
+      ...replayRow(i),
+      positions:{"BTC-USDT-SWAP":"0.25","ETH-USDT-SWAP":"-0.25"},
+    }));
+    const buildMultiSeal=(route:string,profileId:string,profileDigest:string|null,q130Mode?:string)=>{
+      const h=privateHarness(multiRows,false);
+      const receipt={...JSON.parse(h.seal.run_receipt_json),execution_profile_id:profileId,execution_profile_digest:profileDigest};
+      const run_receipt_json=JSON.stringify(receipt),artifact=JSON.parse(h.seal.artifact_manifest_json);
+      Object.assign(artifact.documents[0],{sha256:hash(run_receipt_json),bytes:Buffer.byteLength(run_receipt_json)});
+      const artifact_manifest_json=JSON.stringify(artifact),manifest_digest=hash(artifact_manifest_json);
+      const manifest={...h.seal.manifest,manifest_digest,market_symbol:"BTC-USDT-SWAP",
+        execution_profile_id:profileId,execution_profile_digest:profileDigest};
+      const seal={...h.seal,manifest_digest,manifest,companion_digest:sha256ResearchJson(manifest),artifact_manifest_json,run_receipt_json};
+      const batch=replayBatch(multiRows,0);
+      h.state.batches=[{companion_digest:seal.companion_digest,batch_ordinal:0,batch_digest:batch.batch_digest,row_count:multiRows.length,manifest}];
+      h.state.rows=multiRows;
+      h.state.parts=replayParts(seal);
+      h.state.binding={...manifest,requested_spec:{protocol:"three_window_decay",execution_route:route,
+        data:{dataset_id:"crypto-okx-1m",symbol:"BTC-USDT-SWAP",timeframe:"1h"},
+        ...(q130Mode ? {optimization_config:{q130_mode:q130Mode}} : {}),
+        windows:{oos:{start:new Date(manifest.source.oos_start_utc_ms).toISOString(),
+          end_exclusive:new Date(manifest.source.oos_end_exclusive_utc_ms).toISOString()}}}} as any;
+      return {h,seal};
+    };
+    for(const route of ["portfolio","basket","arbitrage"] as const){
+      const {h,seal}=buildMultiSeal(route,IMPORTED_ALPHA_PROFILE_ID,IMPORTED_ALPHA_PROFILE_DIGEST,"portfolio_multi_symbol");
+      expect(await h.repository.seal(replayScope,seal)).toEqual({replayed:false});
+    }
+    const singleImported=buildMultiSeal("signal_notional",IMPORTED_ALPHA_PROFILE_ID,IMPORTED_ALPHA_PROFILE_DIGEST,"standard");
+    await expect(singleImported.h.repository.seal(replayScope,singleImported.seal)).rejects.toMatchObject({status:409});
+    const singleLegacy=buildMultiSeal("signal_notional","p04.fixed-qualification.v1",null);
+    await expect(singleLegacy.h.repository.seal(replayScope,singleLegacy.seal)).rejects.toMatchObject({status:409});
   });
 });
