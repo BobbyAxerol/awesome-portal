@@ -38,6 +38,7 @@ interface LetterJoinRow {
   requested_by_username: string;
   request_summary: string;
   technical_checklist_json: Record<string, unknown> | string;
+  declared_contract?: Record<string, unknown> | string | null;
   decided_by_user_id: string | null;
   decided_by_username: string | null;
   decision_note: string | null;
@@ -59,15 +60,31 @@ interface AuditEventRow {
   created_at: Date;
 }
 
+function extractAstClasses(rawContract: Record<string, unknown> | string | null | undefined): string[] {
+  const c = typeof rawContract === "string"
+    ? (JSON.parse(rawContract) as Record<string, unknown>)
+    : (rawContract ?? {});
+  const prov = c.provenance && typeof c.provenance === "object" && !Array.isArray(c.provenance)
+    ? (c.provenance as Record<string, unknown>)
+    : {};
+  const structural = c.structural_contract && typeof c.structural_contract === "object" && !Array.isArray(c.structural_contract)
+    ? (c.structural_contract as Record<string, unknown>)
+    : {};
+  const candidate = prov.ast_classes ?? structural.ast_classes ?? structural.classes ?? c.ast_classes;
+  return Array.isArray(candidate) ? candidate.filter((x): x is string => typeof x === "string") : [];
+}
+
 function asChecklist(raw: Record<string, unknown> | string | null | undefined, fallback: {
   alphaId: string;
   alphaName: string;
   versionLabel: string;
   entrypoint: string;
   sourceDigest: string;
+  declaredContract?: Record<string, unknown> | string | null;
 }): AlphaAdmissionTechnicalChecklist {
   const obj = typeof raw === "string" ? (JSON.parse(raw) as Record<string, unknown>) : (raw ?? {});
   const strArr = (v: unknown) => Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  const storedClasses = strArr(obj.ast_classes);
   return {
     alpha_id: typeof obj.alpha_id === "string" ? obj.alpha_id : fallback.alphaId,
     alpha_name: typeof obj.alpha_name === "string" ? obj.alpha_name : fallback.alphaName,
@@ -81,7 +98,7 @@ function asChecklist(raw: Record<string, unknown> | string | null | undefined, f
     required_columns: strArr(obj.required_columns),
     warmup_bars: typeof obj.warmup_bars === "number" ? obj.warmup_bars : null,
     parameter_count: typeof obj.parameter_count === "number" ? obj.parameter_count : 0,
-    ast_classes: strArr(obj.ast_classes),
+    ast_classes: storedClasses.length > 0 ? storedClasses : extractAstClasses(fallback.declaredContract),
   };
 }
 
@@ -99,9 +116,6 @@ function buildChecklistFromContract(row: {
   const params = c.parameter_space && typeof c.parameter_space === "object" && !Array.isArray(c.parameter_space)
     ? Object.keys(c.parameter_space as Record<string, unknown>).length
     : 0;
-  const prov = c.provenance && typeof c.provenance === "object" && !Array.isArray(c.provenance)
-    ? (c.provenance as Record<string, unknown>)
-    : {};
   const strArr = (v: unknown) => Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
   return {
     alpha_id: row.alpha_id,
@@ -114,7 +128,7 @@ function buildChecklistFromContract(row: {
     required_columns: strArr(c.required_columns),
     warmup_bars: typeof c.warmup_bars === "number" ? c.warmup_bars : null,
     parameter_count: params,
-    ast_classes: strArr(prov.ast_classes ?? c.ast_classes),
+    ast_classes: extractAstClasses(c),
   };
 }
 
@@ -138,6 +152,7 @@ function mapLetterRow(row: LetterJoinRow): AlphaAdmissionLetterDto {
       versionLabel: row.version_label,
       entrypoint: "",
       sourceDigest: "",
+      declaredContract: row.declared_contract,
     }),
     decided_by_user_id: row.decided_by_user_id,
     decided_by_username: row.decided_by_username,
@@ -198,7 +213,7 @@ export class ResearchAlphaAdmissionService {
               COALESCE('av_' || replace(v.declared_contract->>'version', '.', '_'), v.alpha_version_id) AS version_label,
               v.lifecycle_state AS version_lifecycle_state,
               l.status, l.requested_by_user_id, l.requested_by_username,
-              l.request_summary, l.technical_checklist_json,
+              l.request_summary, l.technical_checklist_json, v.declared_contract,
               l.decided_by_user_id, l.decided_by_username, l.decision_note,
               l.created_at, l.decided_at, l.updated_at
          FROM research.alpha_admission_letters l
@@ -694,7 +709,7 @@ export class ResearchAlphaAdmissionService {
               COALESCE('av_' || replace(v.declared_contract->>'version', '.', '_'), v.alpha_version_id) AS version_label,
               v.lifecycle_state AS version_lifecycle_state,
               l.status, l.requested_by_user_id, l.requested_by_username,
-              l.request_summary, l.technical_checklist_json,
+              l.request_summary, l.technical_checklist_json, v.declared_contract,
               l.decided_by_user_id, l.decided_by_username, l.decision_note,
               l.created_at, l.decided_at, l.updated_at
          FROM research.alpha_admission_letters l
