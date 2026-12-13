@@ -132,6 +132,8 @@ export interface ReplayController {
   retainedFold?: (segment: FoldSegment) => void;
   /** W5b: read the window starting at a bar outside the loaded one (e.g. a transition row). */
   retainedSeek?: (playbackCursor: string) => void;
+  /** Seek across the whole run (timeline scrubber / month / regime jump) via existing fold + transition cursors. */
+  retainedSeekOrdinal?: (targetOrdinal: number) => void;
   /** W5b: the close-target transition ledger, read once the lane carries a bar ledger. */
   transitions?: TransitionsSlot;
   transitionsPage?: (direction: "next" | "previous") => void;
@@ -426,6 +428,108 @@ export function useReplay(
     if (token) setTransitionsNavigation(direction === "next" ? { kind: "cursor", token } : { kind: "before", token });
   }, [transitions]);
 
+  const seekAbortRef = useRef<AbortController | null>(null);
+  const transitionAnchorsRef = useRef<{
+    runId: string;
+    anchors: Array<{ ordinal: number; cursor: string }>;
+    nextCursor: string | null;
+    exhausted: boolean;
+  }>({ runId, anchors: [], nextCursor: null, exhausted: false });
+  if (transitionAnchorsRef.current.runId !== runId) {
+    transitionAnchorsRef.current = { runId, anchors: [], nextCursor: null, exhausted: false };
+  }
+  useEffect(() => () => seekAbortRef.current?.abort(), []);
+
+  const retainedSeekOrdinal = useCallback(
+    async (targetOrdinal: number) => {
+      if (retained.state !== "ready" || !isRetainedReplay(retained.replay)) return;
+      seekAbortRef.current?.abort();
+      const ctrl = new AbortController();
+      seekAbortRef.current = ctrl;
+
+      const cache = transitionAnchorsRef.current;
+      const anchors: Array<{ ordinal: number; cursor: string }> = [];
+      for (const seg of retained.replay.execution.fold_capital.segments) {
+        anchors.push({ ordinal: seg.first_ordinal, cursor: seg.start_cursor });
+      }
+      if (transitions.state === "ready") {
+        for (const row of transitions.ledger.rows) {
+          anchors.push({ ordinal: row.source_ordinal, cursor: row.playback_cursor });
+        }
+        if (cache.anchors.length === 0) {
+          cache.anchors.push(...transitions.ledger.rows.map((r) => ({ ordinal: r.source_ordinal, cursor: r.playback_cursor })));
+          cache.nextCursor = transitions.ledger.page.next_cursor;
+          cache.exhausted = !transitions.ledger.page.has_more;
+        }
+      }
+      anchors.push(...cache.anchors);
+
+      let maxTransOrd = cache.anchors.reduce((m, a) => Math.max(m, a.ordinal), -1);
+      if (maxTransOrd < targetOrdinal && !cache.exhausted) {
+        try {
+          for (let page = 0; page < 8 && maxTransOrd < targetOrdinal && !cache.exhausted; page += 1) {
+            if (ctrl.signal.aborted) return;
+            const nav = cache.nextCursor ? ({ kind: "cursor", token: cache.nextCursor } as const) : ({ kind: "first" } as const);
+            const body = await replayApi.currentSourceTransitions(runId, {
+              workspaceId,
+              navigation: nav,
+              limit: 200,
+              signal: ctrl.signal,
+            });
+            if (ctrl.signal.aborted) return;
+            if ((body as { schema_version?: string }).schema_version !== "research.current-source-replay-transitions.v1") break;
+            const rows = (body as ReplayTransitions).rows ?? [];
+            for (const row of rows) {
+              const entry = { ordinal: row.source_ordinal, cursor: row.playback_cursor };
+              cache.anchors.push(entry);
+              anchors.push(entry);
+              if (row.source_ordinal > maxTransOrd) maxTransOrd = row.source_ordinal;
+            }
+            const pg = (body as ReplayTransitions).page;
+            cache.nextCursor = pg?.next_cursor ?? null;
+            cache.exhausted = !pg?.has_more || !pg?.next_cursor;
+          }
+        } catch {
+          /* fall back to nearest collected anchor */
+        }
+      }
+      if (ctrl.signal.aborted || anchors.length === 0) return;
+
+      anchors.sort((a, b) => a.ordinal - b.ordinal);
+      let best = anchors[0]!;
+      for (const a of anchors) {
+        if (a.ordinal <= targetOrdinal) best = a;
+        else break;
+      }
+
+      const winCap = windowLimit ?? LEGACY_WINDOW_MAX;
+      if (targetOrdinal - best.ordinal <= winCap) {
+        setRetainedIntent({ navigation: { kind: "at", token: best.cursor }, limit: windowLimit });
+        return;
+      }
+
+      /* Rare long flat span (>1 window past nearest transition/fold anchor): advance bounded pages to land near targetOrdinal. */
+      let nav: RetainedNavigation = { kind: "at", token: best.cursor };
+      try {
+        for (let hop = 0; hop < 6; hop += 1) {
+          if (ctrl.signal.aborted) return;
+          const res = await replayApi.currentSource(runId, { workspaceId, navigation: nav, limit: windowLimit, signal: ctrl.signal });
+          if (ctrl.signal.aborted || !isRetainedReplay(res)) break;
+          const lastOrd = res.replay.rows.at(-1)?.source_ordinal ?? best.ordinal;
+          const nextTok = res.replay.page.next_cursor;
+          if (lastOrd >= targetOrdinal || !res.replay.page.has_more || !nextTok) break;
+          nav = { kind: "cursor", token: nextTok };
+        }
+      } catch {
+        /* commit the closest nav reached */
+      }
+      if (!ctrl.signal.aborted) {
+        setRetainedIntent({ navigation: nav, limit: windowLimit });
+      }
+    },
+    [retained, transitions, runId, workspaceId, windowLimit],
+  );
+
   /* The hub published no replay for this run: ask the retained lane once, so
      a walk-forward run is read from the lane that holds it. A P04 run whose
      hub replay is published never sends this read. */
@@ -474,6 +578,7 @@ export function useReplay(
     retainedContext: { identity, claim },
     retainedFold,
     retainedSeek,
+    retainedSeekOrdinal,
     transitions,
     transitionsPage,
     childAudit,

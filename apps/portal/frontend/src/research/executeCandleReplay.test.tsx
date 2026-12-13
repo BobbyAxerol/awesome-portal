@@ -21,6 +21,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CandleOverviewStrip, REVEAL_HIDDEN, chartMotion, chartPrice, crosshairReadout, exactPercent, foldCapitalPolicyWords, foldCapitalTile, paddedRange, windowMarkers } from "./ExecuteCandleReplay";
 import { drawdownTooltip, equityTooltip, positionTooltip } from "./ExecuteDetail";
 import { formatMetric } from "./researchFormat";
+import { ReplayTransport } from "./replayTransport";
 import { iso } from "./utcMinute";
 import { ExecuteRoute } from "./ExecuteRoute";
 import type { CurrentSourceReplay, ReplayChildAudit, ReplayTransitions } from "./replayClient";
@@ -746,5 +747,48 @@ describe("chart life · S08 candle replay, equity and position panes", () => {
     expect(container.querySelectorAll("svg line")).toHaveLength(overview.values.length);
     expect(container.querySelector("[data-overview-viewport='0-167']")).toBeTruthy();
     expect(container.querySelectorAll("[data-overview-transition]")).toHaveLength(2);
+  });
+
+  it("CandleOverviewStrip calls onSeekOrdinal on strip click and ReplayTransport.setPacing dwells on trade events", () => {
+    const overview = FOLD0.execution.candle_overview!;
+    const onSeekOrdinal = vi.fn();
+    const { container } = render(
+      <CandleOverviewStrip
+        overview={overview}
+        scope="whole run"
+        label="seekable strip"
+        onSeekOrdinal={onSeekOrdinal}
+      />,
+    );
+    expect(container.querySelectorAll("svg line")).toHaveLength(overview.values.length);
+    const wrap = container.querySelector("[data-overview] > div") as HTMLElement;
+    vi.spyOn(wrap, "getBoundingClientRect").mockReturnValue({ left: 0, width: 200, top: 0, right: 200, bottom: 34, height: 34, x: 0, y: 0, toJSON: () => ({}) });
+    fireEvent.click(wrap, { clientX: 100 });
+    expect(onSeekOrdinal).toHaveBeenCalledTimes(1);
+
+    let now = 0;
+    const holder: { cb: ((t: number) => void) | null } = { cb: null };
+    const tr = new ReplayTransport({
+      request: (fn) => { holder.cb = fn; return 1; },
+      cancel: () => { holder.cb = null; },
+      now: () => now,
+    });
+    tr.load(10, 0);
+    tr.setSpeed(1);
+    tr.setPacing((i) => (i === 2 ? { dwellMs: 300, eventKind: "ENTRY" } : null));
+    tr.play();
+    now = 2500;
+    holder.cb?.(now);
+    expect(tr.getSnapshot().index).toBe(2);
+    expect(tr.getSnapshot().dwelling).toBe(true);
+    expect(tr.getSnapshot().pulseIndex).toBe(2);
+    now = 2600;
+    holder.cb?.(now);
+    expect(tr.getSnapshot().index).toBe(2);
+    expect(tr.getSnapshot().dwelling).toBe(true);
+    now = 2900;
+    holder.cb?.(now);
+    expect(tr.getSnapshot().dwelling).toBe(false);
+    expect(tr.getSnapshot().pulseIndex).toBeNull();
   });
 });

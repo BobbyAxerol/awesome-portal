@@ -559,6 +559,7 @@ function CandleChart({
   markers,
   hover,
   selected,
+  pulseOrdinal = null,
   onHover,
   onPick,
   onTransition,
@@ -580,6 +581,8 @@ function CandleChart({
   hover: number | null;
   /** The marker the anatomy is open on. */
   selected: number | null;
+  /** Playhead ordinal currently dwelling under trade-aware playback. */
+  pulseOrdinal?: number | null;
   onHover: (ordinal: number | null) => void;
   onPick: (marker: CandleMarker) => void;
 }) {
@@ -774,12 +777,19 @@ function CandleChart({
     }
     if (reveal !== revealed.current) {
       /* E2b (audit 8.15): cutting the data must not rescale the axis to the bars that are
-         left — the window keeps its width and the future stays blank. */
+         left — keep a readable causal viewport around the playhead with forward room. */
       revealed.current = reveal;
-      c.api.timeScale().setVisibleLogicalRange({ from: -AXIS_END_ROOM_BARS, to: all.length + AXIS_END_ROOM_BARS });
+      if (reveal && all.length > 180) {
+        const at = offset + index;
+        const win = Math.min(180, all.length + AXIS_END_ROOM_BARS);
+        const from = Math.max(-AXIS_END_ROOM_BARS, at - Math.floor(win * 0.45));
+        c.api.timeScale().setVisibleLogicalRange({ from, to: from + win });
+      } else {
+        c.api.timeScale().setVisibleLogicalRange({ from: -AXIS_END_ROOM_BARS, to: all.length + AXIS_END_ROOM_BARS });
+      }
     }
     setGeometry((value) => value + 1);
-  }, [all, rows, cutAll, offset, status, reveal]);
+  }, [all, rows, cutAll, offset, status, reveal, index]);
 
   /* TradingView indicator overlays — lazily created only when toggled on (default all OFF). */
   useEffect(() => {
@@ -865,16 +875,16 @@ function CandleChart({
       if (justFitted.current) {
         /* The range read straight after fitContent can still be the previous window's; a new window opens fit, so there is nothing to slide. */
         justFitted.current = false;
-      } else if (range && (at < range.from || at > range.to)) {
-        /* Slide, never rescale: keep the reader's zoom and put the playhead at 70%. */
-        const span = range.to - range.from;
-        const from = Math.max(-2, at - span * 0.7);
+      } else if (range && (at < range.from || at > (reveal ? range.from + (range.to - range.from) * 0.85 : range.to))) {
+        /* Slide, never rescale: keep the reader's zoom and put the playhead comfortably in view. */
+        const span = Math.max(20, range.to - range.from);
+        const from = Math.max(-2, at - span * (reveal ? 0.65 : 0.7));
         c.api.timeScale().setVisibleLogicalRange({ from, to: from + span });
       }
     } catch {
       /* the crosshair is a convenience */
     }
-  }, [index, rows, offset, status]);
+  }, [index, rows, offset, status, reveal]);
 
   const probeRow = probe !== null && probe < cutAll ? all[probe] : undefined;
   const readoutRow = probeRow ?? (index < cut ? rows[index] : undefined);
@@ -1003,6 +1013,7 @@ function CandleChart({
           barSpacing={barSpacing}
           hover={hover}
           selected={selected}
+          pulseOrdinal={pulseOrdinal}
           onHover={onHover}
           onPick={onPick}
           width={box.width || 1}
@@ -1036,6 +1047,212 @@ function CandleChart({
 
 /* ---------------------------------------------------- stitched fold strip */
 
+const CRYPTO_REGIME_EVENTS: ReadonlyArray<{ id: string; label: string; atMs: number; tone: "stress" | "rally" | "regime" }> = [
+  { id: "china-ban-2021", label: "China Ban · May '21", atMs: Date.UTC(2021, 4, 19, 0, 0), tone: "stress" },
+  { id: "ath-nov-2021", label: "2021 Peak · Nov '21", atMs: Date.UTC(2021, 10, 10, 0, 0), tone: "rally" },
+  { id: "luna-2022", label: "LUNA Crash · May '22", atMs: Date.UTC(2022, 4, 9, 0, 0), tone: "stress" },
+  { id: "ftx-2022", label: "FTX Shock · Nov '22", atMs: Date.UTC(2022, 10, 8, 0, 0), tone: "stress" },
+  { id: "svb-2023", label: "SVB Depeg · Mar '23", atMs: Date.UTC(2023, 2, 10, 0, 0), tone: "stress" },
+  { id: "btc-etf-2024", label: "BTC ETF · Jan '24", atMs: Date.UTC(2024, 0, 10, 0, 0), tone: "rally" },
+  { id: "halving-2024", label: "Halving · Apr '24", atMs: Date.UTC(2024, 3, 20, 0, 0), tone: "regime" },
+  { id: "us-election-2024", label: "Breakout · Nov '24", atMs: Date.UTC(2024, 10, 5, 0, 0), tone: "rally" },
+  { id: "tariff-2025", label: "Tariff Dip · Feb '25", atMs: Date.UTC(2025, 1, 2, 0, 0), tone: "stress" },
+  { id: "q4-vol-2025", label: "Q4 Flush · Oct '25", atMs: Date.UTC(2025, 9, 10, 0, 0), tone: "stress" },
+];
+
+function bucketOrdinalForTimestamp(buckets: readonly CandleOverviewBucket[], atMs: number): number | null {
+  const timed = buckets.filter(
+    (b): b is CandleOverviewBucket & { open_utc_ms: number; close_utc_ms: number } =>
+      typeof b.open_utc_ms === "number" && typeof b.close_utc_ms === "number",
+  );
+  if (timed.length === 0) return null;
+  for (const b of timed) {
+    if (atMs >= b.open_utc_ms && atMs <= b.close_utc_ms) {
+      const span = Math.max(1, b.close_utc_ms - b.open_utc_ms);
+      const frac = Math.max(0, Math.min(1, (atMs - b.open_utc_ms) / span));
+      return Math.round(b.first_ordinal + frac * (b.last_ordinal - b.first_ordinal));
+    }
+  }
+  const first = timed[0]!;
+  if (atMs < first.open_utc_ms) return first.first_ordinal;
+  return timed[timed.length - 1]!.last_ordinal;
+}
+
+function overviewMonthOptions(buckets: readonly CandleOverviewBucket[]): Array<{ key: string; label: string; ordinal: number }> {
+  const timed = buckets.filter(
+    (b): b is CandleOverviewBucket & { open_utc_ms: number; close_utc_ms: number } =>
+      typeof b.open_utc_ms === "number" && typeof b.close_utc_ms === "number",
+  );
+  if (timed.length === 0) return [];
+  const startMs = timed[0]!.open_utc_ms;
+  const endMs = timed[timed.length - 1]!.close_utc_ms;
+  const cursor = new Date(startMs);
+  cursor.setUTCDate(1);
+  cursor.setUTCHours(0, 0, 0, 0);
+  const out: Array<{ key: string; label: string; ordinal: number }> = [];
+  while (cursor.getTime() <= endMs && out.length < 120) {
+    const ms = Math.max(startMs, cursor.getTime());
+    const ordinal = bucketOrdinalForTimestamp(timed, ms);
+    if (ordinal !== null) {
+      const y = cursor.getUTCFullYear();
+      const m = String(cursor.getUTCMonth() + 1).padStart(2, "0");
+      out.push({ key: `${y}-${m}`, label: `${y}-${m}`, ordinal });
+    }
+    cursor.setUTCMonth(cursor.getUTCMonth() + 1);
+  }
+  return out;
+}
+
+function WholeRunTimelineBar({
+  overview,
+  playhead,
+  cutOrdinal,
+  disabled,
+  onSeekOrdinal,
+}: {
+  overview: CandleOverviewFacts;
+  playhead: number | null;
+  cutOrdinal: number | null;
+  disabled: boolean;
+  onSeekOrdinal: (ordinal: number) => void;
+}) {
+  const timed = useMemo(
+    () =>
+      overview.values.filter(
+        (b): b is CandleOverviewBucket & { open_utc_ms: number; close_utc_ms: number } =>
+          typeof b.open_utc_ms === "number" && typeof b.close_utc_ms === "number",
+      ),
+    [overview.values],
+  );
+  const months = useMemo(() => overviewMonthOptions(timed), [timed]);
+  const [draftOrd, setDraftOrd] = useState<number | null>(null);
+  const debounceRef = useRef<number | null>(null);
+  useEffect(() => () => { if (debounceRef.current !== null) window.clearTimeout(debounceRef.current); }, []);
+
+  if (timed.length === 0 || overview.source_bar_count < 2) return null;
+  const firstMs = timed[0]!.open_utc_ms;
+  const lastMs = timed[timed.length - 1]!.close_utc_ms;
+  const maxOrd = cutOrdinal === null ? overview.source_bar_count - 1 : Math.min(cutOrdinal, overview.source_bar_count - 1);
+  const activeOrd = Math.max(0, Math.min(maxOrd, draftOrd ?? playhead ?? 0));
+  const activeBucket = timed.find((b) => activeOrd >= b.first_ordinal && activeOrd <= b.last_ordinal) ?? timed[0]!;
+  const events = CRYPTO_REGIME_EVENTS.filter((ev) => ev.atMs >= firstMs && ev.atMs <= lastMs && (cutOrdinal === null || (bucketOrdinalForTimestamp(timed, ev.atMs) ?? Infinity) <= cutOrdinal));
+  const maxHighMs = typeof overview.envelope.max_high_at_utc_ms === "number" ? overview.envelope.max_high_at_utc_ms : null;
+  const minLowMs = typeof overview.envelope.min_low_at_utc_ms === "number" ? overview.envelope.min_low_at_utc_ms : null;
+
+  const commitOrdinal = (ord: number) => {
+    setDraftOrd(ord);
+    if (debounceRef.current !== null) window.clearTimeout(debounceRef.current);
+    debounceRef.current = window.setTimeout(() => {
+      setDraftOrd(null);
+      onSeekOrdinal(ord);
+    }, 140);
+  };
+
+  const monthVal = (() => {
+    const d = new Date(activeBucket.open_utc_ms);
+    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+  })();
+
+  return (
+    <div className="flex flex-col gap-1.5 rounded-[4px] border px-2.5 py-1.5" style={{ borderColor: "var(--line-soft)", background: "var(--paper)" }} data-whole-run-nav>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="mono text-[9.5px] uppercase tracking-[.08em]" style={{ color: "var(--ink-faint)" }}>
+          timeline
+        </span>
+        <input
+          type="range"
+          min={0}
+          max={Math.max(0, maxOrd)}
+          value={activeOrd}
+          disabled={disabled}
+          aria-label="Scrub whole run timeline"
+          data-whole-run-scrubber
+          className="h-[4px] min-w-[140px] flex-1 cursor-pointer accent-[var(--accent)]"
+          onChange={(e) => commitOrdinal(Number(e.target.value))}
+        />
+        <span className="mono whitespace-nowrap text-[9.5px]" style={{ color: "var(--ink-soft)" }} data-whole-run-pos>
+          bar {formatCount(activeOrd + 1)}/{formatCount(overview.source_bar_count)} · {(formatUtc(activeBucket.open_utc_ms) ?? "").slice(0, 10)}
+        </span>
+        {months.length > 1 ? (
+          <select
+            aria-label="Jump to year and month"
+            data-timeline-jump
+            disabled={disabled}
+            value={months.some((m) => m.key === monthVal) ? monthVal : ""}
+            onChange={(e) => {
+              const chosen = months.find((m) => m.key === e.target.value);
+              if (chosen) onSeekOrdinal(Math.min(maxOrd, chosen.ordinal));
+            }}
+            className="mono rounded-[3px] border px-1.5 py-0.5 text-[9.5px]"
+            style={{ borderColor: "var(--line)", background: "var(--paper-raised)", color: "var(--ink)" }}
+          >
+            <option value="">Jump month…</option>
+            {months.map((m) => (
+              <option key={m.key} value={m.key}>{m.label}</option>
+            ))}
+          </select>
+        ) : null}
+      </div>
+      {(events.length > 0 || (cutOrdinal === null && (maxHighMs !== null || minLowMs !== null))) ? (
+        <div className="mono flex flex-wrap items-center gap-1 text-[9px]" data-market-events>
+          <span style={{ color: "var(--ink-faint)" }}>Regime / Event:</span>
+          {events.map((ev) => {
+            const ord = bucketOrdinalForTimestamp(timed, ev.atMs);
+            if (ord === null) return null;
+            const toneColor = ev.tone === "stress" ? "var(--bad)" : ev.tone === "rally" ? "var(--good)" : "var(--accent)";
+            return (
+              <button
+                key={ev.id}
+                type="button"
+                disabled={disabled}
+                data-event-jump={ev.id}
+                onClick={() => onSeekOrdinal(ord)}
+                className="rounded-[3px] border px-1.5 py-0.5 transition-colors hover:opacity-90"
+                style={{ borderColor: "var(--line)", background: "var(--paper-raised)", color: toneColor }}
+                title={`Jump to ${ev.label} (${formatUtc(ev.atMs)})`}
+              >
+                {ev.label}
+              </button>
+            );
+          })}
+          {cutOrdinal === null && maxHighMs !== null ? (
+            <button
+              type="button"
+              disabled={disabled}
+              data-event-jump="cycle-peak"
+              onClick={() => {
+                const ord = bucketOrdinalForTimestamp(timed, maxHighMs);
+                if (ord !== null) onSeekOrdinal(ord);
+              }}
+              className="rounded-[3px] border px-1.5 py-0.5"
+              style={{ borderColor: "var(--line)", background: "var(--paper-raised)", color: "var(--good)" }}
+              title={`Jump to run high (${formatUtc(maxHighMs)})`}
+            >
+              Peak {chartPrice(Number(overview.envelope.max_high))}
+            </button>
+          ) : null}
+          {cutOrdinal === null && minLowMs !== null ? (
+            <button
+              type="button"
+              disabled={disabled}
+              data-event-jump="cycle-low"
+              onClick={() => {
+                const ord = bucketOrdinalForTimestamp(timed, minLowMs);
+                if (ord !== null) onSeekOrdinal(ord);
+              }}
+              className="rounded-[3px] border px-1.5 py-0.5"
+              style={{ borderColor: "var(--line)", background: "var(--paper-raised)", color: "var(--bad)" }}
+              title={`Jump to run low (${formatUtc(minLowMs)})`}
+            >
+              Low {chartPrice(Number(overview.envelope.min_low))}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function FoldStrip({
   replay,
   activeFold,
@@ -1052,6 +1269,7 @@ function FoldStrip({
   playhead = null,
   viewportRange = null,
   transitionOrdinals,
+  onSeekOrdinal,
 }: {
   replay: CurrentSourceReplay;
   /** The window switch (IS | OOS | HOLDOUT): which span is on show; the fold chips pick WHICH OOS slice. */
@@ -1074,6 +1292,7 @@ function FoldStrip({
   reveal: boolean;
   viewportRange?: { from: number; to: number } | null;
   transitionOrdinals?: readonly number[];
+  onSeekOrdinal?: (ordinal: number) => void;
 }) {
   const activeAt = replay.execution.fold_capital.segments.findIndex((segment) => segment.fold_id === activeFold);
   const capital = replay.execution.fold_capital;
@@ -1213,17 +1432,29 @@ function FoldStrip({
         </span>
       </div>
       {overview ? (
-        <OverviewStrip
-          replay={replay}
-          activeFold={activeFold}
-          cutOrdinal={cutOrdinal}
-          onFold={onFold}
-          split={split}
-          holdout={holdout}
-          playhead={playhead}
-          viewportRange={viewportRange}
-          transitionOrdinals={transitionOrdinals}
-        />
+        <>
+          <OverviewStrip
+            replay={replay}
+            activeFold={activeFold}
+            cutOrdinal={cutOrdinal}
+            onFold={onFold}
+            split={split}
+            holdout={holdout}
+            playhead={playhead}
+            viewportRange={viewportRange}
+            transitionOrdinals={transitionOrdinals}
+            onSeekOrdinal={onSeekOrdinal}
+          />
+          {onSeekOrdinal ? (
+            <WholeRunTimelineBar
+              overview={overview}
+              playhead={playhead}
+              cutOrdinal={cutOrdinal}
+              disabled={disabled}
+              onSeekOrdinal={onSeekOrdinal}
+            />
+          ) : null}
+        </>
       ) : null}
     </div>
   );
@@ -1283,6 +1514,7 @@ function OverviewStrip({
   playhead,
   viewportRange,
   transitionOrdinals,
+  onSeekOrdinal,
 }: {
   replay: CurrentSourceReplay;
   activeFold: string | null;
@@ -1293,6 +1525,7 @@ function OverviewStrip({
   playhead: number | null;
   viewportRange?: { from: number; to: number } | null;
   transitionOrdinals?: readonly number[];
+  onSeekOrdinal?: (ordinal: number) => void;
 }) {
   const bands = overviewBands(replay, split, activeFold);
   const facts = split ? retainedSplitBand(split, activeFold, holdout ?? null) : null;
@@ -1318,6 +1551,7 @@ function OverviewStrip({
       cutOrdinal={cutOrdinal}
       viewportRange={viewportRange}
       transitionOrdinals={transitionOrdinals}
+      onSeekOrdinal={onSeekOrdinal}
       scope="whole run"
       label="whole-run price range with the IS, OOS and holdout windows"
       footer={
@@ -1469,7 +1703,7 @@ export type CandleOverviewFacts = {
   emitted_bucket_count: number;
   bucket_bars: number;
   sampling: "FULL" | "OHLC_BUCKET_V1";
-  envelope: { max_high: string; min_low: string };
+  envelope: { max_high: string; min_low: string; max_high_at_utc_ms?: number; min_low_at_utc_ms?: number };
   values: readonly CandleOverviewBucket[];
 };
 
@@ -1485,6 +1719,7 @@ export function CandleOverviewStrip({
   playhead = null,
   viewportRange = null,
   transitionOrdinals,
+  onSeekOrdinal,
   footer,
 }: {
   overview: CandleOverviewFacts;
@@ -1502,6 +1737,8 @@ export function CandleOverviewStrip({
   viewportRange?: { from: number; to: number } | null;
   /** Transition ordinals on the current ledger page, rendered as top tick marks outside SVG. */
   transitionOrdinals?: readonly number[];
+  /** Seek handler when clicking anywhere along the whole-run strip (outside OOS fold band click targets). */
+  onSeekOrdinal?: (ordinal: number) => void;
   footer?: ReactNode;
 }) {
   // A multi-bar bucket is known only after its last bar. Neither a wick,
@@ -1520,7 +1757,19 @@ export function CandleOverviewStrip({
   const x = (ordinal: number) => (ordinal / Math.max(1, n - 1)) * 100;
   return (
     <div className="flex flex-col gap-0.5" data-overview={overview.sampling}>
-      <div className="relative">
+      <div
+        className={`relative${onSeekOrdinal ? " cursor-pointer" : ""}`}
+        onClick={onSeekOrdinal ? (event) => {
+          const el = event.target as HTMLElement | null;
+          if (el?.closest?.("[data-overview-band='oos']")) return;
+          const rect = event.currentTarget.getBoundingClientRect();
+          if (rect.width <= 0) return;
+          const frac = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+          const maxOrd = cutOrdinal === null ? Math.max(0, n - 1) : Math.min(cutOrdinal, Math.max(0, n - 1));
+          onSeekOrdinal(Math.min(maxOrd, Math.round(frac * Math.max(1, n - 1))));
+        } : undefined}
+        title={onSeekOrdinal ? "Click anywhere on the strip to jump to that point in the run" : undefined}
+      >
       <svg viewBox="0 0 100 24" preserveAspectRatio="none" className="pointer-events-none relative z-[1] h-[34px] w-full" role="img" aria-label={label}>
         {(bands ? [] : segments).map((segment) => (
           <rect
@@ -1789,6 +2038,39 @@ function AcrossNotice({ across }: { across: PlayAcross }) {
     >
       {status.text}
     </p>
+  );
+}
+
+function TradePaceSwitch({
+  enabled,
+  dwelling,
+  onToggle,
+}: {
+  enabled: boolean;
+  dwelling: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={enabled}
+      className="mono flex-none rounded-[3px] border"
+      style={{
+        padding: "3px 9px",
+        fontSize: "10px",
+        lineHeight: "18px",
+        borderColor: dwelling ? "var(--good)" : enabled ? "var(--accent)" : "var(--line)",
+        background: enabled ? "var(--paper-sunken)" : "var(--paper-raised)",
+        color: dwelling ? "var(--good)" : enabled ? "var(--accent)" : "var(--ink-soft)",
+      }}
+      title="Pause briefly on entry/exit/flip transitions and slow down inside open trades while playing"
+      data-action="trade-pace"
+      data-trade-pace={dwelling ? "hold" : enabled ? "on" : "off"}
+      onClick={onToggle}
+    >
+      {dwelling ? "trade event · HOLD" : `trade pace · ${enabled ? "ON" : "off"}`}
+    </button>
   );
 }
 
@@ -2382,6 +2664,7 @@ export function CandleReplayBody({
   const segments = execution.fold_capital.segments;
   const selectedOrdinal = replay.replay.state_at_cursor.source_ordinal;
   const [reveal, setReveal] = useState(false);
+  const [tradePace, setTradePace] = useState(true);
   /* F-06: the reader's pick counts only while it lies in the window on screen; otherwise the selection is the
      window's own default (first ledger row at or after its first bar), so the same window selects the same row
      after a fold change, a reload or a deep link. */
@@ -2395,11 +2678,34 @@ export function CandleReplayBody({
   const loaded = useRef<string | null>(null);
 
   useEffect(() => {
+    if (!tradePace) {
+      transport.setPacing(null);
+      return;
+    }
+    transport.setPacing((idx) => {
+      const r = rows[idx];
+      if (!r) return null;
+      if (r.bar?.transition) {
+        const sp = Math.max(1, transport.getSnapshot().speed);
+        const dwellMs = Math.max(140, Math.round(440 / Math.max(1, sp / 4)));
+        return { dwellMs, rateScale: 0.45, eventKind: "TRANSITION" };
+      }
+      if (Number(r.accepted_position) !== 0) {
+        return { rateScale: 0.55 };
+      }
+      return { rateScale: 1.0 };
+    });
+    return () => transport.setPacing(null);
+  }, [tradePace, rows, transport]);
+
+  useEffect(() => {
     let at = selectedOrdinal === null ? 0 : rows.findIndex((row) => row.source_ordinal === selectedOrdinal);
     if (pendingSeek.current !== null) {
-      const wanted = rows.findIndex((row) => row.source_ordinal === pendingSeek.current);
-      if (wanted >= 0) {
-        at = wanted;
+      const target = pendingSeek.current;
+      const wantedExact = rows.findIndex((row) => row.source_ordinal === target);
+      const wantedNearest = wantedExact >= 0 ? wantedExact : rows.findIndex((row) => row.source_ordinal >= target);
+      if (wantedNearest >= 0) {
+        at = wantedNearest;
         pendingSeek.current = null;
       }
     }
@@ -2530,6 +2836,28 @@ export function CandleReplayBody({
     }
   };
 
+  const seekWholeRunOrdinal = (targetOrdinal: number) => {
+    const firstOrd = rows[0]?.source_ordinal;
+    const lastOrd = rows[rows.length - 1]?.source_ordinal;
+    if (firstOrd !== undefined && lastOrd !== undefined && targetOrdinal >= firstOrd && targetOrdinal <= lastOrd) {
+      const at = rows.findIndex((candidate) => candidate.source_ordinal >= targetOrdinal);
+      if (at >= 0) {
+        transport.seek(at);
+        return;
+      }
+    }
+    if (controller.retainedSeekOrdinal) {
+      pendingSeek.current = targetOrdinal;
+      controller.retainedSeekOrdinal(targetOrdinal);
+      return;
+    }
+    const owner = segments.find((candidate) => targetOrdinal >= candidate.first_ordinal && targetOrdinal <= candidate.last_ordinal);
+    if (owner && controller.retainedFold) {
+      pendingSeek.current = targetOrdinal;
+      controller.retainedFold(owner);
+    }
+  };
+
   /* The chart's markers: all loaded bars (stitched trail + current window), upgraded by the served ledger row where one was read. */
   const markers = useMemo(() => withLedger(windowMarkers(allRows), ledgerRows), [allRows, ledgerRows]);
   const pickMarker = (marker: CandleMarker) => {
@@ -2646,6 +2974,7 @@ export function CandleReplayBody({
           playhead={playRow?.source_ordinal ?? null}
           viewportRange={allRows.length > 0 ? { from: allRows[0]!.source_ordinal, to: allRows[allRows.length - 1]!.source_ordinal } : null}
           transitionOrdinals={ledgerRows ? ledgerRows.map((row) => row.source_ordinal) : undefined}
+          onSeekOrdinal={seekWholeRunOrdinal}
         />
         {/* When play across folds asked for the read that was refused, its own notice under the
             transport carries this same sentence; it is said once, not twice. */}
@@ -2727,7 +3056,20 @@ export function CandleReplayBody({
           ) : (
           <>
             {rows.length > 0 ? (
-              <CandleChart rows={rows} lead={lead} boundaries={boundaries} transport={transport} onTransition={transitionStep} reveal={reveal} markers={markers} hover={hover} selected={selected?.source_ordinal ?? null} onHover={setHover} onPick={pickMarker} />
+              <CandleChart
+                rows={rows}
+                lead={lead}
+                boundaries={boundaries}
+                transport={transport}
+                onTransition={transitionStep}
+                reveal={reveal}
+                markers={markers}
+                hover={hover}
+                selected={selected?.source_ordinal ?? null}
+                pulseOrdinal={snap.pulseIndex !== null ? rows[snap.pulseIndex]?.source_ordinal ?? null : null}
+                onHover={setHover}
+                onPick={pickMarker}
+              />
             ) : null}
             <Transport
               transport={transport}
@@ -2736,7 +3078,12 @@ export function CandleReplayBody({
               onTransitionStep={transitionStep}
               canFold={{ previous: !inFlight && foldIndex > 0, next: !inFlight && foldIndex < segments.length - 1 && segments.length > 0 }}
               canTransition={{ previous: canTransition(-1), next: canTransition(1) }}
-              acrossControl={<AcrossSwitch across={across} />}
+              acrossControl={
+                <span className="flex flex-wrap items-center gap-1.5">
+                  <AcrossSwitch across={across} />
+                  <TradePaceSwitch enabled={tradePace} dwelling={snap.dwelling} onToggle={() => setTradePace((v) => !v)} />
+                </span>
+              }
             />
             <AcrossNotice across={across} />
             <PlayheadState transport={transport} rows={rows} reveal={reveal} totals={execution.totals} fullSample={isFullSample} />

@@ -270,8 +270,10 @@ export interface FoldBoundary {
 
 const PULSE_CSS = `
 @keyframes s08pulse { from { transform: scale(.55); opacity: .95 } to { transform: scale(1); opacity: .9 } }
+@keyframes s08dwellRing { 0% { transform: scale(.7); opacity: .95 } 70% { transform: scale(1.65); opacity: .35 } 100% { transform: scale(2.05); opacity: 0 } }
 .s08-pulse { transform-box: fill-box; transform-origin: center; animation: s08pulse .18s ease-out 1; }
-@media (prefers-reduced-motion: reduce) { .s08-pulse { animation: none } }
+.s08-dwell-ring { transform-box: fill-box; transform-origin: center; animation: s08dwellRing .55s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) { .s08-pulse, .s08-dwell-ring { animation: none } }
 `;
 
 export function MarkerLayer({
@@ -280,6 +282,7 @@ export function MarkerLayer({
   barSpacing,
   hover,
   selected,
+  pulseOrdinal = null,
   onHover,
   onPick,
   width,
@@ -296,6 +299,8 @@ export function MarkerLayer({
   barSpacing: number | null;
   hover: number | null;
   selected: number | null;
+  /** Playhead ordinal currently dwelling under trade-aware playback. */
+  pulseOrdinal?: number | null;
   onHover: (ordinal: number | null) => void;
   onPick: (marker: CandleMarker) => void;
   width: number;
@@ -468,7 +473,9 @@ export function MarkerLayer({
         {positioned.map(({ marker, x, y, shown }) => {
           const isSelected = selected === marker.ordinal;
           const isHover = hover === marker.ordinal;
-          const tagText = `${markerLetter(marker)}${(isHover || isSelected) && marker.close != null ? ` ${marker.close}` : ""}`.trim();
+          const isPulsing = pulseOrdinal !== null && pulseOrdinal === marker.ordinal;
+          const routeTag = [marker.orderType?.toLowerCase(), marker.fillKind?.toLowerCase(), marker.legLabel].filter(Boolean).join("·");
+          const tagText = `${markerLetter(marker)}${(isHover || isSelected || isPulsing) && marker.close != null ? ` ${marker.close}` : ""}${routeTag ? ` [${routeTag}]` : ""}`.trim();
           return (
             <g
               key={marker.ordinal}
@@ -483,6 +490,7 @@ export function MarkerLayer({
               data-side={marker.side}
               data-hover={isHover ? "true" : undefined}
               data-selected={isSelected ? "true" : undefined}
+              data-playhead-pulse={isPulsing ? "true" : undefined}
               onMouseEnter={() => onHover(marker.ordinal)}
               onMouseLeave={() => onHover(null)}
               onFocus={() => onHover(marker.ordinal)}
@@ -496,9 +504,19 @@ export function MarkerLayer({
               }}
             >
               <circle r={s * 0.95} fill="transparent" />
-              {isSelected || isHover ? (
+              {isPulsing ? (
                 <circle
-                  key={`${marker.ordinal}-${isSelected}`}
+                  r={s * 1.25}
+                  fill="none"
+                  stroke={inkOf(marker)}
+                  strokeWidth={1.8}
+                  className={motion ? "s08-dwell-ring" : undefined}
+                  data-marker-pulse-ring
+                />
+              ) : null}
+              {isSelected || isHover || isPulsing ? (
+                <circle
+                  key={`${marker.ordinal}-${isSelected}-${isPulsing}`}
                   r={s * 0.95}
                   fill="none"
                   stroke={inkOf(marker)}
@@ -507,7 +525,7 @@ export function MarkerLayer({
                   data-marker-ring
                 />
               ) : null}
-              <GlyphShape marker={marker} s={isSelected || isHover ? s + 2 : s} />
+              <GlyphShape marker={marker} s={isSelected || isHover || isPulsing ? s + 2 : s} />
               {tagText ? (
                 <text
                   x={s * 0.75}

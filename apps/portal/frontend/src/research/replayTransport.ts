@@ -26,6 +26,17 @@ export const BASE_RATE = 4;
 export const DEFAULT_SPEED: Speed = 4;
 export const JUMP = 10;
 
+export interface ReplayPacingHint {
+  /** Slow or speed up bar advance while traversing this bar (e.g. 0.45 in open position). */
+  rateScale?: number;
+  /** Optional pause (ms) when stepping onto a notable trade event (ENTRY / EXIT / FLIP). */
+  dwellMs?: number;
+  /** Event label for pulse feedback. */
+  eventKind?: string;
+}
+
+export type ReplayPacingFn = (index: number) => ReplayPacingHint | null;
+
 export interface TransportSnapshot {
   playing: boolean;
   speed: Speed;
@@ -37,6 +48,10 @@ export interface TransportSnapshot {
   pausedHidden: boolean;
   /** True once the reader has stepped, sought, played, paused or changed speed; a load and the arrival seek are not the reader. */
   moved: boolean;
+  /** True while temporarily lingering on a trade transition under trade-aware pacing. */
+  dwelling: boolean;
+  /** Bar index currently pulsed by trade-aware playback, if any. */
+  pulseIndex: number | null;
 }
 
 type Listener = () => void;
@@ -54,15 +69,36 @@ const browserScheduler: TransportScheduler = {
 };
 
 export class ReplayTransport {
-  private snapshot: TransportSnapshot = { playing: false, speed: DEFAULT_SPEED, index: 0, length: 0, pausedHidden: false, moved: false };
+  private snapshot: TransportSnapshot = {
+    playing: false,
+    speed: DEFAULT_SPEED,
+    index: 0,
+    length: 0,
+    pausedHidden: false,
+    moved: false,
+    dwelling: false,
+    pulseIndex: null,
+  };
   private listeners = new Set<Listener>();
   private endListeners = new Set<Listener>();
   private actions = 0;
   private frame: number | null = null;
   private last = 0;
   private carry = 0;
+  private dwellUntil = 0;
+  private lastDwelledIndex: number | null = null;
+  private pacing: ReplayPacingFn | null = null;
 
   constructor(private readonly scheduler: TransportScheduler = browserScheduler) {}
+
+  setPacing(pacing?: ReplayPacingFn | null): void {
+    this.pacing = pacing ?? null;
+    if (!this.pacing) {
+      this.dwellUntil = 0;
+      this.lastDwelledIndex = null;
+      this.set({ dwelling: false, pulseIndex: null });
+    }
+  }
 
   subscribe = (listener: Listener): (() => void) => {
     this.listeners.add(listener);
@@ -93,7 +129,9 @@ export class ReplayTransport {
       next.index === this.snapshot.index &&
       next.length === this.snapshot.length &&
       next.pausedHidden === this.snapshot.pausedHidden &&
-      next.moved === this.snapshot.moved
+      next.moved === this.snapshot.moved &&
+      next.dwelling === this.snapshot.dwelling &&
+      next.pulseIndex === this.snapshot.pulseIndex
     ) {
       return;
     }
@@ -108,13 +146,17 @@ export class ReplayTransport {
   /** A new window arrived. Playback stops; the playhead lands where the caller says. */
   load(length: number, index: number): void {
     this.stopLoop();
+    this.dwellUntil = 0;
+    this.lastDwelledIndex = null;
     const clamped = Math.max(0, Math.min(index, Math.max(0, length - 1)));
-    this.set({ index: clamped, length, playing: false });
+    this.set({ index: clamped, length, playing: false, dwelling: false, pulseIndex: null });
   }
 
   seek(index: number): void {
     this.pause();
-    this.set({ index: this.clamp(index), pausedHidden: false, moved: true });
+    this.dwellUntil = 0;
+    this.lastDwelledIndex = null;
+    this.set({ index: this.clamp(index), pausedHidden: false, moved: true, dwelling: false, pulseIndex: null });
   }
 
   step(delta: number): void {
@@ -130,7 +172,9 @@ export class ReplayTransport {
     if (this.snapshot.length < 2) return;
     /* Play from the end starts over, as a player does. */
     const index = this.snapshot.index >= this.snapshot.length - 1 ? 0 : this.snapshot.index;
-    this.set({ playing: true, index, pausedHidden: false, moved: true });
+    this.dwellUntil = 0;
+    this.lastDwelledIndex = index;
+    this.set({ playing: true, index, pausedHidden: false, moved: true, dwelling: false, pulseIndex: null });
     this.last = this.scheduler.now();
     this.carry = 0;
     this.loop();
@@ -139,7 +183,8 @@ export class ReplayTransport {
   pause(): void {
     this.actions += 1;
     this.stopLoop();
-    this.set({ playing: false, moved: true });
+    this.dwellUntil = 0;
+    this.set({ playing: false, moved: true, dwelling: false, pulseIndex: null });
   }
 
   toggle(): void {
@@ -151,7 +196,8 @@ export class ReplayTransport {
   hide(): void {
     if (!this.snapshot.playing) return;
     this.stopLoop();
-    this.set({ playing: false, pausedHidden: true });
+    this.dwellUntil = 0;
+    this.set({ playing: false, pausedHidden: true, dwelling: false, pulseIndex: null });
   }
 
   dispose(): void {
@@ -171,14 +217,42 @@ export class ReplayTransport {
       if (!this.snapshot.playing) return;
       const elapsed = Math.max(0, now - this.last);
       this.last = now;
-      this.carry += (elapsed / 1000) * BASE_RATE * this.snapshot.speed;
+      if (this.pacing && this.dwellUntil > now) {
+        this.loop();
+        return;
+      }
+      if (this.snapshot.dwelling) {
+        this.set({ dwelling: false, pulseIndex: null });
+      }
+      const hint = this.pacing ? this.pacing(this.snapshot.index) : null;
+      const rateScale = hint && typeof hint.rateScale === "number" && hint.rateScale > 0 ? hint.rateScale : 1;
+      this.carry += (elapsed / 1000) * BASE_RATE * this.snapshot.speed * rateScale;
       const advance = Math.floor(this.carry);
       if (advance > 0) {
         this.carry -= advance;
         const last = this.snapshot.length - 1;
-        const index = Math.min(last, this.snapshot.index + advance);
-        this.set({ index, playing: index < last });
-        if (index >= last) {
+        let nextIndex = Math.min(last, this.snapshot.index + advance);
+        let dwellMs = 0;
+        if (this.pacing && nextIndex > this.snapshot.index) {
+          for (let probe = this.snapshot.index + 1; probe <= nextIndex; probe += 1) {
+            const h = probe !== this.lastDwelledIndex ? this.pacing(probe) : null;
+            if (h && h.dwellMs && h.dwellMs > 0) {
+              nextIndex = probe;
+              dwellMs = h.dwellMs;
+              this.lastDwelledIndex = probe;
+              this.carry = 0;
+              break;
+            }
+          }
+        }
+        const stillPlaying = nextIndex < last;
+        if (stillPlaying && dwellMs > 0) {
+          this.dwellUntil = now + dwellMs;
+          this.set({ index: nextIndex, playing: true, dwelling: true, pulseIndex: nextIndex });
+        } else {
+          this.set({ index: nextIndex, playing: stillPlaying, dwelling: false, pulseIndex: null });
+        }
+        if (!stillPlaying) {
           this.endListeners.forEach((listener) => listener());
           return;
         }
