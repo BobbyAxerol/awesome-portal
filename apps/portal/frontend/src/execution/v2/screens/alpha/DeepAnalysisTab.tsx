@@ -85,10 +85,10 @@ export function AlphaDeepAnalysisTab({ alphaLabel, observedDeep, observedAlpha }
   const maxEr = Math.max(1.5, ...eBars.map((b) => b.edgeRatio ?? 0));
   const hoveredBar = hoverHorizon !== null && eBars[hoverHorizon] ? eBars[hoverHorizon]! : null;
 
-  // Chart 3: Rolling Benchmark Correlation / Beta (520 x 220)
+  // Chart 3: Rolling Benchmark Correlation / Beta (520 x 232)
   const RW = 520;
-  const RH = 220;
-  const RP = { l: 46, r: 16, t: 16, b: 28 };
+  const RH = 232;
+  const RP = { l: 46, r: 16, t: 16, b: 34 };
   const rPlotW = RW - RP.l - RP.r;
   const rPlotH = RH - RP.t - RP.b;
   const roll = benchmarks.rollingSeries;
@@ -173,7 +173,11 @@ export function AlphaDeepAnalysisTab({ alphaLabel, observedDeep, observedAlpha }
             <span className="exec-da-kpi-val" data-tone={trades.edgeRatioMean !== null && trades.edgeRatioMean >= 1 ? "good" : "neutral"}>
               {trades.edgeRatioMean !== null ? `${trades.edgeRatioMean.toFixed(2)}×` : "N/A"}
             </span>
-            <span className="exec-da-kpi-sub">{trades.closedTrades} closed round-trips</span>
+            <span className="exec-da-kpi-sub">
+              {trades.openTrades && trades.openTrades > 0
+                ? `${trades.closedTrades} closed · ${trades.openTrades} open MTM`
+                : `${trades.closedTrades} closed round-trips`}
+            </span>
           </div>
           <div className="exec-da-kpi">
             <span className="exec-blk-kpi-label">Profit Factor</span>
@@ -218,7 +222,11 @@ export function AlphaDeepAnalysisTab({ alphaLabel, observedDeep, observedAlpha }
             <div className="exec-da-panelhead">
               <div>
                 <h3 className="exec-da-paneltitle">MAE vs MFE Trade Excursion</h3>
-                <span className="exec-da-panelnote">MFE (%) vs |MAE| (%) · dashed = 1.0 Edge Ratio</span>
+                <span className="exec-da-panelnote">
+                  {trades.closedTrades === 0 && (trades.openTrades ?? 0) > 0
+                    ? `Open MTM legs (${trades.openTrades} active · ${trades.totalFills} fills) · dashed = 1.0 Edge Ratio`
+                    : "MFE (%) vs |MAE| (%) · dashed = 1.0 Edge Ratio"}
+                </span>
               </div>
               {allScatterTrades.length > 0 ? (
                 <div className="exec-da-pills" role="group" aria-label="Filter trades">
@@ -294,7 +302,7 @@ export function AlphaDeepAnalysisTab({ alphaLabel, observedDeep, observedAlpha }
                 </svg>
                 {hoverTrade !== null && scatterTrades[hoverTrade] ? (
                   <div className="exec-da-hud">
-                    <span><strong>{scatterTrades[hoverTrade]!.direction}</strong> {scatterTrades[hoverTrade]!.instrumentId}</span>
+                    <span><strong>{scatterTrades[hoverTrade]!.direction}</strong> {scatterTrades[hoverTrade]!.instrumentId}{scatterTrades[hoverTrade]!.isOpen ? " (OPEN MTM)" : ""}</span>
                     <span>Hold {scatterTrades[hoverTrade]!.holdingHours.toFixed(1)}h</span>
                     <span>MAE {fmtSigned(scatterTrades[hoverTrade]!.maePct, 2, "%")} · MFE {fmtSigned(scatterTrades[hoverTrade]!.mfePct, 2, "%")}</span>
                     <span>E-Ratio {fmtNum(scatterTrades[hoverTrade]!.edgeRatio, 2)}×</span>
@@ -387,11 +395,13 @@ export function AlphaDeepAnalysisTab({ alphaLabel, observedDeep, observedAlpha }
                   <line className="exec-da-zeroline" x1={RP.l} y1={ry(0)} x2={RW - RP.r} y2={ry(0)} />
                   <line className="exec-da-gridline" x1={RP.l} y1={RP.t + rPlotH} x2={RW - RP.r} y2={RP.t + rPlotH} />
                   <text className="exec-da-axis" x={RP.l - 6} y={RP.t + 5} textAnchor="end">{rHi.toFixed(1)}</text>
-                  <text className="exec-da-axis" x={RP.l - 6} y={ry(0) + 4} textAnchor="end">0</text>
+                  {Math.abs(ry(0) - RP.t) >= 14 && Math.abs(ry(0) - (RP.t + rPlotH)) >= 14 ? (
+                    <text className="exec-da-axis" x={RP.l - 6} y={ry(0) + 4} textAnchor="end">0</text>
+                  ) : null}
                   <text className="exec-da-axis" x={RP.l - 6} y={RP.t + rPlotH} textAnchor="end">{rLo.toFixed(1)}</text>
-                  <text className="exec-da-axis" x={RP.l} y={RH - 6} textAnchor="start">{fmtShortTs(roll[0]!.tsMs)}</text>
-                  <text className="exec-da-axis" x={RP.l + rPlotW / 2} y={RH - 6} textAnchor="middle">{fmtShortTs(roll[Math.floor(roll.length / 2)]!.tsMs)}</text>
-                  <text className="exec-da-axis" x={RW - RP.r} y={RH - 6} textAnchor="end">{fmtShortTs(roll[roll.length - 1]!.tsMs)}</text>
+                  <text className="exec-da-axis" x={RP.l} y={RH - 10} textAnchor="start">{fmtShortTs(roll[0]!.tsMs)}</text>
+                  <text className="exec-da-axis" x={RP.l + rPlotW / 2} y={RH - 10} textAnchor="middle">{fmtShortTs(roll[Math.floor(roll.length / 2)]!.tsMs)}</text>
+                  <text className="exec-da-axis" x={RW - RP.r} y={RH - 10} textAnchor="end">{fmtShortTs(roll[roll.length - 1]!.tsMs)}</text>
                   {showBtc && btcLinePts.length >= 2 ? <path className="exec-da-line-primary" d={polylinePath(btcLinePts)} /> : null}
                   {showEth && ethLinePts.length >= 2 ? <path className="exec-da-line-secondary" d={polylinePath(ethLinePts)} /> : null}
                   {hoverRollIdx !== null && roll[hoverRollIdx] ? (
@@ -616,7 +626,9 @@ export function AlphaDeepAnalysisTab({ alphaLabel, observedDeep, observedAlpha }
                   <line className="exec-da-gridline" x1={SP.l} y1={SP.t} x2={SP.l} y2={SP.t + sPlotH} />
                   <line className="exec-da-zeroline" x1={SP.l} y1={dy(0)} x2={SW - SP.r} y2={dy(0)} />
                   <text className="exec-da-axis" x={SP.l - 6} y={SP.t + 6} textAnchor="end">{pnlHi.toFixed(0)}</text>
-                  <text className="exec-da-axis" x={SP.l - 6} y={dy(0) + 4} textAnchor="end">0</text>
+                  {Math.abs(dy(0) - SP.t) >= 14 && Math.abs(dy(0) - (SP.t + sPlotH)) >= 14 ? (
+                    <text className="exec-da-axis" x={SP.l - 6} y={dy(0) + 4} textAnchor="end">0</text>
+                  ) : null}
                   <text className="exec-da-axis" x={SP.l - 6} y={SP.t + sPlotH} textAnchor="end">{pnlLo.toFixed(0)}</text>
                   <text className="exec-da-axis" x={SW - SP.r} y={SH - 8} textAnchor="end">{maxHold.toFixed(1)}h hold</text>
                   {hoverDur !== null && durPts[hoverDur] ? (
@@ -639,7 +651,7 @@ export function AlphaDeepAnalysisTab({ alphaLabel, observedDeep, observedAlpha }
                 </svg>
                 {hoverDur !== null && durPts[hoverDur] ? (
                   <div className="exec-da-hud">
-                    <span><strong>{durPts[hoverDur]!.direction}</strong> {durPts[hoverDur]!.instrumentId}</span>
+                    <span><strong>{durPts[hoverDur]!.direction}</strong> {durPts[hoverDur]!.instrumentId}{durPts[hoverDur]!.isOpen ? " (OPEN MTM)" : ""}</span>
                     <span>Hold {durPts[hoverDur]!.holdingHours.toFixed(2)}h</span>
                     <span>Return {fmtSigned(durPts[hoverDur]!.returnPct, 2, "%")}</span>
                     <span>Net {fmtMoney(durPts[hoverDur]!.netPnl, currency, true)}</span>

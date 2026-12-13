@@ -813,6 +813,7 @@ export interface DeepTradePoint {
   readonly maePct: number | null;
   readonly mfePct: number | null;
   readonly edgeRatio: number | null;
+  readonly isOpen?: boolean;
 }
 
 export interface DeepBenchmarkStats {
@@ -858,6 +859,7 @@ export interface ObservedAlphaDeep {
     readonly trades: {
       readonly availability: "AVAILABLE" | "INSUFFICIENT_DATA";
       readonly closedTrades: number;
+      readonly openTrades?: number;
       readonly totalFills: number;
       readonly makerSharePct: number | null;
       readonly winRatePct: number | null;

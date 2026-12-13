@@ -72,10 +72,10 @@ export function PortfolioDeepAnalysis({ portfolioLabel, observedDeep }: Props) {
   const matrix = correlationMatrix[corrMethod];
   const maxLooSharpeAbs = Math.max(0.1, ...leaveOneOut.map((l) => Math.abs(l.deltaSharpe ?? 0)));
 
-  // Rolling SVG geometry (520 x 220)
+  // Rolling SVG geometry (520 x 232)
   const RW = 520;
-  const RH = 220;
-  const RP = { l: 46, r: 16, t: 16, b: 28 };
+  const RH = 232;
+  const RP = { l: 46, r: 16, t: 16, b: 34 };
   const rPlotW = RW - RP.l - RP.r;
   const rPlotH = RH - RP.t - RP.b;
   const rollVals = rollingSeries.flatMap((p) => {
@@ -400,9 +400,9 @@ export function PortfolioDeepAnalysis({ portfolioLabel, observedDeep }: Props) {
                   <text className="exec-da-axis" x={RP.l - 6} y={RP.t + 5} textAnchor="end">{rHi.toFixed(2)}</text>
                   <text className="exec-da-axis" x={RP.l - 6} y={RP.t + rPlotH / 2 + 4} textAnchor="end">{((rLo + rHi) / 2).toFixed(2)}</text>
                   <text className="exec-da-axis" x={RP.l - 6} y={RP.t + rPlotH} textAnchor="end">{rLo.toFixed(2)}</text>
-                  <text className="exec-da-axis" x={RP.l} y={RH - 6} textAnchor="start">{fmtShortTs(rollingSeries[0]!.tsMs)}</text>
-                  <text className="exec-da-axis" x={RP.l + rPlotW / 2} y={RH - 6} textAnchor="middle">{fmtShortTs(rollingSeries[Math.floor(rollingSeries.length / 2)]!.tsMs)}</text>
-                  <text className="exec-da-axis" x={RW - RP.r} y={RH - 6} textAnchor="end">{fmtShortTs(rollingSeries[rollingSeries.length - 1]!.tsMs)}</text>
+                  <text className="exec-da-axis" x={RP.l} y={RH - 10} textAnchor="start">{fmtShortTs(rollingSeries[0]!.tsMs)}</text>
+                  <text className="exec-da-axis" x={RP.l + rPlotW / 2} y={RH - 10} textAnchor="middle">{fmtShortTs(rollingSeries[Math.floor(rollingSeries.length / 2)]!.tsMs)}</text>
+                  <text className="exec-da-axis" x={RW - RP.r} y={RH - 10} textAnchor="end">{fmtShortTs(rollingSeries[rollingSeries.length - 1]!.tsMs)}</text>
                   {showLineA && lineA.length >= 2 ? <path className="exec-da-line-primary" d={polylinePath(lineA)} /> : null}
                   {showLineB && lineB.length >= 2 ? <path className="exec-da-line-secondary" d={polylinePath(lineB)} /> : null}
                   {hoverRollIdx !== null && rollingSeries[hoverRollIdx] ? (

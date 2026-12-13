@@ -191,10 +191,9 @@ export async function queryAlphaDeepAnalytics(
        FROM execution_durable_mirror_range_rows
        WHERE workspace_id = $1 AND environment = $2 AND profile_id = $3
          AND relation_key = 'manager.fills:fills'
-         AND ts >= $4
-         AND strategy_id = ANY($5::text[])
+         AND (strategy_id = ANY($4::text[]) OR fields->>'strategy_id' = ANY($4::text[]))
        ORDER BY ts ASC`,
-      [workspaceId, environment, profileId, since, candidates],
+      [workspaceId, environment, profileId, candidates],
     ),
   ]);
 
@@ -233,7 +232,7 @@ export async function queryAlphaDeepAnalytics(
   );
   const market = classifyMarketRegimes(candlesByInst.get("BTC-USDT-SWAP") ?? []);
   const regimeDeep = computeAlphaRegimeDeep(snapshots, market);
-  const deepAnalysis = computeAlphaDeepAnalysis(snapshots, fills, candlesByInst);
+  const deepAnalysis = computeAlphaDeepAnalysis(snapshots, fills, candlesByInst, nowMs);
 
   return {
     schema_version: "portal.execution.observed-alpha-deep.v1",

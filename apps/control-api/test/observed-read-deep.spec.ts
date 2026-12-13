@@ -179,6 +179,31 @@ describe("Round-trip trade reconstruction, MAE/MFE, and E-Ratio", () => {
     expect(deep.distribution.meanBps).toBe(0);
     expect(deep.underwater.episodes).toEqual([]);
   });
+
+  it("tracks open-leg MTM excursions and includes active entries in E-Ratio when closedTrades is 0", () => {
+    const ethCandles: OkxCandleBar[] = Array.from({ length: 80 }, (_, i) => ({
+      tsMs: T0 + i * H,
+      open: 3000 + i * 4,
+      high: 3000 + i * 4 + 30,
+      low: 3000 + i * 4 - 12,
+      close: 3000 + i * 4 + 10,
+      volume: 400,
+    }));
+    const fills: AlphaFillInput[] = [
+      { tsMs: T0 + 2 * H, instrumentId: "ETHUSDTSWAP.OKX", side: "BUY", price: 3010, quantity: 1.5, commission: 1.0, realizedPnl: 0, liquiditySide: "MAKER" },
+      { tsMs: T0 + 6 * H, instrumentId: "ETHUSDTSWAP.OKX", side: "BUY", price: 3025, quantity: 0.5, commission: 0.5, realizedPnl: 0, liquiditySide: "TAKER" },
+    ];
+    const map = new Map<string, OkxCandleBar[]>([["ETH-USDT-SWAP", ethCandles]]);
+    const deep = computeAlphaDeepAnalysis([], fills, map, T0 + 79 * H);
+    expect(deep.trades.availability).toBe("AVAILABLE");
+    expect(deep.trades.closedTrades).toBe(0);
+    expect(deep.trades.openTrades).toBe(1);
+    expect(deep.trades.scatterPoints).toHaveLength(1);
+    expect(deep.trades.scatterPoints[0]!.isOpen).toBe(true);
+    expect(deep.trades.scatterPoints[0]!.mfePct).toBeGreaterThan(0);
+    expect(deep.trades.eRatioByHorizon[0]!.sampleCount).toBe(1);
+    expect(deep.trades.winRatePct).toBeNull();
+  });
 });
 
 describe("Alpha Deep Analysis & Portfolio APF analytics", () => {

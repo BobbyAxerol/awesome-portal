@@ -1034,6 +1034,7 @@ export interface ReconstructedTrade {
   readonly maePct: number | null;
   readonly mfePct: number | null;
   readonly edgeRatio: number | null;
+  readonly isOpen?: boolean;
 }
 
 function windowHighLow(
@@ -1061,11 +1062,13 @@ function windowHighLow(
 export function reconstructRoundTrips(
   fills: readonly AlphaFillInput[],
   candlesByOkxInst: ReadonlyMap<string, readonly OkxCandleBar[]>,
+  asOfMs = Date.now(),
 ): {
   trades: ReconstructedTrade[];
+  openPositions: ReconstructedTrade[];
   makerSharePct: number | null;
 } {
-  if (fills.length === 0) return { trades: [], makerSharePct: null };
+  if (fills.length === 0) return { trades: [], openPositions: [], makerSharePct: null };
 
   const makerKnown = fills.filter((f) => f.liquiditySide === "MAKER" || f.liquiditySide === "TAKER");
   const makerCount = makerKnown.filter((f) => f.liquiditySide === "MAKER").length;
@@ -1079,6 +1082,7 @@ export function reconstructRoundTrips(
   }
 
   const trades: ReconstructedTrade[] = [];
+  const openPositions: ReconstructedTrade[] = [];
 
   for (const [instrumentId, instFills] of byInst.entries()) {
     const okxInstId = normalizeOkxInstId(instrumentId);
@@ -1093,7 +1097,9 @@ export function reconstructRoundTrips(
     for (const f of sorted) {
       if (f.quantity <= 0 || f.price <= 0) continue;
       const sideUpper = f.side.trim().toUpperCase();
-      const signedQty = sideUpper === "SELL" || sideUpper === "SHORT" ? -f.quantity : f.quantity;
+      const signedQty = sideUpper === "SELL" || sideUpper === "SHORT" || sideUpper === "S" || sideUpper === "ASK"
+        ? -f.quantity
+        : f.quantity;
 
       if (Math.abs(netQty) < 1e-10) {
         netQty = signedQty;
@@ -1180,10 +1186,50 @@ export function reconstructRoundTrips(
         openFee = Math.max(0, f.commission - exitFeeShare);
       }
     }
+
+    if (Math.abs(netQty) >= 1e-10 && avgEntryPrice > 0 && entryTsMs > 0) {
+      const lastCandle = candles.length > 0 ? candles[candles.length - 1]! : null;
+      const markTsMs = Math.max(entryTsMs, lastCandle ? lastCandle.tsMs + HOUR_MS : asOfMs);
+      const markPrice = lastCandle && lastCandle.close > 0 ? lastCandle.close : avgEntryPrice;
+      const absQty = Math.abs(netQty);
+      const direction: "LONG" | "SHORT" = netQty > 0 ? "LONG" : "SHORT";
+      const grossPnl = direction === "LONG" ? (markPrice - avgEntryPrice) * absQty : (avgEntryPrice - markPrice) * absQty;
+      const netPnl = grossPnl - openFee;
+      const notional = avgEntryPrice * absQty;
+      const returnPct = notional > 0 ? (netPnl / notional) * 100 : 0;
+      const { maxHigh, minLow } = windowHighLow(candles, entryTsMs, markTsMs, avgEntryPrice, markPrice);
+      const mfePct = direction === "LONG"
+        ? Math.max(0, ((maxHigh - avgEntryPrice) / avgEntryPrice) * 100)
+        : Math.max(0, ((avgEntryPrice - minLow) / avgEntryPrice) * 100);
+      const maePct = direction === "LONG"
+        ? Math.min(0, ((minLow - avgEntryPrice) / avgEntryPrice) * 100)
+        : Math.min(0, ((avgEntryPrice - maxHigh) / avgEntryPrice) * 100);
+      const edgeRatio = Math.abs(maePct) > 1e-4 ? mfePct / Math.abs(maePct) : null;
+      openPositions.push({
+        instrumentId,
+        okxInstId,
+        direction,
+        entryTsMs,
+        exitTsMs: markTsMs,
+        holdingHours: roundOrNull(Math.max(0.01, (markTsMs - entryTsMs) / HOUR_MS), 2) ?? 0.01,
+        entryPrice: roundOrNull(avgEntryPrice, 6) ?? avgEntryPrice,
+        exitPrice: roundOrNull(markPrice, 6) ?? markPrice,
+        quantity: roundOrNull(absQty, 6) ?? absQty,
+        grossPnl: roundOrNull(grossPnl, 4) ?? grossPnl,
+        fee: roundOrNull(openFee, 4) ?? openFee,
+        netPnl: roundOrNull(netPnl, 4) ?? netPnl,
+        returnPct: roundOrNull(returnPct, 4) ?? returnPct,
+        maePct: roundOrNull(maePct, 3),
+        mfePct: roundOrNull(mfePct, 3),
+        edgeRatio: roundOrNull(edgeRatio, 3),
+        isOpen: true,
+      });
+    }
   }
 
   trades.sort((a, b) => a.exitTsMs - b.exitTsMs);
-  return { trades, makerSharePct: roundOrNull(makerSharePct, 1) };
+  openPositions.sort((a, b) => a.entryTsMs - b.entryTsMs);
+  return { trades, openPositions, makerSharePct: roundOrNull(makerSharePct, 1) };
 }
 
 const HORIZONS = [1, 4, 12, 24, 48, 72] as const;
@@ -1402,6 +1448,7 @@ export interface AlphaDeepAnalysisResult {
   readonly trades: {
     readonly availability: "AVAILABLE" | "INSUFFICIENT_DATA";
     readonly closedTrades: number;
+    readonly openTrades?: number;
     readonly totalFills: number;
     readonly makerSharePct: number | null;
     readonly winRatePct: number | null;
@@ -1449,20 +1496,23 @@ export function computeAlphaDeepAnalysis(
   snapshots: readonly AlphaSnapshotInput[],
   fills: readonly AlphaFillInput[],
   candlesByOkxInst: ReadonlyMap<string, readonly OkxCandleBar[]>,
+  asOfMs = Date.now(),
 ): AlphaDeepAnalysisResult {
   const { steps } = buildAlphaHourlySeries(snapshots);
   const btcRetsLookup = buildHourlyReturnLookup(candlesByOkxInst.get("BTC-USDT-SWAP") ?? []);
   const ethRetsLookup = buildHourlyReturnLookup(candlesByOkxInst.get("ETH-USDT-SWAP") ?? []);
 
-  // Reconstructed trades + E-Ratio
-  const { trades, makerSharePct } = reconstructRoundTrips(fills, candlesByOkxInst);
-  const eRatioByHorizon = computeERatioByHorizon(trades, candlesByOkxInst);
+  // Reconstructed trades (closed round-trips + open MTM legs) + all-entry E-Ratio
+  const { trades, openPositions, makerSharePct } = reconstructRoundTrips(fills, candlesByOkxInst, asOfMs);
+  const allExcursions = [...trades, ...openPositions];
+  const eRatioByHorizon = computeERatioByHorizon(allExcursions, candlesByOkxInst);
 
   let tradesSummary: AlphaDeepAnalysisResult["trades"];
-  if (trades.length === 0) {
+  if (allExcursions.length === 0) {
     tradesSummary = {
       availability: "INSUFFICIENT_DATA",
       closedTrades: 0,
+      openTrades: 0,
       totalFills: fills.length,
       makerSharePct,
       winRatePct: null,
@@ -1477,6 +1527,29 @@ export function computeAlphaDeepAnalysis(
       eRatioByHorizon,
       scatterPoints: [],
     };
+  } else if (trades.length === 0) {
+    const edges = openPositions.map((t) => t.edgeRatio).filter((v): v is number => v !== null);
+    const edgeRatioMean = edges.length > 0 ? mean(edges) : null;
+    const holdingsSorted = openPositions.map((t) => t.holdingHours).sort((a, b) => a - b);
+    const medianHoldingHours = quantile(holdingsSorted, 0.5);
+    tradesSummary = {
+      availability: "AVAILABLE",
+      closedTrades: 0,
+      openTrades: openPositions.length,
+      totalFills: fills.length,
+      makerSharePct,
+      winRatePct: null,
+      profitFactor: null,
+      payoffRatio: null,
+      expectancyUsd: null,
+      edgeRatioMean: roundOrNull(edgeRatioMean, 2),
+      medianHoldingHours: roundOrNull(medianHoldingHours, 2),
+      maxWinStreak: 0,
+      maxLossStreak: 0,
+      top3ProfitSharePct: null,
+      eRatioByHorizon,
+      scatterPoints: downsample(openPositions, 160),
+    };
   } else {
     const winners = trades.filter((t) => t.netPnl > 0);
     const losers = trades.filter((t) => t.netPnl < 0);
@@ -1487,7 +1560,7 @@ export function computeAlphaDeepAnalysis(
     const avgLoss = losers.length > 0 ? grossLosses / losers.length : null;
     const payoffRatio = avgWin !== null && avgLoss !== null && avgLoss > 1e-6 ? avgWin / avgLoss : null;
     const expectancyUsd = mean(trades.map((t) => t.netPnl));
-    const edges = trades.map((t) => t.edgeRatio).filter((v): v is number => v !== null);
+    const edges = allExcursions.map((t) => t.edgeRatio).filter((v): v is number => v !== null);
     const edgeRatioMean = edges.length > 0 ? mean(edges) : null;
     const holdingsSorted = trades.map((t) => t.holdingHours).sort((a, b) => a - b);
     const medianHoldingHours = quantile(holdingsSorted, 0.5);
@@ -1513,6 +1586,7 @@ export function computeAlphaDeepAnalysis(
     tradesSummary = {
       availability: "AVAILABLE",
       closedTrades: trades.length,
+      openTrades: openPositions.length,
       totalFills: fills.length,
       makerSharePct,
       winRatePct: roundOrNull((winners.length / trades.length) * 100, 1),
@@ -1525,7 +1599,7 @@ export function computeAlphaDeepAnalysis(
       maxLossStreak,
       top3ProfitSharePct: roundOrNull(top3ProfitSharePct, 1),
       eRatioByHorizon,
-      scatterPoints: downsample(trades, 160),
+      scatterPoints: downsample(allExcursions, 160),
     };
   }
 
