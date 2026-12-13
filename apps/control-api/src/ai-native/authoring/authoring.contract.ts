@@ -474,7 +474,7 @@ export const AiNativeRegistrationReceiptSchema = z.object({
   alpha_version_id: AiNativeAlphaVersionIdSchema,
   version_label: z.string().min(1).max(200).nullable(),
   /** NEW is always DRAFT; a reused version reports the lifecycle upstream lists (DX-S4-B2-4). */
-  lifecycle_state: z.enum(["DRAFT", "ACTIVE", "SUPERSEDED", "ABANDONED"]),
+  lifecycle_state: z.enum(["DRAFT", "ACTIVE", "SUPERSEDED", "ABANDONED", "ARCHIVED", "RETIRED"]),
   activation: z.literal("NOT_REQUESTED"),
   source_digest: AiNativeDigestSchema,
   validation_id: AiNativeValidationIdSchema,

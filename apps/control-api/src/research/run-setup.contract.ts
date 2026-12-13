@@ -20,7 +20,7 @@ export const RunVersionOptionsSchema = z.object({
   scope: z.literal("VERSION_BINDING_NOT_DATASET_OR_RUN_AUTHORIZATION"),
   context: RunVersionContextSchema.extend({ workspace_id: Id }), source_revision: Digest,
   recipe_revision: Digest, presentation_revision: z.literal("research.recipe-presentation.v1"),
-  lifecycle_state: z.enum(["DRAFT", "ACTIVE", "SUPERSEDED", "ABANDONED"]),
+  lifecycle_state: z.enum(["DRAFT", "ACTIVE", "SUPERSEDED", "ABANDONED", "ARCHIVED", "RETIRED"]),
   declared_timeframes: z.array(Id).min(1).max(32),
   routes: z.array(z.object({
     execution_route: Id, state: z.enum(["COMPATIBLE", "UNAVAILABLE"]), reason_code: Reason.nullable(),

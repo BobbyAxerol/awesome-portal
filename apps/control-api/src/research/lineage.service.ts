@@ -75,7 +75,7 @@ const COUNTS_DEFINITIONS: ResearchAttemptLineageResponse["counts_definitions"] =
 };
 type Node = import("zod").z.infer<typeof ResearchAttemptLineageNodeSchema>;
 type FactKind = "CONFIG" | "DATA" | "ENGINE" | "ALPHA_VERSION";
-type VersionLifecycleState = "DRAFT" | "ACTIVE" | "SUPERSEDED" | "ABANDONED";
+type VersionLifecycleState = "DRAFT" | "ACTIVE" | "SUPERSEDED" | "ABANDONED" | "ARCHIVED" | "RETIRED";
 
 const ATTEMPT_STATES = new Set([
   "DRAFT", "PREFLIGHT_VALID", "QUEUED", "CLAIMED", "RUNNING", "COMPUTE_DONE",
@@ -83,7 +83,7 @@ const ATTEMPT_STATES = new Set([
 ]);
 const RUN_STATES = new Set(["DRAFT", "QUEUED", "RUNNING", "SEALING", "READY", "FAILED", "CANCELLED", "RECOVERY_REQUIRED"]);
 const INTENT_KINDS = new Set(["NEW", "CLONE_FOR_EXPERIMENT", "REPRODUCE_EXISTING", "UPGRADE_ENGINE_EXPERIMENT"]);
-const VERSION_STATES = new Set(["DRAFT", "ACTIVE", "SUPERSEDED", "ABANDONED"]);
+const VERSION_STATES = new Set(["DRAFT", "ACTIVE", "SUPERSEDED", "ABANDONED", "ARCHIVED", "RETIRED"]);
 const RUN_KINDS = new Set(["PRIMARY", "AUDIT", "DIAGNOSTIC", "REPRODUCTION", "EXPORT", "VERIFY", "PROJECTION"]);
 const RELATIONSHIP_KINDS = new Set([
   "PRIMARY", "AUDIT_OF_SELECTION", "DIAGNOSTIC_OF_RUN", "REPRODUCTION_OF_RUN",
@@ -940,7 +940,7 @@ export class ResearchLineageService {
         ? { state: "PICKED", reason: null }
         : { state: "NOT_PICKED", reason: "P19_VERSION_PICK_NAMES_ANOTHER_ATTEMPT" };
     }
-    if (version && (version.lifecycle_state === "SUPERSEDED" || version.lifecycle_state === "ABANDONED")) {
+    if (version && (version.lifecycle_state === "SUPERSEDED" || version.lifecycle_state === "ABANDONED" || version.lifecycle_state === "ARCHIVED" || version.lifecycle_state === "RETIRED")) {
       return { state: "CLOSED", reason: "P19_VERSION_NOT_ACTIVE_PROMOTION_CLOSED" };
     }
     if (node.state === "ABANDONED" || node.state === "FAILED" || node.state === "CANCELLED") {
@@ -960,7 +960,7 @@ export class ResearchLineageService {
     const grades = own.map((node) => node.run_facts.certificate.grade).filter((grade): grade is NonNullable<typeof grade> => grade !== null);
     const best = GRADE_ORDER.find((grade) => grades.includes(grade)) ?? null;
     const parts = [best ? `best cert ${best}` : "cert not issued"];
-    if (version.lifecycle_state === "SUPERSEDED" || version.lifecycle_state === "ABANDONED") {
+    if (version.lifecycle_state === "SUPERSEDED" || version.lifecycle_state === "ABANDONED" || version.lifecycle_state === "ARCHIVED" || version.lifecycle_state === "RETIRED") {
       parts.push("promote closed");
     } else {
       const sealed = own.some((node) => node.release_candidate?.kind === "LOCAL_SEAL");

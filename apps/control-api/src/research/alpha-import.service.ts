@@ -1,11 +1,13 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 import { createHash } from "node:crypto";
+import type { Pool } from "pg";
 
 import { ControlApiConfig, querySigningKeys } from "../config";
 import { KeysetCursorCodec, queryFingerprint } from "../query";
 import { PortalUser } from "../domain";
 import { newUlid } from "../id";
-import { CONTROL_API_CONFIG } from "../tokens";
+import { CONTROL_API_CONFIG, CONTROL_API_POOL } from "../tokens";
+import { isAlphaGovernanceReviewer } from "./alpha-governance-authority";
 import {
   researchAlphaImportAttestation,
   type ResearchAlphaActivateResponse,
@@ -74,6 +76,7 @@ export class ResearchAlphaImportService {
     private readonly repository: ResearchMetadataRepository,
     private readonly analyzer: ResearchAlphaAnalysisClient,
     @Inject(CONTROL_API_CONFIG) private readonly config: ControlApiConfig,
+    @Optional() @Inject(CONTROL_API_POOL) private readonly pool?: Pool,
   ) {}
 
   async parse(
@@ -268,6 +271,16 @@ export class ResearchAlphaImportService {
         403,
       );
     }
+    if (this.config.FEATURE_RESEARCH_ALPHA_ADMISSION_APPROVAL === "true" && this.pool) {
+      const reviewer = await isAlphaGovernanceReviewer(this.pool, user);
+      if (!reviewer) {
+        throw new ResearchAlphaImportError(
+          "RESEARCH_ALPHA_IMPORT_ACTIVATION_FORBIDDEN",
+          "Direct activation requires an accepted Alpha Admission Letter reviewed by Bobby or Stan.",
+          403,
+        );
+      }
+    }
     const activation = await this.repository.activateImportedAlphaVersion(scope, input, {
       adapterId: IMPORTED_ALPHA_ADAPTER_ID,
       adapterContractDigest: IMPORTED_ALPHA_ADAPTER_CONTRACT_DIGEST,
@@ -324,6 +337,42 @@ export class ResearchAlphaImportService {
       }
     }
     const page = await this.repository.listImportedAlphaVersions(scope, alphaId, boundary, multiWs);
+    const approvalRequired = this.config.FEATURE_RESEARCH_ALPHA_ADMISSION_APPROVAL === "true";
+    const reviewerAuthority = this.pool ? await isAlphaGovernanceReviewer(this.pool, user).catch(() => false) : false;
+    const latestLetters = new Map<string, NonNullable<ResearchAlphaRegistryEntry["latest_admission_letter"]>>();
+    if (this.pool && page.rows.length > 0) {
+      try {
+        const versionIds = Array.from(new Set(page.rows.map((r) => r.alphaVersionId)));
+        const res = await this.pool.query<{
+          version_id: string;
+          letter_id: string;
+          status: "PENDING" | "ACCEPTED" | "REJECTED" | "WITHDRAWN";
+          decided_by_username: string | null;
+          decision_note: string | null;
+          created_at: Date;
+          decided_at: Date | null;
+        }>(
+          `SELECT DISTINCT ON (version_id)
+                  version_id, letter_id, status, decided_by_username, decision_note, created_at, decided_at
+             FROM research.alpha_admission_letters
+            WHERE version_id = ANY($1::text[])
+            ORDER BY version_id, created_at DESC`,
+          [versionIds],
+        );
+        for (const lr of res.rows) {
+          latestLetters.set(lr.version_id, {
+            letter_id: lr.letter_id,
+            status: lr.status,
+            decided_by_username: lr.decided_by_username,
+            decision_note: lr.decision_note,
+            created_at_utc_ms: lr.created_at.getTime(),
+            decided_at_utc_ms: lr.decided_at ? lr.decided_at.getTime() : null,
+          });
+        }
+      } catch {
+        // Ignore when running against pre-209 fixtures/mocks without alpha_admission_letters.
+      }
+    }
     try {
       const entries: ResearchAlphaRegistryEntry[] = page.rows.map((row) => {
         const runAdmission = researchRunVersionPrecheck(user, this.config, {
@@ -335,6 +384,9 @@ export class ResearchAlphaImportService {
           sourceDigest: row.isImported ? row.sourceDigest : null,
           binding: row.binding,
         });
+        const latestLetter = latestLetters.get(row.alphaVersionId) ?? null;
+        const canDirectActivate = mayActivateResearchAlpha(user) &&
+          (!approvalRequired || !this.pool || reviewerAuthority);
         return {
           alpha_id: row.alphaId,
           alpha_version_id: row.alphaVersionId,
@@ -350,13 +402,22 @@ export class ResearchAlphaImportService {
           source_digest_prefix: row.sourceDigestPrefix,
           alpha_revision: row.alphaRevision,
           registered_at_utc_ms: row.registeredAt.getTime(),
-          may_activate: mayActivateResearchAlpha(user) && row.isImported &&
+          may_activate: canDirectActivate && row.isImported &&
             (row.lifecycleState === "DRAFT" || (row.lifecycleState === "ACTIVE" && row.isCurrentActive)),
           may_activate_reason: !mayActivateResearchAlpha(user) ? "ROLE_NOT_ADMIN"
             : !row.isImported ? "VERSION_NOT_IMPORTED"
+            : approvalRequired && this.pool && !reviewerAuthority && row.lifecycleState === "DRAFT"
+              ? "VERSION_NOT_ACTIVATABLE"
             : row.lifecycleState === "DRAFT" || (row.lifecycleState === "ACTIVE" && row.isCurrentActive)
               ? null
               : "VERSION_NOT_ACTIVATABLE",
+          ...(this.pool ? {
+            may_archive: reviewerAuthority && row.lifecycleState !== "RETIRED",
+            may_request_admission: user.role === "ADMIN" && user.status === "ACTIVE" && row.isImported &&
+              row.lifecycleState === "DRAFT" && latestLetter?.status !== "PENDING",
+            admission_approval_required: approvalRequired,
+            latest_admission_letter: latestLetter,
+          } : {}),
           import_attestation: researchAlphaImportAttestation(row.sourceDigest),
           run_admission: { may_create_run: runAdmission.may_create_run, code: runAdmission.code },
           ...(row.workspaceId ? { workspace_id: row.workspaceId } : {}),

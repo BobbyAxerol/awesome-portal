@@ -124,7 +124,7 @@ const CERTIFICATION_NOT_PUBLISHED = {
   reason_code: "P20_NO_SOURCE_PUBLISHES_A_CERTIFICATION_GRADE",
   availability: { state: "NOT_PUBLISHED" as const, reason_code: "P20_NO_SOURCE_PUBLISHES_A_CERTIFICATION_GRADE" },
 };
-const LIFECYCLES = new Set(["DRAFT", "ACTIVE", "SUPERSEDED", "ABANDONED"]);
+const LIFECYCLES = new Set(["DRAFT", "ACTIVE", "SUPERSEDED", "ABANDONED", "ARCHIVED", "RETIRED"]);
 
 /** Only an issued methodology certificate in the persisted progress claim carries a grade. */
 function certification(row: CompareRunRow): ResearchCompareRun["certification"] {
@@ -436,7 +436,7 @@ function buildCandidate(row: CompareRunRow): Candidate | null {
   const lane: Lane = retained ? "RS02_RETAINED_CURRENT_SOURCE"
     : split !== null || row.evidence_projection !== null ? "P04_FIXED_PROFILE" : "NOT_PUBLISHED";
   const lifecycle = row.alpha_version_lifecycle !== null && LIFECYCLES.has(row.alpha_version_lifecycle)
-    ? { value: row.alpha_version_lifecycle as "DRAFT" | "ACTIVE" | "SUPERSEDED" | "ABANDONED", availability: available() }
+    ? { value: row.alpha_version_lifecycle as "DRAFT" | "ACTIVE" | "SUPERSEDED" | "ABANDONED" | "ARCHIVED" | "RETIRED", availability: available() }
     : { value: null, availability: absent("P20_ALPHA_VERSION_LIFECYCLE_NOT_AVAILABLE") };
   const run: ResearchCompareRun = {
     run_id: row.run_id,

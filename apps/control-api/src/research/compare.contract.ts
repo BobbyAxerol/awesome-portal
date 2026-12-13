@@ -128,7 +128,7 @@ const RunCertificationSchema = z.discriminatedUnion("state", [
 
 /** CG-P20-08 · the alpha version's registered lifecycle, as P19 lineage reads it. */
 const RunLifecycleSchema = z.object({
-  value: z.enum(["DRAFT", "ACTIVE", "SUPERSEDED", "ABANDONED"]).nullable(),
+  value: z.enum(["DRAFT", "ACTIVE", "SUPERSEDED", "ABANDONED", "ARCHIVED", "RETIRED"]).nullable(),
   availability: ResearchCompareAvailabilitySchema,
 }).strict();
 

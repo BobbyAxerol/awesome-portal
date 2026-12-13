@@ -70,7 +70,7 @@ export interface ReleaseCandidateSource {
     alphaVersionId: string | null;
     codeDigest: string | null;
     entrypoint: string | null;
-    lifecycleState: "DRAFT" | "ACTIVE" | "SUPERSEDED" | "ABANDONED" | null;
+    lifecycleState: "DRAFT" | "ACTIVE" | "SUPERSEDED" | "ABANDONED" | "ARCHIVED" | "RETIRED" | null;
     declaredContract: JsonColumn;
   };
   producer: {

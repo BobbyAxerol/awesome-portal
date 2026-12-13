@@ -201,7 +201,7 @@ export interface ResearchAlphaVersionInput {
   entrypoint: string;
   dependencyRef: string;
   declaredContract: Record<string, unknown>;
-  lifecycleState?: "DRAFT" | "ACTIVE" | "SUPERSEDED" | "ABANDONED";
+  lifecycleState?: "DRAFT" | "ACTIVE" | "SUPERSEDED" | "ABANDONED" | "ARCHIVED" | "RETIRED";
 }
 
 /** P07 server-only source custody input; raw bytes never enter a browser DTO. */
@@ -313,7 +313,7 @@ export interface ResearchAlphaRegistryRecord {
   versionLabel: string;
   supersedes: string | null;
   supersedesRecorded: boolean;
-  lifecycleState: "DRAFT" | "ACTIVE" | "SUPERSEDED" | "ABANDONED";
+  lifecycleState: "DRAFT" | "ACTIVE" | "SUPERSEDED" | "ABANDONED" | "ARCHIVED" | "RETIRED";
   isImported: boolean;
   isCurrentActive: boolean;
   binding: ResearchExecutionAdapterBinding | null;

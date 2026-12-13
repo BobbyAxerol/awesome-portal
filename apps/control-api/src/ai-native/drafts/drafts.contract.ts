@@ -674,7 +674,7 @@ export const AiNativeRegisteredSourceSchema = z.discriminatedUnion("state", [
     line_count: z.number().int().nonnegative(),
     source_text: z.string().max(AI_NATIVE_DRAFT_LIMITS.sourceBytesMax),
     entrypoint: z.string().min(1).max(128),
-    lifecycle_state: z.enum(["DRAFT", "ACTIVE", "SUPERSEDED", "ABANDONED"]),
+    lifecycle_state: z.enum(["DRAFT", "ACTIVE", "SUPERSEDED", "ABANDONED", "ARCHIVED", "RETIRED"]),
     registered_at_utc_ms: z.number().int().nonnegative(),
     origin: z.literal("ALPHA_IMPORT"),
     retention: z.literal("RETAINED_WITH_VERSION"),

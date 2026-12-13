@@ -191,6 +191,8 @@ import { ResearchMetadataRepository } from "./research/repository";
 import { ResearchSchedulerOutboxService } from "./research/scheduler-outbox.service";
 import { ResearchAlphaImportController } from "./research/alpha-import.controller";
 import { ResearchAlphaImportService } from "./research/alpha-import.service";
+import { ResearchAlphaAdmissionController } from "./research/alpha-admission.controller";
+import { ResearchAlphaAdmissionService } from "./research/alpha-admission.service";
 import { ResearchAlphaAnalysisClient } from "./research/alpha-analysis.client";
 import { ResearchPreflightController } from "./research/preflight.controller";
 import { ResearchDatasetCatalogController } from "./research/dataset-catalog.controller";
@@ -493,6 +495,7 @@ export class AppModule implements OnApplicationShutdown {
         ExecutionFinancialChartController,
         ExecutionMarketCandlesController,
         ResearchAlphaImportController,
+        ResearchAlphaAdmissionController,
         ResearchPreflightController,
         ResearchDatasetCatalogController,
         ResearchDatasetIndexController,
@@ -694,6 +697,7 @@ export class AppModule implements OnApplicationShutdown {
         ResearchMetadataRepository,
         ResearchAlphaAnalysisClient,
         ResearchAlphaImportService,
+        ResearchAlphaAdmissionService,
         ResearchPreflightSnapshotClient,
         ResearchDatasetCatalogClient,
         ResearchDatasetIndexClient,

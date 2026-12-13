@@ -190,7 +190,7 @@ export interface ResearchAlphaRegistryEntry {
   strategy_id: string;
   source_digest: string;
   version_label: string;
-  lifecycle_state: "DRAFT" | "ACTIVE" | "SUPERSEDED" | "ABANDONED";
+  lifecycle_state: "DRAFT" | "ACTIVE" | "SUPERSEDED" | "ABANDONED" | "ARCHIVED" | "RETIRED";
   entrypoint: string;
   /** Safe immutable declaration used by typed New Run validators; never raw source or provenance. */
   declaration: ResearchAlphaVersionDeclaration;
@@ -200,6 +200,17 @@ export interface ResearchAlphaRegistryEntry {
   /** Caller-specific server admission, evaluated by the same policy as activate. */
   may_activate: boolean;
   may_activate_reason: "ROLE_NOT_ADMIN" | "VERSION_NOT_IMPORTED" | "VERSION_NOT_ACTIVATABLE" | null;
+  may_archive?: boolean;
+  may_request_admission?: boolean;
+  admission_approval_required?: boolean;
+  latest_admission_letter?: {
+    letter_id: string;
+    status: "PENDING" | "ACCEPTED" | "REJECTED" | "WITHDRAWN";
+    decided_by_username: string | null;
+    decision_note: string | null;
+    created_at_utc_ms: number;
+    decided_at_utc_ms: number | null;
+  } | null;
   /** Version-level P10 precheck only; exact spec/token/capacity are checked by POST create. */
   run_admission: {
     may_create_run: boolean;

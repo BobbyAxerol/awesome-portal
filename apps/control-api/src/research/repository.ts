@@ -132,7 +132,7 @@ interface AlphaImportVersionRow {
   code_digest: string;
   entrypoint: string;
   dependency_ref: string;
-  lifecycle_state: "DRAFT" | "ACTIVE" | "SUPERSEDED" | "ABANDONED";
+  lifecycle_state: "DRAFT" | "ACTIVE" | "SUPERSEDED" | "ABANDONED" | "ARCHIVED" | "RETIRED";
   matches_declared_contract: boolean;
   supersedes_alpha_version_id: string | null;
   supersedes_recorded: boolean;
@@ -149,7 +149,7 @@ interface AlphaImportRegistryRow {
   display_name: string;
   source_digest: string;
   version_label: string;
-  lifecycle_state: "DRAFT" | "ACTIVE" | "SUPERSEDED" | "ABANDONED";
+  lifecycle_state: "DRAFT" | "ACTIVE" | "SUPERSEDED" | "ABANDONED" | "ARCHIVED" | "RETIRED";
   entrypoint: string;
   declared_contract: Record<string, unknown> | string;
   source_digest_prefix: string;
@@ -219,7 +219,7 @@ interface DurableJobRow {
 interface ExecutionAdapterBindingRow {
   alpha_id: string;
   alpha_version_id: string;
-  lifecycle_state: "DRAFT" | "ACTIVE" | "SUPERSEDED" | "ABANDONED";
+  lifecycle_state: "DRAFT" | "ACTIVE" | "SUPERSEDED" | "ABANDONED" | "ARCHIVED" | "RETIRED";
   declared_contract: Record<string, unknown> | string;
   entrypoint: string;
   code_digest: string;
@@ -397,7 +397,7 @@ function requireAlphaId(value: string): void {
 }
 
 function requireAlphaLifecycle(value: string): asserts value is AlphaImportVersionRow["lifecycle_state"] {
-  if (!(["DRAFT", "ACTIVE", "SUPERSEDED", "ABANDONED"] as const).includes(value as AlphaImportVersionRow["lifecycle_state"])) {
+  if (!(["DRAFT", "ACTIVE", "SUPERSEDED", "ABANDONED", "ARCHIVED", "RETIRED"] as const).includes(value as AlphaImportVersionRow["lifecycle_state"])) {
     throw new ResearchMetadataError("RESEARCH_INVALID_INPUT", "Alpha lifecycle value is invalid.", 400);
   }
 }
@@ -1543,7 +1543,7 @@ export class ResearchMetadataRepository {
   ): Promise<{
     alphaId: string;
     alphaVersionId: string;
-    lifecycleState: "DRAFT" | "ACTIVE" | "SUPERSEDED" | "ABANDONED";
+    lifecycleState: "DRAFT" | "ACTIVE" | "SUPERSEDED" | "ABANDONED" | "ARCHIVED" | "RETIRED";
     declaredContract: Record<string, unknown>;
     entrypoint: string;
     /** Present only for a P07 imported source; never returned by a browser DTO. */

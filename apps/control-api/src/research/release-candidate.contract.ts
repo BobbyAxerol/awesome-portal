@@ -177,7 +177,7 @@ export const ResearchReleaseCandidateComposeResponseSchema = z.object({
     binding: z.object({
       alpha_id: z.string().min(1).max(128),
       alpha_version_id: z.string().min(1).max(191),
-      lifecycle_state: z.enum(["DRAFT", "ACTIVE", "SUPERSEDED", "ABANDONED"]),
+      lifecycle_state: z.enum(["DRAFT", "ACTIVE", "SUPERSEDED", "ABANDONED", "ARCHIVED", "RETIRED"]),
     }).nullable(),
   }).strict(),
   rail: z.array(z.object({

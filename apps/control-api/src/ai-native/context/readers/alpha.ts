@@ -63,7 +63,7 @@ const RegistryEntrySchema = z.object({
   alpha_id: z.string().min(1).max(200),
   alpha_version_id: z.string().min(1).max(200),
   version_label: z.string().min(1).max(200),
-  lifecycle_state: z.enum(["DRAFT", "ACTIVE", "SUPERSEDED", "ABANDONED"]),
+  lifecycle_state: z.enum(["DRAFT", "ACTIVE", "SUPERSEDED", "ABANDONED", "ARCHIVED", "RETIRED"]),
   source_digest: z.string().regex(/^[0-9a-f]{64}$/),
   alpha_revision: z.number().int().nonnegative(),
   registered_at_utc_ms: z.number().int().nonnegative(),

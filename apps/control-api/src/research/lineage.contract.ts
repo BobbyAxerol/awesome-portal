@@ -107,7 +107,7 @@ export const LINEAGE_COUNT_KEYS = [
   "abandoned_attempts", "child_runs", "technical_retries", "storied_returned", "probe_returned",
 ] as const;
 
-const AlphaVersionStateSchema = z.enum(["DRAFT", "ACTIVE", "SUPERSEDED", "ABANDONED"]);
+const AlphaVersionStateSchema = z.enum(["DRAFT", "ACTIVE", "SUPERSEDED", "ABANDONED", "ARCHIVED", "RETIRED"]);
 const AttemptStateSchema = z.enum([
   "DRAFT", "PREFLIGHT_VALID", "QUEUED", "CLAIMED", "RUNNING", "COMPUTE_DONE",
   "SEALING", "READY", "CANCEL_REQUESTED", "CANCELLED", "FAILED",

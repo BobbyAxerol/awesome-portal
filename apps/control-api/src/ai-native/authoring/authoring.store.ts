@@ -78,7 +78,7 @@ export interface RegistrationRow {
   alpha_id: string;
   alpha_version_id: string;
   version_label: string | null;
-  lifecycle_state: "DRAFT" | "ACTIVE" | "SUPERSEDED" | "ABANDONED";
+  lifecycle_state: "DRAFT" | "ACTIVE" | "SUPERSEDED" | "ABANDONED" | "ARCHIVED" | "RETIRED";
   source_digest: string;
   gate_receipt_id: string | null;
   upstream: Record<string, unknown> | null;

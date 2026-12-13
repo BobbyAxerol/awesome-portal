@@ -253,6 +253,12 @@ export class ResearchRunAdmissionService {
       if (eligibility.lifecycleState !== "DRAFT" && eligibility.lifecycleState !== "ACTIVE") {
         return denied("RESEARCH_RUN_ALPHA_NOT_ACTIVE", "The bound imported AlphaVersion is neither DRAFT nor active.");
       }
+      if (this.config.FEATURE_RESEARCH_ALPHA_ADMISSION_APPROVAL === "true" && eligibility.lifecycleState === "DRAFT") {
+        return denied(
+          "RESEARCH_RUN_ALPHA_NOT_ACTIVE",
+          "ALPHA_ADMISSION_APPROVAL_REQUIRED: This DRAFT imported AlphaVersion requires Bobby or Stan admission approval before running.",
+        );
+      }
       if (this.config.FEATURE_RESEARCH_IMPORTED_EXECUTION !== "true") {
         return denied("RESEARCH_RUN_EXECUTION_ADAPTER_UNAVAILABLE", "Imported Alpha execution is not enabled in this environment.");
       }

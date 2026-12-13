@@ -19,7 +19,8 @@ type Code =
  */
 export function researchRunVersionPrecheck(
   user: Pick<PortalUser, "role" | "status" | "mustChangePassword">,
-  config: Pick<ControlApiConfig, "FEATURE_RESEARCH_RUN_PRODUCER" | "FEATURE_RESEARCH_IMPORTED_EXECUTION">,
+  config: Pick<ControlApiConfig, "FEATURE_RESEARCH_RUN_PRODUCER" | "FEATURE_RESEARCH_IMPORTED_EXECUTION"> &
+    Partial<Pick<ControlApiConfig, "FEATURE_RESEARCH_ALPHA_ADMISSION_APPROVAL">>,
   version: Version,
 ): { may_create_run: boolean; code: Code | null; message: string | null } {
   const deny = (code: Code, message: string) => ({ may_create_run: false, code, message });
@@ -28,6 +29,12 @@ export function researchRunVersionPrecheck(
   }
   if (user.role !== "ADMIN" || user.status !== "ACTIVE" || user.mustChangePassword) {
     return deny("RESEARCH_RUN_CREATE_FORBIDDEN", "The current account is not eligible to create a Research run.");
+  }
+  if (version.lifecycleState === "ARCHIVED" || version.lifecycleState === "RETIRED") {
+    return deny(
+      "RESEARCH_RUN_ALPHA_NOT_ACTIVE",
+      `The bound AlphaVersion is ${version.lifecycleState} by governance review and cannot execute runs.`,
+    );
   }
   if (config.FEATURE_RESEARCH_IMPORTED_EXECUTION === "true" && version.binding === null &&
       version.sourceDigest !== null && (version.declaredContract.schema_version === IMPORTED_ALPHA_PROFILE.source_contract ||
@@ -38,6 +45,12 @@ export function researchRunVersionPrecheck(
   if (version.binding?.adapterId === IMPORTED_ALPHA_ADAPTER_ID) {
     if (version.lifecycleState !== "DRAFT" && version.lifecycleState !== "ACTIVE") {
       return deny("RESEARCH_RUN_ALPHA_NOT_ACTIVE", "The bound imported AlphaVersion is neither DRAFT nor active.");
+    }
+    if (config.FEATURE_RESEARCH_ALPHA_ADMISSION_APPROVAL === "true" && version.lifecycleState === "DRAFT") {
+      return deny(
+        "RESEARCH_RUN_ALPHA_NOT_ACTIVE",
+        "ALPHA_ADMISSION_APPROVAL_REQUIRED: This DRAFT imported AlphaVersion requires Bobby or Stan admission approval before running.",
+      );
     }
     if (config.FEATURE_RESEARCH_IMPORTED_EXECUTION !== "true") {
       return deny("RESEARCH_RUN_EXECUTION_ADAPTER_UNAVAILABLE", "Imported Alpha execution is not enabled in this environment.");
