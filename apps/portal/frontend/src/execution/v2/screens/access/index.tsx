@@ -611,6 +611,12 @@ export default function AccessSelfView({ manage, sessionWorkspaceId = null, now,
                   This page reads workspace <span className="exec-acc-code">{workspaceId}</span>. The grants below are portal-wide: their read takes no workspace, so the address does not change them.
                 </p>
               ) : null}
+              <p className="exec-acc-manage-line" data-testid="acc-manage-visibility-bridge">
+                Need workspace-scoped Research visibility?{" "}
+                <Link className="exec-acc-link" to={withContext("/administration/users", location.search)}>
+                  Manage Research Visibility grants in Users →
+                </Link>
+              </p>
             </section>
           ) : null}
 

@@ -63,6 +63,7 @@ export function ProfileAccess() {
   const queryClient = useQueryClient();
 
   const [search, setSearch] = useState("");
+  const [hideWithdrawn, setHideWithdrawn] = useState(true);
   const [selected, setSelected] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingChange | null>(null);
   const [failure, setFailure] = useState<AuthRequestError | null>(null);
@@ -123,20 +124,31 @@ export function ProfileAccess() {
       setFailure(error instanceof AuthRequestError ? error : null),
   });
 
-  const rows = useMemo(() => {
+  const { rows, activeCount, withdrawnCount } = useMemo(() => {
     const all = policy.data ?? [];
     const needle = search.trim().toLowerCase();
     // The owner is deliberately absent from the grid, and a delegated manager cannot edit their own grants.
     const delegable = all.filter(
       (account) => !account.isOwner && (selfIsOwner || account.userId !== selfUserId),
     );
-    if (!needle) return delegable;
-    return delegable.filter(
-      (account) =>
-        account.username.toLowerCase().includes(needle) ||
-        account.displayName.toLowerCase().includes(needle),
+    const isWithdrawn = (account: PolicyAccount) =>
+      account.accountState === "DISABLED" || account.accountState === "ARCHIVED";
+    const active = delegable.filter((a) => !isWithdrawn(a)).length;
+    const withdrawn = delegable.length - active;
+    const filtered = needle
+      ? delegable.filter(
+          (account) =>
+            account.username.toLowerCase().includes(needle) ||
+            account.displayName.toLowerCase().includes(needle),
+        )
+      : hideWithdrawn && active > 0 && withdrawn > 0
+        ? delegable.filter((account) => !isWithdrawn(account))
+        : delegable;
+    const sorted = [...filtered].sort(
+      (a, b) => Number(isWithdrawn(a)) - Number(isWithdrawn(b)) || a.username.localeCompare(b.username),
     );
-  }, [policy.data, search, selfIsOwner, selfUserId]);
+    return { rows: sorted, activeCount: active, withdrawnCount: withdrawn };
+  }, [policy.data, search, hideWithdrawn, selfIsOwner, selfUserId]);
 
   const ownerRow = (policy.data ?? []).find((account) => account.isOwner) ?? null;
   const current = stepUpState.data ?? { state: "REQUIRED" as const, expiresAt: null };
@@ -199,6 +211,17 @@ export function ProfileAccess() {
             data-testid="access-search"
           />
         </label>
+        {withdrawnCount > 0 && activeCount > 0 ? (
+          <label className="admin-filter-toggle" data-testid="access-hide-withdrawn-label">
+            <input
+              type="checkbox"
+              checked={hideWithdrawn}
+              onChange={(event) => setHideWithdrawn(event.target.checked)}
+              data-testid="access-hide-withdrawn"
+            />
+            <span>Hide disabled / archived ({withdrawnCount})</span>
+          </label>
+        ) : null}
         <span
           className="admin-stepup-chip"
           data-state={current.state}
@@ -214,6 +237,16 @@ export function ProfileAccess() {
             </>
           )}
         </span>
+        {current.state !== "ACTIVE" ? (
+          <button
+            type="button"
+            className="btn-primary"
+            data-testid="access-unlock-step-up"
+            onClick={() => setStepUpOpen(true)}
+          >
+            Unlock step-up
+          </button>
+        ) : null}
       </div>
 
       {ownerRow ? (

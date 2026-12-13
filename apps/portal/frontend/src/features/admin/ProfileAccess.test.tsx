@@ -263,4 +263,26 @@ describe("granting", () => {
     expect(await screen.findByText(/never where they may go/)).toBeTruthy();
     expect(screen.getByText("GRANTEE_NOT_IN_WORKSPACE")).toBeTruthy();
   });
+
+  it("hides disabled/archived accounts by default when active accounts exist, sorts active first, and offers direct step-up unlock", async () => {
+    mount({
+      stepUp: "REQUIRED",
+      accounts: [
+        OWNER_ROW,
+        account({ user_id: "u-old", username: "z-old", display_name: "Archived User", account_state: "ARCHIVED" }),
+        account({ user_id: "u-stan", username: "stan", display_name: "Stan", account_state: "ACTIVE" }),
+      ],
+    });
+    await screen.findByTestId("access-matrix");
+    expect(screen.getByTestId("access-row-stan")).toBeTruthy();
+    expect(screen.queryByTestId("access-row-z-old")).toBeNull();
+    const toggle = screen.getByTestId("access-hide-withdrawn") as HTMLInputElement;
+    expect(toggle.checked).toBe(true);
+    fireEvent.click(toggle);
+    expect(screen.getByTestId("access-row-z-old")).toBeTruthy();
+
+    // Direct step-up unlock trigger opens the StepUpPrompt without clicking a locked cell first.
+    fireEvent.click(screen.getByTestId("access-unlock-step-up"));
+    expect(screen.getByText(/Confirm it is you/i)).toBeTruthy();
+  });
 });
