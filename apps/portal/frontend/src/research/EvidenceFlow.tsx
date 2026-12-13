@@ -4247,6 +4247,7 @@ function SummaryTab({
                 : rawAdapter?.includes("pct-equity") || rawAdapter?.includes("pct_equity")
                   ? "pct_equity"
                   : null,
+              optimizationConfig: (declRecord?.optimization_config as Record<string, unknown> | undefined) ?? null,
               declaredParams,
               engineVersion: retained?.provenance?.engine_version ?? hub.core.engine_version ?? null,
               freezeDigest: retained?.provenance?.source_transform_digest ?? hub.core.source_transform_digest ?? null,

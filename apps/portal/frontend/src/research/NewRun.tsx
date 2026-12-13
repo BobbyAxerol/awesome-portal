@@ -138,10 +138,10 @@ import {
   Q130_BACKTEST_MODES,
   Q130_MODE5_SELECTORS,
   type Q130Mode5Selector,
-  OKX_CORE_5_SYMBOLS,
   Q130_EXEC_MODES,
   defaultRouteParamsFor,
   normalizeRouteParamsFor,
+  venueSymbolsForDataset,
   readQ130Mode,
   patchQ130Mode,
   readQ130Selector,
@@ -976,7 +976,8 @@ function QuantBt130ModeStrip({
   const activeMode = readQ130Mode(draft);
   const activeMeta = Q130_BACKTEST_MODES.find((item) => item.id === activeMode) ?? Q130_BACKTEST_MODES[0];
   const selectedSymbols = readQ130Symbols(draft);
-  const symbolPool = Array.from(new Set([...OKX_CORE_5_SYMBOLS, ...selectedSymbols]));
+  const venueDefaults = venueSymbolsForDataset(draft.datasetId, draft.symbol);
+  const symbolPool = Array.from(new Set([...venueDefaults, ...selectedSymbols]));
   const mode5Recipe = recipes.find((r) => r.enabled && r.optimizationMode === "mode_5_full_robust") ?? null;
   const q130RouteRecipe =
     recipes.find((r) => isQ130RouteRecipe(r) && r.executionRoute === draft.executionRoute)
@@ -1013,6 +1014,25 @@ function QuantBt130ModeStrip({
   const handleModeClick = (modeId: (typeof Q130_BACKTEST_MODES)[number]["id"]) => {
     if (modeId === "mode5_fullset" && mode5Unsupported) return;
     const baseModePatch = patchQ130Mode(draft, modeId);
+    if (modeId === "portfolio_multi_symbol") {
+      patch({
+        ...baseModePatch,
+        executionRoute: "portfolio",
+        protocol: "three_window_decay",
+        routeParams: normalizeRouteParamsFor("portfolio", draft.routeParams),
+        optunaTrials: "1",
+        earlyStopping: "",
+      });
+      return;
+    }
+    if (modeId === "single_pass_replay") {
+      patch({
+        ...baseModePatch,
+        optunaTrials: "1",
+        earlyStopping: "",
+      });
+      return;
+    }
     if (modeId === "mode5_fullset" && mode5Recipe) {
       const recipePatch = mode5Recipe.patch(draft);
       const nextWf = { ...(recipePatch.walkForward ?? draft.walkForward) };
@@ -1186,6 +1206,8 @@ function QuantBt130AccountPanel({ draft, patch }: { draft: RunDraft; patch: (cha
     "dca_ladder",
     "fill_replay",
     "portfolio",
+    "basket",
+    "arbitrage",
   ].includes(draft.executionRoute);
   const update = (change: Parameters<typeof patchQ130AccountConfig>[1]) => patch(patchQ130AccountConfig(draft, change));
   return (
@@ -1306,6 +1328,22 @@ function QuantBt130AccountPanel({ draft, patch }: { draft: RunDraft; patch: (cha
     </details>
   );
 }
+
+const Q130_CAPABILITY_MATRIX: ReadonlyArray<{
+  routeId: RunDraft["executionRoute"];
+  label: string;
+  inputs: string;
+  modes: string;
+}> = [
+  { routeId: "signal_notional", label: "Signal Notional", inputs: "Single OHLCV + signed exposure", modes: "3W · Mode 5 · WFO · Replay" },
+  { routeId: "pct_equity", label: "Percent Equity", inputs: "Single OHLCV + % equity curve", modes: "3W · Mode 5 · Single-Pass" },
+  { routeId: "intrabar_bracket", label: "Intrabar Bracket", inputs: "OHLCV + TP/SL distance & policy", modes: "3W · Mode 5 · Single-Pass" },
+  { routeId: "dca_ladder", label: "DCA Ladder", inputs: "OHLCV + base USD, safety orders, scale", modes: "3W · Mode 5 · Single-Pass" },
+  { routeId: "fill_replay", label: "Fill Replay Tape", inputs: "Signal fills + taker fee & slippage", modes: "3W · Mode 5 · Single-Pass" },
+  { routeId: "portfolio", label: "Portfolio Multi-Symbol", inputs: "Multi-symbol parquets (1–8 venues/coins)", modes: "3W · Portfolio Multi-Symbol" },
+  { routeId: "basket", label: "Multi-Leg Basket", inputs: "Weighted multi-symbol basket gross notional", modes: "3W · Basket Multi-Symbol" },
+  { routeId: "arbitrage", label: "Pair Arbitrage", inputs: "Pair legs (≥2 symbols) + hedge policy", modes: "3W · Stat-Arb Multi-Symbol" },
+];
 
 function RouteStep({
   draft,
@@ -1456,6 +1494,74 @@ function RouteStep({
           blocked={Boolean(limits.blockedRoutes[draft.executionRoute])}
         />
       ) : null}
+      <details className="rounded-[6px] border px-3 py-2" style={{ borderColor: "var(--line-soft)", background: "var(--paper)" }} data-capability-matrix open>
+        <summary className="mono cursor-pointer select-none text-[10px] uppercase tracking-[.06em]" style={{ color: "var(--ink-faint)" }}>
+          QuantBT 1.3.0 Alpha Capability &amp; Route Readiness Matrix
+        </summary>
+        <div className="mt-2 overflow-x-auto">
+          <table className="w-full border-collapse text-left text-[10.5px]">
+            <thead>
+              <tr className="mono border-b text-[9px] uppercase tracking-[.06em]" style={{ borderColor: "var(--line)", color: "var(--ink-faint)" }}>
+                <th className="py-1 pr-2">Route</th>
+                <th className="py-1 pr-2">Required Inputs</th>
+                <th className="py-1 pr-2">Protocols / Modes</th>
+                <th className="py-1 pr-2">Readiness</th>
+                <th className="py-1 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {Q130_CAPABILITY_MATRIX.map((row) => {
+                const blockedReason = limits.blockedRoutes[row.routeId] ?? null;
+                const ready = blockedReason === null;
+                const active = draft.executionRoute === row.routeId;
+                return (
+                  <tr key={row.routeId} className="border-b" style={{ borderColor: "var(--line-soft)" }} data-capability-row={row.routeId}>
+                    <td className="mono py-1.5 pr-2 font-semibold" style={{ color: active ? "var(--accent)" : "var(--ink)" }}>
+                      {row.routeId}
+                    </td>
+                    <td className="py-1.5 pr-2" style={{ color: "var(--ink-soft)" }}>{row.inputs}</td>
+                    <td className="mono py-1.5 pr-2 text-[9.5px]" style={{ color: "var(--ink-faint)" }}>{row.modes}</td>
+                    <td className="mono py-1.5 pr-2 text-[9.5px]" style={{ color: ready ? "var(--good)" : "var(--bad)" }} title={blockedReason ?? undefined}>
+                      {ready ? "READY" : "BLOCKED"}
+                    </td>
+                    <td className="py-1.5 text-right">
+                      <button
+                        type="button"
+                        disabled={!ready}
+                        data-capability-select={row.routeId}
+                        onClick={() => {
+                          const basePatch: Partial<RunDraft> = {
+                            executionRoute: row.routeId,
+                            routeParams: defaultRouteParamsFor(row.routeId),
+                          };
+                          if (row.routeId === "portfolio" || row.routeId === "basket" || row.routeId === "arbitrage") {
+                            patch({
+                              ...basePatch,
+                              protocol: "three_window_decay",
+                              ...patchQ130Mode(draft, "portfolio_multi_symbol"),
+                            });
+                          } else {
+                            patch(basePatch);
+                          }
+                        }}
+                        className="mono rounded-[4px] border px-2 py-0.5 text-[9.5px]"
+                        style={{
+                          borderColor: active ? "var(--accent)" : "var(--line)",
+                          background: active ? "var(--accent-soft)" : "var(--paper-raised)",
+                          color: !ready ? "var(--ink-faint)" : active ? "var(--accent)" : "var(--ink-soft)",
+                          cursor: ready ? "pointer" : "not-allowed",
+                        }}
+                      >
+                        {active ? "Selected" : "Select route"}
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </details>
       {error ? <ErrorBlock message={error} /> : null}
       </ResearchPanel>
     </Card>
@@ -1597,6 +1703,96 @@ function RoutePanel({
       ) : null}
       {blocked && route.axes.admission !== "P04_BASELINE_ONLY" ? (
         <span className="text-[10px]" style={{ color: "var(--ink-soft)" }}>{route.reason}</span>
+      ) : null}
+      {!blocked && draft && patch && (route.route_id === "portfolio" || route.route_id === "basket" || route.route_id === "arbitrage") ? (
+        <div className="flex flex-col gap-2 border-t pt-2" style={{ borderColor: "var(--line-soft)" }} data-q130-multisym-route-cfg={route.route_id}>
+          {!facts?.route_params && route.route_id === "portfolio" ? (
+            <div className="flex flex-wrap gap-3">
+              <label className="flex min-w-[160px] flex-col gap-0.5">
+                <span className="mono text-[9.5px] uppercase tracking-[.06em]" style={{ color: "var(--ink-faint)" }}>portfolio mode</span>
+                <select
+                  className={INPUT_CLASS}
+                  style={inputStyle()}
+                  data-route-param="mode"
+                  value={draft.routeParams.portfolio?.mode ?? "longshort"}
+                  onChange={(e) => patch({ routeParams: { portfolio: { mode: e.target.value as never, sizing: draft.routeParams.portfolio?.sizing ?? "target_weight" } } })}
+                >
+                  {(["longshort", "market_neutral", "directional", "equal_weight", "risk_parity", "beta_neutral"] as const).map((m) => (
+                    <option key={m} value={m}>{m}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex min-w-[160px] flex-col gap-0.5">
+                <span className="mono text-[9.5px] uppercase tracking-[.06em]" style={{ color: "var(--ink-faint)" }}>sizing</span>
+                <select
+                  className={INPUT_CLASS}
+                  style={inputStyle()}
+                  data-route-param="sizing"
+                  value={draft.routeParams.portfolio?.sizing ?? "target_weight"}
+                  onChange={(e) => patch({ routeParams: { portfolio: { mode: draft.routeParams.portfolio?.mode ?? "longshort", sizing: e.target.value as never } } })}
+                >
+                  {(["target_weight", "equal_weight", "risk_parity", "vol_target", "signal_notional"] as const).map((s) => (
+                    <option key={s} value={s}>{s}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          ) : null}
+          {!facts?.route_params && route.route_id === "basket" ? (
+            <label className="flex max-w-[220px] flex-col gap-0.5">
+              <span className="mono text-[9.5px] uppercase tracking-[.06em]" style={{ color: "var(--ink-faint)" }}>gross_notional (USD)</span>
+              <input
+                className={INPUT_CLASS}
+                style={inputStyle()}
+                data-route-param="gross_notional"
+                value={draft.routeParams.basket?.gross_notional ?? "20000"}
+                onChange={(e) => patch({ routeParams: { basket: { gross_notional: e.target.value } } })}
+              />
+            </label>
+          ) : null}
+          {!facts?.route_params && route.route_id === "arbitrage" ? (
+            <div className="flex flex-wrap gap-3">
+              <label className="flex min-w-[160px] flex-col gap-0.5">
+                <span className="mono text-[9.5px] uppercase tracking-[.06em]" style={{ color: "var(--ink-faint)" }}>hedge_policy</span>
+                <select
+                  className={INPUT_CLASS}
+                  style={inputStyle()}
+                  data-route-param="hedge_policy"
+                  value={draft.routeParams.arbitrage?.hedge_policy ?? "notional_neutral"}
+                  onChange={(e) => patch({ routeParams: { arbitrage: { arb_type: "stat_arb_pair", hedge_policy: e.target.value, notional: draft.routeParams.arbitrage?.notional ?? "20000" } } })}
+                >
+                  {(["notional_neutral", "base_qty_equal", "delta_neutral", "beta_neutral"] as const).map((h) => (
+                    <option key={h} value={h}>{h}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex min-w-[160px] flex-col gap-0.5">
+                <span className="mono text-[9.5px] uppercase tracking-[.06em]" style={{ color: "var(--ink-faint)" }}>notional (USD)</span>
+                <input
+                  className={INPUT_CLASS}
+                  style={inputStyle()}
+                  data-route-param="notional"
+                  value={draft.routeParams.arbitrage?.notional ?? "20000"}
+                  onChange={(e) => patch({ routeParams: { arbitrage: { arb_type: "stat_arb_pair", hedge_policy: draft.routeParams.arbitrage?.hedge_policy ?? "notional_neutral", notional: e.target.value } } })}
+                />
+              </label>
+            </div>
+          ) : null}
+          <div className="flex flex-wrap items-center gap-2 text-[10px]" style={{ color: "var(--ink-soft)" }}>
+            <span className="mono">Symbols: {readQ130Symbols(draft).join(", ")}</span>
+            {readQ130Symbols(draft).length < 2 ? (
+              <button
+                type="button"
+                className="mono rounded-[4px] border px-2 py-0.5 text-[9.5px]"
+                style={{ borderColor: "var(--accent)", color: "var(--accent)", background: "var(--accent-soft)" }}
+                data-action="sync-venue-basket"
+                onClick={() => patch(patchQ130Mode(draft, "portfolio_multi_symbol"))}
+              >
+                Sync venue basket
+              </button>
+            ) : null}
+          </div>
+        </div>
       ) : null}
     </div>
   );
@@ -2399,7 +2595,17 @@ function WindowsStep({
             /* A version change starts the recipe over: its mode, schedule and trials were another version's. */
             onPick={(alphaVersionId) => patch({ alphaVersionId, ...resetForVersionSwitch(draft) })}
           />
-          <RecipePicker recipes={recipes} draft={draft} onPick={patch} disabledReason={contextClosure(setup.options) !== null ? setupReasonWords(contextClosure(setup.options)!.reasonCode) : null} />
+          <RecipePicker
+            recipes={(() => {
+              const enabledRoutes = new Set(recipes.filter((r) => r.enabled && r.executionRoute !== null).map((r) => r.executionRoute!));
+              if (enabledRoutes.size <= 1) return recipes;
+              const matched = recipes.filter((r) => !r.enabled || r.executionRoute === null || r.executionRoute === draft.executionRoute);
+              return matched.some((r) => r.enabled) ? matched : recipes;
+            })()}
+            draft={draft}
+            onPick={patch}
+            disabledReason={contextClosure(setup.options) !== null ? setupReasonWords(contextClosure(setup.options)!.reasonCode) : null}
+          />
           {routeOfRecipes !== null ? (
             <p className="mono text-[9.5px]" style={{ color: "var(--ink-soft)" }} data-route-note>
               This version runs the <strong>{humaniseTokens(routeOfRecipes)}</strong> route only: picking a recipe sets it.
@@ -2881,6 +3087,35 @@ function ParametersStep({
     const next = draft.parameters.map((entry, i) => (i === index ? { ...entry, ...change } : entry));
     patch({ parameters: next });
   }
+  function pinAllToDefaults() {
+    const next = draft.parameters.map((entry) => {
+      if (entry.declaredKind === "fixed") {
+        return { ...entry, dimension: "pin" as const, low: String(entry.declaredLow ?? ""), high: "" };
+      }
+      if (entry.declaredKind === "categorical" && entry.levels && entry.levels.length > 0) {
+        return { ...entry, dimension: "pin" as const, low: String(entry.levels[0]), high: "" };
+      }
+      const lowNum = Number(entry.declaredLow);
+      const highNum = Number(entry.declaredHigh);
+      if (Number.isFinite(lowNum) && Number.isFinite(highNum)) {
+        const step = entry.declaredStep ?? null;
+        let mid = (lowNum + highNum) / 2;
+        if (step !== null && step > 0) {
+          const k = Math.floor(Math.max(0, Math.round((highNum - lowNum) / step)) / 2);
+          const snapped = lowNum + k * step;
+          mid = entry.declaredKind === "int_range" ? Math.round(snapped) : Number(snapped.toFixed(6));
+        } else if (entry.declaredKind === "int_range") {
+          mid = Math.round(mid);
+        } else {
+          mid = Number(mid.toFixed(6));
+        }
+        const clamped = Math.min(highNum, Math.max(lowNum, mid));
+        return { ...entry, dimension: "pin" as const, low: String(clamped), high: "" };
+      }
+      return { ...entry, dimension: "pin" as const, low: String(entry.declaredLow ?? entry.low), high: "" };
+    });
+    patch({ parameters: next });
+  }
   /* A refused row already says so in its own status cell; a second box under the table would be the same sentence again. */
   const rowRefused = draft.parameters.some((entry) => parameterStatus(entry).tone === "refused");
 
@@ -2888,12 +3123,25 @@ function ParametersStep({
     <Card
       title="Parameters"
       meta={
-        <span
-          className="mono text-[9.5px]"
-          data-sweep-count
-          style={{ color: ceiling !== null && swept > ceiling ? "var(--bad)" : "var(--ink-faint)" }}
-        >
-          {fixedNative ? "declared · not swept" : searchedNative ? "declared · searched by the native optimizer" : `${swept} swept · ${pinnedCount(draft)} pinned · ${ceiling === null ? "sweep ceiling not published" : `sweep ceiling ${ceiling}`}`}
+        <span className="flex flex-wrap items-center gap-2">
+          <span
+            className="mono text-[9.5px]"
+            data-sweep-count
+            style={{ color: ceiling !== null && swept > ceiling ? "var(--bad)" : "var(--ink-faint)" }}
+          >
+            {fixedNative ? "declared · not swept" : searchedNative ? "declared · searched by the native optimizer" : `${swept} swept · ${pinnedCount(draft)} pinned · ${ceiling === null ? "sweep ceiling not published" : `sweep ceiling ${ceiling}`}`}
+          </span>
+          {!locked && hasRows ? (
+            <button
+              type="button"
+              data-action="pin-all-defaults"
+              onClick={pinAllToDefaults}
+              className="mono rounded-[4px] border px-2 py-0.5 text-[9.5px]"
+              style={{ borderColor: "var(--accent)", background: "var(--accent-soft)", color: "var(--accent)" }}
+            >
+              Pin all to defaults
+            </button>
+          ) : null}
         </span>
       }
     >

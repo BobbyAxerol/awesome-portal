@@ -97,6 +97,15 @@ export interface WideRouteParameters {
     safety_orders: number;
     step_scale: string;
   };
+  basket?: {
+    gross_notional?: string;
+    freeze_hedge?: boolean;
+  };
+  arbitrage?: {
+    arb_type?: string;
+    hedge_policy?: string;
+    notional?: string;
+  };
 }
 
 export type RequestedSpec = Omit<Schemas["RequestedSpec"], "$defs" | "route_params"> & {

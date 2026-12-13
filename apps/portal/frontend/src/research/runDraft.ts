@@ -667,6 +667,12 @@ export function defaultRouteParamsFor(route: RunDraft["executionRoute"]): RunDra
   if (route === "dca_ladder") {
     return { dca: { base_order_usd: "1000", safety_orders: 3, step_scale: "1.5" } };
   }
+  if (route === "basket") {
+    return { basket: { gross_notional: "20000" } };
+  }
+  if (route === "arbitrage") {
+    return { arbitrage: { arb_type: "stat_arb_pair", hedge_policy: "notional_neutral", notional: "20000" } };
+  }
   return {};
 }
 
@@ -675,7 +681,7 @@ export function normalizeRouteParamsFor(
   current: RunDraft["routeParams"],
 ): RunDraft["routeParams"] {
   const defaults = defaultRouteParamsFor(route);
-  const group = (["intrabar", "portfolio", "reactive", "dca"] as const).find((k) => defaults[k] !== undefined);
+  const group = (["intrabar", "portfolio", "reactive", "dca", "basket", "arbitrage"] as const).find((k) => defaults[k] !== undefined);
   if (!group) return {};
   const existing = (current as Record<string, unknown>)[group];
   if (existing && typeof existing === "object" && !Array.isArray(existing)) {
@@ -1350,6 +1356,27 @@ export const Q130_BACKTEST_MODES = [
 export type Q130BacktestMode = (typeof Q130_BACKTEST_MODES)[number]["id"];
 
 export const OKX_CORE_5_SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "DOGEUSDT", "BNBUSDT"] as const;
+export const BINANCE_CORE_5_SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "DOGEUSDT", "BNBUSDT"] as const;
+export const OKX_SWAP_CORE_5_SYMBOLS = [
+  "BTC-USDT-SWAP",
+  "ETH-USDT-SWAP",
+  "SOL-USDT-SWAP",
+  "DOGE-USDT-SWAP",
+  "BNB-USDT-SWAP",
+] as const;
+
+/** Venue-accurate default multi-symbol basket matching the selected dataset/primary symbol. */
+export function venueSymbolsForDataset(datasetId: string, primarySymbol?: string): string[] {
+  const ds = datasetId.trim().toLowerCase();
+  const sym = (primarySymbol ?? "").trim().toUpperCase();
+  if (ds.includes("okx") || sym.endsWith("-SWAP")) {
+    return [...OKX_SWAP_CORE_5_SYMBOLS];
+  }
+  if (ds.includes("binance")) {
+    return [...BINANCE_CORE_5_SYMBOLS];
+  }
+  return [...OKX_CORE_5_SYMBOLS];
+}
 
 export const Q130_MODE5_SELECTORS = [
   "full_pareto_chebyshev",
@@ -1430,7 +1457,7 @@ export function patchQ130Mode(draft: RunDraft, mode: Q130BacktestMode): Partial<
     delete next.q130_selector;
   }
   if (mode === "portfolio_multi_symbol" && typeof next.q130_symbols !== "string") {
-    next.q130_symbols = OKX_CORE_5_SYMBOLS.join(",");
+    next.q130_symbols = venueSymbolsForDataset(draft.datasetId, draft.symbol).join(",");
   } else if (mode !== "portfolio_multi_symbol") {
     delete next.q130_symbols;
   }

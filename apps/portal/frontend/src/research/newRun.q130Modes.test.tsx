@@ -5,9 +5,11 @@ import { FIXED_OPTIONS } from "./runSetup.s02.test";
 import type { AtlasDocument } from "./atlas";
 import type { DraftConstraints, RunDraft } from "./runDraft";
 import {
+  BINANCE_CORE_5_SYMBOLS,
   DEFAULT_Q130_ACCOUNT_CONFIG,
   DEFAULT_Q130_SELECTOR,
-  OKX_CORE_5_SYMBOLS,
+  OKX_SWAP_CORE_5_SYMBOLS,
+  venueSymbolsForDataset,
   computeValidFirstOos,
   defaultRouteParamsFor,
   isUntouched,
@@ -127,10 +129,17 @@ describe("QuantBT 1.3.0 multi-mode draft helpers and sparse serialization", () =
     expect(serializeRequestedSpec(mode5Draft).optimization_config).toEqual({ q130_mode: "mode5_fullset" });
 
     const portDraft = { ...clean, ...patchQ130Mode(clean, "portfolio_multi_symbol") };
-    expect(readQ130Symbols(portDraft)).toEqual([...OKX_CORE_5_SYMBOLS]);
+    expect(readQ130Symbols(portDraft)).toEqual([...OKX_SWAP_CORE_5_SYMBOLS]);
     expect(serializeRequestedSpec(portDraft).optimization_config).toEqual({
       q130_mode: "portfolio_multi_symbol",
-      q130_symbols: OKX_CORE_5_SYMBOLS.join(","),
+      q130_symbols: OKX_SWAP_CORE_5_SYMBOLS.join(","),
+    });
+
+    const binanceClean = baseDraft({ datasetId: "crypto-binance-1m", symbol: "BTCUSDT" });
+    expect(venueSymbolsForDataset(binanceClean.datasetId, binanceClean.symbol)).toEqual([...BINANCE_CORE_5_SYMBOLS]);
+    expect(defaultRouteParamsFor("basket")).toEqual({ basket: { gross_notional: "20000" } });
+    expect(defaultRouteParamsFor("arbitrage")).toEqual({
+      arbitrage: { arb_type: "stat_arb_pair", hedge_policy: "notional_neutral", notional: "20000" },
     });
 
     const trimmedPort = { ...portDraft, ...patchQ130Symbols(portDraft, ["BTCUSDT", "ETHUSDT"]) };
@@ -209,8 +218,13 @@ describe("NewRun QuantBT 1.3.0 mode strip, basket selector, and account config p
     expect(onPatch).toHaveBeenCalledWith({
       optimizationConfigOverrides: {
         q130_mode: "portfolio_multi_symbol",
-        q130_symbols: OKX_CORE_5_SYMBOLS.join(","),
+        q130_symbols: OKX_SWAP_CORE_5_SYMBOLS.join(","),
       },
+      executionRoute: "portfolio",
+      protocol: "three_window_decay",
+      routeParams: { portfolio: { mode: "longshort", sizing: "target_weight" } },
+      optunaTrials: "1",
+      earlyStopping: "",
     });
 
     rerender(
@@ -609,5 +623,49 @@ describe("NewRun QuantBT 1.3.0 mode strip, basket selector, and account config p
     expect(document.querySelector("[data-preflight-autofix-bar]")?.getAttribute("data-gate-issues")).toBe("1");
     fireEvent.click(document.querySelector('[data-action="autofix-gates"]') as HTMLElement);
     expect(current.optunaTrials).toBe("8");
+  });
+
+  it("renders the Q130 Route Readiness Matrix in RouteStep and supports Pin all to defaults in ParametersStep", () => {
+    let current = baseDraft({
+      parameters: parameterEntriesFrom({
+        len_atr: { kind: "int_range", low: 10, high: 30, step: 5 },
+        rvol: { kind: "float_range", low: 1.0, high: 2.0, step: 0.2 },
+      }),
+    });
+    render(
+      <NewRun
+        draft={current}
+        patch={(change) => {
+          current = { ...current, ...change };
+        }}
+        limits={LIMITS}
+        atlas={ATLAS}
+        atlasState={researchState({ kind: "ok", rowCount: 1 })}
+        preflight={null}
+        preflightState={researchState({ kind: "ok", rowCount: 0 })}
+        onRunPreflight={vi.fn()}
+        mayCreateRun={false}
+        canSubmit={false}
+        created={null}
+        createState={researchState({ kind: "ok", rowCount: 0 })}
+        outcomeUnknown={false}
+        onSubmit={vi.fn()}
+        onRecheck={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(document.querySelector('[data-step-pill="route"]') as HTMLElement);
+    expect(document.querySelector("[data-capability-matrix]")).not.toBeNull();
+    expect(document.querySelectorAll("[data-capability-row]")).toHaveLength(8);
+    fireEvent.click(document.querySelector('[data-capability-select="basket"]') as HTMLElement);
+    expect(current.executionRoute).toBe("basket");
+    expect(current.routeParams).toEqual({ basket: { gross_notional: "20000" } });
+
+    fireEvent.click(document.querySelector('[data-step-pill="parameters"]') as HTMLElement);
+    const pinAllBtn = document.querySelector('[data-action="pin-all-defaults"]') as HTMLButtonElement;
+    expect(pinAllBtn).not.toBeNull();
+    fireEvent.click(pinAllBtn);
+    expect(current.parameters.every((p) => p.dimension === "pin")).toBe(true);
+    expect(current.parameters.find((p) => p.name === "len_atr")?.low).toBe("20");
   });
 });
