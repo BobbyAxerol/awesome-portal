@@ -13,6 +13,7 @@ import { PF, answerPortfolios } from "../../../../../../e2e/bffDoublePortfolios"
 import { makeApi, type Override } from "../harness.fixtures";
 import PortfolioScreen from "./index";
 import { ledgerFlow } from "./model";
+import { observedCapitalFlowView } from "./FlowRibbon";
 import { readCapitalLedger } from "../../../../analytics";
 import { whyText } from "../../../gapWhyTestUtil";
 
@@ -242,5 +243,64 @@ describe("ledgerFlow (model)", () => {
     ] }], { total: 1, returned: 1, hasMore: false }));
     expect(flow.events).toHaveLength(0);
     expect(flow.undated).toBe(1);
+  });
+
+  it("derives flow pins, ribbon events, and table rows from observed capital flows when the formal ledger is empty", () => {
+    const obs = observedCapitalFlowView({
+      portfolioId: "pf-paper",
+      name: "Paper Portfolio",
+      baseCurrency: "USDT",
+      owner: null,
+      environments: ["paper"],
+      state: "ACTIVE",
+      nav: "999620.50",
+      netPnl: "-379.50",
+      returnFraction: "-0.0004",
+      maxDrawdownFraction: "0.004",
+      concentrationFraction: "0.5",
+      observedScore: null,
+      allocatedTotal: "1000000.00",
+      balanceTotal: "999620.50",
+      balanceFree: "999620.50",
+      balanceLocked: "0.00",
+      windowDays: 90,
+      sourceKind: "CORE_OBSERVED",
+      capitalFlow: {
+        currency: "USDT",
+        initialFunds: "600000.00",
+        addedFunds: "400000.00",
+        returnedCapital: "0.00",
+        netExternalFlows: "400000.00",
+        nav: "999620.50",
+        netPnl: "-379.50",
+        budget: null,
+        allocatedTotal: "1000000.00",
+        balanceTotal: "999620.50",
+        events: [
+          {
+            tsMs: Date.UTC(2026, 10, 16, 4, 30),
+            kind: "INITIAL",
+            amount: "600000.00",
+            alphaId: "a1",
+            alphaLabel: "Alpha 1",
+            accountId: "paper-okx-1",
+            detail: "Initial allocation",
+          },
+          {
+            tsMs: Date.UTC(2026, 11, 5, 12, 0),
+            kind: "ADDED",
+            amount: "400000.00",
+            alphaId: "a2",
+            alphaLabel: "Alpha 2",
+            accountId: "paper-okx-2",
+            detail: "Added allocation",
+          },
+        ],
+        alphas: [],
+      },
+    }, "USDT");
+    expect(obs.events).toHaveLength(2);
+    expect(obs.pins.map((p) => p.value)).toEqual(["400000.00", "600000.00"]);
+    expect(obs.rows.map((r) => r.movement)).toEqual(["Added funding (observed)", "Initial funding (observed)"]);
   });
 });

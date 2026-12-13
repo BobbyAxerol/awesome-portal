@@ -12,7 +12,7 @@
  */
 import { useState, type ReactNode } from "react";
 
-import { ChartTools, EquityPanel, domainOfSeries, type ChartDomain } from "../../../charts";
+import { ChartTools, EquityPanel, domainOfSeries, type ChartDomain, type FlowPin, type SeriesPoint } from "../../../charts";
 import { snapshotEquitySeries, snapshotPartialReason } from "../../../charts/snapshotEquity";
 import { AbsentValue, GapWhy, SectionPanel, type UnavailableFact } from "../../../blocks";
 import { PfNotAvailableLine } from "../PfNotAvailableLine";
@@ -31,9 +31,9 @@ import { contributorsView } from "../../overview/contributorsModel";
 import { isDescribed, latestPoint, seriesValueText, UNAVAILABLE_SENTENCE } from "../../series/seriesModel";
 import { Absent, Money, MoneyList, Np } from "../format";
 import { BudgetBar, ShareBar } from "../CapitalBlocks";
-import { PerformanceCard } from "./Performance";
+import { flowPins as ledgerFlowPins, PerformanceCard } from "./Performance";
 import type { TabCtx } from "./ctx";
-import { FlowRibbonChips, FlowRibbonLanes, FlowRibbonNotes, useRibbonLanes } from "./FlowRibbon";
+import { FlowRibbonChips, FlowRibbonLanes, FlowRibbonNotes, observedCapitalFlowView, useRibbonLanes } from "./FlowRibbon";
 import { NO_DEPLOYMENT_IN_PROFILE, capitalRows, chartState, equitySeries, serverEnvelope } from "./model";
 import { ENVIRONMENT_LABEL } from "../../fleet/fleetDatasetModel";
 import { InternalLink, PfKpi, PfKpiStrip, ReadGate } from "./parts";
@@ -83,6 +83,73 @@ function NavFigure({ ctx, withNote = true }: { ctx: TabCtx; withNote?: boolean }
   );
 }
 
+function formatEquitySeriesLabel(rawLabel: string, currency: string | null): string {
+  const trimmed = rawLabel.trim() || "Portfolio equity";
+  const normalized = trimmed === "Scope"
+    ? "Portfolio equity"
+    : trimmed.startsWith("Scope · ")
+      ? `Portfolio equity · ${trimmed.slice("Scope · ".length)}`
+      : trimmed;
+  if (!currency) return normalized;
+  const ccy = currency.trim();
+  if (!ccy) return normalized;
+  if (
+    normalized.toUpperCase().endsWith(` · ${ccy.toUpperCase()}`) ||
+    normalized.toUpperCase().endsWith(` ${ccy.toUpperCase()}`)
+  ) {
+    return normalized;
+  }
+  return `${normalized} · ${ccy}`;
+}
+
+const hasNonZeroDigits = (raw: string | null | undefined): boolean =>
+  typeof raw === "string" && /[1-9]/.test(raw);
+
+function equityFlowContext(
+  ctx: TabCtx,
+  currency: string | null,
+  domain: ChartDomain | null,
+  points: readonly SeriesPoint[],
+): {
+  pins: readonly FlowPin[];
+  changeLabel: string | undefined;
+  decomposition: ReactNode;
+} {
+  const ledgerRead = ctx.reads.ledgers[ctx.reads.selected];
+  const ledger = ledgerRead.phase === "ready"
+    ? ledgerRead.value.ledger
+    : ledgerRead.phase === "loading" || ledgerRead.phase === "error"
+      ? ledgerRead.last?.ledger ?? null
+      : null;
+  const formalPins = ledgerFlowPins(ledger, currency);
+  const obs = observedCapitalFlowView(ctx.observedPortfolio, currency);
+  const allPins = formalPins.length > 0 ? formalPins : obs.pins;
+  const pins = domain === null ? allPins : allPins.filter((p) => p.t >= domain.from && p.t <= domain.to);
+  const firstT = points.find((p) => p.v !== null)?.t ?? domain?.from ?? null;
+  const cf = ctx.observedPortfolio?.capitalFlow;
+  const ccy = ctx.observedPortfolio?.baseCurrency ?? currency ?? "USDT";
+  const sameCurrency = currency === null || ccy.toUpperCase() === currency.toUpperCase();
+  const hasAddedOrReturned = sameCurrency && (hasNonZeroDigits(cf?.addedFunds) || hasNonZeroDigits(cf?.returnedCapital));
+  const pinsAfterStart = firstT === null ? pins : pins.filter((p) => p.t > firstT);
+  const hasFlowDelta = pinsAfterStart.length > 0 || hasAddedOrReturned;
+
+  const decomposition = hasFlowDelta && sameCurrency && cf ? (
+    <p className="exec-pf-note" data-testid="equity-flow-breakdown">
+      External capital movements included in equity delta: Initial{" "}
+      {cf.initialFunds ? <Money value={cf.initialFunds} currency={ccy} /> : "—"}
+      {hasNonZeroDigits(cf.addedFunds) ? <> · Added <Money value={cf.addedFunds} currency={ccy} /></> : null}
+      {hasNonZeroDigits(cf.returnedCapital) ? <> · Returned <Money value={cf.returnedCapital} currency={ccy} /></> : null}
+      {cf.netPnl || ctx.observedPortfolio?.netPnl ? <> · Trading Net PnL <Money value={cf.netPnl ?? ctx.observedPortfolio?.netPnl ?? "0"} currency={ccy} signed /></> : null}
+    </p>
+  ) : null;
+
+  return {
+    pins,
+    changeLabel: hasFlowDelta ? "Gross equity delta (incl. capital flows)" : undefined,
+    decomposition,
+  };
+}
+
 function EquityCard({ ctx }: { ctx: TabCtx }) {
   const [picked, setPicked] = useState<string | null>(null);
   const [lanes, toggleLane] = useRibbonLanes();
@@ -93,19 +160,23 @@ function EquityCard({ ctx }: { ctx: TabCtx }) {
       : snapshotEquitySeries(ctx.resource.data.account_equity, { environment: ctx.reads.selected, sourceName: "account_equity_snapshots" });
     if (series.length === 0) return null;
     const shown = series.find((s) => s.id === picked) ?? series[0]!;
-    const label = `${shown.label}${shown.currency ? ` · ${shown.currency}` : ""}`;
+    const label = formatEquitySeriesLabel(shown.label, shown.currency);
     const axis = domainOfSeries(shown.points);
-    const ribbon = <FlowRibbonLanes ctx={ctx} domain={axis} lanes={lanes} />;
+    const flowCtx = equityFlowContext(ctx, shown.currency, axis, shown.points);
+    const ribbon = <FlowRibbonLanes ctx={ctx} domain={axis} lanes={lanes} currency={shown.currency} />;
     const segments = ctx.reads.selected !== "live" && shown.points.length > 0
       ? [{ kind: "simulated" as const, from: shown.points[0]!.t, to: shown.points[shown.points.length - 1]!.t }]
       : undefined;
+    const scopeCaption = shown.sourceName === "portfolio_equity_snapshots"
+      ? "Portfolio equity snapshots (includes capital flows, not time-weighted NAV)"
+      : "Account equity snapshots (not time-weighted NAV)";
     return (
       <div className="exec-pf-chart" data-testid="portfolio-snapshot-equity">
         {series.length > 1 ? (
           <label className="exec-pf-field">
             <span className="exec-pf-sr">Equity series</span>
             <select className="exec-pf-select" value={shown.id} onChange={(event) => setPicked(event.target.value)}>
-              {series.map((s) => <option key={`${s.id}:${s.currency ?? ""}`} value={s.id}>{s.label}{s.currency ? ` · ${s.currency}` : ""}</option>)}
+              {series.map((s) => <option key={`${s.id}:${s.currency ?? ""}`} value={s.id}>{formatEquitySeriesLabel(s.label, s.currency)}</option>)}
             </select>
           </label>
         ) : null}
@@ -114,23 +185,26 @@ function EquityCard({ ctx }: { ctx: TabCtx }) {
             {series.length} series are published, in {[...new Set(series.map((s) => s.currency ?? "no currency"))].join(", ")}. Each is drawn on its own and none is combined with another.
           </p>
         ) : null}
-        <FlowRibbonChips ctx={ctx} domain={axis} lanes={lanes} onToggle={toggleLane} />
-        <ChartTools label={label} columns={[{ key: shown.id, label: shown.label, points: shown.points, currency: shown.currency ?? undefined }]}>
+        <FlowRibbonChips ctx={ctx} domain={axis} lanes={lanes} onToggle={toggleLane} currency={shown.currency} />
+        <ChartTools label={label} columns={[{ key: shown.id, label, points: shown.points, currency: shown.currency ?? undefined }]}>
           <EquityPanel
             label={label}
-            seriesName={shown.label}
+            seriesName={label}
             points={shown.points}
             currency={shown.currency ?? undefined}
+            changeLabel={flowCtx.changeLabel}
+            flows={flowCtx.pins}
             state={{ kind: "partial", reason: snapshotPartialReason(exactReason, shown) }}
             segments={segments}
             domain={axis ?? undefined}
             ribbon={ribbon}
           />
         </ChartTools>
-        <FlowRibbonNotes ctx={ctx} />
+        {flowCtx.decomposition}
+        <FlowRibbonNotes ctx={ctx} currency={shown.currency} />
         <div className="exec-pf-caption">
           <Flag kind="neutral" label="Observed snapshots · not TS-qualified" size="sm" />
-          <span>Snapshot equity, not NAV</span>
+          <span>{scopeCaption}</span>
           {shown.asOfMs !== null ? <span>As of {formatAsOf(shown.asOfMs)}</span> : null}
         </div>
       </div>
@@ -160,7 +234,7 @@ function EquityCard({ ctx }: { ctx: TabCtx }) {
           const from = readUtcEpochMs(payload.coverage.fromMs);
           const to = readUtcEpochMs(payload.coverage.toMs);
           const state = chartState(payload);
-          const label = shown ? `${shown.label}${shown.currency ? ` · ${shown.currency}` : ""}` : "Portfolio equity";
+          const label = shown ? formatEquitySeriesLabel(shown.label, shown.currency) : "Portfolio equity";
           // One window for the equity and the ribbon: the chart's own coverage, else the drawn series' extent.
           const stated: ChartDomain | null = from !== null && to !== null ? { from, to } : null;
           // QA2 R1-11: points that all lie outside the stated coverage would draw no line under an axis that does not hold them, while the readout names
@@ -168,14 +242,19 @@ function EquityCard({ ctx }: { ctx: TabCtx }) {
           const own = shown ? domainOfSeries(shown.points) : null;
           const outside = stated !== null && own !== null && shown !== undefined && shown.points.length > 0 && shown.points.every((point) => point.t < stated.from || point.t > stated.to);
           const axis: ChartDomain | null = outside ? own : stated ?? own;
-          const ribbon = <FlowRibbonLanes ctx={ctx} domain={axis} lanes={lanes} />;
+          const flowCtx = equityFlowContext(ctx, shown?.currency ?? null, axis, shown?.points ?? []);
+          const ribbon = <FlowRibbonLanes ctx={ctx} domain={axis} lanes={lanes} currency={shown?.currency ?? null} />;
+          const isAccountSeries = Boolean(shown?.accountId);
+          const scopeCaption = isAccountSeries
+            ? "Account equity snapshots (not time-weighted NAV)"
+            : "Portfolio equity snapshots (includes capital flows, not time-weighted NAV)";
           return (
             <div className="exec-pf-chart" data-stale={stale ? "true" : undefined}>
               {series.length > 1 ? (
                 <label className="exec-pf-field">
                   <span className="exec-pf-sr">Equity series</span>
                   <select className="exec-pf-select" value={shown?.id ?? ""} onChange={(event) => setPicked(event.target.value)}>
-                    {series.map((s) => <option key={s.id} value={s.id}>{s.label}{s.currency ? ` · ${s.currency}` : ""}</option>)}
+                    {series.map((s) => <option key={s.id} value={s.id}>{formatEquitySeriesLabel(s.label, s.currency)}</option>)}
                   </select>
                 </label>
               ) : null}
@@ -184,7 +263,7 @@ function EquityCard({ ctx }: { ctx: TabCtx }) {
                   {series.length} series are published, in {[...new Set(series.map((s) => s.currency ?? "no currency"))].join(", ")}. Each is drawn on its own and none is combined with another.
                 </p>
               ) : null}
-              <FlowRibbonChips ctx={ctx} domain={axis} lanes={lanes} onToggle={toggleLane} />
+              <FlowRibbonChips ctx={ctx} domain={axis} lanes={lanes} onToggle={toggleLane} currency={shown?.currency ?? null} />
               {shown === undefined ? (
                 <EquityPanel
                   label="Portfolio equity"
@@ -193,12 +272,14 @@ function EquityCard({ ctx }: { ctx: TabCtx }) {
                   ribbon={ribbon}
                 />
               ) : (
-                <ChartTools label={label} columns={state.kind === "unavailable" ? [] : [{ key: shown.id, label: shown.label, points: shown.points, currency: shown.currency ?? undefined }]}>
+                <ChartTools label={label} columns={state.kind === "unavailable" ? [] : [{ key: shown.id, label, points: shown.points, currency: shown.currency ?? undefined }]}>
                   <EquityPanel
                     label={label}
-                    seriesName={shown.label}
+                    seriesName={label}
                     points={shown.points}
                     currency={shown.currency ?? undefined}
+                    changeLabel={flowCtx.changeLabel}
+                    flows={flowCtx.pins}
                     state={state}
                     domain={axis ?? undefined}
                     ribbon={ribbon}
@@ -208,10 +289,11 @@ function EquityCard({ ctx }: { ctx: TabCtx }) {
               )}
               {outside ? <p className="exec-pf-note" data-testid="equity-outside-coverage">The published points lie outside the coverage window the read states, so the axis follows the points.</p> : null}
               {shown && shown.unreadable > 0 ? <p className="exec-pf-note">{shown.unreadable} points could not be read and were not drawn.</p> : null}
-              <FlowRibbonNotes ctx={ctx} />
+              {flowCtx.decomposition}
+              <FlowRibbonNotes ctx={ctx} currency={shown?.currency ?? null} />
               <div className="exec-pf-caption">
                 <Flag kind="neutral" label="Retained snapshots" size="sm" />
-                <span>Account equity, not NAV</span><GapWhy name="Why there is no benchmark" rows={["Benchmark: not available"]} next={null} />
+                <span>{scopeCaption}</span><GapWhy name="Why there is no benchmark" rows={["Benchmark: not available"]} next={null} />
                 {payload.clocks.asOfMs !== null && readUtcEpochMs(payload.clocks.asOfMs) !== null ? <span>As of {formatAsOf(readUtcEpochMs(payload.clocks.asOfMs)!)}</span> : null}
               </div>
             </div>

@@ -176,8 +176,8 @@ describe("Overview", () => {
     const figure = await screen.findByRole("img", { name: /Core equity/ });
     expect(figure).toBeTruthy();
     expect(screen.getByText("Retained snapshots")).toBeTruthy();
-    expect(screen.getByText("Account equity, not NAV")).toBeTruthy();
-    expect(whyText(screen.getByText("Account equity, not NAV").parentElement)).toBe("Benchmark: not available");
+    expect(screen.getByText("Portfolio equity snapshots (includes capital flows, not time-weighted NAV)")).toBeTruthy();
+    expect(whyText(screen.getByText("Portfolio equity snapshots (includes capital flows, not time-weighted NAV)").parentElement)).toBe("Benchmark: not available");
     expect(document.body.textContent).toContain("Retained snapshot gap");
     expect(document.body.textContent).toContain("Server: 40 of 4,592 points, min, max and last value kept per bucket");
     expect(document.body.textContent).toContain("1 gap drawn as a gap, not joined");
@@ -860,6 +860,30 @@ describe("states", () => {
     fireEvent.keyDown(document.body, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(within(chart).getByRole("button", { name: /^Expand / }));
+  });
+
+  it("normalizes 'Scope · USDT' heading without duplicating the currency suffix", async () => {
+    const scopeOverride: Override = (_m, path, query) => {
+      if (path !== "/views/equity-chart") return undefined;
+      const base = answerPortfolios("GET", path, query)!.body as { panel: { data: { series: { id: string; label: string; currency: string; account_id: string | null }[] } } };
+      return {
+        status: 200,
+        body: {
+          ...base,
+          panel: {
+            ...base.panel,
+            data: {
+              ...base.panel.data,
+              series: [{ ...base.panel.data.series[0], label: "Scope · USDT", currency: "USDT", account_id: null }],
+            },
+          },
+        },
+      };
+    };
+    mount(makeApi(scopeOverride).api);
+    expect(await screen.findByRole("img", { name: /Portfolio equity · USDT/ })).toBeTruthy();
+    expect(document.body.textContent).not.toContain("Scope · USDT · USDT");
+    expect(screen.getByText("Portfolio equity snapshots (includes capital flows, not time-weighted NAV)")).toBeTruthy();
   });
 
   it("is a stated state, not a guess, when no portfolio was named", () => {
