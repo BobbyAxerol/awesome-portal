@@ -613,4 +613,82 @@ describe("auth flows (dev mode)", () => {
       expect(response.json().error.code).toBe("CSRF_MISSING");
     });
   });
+
+  describe("dev-mode multi-user binding resolution", () => {
+    it("allows login without x-dev-access-email when target user holds a dev binding even if dev@azdag.com is bound to another user", async () => {
+      await admin.createUser({ username: "devowner", displayName: "Dev Owner", role: "ADMIN" });
+      const owner = await auth.users.findByUsername("devowner");
+      await auth.bindings.create({
+        bindingId: `bnd_devowner_${Date.now()}`,
+        userId: owner!.userId,
+        issuer: "dev",
+        subject: "dev-dev@azdag.com",
+        email: "dev@azdag.com",
+      });
+
+      const stanMulti = `stan-multi-${Date.now()}`;
+      await admin.createUser({ username: stanMulti, displayName: "Stan Multi", role: "USER" });
+      const stanUser = await auth.users.findByUsername(stanMulti);
+      const { activationToken } = await admin.resetCredential(stanUser!.userId);
+      await auth.bindings.create({
+        bindingId: `bnd_stan_multi_${Date.now()}`,
+        userId: stanUser!.userId,
+        issuer: "dev",
+        subject: `dev-${stanMulti}@azdag.com`,
+        email: `${stanMulti}@azdag.com`,
+      });
+
+      const rawInject = ctx.app.getHttpAdapter().getInstance().inject.bind(ctx.app.getHttpAdapter().getInstance());
+      const login = await rawInject({
+        method: "POST",
+        url: "/api/auth/login",
+        headers: { origin: ctx.config.PORTAL_PUBLIC_ORIGIN },
+        payload: { username: stanMulti, credential: activationToken },
+      });
+      expect(login.statusCode).toBe(201);
+      expect(login.json().state).toBe("AUTHENTICATED");
+
+      const conflict = await inject("/api/auth/login", {
+        method: "POST",
+        headers: { "x-dev-access-email": "dev@azdag.com" },
+        payload: { username: stanMulti, credential: activationToken },
+      });
+      expect(conflict.statusCode).toBe(401);
+    });
+
+    it("recognizes cf-access-authenticated-user-email in dev mode", async () => {
+      const cfUser = `stan-cf-${Date.now()}`;
+      await admin.createUser({ username: cfUser, displayName: "Stan CF", role: "USER" });
+      const user = await auth.users.findByUsername(cfUser);
+      const { activationToken } = await admin.resetCredential(user!.userId);
+      await auth.bindings.create({
+        bindingId: `bnd_stan_cf_${Date.now()}`,
+        userId: user!.userId,
+        issuer: "dev",
+        subject: `dev-${cfUser}@azdag.com`,
+        email: `${cfUser}@azdag.com`,
+      });
+
+      const rawInject = ctx.app.getHttpAdapter().getInstance().inject.bind(ctx.app.getHttpAdapter().getInstance());
+      const contextRes = await rawInject({
+        method: "GET",
+        url: "/api/auth/context",
+        headers: { "cf-access-authenticated-user-email": `${cfUser}@azdag.com` },
+      });
+      expect(contextRes.statusCode).toBe(200);
+      expect(contextRes.json().access_identity.email).toBe(`${cfUser}@azdag.com`);
+
+      const login = await rawInject({
+        method: "POST",
+        url: "/api/auth/login",
+        headers: {
+          origin: ctx.config.PORTAL_PUBLIC_ORIGIN,
+          "cf-access-authenticated-user-email": `${cfUser}@azdag.com`,
+        },
+        payload: { username: cfUser, credential: activationToken },
+      });
+      expect(login.statusCode).toBe(201);
+      expect(login.json().state).toBe("AUTHENTICATED");
+    });
+  });
 });

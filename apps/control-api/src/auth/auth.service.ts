@@ -298,6 +298,14 @@ export class AuthService {
       throw new AuthError("INVALID_CREDENTIALS", GENERIC_LOGIN_ERROR, 401);
     }
 
+    if (this.config.AUTH_MODE === "dev" && !input.devEmail?.trim()) {
+      const devBindings = await this.bindings.findByUser(user.userId);
+      const devBinding = devBindings.find((b) => b.issuer === "dev");
+      if (devBinding) {
+        identity = await this.verifyAccessIdentity(undefined, devBinding.normalizedEmail);
+      }
+    }
+
     const binding = await this.bindings.findByProviderIdentity(
       identity.iss,
       identity.sub,

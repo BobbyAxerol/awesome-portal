@@ -39,13 +39,19 @@ const ChangePasswordSchema = z.object({
 export class AuthController {
   constructor(@Inject(AuthService) private readonly auth: AuthService) {}
 
+  private resolveDevEmail(request: FastifyRequest): string | undefined {
+    if (this.auth.config.AUTH_MODE !== "dev") return undefined;
+    const raw =
+      (request.headers["x-dev-access-email"] as string | undefined) ??
+      (request.headers["cf-access-authenticated-user-email"] as string | undefined);
+    const trimmed = raw?.trim().toLowerCase();
+    return trimmed ? trimmed : undefined;
+  }
+
   @Get("/context")
   async context(@Req() request: FastifyRequest, @Res({ passthrough: true }) reply: FastifyReply) {
     const assertion = request.headers[ACCESS_ASSERTION_HEADER] as string | undefined;
-    const devEmail =
-      this.auth.config.AUTH_MODE === "dev"
-        ? (request.headers["x-dev-access-email"] as string | undefined)
-        : undefined;
+    const devEmail = this.resolveDevEmail(request);
     let result = await this.auth.context(assertion, sessionTokenFrom(request), devEmail);
     // Research preview only: no login screen on a quick-look build.
     if (result.state === "APP_LOGIN_REQUIRED" && this.auth.config.PREVIEW_AUTO_LOGIN_USERNAME) {
@@ -92,10 +98,7 @@ export class AuthController {
       throw new AuthError("INVALID_REQUEST", "Invalid login data.", 400);
     }
     const assertion = request.headers[ACCESS_ASSERTION_HEADER] as string | undefined;
-    const devEmail =
-      this.auth.config.AUTH_MODE === "dev"
-        ? (request.headers["x-dev-access-email"] as string | undefined)
-        : undefined;
+    const devEmail = this.resolveDevEmail(request);
     const result = await this.auth.login({
       assertion,
       devEmail,
