@@ -34,6 +34,7 @@ import { StateView } from "../../components/ui";
 import { StepUpPrompt } from "./StepUpPrompt";
 import { stepUp } from "./accountApi";
 import {
+  ADMIN_CAPABILITIES,
   GOVERNANCE_GATES,
   capabilityOf,
   profileAccess,
@@ -42,13 +43,28 @@ import {
   type PolicyAccount,
 } from "./profileAccessApi";
 
-interface PendingChange {
-  account: PolicyAccount;
-  gate: GovernanceGateId;
-  mode: GovernanceMode;
-  /** Present when the click would REMOVE an existing grant. */
-  grantId: string | null;
-  grantRevision: number | null;
+type PendingChange =
+  | {
+      kind: "governance";
+      account: PolicyAccount;
+      gate: GovernanceGateId;
+      mode: GovernanceMode;
+      /** Present when the click would REMOVE an existing grant. */
+      grantId: string | null;
+      grantRevision: number | null;
+    }
+  | {
+      kind: "admin";
+      account: PolicyAccount;
+      capability: string;
+      label: string;
+      /** Present when the click would REMOVE an existing grant. */
+      grantId: string | null;
+      grantRevision: number | null;
+    };
+
+function pendingCapability(change: PendingChange): string {
+  return change.kind === "admin" ? change.capability : capabilityOf(change.gate, change.mode);
 }
 
 export function ProfileAccess() {
@@ -114,7 +130,7 @@ export function ProfileAccess() {
     mutationFn: async (change: PendingChange) =>
       change.grantId
         ? profileAccess.revoke(change.grantId, change.grantRevision ?? 0)
-        : profileAccess.grant(change.account.userId, capabilityOf(change.gate, change.mode)),
+        : profileAccess.grant(change.account.userId, pendingCapability(change)),
     onSuccess: () => {
       setFailure(null);
       setPending(null);
@@ -286,24 +302,29 @@ export function ProfileAccess() {
             <h3 className="admin-confirm-target">
               <span className="mono">{pending.account.username}</span>
               <span className="admin-confirm-display">
-                {GOVERNANCE_GATES.find((g) => g.id === pending.gate)?.label} ·{" "}
-                {pending.mode === "decide" ? "Decide" : "See"}
+                {pending.kind === "admin"
+                  ? `Admin · ${pending.label}`
+                  : `${GOVERNANCE_GATES.find((g) => g.id === pending.gate)?.label} · ${pending.mode === "decide" ? "Decide" : "See"}`}
               </span>
             </h3>
           </header>
           <p className="admin-confirm-consequence">
-            {pending.grantId
-              ? `${pending.account.username} stops being able to ${
-                  pending.mode === "decide" ? "record a decision on" : "see"
-                } this gate from the very next request. Any sessions they hold keep working — only this capability is withdrawn.`
-              : pending.mode === "decide"
-                ? `${pending.account.username} will be able to record a Portal decision on this gate, and to see it. Evidence, quorum, expiry and self-approval rules still apply to every decision they make — a grant never bypasses them.`
-                : `${pending.account.username} will be able to see this gate. They get no decision affordance at all.`}
+            {pending.kind === "admin"
+              ? pending.grantId
+                ? `${pending.account.username} stops holding Portal-wide ${pending.label} administration (${pending.capability}) from the very next request.`
+                : `${pending.account.username} will hold Portal-wide ${pending.label} administration (${pending.capability}). Delegated Managers remain subject to owner-only account creation/disablement and administration-grant boundaries.`
+              : pending.grantId
+                ? `${pending.account.username} stops being able to ${
+                    pending.mode === "decide" ? "record a decision on" : "see"
+                  } this gate from the very next request. Any sessions they hold keep working — only this capability is withdrawn.`
+                : pending.mode === "decide"
+                  ? `${pending.account.username} will be able to record a Portal decision on this gate, and to see it. Evidence, quorum, expiry and self-approval rules still apply to every decision they make — a grant never bypasses them.`
+                  : `${pending.account.username} will be able to see this gate. They get no decision affordance at all.`}
           </p>
           <dl className="admin-confirm-facts">
             <div>
               <dt>Capability</dt>
-              <dd className="mono">{capabilityOf(pending.gate, pending.mode)}</dd>
+              <dd className="mono">{pendingCapability(pending)}</dd>
             </div>
             <div>
               <dt>External effect</dt>
@@ -395,6 +416,9 @@ export function ProfileAccess() {
                   {gate.label}
                 </th>
               ))}
+              <th key="admin" colSpan={2} className="access-gate-head">
+                Admin
+              </th>
             </tr>
             <tr>
               {GOVERNANCE_GATES.map((gate) => (
@@ -407,6 +431,13 @@ export function ProfileAccess() {
                   </th>
                 </Fragment>
               ))}
+              <Fragment key="admin">
+                {ADMIN_CAPABILITIES.map((item) => (
+                  <th key={`admin-${item.id}`} className="access-mode-head">
+                    {item.label}
+                  </th>
+                ))}
+              </Fragment>
             </tr>
           </thead>
           <tbody>
@@ -467,6 +498,7 @@ export function ProfileAccess() {
                             onClick={() => {
                               setFailure(null);
                               setPending({
+                                kind: "governance",
                                 account,
                                 gate: gate.id,
                                 mode,
@@ -485,6 +517,49 @@ export function ProfileAccess() {
                       );
                     }),
                   )}
+                  {ADMIN_CAPABILITIES.map((item) => {
+                    const held = account.capabilities.find(
+                      (c) => c.capability === item.capability && c.workspaceId === null,
+                    );
+                    const disabled = withdrawn || !selfIsOwner;
+                    return (
+                      <td key={`admin-${item.id}`} className="access-cell">
+                        <button
+                          type="button"
+                          className="access-toggle"
+                          data-held={held ? "true" : "false"}
+                          data-testid={`access-cell-${account.username}-admin-${item.id}`}
+                          aria-label={`${item.label} admin for ${account.username}`}
+                          aria-pressed={Boolean(held)}
+                          disabled={disabled}
+                          title={
+                            withdrawn
+                              ? "This account has no access to the Portal, so a capability would mean nothing."
+                              : !selfIsOwner
+                                ? "Only the Portal owner may grant or revoke administration capabilities."
+                                : undefined
+                          }
+                          onClick={() => {
+                            setFailure(null);
+                            setPending({
+                              kind: "admin",
+                              account,
+                              capability: item.capability,
+                              label: item.label,
+                              grantId: held?.grantId ?? null,
+                              grantRevision: held?.grantRevision ?? null,
+                            });
+                          }}
+                        >
+                          {held ? (
+                            <ShieldCheck size={13} aria-hidden="true" />
+                          ) : (
+                            <ShieldOff size={13} aria-hidden="true" />
+                          )}
+                        </button>
+                      </td>
+                    );
+                  })}
                 </tr>
               );
             })}

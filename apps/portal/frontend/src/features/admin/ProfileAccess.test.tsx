@@ -285,4 +285,47 @@ describe("granting", () => {
     fireEvent.click(screen.getByTestId("access-unlock-step-up"));
     expect(screen.getByText(/Confirm it is you/i)).toBeTruthy();
   });
+
+  it("lets the Portal owner grant and revoke Admin columns while keeping them locked for a delegated Manager", async () => {
+    mount({
+      accounts: [
+        OWNER_ROW,
+        account({ user_id: "u-stan", username: "stan", display_name: "Stan", capabilities: [] }),
+      ],
+    });
+    await screen.findByTestId("access-matrix");
+    fireEvent.click(screen.getByTestId("access-cell-stan-admin-users"));
+    await screen.findByTestId("access-confirm");
+    expect(screen.getByTestId("access-confirm").textContent).toContain("administration.users.manage");
+    fireEvent.click(screen.getByTestId("access-confirm-submit"));
+
+    await waitFor(() =>
+      expect(calls.some((c) => c.method === "POST" && (c.body as { capability?: string })?.capability === "administration.users.manage")).toBe(true),
+    );
+
+    cleanup();
+    calls.length = 0;
+    mount({
+      access: {
+        user_id: "u-mgr",
+        is_owner: false,
+        role_preset: "MANAGER",
+        owner_state: "NOT_OWNER",
+        capabilities: ["administration.profile_access.manage"],
+      },
+      accounts: [
+        OWNER_ROW,
+        account({
+          user_id: "u-thanhvuong",
+          username: "thanhvuong",
+          display_name: "Thanhvuong",
+          capabilities: [{ capability: "administration.profile_access.manage", grant_id: "g-admin-1", workspace_id: null, grant_revision: 1 }],
+        }),
+      ],
+    });
+    await screen.findByTestId("access-matrix");
+    const mgrAdminCell = screen.getByTestId("access-cell-thanhvuong-admin-profile_access") as HTMLButtonElement;
+    expect(mgrAdminCell.disabled).toBe(true);
+    expect(mgrAdminCell.title).toContain("Only the Portal owner");
+  });
 });

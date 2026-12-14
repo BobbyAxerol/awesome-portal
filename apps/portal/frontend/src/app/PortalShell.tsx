@@ -17,6 +17,7 @@ import { PortalRequestError } from "../portal/client";
 import { useRegistry, useSummary } from "../portal/hooks";
 import { breadcrumbsFor, type NavOptions } from "../portal/navigation";
 import { useSession } from "../auth/session";
+import { isOwnerOrManagerAccess } from "../auth/ownerAccess";
 import { PortalPresentationProvider } from "./presentation";
 import { CommandPalette, useCommandPaletteShortcut } from "./CommandPalette";
 import { opensV2CommandBar, V2_SHELL_ON } from "./commandRouting";
@@ -103,8 +104,8 @@ export function PortalShell() {
    * refuses is worse than no entry.
    */
   const sessionCapabilities = access.kind === "ready" ? access.access.capabilities : [];
-  // The session's own read says the caller is the owner (never the role in the principal): the V2 rail lists Users and Admin Actions for them.
-  const ownerAccess = access?.kind === "ready" && access.access?.isOwner === true;
+  // The session's own read says the caller is the owner or a delegated Manager (never the display role in the principal).
+  const ownerAccess = isOwnerOrManagerAccess(access);
   // Where the user chip leads: the member's own access, only where a page of it is on offer (an admin holds the Profile & Access
   // capability; anyone else needs the live self-entry the navigation projection grants). Otherwise the chip is a statement.
   const userAccessHref = selfNav.selfEntry

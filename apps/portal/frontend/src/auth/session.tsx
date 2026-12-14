@@ -103,3 +103,6 @@ export function useSession(): SessionValue {
 export function isOwnerAccess(access: OwnerAccessState): boolean {
   return access.kind === "ready" && access.access.isOwner;
 }
+
+/** True for Portal owner or a delegated Manager holding Portal-wide administration capabilities. */
+export { isOwnerOrManagerAccess } from "./ownerAccess";

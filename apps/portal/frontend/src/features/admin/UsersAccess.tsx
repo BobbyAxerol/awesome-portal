@@ -79,6 +79,11 @@ interface PendingAction {
 export function UsersAccess() {
   const { principal, access } = useSession();
   const owner = isOwnerAccess(access);
+  const canManageUsers =
+    owner ||
+    (access.kind === "ready" &&
+      access.access.rolePreset === "MANAGER" &&
+      access.access.capabilities.includes("administration.users.manage"));
   const queryClient = useQueryClient();
 
   const [search, setSearch] = useState("");
@@ -93,14 +98,14 @@ export function UsersAccess() {
   const roster = useQuery({
     queryKey: ["account-roster"],
     queryFn: accounts.roster,
-    enabled: owner,
+    enabled: canManageUsers,
     retry: 1,
   });
 
   const stepUpState = useQuery({
     queryKey: ["owner-step-up"],
     queryFn: stepUp.state,
-    enabled: owner,
+    enabled: canManageUsers,
     retry: 1,
   });
 
@@ -251,7 +256,7 @@ export function UsersAccess() {
     );
   }
 
-  if (!access.access.isOwner) {
+  if (!canManageUsers) {
     return (
       <div className="space-y-4">
         <SectionHeading title="Users & Access" />

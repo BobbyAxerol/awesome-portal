@@ -23,6 +23,13 @@ export const GOVERNANCE_GATES = [
 export type GovernanceGateId = (typeof GOVERNANCE_GATES)[number]["id"];
 export type GovernanceMode = "read" | "decide";
 
+export const ADMIN_CAPABILITIES = [
+  { id: "users", capability: "administration.users.manage", label: "Users" },
+  { id: "profile_access", capability: "administration.profile_access.manage", label: "Profile & Access" },
+] as const;
+
+export type AdminCapabilityId = (typeof ADMIN_CAPABILITIES)[number]["id"];
+
 export interface GrantedCapability {
   capability: string;
   grantId: string;

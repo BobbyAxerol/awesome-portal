@@ -136,3 +136,15 @@ export async function fetchOwnerAccess(): Promise<OwnerAccess> {
   }
   return readOwnerAccess((await response.json()) as RawAccess);
 }
+
+/** True for Portal owner or a delegated Manager holding Portal-wide administration capabilities. */
+export function isOwnerOrManagerAccess(access: OwnerAccessState): boolean {
+  if (access.kind !== "ready") return false;
+  if (access.access.isOwner) return true;
+  const caps = access.access.capabilities;
+  return (
+    access.access.rolePreset === "MANAGER" &&
+    (caps.includes("administration.users.manage") ||
+      caps.includes("administration.profile_access.manage"))
+  );
+}

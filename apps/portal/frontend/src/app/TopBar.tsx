@@ -10,7 +10,8 @@ import { Menu, PanelLeftClose, PanelLeftOpen, Search, SlidersHorizontal, Users }
 import { useEffect, useId, useRef, useState, type Ref } from "react";
 import { Link, useLocation } from "react-router-dom";
 
-import { isOwnerAccess, useSession } from "../auth/session";
+import { useSession } from "../auth/session";
+import { isOwnerOrManagerAccess } from "../auth/ownerAccess";
 import { EnvironmentBadge } from "../components/semantic";
 import { RetainedPill } from "../execution/RetainedBanner";
 import type { PortalEnvironment } from "../portal/contracts";
@@ -181,7 +182,7 @@ export function TopBar({
           of a missing icon is one navigation, the cost of an offered one is a
           click into a refusal. The gateway is still the boundary and the
           screen itself renders a typed denial for a bookmarked URL. */}
-      {isOwnerAccess(access) ? (
+      {isOwnerOrManagerAccess(access) ? (
         /*
          * Users & Access only. Profile & Access is a registry feature, so it
          * appears in the sidebar — capability-gated there — and a second
@@ -199,7 +200,7 @@ export function TopBar({
       <DisplayMenu
         preferences={preferences}
         presentationMode={presentationMode}
-        showUsersLink={isOwnerAccess(access)}
+        showUsersLink={isOwnerOrManagerAccess(access)}
       />
     </header>
   );

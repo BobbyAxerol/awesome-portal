@@ -30,6 +30,7 @@ import { createHttpApi } from "../../api/httpApi";
 import type { ExecutionApi } from "../../api/ports";
 import { parseUrlParams, withContext } from "../urlState";
 import { useSession } from "../../../auth/session";
+import { isOwnerOrManagerAccess } from "../../../auth/ownerAccess";
 import { CommandBar } from "./CommandBar";
 import { MIN_QUERY, searchEntities, searchSourcesFor, type PeopleReader } from "./entitySearch";
 import { goToEntries, type CommandEntry } from "./roleNav";
@@ -93,7 +94,7 @@ export function ExecCommandBar({ registry, options, open, onClose, searchApi, de
     return { workspaceId: value.workspace_id ?? undefined, environment: value.env };
   }, [search]);
   const { access } = useSession();
-  const owner = access?.kind === "ready" && access.access?.isOwner === true;
+  const owner = isOwnerOrManagerAccess(access);
   const searchSources = useMemo(() => ({ ...sources, person: owner }), [sources, owner]);
   // The owner's Administration screens are also "Go to" rows (the rail lists them for the owner, from the session's own read).
   const goTo = useMemo(
