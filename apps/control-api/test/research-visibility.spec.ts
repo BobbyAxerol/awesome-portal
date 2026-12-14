@@ -75,6 +75,15 @@ describe("cross-workspace research visibility grants", () => {
       if (sql.includes("FROM research.runs WHERE run_id = $1")) {
         return { rowCount: 1, rows: [{ workspace_id: "ws_other" }] };
       }
+      if (sql.includes("research.alpha_versions") && sql.includes("created_at")) {
+        throw new Error(`Unexpected created_at column in research.alpha_versions query: ${sql}`);
+      }
+      if (sql.includes("FROM research.alpha_versions WHERE workspace_id = $1 AND alpha_version_id = $2")) {
+        return { rowCount: 0, rows: [] };
+      }
+      if (sql.includes("FROM research.alpha_versions WHERE alpha_version_id = $1 ORDER BY registered_at DESC")) {
+        return { rowCount: 1, rows: [{ workspace_id: "ws_other" }] };
+      }
       return { rowCount: 0, rows: [] };
     });
 
@@ -86,9 +95,12 @@ describe("cross-workspace research visibility grants", () => {
     expect(await repo.canAccessResearchWorkspace("ws_other", "usr_reader", "WRITE")).toBe(false);
     expect(await repo.canAccessResearchWorkspace("ws_blocked", "usr_reader", "READ")).toBe(false);
 
-    // Omitting workspace_id with runId automatically resolves the run's owning workspace for granted users
+    // Omitting workspace_id with runId or alphaVersionId automatically resolves the owning workspace for granted users
     expect(
       await repo.resolveResearchWorkspace(undefined, "ws_bobby", "usr_bobby", { runId: "rrun_123", mode: "READ" }),
+    ).toBe("ws_other");
+    expect(
+      await repo.resolveResearchWorkspace(undefined, "ws_bobby", "usr_bobby", { alphaVersionId: "av_other_1_0_0", mode: "READ" }),
     ).toBe("ws_other");
     // Minimal { isMember } mocks still work seamlessly
     expect(

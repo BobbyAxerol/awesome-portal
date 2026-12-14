@@ -350,7 +350,7 @@ export class WorkspacesRepository {
       );
       if ((inFallback.rowCount ?? 0) === 0) {
         const lookup = await this.pool.query<{ workspace_id: string }>(
-          `SELECT workspace_id FROM research.alpha_versions WHERE alpha_version_id = $1 ORDER BY created_at DESC LIMIT 1`,
+          `SELECT workspace_id FROM research.alpha_versions WHERE alpha_version_id = $1 ORDER BY registered_at DESC LIMIT 1`,
           [opts.alphaVersionId],
         );
         const ownerWs = lookup.rows[0]?.workspace_id;
