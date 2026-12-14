@@ -122,6 +122,21 @@ describe("E17 immutable imported read alignment", () => {
     expect(binding).not.toBeNull();
     expect(binding!.public.parameters.find((p) => p.name === "window")?.value).toBe(32);
   });
+  it("binds a single_pass_replay QuantBT 1.3.0 run with unpinned range defaults", () => {
+    const row = importedRow();
+    const work = (row.legacyRequest as any).research;
+    work.requested_spec.execution_route = "pct_equity";
+    work.requested_spec.client = { engine_release_id: "er_quantbt_130", config_digest: "a".repeat(64) };
+    work.requested_spec.optimization_config = { q130_mode: "single_pass_replay", q130_nav_pct: 100 };
+    work.requested_spec.optuna_trials = 1;
+    work.requested_spec.parameter_space_overrides = [];
+    work.imported_parameters = { window: 24, regime: "normal", exposure: 0.5 };
+    row.requestedSpecDigest = sha256ResearchJson(work.requested_spec);
+    const binding = importedAlphaReadBinding(row);
+    expect(binding).not.toBeNull();
+    expect(binding!.public.parameter_bundle_digest).toBe(sha256ResearchJson(work.imported_parameters));
+    expect(binding!.public.parameters.find((p) => p.name === "window")?.value).toBe(24);
+  });
   it.each(["version", "source", "parameter", "categorical", "profile"])("rejects immutable %s drift", (kind) => {
     const row = importedRow(); const work = (row.legacyRequest as any).research;
     if (kind === "version") row.importedAlphaVersion!.alphaVersionId = "av_other";
