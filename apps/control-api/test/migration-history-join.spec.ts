@@ -15,7 +15,12 @@ const history = require("../migrations/support/history-join-v1.cjs") as {
 };
 // P7 receives T's worker fence as a genuine forward migration after the
 // immutable 0205 join. It must have its own ledger row, not join provenance.
-const forwardNames = ["1723680000206_ai-native-worker-fences-v1"];
+const forwardNames = [
+  "1723680000206_ai-native-worker-fences-v1",
+  "1723680000207_research-execution-alpha-links-v1",
+  "1723680000208_research-cross-workspace-visibility",
+  "1723680000209_research-alpha-admission-letters-and-archive",
+];
 const base = process.env.TEST_DATABASE_URL;
 const directories: string[] = [];
 const databases: string[] = [];
@@ -234,7 +239,7 @@ describe.skipIf(!base)("forward history join with the production migration runne
     const { url, db } = await createDatabase();
     const dir = mkdtempSync(join(tmpdir(), "portal-join-forward-")); directories.push(dir);
     cpSync(source, dir, { recursive: true });
-    const future = "1723680000207_join_qualification_only";
+    const future = "1723680000210_join_qualification_only";
     writeFileSync(join(dir, `${future}.sql`), "-- Up Migration\nCREATE TABLE public.join_qualification_only(id integer PRIMARY KEY);\n-- Down Migration\nDROP TABLE public.join_qualification_only;\n");
     try {
       await applySource(url, "contributor");

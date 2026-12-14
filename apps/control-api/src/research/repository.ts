@@ -5702,33 +5702,56 @@ export class ResearchMetadataRepository {
     let client: ScopedClient | undefined;
     let began = false;
     try {
+      const beginScopedTx = async (txClient: ScopedClient): Promise<void> => {
+        await txClient.query(readOnly ? "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY" : "BEGIN");
+        began = true;
+        try {
+          await txClient.query(`SET LOCAL ROLE ${RESEARCH_DB_RUNTIME_ROLE}`);
+        } catch {
+          throw new ResearchMetadataError(
+            "RESEARCH_DB_ROLE_UNAVAILABLE",
+            "Research database authority is not configured; the request was not applied.",
+            503,
+          );
+        }
+        await txClient.query("SELECT set_config('statement_timeout', $1, true)", [
+          `${RESEARCH_DB_BUDGET.statementTimeoutMs}ms`,
+        ]);
+        await txClient.query("SELECT set_config('lock_timeout', $1, true)", [
+          `${RESEARCH_DB_BUDGET.lockTimeoutMs}ms`,
+        ]);
+        await txClient.query("SELECT set_config('idle_in_transaction_session_timeout', $1, true)", [
+          `${RESEARCH_DB_BUDGET.idleTransactionTimeoutMs}ms`,
+        ]);
+        await txClient.query("SELECT set_config('research.workspace_id', $1, true)", [scope.workspaceId]);
+        await txClient.query("SELECT set_config('research.actor_user_id', $1, true)", [scope.actorUserId]);
+      };
       client = await this.pool.connect();
-      await client.query(readOnly ? "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY" : "BEGIN");
-      began = true;
+      await beginScopedTx(client);
+      let membership;
       try {
-        await client.query(`SET LOCAL ROLE ${RESEARCH_DB_RUNTIME_ROLE}`);
-      } catch {
-        throw new ResearchMetadataError(
-          "RESEARCH_DB_ROLE_UNAVAILABLE",
-          "Research database authority is not configured; the request was not applied.",
-          503,
+        membership = await client.query(
+          readOnly ? RESEARCH_WORKSPACE_ACCESS_SQL : RESEARCH_WORKSPACE_WRITE_ACCESS_SQL,
+          [scope.workspaceId, scope.actorUserId],
         );
+      } catch (err) {
+        const pgCode = typeof err === "object" && err !== null && "code" in err
+          ? String((err as { code?: unknown }).code)
+          : "";
+        const pgMsg = err instanceof Error ? err.message : String(err ?? "");
+        // Pre-migration-208 schemas lack public.research_visibility_grants; fall back cleanly on that relation absence only.
+        if (pgCode === "42P01" && pgMsg.includes("research_visibility_grants")) {
+          await client.query("ROLLBACK").catch(() => undefined);
+          began = false;
+          await beginScopedTx(client);
+          membership = await client.query(
+            "SELECT 1 FROM workspace_members WHERE workspace_id = $1 AND user_id = $2 LIMIT 1",
+            [scope.workspaceId, scope.actorUserId],
+          );
+        } else {
+          throw err;
+        }
       }
-      await client.query("SELECT set_config('statement_timeout', $1, true)", [
-        `${RESEARCH_DB_BUDGET.statementTimeoutMs}ms`,
-      ]);
-      await client.query("SELECT set_config('lock_timeout', $1, true)", [
-        `${RESEARCH_DB_BUDGET.lockTimeoutMs}ms`,
-      ]);
-      await client.query("SELECT set_config('idle_in_transaction_session_timeout', $1, true)", [
-        `${RESEARCH_DB_BUDGET.idleTransactionTimeoutMs}ms`,
-      ]);
-      await client.query("SELECT set_config('research.workspace_id', $1, true)", [scope.workspaceId]);
-      await client.query("SELECT set_config('research.actor_user_id', $1, true)", [scope.actorUserId]);
-      const membership = await client.query(
-        readOnly ? RESEARCH_WORKSPACE_ACCESS_SQL : RESEARCH_WORKSPACE_WRITE_ACCESS_SQL,
-        [scope.workspaceId, scope.actorUserId],
-      );
       if (membership.rowCount !== 1) {
         throw new ResearchMetadataError(
           "RESEARCH_WORKSPACE_FORBIDDEN",

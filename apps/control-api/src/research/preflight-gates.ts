@@ -190,6 +190,7 @@ export const ADMISSION_REASON_FIELD_PATHS: Readonly<Record<string, readonly stri
   "No installed durable executor is bound to this active AlphaVersion.": ["alpha_binding"],
   "The imported AlphaVersion has no installed execution adapter binding.": ["alpha_binding"],
   "The bound imported AlphaVersion is neither DRAFT nor active.": ["alpha_binding"],
+  "ALPHA_ADMISSION_APPROVAL_REQUIRED: This DRAFT imported AlphaVersion requires Bobby or Stan admission approval before running.": ["alpha_binding"],
   "Imported Alpha execution is not enabled in this environment.": ["alpha_binding"],
   "The imported AlphaVersion is not bound to the installed restricted adapter contract.": ["alpha_binding"],
   "The installed imported Alpha adapter accepts requested-spec v1 only.": ["schema_version"],
