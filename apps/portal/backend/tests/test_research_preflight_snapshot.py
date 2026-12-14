@@ -101,7 +101,7 @@ def frame(rows: int = 1_000) -> pd.DataFrame:
     )
 
 
-def requested(*, trials: int = 8, engine_release_id: str = "er_quantbt_111") -> dict[str, object]:
+def requested(*, trials: int = 8, engine_release_id: str = "er_quantbt_130") -> dict[str, object]:
     return {
         "schema_version": "research.requested-spec.v1",
         "alpha_binding": None,
