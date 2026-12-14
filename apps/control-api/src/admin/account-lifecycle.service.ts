@@ -9,6 +9,7 @@ import { randomToken, sha256 } from "../auth/argon";
 import { hintUserAuthorityChanged } from "../auth/stream-revocation-hints";
 import { PortalUser, Role, accountStateOf, randomId } from "../domain";
 import { OwnerAccessRepository } from "../repos/owner-access";
+import { GovernanceGrantsRepository } from "../repos/governance-grants";
 import { UsersRepository } from "../repos/users";
 import { CredentialsRepository } from "../repos/credentials";
 import { SessionsRepository } from "../repos/sessions";
@@ -178,8 +179,21 @@ export class AccountLifecycleService {
       const actor = await tx.users.lockById(input.actor.userId);
       if (!actor || actor.status !== "ACTIVE" || actor.archivedAt || actor.mustChangePassword ||
           actor.sessionVersion !== input.actor.sessionVersion ||
-          !await tx.sessions.lockActiveLease(input.sessionId, actor.userId, actor.sessionVersion) ||
-          (await tx.ownerAccess.ownerAnchor())?.userId !== actor.userId) {
+          !await tx.sessions.lockActiveLease(input.sessionId, actor.userId, actor.sessionVersion)) {
+        throw new LifecycleDeniedError("CURRENT_ACTOR_AUTHORITY_REQUIRED", "Access denied.", 403);
+      }
+      const anchorUserId = (await tx.ownerAccess.ownerAnchor())?.userId ?? null;
+      const isOwner = anchorUserId !== null && anchorUserId === actor.userId;
+      let isDelegatedManager = false;
+      if (!isOwner && anchorUserId !== null && this.config.FEATURE_EXECUTION_DELEGATED_MANAGER_ADMIN === "true") {
+        const grants = await new GovernanceGrantsRepository(tx.db).activeGrantsFor(actor.userId);
+        isDelegatedManager = grants.some(
+          (g) =>
+            g.workspaceId === null &&
+            (g.capability === "administration.profile_access.manage" || g.capability === "administration.users.manage"),
+        );
+      }
+      if (!isOwner && !isDelegatedManager) {
         throw new LifecycleDeniedError("CURRENT_ACTOR_AUTHORITY_REQUIRED", "Access denied.", 403);
       }
       const granted = await tx.lifecycle.grantStepUp({

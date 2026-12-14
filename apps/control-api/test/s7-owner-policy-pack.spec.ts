@@ -222,6 +222,23 @@ describe("S7 Delegated Manager & FE-015 role_preset PG integration", () => {
     const stan = await activate("stan", "USER");
     const thanhvuong = await activate("thanhvuong", "USER");
 
+    const stanSecret = "stan-step-up-secret-2026";
+    const thanhvuongSecret = "thanhvuong-step-up-secret-2026";
+    const stanHashed = await auth.argon2.hash(stanSecret);
+    await auth.credentials.upsertPassword({
+      credentialId: randomId("crd"),
+      userId: stan.userId,
+      passwordHash: stanHashed.hash,
+      parametersJson: stanHashed.parametersJson,
+    });
+    const tvHashed = await auth.argon2.hash(thanhvuongSecret);
+    await auth.credentials.upsertPassword({
+      credentialId: randomId("crd"),
+      userId: thanhvuong.userId,
+      passwordHash: tvHashed.hash,
+      parametersJson: tvHashed.parametersJson,
+    });
+
     await new OwnerAccessRepository(appCtx.pool).claimOwner({
       userId: bobby.userId,
       claimedBy: "s7-test",
@@ -272,6 +289,8 @@ describe("S7 Delegated Manager & FE-015 role_preset PG integration", () => {
       bobby,
       stan,
       thanhvuong,
+      stanSecret,
+      thanhvuongSecret,
       workspaceId,
       bobbyHeaders: await createSessionHeaders(bobby, true),
       stanHeaders: await createSessionHeaders(stan, true),
@@ -483,6 +502,24 @@ describe("S7 Delegated Manager & FE-015 role_preset PG integration", () => {
         payload: { username: "stan", environments: ["paper"] },
       })).json().error.code,
     ).toBe("SELF_GRANT_NOT_ALLOWED");
+
+    // Delegated Manager Stan can verify own password on /api/admin/step-up; non-manager Thanhvuong cannot.
+    const stanStepUp = await http.inject({
+      method: "POST",
+      url: "/api/admin/step-up",
+      headers: world.stanHeaders.mutationHeaders("s7-stan-step-up-1"),
+      payload: { password: world.stanSecret },
+    });
+    expect(stanStepUp.statusCode).toBe(201);
+    expect(stanStepUp.json().state).toBe("ACTIVE");
+
+    const tvStepUp = await http.inject({
+      method: "POST",
+      url: "/api/admin/step-up",
+      headers: world.thanhvuongHeaders.mutationHeaders("s7-tv-step-up-1"),
+      payload: { password: world.thanhvuongSecret },
+    });
+    expect(tvStepUp.statusCode).toBe(403);
 
     // Bobby revokes Stan's administration.profile_access.manage -> Stan loses Profile & Access immediately
     const bobbyRevokeStan = await http.inject({
