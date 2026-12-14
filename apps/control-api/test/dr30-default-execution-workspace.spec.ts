@@ -113,10 +113,10 @@ describe("DR-30 canReadExecution: granted vs not granted, per environment, isola
 });
 
 function guardFixture(rows: Array<{ workspace_id: string; execution_environments: string[] }>, request: Record<string, unknown>,
-  config = cfg()) {
+  config = cfg(), member = false) {
   const user = { userId: "TEST_ONLY-user", username: "stan", status: "ACTIVE", mustChangePassword: false };
   const session = { userId: user.userId, sessionId: "s1", sessionVersion: 3, state: "ACTIVE" };
-  const { repository } = repo(rows, false, config);
+  const { repository } = repo(rows, member, config);
   const ensurePersonal = vi.fn().mockResolvedValue(PERSONAL);
   const workspaces = Object.assign(Object.create(repository), { ensurePersonal });
   const req: Record<string, unknown> = { method: "GET", cookies: { [SESSION_COOKIE]: "TEST_ONLY-cookie" }, query: {}, ...request };
@@ -175,6 +175,21 @@ describe("DR-30 SessionGuard", () => {
       query: { environment: ["paper", "live"] } });
     await f.guard.canActivate(f.context);
     expect(f.req).toMatchObject({ portalWorkspaceId: PERSONAL });
+  });
+  it.each([
+    { method: "GET", url: "/api/v1/execution/governance/approvals" },
+    { method: "GET", url: "/api/v1/execution/operations" },
+    { method: "GET", url: "/api/v1/execution/profiles/paper/stream" },
+    { method: "POST", url: "/api/v1/execution/observed/alphas/a1/research-link" },
+  ])("explicit member of BOUND resolves shared projection workspace on %s %s while keeping viewer personal", async (req) => {
+    const f = guardFixture([], req, cfg({ FEATURE_EXECUTION_DEFAULT_WORKSPACE_GRANTS: "false" }), true);
+    await expect(f.guard.canActivate(f.context)).resolves.toBe(true);
+    expect(f.req).toMatchObject({ portalWorkspaceId: BOUND, portalViewerWorkspaceId: PERSONAL, portalUser: f.user });
+  });
+  it("explicit member of BOUND keeps personal workspace on non-execution routes like /api/runs", async () => {
+    const f = guardFixture([], { method: "GET", url: "/api/runs" }, cfg(), true);
+    await expect(f.guard.canActivate(f.context)).resolves.toBe(true);
+    expect(f.req).toMatchObject({ portalWorkspaceId: PERSONAL, portalViewerWorkspaceId: PERSONAL });
   });
 });
 

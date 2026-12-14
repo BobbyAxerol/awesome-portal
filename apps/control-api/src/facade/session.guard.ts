@@ -108,10 +108,20 @@ export class SessionGuard implements CanActivate {
       }
       if (!coreExecutionRead(request.url.split("?")[0])) workspaceId = configured;
     }
-    // DR-30: GET-only default execution workspace for a user holding a scoped review grant. Everything else (writes,
-    // other route families, users without a covering grant) keeps the personal workspace and its own checks. The
-    // personal id stays in portalViewerWorkspaceId; the actor stays the real user.
-    if (executionRead && !nativeReview && !retainedReview(this.config) && readMethod(request.method) &&
+    // Explicit members of the shared execution projection workspace (e.g. delegated Managers like stan) resolve directly
+    // to it across all execution routes (reads, writes, governance, realtime streams), while keeping their personal workspace
+    // in `portalViewerWorkspaceId`. Non-members fall through to DR-30's GET-only scoped review grant below.
+    const configuredExecutionWs = this.config?.EXECUTION_LOCAL_PROJECTION_WORKSPACE_ID;
+    if (
+      executionRead &&
+      !nativeReview &&
+      !retainedReview(this.config) &&
+      configuredExecutionWs &&
+      workspaceId !== configuredExecutionWs &&
+      (await this.workspaces.isMember(configuredExecutionWs, user.userId))
+    ) {
+      workspaceId = configuredExecutionWs;
+    } else if (executionRead && !nativeReview && !retainedReview(this.config) && readMethod(request.method) &&
       defaultWorkspaceGrantsEnabled(this.config) && defaultWorkspacePath((request.url ?? "").split("?")[0])) {
       const granted = await this.workspaces.defaultExecutionWorkspaceFor(user.userId,
         requestRequiredEnvironments((request.url ?? "").split("?")[0], (request.query ?? {}) as Record<string, unknown>));
