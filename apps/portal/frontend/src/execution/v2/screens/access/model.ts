@@ -226,11 +226,23 @@ function ownerRow(id: string, label: string): CapabilityRow {
   };
 }
 
+function managerRow(id: string, label: string): CapabilityRow {
+  return {
+    id,
+    label,
+    allowed: true,
+    need: undefined,
+    held: ["Manager"],
+    reason: "Held through delegated Manager authority.",
+  };
+}
+
 export function doRows(
   capabilities: ReadonlySet<string>,
   capital: CapitalEligibilityView = { phase: "idle", reason: "Not asked." },
   manageStepUp: ManageStepUpState = null,
   isOwner = false,
+  isManager = false,
 ): CapabilityRow[] {
   const decide = GATES.map((gate) => {
     const base = row(`decide:${gate.id}`, `Decide at ${gate.label.replace(" gate", "")} gate`, capabilities, { allOf: [gate.decide] }, "No capability needed");
@@ -243,17 +255,25 @@ export function doRows(
     ...decide,
     isOwner
       ? ownerRow("do:archive-approve", "Approve archive and reactivation")
-      : absentRow("do:archive-approve", "Approve archive and reactivation", "FE-015", "Per-action eligibility", ARCHIVE_WHY),
+      : isManager
+        ? managerRow("do:archive-approve", "Approve archive and reactivation")
+        : absentRow("do:archive-approve", "Approve archive and reactivation", "FE-015", "Per-action eligibility", ARCHIVE_WHY),
     isOwner
       ? ownerRow("do:archive-request", "Request an archive")
-      : absentRow("do:archive-request", "Request an archive", "FE-015", "Per-action eligibility", ARCHIVE_WHY),
+      : isManager
+        ? managerRow("do:archive-request", "Request an archive")
+        : absentRow("do:archive-request", "Request an archive", "FE-015", "Per-action eligibility", ARCHIVE_WHY),
     isOwner
       ? ownerRow("do:reactivation", "Start a reactivation review")
-      : absentRow("do:reactivation", "Start a reactivation review", "FE-015", "Per-action eligibility", ARCHIVE_WHY),
+      : isManager
+        ? managerRow("do:reactivation", "Start a reactivation review")
+        : absentRow("do:reactivation", "Start a reactivation review", "FE-015", "Per-action eligibility", ARCHIVE_WHY),
     capitalRow(capital),
     isOwner
       ? ownerRow("do:operations", "Acknowledge and resolve operations")
-      : absentRow("do:operations", "Acknowledge and resolve operations", "FE-015", "Per-action eligibility", "The eligibility vocabulary has no action for acknowledging or resolving an operation."),
+      : isManager
+        ? managerRow("do:operations", "Acknowledge and resolve operations")
+        : absentRow("do:operations", "Acknowledge and resolve operations", "FE-015", "Per-action eligibility", "The eligibility vocabulary has no action for acknowledging or resolving an operation."),
     manageGrantsRow(capabilities, manageStepUp),
     row("manage:users", "Manage users", capabilities, { allOf: [ADMIN_CAPABILITY.usersManage] }, "No capability needed"),
     absentRow("do:own-admin", "Change your own admin rights", "FE-015", "Per-action eligibility", "No read says whether you may change your own admin rights."),

@@ -16,7 +16,7 @@
 import { useContext, useId, useMemo, type KeyboardEvent, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 
-import type { PortalRolePreset } from "../../../../auth/ownerAccess";
+import { isOwnerOrManagerAccess, type PortalRolePreset } from "../../../../auth/ownerAccess";
 import { useSession } from "../../../../auth/session";
 import { OWNER_NAV_TOKENS, SELF_ENTRY_PATH, ShellCapabilitiesContext } from "../../../../app/selfNavView";
 import type { UtcEpochMs } from "../../../screenDataContract";
@@ -137,11 +137,11 @@ export default function AccessSelfView({ manage, sessionWorkspaceId = null, now,
     if (shellCapabilities) {
       for (const token of shellCapabilities) set.add(token);
     }
-    if (session?.isOwner === true) {
+    if (isOwnerOrManagerAccess(access)) {
       for (const token of OWNER_NAV_TOKENS) set.add(token);
     }
     return set;
-  }, [session, shellCapabilities]);
+  }, [access, session, shellCapabilities]);
   // The admin policy matrix (V1 `ProfileAccess`) is reachable here only for the owner (or a server-declared `MANAGER`
   // preset) who also HOLDS `administration.profile_access.manage`, read from the same session answer. Fail closed: a session
   // that did not load, capabilities without owner/MANAGER preset, and `?view=manage` written by hand all leave the self-view
@@ -400,7 +400,7 @@ export default function AccessSelfView({ manage, sessionWorkspaceId = null, now,
           <PanelHead level={2} id={`${headingId}-do`} title="What you can do" />
           {sessionState ?? (
             <>
-              <CardsTable columns={doColumns} rows={doRows(capabilities, capital.view, manageStep, session?.isOwner === true)} rowKey={(r) => r.id} label="What you can do" />
+              <CardsTable columns={doColumns} rows={doRows(capabilities, capital.view, manageStep, session?.isOwner === true, session?.rolePreset === "MANAGER")} rowKey={(r) => r.id} label="What you can do" />
               {/*
                 Per-action eligibility (FE-015/068): asked per resource (readers/accessSelf.ts, accessSelfBatch.ts). This page has no
                 resource id, so it asks the one question that needs none: capital commands at the ROOT the caller's own grants name

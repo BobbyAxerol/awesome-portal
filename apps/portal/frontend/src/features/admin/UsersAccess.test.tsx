@@ -64,6 +64,8 @@ function mount(options: {
   accounts?: unknown[];
   stepUp?: "ACTIVE" | "REQUIRED";
   access?: unknown;
+  principal?: AuthPrincipal;
+  history?: unknown[];
   onWrite?: (url: string, method: string, body: unknown) => Response;
 } = {}) {
   const rows = options.accounts ?? [account()];
@@ -86,13 +88,18 @@ function mount(options: {
     if (url === ROSTER && method === "GET") {
       return json({ schema_version: "portal.account-roster.v1", accounts: rows });
     }
+    if (url.startsWith(`${ROSTER}/`) && method === "GET") {
+      const id = decodeURIComponent(url.slice(ROSTER.length + 1));
+      const matched = rows.find((item) => (item as { user_id?: string }).user_id === id) ?? rows[0];
+      return json({ schema_version: "portal.account-detail.v1", account: matched, history: options.history ?? [] });
+    }
     if (method !== "GET" && options.onWrite) return options.onWrite(url, method, calls.at(-1)?.body);
     return json({ outcome: "APPLIED", operation_id: "alo_1", account: { user_id: "u-stan", username: "stan", account_revision: 5 }, rollback_description: "…" }, 201);
   }) as typeof fetch;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   return render(
     <QueryClientProvider client={client}>
-      <SessionProvider principal={principal()}>
+      <SessionProvider principal={options.principal ?? principal()}>
         <UsersAccess />
       </SessionProvider>
     </QueryClientProvider>,
@@ -432,5 +439,41 @@ describe("profile: display name and base role", () => {
       expected_revision: 4,
     });
     expect(screen.queryByTestId("account-action-confirm")).toBeNull();
+  });
+
+  it("allows a delegated Manager (stan) to expand an account row and load its action history", async () => {
+    mount({
+      stepUp: "ACTIVE",
+      principal: { ...principal(), principalId: "u-stan", username: "stan" },
+      access: {
+        schema_version: "portal.owner-access.v1",
+        user_id: "u-stan",
+        is_owner: false,
+        owner_state: "NOT_OWNER",
+        role_preset: "MANAGER",
+        capabilities: ["administration.users.manage"],
+      },
+      accounts: [account({ role: "ADMIN" })],
+      history: [
+        {
+          operation_id: "alo_mgr_1",
+          action: "ENABLE",
+          outcome: "APPLIED",
+          reason_code: null,
+          expected_revision: 1,
+          resulting_revision: 2,
+          rollback_description: "Re-enabled account.",
+          step_up_used: true,
+          occurred_at: "2026-12-14T10:00:00Z",
+        },
+      ],
+    });
+    await expand("stan Stan");
+    const list = await screen.findByTestId("account-history");
+    expect(list.textContent).toContain("Re-enabled account.");
+    expect(calls.some((c) => c.method === "GET" && c.url === `${ROSTER}/u-stan`)).toBe(true);
+    const demote = screen.getByTestId("profile-revoke-admin") as HTMLButtonElement;
+    expect(demote.disabled).toBe(true);
+    expect(demote.title).toContain("remove your own administrator role");
   });
 });

@@ -137,6 +137,17 @@ describe("the four tiles", () => {
     expect(screen.getByTestId("acc-manage-presets").textContent).toContain("Role preset: Manager");
     expect(screen.getByTestId("matrix")).toBeTruthy();
   });
+
+  it("FE-015: delegated Manager (stan) sees Allowed on operations & archive rows in What you can do", async () => {
+    signIn({ owner: false, rolePreset: "MANAGER", username: "stan", capabilities: OWNER_CAPS });
+    mount();
+    await granted();
+    for (const label of ["Acknowledge and resolve operations", "Approve archive and reactivation"]) {
+      const row = doRow(label);
+      expect(row.textContent).toContain("Allowed");
+      expect(row.textContent).toContain("Held through delegated Manager authority.");
+    }
+  });
 });
 
 describe("step-up chips and the Live note", () => {

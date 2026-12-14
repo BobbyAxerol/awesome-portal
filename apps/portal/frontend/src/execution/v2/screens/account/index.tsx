@@ -27,6 +27,7 @@
 import { useContext, useMemo } from "react";
 
 import type { ExecutionApi } from "../../../api/ports";
+import { isOwnerOrManagerAccess } from "../../../../auth/ownerAccess";
 import { useSession } from "../../../../auth/session";
 import { OWNER_NAV_TOKENS, ShellCapabilitiesContext } from "../../../../app/selfNavView";
 import { PanelSkeleton, PanelState } from "../../../components/states";
@@ -78,7 +79,7 @@ export default function AccountScreen({ api, accountId, binding = null, capabili
     if (capabilities !== undefined) return capabilities;
     if (access.kind !== "ready") return null;
     const set = new Set([...access.access.capabilities, ...(shell ?? [])]);
-    if (access.access.isOwner === true) for (const token of OWNER_NAV_TOKENS) set.add(token);
+    if (isOwnerOrManagerAccess(access)) for (const token of OWNER_NAV_TOKENS) set.add(token);
     return set;
   }, [capabilities, access, shell]);
 

@@ -112,7 +112,7 @@ export function UsersAccess() {
   const detail = useQuery({
     queryKey: ["account-detail", expanded],
     queryFn: () => accounts.detail(expanded!),
-    enabled: owner && expanded !== null,
+    enabled: canManageUsers && expanded !== null,
     retry: 1,
   });
 
@@ -540,6 +540,7 @@ export function UsersAccess() {
         <AccountProfileEditor
           account={expandedRow}
           isOwnAccount={expandedRow.userId === principal?.principalId}
+          viewerIsOwner={owner}
           onChangeRole={(action) => open(expandedRow, action)}
           onSaved={() => {
             setFailure(null);
@@ -600,13 +601,16 @@ export function UsersAccess() {
 function AccountProfileEditor({
   account,
   isOwnAccount,
+  viewerIsOwner,
   onChangeRole,
   onSaved,
   onFailure,
 }: {
   account: AccountSummary;
-  /** The viewer is the owner, so this row is the owner anchor. */
+  /** The viewer's own account row. */
   isOwnAccount: boolean;
+  /** Whether the signed-in viewer holds the Portal owner anchor. */
+  viewerIsOwner: boolean;
   onChangeRole: (action: "grant-admin" | "revoke-admin") => void;
   onSaved: () => void;
   onFailure: (error: AuthRequestError | null) => void;
@@ -648,7 +652,9 @@ function AccountProfileEditor({
    * that taught you nothing.
    */
   const demoteReason = isOwnAccount
-    ? "The Portal owner cannot be demoted while they hold the owner anchor."
+    ? (viewerIsOwner
+        ? "The Portal owner cannot be demoted while they hold the owner anchor."
+        : "You cannot remove your own administrator role.")
     : undefined;
 
   return (
