@@ -154,7 +154,7 @@ class OldPython(unittest.TestCase):
 class UpstreamFacts(unittest.TestCase):
     def test_facts_are_read_from_research_child(self):
         f = lp.read_upstream_facts()
-        self.assertEqual((f.min_warmup, f.max_warmup, f.max_pins), (0, 4096, 12))
+        self.assertEqual((f.min_warmup, f.max_warmup, f.max_pins), (0, 4096, 64))
         self.assertEqual(f.allowed_columns, frozenset({"open", "high", "low", "close", "volume"}))
         self.assertEqual(f.context_schema_version, "research.imported-alpha-context.v1")
         self.assertEqual(f.output_schema_version, "research.imported-signal-notional-output.v1")
@@ -170,7 +170,7 @@ class UpstreamFacts(unittest.TestCase):
         drifts = {
             "bound renamed": source.replace("_IMPORTED_MAX_WARMUP_BARS = 4_096", "_IMPORTED_MAX_WARMUP = 4_096"),
             "loop rewritten": source.replace("output = entrypoint(context)", "output = run_entry(context)"),
-            "pins bound gone": source.replace("len(parameters) > 12", "len(parameters) > limit"),
+            "pins bound gone": source.replace("len(parameters) > 64", "len(parameters) > limit"),
         }
         for name, text in drifts.items():
             self.assertNotEqual(text, source, name)

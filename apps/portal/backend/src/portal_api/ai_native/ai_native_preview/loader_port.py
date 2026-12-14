@@ -165,6 +165,10 @@ def read_upstream_facts(path: Path = RESEARCH_CHILD_PATH) -> UpstreamFacts:
     max_pins = _one(pins, "parameter count bound")
     loops = [n for n in ast.walk(p17) if isinstance(n, ast.For) and any(
         isinstance(c, ast.Call) and isinstance(c.func, ast.Name) and c.func.id == "entrypoint" for c in ast.walk(n))]
+    if not loops:
+        eval_fn = _function(tree, "_evaluate_imported_strategy")
+        loops = [n for n in ast.walk(eval_fn) if isinstance(n, ast.For) and any(
+            isinstance(c, ast.Call) and isinstance(c.func, ast.Name) and c.func.id == "entrypoint" for c in ast.walk(n))]
     loop = _one(loops, "per-bar loop")
     ctx_versions, out_versions, bounds_f, fills = [], [], [], []
     for node in ast.walk(loop):
