@@ -315,4 +315,65 @@ describe("OrdinaryProfileAuthority dual-gate runtime loader", () => {
 
     vi.restoreAllMocks();
   });
+
+  it("unlocks APP_ONLY execution navigation (except Operations) for active DR-30 default-workspace grants", async () => {
+    const now = 1_800_000_000_000;
+    vi.spyOn(Date, "now").mockReturnValue(now);
+    const expiresAt = new Date(now + 86_400_000);
+    const basePool = mockPoolFor({});
+    const dr30Pool = Object.assign(basePool, {
+      query: vi.fn(async (_sql: string, params?: unknown[]) => {
+        const env = params?.[2];
+        if (params?.[0] === "ws_bound" && params?.[1] === "usr_tv" && (env === "paper" || env === "sandbox")) {
+          return { rows: [{ expires_at: expiresAt }], rowCount: 1 };
+        }
+        return { rows: [], rowCount: 0 };
+      }),
+    }) as unknown as Pool;
+    const auth = {
+      config: {
+        FEATURE_EXECUTION_DEFAULT_WORKSPACE_GRANTS: "true",
+        EXECUTION_LOCAL_PROJECTION_WORKSPACE_ID: "ws_bound",
+        EXECUTION_EDGE_PAPER_PROFILE_ID: "PAPER_BINANCE_USDM",
+        EXECUTION_EDGE_SANDBOX_PROFILE_ID: "SANDBOX_BINANCE_USDM",
+        EXECUTION_EDGE_LIVE_PROFILE_ID: "LIVE_BINANCE_USDM",
+      },
+    } as never;
+
+    const service = new ExecutionAccessService(dr30Pool, auth, unqualifiedAccessTrust);
+    vi.spyOn(service as unknown as { selfProjectionContext: (...args: unknown[]) => Promise<unknown> }, "selfProjectionContext")
+      .mockImplementation(async (actor: unknown, workspace: unknown) => {
+        const a = actor as { user_id: string };
+        const ws = String(workspace);
+        return {
+          principal_id: a.user_id,
+          workspace_id: ws,
+          now_ms: now,
+          actor_current: true,
+          actor_member: ws === "ws_personal",
+          actor_role: "ADMIN",
+          actor_lease_until_ms: now + 60_000,
+          current_read_mode: "LEGACY_COMPATIBILITY",
+          policy: null,
+          grants: [],
+          manager_domain_grants: [],
+          active_principals: new Set([a.user_id, "usr_owner_1"]),
+          relationsFor: () => unqualifiedAccessRelations(),
+        };
+      });
+
+    const tvActor = { user_id: "usr_tv", role: "ADMIN" as const, session_id: "s1", session_generation: 1 };
+    const paperNav = await service.selfNavigation(tvActor, { workspace_id: "ws_personal", environment: "paper" });
+    expect(paperNav.features.map((f) => [f.feature, f.state, f.authority_mode])).toEqual([
+      ["EXECUTION_PORTFOLIOS", "ENTERABLE", "APP_ONLY"],
+      ["EXECUTION_ACCOUNTS_BINDINGS", "ENTERABLE", "APP_ONLY"],
+      ["EXECUTION_OPERATIONS", "HIDDEN", "NOT_ESTABLISHED"],
+      ["EXECUTION_BLOTTER", "ENTERABLE", "APP_ONLY"],
+    ]);
+
+    const liveNav = await service.selfNavigation(tvActor, { workspace_id: "ws_personal", environment: "live" });
+    expect(liveNav.features.every((f) => f.state === "HIDDEN" && f.authority_mode === "NOT_ESTABLISHED")).toBe(true);
+
+    vi.restoreAllMocks();
+  });
 });

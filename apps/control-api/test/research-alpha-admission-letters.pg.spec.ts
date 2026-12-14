@@ -114,6 +114,12 @@ beforeAll(async () => {
          ('rvg_bobby', 'usr_bobby', 'ALL_WORKSPACES', 'FULL_ACCESS', ARRAY[]::text[], 'ACTIVE', 'owner', 'usr_bobby'),
          ('rvg_stan', 'usr_stan', 'ALL_WORKSPACES', 'FULL_ACCESS', ARRAY[]::text[], 'ACTIVE', 'stan', 'usr_bobby')`,
     );
+    await client.query(
+      `INSERT INTO public.portal_capability_grants
+         (grant_id, grantee_user_id, capability, workspace_id, state, grant_revision, issued_by)
+       VALUES
+         ('grn_stan_pa', 'usr_stan', 'administration.profile_access.manage', NULL, 'ACTIVE', 1, 'usr_bobby')`,
+    );
 
     await client.query(
       `INSERT INTO research.alphas (workspace_id, alpha_id, name, owner_user_id, execution_subject_id)
@@ -180,6 +186,19 @@ describe("Bobby & Stan Alpha Admission Letters and Archive/Retire governance", (
     await pool.query(`UPDATE public.portal_users SET status = 'INVITED' WHERE user_id = 'usr_stan'`);
     expect(await isAlphaGovernanceReviewer(pool, RESEARCHER_ADMIN)).toBe(false);
     expect(await isAlphaGovernanceReviewer(pool, PLAIN_USER)).toBe(false);
+
+    // Full-access research visibility WITHOUT delegated manager/governance capability must NOT grant reviewer authority.
+    await pool.query(
+      `INSERT INTO public.research_visibility_grants
+         (grant_id, user_id, scope, access_level, workspace_ids, state, note, granted_by_user_id)
+       VALUES
+         ('rvg_research_only_temp', 'usr_research_admin', 'ALL_WORKSPACES', 'FULL_ACCESS', ARRAY[]::text[], 'ACTIVE', 'research-only', 'usr_bobby')`,
+    );
+    try {
+      expect(await isAlphaGovernanceReviewer(pool, RESEARCHER_ADMIN)).toBe(false);
+    } finally {
+      await pool.query(`DELETE FROM public.research_visibility_grants WHERE grant_id = 'rvg_research_only_temp'`);
+    }
   });
 
   it("blocks DRAFT imported alpha runs when approval gate is active, requires letter, enforces Bobby/Stan Accept/Reject/Archive/Retire & blocks runs unconditionally on ARCHIVED/RETIRED", async () => {

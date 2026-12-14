@@ -39,6 +39,7 @@ import { MANAGER_SUCCESSOR_SCHEMA, ManagerSuccessorError, verifiedManagerSuccess
   type ManagerSuccessorDocument, type ManagerSuccessorPin } from "./manager-domain-successor";
 import type {NativeCurrentRelationsPurpose} from "./native-current-relations-port";
 import type { OrdinaryProfileReadPort } from "./ordinary-profile-authority.contract";
+import { defaultWorkspaceGrantsEnabled } from "../execution/default-execution-workspace";
 
 type Tx={db:PoolClient;repo:AccessRepository;context:AccessEvaluationContext;recheck:(check:()=>void)=>void};
 type OperationResult={receipt:AccessReceipt;replayed:boolean};
@@ -272,6 +273,29 @@ export class ExecutionAccessService {
         }
       }
       if(maxValidUntil!==undefined) ordinaryAppDomain={allowed:true,validUntilMs:maxValidUntil};
+    }
+    if (!ordinaryAppDomain && defaultWorkspaceGrantsEnabled(cfg)) {
+      try {
+        const dr30 = await this.pool.query<{ expires_at: Date | string }>(
+          `SELECT expires_at
+             FROM public.execution_retained_review_access
+            WHERE workspace_id = $1
+              AND user_id = $2
+              AND revoked_at IS NULL
+              AND expires_at > clock_timestamp()
+              AND $3 = ANY(execution_environments)
+            ORDER BY expires_at DESC
+            LIMIT 1`,
+          [cfg.EXECUTION_LOCAL_PROJECTION_WORKSPACE_ID, actor.user_id, input.environment],
+        );
+        const expires = dr30.rows[0]?.expires_at;
+        if (expires) {
+          const ms = new Date(expires).getTime();
+          if (Number.isSafeInteger(ms)) ordinaryAppDomain = { allowed: true, validUntilMs: ms };
+        }
+      } catch {
+        // Fail closed if the DR-30 grant table cannot be queried.
+      }
     }
     return projectNavigation(context,input,profile,ordinaryAppDomain);
   }
