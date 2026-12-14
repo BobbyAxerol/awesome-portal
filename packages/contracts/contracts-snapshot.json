@@ -710,7 +710,7 @@
     "openapi/research-attempt-lineage.openapi.json": "sha256:da013427daed4e548022db56be91b82de7bf31f734be2234510aa5f057a9ae39",
     "openapi/research-child-audit-companion.openapi.json": "sha256:db1a3c2511a346548b7728e2a022aa92d5c27344feabe9e6e821109a0ad5cdd7",
     "openapi/research-compare.openapi.json": "sha256:7be306e627dd8c3a9dd1084f6e14d26685813996e8a462f9b67ff5e854225e95",
-    "openapi/research-current-source.openapi.json": "sha256:e278a3edc9b19a0e586241759ac59159b8d44db419166836933810efe920fba7",
+    "openapi/research-current-source.openapi.json": "sha256:1e101b34b09ea491a3f1cf921b599a83dbb2884168eab4c31c8580968519346f",
     "openapi/research-dataset-index.openapi.json": "sha256:1ce62e85f75b2efd0cabe7188b3226e1298f0158f1005525e4e1000ec952b9f6",
     "openapi/research-evidence.openapi.json": "sha256:61eef48c10583839d48079129c77fe2df1648fd7b7b9a59e3c1a1f35af4adc8c",
     "openapi/research-final-audit.openapi.json": "sha256:0cd8d0b91830dd48773866d50d502113f2a933c883f458d78fc0d26663c256c5",

@@ -12,8 +12,8 @@ describe("P16 published Research Freeze contract", () => {
     const document = JSON.parse(readFileSync(openApiPath, "utf8"));
     expect(document.components.schemas.FreezeDetail.properties.engine_pin.$ref).toBe("#/components/schemas/EnginePin");
     const version = document.components.schemas.EnginePin.properties.engine_version;
-    expect(version.anyOf).toEqual([{ enum: ["1.1.0", "1.1.1"] }, { type: "null" }]);
-    expect(readFileSync(generatedPath, "utf8")).toMatch(/engine_version:\s*\("1\.1\.0"\s*\|\s*"1\.1\.1"\)\s*\|\s*null/);
+    expect(version.anyOf).toEqual([{ enum: ["1.1.0", "1.1.1", "1.3.0"] }, { type: "null" }]);
+    expect(readFileSync(generatedPath, "utf8")).toMatch(/engine_version:\s*\("1\.1\.0"\s*\|\s*"1\.1\.1"\s*\|\s*"1\.3\.0"\)\s*\|\s*null/);
   });
   it("E17 publishes imported identity at the response root and keeps shared Stage 4 schemas aligned", () => {
     const freeze = JSON.parse(readFileSync(openApiPath, "utf8"));
