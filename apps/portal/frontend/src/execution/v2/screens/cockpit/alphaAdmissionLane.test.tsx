@@ -345,4 +345,46 @@ describe("AlphaAdmissionLane", () => {
     const archivedBtn = document.querySelector('[data-use-profile="av_archived_02"]') as HTMLButtonElement;
     expect(archivedBtn.disabled).toBe(true);
   });
+
+  it("allows USER role with empty execution capabilities (e.g. stan) to open ?view=alpha-admissions", async () => {
+    sessionMock.current = {
+      principal: {
+        principalId: "p_stan",
+        username: "stan",
+        role: "USER",
+        sessionId: "s_stan",
+        mustChangePassword: false,
+        authnMethods: [],
+        issuedAt: "",
+        exp: 0,
+      },
+      access: {
+        kind: "ready",
+        access: {
+          userId: "usr_stan",
+          isOwner: false,
+          ownerState: "NONE",
+          capabilities: [],
+        },
+      },
+    };
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(makeInbox(true)), { status: 200, headers: { "content-type": "application/json" } })));
+    try {
+      const dummyApi = {
+        listApprovals: async () => ({ ok: false, status: 403, reason: "Denied" }),
+        getApprovalHistory: async () => ({ ok: true, value: { rows: [] } }),
+      } as unknown as ExecutionApi;
+
+      render(
+        <MemoryRouter initialEntries={["/governance/approvals?view=alpha-admissions"]}>
+          <Cockpit api={dummyApi} />
+        </MemoryRouter>,
+      );
+
+      await screen.findByText("Alpha Admission Letters");
+      await screen.findByText("Bobby / Stan Reviewer Authority");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

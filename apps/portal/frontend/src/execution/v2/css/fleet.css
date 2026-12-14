@@ -1134,7 +1134,7 @@ a.exec-fleet-open {
   color: var(--ink);
 }
 .exec-qf-curveval small {
-  font-size: 10px;
+  font: var(--exec-font-label);
   color: var(--ink-faint);
 }
 .exec-qf-retpill {
@@ -1231,7 +1231,6 @@ a.exec-fleet-open {
 .exec-qf-tile-lbl {
   font: var(--exec-font-label);
   color: var(--ink-faint);
-  text-transform: uppercase;
   letter-spacing: 0.04em;
 }
 .exec-qf-tile-val {
@@ -1239,7 +1238,7 @@ a.exec-fleet-open {
   color: var(--ink);
 }
 .exec-qf-tile-val small {
-  font-size: 10px;
+  font: var(--exec-font-label);
   color: var(--ink-faint);
 }
 .exec-qf-tile-sub {

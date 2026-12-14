@@ -159,8 +159,8 @@ select.exec-usr-select {
   cursor: not-allowed;
 }
 .exec-usr-btn[data-variant="primary"] {
-  background: var(--accent-soft, rgba(59, 130, 246, 0.14));
-  border-color: var(--accent, #3b82f6);
+  background: var(--accent-soft);
+  border-color: var(--accent);
   color: var(--ink);
   font-weight: 600;
 }
@@ -175,8 +175,8 @@ select.exec-usr-select {
 }
 .exec-usr-alert {
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--bad, #dc2626);
-  background: rgba(220, 38, 38, 0.08);
+  border: 1px solid var(--bad);
+  background: var(--bad-bg);
   color: var(--ink);
   font: var(--exec-font-body);
 }

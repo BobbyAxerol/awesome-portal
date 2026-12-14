@@ -858,6 +858,8 @@ function DecisionCockpit({ api, workspaceId, pathSelection, onClearPathSelection
 
 export default function ApprovalsCockpit(props: CockpitProps) {
   const { access, principal } = useSession();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const alphaAdmissionsOpen = searchParams.get("view") === "alpha-admissions";
   const who = useMemo(
     () => principalOf({ principalId: principal?.principalId, userId: access.kind === "ready" ? access.access.userId : null, username: principal?.username }),
     [principal, access],
@@ -873,7 +875,22 @@ export default function ApprovalsCockpit(props: CockpitProps) {
     );
   }
   const mode = deriveAccess(capabilities).mode;
-  if (mode === "denied") return <div className="exec-ck-page"><Denied accessHref={props.accessHref} /></div>;
+  if (mode === "denied") {
+    if (alphaAdmissionsOpen) {
+      return (
+        <div className="exec-ck-page">
+          <AlphaAdmissionLane
+            onBack={() => {
+              const next = new URLSearchParams(searchParams);
+              next.delete("view");
+              setSearchParams(next, { replace: true });
+            }}
+          />
+        </div>
+      );
+    }
+    return <div className="exec-ck-page"><Denied accessHref={props.accessHref} /></div>;
+  }
   if (mode === "own") {
     return (
       <OwnRequests
