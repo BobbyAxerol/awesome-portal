@@ -2627,19 +2627,20 @@ html {
   padding-right: var(--space-5);
   white-space: nowrap;
 }
-/* A rule between gates, so the two cells that belong together look like they
- * do. Colour alone would not survive greyscale or a print. */
-.access-matrix td:nth-child(even):not(:first-child),
+/* A rule between permission groups, so multi-column groups (2 or 3 cols) align cleanly. */
+.access-matrix td.access-group-start,
+.access-matrix th.access-mode-head.access-group-start,
 .access-matrix th.access-gate-head:not(:first-of-type) {
   border-left: 1px solid var(--line-soft);
 }
-/* The group header is exactly its two cells wide. A `colSpan` header with no
- * width lets the browser settle the group by widening its FIRST column, which
- * made Gate R1 twice the width of the other three. */
+/* The group header is exact columns × 62px wide so widths stay uniform. */
 .access-gate-head {
   width: 124px;
   text-align: center;
   border-bottom: 1px solid var(--line);
+}
+.access-gate-head--exec {
+  width: 186px;
 }
 /* Every mode column is the same width as its cells. Without this the browser
  * settles a `colSpan` header by widening the group's FIRST column, which made

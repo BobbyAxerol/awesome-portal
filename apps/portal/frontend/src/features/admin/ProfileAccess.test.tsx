@@ -57,10 +57,15 @@ const calls: { url: string; method: string; body: unknown; headers: Record<strin
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
+const EXEC_GRANTS = "/api/admin/execution-grants";
+const RESEARCH_VIS = "/api/admin/research-visibility";
+
 function mount(options: {
   accounts?: unknown[];
   stepUp?: "ACTIVE" | "REQUIRED";
   access?: unknown;
+  execGrants?: { max_term_days?: number; grants?: unknown[]; candidates?: unknown[] };
+  researchVis?: { grants?: unknown[]; users?: unknown[]; workspaces?: unknown[]; activity?: unknown[] };
   onWrite?: () => Response;
 } = {}) {
   const rows = options.accounts ?? [OWNER_ROW, account()];
@@ -78,7 +83,32 @@ function mount(options: {
     }
     if (url.startsWith(`${POLICY}/activity`)) return json({ activity: [] });
     if (url === POLICY && method === "GET") return json({ accounts: rows });
-    if (method !== "GET") return options.onWrite ? options.onWrite() : json({ outcome: "APPLIED", event_id: "e1", external_effect: "NONE" }, 201);
+    if (url === EXEC_GRANTS && method === "GET" && options.execGrants) {
+      return json({
+        workspace_id: "ws_exec",
+        max_term_days: options.execGrants.max_term_days ?? 366,
+        grants: options.execGrants.grants ?? [],
+        candidates: options.execGrants.candidates ?? [],
+      });
+    }
+    if (url === RESEARCH_VIS && method === "GET" && options.researchVis) {
+      return json({
+        grants: options.researchVis.grants ?? [],
+        users: options.researchVis.users ?? [],
+        workspaces: options.researchVis.workspaces ?? [],
+        activity: options.researchVis.activity ?? [],
+      });
+    }
+    if (method !== "GET") {
+      if (options.onWrite) return options.onWrite();
+      if (url.startsWith(EXEC_GRANTS)) {
+        return json({ outcome: method === "DELETE" ? "REVOKED" : "ISSUED", environments: ["paper"] }, 201);
+      }
+      if (url.startsWith(RESEARCH_VIS)) {
+        return json({ outcome: method === "DELETE" ? "REVOKED" : "ISSUED", grant_id: "rvg_1", username: "thanhvuong" }, 201);
+      }
+      return json({ outcome: "APPLIED", event_id: "e1", external_effect: "NONE" }, 201);
+    }
     return json({});
   }) as typeof fetch;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
@@ -327,5 +357,132 @@ describe("granting", () => {
     const mgrAdminCell = screen.getByTestId("access-cell-thanhvuong-admin-profile_access") as HTMLButtonElement;
     expect(mgrAdminCell.disabled).toBe(true);
     expect(mgrAdminCell.title).toContain("Only the Portal owner");
+  });
+
+  it("unifies Execution View (Paper/Sandbox/Live) and Research (View/Run) toggles cleanly into the matrix", async () => {
+    const execState = {
+      grants: [] as unknown[],
+    };
+    const tvRow = account({ user_id: "u-tv", username: "thanhvuong", display_name: "Thanhvuong", capabilities: [] });
+    mount({
+      accounts: [OWNER_ROW, tvRow],
+      execGrants: execState,
+      researchVis: {
+        grants: [
+          {
+            grant_id: "rvg_tv",
+            user_id: "u-tv",
+            username: "thanhvuong",
+            display_name: "Thanhvuong",
+            role: "ADMIN",
+            user_status: "ACTIVE",
+            is_owner_anchor: false,
+            scope: "ALL_WORKSPACES",
+            access_level: "FULL_ACCESS",
+            workspace_ids: [],
+            state: "ACTIVE",
+            note: null,
+            granted_by_user_id: "u-bobby",
+            granted_by_username: "bobby",
+            granted_at: "2026-12-14T10:00:00Z",
+            updated_at: "2026-12-14T10:00:00Z",
+          },
+        ],
+      },
+    });
+
+    // Wait for optional Execution View & Research queries to resolve into headers/cells
+    const paperBtn = await screen.findByTestId("access-cell-thanhvuong-exec-paper");
+    expect(paperBtn.getAttribute("data-held")).toBe("false");
+
+    // 1. Grant Paper view (POST /api/admin/execution-grants)
+    fireEvent.click(paperBtn);
+    await screen.findByTestId("access-confirm");
+    expect(screen.getByTestId("access-confirm").textContent).toContain("Execution View · Paper");
+    fireEvent.click(screen.getByTestId("access-confirm-submit"));
+    await waitFor(() =>
+      expect(calls.some((c) => c.url === EXEC_GRANTS && c.method === "POST" && (c.body as { username?: string })?.username === "thanhvuong")).toBe(true),
+    );
+    const grantCall = calls.find((c) => c.url === EXEC_GRANTS && c.method === "POST")!;
+    expect(grantCall.body).toMatchObject({ username: "thanhvuong", environments: ["paper"], term_days: 366 });
+
+    // 2. Research Run active implies View disabled ("implied"), clicking Run revokes via DELETE
+    const viewBtn = screen.getByTestId("access-cell-thanhvuong-research-view") as HTMLButtonElement;
+    const runBtn = screen.getByTestId("access-cell-thanhvuong-research-run") as HTMLButtonElement;
+    expect(viewBtn.getAttribute("data-held")).toBe("implied");
+    expect(viewBtn.disabled).toBe(true);
+    expect(runBtn.getAttribute("data-held")).toBe("true");
+    fireEvent.click(runBtn);
+    await screen.findByTestId("access-confirm");
+    expect(screen.getByTestId("access-confirm").textContent).toContain("Research · Own workspace only");
+    fireEvent.click(screen.getByTestId("access-confirm-submit"));
+    await waitFor(() =>
+      expect(calls.some((c) => c.url === `${RESEARCH_VIS}/thanhvuong` && c.method === "DELETE")).toBe(true),
+    );
+
+    // 3. Re-mount with active Execution Paper grant & no Research grant -> toggle Sandbox (renew), toggle off Paper (revoke), toggle Research Run ON (upsert)
+    cleanup();
+    calls.length = 0;
+    mount({
+      access: {
+        user_id: "u-mgr",
+        is_owner: false,
+        role_preset: "MANAGER",
+        owner_state: "NOT_OWNER",
+        capabilities: ["administration.profile_access.manage"],
+      },
+      accounts: [OWNER_ROW, tvRow],
+      execGrants: {
+        grants: [
+          {
+            user_id: "u-tv",
+            username: "thanhvuong",
+            display_name: "Thanhvuong",
+            environments: ["paper"],
+            term_started_at: "2026-12-14T10:00:00Z",
+            expires_at: "2027-12-14T10:00:00Z",
+            revoked_at: null,
+            status: "ACTIVE",
+          },
+        ],
+      },
+      researchVis: { grants: [] },
+    });
+
+    const sbxBtn = await screen.findByTestId("access-cell-thanhvuong-exec-sandbox");
+    fireEvent.click(sbxBtn);
+    await screen.findByTestId("access-confirm");
+    fireEvent.click(screen.getByTestId("access-confirm-submit"));
+    await waitFor(() =>
+      expect(calls.some((c) => c.url === `${EXEC_GRANTS}/thanhvuong/renew` && c.method === "POST")).toBe(true),
+    );
+    expect(calls.find((c) => c.url === `${EXEC_GRANTS}/thanhvuong/renew`)!.body).toMatchObject({
+      environments: ["paper", "sandbox"],
+    });
+
+    fireEvent.click(screen.getByTestId("access-cell-thanhvuong-exec-paper"));
+    await screen.findByTestId("access-confirm");
+    fireEvent.click(screen.getByTestId("access-confirm-submit"));
+    await waitFor(() =>
+      expect(calls.some((c) => c.url === `${EXEC_GRANTS}/thanhvuong` && c.method === "DELETE")).toBe(true),
+    );
+
+    fireEvent.click(screen.getByTestId("access-cell-thanhvuong-research-run"));
+    await screen.findByTestId("access-confirm");
+    expect(screen.getByTestId("access-confirm").textContent).toContain("Research · Run all");
+    fireEvent.click(screen.getByTestId("access-confirm-submit"));
+    await waitFor(() =>
+      expect(calls.some((c) => c.url === RESEARCH_VIS && c.method === "POST")).toBe(true),
+    );
+    expect(calls.find((c) => c.url === RESEARCH_VIS && c.method === "POST")!.body).toMatchObject({
+      username: "thanhvuong",
+      scope: "ALL_WORKSPACES",
+      access_level: "FULL_ACCESS",
+    });
+
+    // Manager still sees Admin columns locked while Execution & Research remain clickable
+    expect((screen.getByTestId("access-cell-thanhvuong-admin-users") as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByTestId("access-cell-thanhvuong-exec-sandbox") as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByTestId("access-cell-thanhvuong-research-run") as HTMLButtonElement).disabled).toBe(false);
   });
 });

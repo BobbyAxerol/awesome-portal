@@ -24,7 +24,7 @@
  *    row, so there is no checkbox to accidentally clear.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ShieldCheck, ShieldOff, Eye, Gavel } from "lucide-react";
+import { ShieldCheck, ShieldOff, Eye, Gavel, Play } from "lucide-react";
 import { Fragment, useMemo, useState } from "react";
 
 import { AuthRequestError } from "../../auth/authApi";
@@ -33,6 +33,13 @@ import { Callout, Panel, SectionHeading } from "../../components/surface";
 import { StateView } from "../../components/ui";
 import { StepUpPrompt } from "./StepUpPrompt";
 import { stepUp } from "./accountApi";
+import {
+  executionGrants,
+  GRANT_ENVIRONMENTS,
+  newIdempotencyKey,
+  type GrantEnvironment,
+} from "./executionGrantsApi";
+import { researchVisibility, type ResearchVisibilityGrant } from "./researchVisibilityApi";
 import {
   ADMIN_CAPABILITIES,
   GOVERNANCE_GATES,
@@ -61,10 +68,42 @@ type PendingChange =
       /** Present when the click would REMOVE an existing grant. */
       grantId: string | null;
       grantRevision: number | null;
+    }
+  | {
+      kind: "execution";
+      account: PolicyAccount;
+      environment: GrantEnvironment;
+      currentEnvironments: readonly GrantEnvironment[];
+      nextEnvironments: readonly GrantEnvironment[];
+      hasActiveGrant: boolean;
+      maxTermDays: number;
+    }
+  | {
+      kind: "research";
+      account: PolicyAccount;
+      targetMode: "NONE" | "READ_ONLY" | "FULL_ACCESS";
+      currentGrant: ResearchVisibilityGrant | null;
     };
 
+const EXEC_ENV_LABEL: Record<GrantEnvironment, string> = {
+  paper: "Paper",
+  sandbox: "Sandbox",
+  live: "Live",
+};
+
 function pendingCapability(change: PendingChange): string {
-  return change.kind === "admin" ? change.capability : capabilityOf(change.gate, change.mode);
+  if (change.kind === "admin") return change.capability;
+  if (change.kind === "execution") {
+    return change.nextEnvironments.length === 0
+      ? "DEFAULT_EXECUTION_READ_ONLY (revoke)"
+      : `DEFAULT_EXECUTION_READ_ONLY (${change.nextEnvironments.join(", ")})`;
+  }
+  if (change.kind === "research") {
+    return change.targetMode === "NONE"
+      ? "OWN_WORKSPACE_ONLY (revoke)"
+      : `ALL_WORKSPACES · ${change.targetMode}`;
+  }
+  return capabilityOf(change.gate, change.mode);
 }
 
 export function ProfileAccess() {
@@ -107,10 +146,26 @@ export function ProfileAccess() {
     retry: 1,
   });
 
+  const execGrants = useQuery({
+    queryKey: ["profile-access-exec-grants"],
+    queryFn: executionGrants.list,
+    enabled: owner,
+    retry: false,
+  });
+
+  const researchVis = useQuery({
+    queryKey: ["profile-access-research-vis"],
+    queryFn: researchVisibility.list,
+    enabled: owner,
+    retry: false,
+  });
+
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ["profile-access-policy"] });
     void queryClient.invalidateQueries({ queryKey: ["profile-access-activity"] });
     void queryClient.invalidateQueries({ queryKey: ["owner-step-up"] });
+    void queryClient.invalidateQueries({ queryKey: ["profile-access-exec-grants"] });
+    void queryClient.invalidateQueries({ queryKey: ["profile-access-research-vis"] });
   };
 
   const stepUpMutation = useMutation({
@@ -127,10 +182,49 @@ export function ProfileAccess() {
   });
 
   const changeMutation = useMutation({
-    mutationFn: async (change: PendingChange) =>
-      change.grantId
+    mutationFn: async (change: PendingChange) => {
+      if (change.kind === "execution") {
+        const key = newIdempotencyKey();
+        if (change.nextEnvironments.length === 0) {
+          return executionGrants.revoke(change.account.username, key);
+        }
+        if (change.hasActiveGrant) {
+          return executionGrants.renew(
+            {
+              username: change.account.username,
+              environments: change.nextEnvironments,
+              termDays: change.maxTermDays,
+            },
+            key,
+          );
+        }
+        return executionGrants.grant(
+          {
+            username: change.account.username,
+            environments: change.nextEnvironments,
+            termDays: change.maxTermDays,
+          },
+          key,
+        );
+      }
+      if (change.kind === "research") {
+        const key = newIdempotencyKey();
+        if (change.targetMode === "NONE") {
+          return researchVisibility.revoke(change.account.username, key);
+        }
+        return researchVisibility.upsert(
+          {
+            username: change.account.username,
+            scope: "ALL_WORKSPACES",
+            accessLevel: change.targetMode,
+          },
+          key,
+        );
+      }
+      return change.grantId
         ? profileAccess.revoke(change.grantId, change.grantRevision ?? 0)
-        : profileAccess.grant(change.account.userId, pendingCapability(change)),
+        : profileAccess.grant(change.account.userId, pendingCapability(change));
+    },
     onSuccess: () => {
       setFailure(null);
       setPending(null);
@@ -165,6 +259,9 @@ export function ProfileAccess() {
     );
     return { rows: sorted, activeCount: active, withdrawnCount: withdrawn };
   }, [policy.data, search, hideWithdrawn, selfIsOwner, selfUserId]);
+
+  const showExecution = execGrants.data !== undefined;
+  const showResearch = researchVis.data !== undefined;
 
   const ownerRow = (policy.data ?? []).find((account) => account.isOwner) ?? null;
   const current = stepUpState.data ?? { state: "REQUIRED" as const, expiresAt: null };
@@ -213,7 +310,7 @@ export function ProfileAccess() {
     <div className="space-y-4" data-testid="profile-access">
       <SectionHeading
         title="Profile & Access"
-        description="Who may see a Governance gate, and who may record its Portal decision. Granting a capability here changes nothing outside the Portal — it records no command and moves no capital."
+        description="Unified access matrix across Execution View (read-only), Research (view/run), Governance gates (See/Decide), and Admin delegation. Granting a capability here changes nothing outside the Portal."
       />
 
       <div className="admin-desk-bar">
@@ -297,29 +394,57 @@ export function ProfileAccess() {
         >
           <header className="admin-confirm-head">
             <p className="mono-label">
-              {pending.grantId ? "Revoke a capability" : "Grant a capability"}
+              {pending.kind === "execution"
+                ? pending.nextEnvironments.length < pending.currentEnvironments.length
+                  ? "Remove Execution view"
+                  : "Grant Execution view"
+                : pending.kind === "research"
+                  ? pending.targetMode === "NONE"
+                    ? "Revoke Research access"
+                    : "Update Research access"
+                  : pending.grantId
+                    ? "Revoke a capability"
+                    : "Grant a capability"}
             </p>
             <h3 className="admin-confirm-target">
               <span className="mono">{pending.account.username}</span>
               <span className="admin-confirm-display">
-                {pending.kind === "admin"
-                  ? `Admin · ${pending.label}`
-                  : `${GOVERNANCE_GATES.find((g) => g.id === pending.gate)?.label} · ${pending.mode === "decide" ? "Decide" : "See"}`}
+                {pending.kind === "execution"
+                  ? `Execution View · ${EXEC_ENV_LABEL[pending.environment]}`
+                  : pending.kind === "research"
+                    ? pending.targetMode === "FULL_ACCESS"
+                      ? "Research · Run all"
+                      : pending.targetMode === "READ_ONLY"
+                        ? "Research · View all"
+                        : "Research · Own workspace only"
+                    : pending.kind === "admin"
+                      ? `Admin · ${pending.label}`
+                      : `${GOVERNANCE_GATES.find((g) => g.id === pending.gate)?.label} · ${pending.mode === "decide" ? "Decide" : "See"}`}
               </span>
             </h3>
           </header>
           <p className="admin-confirm-consequence">
-            {pending.kind === "admin"
-              ? pending.grantId
-                ? `${pending.account.username} stops holding Portal-wide ${pending.label} administration (${pending.capability}) from the very next request.`
-                : `${pending.account.username} will hold Portal-wide ${pending.label} administration (${pending.capability}). Delegated Managers remain subject to owner-only account creation/disablement and administration-grant boundaries.`
-              : pending.grantId
-                ? `${pending.account.username} stops being able to ${
-                    pending.mode === "decide" ? "record a decision on" : "see"
-                  } this gate from the very next request. Any sessions they hold keep working — only this capability is withdrawn.`
-                : pending.mode === "decide"
-                  ? `${pending.account.username} will be able to record a Portal decision on this gate, and to see it. Evidence, quorum, expiry and self-approval rules still apply to every decision they make — a grant never bypasses them.`
-                  : `${pending.account.username} will be able to see this gate. They get no decision affordance at all.`}
+            {pending.kind === "execution"
+              ? pending.nextEnvironments.length === 0
+                ? `${pending.account.username} loses read-only Execution Loop V2 viewing across shared environments (Overview, Portfolios, Alpha Fleet, Accounts, Blotter). No Governance or Operations rights are changed.`
+                : `${pending.account.username} will be able to view read-only Execution Loop V2 screens (Overview, Portfolios, Alpha Fleet, Accounts, Blotter, Compare) for: ${pending.nextEnvironments.map((e) => EXEC_ENV_LABEL[e]).join(", ")}. This grants no Governance decision or command authority.`
+              : pending.kind === "research"
+                ? pending.targetMode === "NONE"
+                  ? `${pending.account.username} returns to seeing only their own personal Research workspace.`
+                  : pending.targetMode === "FULL_ACCESS"
+                    ? `${pending.account.username} will view and run Research & QuantBT across all workspaces. Newly imported or Bobby/Stan-restricted/archived alphas remain enforced behind Bobby/Stan controls, with no Governance decision power.`
+                    : `${pending.account.username} will have read-only Research access across all workspaces.`
+                : pending.kind === "admin"
+                  ? pending.grantId
+                    ? `${pending.account.username} stops holding Portal-wide ${pending.label} administration (${pending.capability}) from the very next request.`
+                    : `${pending.account.username} will hold Portal-wide ${pending.label} administration (${pending.capability}). Delegated Managers remain subject to owner-only account creation/disablement and administration-grant boundaries.`
+                  : pending.grantId
+                    ? `${pending.account.username} stops being able to ${
+                        pending.mode === "decide" ? "record a decision on" : "see"
+                      } this gate from the very next request. Any sessions they hold keep working — only this capability is withdrawn.`
+                    : pending.mode === "decide"
+                      ? `${pending.account.username} will be able to record a Portal decision on this gate, and to see it. Evidence, quorum, expiry and self-approval rules still apply to every decision they make — a grant never bypasses them.`
+                      : `${pending.account.username} will be able to see this gate. They get no decision affordance at all.`}
           </p>
           <dl className="admin-confirm-facts">
             <div>
@@ -370,7 +495,13 @@ export function ProfileAccess() {
             </button>
             <button
               type="button"
-              className={pending.grantId ? "btn-danger" : "btn-primary"}
+              className={
+                (pending.kind === "execution" && pending.nextEnvironments.length < pending.currentEnvironments.length) ||
+                (pending.kind === "research" && pending.targetMode === "NONE") ||
+                ((pending.kind === "governance" || pending.kind === "admin") && pending.grantId)
+                  ? "btn-danger"
+                  : "btn-primary"
+              }
               onClick={() => changeMutation.mutate(pending)}
               disabled={changeMutation.isPending || current.state !== "ACTIVE"}
               title={
@@ -384,9 +515,17 @@ export function ProfileAccess() {
             >
               {changeMutation.isPending
                 ? "Working…"
-                : pending.grantId
-                  ? "Revoke capability"
-                  : "Grant capability"}
+                : pending.kind === "execution"
+                  ? pending.nextEnvironments.length === 0
+                    ? "Revoke view"
+                    : "Save Execution view"
+                  : pending.kind === "research"
+                    ? pending.targetMode === "NONE"
+                      ? "Revoke Research"
+                      : "Save Research access"
+                    : pending.grantId
+                      ? "Revoke capability"
+                      : "Grant capability"}
             </button>
           </div>
         </section>
@@ -411,6 +550,16 @@ export function ProfileAccess() {
           <thead>
             <tr>
               <th rowSpan={2}>Account</th>
+              {showExecution ? (
+                <th key="exec-view" colSpan={GRANT_ENVIRONMENTS.length} className="access-gate-head access-gate-head--exec">
+                  Execution View
+                </th>
+              ) : null}
+              {showResearch ? (
+                <th key="research" colSpan={2} className="access-gate-head">
+                  Research
+                </th>
+              ) : null}
               {GOVERNANCE_GATES.map((gate) => (
                 <th key={gate.id} colSpan={2} className="access-gate-head">
                   {gate.label}
@@ -421,9 +570,28 @@ export function ProfileAccess() {
               </th>
             </tr>
             <tr>
+              {showExecution ? (
+                <Fragment key="exec-sub">
+                  {GRANT_ENVIRONMENTS.map((env, idx) => (
+                    <th key={`exec-${env}`} className={`access-mode-head${idx === 0 ? " access-group-start" : ""}`}>
+                      {EXEC_ENV_LABEL[env]}
+                    </th>
+                  ))}
+                </Fragment>
+              ) : null}
+              {showResearch ? (
+                <Fragment key="research-sub">
+                  <th key="research-view" className="access-mode-head access-group-start">
+                    View
+                  </th>
+                  <th key="research-run" className="access-mode-head">
+                    Run
+                  </th>
+                </Fragment>
+              ) : null}
               {GOVERNANCE_GATES.map((gate) => (
                 <Fragment key={gate.id}>
-                  <th key={`${gate.id}-read`} className="access-mode-head">
+                  <th key={`${gate.id}-read`} className="access-mode-head access-group-start">
                     See
                   </th>
                   <th key={`${gate.id}-decide`} className="access-mode-head">
@@ -432,8 +600,8 @@ export function ProfileAccess() {
                 </Fragment>
               ))}
               <Fragment key="admin">
-                {ADMIN_CAPABILITIES.map((item) => (
-                  <th key={`admin-${item.id}`} className="access-mode-head">
+                {ADMIN_CAPABILITIES.map((item, idx) => (
+                  <th key={`admin-${item.id}`} className={`access-mode-head${idx === 0 ? " access-group-start" : ""}`}>
                     {item.label}
                   </th>
                 ))}
@@ -444,6 +612,19 @@ export function ProfileAccess() {
             {rows.map((account) => {
               const withdrawn =
                 account.accountState === "DISABLED" || account.accountState === "ARCHIVED";
+              const activeExecGrant = showExecution
+                ? execGrants.data!.grants.find((g) => g.userId === account.userId && g.status === "ACTIVE") ?? null
+                : null;
+              const currentExecEnvs = activeExecGrant?.environments ?? [];
+              const maxExecDays = execGrants.data?.maxTermDays ?? 366;
+
+              const activeResearch = showResearch
+                ? researchVis.data!.grants.find((g) => g.userId === account.userId && g.state === "ACTIVE") ?? null
+                : null;
+              const hasAllFull = activeResearch?.scope === "ALL_WORKSPACES" && activeResearch.accessLevel === "FULL_ACCESS";
+              const hasAllRead = activeResearch?.scope === "ALL_WORKSPACES" && activeResearch.accessLevel === "READ_ONLY";
+              const hasCustomResearch = activeResearch?.scope === "SPECIFIC_WORKSPACES";
+
               return (
                 <tr key={account.userId} data-testid={`access-row-${account.username}`}>
                   <td>
@@ -462,6 +643,116 @@ export function ProfileAccess() {
                       <span className="admin-flag">{account.accountState.toLowerCase()}</span>
                     ) : null}
                   </td>
+                  {showExecution
+                    ? GRANT_ENVIRONMENTS.map((env, idx) => {
+                        const held = currentExecEnvs.includes(env);
+                        const nextEnvs = held
+                          ? currentExecEnvs.filter((e) => e !== env)
+                          : GRANT_ENVIRONMENTS.filter((e) => e === env || currentExecEnvs.includes(e));
+                        return (
+                          <td key={`exec-${env}`} className={`access-cell${idx === 0 ? " access-group-start" : ""}`}>
+                            <button
+                              type="button"
+                              className="access-toggle"
+                              data-held={held ? "true" : "false"}
+                              data-testid={`access-cell-${account.username}-exec-${env}`}
+                              aria-label={`Execution ${env} view for ${account.username}`}
+                              aria-pressed={held}
+                              disabled={withdrawn}
+                              title={
+                                withdrawn
+                                  ? "This account has no access to the Portal, so an execution view grant would mean nothing."
+                                  : undefined
+                              }
+                              onClick={() => {
+                                setFailure(null);
+                                setPending({
+                                  kind: "execution",
+                                  account,
+                                  environment: env,
+                                  currentEnvironments: currentExecEnvs,
+                                  nextEnvironments: nextEnvs,
+                                  hasActiveGrant: activeExecGrant !== null,
+                                  maxTermDays: maxExecDays,
+                                });
+                              }}
+                            >
+                              <Eye size={13} aria-hidden="true" />
+                            </button>
+                          </td>
+                        );
+                      })
+                    : null}
+                  {showResearch ? (
+                    <>
+                      <td className="access-cell access-group-start">
+                        <button
+                          type="button"
+                          className="access-toggle"
+                          data-held={hasAllRead ? "true" : hasAllFull || hasCustomResearch ? "implied" : "false"}
+                          data-testid={`access-cell-${account.username}-research-view`}
+                          aria-label={`Research view all for ${account.username}`}
+                          aria-pressed={hasAllRead || hasAllFull || hasCustomResearch}
+                          disabled={withdrawn || hasAllFull}
+                          title={
+                            withdrawn
+                              ? "This account has no access to the Portal."
+                              : hasAllFull
+                                ? "Included with Run all. Revoke Run all to narrow or remove it."
+                                : hasCustomResearch
+                                  ? "Workspace-specific Research access active (manage in Users); click to switch to View all."
+                                  : undefined
+                          }
+                          onClick={() => {
+                            setFailure(null);
+                            setPending({
+                              kind: "research",
+                              account,
+                              targetMode: hasAllRead ? "NONE" : "READ_ONLY",
+                              currentGrant: activeResearch,
+                            });
+                          }}
+                        >
+                          <Eye size={13} aria-hidden="true" />
+                        </button>
+                      </td>
+                      <td className="access-cell">
+                        <button
+                          type="button"
+                          className="access-toggle"
+                          data-held={
+                            hasAllFull
+                              ? "true"
+                              : hasCustomResearch && activeResearch?.accessLevel === "FULL_ACCESS"
+                                ? "implied"
+                                : "false"
+                          }
+                          data-testid={`access-cell-${account.username}-research-run`}
+                          aria-label={`Research view and run all for ${account.username}`}
+                          aria-pressed={hasAllFull}
+                          disabled={withdrawn}
+                          title={
+                            withdrawn
+                              ? "This account has no access to the Portal."
+                              : hasCustomResearch && activeResearch?.accessLevel === "FULL_ACCESS"
+                                ? "Workspace-specific FULL_ACCESS active (manage in Users); click to switch to Run all."
+                                : undefined
+                          }
+                          onClick={() => {
+                            setFailure(null);
+                            setPending({
+                              kind: "research",
+                              account,
+                              targetMode: hasAllFull ? "NONE" : "FULL_ACCESS",
+                              currentGrant: activeResearch,
+                            });
+                          }}
+                        >
+                          <Play size={13} aria-hidden="true" />
+                        </button>
+                      </td>
+                    </>
+                  ) : null}
                   {GOVERNANCE_GATES.flatMap((gate) =>
                     (["read", "decide"] as const).map((mode) => {
                       const capability = capabilityOf(gate.id, mode);
@@ -479,7 +770,7 @@ export function ProfileAccess() {
                           (c) => c.capability === capabilityOf(gate.id, "decide"),
                         );
                       return (
-                        <td key={`${gate.id}-${mode}`} className="access-cell">
+                        <td key={`${gate.id}-${mode}`} className={`access-cell${mode === "read" ? " access-group-start" : ""}`}>
                           <button
                             type="button"
                             className="access-toggle"
@@ -517,13 +808,13 @@ export function ProfileAccess() {
                       );
                     }),
                   )}
-                  {ADMIN_CAPABILITIES.map((item) => {
+                  {ADMIN_CAPABILITIES.map((item, idx) => {
                     const held = account.capabilities.find(
                       (c) => c.capability === item.capability && c.workspaceId === null,
                     );
                     const disabled = withdrawn || !selfIsOwner;
                     return (
-                      <td key={`admin-${item.id}`} className="access-cell">
+                      <td key={`admin-${item.id}`} className={`access-cell${idx === 0 ? " access-group-start" : ""}`}>
                         <button
                           type="button"
                           className="access-toggle"
