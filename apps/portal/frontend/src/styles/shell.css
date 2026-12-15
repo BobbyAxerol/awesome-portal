@@ -2709,6 +2709,87 @@ html {
 .access-toggle:disabled:not([data-held="implied"]) {
   opacity: 0.35;
 }
+.access-domain-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+.access-domain-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.access-domain-btn {
+  padding: 4px 10px;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  color: var(--ink-soft);
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.access-domain-btn[aria-pressed="true"] {
+  color: var(--ink);
+  border-color: var(--accent);
+}
+.access-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-xs);
+  color: var(--ink-soft);
+}
+.access-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.access-legend-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--raised);
+}
+.access-legend-swatch[data-state="true"] {
+  border-color: var(--good);
+  background: var(--good-bg);
+}
+.access-legend-swatch[data-state="implied"] {
+  border-style: dashed;
+  border-color: var(--good);
+  opacity: 0.7;
+}
+.access-legend-swatch[data-state="locked"] {
+  opacity: 0.35;
+}
+.access-posture {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--ink-faint);
+}
+.access-gate-head[data-domain="execution"] {
+  border-top: 2px solid var(--accent);
+}
+.access-gate-head[data-domain="research"] {
+  border-top: 2px solid var(--env-research, #60a5fa);
+}
+.access-gate-head[data-domain="governance"] {
+  border-top: 2px solid var(--warn);
+}
+.access-gate-head[data-domain="admin"] {
+  border-top: 2px solid var(--bad);
+}
 
 /* --- Users & Access — retained table primitives ---------------------------- */
 .admin-table {

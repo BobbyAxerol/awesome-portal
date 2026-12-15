@@ -85,6 +85,8 @@ type PendingChange =
       currentGrant: ResearchVisibilityGrant | null;
     };
 
+type DomainFilter = "all" | "execution" | "research" | "governance" | "admin";
+
 const EXEC_ENV_LABEL: Record<GrantEnvironment, string> = {
   paper: "Paper",
   sandbox: "Sandbox",
@@ -119,6 +121,7 @@ export function ProfileAccess() {
 
   const [search, setSearch] = useState("");
   const [hideWithdrawn, setHideWithdrawn] = useState(true);
+  const [domainFilter, setDomainFilter] = useState<DomainFilter>("all");
   const [selected, setSelected] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingChange | null>(null);
   const [failure, setFailure] = useState<AuthRequestError | null>(null);
@@ -262,6 +265,15 @@ export function ProfileAccess() {
 
   const showExecution = execGrants.data !== undefined;
   const showResearch = researchVis.data !== undefined;
+  const activeDomain: DomainFilter =
+    (domainFilter === "execution" && !showExecution) ||
+    (domainFilter === "research" && !showResearch)
+      ? "all"
+      : domainFilter;
+  const showExecCols = showExecution && (activeDomain === "all" || activeDomain === "execution");
+  const showResearchCols = showResearch && (activeDomain === "all" || activeDomain === "research");
+  const showGovCols = activeDomain === "all" || activeDomain === "governance";
+  const showAdminCols = activeDomain === "all" || activeDomain === "admin";
 
   const ownerRow = (policy.data ?? []).find((account) => account.isOwner) ?? null;
   const current = stepUpState.data ?? { state: "REQUIRED" as const, expiresAt: null };
@@ -545,32 +557,81 @@ export function ProfileAccess() {
           }
         />
       ) : (
+        <>
+        <div className="access-domain-bar">
+          <div className="access-domain-filters" role="group" aria-label="Filter matrix domains" data-testid="access-domain-filters">
+            {(
+              [
+                { id: "all", label: "All domains", visible: true },
+                { id: "execution", label: "Execution View", visible: showExecution },
+                { id: "research", label: "Research", visible: showResearch },
+                { id: "governance", label: "Governance", visible: true },
+                { id: "admin", label: "Admin", visible: true },
+              ] as const
+            )
+              .filter((item) => item.visible)
+              .map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="access-domain-btn"
+                  data-testid={`access-domain-${item.id}`}
+                  aria-pressed={activeDomain === item.id}
+                  onClick={() => setDomainFilter(item.id)}
+                >
+                  {item.label}
+                </button>
+              ))}
+          </div>
+          <div className="access-legend" data-testid="access-matrix-legend">
+            <span className="access-legend-item">
+              <span className="access-legend-swatch" data-state="true" aria-hidden="true" />
+              Granted
+            </span>
+            <span className="access-legend-item">
+              <span className="access-legend-swatch" data-state="implied" aria-hidden="true" />
+              Implied
+            </span>
+            <span className="access-legend-item">
+              <span className="access-legend-swatch" data-state="false" aria-hidden="true" />
+              Not granted
+            </span>
+            <span className="access-legend-item">
+              <span className="access-legend-swatch" data-state="locked" aria-hidden="true" />
+              Owner only (Admin)
+            </span>
+          </div>
+        </div>
         <div className="access-matrix-wrap">
         <table className="admin-table access-matrix" data-testid="access-matrix">
           <thead>
             <tr>
               <th rowSpan={2}>Account</th>
-              {showExecution ? (
-                <th key="exec-view" colSpan={GRANT_ENVIRONMENTS.length} className="access-gate-head access-gate-head--exec">
+              {showExecCols ? (
+                <th key="exec-view" colSpan={GRANT_ENVIRONMENTS.length} className="access-gate-head access-gate-head--exec" data-domain="execution">
                   Execution View
                 </th>
               ) : null}
-              {showResearch ? (
-                <th key="research" colSpan={2} className="access-gate-head">
+              {showResearchCols ? (
+                <th key="research" colSpan={2} className="access-gate-head" data-domain="research">
                   Research
                 </th>
               ) : null}
-              {GOVERNANCE_GATES.map((gate) => (
-                <th key={gate.id} colSpan={2} className="access-gate-head">
-                  {gate.label}
+              {showGovCols
+                ? GOVERNANCE_GATES.map((gate) => (
+                    <th key={gate.id} colSpan={2} className="access-gate-head" data-domain="governance">
+                      {gate.label}
+                    </th>
+                  ))
+                : null}
+              {showAdminCols ? (
+                <th key="admin" colSpan={2} className="access-gate-head" data-domain="admin">
+                  Admin
                 </th>
-              ))}
-              <th key="admin" colSpan={2} className="access-gate-head">
-                Admin
-              </th>
+              ) : null}
             </tr>
             <tr>
-              {showExecution ? (
+              {showExecCols ? (
                 <Fragment key="exec-sub">
                   {GRANT_ENVIRONMENTS.map((env, idx) => (
                     <th key={`exec-${env}`} className={`access-mode-head${idx === 0 ? " access-group-start" : ""}`}>
@@ -579,7 +640,7 @@ export function ProfileAccess() {
                   ))}
                 </Fragment>
               ) : null}
-              {showResearch ? (
+              {showResearchCols ? (
                 <Fragment key="research-sub">
                   <th key="research-view" className="access-mode-head access-group-start">
                     View
@@ -589,23 +650,27 @@ export function ProfileAccess() {
                   </th>
                 </Fragment>
               ) : null}
-              {GOVERNANCE_GATES.map((gate) => (
-                <Fragment key={gate.id}>
-                  <th key={`${gate.id}-read`} className="access-mode-head access-group-start">
-                    See
-                  </th>
-                  <th key={`${gate.id}-decide`} className="access-mode-head">
-                    Decide
-                  </th>
+              {showGovCols
+                ? GOVERNANCE_GATES.map((gate) => (
+                    <Fragment key={gate.id}>
+                      <th key={`${gate.id}-read`} className="access-mode-head access-group-start">
+                        See
+                      </th>
+                      <th key={`${gate.id}-decide`} className="access-mode-head">
+                        Decide
+                      </th>
+                    </Fragment>
+                  ))
+                : null}
+              {showAdminCols ? (
+                <Fragment key="admin">
+                  {ADMIN_CAPABILITIES.map((item, idx) => (
+                    <th key={`admin-${item.id}`} className={`access-mode-head${idx === 0 ? " access-group-start" : ""}`}>
+                      {item.label}
+                    </th>
+                  ))}
                 </Fragment>
-              ))}
-              <Fragment key="admin">
-                {ADMIN_CAPABILITIES.map((item, idx) => (
-                  <th key={`admin-${item.id}`} className={`access-mode-head${idx === 0 ? " access-group-start" : ""}`}>
-                    {item.label}
-                  </th>
-                ))}
-              </Fragment>
+              ) : null}
             </tr>
           </thead>
           <tbody>
@@ -625,8 +690,37 @@ export function ProfileAccess() {
               const hasAllRead = activeResearch?.scope === "ALL_WORKSPACES" && activeResearch.accessLevel === "READ_ONLY";
               const hasCustomResearch = activeResearch?.scope === "SPECIFIC_WORKSPACES";
 
+              const hasAdminCap = account.capabilities.some((c) => c.capability.startsWith("administration."));
+              const govDecideCount = GOVERNANCE_GATES.filter((g) =>
+                account.capabilities.some((c) => c.capability === capabilityOf(g.id, "decide")),
+              ).length;
+              const govSeeCount = GOVERNANCE_GATES.filter((g) =>
+                account.capabilities.some(
+                  (c) => c.capability === capabilityOf(g.id, "decide") || c.capability === capabilityOf(g.id, "read"),
+                ),
+              ).length;
+              const postureParts = [
+                hasAdminCap ? "Manager" : null,
+                showExecution && currentExecEnvs.length > 0 ? `Exec ${currentExecEnvs.length}/${GRANT_ENVIRONMENTS.length}` : null,
+                showResearch
+                  ? hasAllFull
+                    ? "Research Run"
+                    : hasAllRead
+                      ? "Research View"
+                      : hasCustomResearch
+                        ? "Research Scoped"
+                        : null
+                  : null,
+                govDecideCount > 0 ? `Gov ${govDecideCount}/${GOVERNANCE_GATES.length} decide` : govSeeCount > 0 ? `Gov ${govSeeCount}/${GOVERNANCE_GATES.length} see` : null,
+              ].filter((part): part is string => part !== null);
+              const posture = postureParts.length > 0 ? postureParts.join(" · ") : "No grants";
+
               return (
-                <tr key={account.userId} data-testid={`access-row-${account.username}`}>
+                <tr
+                  key={account.userId}
+                  data-testid={`access-row-${account.username}`}
+                  data-selected={selected === account.userId ? "true" : undefined}
+                >
                   <td>
                     <button
                       type="button"
@@ -639,11 +733,14 @@ export function ProfileAccess() {
                       <span className="mono">{account.username}</span>
                       <span className="admin-account-display">{account.displayName}</span>
                     </button>
+                    <span className="access-posture mono" data-testid={`access-posture-${account.username}`}>
+                      {posture}
+                    </span>
                     {withdrawn ? (
                       <span className="admin-flag">{account.accountState.toLowerCase()}</span>
                     ) : null}
                   </td>
-                  {showExecution
+                  {showExecCols
                     ? GRANT_ENVIRONMENTS.map((env, idx) => {
                         const held = currentExecEnvs.includes(env);
                         const nextEnvs = held
@@ -683,7 +780,7 @@ export function ProfileAccess() {
                         );
                       })
                     : null}
-                  {showResearch ? (
+                  {showResearchCols ? (
                     <>
                       <td className="access-cell access-group-start">
                         <button
@@ -753,110 +850,115 @@ export function ProfileAccess() {
                       </td>
                     </>
                   ) : null}
-                  {GOVERNANCE_GATES.flatMap((gate) =>
-                    (["read", "decide"] as const).map((mode) => {
-                      const capability = capabilityOf(gate.id, mode);
-                      const held = account.capabilities.find((c) => c.capability === capability);
-                      /*
-                       * A `.decide` grant implies `.read` on the server, so the
-                       * See cell shows as covered — but it is NOT independently
-                       * revocable, and saying so is the difference between a
-                       * grid that explains itself and one that looks broken
-                       * when a click does nothing.
-                       */
-                      const impliedByDecide =
-                        mode === "read" &&
-                        account.capabilities.some(
-                          (c) => c.capability === capabilityOf(gate.id, "decide"),
+                  {showGovCols
+                    ? GOVERNANCE_GATES.flatMap((gate) =>
+                        (["read", "decide"] as const).map((mode) => {
+                          const capability = capabilityOf(gate.id, mode);
+                          const held = account.capabilities.find((c) => c.capability === capability);
+                          /*
+                           * A `.decide` grant implies `.read` on the server, so the
+                           * See cell shows as covered — but it is NOT independently
+                           * revocable, and saying so is the difference between a
+                           * grid that explains itself and one that looks broken
+                           * when a click does nothing.
+                           */
+                          const impliedByDecide =
+                            mode === "read" &&
+                            account.capabilities.some(
+                              (c) => c.capability === capabilityOf(gate.id, "decide"),
+                            );
+                          return (
+                            <td key={`${gate.id}-${mode}`} className={`access-cell${mode === "read" ? " access-group-start" : ""}`}>
+                              <button
+                                type="button"
+                                className="access-toggle"
+                                data-held={held ? "true" : impliedByDecide ? "implied" : "false"}
+                                data-testid={`access-cell-${account.username}-${gate.id}-${mode}`}
+                                aria-label={`${mode === "decide" ? "Decide" : "See"} ${gate.label} for ${account.username}`}
+                                aria-pressed={Boolean(held) || impliedByDecide}
+                                disabled={withdrawn || impliedByDecide}
+                                title={
+                                  withdrawn
+                                    ? "This account has no access to the Portal, so a capability would mean nothing."
+                                    : impliedByDecide
+                                      ? "Included with Decide. Revoke Decide to withdraw it."
+                                      : undefined
+                                }
+                                onClick={() => {
+                                  setFailure(null);
+                                  setPending({
+                                    kind: "governance",
+                                    account,
+                                    gate: gate.id,
+                                    mode,
+                                    grantId: held?.grantId ?? null,
+                                    grantRevision: held?.grantRevision ?? null,
+                                  });
+                                }}
+                              >
+                                {mode === "decide" ? (
+                                  <Gavel size={13} aria-hidden="true" />
+                                ) : (
+                                  <Eye size={13} aria-hidden="true" />
+                                )}
+                              </button>
+                            </td>
+                          );
+                        }),
+                      )
+                    : null}
+                  {showAdminCols
+                    ? ADMIN_CAPABILITIES.map((item, idx) => {
+                        const held = account.capabilities.find(
+                          (c) => c.capability === item.capability && c.workspaceId === null,
                         );
-                      return (
-                        <td key={`${gate.id}-${mode}`} className={`access-cell${mode === "read" ? " access-group-start" : ""}`}>
-                          <button
-                            type="button"
-                            className="access-toggle"
-                            data-held={held ? "true" : impliedByDecide ? "implied" : "false"}
-                            data-testid={`access-cell-${account.username}-${gate.id}-${mode}`}
-                            aria-label={`${mode === "decide" ? "Decide" : "See"} ${gate.label} for ${account.username}`}
-                            aria-pressed={Boolean(held) || impliedByDecide}
-                            disabled={withdrawn || impliedByDecide}
-                            title={
-                              withdrawn
-                                ? "This account has no access to the Portal, so a capability would mean nothing."
-                                : impliedByDecide
-                                  ? "Included with Decide. Revoke Decide to withdraw it."
-                                  : undefined
-                            }
-                            onClick={() => {
-                              setFailure(null);
-                              setPending({
-                                kind: "governance",
-                                account,
-                                gate: gate.id,
-                                mode,
-                                grantId: held?.grantId ?? null,
-                                grantRevision: held?.grantRevision ?? null,
-                              });
-                            }}
-                          >
-                            {mode === "decide" ? (
-                              <Gavel size={13} aria-hidden="true" />
-                            ) : (
-                              <Eye size={13} aria-hidden="true" />
-                            )}
-                          </button>
-                        </td>
-                      );
-                    }),
-                  )}
-                  {ADMIN_CAPABILITIES.map((item, idx) => {
-                    const held = account.capabilities.find(
-                      (c) => c.capability === item.capability && c.workspaceId === null,
-                    );
-                    const disabled = withdrawn || !selfIsOwner;
-                    return (
-                      <td key={`admin-${item.id}`} className={`access-cell${idx === 0 ? " access-group-start" : ""}`}>
-                        <button
-                          type="button"
-                          className="access-toggle"
-                          data-held={held ? "true" : "false"}
-                          data-testid={`access-cell-${account.username}-admin-${item.id}`}
-                          aria-label={`${item.label} admin for ${account.username}`}
-                          aria-pressed={Boolean(held)}
-                          disabled={disabled}
-                          title={
-                            withdrawn
-                              ? "This account has no access to the Portal, so a capability would mean nothing."
-                              : !selfIsOwner
-                                ? "Only the Portal owner may grant or revoke administration capabilities."
-                                : undefined
-                          }
-                          onClick={() => {
-                            setFailure(null);
-                            setPending({
-                              kind: "admin",
-                              account,
-                              capability: item.capability,
-                              label: item.label,
-                              grantId: held?.grantId ?? null,
-                              grantRevision: held?.grantRevision ?? null,
-                            });
-                          }}
-                        >
-                          {held ? (
-                            <ShieldCheck size={13} aria-hidden="true" />
-                          ) : (
-                            <ShieldOff size={13} aria-hidden="true" />
-                          )}
-                        </button>
-                      </td>
-                    );
-                  })}
+                        const disabled = withdrawn || !selfIsOwner;
+                        return (
+                          <td key={`admin-${item.id}`} className={`access-cell${idx === 0 ? " access-group-start" : ""}`}>
+                            <button
+                              type="button"
+                              className="access-toggle"
+                              data-held={held ? "true" : "false"}
+                              data-testid={`access-cell-${account.username}-admin-${item.id}`}
+                              aria-label={`${item.label} admin for ${account.username}`}
+                              aria-pressed={Boolean(held)}
+                              disabled={disabled}
+                              title={
+                                withdrawn
+                                  ? "This account has no access to the Portal, so a capability would mean nothing."
+                                  : !selfIsOwner
+                                    ? "Only the Portal owner may grant or revoke administration capabilities."
+                                    : undefined
+                              }
+                              onClick={() => {
+                                setFailure(null);
+                                setPending({
+                                  kind: "admin",
+                                  account,
+                                  capability: item.capability,
+                                  label: item.label,
+                                  grantId: held?.grantId ?? null,
+                                  grantRevision: held?.grantRevision ?? null,
+                                });
+                              }}
+                            >
+                              {held ? (
+                                <ShieldCheck size={13} aria-hidden="true" />
+                              ) : (
+                                <ShieldOff size={13} aria-hidden="true" />
+                              )}
+                            </button>
+                          </td>
+                        );
+                      })
+                    : null}
                 </tr>
               );
             })}
           </tbody>
         </table>
         </div>
+        </>
       )}
 
       {selected ? (

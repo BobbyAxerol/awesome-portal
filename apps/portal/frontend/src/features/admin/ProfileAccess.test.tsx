@@ -485,4 +485,62 @@ describe("granting", () => {
     expect((screen.getByTestId("access-cell-thanhvuong-exec-sandbox") as HTMLButtonElement).disabled).toBe(false);
     expect((screen.getByTestId("access-cell-thanhvuong-research-run") as HTMLButtonElement).disabled).toBe(false);
   });
+
+  it("renders the legend, per-account posture summary, and domain focus filter pills cleanly", async () => {
+    const tvRow = account({ user_id: "u-tv", username: "thanhvuong", display_name: "Thanhvuong", capabilities: [] });
+    mount({
+      accounts: [OWNER_ROW, tvRow],
+      execGrants: {
+        grants: [
+          {
+            user_id: "u-tv",
+            username: "thanhvuong",
+            display_name: "Thanhvuong",
+            environments: ["paper", "sandbox", "live"],
+            term_started_at: "2026-12-14T10:00:00Z",
+            expires_at: "2027-12-14T10:00:00Z",
+            revoked_at: null,
+            status: "ACTIVE",
+          },
+        ],
+      },
+      researchVis: {
+        grants: [
+          {
+            grant_id: "rvg_tv",
+            user_id: "u-tv",
+            username: "thanhvuong",
+            display_name: "Thanhvuong",
+            role: "ADMIN",
+            user_status: "ACTIVE",
+            is_owner_anchor: false,
+            scope: "ALL_WORKSPACES",
+            access_level: "FULL_ACCESS",
+            workspace_ids: [],
+            state: "ACTIVE",
+            note: null,
+            granted_by_user_id: "u-bobby",
+            granted_by_username: "bobby",
+            granted_at: "2026-12-14T10:00:00Z",
+            updated_at: "2026-12-14T10:00:00Z",
+          },
+        ],
+      },
+    });
+
+    await screen.findByTestId("access-matrix-legend");
+    expect(screen.getByTestId("access-matrix-legend").textContent).toContain("Implied");
+    expect(screen.getByTestId("access-posture-thanhvuong").textContent).toBe("Exec 3/3 · Research Run");
+
+    // Focus solely on Execution View -> Governance/Admin columns hide while Execution View stays visible
+    fireEvent.click(screen.getByTestId("access-domain-execution"));
+    expect(screen.getByTestId("access-cell-thanhvuong-exec-paper")).toBeTruthy();
+    expect(screen.queryByTestId("access-cell-thanhvuong-r1-read")).toBeNull();
+    expect(screen.queryByTestId("access-cell-thanhvuong-admin-users")).toBeNull();
+
+    // Restore All domains -> every column group returns
+    fireEvent.click(screen.getByTestId("access-domain-all"));
+    expect(screen.getByTestId("access-cell-thanhvuong-r1-read")).toBeTruthy();
+    expect(screen.getByTestId("access-cell-thanhvuong-admin-users")).toBeTruthy();
+  });
 });

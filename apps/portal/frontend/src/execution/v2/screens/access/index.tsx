@@ -601,10 +601,10 @@ export default function AccessSelfView({ manage, sessionWorkspaceId = null, now,
                 {presetLabel === null ? (
                   <GapWhy name="Why role presets are not available" rows={[withOwner(gapTitle(ACCESS_FE.reasons, "Role preset"), ACCESS_FE.reasons)]} next={null} />
                 ) : null}
-                <span> · Access is granted per gate below: see and decide, one account at a time.</span>
+                <span> · Configure Execution View, Research, Governance (See/Decide), and Admin per account below.</span>
               </p>
               <p className="exec-acc-manage-line" data-testid="acc-manage-intro">
-                Who may see a Governance gate, and who may record its Portal decision. Granting a capability here changes nothing outside the Portal: it records no command and moves no capital.
+                Manage who may view Execution environments, view or run Research workspaces, see or decide Governance gates, and hold delegated Admin rights. Granting a capability here changes nothing outside the Portal: it records no command and moves no capital.
               </p>
               {workspaceId !== null ? (
                 <p className="exec-acc-manage-line" data-testid="acc-manage-workspace">

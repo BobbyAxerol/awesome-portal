@@ -1,70 +1,8 @@
-/* The V1 grant matrix inside this page (QA1 I-31, I-32): its own heading and step-up chip repeat the head above, so they are not drawn; each
- * toggle carries its word (the icon alone said nothing); header and cells are one width so SEE and DECIDE sit over their cells. */
+/* Unified Policy & Access Matrix (Execution View + Research + Governance + Admin).
+ * Heading and standalone step-up chip are suppressed because AccessSelfView renders them in the Manage header above. */
 .exec-acc-manage-body > [data-testid="profile-access"] > .section-heading,
 .exec-acc-manage-body .admin-stepup-chip {
   display: none;
-}
-.exec-acc-manage-body .access-matrix-wrap {
-  overflow-x: auto;
-}
-.exec-acc-manage-body .access-toggle {
-  gap: var(--space-1);
-  width: 76px;
-  padding: 0 var(--space-2);
-  font: var(--exec-font-label);
-}
-.exec-acc-manage-body .access-toggle[data-testid$="-read"]::after {
-  content: "See";
-}
-.exec-acc-manage-body .access-toggle[data-testid$="-decide"]::after {
-  content: "Decide";
-}
-.exec-acc-manage-body .access-cell,
-.exec-acc-manage-body .access-mode-head {
-  width: 84px;
-  min-width: 84px;
-}
-.exec-acc-manage-body .access-gate-head {
-  width: 168px;
-}
-.exec-acc-manage-body .admin-table.access-matrix th.access-mode-head {
-  text-align: center;
-}
-/* Fixed layout: with auto layout the browser widened the first gate's SEE column and every header sat off its cells. */
-.exec-acc-manage-body .admin-table.access-matrix {
-  table-layout: fixed;
-  width: calc(200px + 8 * 84px);
-}
-.exec-acc-manage-body .admin-table.access-matrix th:first-child,
-.exec-acc-manage-body .admin-table.access-matrix td:first-child {
-  width: 200px;
-}
-@media (max-width: 660px) {
-  /* Eight toggles and an account name do not fit as words: the word goes, the header still names the column and the button its label. */
-  .exec-acc-manage-body .access-toggle {
-    width: 40px;
-    padding: 0;
-  }
-  .exec-acc-manage-body .access-toggle::after {
-    content: none !important;
-  }
-  .exec-acc-manage-body .access-cell,
-  .exec-acc-manage-body .access-mode-head {
-    width: 54px;
-    min-width: 54px;
-    letter-spacing: 0;
-  }
-  .exec-acc-manage-body .access-gate-head {
-    width: 108px;
-  }
-  .exec-acc-manage-body .admin-table.access-matrix {
-    width: calc(112px + 8 * 54px);
-  }
-  .exec-acc-manage-body .admin-table.access-matrix th:first-child,
-  .exec-acc-manage-body .admin-table.access-matrix td:first-child {
-    width: 112px;
-    min-width: 112px;
-  }
 }
 
 .exec-acc-manage-body .admin-desk-bar {
@@ -72,36 +10,306 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
-  margin-bottom: var(--space-3);
+  margin-bottom: var(--space-2);
 }
+
 .exec-acc-manage-body .admin-filter-toggle {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+  font: var(--exec-font-meta);
   color: var(--ink-soft);
   cursor: pointer;
 }
+
+/* Domain focus pills + matrix legend bar */
+.exec-acc-manage-body .access-domain-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  background: var(--paper-sunken);
+  border: 1px solid var(--line);
+  margin-bottom: var(--space-3);
+}
+
+.exec-acc-manage-body .access-domain-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.exec-acc-manage-body .access-domain-btn {
+  padding: 4px 10px;
+  font: var(--exec-font-label);
+  color: var(--ink-soft);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  cursor: pointer;
+  transition: border-color 140ms, color 140ms, background 140ms;
+}
+
+.exec-acc-manage-body .access-domain-btn:hover {
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+
+.exec-acc-manage-body .access-domain-btn[aria-pressed="true"] {
+  color: var(--ink);
+  background: var(--paper-raised);
+  border-color: var(--accent);
+}
+
+.exec-acc-manage-body .access-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  font: var(--exec-font-meta);
+  color: var(--ink-soft);
+}
+
+.exec-acc-manage-body .access-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.exec-acc-manage-body .access-legend-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 2px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+}
+
+.exec-acc-manage-body .access-legend-swatch[data-state="true"] {
+  border-color: var(--good);
+  background: var(--good-bg);
+}
+
+.exec-acc-manage-body .access-legend-swatch[data-state="implied"] {
+  border-style: dashed;
+  border-color: var(--good);
+  background: var(--raised);
+  opacity: 0.7;
+}
+
+.exec-acc-manage-body .access-legend-swatch[data-state="locked"] {
+  border-color: var(--line);
+  background: var(--raised);
+  opacity: 0.35;
+}
+
+/* Matrix container & table geometry */
 .exec-acc-manage-body .access-matrix-wrap {
   max-height: 62vh;
   overflow: auto;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
+  background: var(--paper-raised);
 }
-.exec-acc-manage-body .admin-table.access-matrix thead th {
+
+.exec-acc-manage-body .admin-table.access-matrix {
+  table-layout: fixed;
+  width: max-content;
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.exec-acc-manage-body .admin-table.access-matrix th:first-child,
+.exec-acc-manage-body .admin-table.access-matrix td:first-child {
+  width: 224px;
+  min-width: 224px;
+  max-width: 224px;
+  padding: 8px 14px 8px 12px;
+  white-space: nowrap;
+}
+
+.exec-acc-manage-body .admin-table.access-matrix th:not(:first-child),
+.exec-acc-manage-body .admin-table.access-matrix td:not(:first-child) {
+  padding: 6px 4px;
+}
+
+.exec-acc-manage-body .access-cell,
+.exec-acc-manage-body .access-mode-head {
+  width: 74px;
+  min-width: 74px;
+  text-align: center;
+}
+
+.exec-acc-manage-body .access-gate-head {
+  width: 148px;
+  text-align: center;
+  border-bottom: 1px solid var(--line);
+}
+
+.exec-acc-manage-body .access-gate-head--exec {
+  width: 222px;
+}
+
+/* Subtle domain accents on group headers */
+.exec-acc-manage-body .access-gate-head[data-domain="execution"] {
+  border-top: 2px solid var(--accent);
+}
+.exec-acc-manage-body .access-gate-head[data-domain="research"] {
+  border-top: 2px solid var(--env-research, #60a5fa);
+}
+.exec-acc-manage-body .access-gate-head[data-domain="governance"] {
+  border-top: 2px solid var(--warn);
+}
+.exec-acc-manage-body .access-gate-head[data-domain="admin"] {
+  border-top: 2px solid var(--bad);
+}
+
+.exec-acc-manage-body .access-matrix td.access-group-start,
+.exec-acc-manage-body .access-matrix th.access-mode-head.access-group-start,
+.exec-acc-manage-body .access-matrix th.access-gate-head:not(:first-of-type) {
+  border-left: 1px solid var(--line-strong);
+}
+
+/* Sticky 2-row headers without overlap */
+.exec-acc-manage-body .admin-table.access-matrix thead tr:first-child {
+  height: 34px;
+}
+
+.exec-acc-manage-body .admin-table.access-matrix thead tr:first-child th {
   position: sticky;
   top: 0;
   z-index: 2;
   background: var(--surface-2);
-  border-bottom: 1px solid var(--line-strong);
+  padding-top: 6px;
+  padding-bottom: 6px;
 }
-.exec-acc-manage-body .admin-table.access-matrix th:first-child,
-.exec-acc-manage-body .admin-table.access-matrix td:first-child {
+
+.exec-acc-manage-body .admin-table.access-matrix thead tr:nth-child(2) {
+  height: 28px;
+}
+
+.exec-acc-manage-body .admin-table.access-matrix thead tr:nth-child(2) th {
+  position: sticky;
+  top: 34px;
+  z-index: 2;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--line-strong);
+  padding-top: 4px;
+  padding-bottom: 5px;
+}
+
+.exec-acc-manage-body .admin-table.access-matrix thead tr:first-child th:first-child {
+  position: sticky;
+  top: 0;
+  left: 0;
+  z-index: 4;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--line-strong);
+  border-right: 1px solid var(--line-strong);
+}
+
+.exec-acc-manage-body .admin-table.access-matrix tbody td {
+  border-bottom: 1px solid var(--line-soft);
+  vertical-align: middle;
+}
+
+.exec-acc-manage-body .admin-table.access-matrix tbody td:first-child {
   position: sticky;
   left: 0;
   z-index: 1;
   background: var(--paper-raised);
-  border-right: 1px solid var(--line-soft);
+  border-right: 1px solid var(--line-strong);
 }
-.exec-acc-manage-body .admin-table.access-matrix thead th:first-child {
-  z-index: 3;
+
+.exec-acc-manage-body .admin-table.access-matrix tbody tr:hover td {
   background: var(--surface-2);
+}
+
+.exec-acc-manage-body .admin-table.access-matrix tbody tr[data-selected="true"] td {
+  background: var(--paper-sunken);
+}
+
+/* Per-account posture line inside sticky left cell */
+.exec-acc-manage-body .access-posture {
+  display: block;
+  margin-top: 2px;
+  font-size: 10px;
+  line-height: 1.3;
+  color: var(--ink-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Compact uniform toggle buttons with word labels */
+.exec-acc-manage-body .access-toggle {
+  gap: 4px;
+  width: 64px;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 2px;
+  font-size: 11px;
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+.exec-acc-manage-body .access-toggle[data-testid$="-exec-paper"]::after {
+  content: "Paper";
+}
+.exec-acc-manage-body .access-toggle[data-testid$="-exec-sandbox"]::after {
+  content: "Sbx";
+}
+.exec-acc-manage-body .access-toggle[data-testid$="-exec-live"]::after {
+  content: "Live";
+}
+.exec-acc-manage-body .access-toggle[data-testid$="-research-view"]::after {
+  content: "View";
+}
+.exec-acc-manage-body .access-toggle[data-testid$="-research-run"]::after {
+  content: "Run";
+}
+.exec-acc-manage-body .access-toggle[data-testid$="-read"]::after {
+  content: "See";
+}
+.exec-acc-manage-body .access-toggle[data-testid$="-decide"]::after {
+  content: "Decide";
+}
+.exec-acc-manage-body .access-toggle[data-testid$="-admin-users"]::after {
+  content: "Users";
+}
+.exec-acc-manage-body .access-toggle[data-testid$="-admin-profile_access"]::after {
+  content: "Access";
+}
+
+@media (max-width: 660px) {
+  .exec-acc-manage-body .access-toggle {
+    width: 38px;
+    padding: 0;
+  }
+  .exec-acc-manage-body .access-toggle::after {
+    content: none !important;
+  }
+  .exec-acc-manage-body .access-cell,
+  .exec-acc-manage-body .access-mode-head {
+    width: 52px;
+    min-width: 52px;
+    letter-spacing: 0;
+  }
+  .exec-acc-manage-body .access-gate-head {
+    width: 104px;
+  }
+  .exec-acc-manage-body .access-gate-head--exec {
+    width: 156px;
+  }
+  .exec-acc-manage-body .admin-table.access-matrix {
+    width: max-content;
+  }
+  .exec-acc-manage-body .admin-table.access-matrix th:first-child,
+  .exec-acc-manage-body .admin-table.access-matrix td:first-child {
+    width: 132px;
+    min-width: 132px;
+    max-width: 132px;
+  }
 }
