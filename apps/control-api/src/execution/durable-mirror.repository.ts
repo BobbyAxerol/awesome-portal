@@ -1044,7 +1044,7 @@ export class ExecutionDurableMirrorRepository implements DurableMirrorWriter {
               SELECT 1 FROM execution_durable_mirror_revisions r
                WHERE r.batch_id = o.batch_id AND r.is_current = true
             )
-          LIMIT 10000
+          LIMIT 2000
        )
        DELETE FROM execution_durable_mirror_observations o
         USING target t
@@ -1063,8 +1063,14 @@ export class ExecutionDurableMirrorRepository implements DurableMirrorWriter {
             AND NOT EXISTS (
               SELECT 1 FROM execution_durable_mirror_current_entities ce
                WHERE ce.first_observed_batch_id = r.batch_id
-                  OR ce.last_observed_batch_id = r.batch_id
-                  OR ce.last_read_model_revision = r.read_model_revision
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM execution_durable_mirror_current_entities ce
+               WHERE ce.last_observed_batch_id = r.batch_id
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM execution_durable_mirror_current_entities ce
+               WHERE ce.last_read_model_revision = r.read_model_revision
             )
             AND NOT EXISTS (
               SELECT 1 FROM execution_durable_mirror_range_rows rr
@@ -1073,7 +1079,10 @@ export class ExecutionDurableMirrorRepository implements DurableMirrorWriter {
             AND NOT EXISTS (
               SELECT 1 FROM execution_durable_mirror_continuations c
                WHERE c.last_batch_id = r.batch_id
-                  OR c.last_read_model_revision = r.read_model_revision
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM execution_durable_mirror_continuations c
+               WHERE c.last_read_model_revision = r.read_model_revision
             )
             AND NOT EXISTS (
               SELECT 1 FROM execution_durable_mirror_conflicts cf
@@ -1083,7 +1092,7 @@ export class ExecutionDurableMirrorRepository implements DurableMirrorWriter {
               SELECT 1 FROM execution_durable_mirror_gaps g
                WHERE g.batch_id = r.batch_id
             )
-          LIMIT 500
+          LIMIT 200
        )
        DELETE FROM execution_durable_mirror_revisions
         WHERE read_model_revision IN (SELECT read_model_revision FROM candidates)

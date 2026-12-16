@@ -36,6 +36,8 @@ const managerForwards = [
     "520d4afe852862c31428ca38f3f2ca3091cf1f6664b97d4506d79a8976d7df76"],
   ["151.execution-binding-list-figures.v1", "1723680000151_execution-binding-list-figures.sql",
     "15a7f258e08195256c1aa52e6b5ba140b0b1961f1472012a969d8762a8392536"],
+  ["210.execution-durable-mirror-prune-indexes.v1", "1723680000210_execution-durable-mirror-prune-indexes.sql",
+    "ad05536b55451010db01aa0f9b89bb0a6a63f429c9d3d56c587bf5141b19fd91"],
 ] as const;
 export function executionStoreSql(dir = join(__dirname,"../../migrations")): string {
   let sql = `CREATE TABLE execution_workspace_references (

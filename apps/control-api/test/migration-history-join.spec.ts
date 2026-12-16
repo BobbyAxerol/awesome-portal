@@ -20,6 +20,7 @@ const forwardNames = [
   "1723680000207_research-execution-alpha-links-v1",
   "1723680000208_research-cross-workspace-visibility",
   "1723680000209_research-alpha-admission-letters-and-archive",
+  "1723680000210_execution-durable-mirror-prune-indexes",
 ];
 const base = process.env.TEST_DATABASE_URL;
 const directories: string[] = [];
