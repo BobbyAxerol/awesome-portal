@@ -582,4 +582,52 @@ describe("observed ON: the four TS caveats, no margin, lane off", () => {
     expect(alphaTable.textContent).toContain("100.0% share");
     expect(alphaTable.textContent).toContain("-379.50");
   });
+
+  it("shows a factual banner when Sandbox has zero equity snapshots and offers a one-click switch to Paper", async () => {
+    const emptySandbox = structuredClone(cases.unavailable) as {
+      environment: string;
+      projection: { profile_id: string };
+    };
+    emptySandbox.environment = "sandbox";
+    emptySandbox.projection.profile_id = "SANDBOX_BINANCE_USDM";
+    const api: ExecutionApi = {
+      ...httpApi(),
+      withReadSignal: undefined,
+      getObservedOverview: vi.fn(async ({ environment }) => ({
+        ok: true as const,
+        value: readObservedOverview(environment === "sandbox" ? emptySandbox : cases.paper) as ObservedOverview,
+      })),
+      getObservedOverviewSeries: vi.fn(async ({ environment }) => ({
+        ok: true as const,
+        value: {
+          environment,
+          profileId: environment === "sandbox" ? "SANDBOX_BINANCE_USDM" : "PAPER_OKX_SWAP",
+          window: "90d" as const,
+          asOfMs: Date.parse("2026-12-16T04:32:00Z"),
+          partitions: [],
+        },
+      })),
+      getObservedPortfolios: vi.fn(async ({ environment }) => ({
+        ok: true as const,
+        value: {
+          environment,
+          profileId: environment === "sandbox" ? "SANDBOX_BINANCE_USDM" : "PAPER_OKX_SWAP",
+          window: "90d" as const,
+          asOfMs: Date.parse("2026-12-16T04:32:00Z"),
+          portfolios: [],
+        },
+      })),
+    };
+
+    render(
+      <MemoryRouter initialEntries={["/execution?env=sandbox"]}>
+        <OverviewScreen api={api} sseFactory={null} observed={true} />
+      </MemoryRouter>,
+    );
+    await loaded();
+    const emptyNote = await screen.findByTestId("overview-empty-env-note");
+    expect(emptyNote.textContent).toContain("No equity snapshots or funded accounts are published in Sandbox (SANDBOX_BINANCE_USDM) yet");
+    fireEvent.click(emptyNote.querySelector("button")!);
+    await waitFor(() => expect(value("NAV")).toContain("20,000.00"));
+  });
 });

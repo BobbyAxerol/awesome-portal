@@ -65,7 +65,7 @@ import { formatInstant } from "../../../boundary";
 import { AbsentValue, GapWhy } from "../../../blocks";
 import { isOpaqueId } from "../../../opaqueId";
 import { useObservedPortfolioDeep, useObservedPortfolios } from "../../../readers/useObservedAnalytics";
-import { PaperProfileBar, usePaperProfile } from "../../../../paperProfile";
+import { PaperProfileBar, parsePaperProfile, usePaperProfile } from "../../../../paperProfile";
 import { NotFound } from "../../../blocks/NotFound";
 
 const PORTFOLIO_PAPER_PROFILES = ["PAPER_BINANCE_USDM", "PAPER_OKX_SWAP"] as const;
@@ -173,8 +173,16 @@ export default function PortfolioScreen({ api, portfolioId, capabilities, routes
   const deployments = useMemo(() => (resource ? readDeployments(resource) : []), [resource]);
   const accounts = useMemo(() => (resource ? readAccounts(resource, deployments) : []), [resource, deployments]);
   const environments = useMemo(() => (resource ? environmentsOf(resource, deployments) : []), [resource, deployments]);
-  const deepEnv = url.envExplicit ? url.value.env : (environments.includes(url.value.env) ? url.value.env : (environments[0] ?? url.value.env));
-  const observedPortfolioDeep = useObservedPortfolioDeep(api, permitted && id !== "" && (activeTab === "deep" || activeTab === "risk"), deepEnv, id, url.value.window);
+  const deepEnv = environments.length > 0
+    ? (environments.includes(url.value.env) ? url.value.env : reads.selected)
+    : reads.selected;
+  const observedPortfolioDeep = useObservedPortfolioDeep(
+    api,
+    permitted && id !== "" && resource !== null && (activeTab === "deep" || activeTab === "risk"),
+    deepEnv,
+    id,
+    url.value.window,
+  );
 
   // Move to the panel a V1 `Approvals` or `Incidents` link named.
   const scrolled = useRef<string | null>(null);
@@ -306,7 +314,13 @@ export default function PortfolioScreen({ api, portfolioId, capabilities, routes
             {identity && identity.baseCurrency === null ? <span> · Base currency: <AbsentValue reason="The resource published no base currency for this portfolio." /></span> : null}
           </p>
         </div>
-        {absent || paperDelivered === null ? null : <PaperProfileBar delivered={paperDelivered} allowed={PORTFOLIO_PAPER_PROFILES} />}
+        {absent || paperDelivered === null ? null : (
+          <PaperProfileBar
+            delivered={paperDelivered}
+            allowed={PORTFOLIO_PAPER_PROFILES}
+            defaultProfile={parsePaperProfile(paperDelivered)}
+          />
+        )}
         {absent ? null : <div className="exec-pf-ctrls">
           {identity ? <Flag kind={identity.stateKind} label={identity.stateLabel} size="sm" /> : null}
           {fresh ? <Flag kind={fresh.kind} label={fresh.label} size="sm" /> : null}

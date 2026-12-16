@@ -201,6 +201,10 @@ export default function PortfolioListScreen({ api, capabilities, routes = DEFAUL
     return sortRows(filterRows(loaded, q, domain, { ranges, scoreMissing: scoreMissingOnly, currency: ccy, groups }), sort, ccy, groups).slice(0, ROW_CAP);
   }, [loaded, q, domain, ranges, invalidRanges, scoreMissingOnly, sort, ccy, groups, serverIds, ask]);
   const nonUnallocatedVisible = useMemo(() => visible.filter((row) => !row.unallocated), [visible]);
+  const [viewedEnvOnly, setViewedEnvOnly] = useState(false);
+  useEffect(() => {
+    setViewedEnvOnly(false);
+  }, [viewedEnv]);
   const envBookMismatch =
     nonUnallocatedVisible.length > 0 &&
     nonUnallocatedVisible.every((row) => !row.environments.some((e) => e.toLowerCase() === viewedEnv));
@@ -213,6 +217,20 @@ export default function PortfolioListScreen({ api, capabilities, routes = DEFAUL
       ),
     ],
     [nonUnallocatedVisible],
+  );
+  const inEnvCount = useMemo(
+    () => nonUnallocatedVisible.filter((row) => row.environments.some((e) => e.toLowerCase() === viewedEnv)).length,
+    [nonUnallocatedVisible, viewedEnv],
+  );
+  const outOfEnvCount = nonUnallocatedVisible.length - inEnvCount;
+  const otherEnvs = useMemo(
+    () => availableEnvs.filter((e) => e !== viewedEnv),
+    [availableEnvs, viewedEnv],
+  );
+  const partialEnvMismatch = !envBookMismatch && outOfEnvCount > 0 && inEnvCount > 0;
+  const tableRows = useMemo(
+    () => (viewedEnvOnly ? visible.filter((row) => row.unallocated || row.environments.some((e) => e.toLowerCase() === viewedEnv)) : visible),
+    [visible, viewedEnvOnly, viewedEnv],
   );
   const switchEnv = availableEnvs.length === 1 ? (availableEnvs[0] ?? null) : null;
   const envWord = (e: "live" | "paper" | "sandbox") => (e === "live" ? "Real-funded" : e === "paper" ? "Paper" : "Sandbox");
@@ -518,8 +536,32 @@ export default function PortfolioListScreen({ api, capabilities, routes = DEFAUL
             </div>
           ) : null}
 
+          {partialEnvMismatch || viewedEnvOnly ? (
+            <div className="exec-pf-crossbook" role="status" data-testid="env-book-partial-note">
+              <span>
+                Context is set to {envWord(viewedEnv)} — {outOfEnvCount} of {nonUnallocatedVisible.length} listed portfolios publish in {otherEnvs.map(envWord).join(" / ")} only, so their {envWord(viewedEnv)} performance columns stay blank.
+              </span>
+              {viewedEnv !== "paper" && otherEnvs.includes("paper") ? (
+                <button
+                  type="button"
+                  className="exec-pf-btn"
+                  onClick={() => { setViewedEnvOnly(false); url.set({ env: "paper" }, { replace: true }); }}
+                >
+                  Switch Context to Paper
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="exec-pf-btn"
+                onClick={() => setViewedEnvOnly((v) => !v)}
+              >
+                {viewedEnvOnly ? `Show all books (${nonUnallocatedVisible.length})` : `Show ${envWord(viewedEnv)} only (${inEnvCount})`}
+              </button>
+            </div>
+          ) : null}
+
           <PortfolioTable
-            rows={visible}
+            rows={tableRows}
             hidden={hidden}
             routes={routes}
             search={params}

@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { PF } from "../../../../../../e2e/bffDoublePortfolios";
+import { PF, answerPortfolios } from "../../../../../../e2e/bffDoublePortfolios";
 import type { ExecutionApi } from "../../../../api/ports";
 import type { UtcEpochMs } from "../../../../screenDataContract";
 import type { ObservedPortfolioDeep, ObservedPortfolios } from "../../../readers/observedAnalytics";
@@ -249,5 +249,84 @@ describe("Portfolio 360 Risk & Health and People & Activity observed fallbacks",
     expect(appTable.textContent).toContain("AP-901");
     const audTable = await screen.findByRole("table", { name: "Configuration log" });
     expect(within(audTable).getByText("bobby")).toBeTruthy();
+  });
+
+  it("uses the portfolio book (paper) for Deep Analysis when ?env=sandbox is carried and honors delivered PAPER_OKX_SWAP profile", async () => {
+    const t1 = Date.parse("2026-12-10T10:00:00Z") as UtcEpochMs;
+    const baseYen = makeApi((method, path, search) => {
+      if (path !== `/resources/portfolios/${PF.yen}`) return null;
+      const ans = answerPortfolios(method, path, search)!;
+      const body = structuredClone(ans.body) as { data: { profile_coverage?: Record<string, unknown> } };
+      body.data.profile_coverage = { paper: { state: "FOUND", profile_id: "PAPER_OKX_SWAP" } };
+      return { status: 200, body };
+    }).api;
+
+    const getObservedPortfolioDeep = vi.fn(async () => ({
+      ok: true as const,
+      value: {
+        environment: "paper",
+        profileId: "PAPER_OKX_SWAP",
+        window: "90d" as const,
+        asOfMs: t1,
+        benchmark: "BTC-USDT-SWAP",
+        secondaryBenchmark: "ETH-USDT-SWAP",
+        portfolioId: PF.yen,
+        label: "Yen-Carry",
+        currency: "JPY",
+        marketState: null,
+        kpis: {
+          memberCount: 1,
+          activeMemberCount: 1,
+          diversificationRatio: 1.0,
+          effectiveN: 1.0,
+          riskEffectiveN: 1.0,
+          avgPairwisePearson: null,
+          avgPairwiseSpearman: null,
+          portfolioVar95Pct: -0.01,
+          portfolioCvar95Pct: -0.02,
+          portfolioBetaBtc: 0.02,
+          portfolioCorrBtc: 0.1,
+          portfolioCorrEth: 0.08,
+          activeCapitalUtilizationPct: 30,
+          totalAllocated: 100000,
+          totalNetPnl: 1200,
+          returnOnAllocatedPct: 1.2,
+        },
+        correlationMatrix: {
+          rows: [{ alphaId: "alpha_yen_1", label: "Yen-Alpha" }],
+          cols: [{ key: "alpha_yen_1", label: "Yen-Alpha", kind: "alpha" as const }],
+          pearson: [[1]],
+          spearman: [[1]],
+          downsideTail: [[1]],
+          overlapCounts: [[24]],
+          highCorrPairs: [],
+        },
+        allocationsVsRisk: [],
+        leaveOneOut: [],
+        rollingSeries: [],
+        underwater: [],
+        drawdownEpisodes: [],
+        coOccurrence: [],
+        capitalEfficiency: [],
+        regimeComplementarity: { columns: [], rows: [] },
+      },
+    }));
+
+    const api2: ExecutionApi = {
+      ...baseYen,
+      withReadSignal: undefined,
+      getObservedPortfolioDeep,
+    };
+
+    render(
+      <MemoryRouter initialEntries={[`/deployments/portfolios/${PF.yen}?env=sandbox&tab=deep`]}>
+        <PortfolioScreen api={api2} portfolioId={PF.yen} />
+      </MemoryRouter>,
+    );
+
+    await screen.findByTestId("portfolio-deep-analysis");
+    expect(getObservedPortfolioDeep).toHaveBeenCalledWith(PF.yen, { environment: "paper", window: "90d" });
+    expect(screen.getByTestId("paper-profile-shown").textContent).toBe("Paper OKX Swap");
+    expect(screen.queryByTestId("paper-profile-pending")).toBeNull();
   });
 });

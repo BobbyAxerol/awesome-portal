@@ -1063,7 +1063,29 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
               : attention.text !== null || incidents.value === 0
                 ? "ok"
                 : undefined;
+        const noEnvSnapshots =
+          observedBody !== null
+          && observedSeriesRead.phase === "ready"
+          && observedPortfoliosRead.phase === "ready"
+          && !navPublished
+          && !hasActiveObsNav
+          && !obsChartAvailable;
         return (
+      <>
+      {noEnvSnapshots ? (
+        <div className="exec-ov-banner" role="status" data-testid="overview-empty-env-note">
+          <Flag kind="neutral" label={ENV_WORD[url.value.env] ?? url.value.env} size="sm" />
+          <span>
+            No equity snapshots or funded accounts are published in {ENV_WORD[url.value.env] ?? url.value.env}
+            {observedBody?.projection.profile_id ? ` (${observedBody.projection.profile_id})` : ""} yet — KPIs and performance charts stay blank until Edge publishes snapshots.
+          </span>
+          {url.value.env !== "paper" ? (
+            <button type="button" className="exec-ov-btn" onClick={() => url.set({ env: "paper" }, { replace: true })}>
+              Switch Context to Paper
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       <dl className="exec-blk-kpis exec-ov-kpis" aria-label="Fund figures" style={{ "--exec-kpi-n": kpiCols } as CSSProperties}>
         {hasActiveObsNav ? (
           <Cell
@@ -1195,6 +1217,7 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
           {attention.text === null ? <AbsentValue className="exec-ov-na" /> : <KpiCount text={attention.text} />}
         </Cell>
       </dl>
+      </>
         );
       })()}
 

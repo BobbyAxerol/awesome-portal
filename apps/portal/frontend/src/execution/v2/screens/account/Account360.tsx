@@ -28,7 +28,7 @@ import { PhysicalBinding } from "./PhysicalBinding";
 import { ActivityPanel, DrawdownBlock, EquityBlock } from "./readPanels";
 import { AllocationsPanel, AuthorityKpis, FeesPanel, MarginPanel, PositionsPanel, ReconciliationPanel, SleevesPanel, type PanelContext } from "./panels";
 import { EnvironmentWord, Fact, Na, PhysicalProvenance, PortfolioName, ProductWord, StateFlag, WITHHELD } from "./parts";
-import { PaperProfileBar, paperProfileOfAccountId, usePaperProfile, type PaperProfileId } from "../../../paperProfile";
+import { PaperProfileBar, paperProfileOfAccountId, parsePaperProfile, usePaperProfile, type PaperProfileId } from "../../../paperProfile";
 import { useAccountResource, useBindingDetail, useBindingExposure } from "./reads";
 import {
   RELATION_LABEL, capitalRows, TABS, ageAtRead, chooseCurrency, credentialView, deploymentHref, freshnessFlag, humanize,
@@ -294,7 +294,7 @@ function Loaded({ api, accountId, profile, inferredPaperProfile, staleReason, re
           <h1 className="exec-acct-title">{title}</h1>
           {subtitle ? <p className="exec-acct-subtitle">{subtitle}</p> : null}
         </div>
-        {paperDelivered === null ? null : <PaperProfileBar delivered={paperDelivered} allowed={ACCOUNT_PAPER_PROFILES} defaultProfile={inferredPaperProfile} />}
+        {paperDelivered === null ? null : <PaperProfileBar delivered={paperDelivered} allowed={ACCOUNT_PAPER_PROFILES} defaultProfile={inferredPaperProfile ?? parsePaperProfile(paperDelivered)} />}
         <div className="exec-acct-controls">
           <span className="exec-acct-seg" role="group" aria-label="View">
             <button type="button" className="exec-acct-segbtn" aria-pressed={sleeve} onClick={() => setMode("sleeve")}>Sleeve</button>

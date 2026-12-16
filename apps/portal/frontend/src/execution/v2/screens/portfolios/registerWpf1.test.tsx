@@ -227,6 +227,23 @@ describe("context vs displayed book mismatch notice", () => {
     fireEvent.click(within(notice).getByRole("button", { name: "Switch Context to Real-funded" }));
     await waitFor(() => expect(screen.queryByTestId("env-book-mismatch-note")).toBeNull());
     expect(screen.getByTestId("basis-text").textContent).toContain("Real-funded");
+    expect(screen.getByTestId("where").textContent).toBe("/deployments/portfolios?env=live");
+  });
+
+  it("explains partial cross-book mix in Sandbox, filters to Sandbox-only rows, and switches to Paper in one click", async () => {
+    mountTracked(makeApi().api, "/deployments/portfolios?env=sandbox");
+    await screen.findByRole("table", { name: "Portfolios" }, { timeout: 5000 });
+    const notice = await screen.findByTestId("env-book-partial-note");
+    expect(notice.textContent).toContain("Context is set to Sandbox");
+    expect(notice.textContent).toContain("so their Sandbox performance columns stay blank.");
+
+    fireEvent.click(within(notice).getByRole("button", { name: /^Show Sandbox only/ }));
+    const visibleTitles = [...table().querySelectorAll("tbody tr td[data-l='Portfolio'] .exec-pf-title")].map((el) => el.textContent);
+    expect(visibleTitles).toContain("Canary");
+    expect(visibleTitles).not.toContain("Yen-Carry");
+
+    fireEvent.click(within(notice).getByRole("button", { name: "Switch Context to Paper" }));
+    await waitFor(() => expect(screen.getByTestId("basis-text").textContent).toContain("Paper"));
     expect(screen.getByTestId("where").textContent).toBe("/deployments/portfolios");
   });
 });
