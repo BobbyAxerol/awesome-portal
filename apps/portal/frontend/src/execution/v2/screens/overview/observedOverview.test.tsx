@@ -138,6 +138,28 @@ describe("observed ON", () => {
     await loaded();
     expect(value("NAV")).toBe(DASH);
   });
+
+  it("retries once after transient 503 ACCESS_RETRY_REQUIRED and renders figures", async () => {
+    const getObservedOverview = vi
+      .fn()
+      .mockResolvedValueOnce(refused(503, "ACCESS_RETRY_REQUIRED"))
+      .mockResolvedValueOnce({ ok: true, value: body("paper") });
+    mount({ ...httpApi(), withReadSignal: undefined, getObservedOverview } as ExecutionApi, true);
+    await loaded();
+    await waitFor(() => expect(value("NAV")).toContain("20,000.00"), { timeout: 2000 });
+    expect(trustStrip()?.textContent).toContain(LABEL);
+    expect(getObservedOverview).toHaveBeenCalledTimes(2);
+  });
+
+  it("stops after one retry if transient 503 EXECUTION_READ_AUTHORITY_UNAVAILABLE persists", async () => {
+    const { api, getObservedOverview } = withObserved(refused(503, "EXECUTION_READ_AUTHORITY_UNAVAILABLE"));
+    mount(api, true);
+    await loaded();
+    await waitFor(() => expect(getObservedOverview).toHaveBeenCalledTimes(2), { timeout: 2000 });
+    expect(value("NAV")).toBe(DASH);
+    expect(document.body.textContent).not.toContain(LABEL);
+    expect(document.body.textContent).not.toMatch(/ACCESS_RETRY_REQUIRED|EXECUTION_READ_AUTHORITY_UNAVAILABLE/);
+  });
 });
 
 describe("observed ON: money formatting is the qualified cells' formatter", () => {
