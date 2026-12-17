@@ -191,7 +191,7 @@ async function childrenFromWorld(id: string): Promise<ExecutionApi> {
 
 function mountIncident(id: string, api: ExecutionApi = fakeApi().api) {
   render(
-    <MemoryRouter initialEntries={[`/execution/operations/incidents/${id}?env=paper`]}>
+    <MemoryRouter initialEntries={[`/execution/operations/incidents/${id}?env=sandbox`]}>
       <IncidentPage api={api} incidentId={id} />
       <Where />
     </MemoryRouter>,
@@ -225,7 +225,7 @@ describe("incident page", () => {
     const href = within(items[1]).getByRole("link", { name: "Adjust target budget" }).getAttribute("href");
     expect(href).toContain("/execution/operations?");
     expect(href).toContain("operation=op_TEST_ONLY_s01");
-    expect(href).toContain("env=paper");
+    expect(href).toContain("env=sandbox");
     expect(screen.getByText(/Found in the newest \d+ of \d+ operations\./)).toBeTruthy();
   });
 

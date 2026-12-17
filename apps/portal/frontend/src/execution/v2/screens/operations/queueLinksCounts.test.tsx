@@ -48,7 +48,7 @@ function Where() {
   return <output data-testid="where">{pathname + search}</output>;
 }
 
-function mount(body: Body, entry = "/execution/operations?workspace_id=ws_1&env=paper") {
+function mount(body: Body, entry = "/execution/operations?workspace_id=ws_1&env=sandbox") {
   const api = {
     listOperationalQueueV2: vi.fn(async () => read(body)),
     getIncidentRootV2: vi.fn(),
@@ -102,7 +102,7 @@ describe("FE-042 incident links in the queue row", () => {
     // The server said 4 authorized links and listed 3: both numbers are printed, as they are.
     expect(group.textContent).toContain("1 more not shown (3 of 4 readable links listed)");
     // The route is the existing incident drawer route; the context in the query string is kept.
-    expect(links[0]!.getAttribute("href")).toBe("/execution/operations/incidents/inc_TEST_ONLY_links_4?workspace_id=ws_1&env=paper");
+    expect(links[0]!.getAttribute("href")).toBe("/execution/operations/incidents/inc_TEST_ONLY_links_4?workspace_id=ws_1&env=sandbox");
   });
 
   it("one link: no remainder line", async () => {
@@ -246,7 +246,7 @@ describe("FE-042 incident links in the queue row", () => {
       expect(screen.queryByRole("complementary")).toBeNull();
       fireEvent.click(link);
       expect(screen.getByTestId("where").textContent).toBe(
-        "/execution/operations/incidents/inc_TEST_ONLY_links_4?workspace_id=ws_1&env=paper",
+        "/execution/operations/incidents/inc_TEST_ONLY_links_4?workspace_id=ws_1&env=sandbox",
       );
       expect(screen.getByTestId("where").textContent).not.toContain("sel=");
     });
@@ -259,7 +259,7 @@ describe("FE-042 incident links in the queue row", () => {
       }));
       await table();
       expect(screen.getByRole("link", { name: /Open incident inc:7\.a/ }).getAttribute("href"))
-        .toBe("/execution/operations/incidents/inc%3A7.a?workspace_id=ws_1&env=paper");
+        .toBe("/execution/operations/incidents/inc%3A7.a?workspace_id=ws_1&env=sandbox");
     });
 
     it("the cell is plain text and wraps: a long id does not widen a card (no fixed width, wrap allowed)", async () => {

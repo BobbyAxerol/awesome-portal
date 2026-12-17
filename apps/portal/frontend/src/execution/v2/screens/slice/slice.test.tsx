@@ -73,10 +73,10 @@ describe("live: the banner and the three links", () => {
   });
 
   it("links portfolio -> fleet -> alpha to the existing V2 screens, carrying the shared context", async () => {
-    await mount(OWN, createFakeClock(), "/execution/slice?env=paper&workspace_id=workspace_TEST_ONLY&window=30D");
+    await mount(OWN, createFakeClock(), "/execution/slice?env=sandbox&workspace_id=workspace_TEST_ONLY&window=30D");
     const portfolio = screen.getByRole("link", { name: "Open portfolio" });
     expect(portfolio.getAttribute("href")).toMatch(/^\/deployments\/portfolios\/portfolio_TEST_ONLY\?/);
-    expect(portfolio.getAttribute("href")).toContain("env=paper");
+    expect(portfolio.getAttribute("href")).toContain("env=sandbox");
     expect(portfolio.getAttribute("href")).toContain("workspace_id=workspace_TEST_ONLY");
     const fleet = screen.getByRole("link", { name: "Open Alpha Fleet" });
     expect(fleet.getAttribute("href")).toMatch(/^\/deployments\/alphas\?/);

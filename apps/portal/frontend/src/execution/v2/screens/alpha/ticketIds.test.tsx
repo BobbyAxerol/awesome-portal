@@ -3,7 +3,7 @@
  * Compare are rendered on the preview lane, and the visible text, the accessible names and the tooltips of everything on the page are
  * searched. A gap says "Not available" in words; its request id and reason code live behind a disclosure that is not in the page until opened.
  */
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -43,7 +43,7 @@ describe("no ticket id in the rendered Alpha 360, Trade Replay or Compare", () =
     await waitFor(() => expect(document.querySelector(".exec-alp2-meta")).not.toBeNull());
     // Let the dataset, lifecycle, series and tab reads settle.
     await waitFor(() => expect(document.body.textContent).toMatch(/Lifecycle/), { timeout: 4000 });
-    await new Promise((resolve) => setTimeout(resolve, 600));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 600)); });
     expect(offenders()).toEqual([]);
   });
 
@@ -68,7 +68,7 @@ describe("no ticket id in the rendered Alpha 360, Trade Replay or Compare", () =
     );
     await screen.findByRole("heading", { level: 1, name: "Trade Replay" });
     await screen.findByTestId("v1-replay");
-    await new Promise((resolve) => setTimeout(resolve, 600));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 600)); });
     expect(offenders()).toEqual([]);
   });
 
@@ -80,7 +80,7 @@ describe("no ticket id in the rendered Alpha 360, Trade Replay or Compare", () =
       </MemoryRouter>,
     );
     await screen.findByRole("heading", { level: 1, name: "Compare" });
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 1500)); });
     expect(offenders()).toEqual([]);
   });
 });

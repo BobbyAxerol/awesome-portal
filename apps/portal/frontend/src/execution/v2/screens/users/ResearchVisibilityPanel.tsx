@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import {
   newIdempotencyKey,
@@ -62,11 +62,17 @@ export function ResearchVisibilityPanel({ client = researchVisibility }: { clien
   const [notice, setNotice] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const formId = useId();
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
 
   const read = useCallback(() => {
     client.list().then(
-      (data) => setLoad({ phase: "ready", data }),
+      (data) => { if (mountedRef.current) setLoad({ phase: "ready", data }); },
       (error: unknown) => {
+        if (!mountedRef.current) return;
         const w = errorWords(error);
         if (w.status === 404 || w.code === "RESEARCH_VISIBILITY_MALFORMED") setLoad({ phase: "off" });
         else if (w.status === 401 || w.status === 403) setLoad({ phase: "denied" });

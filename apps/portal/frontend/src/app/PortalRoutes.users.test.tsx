@@ -31,11 +31,11 @@ async function mountEntry(url: string, manifest: string) {
 
 describe("UsersEntry", () => {
   it("flag on: the roster gets accessHref with workspace_id and the other context, and no screen-local params", async () => {
-    await mountEntry("/administration/users?workspace_id=ws_1&env=paper&q=bob", "users");
+    await mountEntry("/administration/users?workspace_id=ws_1&env=sandbox&q=bob", "users");
     const node = await screen.findByTestId("v2-users");
     const href = node.getAttribute("data-access") ?? "";
     expect(href.startsWith("/administration/profile-access?")).toBe(true);
-    expect(Object.fromEntries(new URLSearchParams(href.split("?")[1]))).toEqual({ env: "paper", workspace_id: "ws_1" });
+    expect(Object.fromEntries(new URLSearchParams(href.split("?")[1]))).toEqual({ env: "sandbox", workspace_id: "ws_1" });
     expect(node.getAttribute("data-legacy")).toBe("/administration/users?view=legacy");
   });
 

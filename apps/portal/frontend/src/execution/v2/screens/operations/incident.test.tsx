@@ -76,11 +76,11 @@ describe("route drawer over the queue", () => {
       matches: true, media: query, addEventListener: () => undefined, removeEventListener: () => undefined,
     }));
     const { port } = api();
-    overQueue(port, "inc_TEST_ONLY_operational", "/execution/operations/incidents/inc_TEST_ONLY_operational?workspace_id=ws_1&env=paper");
+    overQueue(port, "inc_TEST_ONLY_operational", "/execution/operations/incidents/inc_TEST_ONLY_operational?workspace_id=ws_1&env=sandbox");
     const dialog = await screen.findByRole("dialog", { name: "Incident inc_TEST_ONLY_operational" });
     expect(dialog.getAttribute("aria-modal")).toBe("true");
     fireEvent.keyDown(document.body, { key: "Escape" });
-    expect(screen.getByTestId("where").textContent).toBe("/execution/operations?workspace_id=ws_1&env=paper");
+    expect(screen.getByTestId("where").textContent).toBe("/execution/operations?workspace_id=ws_1&env=sandbox");
   });
 
   it("passes the workspace to the read", async () => {

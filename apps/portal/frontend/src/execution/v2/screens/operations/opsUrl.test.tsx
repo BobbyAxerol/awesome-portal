@@ -178,11 +178,11 @@ describe("window and filters in the URL (M3)", () => {
   });
 
   it("a value that is not valid is dropped from the URL and said, and the query is the default", async () => {
-    const { calls } = mountRouted("/execution/operations?severity=loud&range=2y&env=paper");
+    const { calls } = mountRouted("/execution/operations?severity=loud&range=2y&env=sandbox");
     await table();
     await waitFor(() => expect(params().has("severity")).toBe(false));
     expect(params().has("range")).toBe(false);
-    expect(params().get("env")).toBe("paper");
+    expect(params().get("env")).toBe("sandbox");
     expect(screen.getByText(/Ignored unknown values for range, severity in the link/)).toBeTruthy();
     expect(calls.every((q) => q.severity === undefined)).toBe(true);
   });
@@ -256,7 +256,7 @@ describe("V1 hand-off params (M11, #6)", () => {
 });
 
 describe("targets are links (#5)", () => {
-  function mountPlain(entry = "/execution/operations?workspace_id=ws_1&env=paper&lens=all") {
+  function mountPlain(entry = "/execution/operations?workspace_id=ws_1&env=sandbox&lens=all") {
     const { api } = fakeApi();
     render(
       <MemoryRouter initialEntries={[entry]}>
@@ -274,10 +274,10 @@ describe("targets are links (#5)", () => {
     const t = await table();
     // Two operations may name the same account; every link to it goes to the same page.
     const hrefOf = (name: RegExp) => [...new Set(within(t).getAllByRole("link", { name }).map((a) => a.getAttribute("href")))].join("|");
-    expect(hrefOf(/^Portfolio pf_TEST_ONLY_canary$/)).toBe("/deployments/portfolios/pf_TEST_ONLY_canary?env=paper&workspace_id=ws_1");
-    expect(hrefOf(/^Account acc_TEST_ONLY_binance02$/)).toBe("/deployments/accounts/acc_TEST_ONLY_binance02?env=paper&workspace_id=ws_1");
-    expect(hrefOf(/^Deployment dep_sandbox_01$/)).toBe("/deployments/sandbox/dep_sandbox_01?env=paper&workspace_id=ws_1");
-    expect(hrefOf(/^Deployment dep_btc_paper$/)).toBe("/deployments/paper/dep_btc_paper?env=paper&workspace_id=ws_1");
+    expect(hrefOf(/^Portfolio pf_TEST_ONLY_canary$/)).toBe("/deployments/portfolios/pf_TEST_ONLY_canary?env=sandbox&workspace_id=ws_1");
+    expect(hrefOf(/^Account acc_TEST_ONLY_binance02$/)).toBe("/deployments/accounts/acc_TEST_ONLY_binance02?env=sandbox&workspace_id=ws_1");
+    expect(hrefOf(/^Deployment dep_sandbox_01$/)).toBe("/deployments/sandbox/dep_sandbox_01?env=sandbox&workspace_id=ws_1");
+    expect(hrefOf(/^Deployment dep_btc_paper$/)).toBe("/deployments/paper/dep_btc_paper?env=sandbox&workspace_id=ws_1");
   });
 
   it("clicking a target goes there and does not also open the operation; Enter on it does not either", async () => {
@@ -288,7 +288,7 @@ describe("targets are links (#5)", () => {
     fireEvent.keyDown(link, { key: " " });
     expect(screen.queryByRole("complementary")).toBeNull();
     fireEvent.click(link);
-    expect(where()).toBe("/deployments/portfolios/pf_TEST_ONLY_canary?env=paper&workspace_id=ws_1");
+    expect(where()).toBe("/deployments/portfolios/pf_TEST_ONLY_canary?env=sandbox&workspace_id=ws_1");
     expect(screen.queryByRole("complementary")).toBeNull();
   });
 
@@ -357,12 +357,12 @@ describe("denied reads link to My access (D9)", () => {
 
   it("a denied queue offers My access with the context kept, beside Try again", async () => {
     render(
-      <MemoryRouter initialEntries={["/execution/operations?env=paper&workspace_id=ws_1"]}>
+      <MemoryRouter initialEntries={["/execution/operations?env=sandbox&workspace_id=ws_1"]}>
         <OperationsV2 api={denied()} now={NOW} />
       </MemoryRouter>,
     );
     const link = await screen.findByRole("link", { name: "See what you can access" });
-    expect(link.getAttribute("href")).toBe("/administration/profile-access?env=paper&workspace_id=ws_1");
+    expect(link.getAttribute("href")).toBe("/administration/profile-access?env=sandbox&workspace_id=ws_1");
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
   });
 

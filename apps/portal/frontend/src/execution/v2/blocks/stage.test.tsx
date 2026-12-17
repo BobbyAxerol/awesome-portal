@@ -383,7 +383,7 @@ describe("UrlTabs · ?tab= through tabAliases", () => {
 
   it("coexists with the URL-bound context bar: both canonicalise the same URL once, without a loop or losing a param", () => {
     render(
-      <MemoryRouter initialEntries={["/x?tab=plans&window=30D&env=PAPER"]}>
+      <MemoryRouter initialEntries={["/x?tab=plans&window=30D&env=SANDBOX"]}>
         <ConnectedContextBar windowLock={null} />
         <UrlTabs surface="sandbox" tabs={TABS} label="Sandbox sections">
           {(active) => <p data-testid="active">{active}</p>}
@@ -394,7 +394,7 @@ describe("UrlTabs · ?tab= through tabAliases", () => {
     expect(screen.getByTestId("active").textContent).toBe("promotion-plans");
     expect(new URLSearchParams(where()?.split("?")[1]).get("tab")).toBe("promotion-plans");
     expect(new URLSearchParams(where()?.split("?")[1]).get("window")).toBe("30d");
-    expect(new URLSearchParams(where()?.split("?")[1]).get("env")).toBe("paper");
+    expect(new URLSearchParams(where()?.split("?")[1]).get("env")).toBe("sandbox");
     fireEvent.click(screen.getByRole("button", { name: "7D" }));
     expect(new URLSearchParams(where()?.split("?")[1]).get("tab")).toBe("promotion-plans");
   });

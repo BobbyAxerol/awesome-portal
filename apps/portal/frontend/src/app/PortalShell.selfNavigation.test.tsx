@@ -183,10 +183,10 @@ describe("shell flag on: the rail lists what the server listed, and only that", 
     expect(state.asked[0]).toBe("?workspace_id=ws_TEST_ONLY&environment=sandbox");
   });
 
-  it("an address without env asks for the ContextBar default, live", async () => {
+  it("an address without env asks for the ContextBar default, paper", async () => {
     const { state } = await mount("/execution?workspace_id=ws_TEST_ONLY", ON);
     await waitFor(() => expect(state.asked).toHaveLength(1));
-    expect(state.asked[0]).toBe("?workspace_id=ws_TEST_ONLY&environment=live");
+    expect(state.asked[0]).toBe("?workspace_id=ws_TEST_ONLY&environment=paper");
   });
 });
 
@@ -357,7 +357,7 @@ describe("shell flag on: the self-only 'My access' entry (BE-P7 self_entry)", ()
   it("an ordinary member with a live projection and the profile page mounted gets the entry, carrying the workspace and the context", async () => {
     await mount(SCOPED, PROFILE_ON);
     await waitFor(() => expect(myAccess()).toHaveLength(1));
-    expect(myAccess()[0]!.getAttribute("href")).toBe("/administration/my-access?workspace_id=ws_TEST_ONLY&env=paper");
+    expect(myAccess()[0]!.getAttribute("href")).toBe("/administration/my-access?workspace_id=ws_TEST_ONLY");
     expect(railLabels()).not.toContain("Profile & Access"); // no admin entry for this member
   });
 
@@ -365,7 +365,7 @@ describe("shell flag on: the self-only 'My access' entry (BE-P7 self_entry)", ()
     await mount(SCOPED, PROFILE_ON);
     await waitFor(() => expect(myAccess()).toHaveLength(1));
     fireEvent.click(myAccess()[0]!);
-    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/administration/my-access?workspace_id=ws_TEST_ONLY&env=paper"));
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/administration/my-access?workspace_id=ws_TEST_ONLY"));
     // The self-view (the access screen without a matrix prop) mounts; no "Manage grants" tab exists on this path.
     await waitFor(() => expect(screen.getByLabelText("Who you are signed in as")).toBeTruthy(), { timeout: 20_000 });
     expect(screen.queryByRole("tab", { name: "Manage grants" })).toBeNull();

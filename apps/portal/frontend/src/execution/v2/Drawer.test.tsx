@@ -51,11 +51,11 @@ describe("sel opens and closes the drawer", () => {
   });
 
   it("writes sel on open and removes only sel on close", () => {
-    mount("/fleet?env=paper&q=btc");
+    mount("/fleet?env=sandbox&q=btc");
     fireEvent.click(screen.getByText("Open row"));
-    expect(screen.getByTestId("where").textContent).toBe("/fleet?env=paper&q=btc&sel=dep_1");
+    expect(screen.getByTestId("where").textContent).toBe("/fleet?env=sandbox&q=btc&sel=dep_1");
     fireEvent.click(screen.getByText("Close"));
-    expect(screen.getByTestId("where").textContent).toBe("/fleet?env=paper&q=btc");
+    expect(screen.getByTestId("where").textContent).toBe("/fleet?env=sandbox&q=btc");
     expect(screen.queryByRole("complementary")).toBeNull();
   });
 
@@ -98,10 +98,10 @@ describe("close leaves no duplicate history entry (M8)", () => {
   });
 
   it("Esc takes the same path as the Close button", () => {
-    mountWithHistory(["/prev", "/fleet?env=paper"]);
+    mountWithHistory(["/prev", "/fleet?env=sandbox"]);
     fireEvent.click(screen.getByText("Open row"));
     fireEvent.keyDown(screen.getByRole("complementary"), { key: "Escape" });
-    expect(where()).toBe("/fleet?env=paper");
+    expect(where()).toBe("/fleet?env=sandbox");
     fireEvent.click(screen.getByText("Go back"));
     expect(where()).toBe("/prev");
   });
@@ -303,7 +303,7 @@ describe("useDockMode", () => {
 });
 
 describe("DockAction", () => {
-  const wrap = (node: ReactNode) => render(<MemoryRouter initialEntries={["/x?env=paper&q=a"]}>{node}</MemoryRouter>);
+  const wrap = (node: ReactNode) => render(<MemoryRouter initialEntries={["/x?env=sandbox&q=a"]}>{node}</MemoryRouter>);
 
   it("disables with a reason wired by aria-describedby", () => {
     wrap(<DockAction label="Recall" reason="Open obligations: recall pending." />);
@@ -317,12 +317,12 @@ describe("DockAction", () => {
   it("links My access with the URL context carried over", () => {
     wrap(<DockAction label="Recall" reason="Your role does not include this." accessHref="/profile/access" />);
     const link = screen.getByRole("link", { name: "My access: Recall" });
-    expect(link.getAttribute("href")).toBe("/profile/access?env=paper");
+    expect(link.getAttribute("href")).toBe("/profile/access?env=sandbox");
   });
 
   it("does not hand the page's own Back (from, back) to My access", () => {
-    render(<MemoryRouter initialEntries={["/x?env=paper&from=fleet&back=q%3Da"]}><DockAction label="Recall" reason="r" accessHref="/profile/access" /></MemoryRouter>);
-    expect(screen.getByRole("link", { name: "My access: Recall" }).getAttribute("href")).toBe("/profile/access?env=paper");
+    render(<MemoryRouter initialEntries={["/x?env=sandbox&from=fleet&back=q%3Da"]}><DockAction label="Recall" reason="r" accessHref="/profile/access" /></MemoryRouter>);
+    expect(screen.getByRole("link", { name: "My access: Recall" }).getAttribute("href")).toBe("/profile/access?env=sandbox");
   });
 
   it("takes a custom link label and has no link without an href", () => {

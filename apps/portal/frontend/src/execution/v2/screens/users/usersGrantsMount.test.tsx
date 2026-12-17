@@ -1,5 +1,5 @@
 /** The Users screen mounts the DR-30 execution grants panel only when the server publishes it (404 = feature off = hidden). */
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -41,14 +41,14 @@ describe("Users screen and the execution grants panel", () => {
     const list = vi.fn(async () => { throw new AuthRequestError(404, "NOT_FOUND", "x", null); });
     mount(client(list));
     await screen.findByRole("table", { name: "Accounts" });
-    await vi.waitFor(() => expect(list).toHaveBeenCalled());
-    await vi.waitFor(() => expect(screen.queryByLabelText("Loading execution access")).toBeNull());
+    await waitFor(() => expect(list).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByLabelText("Loading execution access")).toBeNull());
     expect(screen.queryByText("Execution access")).toBeNull();
   });
   it("the default network client reads the real path and a 404 there also hides it", async () => {
     mount();
     await screen.findByRole("table", { name: "Accounts" });
-    await vi.waitFor(() => expect(screen.queryByLabelText("Loading execution access")).toBeNull());
+    await waitFor(() => expect(screen.queryByLabelText("Loading execution access")).toBeNull());
     expect(screen.queryByText("Execution access")).toBeNull();
   });
 });

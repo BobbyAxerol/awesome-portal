@@ -47,7 +47,7 @@ const mine = (links: { label: string; href: string }[]) => links.filter((l) => l
 describe("the offer is listed", () => {
   it("an ordinary member gets one 'My access' link to the self-only path, carrying the workspace and the shared context", () => {
     const { links, groups } = rail({});
-    expect(mine(links)).toEqual([{ label: "My access", href: `${SELF_ENTRY_PATH}?workspace_id=ws_TEST_ONLY&env=paper` }]);
+    expect(mine(links)).toEqual([{ label: "My access", href: `${SELF_ENTRY_PATH}?workspace_id=ws_TEST_ONLY` }]);
     expect(groups).toContain("Administration");
     // The admin matrix is not listed for this member, and the entry is not it.
     expect(links.map((l) => l.href)).not.toContain("/administration/profile-access");

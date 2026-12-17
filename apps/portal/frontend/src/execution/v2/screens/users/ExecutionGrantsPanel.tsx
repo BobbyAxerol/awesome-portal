@@ -8,7 +8,7 @@
  * same idempotency key. Revoking asks for a confirmation that names the account and what it loses. An absent value is
  * said in words ("Not revoked"), never as a dash or a zero.
  */
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import {
   executionGrants, GRANT_ENVIRONMENTS, newIdempotencyKey,
@@ -52,11 +52,17 @@ export function ExecutionGrantsPanel({ client = executionGrants }: { client?: Gr
   const [notice, setNotice] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const formId = useId();
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
 
   const read = useCallback(() => {
     client.list().then(
-      (data) => setLoad({ phase: "ready", data }),
+      (data) => { if (mountedRef.current) setLoad({ phase: "ready", data }); },
       (error: unknown) => {
+        if (!mountedRef.current) return;
         const w = words(error);
         if (w.status === 404) setLoad({ phase: "off" });
         else if (w.status === 401 || w.status === 403) setLoad({ phase: "denied" });
