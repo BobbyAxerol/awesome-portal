@@ -337,7 +337,16 @@ describe("Back and Next skip the steps with nothing left to choose", () => {
     const patch = vi.fn();
     mount({ draft: bound({ alphaId: "", alphaVersionId: "" }), patch });
     fireEvent.change(screen.getByLabelText("Alpha"), { target: { value: ALPHA.alpha_id } });
-    expect(patch).toHaveBeenCalledWith({ alphaId: ALPHA.alpha_id, alphaVersionId: ALPHA.alpha_version_id, strategyId: "" });
+    expect(patch).toHaveBeenCalledWith({
+      alphaId: ALPHA.alpha_id,
+      alphaVersionId: ALPHA.alpha_version_id,
+      strategyId: "",
+      optimizationMode: "",
+      optimizationSchedule: "",
+      optunaTrials: "",
+      earlyStopping: "",
+      randomSeed: "",
+    });
   });
 
   it("the alpha select does not offer the receipt alphas that cannot create runs", () => {

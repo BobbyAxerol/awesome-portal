@@ -3079,10 +3079,10 @@ export function CandleReplayBody({
               canFold={{ previous: !inFlight && foldIndex > 0, next: !inFlight && foldIndex < segments.length - 1 && segments.length > 0 }}
               canTransition={{ previous: canTransition(-1), next: canTransition(1) }}
               acrossControl={
-                <span className="flex flex-wrap items-center gap-1.5">
+                <>
                   <AcrossSwitch across={across} />
                   <TradePaceSwitch enabled={tradePace} dwelling={snap.dwelling} onToggle={() => setTradePace((v) => !v)} />
-                </span>
+                </>
               }
             />
             <AcrossNotice across={across} />

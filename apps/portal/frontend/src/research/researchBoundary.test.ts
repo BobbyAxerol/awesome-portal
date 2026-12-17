@@ -71,10 +71,12 @@ describe("no internal identifier or direct source access on the Research surface
    * analyser or engine address, which is precisely what P07's handoff forbids.
    */
   const NETWORK_MODULES = [
+    "alphaAdmissionClient.ts",
     "alphaImportClient.ts",
     "foundationClient.ts",
     "preflightClient.ts",
     "progressClient.ts",
+    "runAttribution.ts",
     "runCreateClient.ts",
     "runLibraryClient.ts",
     "evidenceClient.ts",

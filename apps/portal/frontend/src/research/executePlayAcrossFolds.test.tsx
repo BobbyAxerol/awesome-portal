@@ -296,8 +296,12 @@ async function mountAcross(base: CurrentSourceReplay, options: ServerOptions = {
     statusText: () => q("[data-across-status]")?.textContent ?? "",
     playing: () => q("[data-transport]")?.getAttribute("data-playing") === "true",
     foldOnScreen: () => q("[data-band-fold]")?.textContent ?? "",
-    /** The playhead reaches the last loaded bar by itself. */
-    runToEnd: () => act(() => clock.advance(600_000)),
+    /** The playhead reaches the last loaded bar by itself (stepping past any Trade Pace dwells). */
+    runToEnd: () => act(() => {
+      for (let i = 0; i < 1000 && transport.getSnapshot().playing && clock.pending(); i += 1) {
+        clock.advance(2_000);
+      }
+    }),
     /** Let any stray request show itself before counting. */
     settle: () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 60)); }),
     total: () => server.spy.mock.calls.length,

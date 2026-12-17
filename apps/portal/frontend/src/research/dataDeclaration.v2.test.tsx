@@ -898,12 +898,12 @@ describe("the route", () => {
   }
   const entry = `/research/quantbt/runs/new?step=optimization&alpha=${ALPHA.alpha_id}&av=${ALPHA.alpha_version_id}`;
 
-  it("fills the trial count the profile fixes, and nothing the profile does not serve", async () => {
+  it("fills the trial count and required determinism seed the profile fixes", async () => {
     serve({ preflight: PREFLIGHT, catalog: V1 });
     await mountRoute(entry);
-    /* A fresh draft is a three-window one: p04 fixes one trial. */
+    /* A fresh draft is a three-window one: p04 fixes one trial and requires a determinism seed ("42"). */
     await waitFor(() => expect((screen.getByLabelText("Optuna trials") as HTMLInputElement).value).toBe("1"));
-    expect((screen.getByLabelText("Random seed") as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText("Random seed") as HTMLInputElement).value).toBe("42");
     expect(q("[data-profile-card]")!.getAttribute("data-profile-card")).toBe("p04.fixed-qualification.v1");
   });
 
