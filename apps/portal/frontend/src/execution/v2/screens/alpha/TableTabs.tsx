@@ -260,7 +260,7 @@ export function EvidenceTab({
                   <tr>
                     <th scope="row">Gate R1</th>
                     <td>
-                      <Link to={`/execution/requests/${encodeURIComponent(activeEvidence.r1ApprovalId)}`} className="exec-blk-id">
+                      <Link to={`/governance/approvals/${encodeURIComponent(activeEvidence.r1ApprovalId)}/r1`} className="exec-blk-id">
                         {activeEvidence.r1ApprovalId}
                       </Link>
                       {activeEvidence.r1Status ? (
@@ -273,7 +273,7 @@ export function EvidenceTab({
                   <tr>
                     <th scope="row">Gate R2</th>
                     <td>
-                      <Link to={`/execution/requests/${encodeURIComponent(activeEvidence.r2ApprovalId)}`} className="exec-blk-id">
+                      <Link to={`/governance/approvals/${encodeURIComponent(activeEvidence.r2ApprovalId)}/r2`} className="exec-blk-id">
                         {activeEvidence.r2ApprovalId}
                       </Link>
                       {activeEvidence.r2Status ? (
@@ -388,7 +388,13 @@ export function EvidenceTab({
               </label>
             </div>
             <div className="flex items-center gap-2">
-              <button type="submit" disabled={saving} data-action="save-research-link" className="border px-3 py-1 text-[11px] font-medium">
+              <button
+                type="submit"
+                disabled={saving}
+                title={saving ? "Saving research link to Core DB…" : "Save research link to Core DB"}
+                data-action="save-research-link"
+                className="border px-3 py-1 text-[11px] font-medium"
+              >
                 {saving ? "Saving…" : "Save link to Core DB"}
               </button>
               {saveMessage ? <span className="text-[11px]" data-research-link-status>{saveMessage}</span> : null}

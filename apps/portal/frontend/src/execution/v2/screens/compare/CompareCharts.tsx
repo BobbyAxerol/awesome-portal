@@ -1,4 +1,5 @@
 import { useId, useMemo, useState, type MouseEvent } from "react";
+import { AbsentValue } from "../../blocks";
 import { areaPath, fmtMoney, fmtNum, fmtShortTs, fmtSigned, minMax, polylinePath } from "../alpha/deepFormat";
 
 export interface CompareChartPoint {
@@ -167,26 +168,26 @@ export function CompareCharts({ subjects }: { subjects: readonly CompareChartSub
       label: "Return (%)",
       pctOf: (s: CompareChartSubject) =>
         s.returnPct === null ? null : Math.max(6, Math.min(100, ((s.returnPct + maxAbsRet) / (2 * maxAbsRet)) * 100)),
-      textOf: (s: CompareChartSubject) => (s.returnPct === null ? "N/A" : fmtSigned(s.returnPct, 2, "%")),
+      textOf: (s: CompareChartSubject) => (s.returnPct !== null ? fmtSigned(s.returnPct, 2, "%") : null),
     },
     {
       key: "drawdown",
       label: "DD resilience",
       pctOf: (s: CompareChartSubject) =>
         s.maxDrawdownPct === null ? null : Math.max(8, Math.min(100, (1 - Math.abs(s.maxDrawdownPct) / Math.max(0.5, maxAbsDd * 1.15)) * 100)),
-      textOf: (s: CompareChartSubject) => (s.maxDrawdownPct === null ? "N/A" : fmtNum(s.maxDrawdownPct, 2, "%")),
+      textOf: (s: CompareChartSubject) => (s.maxDrawdownPct !== null ? fmtNum(s.maxDrawdownPct, 2, "%") : null),
     },
     {
       key: "score",
       label: "Score (QBTS)",
       pctOf: (s: CompareChartSubject) => (s.score === null ? null : Math.max(4, Math.min(100, s.score))),
-      textOf: (s: CompareChartSubject) => (s.score === null ? "N/A" : `${fmtNum(s.score, 1)} / 100`),
+      textOf: (s: CompareChartSubject) => (s.score !== null ? `${fmtNum(s.score, 1)} / 100` : null),
     },
     {
       key: "winrate",
       label: "Winrate",
       pctOf: (s: CompareChartSubject) => (s.winRatePct === null ? null : Math.max(4, Math.min(100, s.winRatePct))),
-      textOf: (s: CompareChartSubject) => (s.winRatePct === null ? "N/A" : fmtNum(s.winRatePct, 1, "%")),
+      textOf: (s: CompareChartSubject) => (s.winRatePct !== null ? fmtNum(s.winRatePct, 1, "%") : null),
     },
   ];
 
@@ -362,7 +363,15 @@ export function CompareCharts({ subjects }: { subjects: readonly CompareChartSub
                     >
                       <i className="exec-cmpr-legdot" style={{ background: colorOf(subject) }} aria-hidden="true" />
                       <span>{subject.label}:</span>{" "}
-                      <strong>{val === null || val === undefined ? "—" : curveMode === "base100" ? fmtNum(val, 2) : fmtNum(val, 2, "%")}</strong>
+                      <strong>
+                        {val === null || val === undefined ? (
+                          <AbsentValue reason="No snapshot at cursor" />
+                        ) : curveMode === "base100" ? (
+                          fmtNum(val, 2)
+                        ) : (
+                          fmtNum(val, 2, "%")
+                        )}
+                      </strong>
                     </span>
                   );
                 })}
@@ -474,7 +483,7 @@ export function CompareCharts({ subjects }: { subjects: readonly CompareChartSub
                           }}
                         />
                       </div>
-                      <span className="exec-cmpr-fp-val">{text}</span>
+                      <span className="exec-cmpr-fp-val">{text ?? <AbsentValue reason="Not published" />}</span>
                     </div>
                   );
                 })}

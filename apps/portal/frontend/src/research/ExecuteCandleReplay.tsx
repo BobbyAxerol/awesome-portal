@@ -1847,7 +1847,7 @@ export function CandleOverviewStrip({
             left: `${x(Math.max(0, viewportRange.from))}%`,
             width: `${Math.max(0.6, x(Math.min(Math.max(0, n - 1), viewportRange.to)) - x(Math.max(0, viewportRange.from)))}%`,
             border: "1.5px solid var(--ink)",
-            background: "color-mix(in srgb, var(--accent) 12%, transparent)",
+            background: "var(--accent-wash)",
             borderRadius: 2,
           }}
           data-overview-viewport={`${viewportRange.from}-${viewportRange.to}`}

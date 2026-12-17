@@ -280,7 +280,7 @@ export function FleetTable({ rows, selectedKey, onOpen, empty, hidden, freshness
               value={obs.netPnl}
               currency={obs.currency}
               signed
-              title={`Observed Net PnL ${obs.netPnl} ${obs.currency} (Realized ${obs.realizedPnl ?? "—"} · Unrealized ${obs.unrealizedPnl ?? "—"})`}
+              title={`Observed Net PnL ${obs.netPnl} ${obs.currency} (Realized ${obs.realizedPnl ?? "not published"} · Unrealized ${obs.unrealizedPnl ?? "not published"})`}
             />
           );
         }

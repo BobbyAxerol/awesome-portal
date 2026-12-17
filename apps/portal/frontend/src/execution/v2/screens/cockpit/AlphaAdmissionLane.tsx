@@ -58,7 +58,7 @@ function flagForLifecycle(state: AlphaAdmissionLetterDto["version_lifecycle_stat
 }
 
 function formatTs(utcMs: number | null): string {
-  if (utcMs === null || !Number.isFinite(utcMs)) return "—";
+  if (utcMs === null || !Number.isFinite(utcMs)) return "Not recorded";
   return new Date(utcMs).toISOString().replace(/\.\d{3}Z$/, "Z").replace("T", " ");
 }
 
@@ -219,6 +219,7 @@ export function AlphaAdmissionLane({ onBack, api = alphaAdmissionApi }: AlphaAdm
               className="exec-ck-btn"
               onClick={() => void reload()}
               disabled={status === "loading" || busyAction !== null}
+              title={status === "loading" ? "Refreshing Alpha Admission Letters…" : busyAction !== null ? "Waiting for current decision to finish." : "Refresh Alpha Admission Letters"}
             >
               Refresh
             </button>
@@ -356,16 +357,16 @@ export function AlphaAdmissionLane({ onBack, api = alphaAdmissionApi }: AlphaAdm
                       </tr>
                       <tr>
                         <th scope="row">Timeframes</th>
-                        <td>{selected.technical_checklist.declared_timeframes.join(", ") || "—"}</td>
+                        <td>{selected.technical_checklist.declared_timeframes.join(", ") || "None declared"}</td>
                       </tr>
                       <tr>
                         <th scope="row">Required columns</th>
-                        <td>{selected.technical_checklist.required_columns.join(", ") || "—"}</td>
+                        <td>{selected.technical_checklist.required_columns.join(", ") || "None declared"}</td>
                       </tr>
                       <tr>
                         <th scope="row">Warmup / parameters</th>
                         <td>
-                          {selected.technical_checklist.warmup_bars ?? "—"} bars · {selected.technical_checklist.parameter_count} params
+                          {selected.technical_checklist.warmup_bars !== null ? `${selected.technical_checklist.warmup_bars} bars` : "Unspecified warmup"} · {selected.technical_checklist.parameter_count} params
                         </td>
                       </tr>
                       <tr>
@@ -405,7 +406,7 @@ export function AlphaAdmissionLane({ onBack, api = alphaAdmissionApi }: AlphaAdm
                             <tr key={ev.event_id}>
                               <td className="exec-ck-id">{ev.action}</td>
                               <td>@{ev.actor_username}</td>
-                              <td>{ev.note ?? "—"}</td>
+                              <td>{ev.note ?? "No rationale noted"}</td>
                               <td className="exec-ck-num">{formatTs(ev.created_at_utc_ms)}</td>
                             </tr>
                           ))}
@@ -465,6 +466,13 @@ export function AlphaAdmissionLane({ onBack, api = alphaAdmissionApi }: AlphaAdm
                             type="button"
                             className="exec-ck-adm-primary"
                             disabled={!canAccept}
+                            title={
+                              busyAction !== null
+                                ? "Waiting for current decision to finish."
+                                : trimmedDecisionNote.length > 0 && trimmedDecisionNote.length < 4
+                                  ? "Enter at least 4 characters or leave the note blank."
+                                  : "Accept and activate this Alpha version"
+                            }
                             onClick={() => void handleAccept()}
                           >
                             {busyAction === "accept" ? "Accepting..." : "Accept & Activate"}

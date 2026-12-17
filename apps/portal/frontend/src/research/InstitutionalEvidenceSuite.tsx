@@ -9,6 +9,7 @@ import { useMemo, useState } from "react";
 import type { EChartsOption } from "echarts";
 import { EChart } from "../charts/EChart";
 import { baseOption, chartTokens } from "../charts/theme";
+import { withAlpha } from "../styles/tokens";
 import {
   deriveInstitutionalAnalytics,
   type InstitutionalAnalyticsInput,
@@ -38,12 +39,12 @@ const MODE_BADGE: Record<Q130DetectedMode, { title: string; subtitle: string }> 
   portfolio_multi_symbol: { title: "Portfolio Multi-Symbol", subtitle: "Shared-Account Cross-Symbol Allocation" },
 };
 
-const REGIME_FILL: Record<string, string> = {
-  trend_up_low_vol: "rgba(34, 197, 94, 0.14)",
-  trend_up_high_vol: "rgba(16, 185, 129, 0.22)",
-  range_low_vol: "rgba(148, 163, 184, 0.14)",
-  trend_down_high_vol: "rgba(239, 68, 68, 0.18)",
-  stress_drawdown: "rgba(220, 38, 38, 0.26)",
+const REGIME_ALPHA: Record<string, { role: "good" | "inkFaint" | "bad"; alpha: number }> = {
+  trend_up_low_vol: { role: "good", alpha: 0.14 },
+  trend_up_high_vol: { role: "good", alpha: 0.22 },
+  range_low_vol: { role: "inkFaint", alpha: 0.14 },
+  trend_down_high_vol: { role: "bad", alpha: 0.18 },
+  stress_drawdown: { role: "bad", alpha: 0.26 },
 };
 
 const fmtUsd = (v: number) => `$${v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -149,7 +150,7 @@ export function InstitutionalEvidenceSuite({
     const markAreas = (bands ?? [])
       .filter((b) => Number.isFinite(b.startMs) && Number.isFinite(b.endMs) && b.endMs > b.startMs)
       .map((b) => [
-        { name: b.label, xAxis: b.startMs, itemStyle: { color: b.color ?? "rgba(70,130,180,0.08)" } },
+        { name: b.label, xAxis: b.startMs, itemStyle: { color: b.color ?? withAlpha(tokens.accent, 0.08) } },
         { xAxis: b.endMs },
       ]);
 
@@ -426,9 +427,10 @@ export function InstitutionalEvidenceSuite({
     const { rollingSeries, regimeSpans } = analytics;
     const areas = regimeSpans.map((sp) => {
       const highlighted = selectedRegime === null || selectedRegime === sp.regime;
-      const baseColor = REGIME_FILL[sp.regime] ?? "rgba(100,116,139,0.12)";
+      const spec = REGIME_ALPHA[sp.regime];
+      const baseColor = spec ? withAlpha(tokens[spec.role], spec.alpha) : withAlpha(tokens.inkFaint, 0.12);
       return [
-        { xAxis: sp.startMs, itemStyle: { color: highlighted ? baseColor : "rgba(0,0,0,0.015)" } },
+        { xAxis: sp.startMs, itemStyle: { color: highlighted ? baseColor : withAlpha(tokens.ink, 0.015) } },
         { xAxis: sp.endMs },
       ];
     });
@@ -447,7 +449,7 @@ export function InstitutionalEvidenceSuite({
         },
       ],
     });
-  }, [analytics, selectedRegime, tokens.accent]);
+  }, [analytics, selectedRegime, tokens.accent, tokens.bad, tokens.good, tokens.ink, tokens.inkFaint]);
 
   const regimeOption = useMemo<EChartsOption>(() => {
     const regs = analytics.regimeAnalytics;
@@ -669,7 +671,7 @@ export function InstitutionalEvidenceSuite({
             {
               value: axes.map((a) => a.score),
               name: "Institutional Profile",
-              areaStyle: { color: "rgba(37, 99, 235, 0.18)" },
+              areaStyle: { color: withAlpha(tokens.accent, 0.18) },
               lineStyle: { width: 2, color: tokens.accent },
               itemStyle: { color: tokens.accent },
             },

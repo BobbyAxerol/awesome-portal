@@ -267,6 +267,11 @@
 
   /* Scrim behind modal surfaces. A transparency, not a new hue. */
   --scrim: rgb(0 0 0 / 35%);
+  --accent-wash: rgba(15, 76, 92, 0.12);
+  --modal-backdrop: rgba(7, 10, 16, 0.72);
+  --modal-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+  --mask-ink-strong: rgba(0, 0, 0, 0.9);
+  --mask-ink-soft: rgba(0, 0, 0, 0.35);
 
   /* --- Motion ------------------------------------------------------------- */
   --motion-fast: 120ms;
@@ -383,6 +388,7 @@
   --shadow: var(--shadow-e1), var(--shadow-e2);
   --shadow-raised: var(--shadow-e2), var(--shadow-e3);
   --scrim: rgb(0 0 0 / 55%);
+  --accent-wash: rgba(127, 179, 196, 0.12);
   --halo-good: rgba(79, 176, 124, 0.16);
 
   /* Workstream identity re-stepped for the Operations surface (#161e2a) and
@@ -625,6 +631,7 @@
   --shadow: var(--shadow-e1), var(--shadow-e2);
   --shadow-raised: var(--shadow-e2), var(--shadow-e3);
   --scrim: rgb(0 0 0 / 65%);
+  --accent-wash: rgba(120, 169, 255, 0.12);
   --halo-good: rgba(66, 190, 101, 0.16);
 
   /* Flat geometry (DS §7): square corners everywhere, 1px hairlines. */

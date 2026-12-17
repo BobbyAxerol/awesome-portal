@@ -101,7 +101,7 @@ function aggregateTimelineBars(slice: readonly TimelinePt[], maxCandles = 84): {
 }
 
 function fmtPrice(val: number | null): string {
-  if (val === null || !Number.isFinite(val)) return "—";
+  if (val === null || !Number.isFinite(val)) return "Not published";
   return `$${val.toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
 }
 

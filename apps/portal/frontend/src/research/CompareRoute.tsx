@@ -151,6 +151,7 @@ function AlphaComparePicker({ workspaceId }: { workspaceId?: string }) {
           data-load-compare-alphas
           onClick={() => void loadWorkspaceAlphas()}
           disabled={loading}
+          title={loading ? "Loading workspace Alphas…" : alphas ? "Refresh workspace Alphas" : "Browse workspace Alphas"}
           className="mono rounded-[5px] border px-2.5 py-1 text-[10.5px] font-medium"
           style={{ borderColor: "var(--accent)", background: "var(--accent-soft)", color: "var(--accent)" }}
         >

@@ -248,7 +248,7 @@ function ActivityPanel({ ctx }: { ctx: TabCtx }) {
     { key: "when", label: "When · UTC", render: (r) => formatAsOf(r.tsMs as UtcEpochMs) },
     { key: "kind", label: "Event", render: (r) => <Flag kind={r.kindTone} label={r.kind} size="sm" /> },
     { key: "detail", label: "Details", render: (r) => r.detail },
-    { key: "amount", label: "Amount", numeric: true, render: (r) => (r.amount ? <Money value={r.amount} currency={r.currency} /> : <span className="exec-pf-dim">—</span>) },
+    { key: "amount", label: "Amount", numeric: true, render: (r) => (r.amount ? <Money value={r.amount} currency={r.currency} /> : <Absent />) },
   ];
   return (
     <SectionPanel title="Activity" aside={`${sorted.length} events`}>

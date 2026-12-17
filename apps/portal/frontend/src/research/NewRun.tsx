@@ -1549,6 +1549,7 @@ function RouteStep({
                       <button
                         type="button"
                         disabled={!ready}
+                        title={blockedReason ?? `Select ${row.routeId} route`}
                         data-capability-select={row.routeId}
                         onClick={() => {
                           const basePatch: Partial<RunDraft> = {

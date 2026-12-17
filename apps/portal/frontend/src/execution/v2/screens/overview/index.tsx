@@ -531,10 +531,10 @@ function deniedActions(status: string, accessHref: string | undefined, to: (href
   return status === "denied" && accessHref ? <Link className="exec-ov-link" to={to(accessHref)}>See what you can access</Link> : undefined;
 }
 
-function fmtSignedMoney(exact: string | null | undefined, ccy: string): { text: string; tone?: "positive" | "negative"; num: number | null } {
-  if (exact === null || exact === undefined || exact === "") return { text: "—", num: null };
+function fmtSignedMoney(exact: string | null | undefined, ccy: string): { text: string | null; tone?: "positive" | "negative"; num: number | null } {
+  if (exact === null || exact === undefined || exact === "") return { text: null, num: null };
   const n = Number(exact);
-  if (!Number.isFinite(n)) return { text: "—", num: null };
+  if (!Number.isFinite(n)) return { text: null, num: null };
   const base = seriesValueText({ unit: "MONEY", ratioScale: null, currency: ccy }, exact);
   const tone = signTone(n);
   return { text: withPlus(base, tone), tone, num: n };
@@ -548,7 +548,7 @@ function sharePercent(value: number, totalPositive: number): number | null {
 function ContributorAllocCell({ exact, ccy, sharePct }: { exact: string | null | undefined; ccy: string; sharePct: number | null }) {
   return (
     <td className="exec-ov-contrib-num">
-      <span>{exact ? seriesValueText({ unit: "MONEY", ratioScale: null, currency: ccy }, exact) : "—"}</span>
+      {exact ? <span>{seriesValueText({ unit: "MONEY", ratioScale: null, currency: ccy }, exact)}</span> : <AbsentValue reason="Not published" />}
       {sharePct !== null ? (
         <>
           <span className="exec-ov-sub exec-ov-contrib-id">{sharePct.toFixed(1)}% share</span>
@@ -566,7 +566,7 @@ function ContributorPnlCell({ exact, ccy, maxAbs }: { exact: string | null | und
   const barPct = maxAbs > 0 && pnl.num !== null ? Math.min(100, Math.round((Math.abs(pnl.num) / maxAbs) * 100)) : 0;
   return (
     <td className="exec-ov-contrib-num" data-tone={pnl.tone}>
-      <span title={exact ?? undefined}>{pnl.text}</span>
+      {pnl.text !== null ? <span title={exact ?? undefined}>{pnl.text}</span> : <AbsentValue reason="Not published" />}
       {maxAbs > 0 && pnl.num !== null ? (
         <span className="exec-ov-bar-track" aria-hidden="true">
           <span className="exec-ov-bar" data-neg={pnl.num < 0 ? "true" : undefined} style={{ width: `${barPct}%` }} />
@@ -637,7 +637,7 @@ function ObservedOverviewContributors({
               sorted.map((p) => {
                 const retNum = p.returnFraction !== null && p.returnFraction !== "" ? Number(p.returnFraction) : NaN;
                 const retTone = Number.isFinite(retNum) ? signTone(retNum) : undefined;
-                const retText = Number.isFinite(retNum) ? `${retNum > 0 ? "+" : ""}${(retNum * 100).toFixed(2)}%` : "—";
+                const retText = Number.isFinite(retNum) ? `${retNum > 0 ? "+" : ""}${(retNum * 100).toFixed(2)}%` : null;
                 return (
                   <tr key={p.portfolioId}>
                     <th scope="row">
@@ -651,7 +651,7 @@ function ObservedOverviewContributors({
                     <td className="exec-ov-contrib-part">{ccy} · {p.environments.map((e) => ENV_WORD[e] ?? humanize(e)).join("/")}</td>
                     <ContributorAllocCell exact={p.allocatedTotal} ccy={ccy} sharePct={sharePercent(Number(p.allocatedTotal ?? 0), totalAlloc)} />
                     <ContributorPnlCell exact={p.netPnl} ccy={ccy} maxAbs={maxAbsPnl} />
-                    <td className="exec-ov-contrib-num" data-tone={retTone}>{retText}</td>
+                    <td className="exec-ov-contrib-num" data-tone={retTone}>{retText ?? <AbsentValue reason="Not published" />}</td>
                     <td className="exec-ov-contrib-num">
                       {p.observedScore ? `${p.observedScore.score} · ${humanize(p.observedScore.band)}` : humanize(p.state)}
                     </td>
@@ -1462,8 +1462,9 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
                 {!publishes(statements, "current_budget") && obsEntries.some(([, v]) => v.hasBudget && v.uncappedPortfolioCount === 0 && v.hasAllocated && v.budget > 0) ? (
                   <div className="exec-ov-cap-meters" aria-label="Observed capital utilization">
                     {obsEntries.filter(([, v]) => v.hasBudget && v.uncappedPortfolioCount === 0 && v.hasAllocated && v.budget > 0).map(([ccy, v]) => {
-                      const pct = Math.max(0, Math.min(100, Math.round((v.allocated / v.budget) * 1000) / 10));
-                      const allocText = seriesValueText({ unit: "MONEY", ratioScale: null, currency: ccy }, String(v.allocated));
+                      const meterUsed = v.allocated;
+                      const pct = Math.max(0, Math.min(100, Math.round((meterUsed / v.budget) * 1000) / 10));
+                      const allocText = seriesValueText({ unit: "MONEY", ratioScale: null, currency: ccy }, String(meterUsed));
                       const budgetText = seriesValueText({ unit: "MONEY", ratioScale: null, currency: ccy }, String(v.budget));
                       return (
                         <div key={`cap-meter-${ccy}`} className="exec-ov-cap-meter">
@@ -1474,7 +1475,7 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
                           <div className="exec-ov-cap-meter-track" role="meter" aria-label={`Allocated of budget (${ccy})`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-valuetext={`${allocText} of ${budgetText}`}>
                             <span className="exec-ov-cap-meter-fill" style={{ width: `${pct}%` }} />
                           </div>
-                          <div className="exec-ov-cap-meter-sub">{allocText} / {budgetText}</div>
+                          <div className="exec-ov-cap-meter-sub">{allocText} of {budgetText}</div>
                         </div>
                       );
                     })}
@@ -1482,8 +1483,9 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
                 ) : !publishes(statements, "current_budget") && obsEntries.some(([, v]) => (!v.hasBudget || v.uncappedPortfolioCount > 0) && v.hasAllocated && v.hasNetExternal && v.netExternal > 0) ? (
                   <div className="exec-ov-cap-meters" aria-label="Observed allocation ratio">
                     {obsEntries.filter(([, v]) => (!v.hasBudget || v.uncappedPortfolioCount > 0) && v.hasAllocated && v.hasNetExternal && v.netExternal > 0).map(([ccy, v]) => {
-                      const pct = Math.max(0, Math.min(100, Math.round((v.allocated / v.netExternal) * 1000) / 10));
-                      const allocText = seriesValueText({ unit: "MONEY", ratioScale: null, currency: ccy }, String(v.allocated));
+                      const meterUsed = v.allocated;
+                      const pct = Math.max(0, Math.min(100, Math.round((meterUsed / v.netExternal) * 1000) / 10));
+                      const allocText = seriesValueText({ unit: "MONEY", ratioScale: null, currency: ccy }, String(meterUsed));
                       const fundedText = seriesValueText({ unit: "MONEY", ratioScale: null, currency: ccy }, String(v.netExternal));
                       return (
                         <div key={`cap-funded-${ccy}`} className="exec-ov-cap-meter">
@@ -1494,7 +1496,7 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
                           <div className="exec-ov-cap-meter-track" role="meter" aria-label={`Allocated vs Net funded (${ccy})`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-valuetext={`${allocText} of ${fundedText}`}>
                             <span className="exec-ov-cap-meter-fill" style={{ width: `${pct}%` }} />
                           </div>
-                          <div className="exec-ov-cap-meter-sub">{allocText} allocated / {fundedText} net funded · no budget cap</div>
+                          <div className="exec-ov-cap-meter-sub">{allocText} allocated of {fundedText} net funded · no budget cap</div>
                         </div>
                       );
                     })}

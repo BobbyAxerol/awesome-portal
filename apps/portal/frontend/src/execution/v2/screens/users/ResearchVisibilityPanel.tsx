@@ -10,7 +10,7 @@ import {
   type ResearchVisibilityScope,
 } from "../../../../features/admin/researchVisibilityApi";
 import { PanelSkeleton, PanelState } from "../../../components/states";
-import { SectionPanel } from "../../blocks";
+import { AbsentValue, SectionPanel } from "../../blocks";
 import { CardsTable } from "../../cardsTable";
 import { formatInstant } from "../../boundary";
 import { Flag } from "../../Flag";
@@ -293,8 +293,8 @@ export function ResearchVisibilityPanel({ client = researchVisibility }: { clien
               key: "note",
               label: "Note",
               render: (g) => (
-                <span className="exec-rv-note-cell" title={g.note ?? undefined}>
-                  {g.note ?? "—"}
+                <span className="exec-rv-note-cell" title={g.note ?? "No note"}>
+                  {g.note ?? <AbsentValue reason="No note" />}
                 </span>
               ),
             },

@@ -136,7 +136,7 @@ function equityFlowContext(
   const decomposition = hasFlowDelta && sameCurrency && cf ? (
     <p className="exec-pf-note" data-testid="equity-flow-breakdown">
       External capital movements included in equity delta: Initial{" "}
-      {cf.initialFunds ? <Money value={cf.initialFunds} currency={ccy} /> : "—"}
+      {cf.initialFunds ? <Money value={cf.initialFunds} currency={ccy} /> : <AbsentValue reason="Not published" />}
       {hasNonZeroDigits(cf.addedFunds) ? <> · Added <Money value={cf.addedFunds} currency={ccy} /></> : null}
       {hasNonZeroDigits(cf.returnedCapital) ? <> · Returned <Money value={cf.returnedCapital} currency={ccy} /></> : null}
       {cf.netPnl || ctx.observedPortfolio?.netPnl ? <> · Trading Net PnL <Money value={cf.netPnl ?? ctx.observedPortfolio?.netPnl ?? "0"} currency={ccy} signed /></> : null}
@@ -388,7 +388,7 @@ function summarizePfFlowEvents(events: readonly ObservedCapitalFlowEvent[] | und
   return { short, title };
 }
 
-const SHARE_PALETTE = ["var(--accent)", "#3b82f6", "#22c55e", "#f59e0b", "#a855f7", "#ec4899"] as const;
+const SHARE_PALETTE = ["var(--accent)", "var(--series)", "var(--good)", "var(--series-3)", "var(--series-sim)", "var(--series-4)"] as const;
 
 function ObservedShareBar({ alphas, currency }: { alphas: readonly ObservedCapitalFlowAlpha[]; currency: string }) {
   const active = alphas
@@ -724,7 +724,7 @@ function CapitalCard({ ctx }: { ctx: TabCtx }) {
             <span className="exec-pf-cap-meter-fill" style={{ width: `${fundedUtilPct}%` }} />
           </div>
           <div className="exec-pf-cap-meter-sub">
-            <Money value={obs.allocatedTotal!} currency={ccy} /> allocated / <Money value={obs.netExternalFlows ?? obs.capitalFlow.netExternalFlows!} currency={ccy} /> net funded · no cap set
+            <Money value={obs.allocatedTotal!} currency={ccy} /> allocated of <Money value={obs.netExternalFlows ?? obs.capitalFlow.netExternalFlows!} currency={ccy} /> net funded · no cap set
           </div>
         </div>
       ) : null}

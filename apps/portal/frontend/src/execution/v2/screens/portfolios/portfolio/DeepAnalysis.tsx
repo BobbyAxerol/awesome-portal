@@ -251,7 +251,7 @@ export function PortfolioDeepAnalysis({ portfolioLabel, observedDeep }: Props) {
                             className="exec-da-cell exec-da-cell-interactive"
                             data-tone={tone}
                             data-selected={hoverPair?.i === i && hoverPair?.j === j ? "true" : undefined}
-                            title={`${row.label} vs ${col.label}: ${val ?? "N/A"} (n=${nPts}h)`}
+                            title={`${row.label} vs ${col.label}: ${val !== null ? val : "not published"} (n=${nPts}h)`}
                             onMouseEnter={() => setHoverPair({ i, j })}
                             onMouseLeave={() => setHoverPair(null)}
                           >

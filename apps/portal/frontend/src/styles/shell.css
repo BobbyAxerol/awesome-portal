@@ -1723,7 +1723,7 @@ html {
     linear-gradient(to bottom, var(--line-soft) 1px, transparent 1px);
   background-size: 40px 40px;
   opacity: 0.35;
-  mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.9) 35%, rgba(0, 0, 0, 0.35) 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, var(--mask-ink-strong) 35%, var(--mask-ink-soft) 100%);
 }
 .auth-plate-svg {
   position: absolute;
@@ -2428,7 +2428,7 @@ html {
   position: fixed;
   inset: 0;
   z-index: 120;
-  background: rgba(7, 10, 16, 0.72);
+  background: var(--modal-backdrop);
   backdrop-filter: blur(2px);
   display: flex;
   align-items: center;
@@ -2444,8 +2444,8 @@ html {
   max-height: calc(100vh - 40px);
   overflow-y: auto;
   border-radius: var(--radius-md);
-  background: var(--paper-raised, var(--raised, #121722));
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+  background: var(--paper-raised);
+  box-shadow: var(--modal-shadow);
 }
 
 /* The confirmation. It is a panel in the flow rather than an overlay: an
@@ -2782,7 +2782,7 @@ html {
   border-top: 2px solid var(--accent);
 }
 .access-gate-head[data-domain="research"] {
-  border-top: 2px solid var(--env-research, #60a5fa);
+  border-top: 2px solid var(--env-research);
 }
 .access-gate-head[data-domain="governance"] {
   border-top: 2px solid var(--warn);

@@ -4146,6 +4146,166 @@
    "owner": "claude",
    "test_owner": "claude",
    "evidence": "Per-profile execution projection lag signal (OK/LAGGING/STALE by snapshot age; thresholds EXECUTION_PROJECTION_LAG_*); always 200, readyz unchanged; polled by scripts/projection-lag-check.sh; no frontend consumer."
+  },
+  {
+   "route": "GET /api/admin/research-visibility/self",
+   "controller": "admin/research-visibility-self.controller.ts",
+   "interaction_class": "AUTO_READ",
+   "consumer": "UsersScreen,NewRunScreen",
+   "unused_capability": false,
+   "owner": "codex",
+   "test_owner": "codex",
+   "evidence": "Self-scoped cross-workspace Research visibility summary for the authenticated actor."
+  },
+  {
+   "route": "GET /api/admin/research-visibility",
+   "controller": "admin/research-visibility.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "UsersScreen,ProfileAccessScreen",
+   "unused_capability": false,
+   "owner": "codex",
+   "test_owner": "codex",
+   "evidence": "Admin view of cross-workspace Research visibility grants (Owner/delegated Manager)."
+  },
+  {
+   "route": "POST /api/admin/research-visibility",
+   "controller": "admin/research-visibility.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "UsersScreen,ProfileAccessScreen",
+   "unused_capability": false,
+   "owner": "codex",
+   "test_owner": "codex",
+   "evidence": "Create or update a cross-workspace Research visibility grant with Origin/CSRF, idempotency, and step-up."
+  },
+  {
+   "route": "DELETE /api/admin/research-visibility/:username",
+   "controller": "admin/research-visibility.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "UsersScreen,ProfileAccessScreen",
+   "unused_capability": false,
+   "owner": "codex",
+   "test_owner": "codex",
+   "evidence": "Revoke a cross-workspace Research visibility grant for the named account with step-up verification."
+  },
+  {
+   "route": "GET /api/v1/execution/observed/alphas/archived",
+   "controller": "execution-v2/observed-read.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "FleetScreen",
+   "unused_capability": false,
+   "owner": "codex",
+   "test_owner": "codex",
+   "evidence": "Observed archived alphas register aggregated across authorized execution environments for the Archived tab."
+  },
+  {
+   "route": "GET /api/v1/execution/observed/alphas/:alphaId/deep",
+   "controller": "execution-v2/observed-read.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "Alpha360Screen",
+   "unused_capability": false,
+   "owner": "codex",
+   "test_owner": "codex",
+   "evidence": "Observed Alpha 360 deep analysis metrics (MAE/MFE, edge ratio horizons, BTC/ETH correlation, regime fit)."
+  },
+  {
+   "route": "GET /api/v1/execution/observed/portfolios/:portfolioId/deep",
+   "controller": "execution-v2/observed-read.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "Portfolio360Screen",
+   "unused_capability": false,
+   "owner": "codex",
+   "test_owner": "codex",
+   "evidence": "Observed Portfolio 360 QuantBT 1.3.0 APF deep analysis (dependence matrices, Leave-One-Out marginal impact, risk contribution)."
+  },
+  {
+   "route": "GET /api/v1/execution/observed/alphas/:alphaId/research-link",
+   "controller": "execution-v2/observed-read.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "Alpha360Screen",
+   "unused_capability": false,
+   "owner": "codex",
+   "test_owner": "codex",
+   "evidence": "Read Execution-to-Research lineage binding (backtest run, release candidate, R1/R2 approval links) for an Alpha."
+  },
+  {
+   "route": "POST /api/v1/execution/observed/alphas/:alphaId/research-link",
+   "controller": "execution-v2/observed-read.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "Alpha360Screen",
+   "unused_capability": false,
+   "owner": "codex",
+   "test_owner": "codex",
+   "evidence": "Persist or update an explicit Execution Alpha to QuantBT Research run/approval link in Core DB."
+  },
+  {
+   "route": "GET /api/v1/research/alpha-admissions/letters",
+   "controller": "research/alpha-admission.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "AlphaImportScreen,ApprovalInboxScreen",
+   "unused_capability": false,
+   "owner": "codex",
+   "test_owner": "codex",
+   "evidence": "List Alpha Admission Letters and technical checklist audit events for Bobby/Stan governance review."
+  },
+  {
+   "route": "POST /api/v1/research/alpha-admissions/letters",
+   "controller": "research/alpha-admission.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "AlphaImportScreen",
+   "unused_capability": false,
+   "owner": "codex",
+   "test_owner": "codex",
+   "evidence": "Submit an imported Alpha Admission Letter requesting Bobby/Stan review to unlock executable profiles."
+  },
+  {
+   "route": "POST /api/v1/research/alpha-admissions/letters/:letter_id/accept",
+   "controller": "research/alpha-admission.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "ApprovalInboxScreen",
+   "unused_capability": false,
+   "owner": "codex",
+   "test_owner": "codex",
+   "evidence": "Accept a pending Alpha Admission Letter and activate the imported Alpha version (Bobby/Stan reviewer only)."
+  },
+  {
+   "route": "POST /api/v1/research/alpha-admissions/letters/:letter_id/reject",
+   "controller": "research/alpha-admission.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "ApprovalInboxScreen",
+   "unused_capability": false,
+   "owner": "codex",
+   "test_owner": "codex",
+   "evidence": "Reject a pending Alpha Admission Letter with mandatory reviewer rationale (Bobby/Stan reviewer only)."
+  },
+  {
+   "route": "POST /api/v1/research/alpha-admissions/versions/:alpha_version_id/archive",
+   "controller": "research/alpha-admission.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "ApprovalInboxScreen",
+   "unused_capability": false,
+   "owner": "codex",
+   "test_owner": "codex",
+   "evidence": "Archive an Alpha version across workspaces with audit rationale (Bobby/Stan reviewer only)."
+  },
+  {
+   "route": "POST /api/v1/research/alpha-admissions/versions/:alpha_version_id/retire",
+   "controller": "research/alpha-admission.controller.ts",
+   "interaction_class": "PORTAL_MUTATION",
+   "consumer": "ApprovalInboxScreen",
+   "unused_capability": false,
+   "owner": "codex",
+   "test_owner": "codex",
+   "evidence": "Retire an Alpha version permanently across workspaces with audit rationale (Bobby/Stan reviewer only)."
+  },
+  {
+   "route": "GET /api/v1/quantbt/runs/:runId/attribution",
+   "controller": "research/run-attribution.controller.ts",
+   "interaction_class": "INTERACTION_READ",
+   "consumer": "RunLibraryScreen,EvidenceFlowScreen",
+   "unused_capability": false,
+   "owner": "codex",
+   "test_owner": "codex",
+   "evidence": "Read cross-workspace attribution metadata (submitter, workspace owner, summary metrics) for a durable QuantBT run."
   }
  ],
  "phase_2_round_2": "The mirror recorded gaps and conflicts that no route and no screen read. This publishes the aggregate only: entity_key, row_id and the payload digests stay in the database.",
