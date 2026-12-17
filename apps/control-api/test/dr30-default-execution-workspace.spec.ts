@@ -182,9 +182,19 @@ describe("DR-30 SessionGuard", () => {
     { method: "GET", url: "/api/v1/execution/profiles/paper/stream" },
     { method: "POST", url: "/api/v1/execution/observed/alphas/a1/research-link" },
   ])("explicit member of BOUND resolves shared projection workspace on %s %s while keeping viewer personal", async (req) => {
-    const f = guardFixture([], req, cfg({ FEATURE_EXECUTION_DEFAULT_WORKSPACE_GRANTS: "false" }), true);
+    const f = guardFixture([], req, cfg({ FEATURE_EXECUTION_DEFAULT_WORKSPACE_GRANTS: "false", FEATURE_EXECUTION_LOCAL_PROJECTION: "true" }), true);
     await expect(f.guard.canActivate(f.context)).resolves.toBe(true);
     expect(f.req).toMatchObject({ portalWorkspaceId: BOUND, portalViewerWorkspaceId: PERSONAL, portalUser: f.user });
+  });
+  it("explicit member of BOUND keeps personal workspace when FEATURE_EXECUTION_LOCAL_PROJECTION is false", async () => {
+    const f = guardFixture(
+      [],
+      { method: "POST", url: "/api/v1/execution/governance/approvals" },
+      cfg({ FEATURE_EXECUTION_DEFAULT_WORKSPACE_GRANTS: "false", FEATURE_EXECUTION_LOCAL_PROJECTION: "false" }),
+      true,
+    );
+    await expect(f.guard.canActivate(f.context)).resolves.toBe(true);
+    expect(f.req).toMatchObject({ portalWorkspaceId: PERSONAL, portalViewerWorkspaceId: PERSONAL, portalUser: f.user });
   });
   it("explicit member of BOUND keeps personal workspace on non-execution routes like /api/runs", async () => {
     const f = guardFixture([], { method: "GET", url: "/api/runs" }, cfg(), true);

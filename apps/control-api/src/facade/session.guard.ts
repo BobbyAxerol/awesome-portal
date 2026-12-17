@@ -109,9 +109,13 @@ export class SessionGuard implements CanActivate {
       if (!coreExecutionRead(request.url.split("?")[0])) workspaceId = configured;
     }
     // Explicit members of the shared execution projection workspace (e.g. delegated Managers like stan) resolve directly
-    // to it across all execution routes (reads, writes, governance, realtime streams), while keeping their personal workspace
-    // in `portalViewerWorkspaceId`. Non-members fall through to DR-30's GET-only scoped review grant below.
-    const configuredExecutionWs = this.config?.EXECUTION_LOCAL_PROJECTION_WORKSPACE_ID;
+    // to it across all execution routes (reads, writes, governance, realtime streams) while local projection is enabled,
+    // keeping their personal workspace in `portalViewerWorkspaceId`. Non-members fall through to DR-30's GET-only scoped
+    // review grant below.
+    const configuredExecutionWs =
+      this.config?.FEATURE_EXECUTION_LOCAL_PROJECTION === "true"
+        ? this.config?.EXECUTION_LOCAL_PROJECTION_WORKSPACE_ID
+        : undefined;
     if (
       executionRead &&
       !nativeReview &&
