@@ -300,7 +300,7 @@ describe("shell flag on: the address names no workspace (BE-P7 self-context)", (
   });
 
   it("AMBIGUOUS: the candidates are offered in the order published, nothing is read until the member chooses, and the choice goes in the address", async () => {
-    const { state } = await mount("/execution?env=paper", ON, ctx("AMBIGUOUS_SEVERAL_WITH_GRANT_RECORDS"));
+    const { state } = await mount("/execution?env=sandbox", ON, ctx("AMBIGUOUS_SEVERAL_WITH_GRANT_RECORDS"));
     const group = await within(rail()).findByRole("group", { name: "Workspaces" });
     expect(within(group).getAllByRole("button").map((button) => button.textContent)).toEqual(["ws_TEST_ONLY_a", "ws_TEST_ONLY_b"]);
     expect(rail().firstElementChild?.getAttribute("data-selfnav")).toBe("choose");
@@ -309,8 +309,8 @@ describe("shell flag on: the address names no workspace (BE-P7 self-context)", (
     expect(railLabels()).not.toContain("Portfolios");
 
     fireEvent.click(within(group).getByRole("button", { name: "ws_TEST_ONLY_b" }));
-    expect(screen.getByTestId("where").textContent).toBe("/execution?env=paper&workspace_id=ws_TEST_ONLY_b");
-    await waitFor(() => expect(state.asked).toEqual(["?workspace_id=ws_TEST_ONLY_b&environment=paper"]));
+    expect(screen.getByTestId("where").textContent).toBe("/execution?env=sandbox&workspace_id=ws_TEST_ONLY_b");
+    await waitFor(() => expect(state.asked).toEqual(["?workspace_id=ws_TEST_ONLY_b&environment=sandbox"]));
     await waitFor(() => expect(railLabels()).toContain("Portfolios"));
     expect(within(rail()).queryByRole("group", { name: "Workspaces" })).toBeNull();
     expect(state.contextAsked).toHaveLength(1); // the address has a workspace now
