@@ -65,6 +65,9 @@ python3 "${ROOT_DIR}/scripts/test_execution_n17a_readiness.py"
 for volume in "${PRIMARY_VOLUME}" "${ARCHIVE_VOLUME}" "${BASE_VOLUME}" "${RESTORE_VOLUME}"; do
   "${DOCKER[@]}" volume create --label "io.primus.test.owner=${RESOURCE_PREFIX}" --label io.primus.test.family=n17a "${volume}" >/dev/null
 done
+if ! "${DOCKER[@]}" image inspect "${POSTGRES_IMAGE}" >/dev/null 2>&1; then
+  "${DOCKER[@]}" pull "${POSTGRES_IMAGE}" >/dev/null
+fi
 "${DOCKER[@]}" run --rm --pull never --label "io.primus.test.owner=${RESOURCE_PREFIX}" --label io.primus.test.family=n17a --network none --cpus .5 --memory 256m --pids-limit 64 \
   -v "${ARCHIVE_VOLUME}:/archive" \
   -v "${BASE_VOLUME}:/base" \

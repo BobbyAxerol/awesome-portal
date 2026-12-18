@@ -75,7 +75,7 @@
     {
       "id": "n17a_dr_harness",
       "file": "scripts/execution-n17a-production-dr-test.sh",
-      "sha256": "sha256:2b5671285267759a0ed885265ce97849273c244b78d78966ab85da77fe61c71e"
+      "sha256": "sha256:7e582aa2636098a5461cc59063e74b07892845264af1c6e9bbdd9e45902e7b6f"
     },
     {
       "id": "n17b_current_acceptance",
