@@ -145,7 +145,19 @@ PY
 "${ROOT_DIR}/scripts/execution-n20-screen-bff-test.sh"
 "${ROOT_DIR}/scripts/execution-n26-n27-test.sh"
 "${ROOT_DIR}/scripts/contracts-test.sh"
-if [[ "${CI:-false}" == "true" || "${PORTAL_VERIFY_FULL_CONTROL_API:-0}" == "1" ]]; then
+if [[ "${PORTAL_VERIFY_FULL_CONTROL_API:-0}" == "1" ]]; then
+  "${ROOT_DIR}/scripts/control-api-test.sh"
+elif [[ "${GITHUB_ACTIONS:-false}" == "true" ]]; then
+  # .github/workflows/ci.yml Step 9 (Test Control API) runs the full 894-file
+  # ./scripts/control-api-test.sh immediately after Step 6 inside the same
+  # 180-minute integration job; repeating the ~95m full suite here would exceed
+  # the job timeout. Run the 4 Phase 2 focused specs inside Step 6 instead.
+  "${ROOT_DIR}/scripts/control-api-test.sh" \
+    test/canary-control-room.spec.ts \
+    test/execution-operations.spec.ts \
+    test/execution-analytics.spec.ts \
+    test/profile-screen-composer.spec.ts
+elif [[ "${CI:-false}" == "true" ]]; then
   "${ROOT_DIR}/scripts/control-api-test.sh"
 else
   mapfile -t _control_api_specs < <(python3 - "${ROOT_DIR}" <<'PY'
