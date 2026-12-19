@@ -21,7 +21,7 @@ def test_old_qualification_is_never_implicit_or_production(monkeypatch):
     monkeypatch.setenv("PORTAL_ENV", "local")
     monkeypatch.setenv("PORTAL_RESEARCH_ENGINE_QUALIFICATION_VERSION", "1.1.0")
     assert validate_engine_qualification_binding(binding, **kwargs) == "1.1.0"
-    assert QuantBTGateway()._expected_version == "1.1.1"
+    assert QuantBTGateway()._expected_version == "1.3.0"
     assert QuantBTGateway(expected_version="1.1.0")._expected_version == "1.1.0"
     with pytest.raises(ValueError, match="EXACT_LOCAL"):
         validate_engine_qualification_binding({**binding, "native_version": "0.4.2"}, **kwargs)
@@ -59,4 +59,4 @@ def test_confined_old_child_requires_the_supervisor_exact_binding_hash(monkeypat
     monkeypatch.setenv("RESEARCH_ENGINE_QUALIFICATION_CHILD_BINDING_SHA256", ENGINE_110_QUALIFICATION_BINDING_DIGEST)
     assert validate_engine_qualification_binding(binding, **kwargs) == "1.1.0"
     assert QuantBTGateway(expected_version="1.1.0", confined_qualification_child=True)._expected_version == "1.1.0"
-    assert QuantBTGateway()._expected_version == "1.1.1"
+    assert QuantBTGateway()._expected_version == "1.3.0"

@@ -325,10 +325,10 @@ def research_child_importable(python: str | None = None) -> bool:
 
 def backend_runtime_available(python: str | None = None) -> bool:
     """The full portal backend runtime: research_child and the portal_api.services package (jsonschema, …)."""
-    code = ("import sys; sys.path.append(sys.argv[1]); import portal_api.workers.research_child as m; "
+    code = ("import sys; sys.path.extend(sys.argv[1:]); import portal_api.workers.research_child as m; "
             "import portal_api.services.research_alpha_definition; assert callable(m._load_imported_entrypoint)")
-    proc = subprocess.run([python or sys.executable, "-I", "-B", "-c", code, str(BACKEND_SRC)], capture_output=True,
-                          text=True, timeout=120)
+    proc = subprocess.run([python or sys.executable, "-I", "-B", "-c", code, str(BACKEND_SRC), str(BACKEND_SRC.parents[1])],
+                          capture_output=True, text=True, timeout=120)
     return proc.returncode == 0
 
 

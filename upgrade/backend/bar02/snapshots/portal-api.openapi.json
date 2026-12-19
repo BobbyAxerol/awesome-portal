@@ -2515,12 +2515,18 @@
             "type": "string"
           },
           "engine_release_id": {
-            "const": "er_quantbt_111",
+            "enum": [
+              "er_quantbt_111",
+              "er_quantbt_130"
+            ],
             "title": "Engine Release Id",
             "type": "string"
           },
           "engine_version": {
-            "const": "1.1.1",
+            "enum": [
+              "1.1.1",
+              "1.3.0"
+            ],
             "title": "Engine Version",
             "type": "string"
           },
@@ -3836,7 +3842,7 @@
                     }
                   ]
                 },
-                "maxProperties": 12,
+                "maxProperties": 64,
                 "type": "object"
               },
               {

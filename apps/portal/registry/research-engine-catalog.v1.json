@@ -1165,8 +1165,8 @@
         },
         "support_matrix": {
           "function": "arbitrage_support_matrix",
-          "executable": 6,
-          "total": 9,
+          "executable": 5,
+          "total": 10,
           "rows": [
             {
               "spec_id": "BasisArbitrageSpec",
@@ -1174,6 +1174,13 @@
               "backends": "native_event,native_vectorized,nautilus",
               "route": "run_basis_arbitrage",
               "detail": "target_notional_to_base_qty or target_base_qty; linear contracts only"
+            },
+            {
+              "spec_id": "FamilyExecutionSpec",
+              "status": "opt_in_local_source_candidate",
+              "backends": "rust; accounting_backend=native_currency_v1",
+              "route": "existing_native_financial_orders",
+              "detail": "explicit native lots/currency counts; no legacy spec translation"
             },
             {
               "spec_id": "StatArbPairSpec",
@@ -1198,10 +1205,10 @@
             },
             {
               "spec_id": "SpotPerpCashCarrySpec",
-              "status": "supported",
-              "backends": "native_event,native_vectorized",
-              "route": "run_package_arbitrage",
-              "detail": "target_notional_to_base_qty or target_base_qty"
+              "status": "schema_only",
+              "backends": "none",
+              "route": "schema_only",
+              "detail": "native lots/currency counts require a separate family request"
             },
             {
               "spec_id": "IndexBasketArbSpec",

@@ -143,7 +143,7 @@ describe("P09 published Research foundation contract", () => {
       historical_identity: { release_id: "er_quantbt_108", facts_state: "NOT_PUBLISHED" } });
     const current = fixture("research-foundation.atlas-current.valid.json");
     expect(current).toMatchObject({ selected_release_kind: "CURRENT", historical_identity: null,
-      atlas: { manifest_revision: 7, modes: expect.any(Array), routes: expect.any(Array) } });
+      atlas: { manifest_revision: 8, modes: expect.any(Array), routes: expect.any(Array) } });
     expect(current.atlas.modes).toHaveLength(5);
     expect(current.atlas.routes).toHaveLength(14);
     expect(current.atlas.claims).toHaveLength(7);
@@ -281,8 +281,8 @@ describe("P09 published Research foundation contract", () => {
     const byId = Object.fromEntries(atlas.routes.map((route: any) => [route.route_id, route]));
     expect(byId.signal_notional.status_word).toBe("DEFAULT");
     expect(byId.options.status_word).toBe("DEFERRED");
-    expect(byId.arbitrage.engine_facts.support_matrix).toMatchObject({ function: "arbitrage_support_matrix", executable: 6, total: 9 });
-    expect(byId.arbitrage.status_word).toBe("6/9");
+    expect(byId.arbitrage.engine_facts.support_matrix).toMatchObject({ function: "arbitrage_support_matrix", executable: 5, total: 10 });
+    expect(byId.arbitrage.status_word).toBe("5/10");
     expect(byId.fill_replay.engine_facts.method).toBe("tape");
     expect(byId.portfolio.engine_facts.route_params.group).toBe("portfolio");
     for (const claim of atlas.claims) expect(claim.qualifier.level_description).toMatch(/^[a-z_]+$/);

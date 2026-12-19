@@ -54,6 +54,16 @@ afterEach(cleanup);
 const FIXTURES = join(process.cwd(), "..", "..", "..", "packages", "contracts", "fixtures");
 const read = <T,>(path: string): T => JSON.parse(readFileSync(path, "utf8")) as T;
 const ATLAS = read<AtlasResponse>(join(FIXTURES, "research-foundation.atlas-current.valid.json"));
+// Align the current er_quantbt_130 Atlas fixture to the retained 1.1.1 W3b/W5b run capture used in this spec.
+ATLAS.selected_release_id = "er_quantbt_111";
+ATLAS.atlas!.current_release.release_id = "er_quantbt_111";
+ATLAS.atlas!.current_release.expected_version = "1.1.1";
+if ("installed_version" in ATLAS.atlas!.current_release) {
+  ATLAS.atlas!.current_release.installed_version = "1.1.1";
+}
+for (const mode of ATLAS.atlas!.modes) {
+  if (mode.facts) mode.facts.source_release_id = "er_quantbt_111";
+}
 const SPLIT = read<CurrentSourceSplit>(join(FIXTURES, "research-current-source.split.valid.json"));
 const SURFACE = read<CurrentSourceSearch>(join(FIXTURES, "research-current-source.search-surface.valid.json"));
 const W3B = read<{ progress: unknown; requested_spec: unknown; hub_search: unknown }>(

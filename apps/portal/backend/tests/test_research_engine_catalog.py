@@ -363,7 +363,7 @@ def test_p04_t03_valid_and_invalid_mode_schedule_pairs_are_explicit() -> None:
     causal = next(fact for fact in mode_one.facts.schedules if fact.schedule == "per_fold_causal")
     assert causal.required_request_fields == ("walk_forward.inner",)
     assert causal.causality_schedule_v2 == "engine_enforced_nested_v2"
-    assert causal.source[0].sha256 == "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256"
+    assert causal.source[0].sha256 == "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e"
     assert service.validate_mode_schedule(mode_id="mode_1_decay", schedule="per_fold_causal") == mode_one
     for mode in service.catalog.modes:
         for schedule in mode.valid_schedules:
@@ -775,8 +775,8 @@ def test_w4_cg_p04_06_route_facts_agree_with_the_installed_engine() -> None:
     engine_matrix = endpoint.arbitrage_support_matrix()
     assert [row.spec_id for row in arbitrage.rows] == list(engine_matrix)
     assert all(row.status == engine_matrix[row.spec_id]["status"] for row in arbitrage.rows)
-    assert (arbitrage.executable, arbitrage.total) == (6, 9)
-    assert by_id["arbitrage"].status_word == "6/9"
+    assert (arbitrage.executable, arbitrage.total) == (5, 10)
+    assert by_id["arbitrage"].status_word == "5/10"
     assert by_id["signal_notional"].status_word == "DEFAULT"
     assert by_id["options"].status_word == "DEFERRED"
     assert by_id["pct_equity"].status_word == "LEGACY"

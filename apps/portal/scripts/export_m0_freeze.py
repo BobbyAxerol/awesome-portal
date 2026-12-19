@@ -61,7 +61,7 @@ FROZEN_FILES = {
 }
 
 PYTHON_PINS = {
-    "quantbt_engine": "quantbt-engine==1.1.1",
+    "quantbt_engine": "quantbt-engine==1.3.0",
     "historical_market_data_reader": "primus-historical-market-data==0.1.0rc3",
 }
 

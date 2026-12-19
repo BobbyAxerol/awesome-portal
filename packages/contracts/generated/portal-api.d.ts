@@ -1761,14 +1761,14 @@ export interface components {
             dataset_binding_digest: string;
             /**
              * Engine Release Id
-             * @constant
+             * @enum {string}
              */
-            engine_release_id: "er_quantbt_111";
+            engine_release_id: "er_quantbt_111" | "er_quantbt_130";
             /**
              * Engine Version
-             * @constant
+             * @enum {string}
              */
-            engine_version: "1.1.1";
+            engine_version: "1.1.1" | "1.3.0";
             /**
              * Execution Adapter Id
              * @constant

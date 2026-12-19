@@ -49,7 +49,7 @@ def target_payload(snapshot_hash: str = "f" * 64) -> dict:
         "parent_run_id": "rrun_parent", "parent_artifact_id": "rart_parent", "parent_artifact_revision": 1,
         "parent_manifest_digest": "a" * 64, "dataset_binding_digest": "b" * 64,
         "snapshot_id": "dss_" + "c" * 32, "snapshot_content_hash": snapshot_hash,
-        "engine_release_id": "er_quantbt_111", "engine_version": "1.1.1", "alpha_version_id": "av_original",
+        "engine_release_id": "er_quantbt_130", "engine_version": "1.3.0", "alpha_version_id": "av_original",
         "execution_adapter_id": "p04.delta-rsi.v1",
         "adapter_contract_digest": "9ade757b5c1cd87681a2efb49011c84a96211939710dcd32c9fd1c7777e95784",
         "source_config_raw": config, "source_config_digest": hashlib.sha256(config.encode()).hexdigest(),
@@ -329,7 +329,7 @@ class NativePinnedAuditTests(unittest.TestCase):
                 receipt = run_pinned_final_audit(target, expected_target_digest=target.target_digest(), snapshot_path=path,
                     artifacts=artifacts, run_id="rrun_child")
             optimizer.assert_not_called()
-            self.assertEqual(receipt["engine_version"], "1.1.1")
+            self.assertEqual(receipt["engine_version"], "1.3.0")
             self.assertEqual(receipt["optimizer_trials"], 0)
             self.assertFalse(receipt["optimizer_reinvoked"])
             self.assertGreaterEqual(receipt["n_folds"], 2)
@@ -426,7 +426,7 @@ class IsolatedPinnedAuditTests(unittest.TestCase):
             # Both processes may be PID 1 in different namespaces. Comparing
             # namespace-local child PID to the parent PID is not isolation proof.
             self.assertEqual(result.child_pid, 1)
-            self.assertEqual(result.engine_version, "1.1.1")
+            self.assertEqual(result.engine_version, "1.3.0")
             self.assertEqual(result.trial_rows, 0)
             self.assertEqual(result.audit_receipt["target_digest"], target.target_digest())
             self.assertFalse(result.audit_receipt["optimizer_reinvoked"])

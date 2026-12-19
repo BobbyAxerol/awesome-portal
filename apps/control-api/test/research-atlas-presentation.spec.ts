@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { presentResearchAtlas, RESEARCH_ATLAS_PRESENTATION_REVISION } from "../src/research/atlas-presentation";
 import { ResearchEngineAtlasPrivateSchema, ResearchEngineAtlasPublicSchema } from "../src/research/foundation.contract";
+import { isCompatibleEngineRelease } from "../src/research/execution-recipes";
 import { ResearchFoundationController } from "../src/research/foundation.controller";
 import { ResearchFoundationService } from "../src/research/foundation.service";
 import { researchPortalAdmission } from "../src/research/portal-admission";
@@ -46,7 +47,7 @@ describe("BR-TXT-01 Portal-owned Atlas absence presentation", () => {
       for (const route of presented.routes) {
         expect(route.axes).toEqual(source.routes.find(r => r.route_id === route.route_id)!.axes);
         expect(route.recipes_enabled).toEqual([...new Set(current.profiles.filter(p => p.state === "ENABLED"
-          && p.engine_release_id === source.current_release.release_id && p.execution_route === route.route_id)
+          && isCompatibleEngineRelease(source.current_release.release_id, p.engine_release_id) && p.execution_route === route.route_id)
           .map(p => p.profile_id))].sort());
         expect(route.axes_scope).toBe("PINNED_ENGINE_CATALOGUE_NOT_RUNTIME_ADMISSION");
       }

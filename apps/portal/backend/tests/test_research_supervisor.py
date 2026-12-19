@@ -98,7 +98,7 @@ def test_p06_t05_t08_actual_quantbt_child_is_separate_network_pid_and_resource_b
     assert result.launcher_pid != os.getpid()
     assert result.child_pid != os.getpid()
     assert result.network_namespace != parent_network_namespace
-    assert result.engine_version == "1.1.1"
+    assert result.engine_version == "1.3.0"
     assert observed_child_alive, "the supervisor must report an actually running child"
     assert result.bars == 500
     assert result.num_trades == 8
@@ -182,7 +182,7 @@ def test_e16_supervisor_rejects_an_overview_that_does_not_cover_its_source_range
         "schema_version": "research.p13.evidence-source.v1",
         "source": {
             "execution_adapter_id": "p04.delta-rsi.v1",
-            "engine_version": "1.1.1",
+            "engine_version": "1.3.0",
             "emitted_equity_points": 1,
             "source_transform_digest": "a" * 64,
         },

@@ -113,7 +113,7 @@ def test_real_quantbt_fixed_child_uses_observed_clock_exact_warmup_and_fpt_symbo
     end = receipt.source_windows["oos"]["end_ms"]
     frame.loc[frame.index < pd.Timestamp(end, unit="ms", tz="UTC")].to_parquet(receipt.market_path)
     result = _run_p04_delta_smoke(receipt.as_payload(), receipt_dir=tmp_path)
-    assert result["engine_version"] == "1.1.1"
+    assert result["engine_version"] == "1.3.0"
     assert result["bars"] == 355
     assert result["execution_profile_id"] == ID
     assert result["fixed_replay_source"]["row_count"] == 30

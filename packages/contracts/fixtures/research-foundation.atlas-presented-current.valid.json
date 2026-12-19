@@ -1,32 +1,20 @@
 {
   "schema_version": "research.engine-atlas-response.v1",
-  "selected_release_id": "er_quantbt_111",
+  "selected_release_id": "er_quantbt_130",
   "selected_release_kind": "CURRENT",
   "atlas": {
     "schema_version": "research-engine-atlas.v1",
-    "manifest_revision": 7,
+    "manifest_revision": 8,
     "current_release": {
-      "release_id": "er_quantbt_111",
+      "release_id": "er_quantbt_130",
       "package": "quantbt-engine",
-      "expected_version": "1.1.1",
-      "installed_version": "1.1.1",
+      "expected_version": "1.3.0",
+      "installed_version": "1.3.0",
       "native_package": "quantbt-native",
-      "native_expected_version": "0.4.2",
-      "native_installed_version": "0.4.2",
+      "native_expected_version": "0.4.5",
+      "native_installed_version": "0.4.5",
       "verified": true,
       "detail": null,
-      "vn_observed_daily_qualification": {
-        "state": "NOT_PUBLISHED",
-        "reason_code": "VN_OBSERVED_PROFILE_NOT_QUALIFIED",
-        "profile_id": "p10.vn-stock-daily-observed-fixed.v1",
-        "profile_digest": "acb6566ebae23bcf77c77974136c9d083a95f0967260b1332530f600f5abe00e",
-        "dataset_id": "vn-stock-daily",
-        "symbol": "FPT",
-        "timeframe": "1d",
-        "source_timezone": "Asia/Ho_Chi_Minh",
-        "clock_basis": "OBSERVED_SOURCE_LOCAL_DATE_V1",
-        "index_revision": null
-      },
       "trial_ceiling": 4000,
       "optimizer_defaults": {
         "schema_version": "research.optimizer-defaults.v1",
@@ -261,6 +249,85 @@
       },
       "walk_forward_options": {
         "schema_version": "research.walk-forward-options.v2",
+        "train_window": {
+          "requested_spec_field": "walk_forward.train_window",
+          "pattern": "^[1-9][0-9]{0,4}(D|h)$",
+          "required_when": "window_mode=rolling",
+          "rule": "Requested-spec v2 only. A whole number of days (D) or hours (h) passed to the engine as WalkForwardConfig.train_window; required for rolling, refused for expanding. Preflight never infers one.",
+          "source": [
+            {
+              "path": "quantbt/walkforward.py",
+              "lines": "385-391",
+              "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
+              "anchor": "`expanding` keeps the first train timestamp fixed"
+            },
+            {
+              "path": "quantbt/walkforward.py",
+              "lines": "544-546",
+              "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
+              "anchor": "if mode == \"rolling\" and self.train_window is None:"
+            }
+          ]
+        },
+        "temporal_guards": {
+          "fields": [
+            "label_horizon_bars",
+            "purge_bars",
+            "embargo_bars"
+          ],
+          "minimum": 0,
+          "maximum": 10000,
+          "release_default": 0,
+          "rule": "Requested-spec v2 only. Bars removed from the train tail (label horizon, purge) before each OOS start, and bars skipped after each OOS fold (embargo). The engine builds the fold plan; preflight publishes each guarded span.",
+          "source": [
+            {
+              "path": "quantbt/walkforward.py",
+              "lines": "421-425",
+              "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
+              "anchor": "label_horizon_bars, purge_bars, embargo_bars:"
+            },
+            {
+              "path": "quantbt/walkforward.py",
+              "lines": "3377-3387",
+              "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
+              "anchor": "label_start = test_start - int(config.label_horizon_bars)"
+            }
+          ]
+        },
+        "inner_folds": {
+          "applies_to": "mode_1_decay×per_fold_causal",
+          "requested_spec_field": "walk_forward.inner",
+          "split_frequency": [
+            "single",
+            "yearly",
+            "semi_yearly",
+            "quarterly",
+            "monthly",
+            "weekly"
+          ],
+          "window_mode": [
+            "expanding",
+            "rolling"
+          ],
+          "train_window_pattern": "^[1-9][0-9]{0,4}(D|h)$",
+          "min_folds_release_default": 2,
+          "min_folds_maximum": 64,
+          "rule": "Requested-spec v2 only, and only for mode_1_decay with per_fold_causal: nested folds inside each outer IS window so decay selection never sees that fold's OOS. Preflight asks the engine to build them and refuses when a fold has too few.",
+          "source": [
+            {
+              "path": "quantbt/walkforward.py",
+              "lines": "409-416",
+              "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
+              "anchor": "inner_split_frequency, inner_window_mode, inner_train_window:"
+            },
+            {
+              "path": "quantbt/walkforward.py",
+              "lines": "594-599",
+              "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
+              "anchor": "causal Mode 1 requires inner_split_frequency, inner_window_mode, \""
+            }
+          ]
+        },
         "frequency": [
           {
             "value": "single",
@@ -309,102 +376,23 @@
         "window_mode_default": "expanding",
         "split_mode_form": "source_instant",
         "split_mode_rule": "The first outer out-of-sample instant in the dataset's source timezone, optionally prefixed walk_forward_. It must lie strictly inside walk_forward.start and end_exclusive; there is no release default to fall back on.",
-        "train_window": {
-          "requested_spec_field": "walk_forward.train_window",
-          "pattern": "^[1-9][0-9]{0,4}(D|h)$",
-          "required_when": "window_mode=rolling",
-          "rule": "Requested-spec v2 only. A whole number of days (D) or hours (h) passed to the engine as WalkForwardConfig.train_window; required for rolling, refused for expanding. Preflight never infers one.",
-          "source": [
-            {
-              "path": "quantbt/walkforward.py",
-              "lines": "356-361",
-              "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
-              "anchor": "`expanding` keeps the first train timestamp fixed"
-            },
-            {
-              "path": "quantbt/walkforward.py",
-              "lines": "496-497",
-              "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
-              "anchor": "if mode == \"rolling\" and self.train_window is None:"
-            }
-          ]
-        },
-        "temporal_guards": {
-          "fields": [
-            "label_horizon_bars",
-            "purge_bars",
-            "embargo_bars"
-          ],
-          "minimum": 0,
-          "maximum": 10000,
-          "release_default": 0,
-          "rule": "Requested-spec v2 only. Bars removed from the train tail (label horizon, purge) before each OOS start, and bars skipped after each OOS fold (embargo). The engine builds the fold plan; preflight publishes each guarded span.",
-          "source": [
-            {
-              "path": "quantbt/walkforward.py",
-              "lines": "392-395",
-              "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
-              "anchor": "label_horizon_bars, purge_bars, embargo_bars:"
-            },
-            {
-              "path": "quantbt/walkforward.py",
-              "lines": "3024-3033",
-              "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
-              "anchor": "label_start = test_start - int(config.label_horizon_bars)"
-            }
-          ]
-        },
-        "inner_folds": {
-          "applies_to": "mode_1_decay×per_fold_causal",
-          "requested_spec_field": "walk_forward.inner",
-          "split_frequency": [
-            "single",
-            "yearly",
-            "semi_yearly",
-            "quarterly",
-            "monthly",
-            "weekly"
-          ],
-          "window_mode": [
-            "expanding",
-            "rolling"
-          ],
-          "train_window_pattern": "^[1-9][0-9]{0,4}(D|h)$",
-          "min_folds_release_default": 2,
-          "min_folds_maximum": 64,
-          "rule": "Requested-spec v2 only, and only for mode_1_decay with per_fold_causal: nested folds inside each outer IS window so decay selection never sees that fold's OOS. Preflight asks the engine to build them and refuses when a fold has too few.",
-          "source": [
-            {
-              "path": "quantbt/walkforward.py",
-              "lines": "380-386",
-              "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
-              "anchor": "inner_split_frequency, inner_window_mode, inner_train_window:"
-            },
-            {
-              "path": "quantbt/walkforward.py",
-              "lines": "545-549",
-              "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
-              "anchor": "causal Mode 1 requires inner_split_frequency, inner_window_mode, \""
-            }
-          ]
-        },
         "source": [
           {
             "path": "quantbt/walkforward.py",
-            "lines": "349-358",
-            "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+            "lines": "385-395",
+            "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
             "anchor": "`expanding` keeps the first train timestamp fixed"
           },
           {
             "path": "quantbt/walkforward.py",
-            "lines": "409-411",
-            "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+            "lines": "439-442",
+            "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
             "anchor": "split_frequency: str = \"quarterly\""
           },
           {
             "path": "quantbt/walkforward.py",
-            "lines": "493-498",
-            "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+            "lines": "543-549",
+            "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
             "anchor": "raise ValueError(\"window_mode must be expanding or rolling\")"
           }
         ]
@@ -427,13 +415,31 @@
           "basis": "Declared evaluations (folds × trials × seeds) are estimated before a snapshot is sealed; above this the preflight refuses. P10/P06 reserve real resources separately."
         }
       },
-      "config_digest": "69c9431ee0ca57987fa9e7feff35af8dccc7ac575dc74cc5f72812a3c8e72220"
+      "config_digest": "166f06962df9305312a12b96eda18824c2fc56770d2af11329a0fd0f39befd7b",
+      "vn_observed_daily_qualification": {
+        "state": "NOT_PUBLISHED",
+        "reason_code": "VN_OBSERVED_PROFILE_NOT_QUALIFIED",
+        "profile_id": "p10.vn-stock-daily-observed-fixed.v1",
+        "profile_digest": "acb6566ebae23bcf77c77974136c9d083a95f0967260b1332530f600f5abe00e",
+        "dataset_id": "vn-stock-daily",
+        "symbol": "FPT",
+        "timeframe": "1d",
+        "source_timezone": "Asia/Ho_Chi_Minh",
+        "clock_basis": "OBSERVED_SOURCE_LOCAL_DATE_V1",
+        "index_revision": null
+      }
     },
     "historical_releases": [
       {
         "release_id": "er_quantbt_108",
         "package": "quantbt-engine",
         "version": "1.0.8",
+        "status": "HISTORICAL_IDENTITY_RETAINED"
+      },
+      {
+        "release_id": "er_quantbt_111",
+        "package": "quantbt-engine",
+        "version": "1.1.1",
         "status": "HISTORICAL_IDENTITY_RETAINED"
       }
     ],
@@ -475,14 +481,14 @@
           "source": [
             {
               "path": "quantbt/endpoint.py",
-              "lines": "1186-1186",
-              "sha256": "45ede55d0d66dd3a30089584b92199a455acca83e8f0418df3305874c28929a6",
+              "lines": "1292-1293",
+              "sha256": "18d4e583f9a49276270a0e1060299458bc9708081d658d0d18b5c56c0c546aa0",
               "anchor": "Create a signal-notional endpoint"
             },
             {
               "path": "quantbt/walkforward.py",
-              "lines": "874-874",
-              "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+              "lines": "951-952",
+              "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
               "anchor": "def walkforward_support_matrix(as_dataframe: bool = True):"
             }
           ]
@@ -530,14 +536,14 @@
           "source": [
             {
               "path": "quantbt/endpoint.py",
-              "lines": "1170-1170",
-              "sha256": "45ede55d0d66dd3a30089584b92199a455acca83e8f0418df3305874c28929a6",
+              "lines": "1276-1277",
+              "sha256": "18d4e583f9a49276270a0e1060299458bc9708081d658d0d18b5c56c0c546aa0",
               "anchor": "Create a legacy `%_equity` endpoint"
             },
             {
               "path": "quantbt/walkforward.py",
-              "lines": "874-874",
-              "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+              "lines": "951-952",
+              "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
               "anchor": "def walkforward_support_matrix(as_dataframe: bool = True):"
             }
           ]
@@ -598,8 +604,8 @@
                 "source": [
                   {
                     "path": "quantbt/core/intrabar_reference.py",
-                    "lines": "32-35",
-                    "sha256": "5c6dd10cbbc5803448ea4b0aef43a2ad6c76bc0ac7a75a62839d41988b49b5f5",
+                    "lines": "39-43",
+                    "sha256": "4e083bd33476ccc6641eb22f26523939b7147b9b1e9ba4ec2aea4c0548276233",
                     "anchor": "class IntrabarLevelMode(str, Enum):"
                   }
                 ]
@@ -628,8 +634,8 @@
                 "source": [
                   {
                     "path": "quantbt/core/execution_contract.py",
-                    "lines": "44-51",
-                    "sha256": "7ae9868f6922538444860143b86795c9f6e867661950c0182c340b24b8b63fed",
+                    "lines": "43-51",
+                    "sha256": "f197ae84c972e4163cf13a17719a95dc0f63a59f1de715ed288db8d27da8b7bd",
                     "anchor": "class IntrabarSameBarPolicy(str, Enum):"
                   }
                 ]
@@ -644,8 +650,8 @@
                 "source": [
                   {
                     "path": "quantbt/endpoint.py",
-                    "lines": "1241-1241",
-                    "sha256": "45ede55d0d66dd3a30089584b92199a455acca83e8f0418df3305874c28929a6",
+                    "lines": "1347-1348",
+                    "sha256": "18d4e583f9a49276270a0e1060299458bc9708081d658d0d18b5c56c0c546aa0",
                     "anchor": "def intrabar_bracket("
                   }
                 ]
@@ -655,14 +661,14 @@
           "source": [
             {
               "path": "quantbt/endpoint.py",
-              "lines": "1253-1253",
-              "sha256": "45ede55d0d66dd3a30089584b92199a455acca83e8f0418df3305874c28929a6",
+              "lines": "1359-1360",
+              "sha256": "18d4e583f9a49276270a0e1060299458bc9708081d658d0d18b5c56c0c546aa0",
               "anchor": "Create the Phase 31C fast Numba intrabar bracket endpoint"
             },
             {
               "path": "quantbt/walkforward.py",
-              "lines": "874-874",
-              "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+              "lines": "951-952",
+              "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
               "anchor": "def walkforward_support_matrix(as_dataframe: bool = True):"
             }
           ]
@@ -714,8 +720,8 @@
                 "source": [
                   {
                     "path": "quantbt/endpoint.py",
-                    "lines": "4535-4546",
-                    "sha256": "45ede55d0d66dd3a30089584b92199a455acca83e8f0418df3305874c28929a6",
+                    "lines": "5264-5276",
+                    "sha256": "18d4e583f9a49276270a0e1060299458bc9708081d658d0d18b5c56c0c546aa0",
                     "anchor": "dca_kwargs = kwargs.pop(\"dca_kwargs\", {})"
                   }
                 ]
@@ -730,8 +736,8 @@
                 "source": [
                   {
                     "path": "quantbt/endpoint.py",
-                    "lines": "4535-4546",
-                    "sha256": "45ede55d0d66dd3a30089584b92199a455acca83e8f0418df3305874c28929a6",
+                    "lines": "5264-5276",
+                    "sha256": "18d4e583f9a49276270a0e1060299458bc9708081d658d0d18b5c56c0c546aa0",
                     "anchor": "dca_kwargs = kwargs.pop(\"dca_kwargs\", {})"
                   }
                 ]
@@ -746,8 +752,8 @@
                 "source": [
                   {
                     "path": "quantbt/endpoint.py",
-                    "lines": "4535-4546",
-                    "sha256": "45ede55d0d66dd3a30089584b92199a455acca83e8f0418df3305874c28929a6",
+                    "lines": "5264-5276",
+                    "sha256": "18d4e583f9a49276270a0e1060299458bc9708081d658d0d18b5c56c0c546aa0",
                     "anchor": "dca_kwargs = kwargs.pop(\"dca_kwargs\", {})"
                   }
                 ]
@@ -757,14 +763,14 @@
           "source": [
             {
               "path": "quantbt/endpoint.py",
-              "lines": "1394-1394",
-              "sha256": "45ede55d0d66dd3a30089584b92199a455acca83e8f0418df3305874c28929a6",
+              "lines": "1531-1532",
+              "sha256": "18d4e583f9a49276270a0e1060299458bc9708081d658d0d18b5c56c0c546aa0",
               "anchor": "Create a structural DCA/grid ladder endpoint"
             },
             {
               "path": "quantbt/walkforward.py",
-              "lines": "874-874",
-              "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+              "lines": "951-952",
+              "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
               "anchor": "def walkforward_support_matrix(as_dataframe: bool = True):"
             }
           ]
@@ -833,8 +839,8 @@
                 "source": [
                   {
                     "path": "quantbt/backends/native_event.py",
-                    "lines": "514-544",
-                    "sha256": "4e8d00d81d427580b57eb58cbe1bf32688733068c19bf899c32c847810d274b6",
+                    "lines": "573-604",
+                    "sha256": "5fb230fd09af734094996b94675ee05e3205a9d0b59a215ec0053c8757fd7fb7",
                     "anchor": "def _normalize_reactive_runtime(value: Optional[str]) -> str:"
                   }
                 ]
@@ -857,8 +863,8 @@
                 "source": [
                   {
                     "path": "quantbt/backends/native_event.py",
-                    "lines": "559-569",
-                    "sha256": "4e8d00d81d427580b57eb58cbe1bf32688733068c19bf899c32c847810d274b6",
+                    "lines": "618-629",
+                    "sha256": "5fb230fd09af734094996b94675ee05e3205a9d0b59a215ec0053c8757fd7fb7",
                     "anchor": "def _normalize_reactive_audit_mode(audit_mode: Optional[str]) -> Optional[str]:"
                   }
                 ]
@@ -868,14 +874,14 @@
           "source": [
             {
               "path": "quantbt/endpoint.py",
-              "lines": "1424-1424",
-              "sha256": "45ede55d0d66dd3a30089584b92199a455acca83e8f0418df3305874c28929a6",
+              "lines": "1562-1563",
+              "sha256": "18d4e583f9a49276270a0e1060299458bc9708081d658d0d18b5c56c0c546aa0",
               "anchor": "Create the stable public native-event facade"
             },
             {
               "path": "quantbt/walkforward.py",
-              "lines": "874-874",
-              "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+              "lines": "951-952",
+              "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
               "anchor": "def walkforward_support_matrix(as_dataframe: bool = True):"
             }
           ]
@@ -920,14 +926,14 @@
           "source": [
             {
               "path": "quantbt/endpoint.py",
-              "lines": "1424-1424",
-              "sha256": "45ede55d0d66dd3a30089584b92199a455acca83e8f0418df3305874c28929a6",
+              "lines": "1562-1563",
+              "sha256": "18d4e583f9a49276270a0e1060299458bc9708081d658d0d18b5c56c0c546aa0",
               "anchor": "Create the stable public native-event facade"
             },
             {
               "path": "quantbt/walkforward.py",
-              "lines": "874-874",
-              "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+              "lines": "951-952",
+              "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
               "anchor": "def walkforward_support_matrix(as_dataframe: bool = True):"
             }
           ]
@@ -971,20 +977,20 @@
           "source": [
             {
               "path": "quantbt/endpoint.py",
-              "lines": "1475-1475",
-              "sha256": "45ede55d0d66dd3a30089584b92199a455acca83e8f0418df3305874c28929a6",
+              "lines": "1650-1651",
+              "sha256": "18d4e583f9a49276270a0e1060299458bc9708081d658d0d18b5c56c0c546aa0",
               "anchor": "Create an explicit native-event v2 lifecycle endpoint"
             },
             {
               "path": "quantbt/walkforward.py",
-              "lines": "874-874",
-              "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+              "lines": "951-952",
+              "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
               "anchor": "def walkforward_support_matrix(as_dataframe: bool = True):"
             },
             {
               "path": "quantbt/endpoint.py",
-              "lines": "1473-1473",
-              "sha256": "45ede55d0d66dd3a30089584b92199a455acca83e8f0418df3305874c28929a6",
+              "lines": "1648-1649",
+              "sha256": "18d4e583f9a49276270a0e1060299458bc9708081d658d0d18b5c56c0c546aa0",
               "anchor": "def native_event_lifecycle(cls, **kwargs) -> \"QuantBTEndpoint\":"
             }
           ]
@@ -1028,20 +1034,20 @@
           "source": [
             {
               "path": "quantbt/endpoint.py",
-              "lines": "1407-1407",
-              "sha256": "45ede55d0d66dd3a30089584b92199a455acca83e8f0418df3305874c28929a6",
+              "lines": "1544-1545",
+              "sha256": "18d4e583f9a49276270a0e1060299458bc9708081d658d0d18b5c56c0c546aa0",
               "anchor": "Create an explicit order simulation endpoint"
             },
             {
               "path": "quantbt/walkforward.py",
-              "lines": "874-874",
-              "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+              "lines": "951-952",
+              "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
               "anchor": "def walkforward_support_matrix(as_dataframe: bool = True):"
             },
             {
               "path": "quantbt/endpoint.py",
-              "lines": "1409-1409",
-              "sha256": "45ede55d0d66dd3a30089584b92199a455acca83e8f0418df3305874c28929a6",
+              "lines": "1546-1547",
+              "sha256": "18d4e583f9a49276270a0e1060299458bc9708081d658d0d18b5c56c0c546aa0",
               "anchor": "Use `simulate(data=df, orders=[OrderIntent(...), ...])`. Orders are run"
             }
           ]
@@ -1083,20 +1089,20 @@
           "source": [
             {
               "path": "quantbt/endpoint.py",
-              "lines": "1345-1345",
-              "sha256": "45ede55d0d66dd3a30089584b92199a455acca83e8f0418df3305874c28929a6",
+              "lines": "1473-1474",
+              "sha256": "18d4e583f9a49276270a0e1060299458bc9708081d658d0d18b5c56c0c546aa0",
               "anchor": "Create a fast accounting replay endpoint for explicit fills"
             },
             {
               "path": "quantbt/walkforward.py",
-              "lines": "874-874",
-              "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+              "lines": "951-952",
+              "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
               "anchor": "def walkforward_support_matrix(as_dataframe: bool = True):"
             },
             {
               "path": "quantbt/endpoint.py",
-              "lines": "1334-1334",
-              "sha256": "45ede55d0d66dd3a30089584b92199a455acca83e8f0418df3305874c28929a6",
+              "lines": "1462-1463",
+              "sha256": "18d4e583f9a49276270a0e1060299458bc9708081d658d0d18b5c56c0c546aa0",
               "anchor": "def fill_replay("
             }
           ]
@@ -1140,14 +1146,14 @@
           "source": [
             {
               "path": "quantbt/endpoint.py",
-              "lines": "1663-1663",
-              "sha256": "45ede55d0d66dd3a30089584b92199a455acca83e8f0418df3305874c28929a6",
+              "lines": "1862-1863",
+              "sha256": "18d4e583f9a49276270a0e1060299458bc9708081d658d0d18b5c56c0c546aa0",
               "anchor": "Create a basket/pair endpoint"
             },
             {
               "path": "quantbt/walkforward.py",
-              "lines": "874-874",
-              "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+              "lines": "951-952",
+              "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
               "anchor": "def walkforward_support_matrix(as_dataframe: bool = True):"
             }
           ]
@@ -1174,7 +1180,7 @@
         },
         "reason": "QuantBT support is type-specific; Portal must first model the executable specification and engine refusal reason.",
         "required_input_class": "arbitrage_type_and_spec",
-        "status_word": "6/9",
+        "status_word": "5/10",
         "engine_facts": {
           "description": "Create an arbitrage endpoint.",
           "method": "wfo",
@@ -1188,8 +1194,8 @@
           },
           "support_matrix": {
             "function": "arbitrage_support_matrix",
-            "executable": 6,
-            "total": 9,
+            "executable": 5,
+            "total": 10,
             "rows": [
               {
                 "spec_id": "BasisArbitrageSpec",
@@ -1197,6 +1203,13 @@
                 "backends": "native_event,native_vectorized,nautilus",
                 "route": "run_basis_arbitrage",
                 "detail": "target_notional_to_base_qty or target_base_qty; linear contracts only"
+              },
+              {
+                "spec_id": "FamilyExecutionSpec",
+                "status": "opt_in_local_source_candidate",
+                "backends": "rust; accounting_backend=native_currency_v1",
+                "route": "existing_native_financial_orders",
+                "detail": "explicit native lots/currency counts; no legacy spec translation"
               },
               {
                 "spec_id": "StatArbPairSpec",
@@ -1221,10 +1234,10 @@
               },
               {
                 "spec_id": "SpotPerpCashCarrySpec",
-                "status": "supported",
-                "backends": "native_event,native_vectorized",
-                "route": "run_package_arbitrage",
-                "detail": "target_notional_to_base_qty or target_base_qty"
+                "status": "schema_only",
+                "backends": "none",
+                "route": "schema_only",
+                "detail": "native lots/currency counts require a separate family request"
               },
               {
                 "spec_id": "IndexBasketArbSpec",
@@ -1258,8 +1271,8 @@
             "source": [
               {
                 "path": "quantbt/endpoint.py",
-                "lines": "1704-1712",
-                "sha256": "45ede55d0d66dd3a30089584b92199a455acca83e8f0418df3305874c28929a6",
+                "lines": "1916-1925",
+                "sha256": "18d4e583f9a49276270a0e1060299458bc9708081d658d0d18b5c56c0c546aa0",
                 "anchor": "def arbitrage_support_matrix() -> Dict[str, Dict[str, str]]:"
               }
             ]
@@ -1268,14 +1281,14 @@
           "source": [
             {
               "path": "quantbt/endpoint.py",
-              "lines": "1674-1674",
-              "sha256": "45ede55d0d66dd3a30089584b92199a455acca83e8f0418df3305874c28929a6",
+              "lines": "1873-1874",
+              "sha256": "18d4e583f9a49276270a0e1060299458bc9708081d658d0d18b5c56c0c546aa0",
               "anchor": "Create an arbitrage endpoint"
             },
             {
               "path": "quantbt/walkforward.py",
-              "lines": "874-874",
-              "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+              "lines": "951-952",
+              "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
               "anchor": "def walkforward_support_matrix(as_dataframe: bool = True):"
             }
           ]
@@ -1349,8 +1362,8 @@
                 "source": [
                   {
                     "path": "quantbt/core/portfolio.py",
-                    "lines": "21-27",
-                    "sha256": "6b4a9ed8a08206e74dbfc6cb9b6fb6d0c2de629d061b5e36572cba9eee24c8f4",
+                    "lines": "20-27",
+                    "sha256": "dbb222f7ffb6dacb39561ec169caed46cb0aaab2228638437b298bf67d5e374e",
                     "anchor": "class PortfolioMode(str, Enum):"
                   }
                 ]
@@ -1389,8 +1402,8 @@
                 "source": [
                   {
                     "path": "quantbt/core/portfolio.py",
-                    "lines": "30-42",
-                    "sha256": "6b4a9ed8a08206e74dbfc6cb9b6fb6d0c2de629d061b5e36572cba9eee24c8f4",
+                    "lines": "29-42",
+                    "sha256": "dbb222f7ffb6dacb39561ec169caed46cb0aaab2228638437b298bf67d5e374e",
                     "anchor": "class PortfolioSizingMode(str, Enum):"
                   }
                 ]
@@ -1400,14 +1413,14 @@
           "source": [
             {
               "path": "quantbt/endpoint.py",
-              "lines": "1907-1907",
-              "sha256": "45ede55d0d66dd3a30089584b92199a455acca83e8f0418df3305874c28929a6",
+              "lines": "2152-2153",
+              "sha256": "18d4e583f9a49276270a0e1060299458bc9708081d658d0d18b5c56c0c546aa0",
               "anchor": "Create a multi-symbol portfolio endpoint"
             },
             {
               "path": "quantbt/walkforward.py",
-              "lines": "874-874",
-              "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+              "lines": "951-952",
+              "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
               "anchor": "def walkforward_support_matrix(as_dataframe: bool = True):"
             }
           ]
@@ -1461,8 +1474,8 @@
             "source": [
               {
                 "path": "quantbt/endpoint.py",
-                "lines": "1860-1866",
-                "sha256": "45ede55d0d66dd3a30089584b92199a455acca83e8f0418df3305874c28929a6",
+                "lines": "2105-2112",
+                "sha256": "18d4e583f9a49276270a0e1060299458bc9708081d658d0d18b5c56c0c546aa0",
                 "anchor": "\"dca_grid\": {"
               }
             ]
@@ -1471,14 +1484,14 @@
           "source": [
             {
               "path": "quantbt/endpoint.py",
-              "lines": "1577-1577",
-              "sha256": "45ede55d0d66dd3a30089584b92199a455acca83e8f0418df3305874c28929a6",
+              "lines": "1776-1777",
+              "sha256": "18d4e583f9a49276270a0e1060299458bc9708081d658d0d18b5c56c0c546aa0",
               "anchor": "Create a Nautilus DCA/grid structured-order validation endpoint"
             },
             {
               "path": "quantbt/walkforward.py",
-              "lines": "874-874",
-              "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+              "lines": "951-952",
+              "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
               "anchor": "def walkforward_support_matrix(as_dataframe: bool = True):"
             }
           ]
@@ -1521,14 +1534,14 @@
           "source": [
             {
               "path": "quantbt/endpoint.py",
-              "lines": "1532-1532",
-              "sha256": "45ede55d0d66dd3a30089584b92199a455acca83e8f0418df3305874c28929a6",
+              "lines": "1709-1710",
+              "sha256": "18d4e583f9a49276270a0e1060299458bc9708081d658d0d18b5c56c0c546aa0",
               "anchor": "Create a native option simulation endpoint"
             },
             {
               "path": "quantbt/walkforward.py",
-              "lines": "874-874",
-              "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+              "lines": "951-952",
+              "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
               "anchor": "def walkforward_support_matrix(as_dataframe: bool = True):"
             }
           ]
@@ -1560,7 +1573,7 @@
           "Keep selected separate from best."
         ],
         "facts": {
-          "source_release_id": "er_quantbt_111",
+          "source_release_id": "er_quantbt_130",
           "schedules": [
             {
               "schedule": "global",
@@ -1571,7 +1584,6 @@
               "oos_use": "USED",
               "oos_use_state": "RETROSPECTIVE",
               "oos_use_condition": "With the release-default candidate_selection_metric robust_decay. The engine records NOT_USED for plateau/IS-only/full-sample metrics.",
-              "oos_use_condition_code": "ATLAS_SOURCE_OOS_USE_CONDITION",
               "params_semantics": "single_global_parameter_set",
               "required_request_fields": [],
               "cert_cap": {
@@ -1579,7 +1591,7 @@
                 "reason": "QuantBT 1.1.1 certifies an execution route and its result metadata, not an optimization mode or schedule; no per-mode certification cap exists in the pinned source.",
                 "source": {
                   "path": "quantbt/core/certification.py",
-                  "lines": "164-195",
+                  "lines": "163-195",
                   "sha256": "9b1e9ff44f70850165fb48cc035887d688a5ef55989ac9899f12c23a8781ec35",
                   "anchor": "def certify_result_metadata(metadata: Dict) -> Dict:"
                 },
@@ -1588,17 +1600,18 @@
               "source": [
                 {
                   "path": "quantbt/walkforward.py",
-                  "lines": "1250-1287",
-                  "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                  "lines": "1441-1479",
+                  "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                   "anchor": "chronological_validation_claim = \"strict_outer_oos_after_frozen_selection\""
                 },
                 {
                   "path": "quantbt/core/wfo_contracts.py",
-                  "lines": "158-178",
+                  "lines": "157-178",
                   "sha256": "890d73813da6c5e5f464ccb6379e3fda7d6d4957ad645e54428c91956d83f9cf",
                   "anchor": "def resolve_causality_schedule_v2("
                 }
-              ]
+              ],
+              "oos_use_condition_code": "ATLAS_SOURCE_OOS_USE_CONDITION"
             },
             {
               "schedule": "per_fold_decay",
@@ -1616,7 +1629,7 @@
                 "reason": "QuantBT 1.1.1 certifies an execution route and its result metadata, not an optimization mode or schedule; no per-mode certification cap exists in the pinned source.",
                 "source": {
                   "path": "quantbt/core/certification.py",
-                  "lines": "164-195",
+                  "lines": "163-195",
                   "sha256": "9b1e9ff44f70850165fb48cc035887d688a5ef55989ac9899f12c23a8781ec35",
                   "anchor": "def certify_result_metadata(metadata: Dict) -> Dict:"
                 },
@@ -1625,13 +1638,13 @@
               "source": [
                 {
                   "path": "quantbt/walkforward.py",
-                  "lines": "1250-1287",
-                  "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                  "lines": "1441-1479",
+                  "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                   "anchor": "chronological_validation_claim = \"strict_outer_oos_after_frozen_selection\""
                 },
                 {
                   "path": "quantbt/core/wfo_contracts.py",
-                  "lines": "158-178",
+                  "lines": "157-178",
                   "sha256": "890d73813da6c5e5f464ccb6379e3fda7d6d4957ad645e54428c91956d83f9cf",
                   "anchor": "def resolve_causality_schedule_v2("
                 }
@@ -1655,7 +1668,7 @@
                 "reason": "QuantBT 1.1.1 certifies an execution route and its result metadata, not an optimization mode or schedule; no per-mode certification cap exists in the pinned source.",
                 "source": {
                   "path": "quantbt/core/certification.py",
-                  "lines": "164-195",
+                  "lines": "163-195",
                   "sha256": "9b1e9ff44f70850165fb48cc035887d688a5ef55989ac9899f12c23a8781ec35",
                   "anchor": "def certify_result_metadata(metadata: Dict) -> Dict:"
                 },
@@ -1664,13 +1677,13 @@
               "source": [
                 {
                   "path": "quantbt/walkforward.py",
-                  "lines": "1256-1266",
-                  "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                  "lines": "1433-1444",
+                  "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                   "anchor": "elif schedule == \"per_fold_causal\":"
                 },
                 {
                   "path": "quantbt/core/wfo_contracts.py",
-                  "lines": "158-178",
+                  "lines": "157-178",
                   "sha256": "890d73813da6c5e5f464ccb6379e3fda7d6d4957ad645e54428c91956d83f9cf",
                   "anchor": "def resolve_causality_schedule_v2("
                 }
@@ -1730,8 +1743,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "2096-2103",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "2413-2421",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "d = is_sharpe - oos_sharpe"
                   }
                 ]
@@ -1742,8 +1755,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "2128-2128",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "2246-2247",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "mean_is = float(np.mean(is_scores)) if is_scores else 0.0"
                   }
                 ]
@@ -1754,8 +1767,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "2127-2127",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "2440-2441",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "mean_oos = float(np.mean(oos_scores)) if oos_scores else 0.0"
                   }
                 ]
@@ -1766,8 +1779,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "2130-2130",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "2443-2444",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "std_decay = float(np.std(decay, ddof=1)) if len(decay) > 1 else 0.0"
                   }
                 ]
@@ -1778,8 +1791,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "2132-2137",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "2449-2455",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "- float(decay_gamma) * max(0.0, mean_decay)"
                   }
                 ]
@@ -1789,20 +1802,20 @@
             "source": [
               {
                 "path": "quantbt/core/research_audit_artifact.py",
-                "lines": "607-709",
-                "sha256": "7a5ad9052251b08a85461b273d3fc1bb67f4b29223edc3dd6221c47903058e84",
+                "lines": "609-712",
+                "sha256": "4cc291a1cb4a1ef3dae7947b53df88e912162ecb107b45854dfd4ac9a0ec05b6",
                 "anchor": "def _objective_contract("
               },
               {
                 "path": "quantbt/walkforward.py",
-                "lines": "445-455",
-                "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                "lines": "474-485",
+                "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                 "anchor": "decay_lambda: float = 0.5"
               },
               {
                 "path": "quantbt/walkforward.py",
-                "lines": "680-714",
-                "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                "lines": "757-792",
+                "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                 "anchor": "if opt_mode == \"mode_4_is_only_robust\" and metric == \"robust_decay\":"
               }
             ]
@@ -1818,7 +1831,7 @@
             "source": [
               {
                 "path": "quantbt/core/wfo_evaluation.py",
-                "lines": "35-61",
+                "lines": "34-61",
                 "sha256": "9148c257954c1c29ee4484984cec15c058d5dbc5c93eb0b5bcd9e3187b5566e6",
                 "anchor": "WFO_MODE_EVALUATION_MATRIX_V1"
               }
@@ -1846,8 +1859,8 @@
             "source": [
               {
                 "path": "quantbt/walkforward.py",
-                "lines": "522-530",
-                "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                "lines": "572-581",
+                "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                 "anchor": "optimization_schedule='per_fold_decay' currently requires"
               }
             ]
@@ -1859,8 +1872,8 @@
             "source": [
               {
                 "path": "quantbt/walkforward.py",
-                "lines": "532-536",
-                "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                "lines": "582-587",
+                "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                 "anchor": "optimization_schedule='per_fold_causal' currently requires"
               }
             ]
@@ -1878,7 +1891,7 @@
           "The current Portal proxy is not an engine certificate."
         ],
         "facts": {
-          "source_release_id": "er_quantbt_111",
+          "source_release_id": "er_quantbt_130",
           "schedules": [
             {
               "schedule": "global",
@@ -1896,7 +1909,7 @@
                 "reason": "QuantBT 1.1.1 certifies an execution route and its result metadata, not an optimization mode or schedule; no per-mode certification cap exists in the pinned source.",
                 "source": {
                   "path": "quantbt/core/certification.py",
-                  "lines": "164-195",
+                  "lines": "163-195",
                   "sha256": "9b1e9ff44f70850165fb48cc035887d688a5ef55989ac9899f12c23a8781ec35",
                   "anchor": "def certify_result_metadata(metadata: Dict) -> Dict:"
                 },
@@ -1905,13 +1918,13 @@
               "source": [
                 {
                   "path": "quantbt/walkforward.py",
-                  "lines": "1250-1287",
-                  "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                  "lines": "1441-1479",
+                  "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                   "anchor": "chronological_validation_claim = \"strict_outer_oos_after_frozen_selection\""
                 },
                 {
                   "path": "quantbt/core/wfo_contracts.py",
-                  "lines": "158-178",
+                  "lines": "157-178",
                   "sha256": "890d73813da6c5e5f464ccb6379e3fda7d6d4957ad645e54428c91956d83f9cf",
                   "anchor": "def resolve_causality_schedule_v2("
                 }
@@ -1966,8 +1979,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "2225-2231",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "2548-2555",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "synthetic_sharpe = synthetic_mean - penalty"
                   }
                 ]
@@ -1978,8 +1991,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "2232-2232",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "2549-2550",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "d = float(is_sharpe - synthetic_sharpe)"
                   }
                 ]
@@ -1990,8 +2003,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "2276-2276",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "2593-2594",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "mean_synthetic_std = float(np.mean(synthetic_stds)) if synthetic_stds else 0.0"
                   }
                 ]
@@ -2002,8 +2015,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "2127-2127",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "2440-2441",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "mean_oos = float(np.mean(oos_scores)) if oos_scores else 0.0"
                   }
                 ]
@@ -2014,8 +2027,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "2130-2130",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "2443-2444",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "std_decay = float(np.std(decay, ddof=1)) if len(decay) > 1 else 0.0"
                   }
                 ]
@@ -2026,8 +2039,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "2132-2137",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "2449-2455",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "- float(decay_gamma) * max(0.0, mean_decay)"
                   }
                 ]
@@ -2041,8 +2054,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "2279-2282",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "2599-2603",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "- float(self.config.sbb_std_penalty) * mean_synthetic_std"
                   }
                 ]
@@ -2054,8 +2067,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "2279-2282",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "2599-2603",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "- float(self.config.sbb_std_penalty) * mean_synthetic_std"
                   }
                 ]
@@ -2067,8 +2080,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "2210-2210",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "2527-2528",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "n_samples=int(self.config.sbb_samples),"
                   }
                 ]
@@ -2080,8 +2093,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "2211-2211",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "2528-2529",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "block_length=int(self.config.sbb_block_length),"
                   }
                 ]
@@ -2090,20 +2103,20 @@
             "source": [
               {
                 "path": "quantbt/core/research_audit_artifact.py",
-                "lines": "607-709",
-                "sha256": "7a5ad9052251b08a85461b273d3fc1bb67f4b29223edc3dd6221c47903058e84",
+                "lines": "609-712",
+                "sha256": "4cc291a1cb4a1ef3dae7947b53df88e912162ecb107b45854dfd4ac9a0ec05b6",
                 "anchor": "def _objective_contract("
               },
               {
                 "path": "quantbt/walkforward.py",
-                "lines": "445-455",
-                "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                "lines": "474-485",
+                "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                 "anchor": "decay_lambda: float = 0.5"
               },
               {
                 "path": "quantbt/walkforward.py",
-                "lines": "680-714",
-                "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                "lines": "757-792",
+                "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                 "anchor": "if opt_mode == \"mode_4_is_only_robust\" and metric == \"robust_decay\":"
               }
             ]
@@ -2119,7 +2132,7 @@
             "source": [
               {
                 "path": "quantbt/core/wfo_evaluation.py",
-                "lines": "35-61",
+                "lines": "34-61",
                 "sha256": "9148c257954c1c29ee4484984cec15c058d5dbc5c93eb0b5bcd9e3187b5566e6",
                 "anchor": "WFO_MODE_EVALUATION_MATRIX_V1"
               }
@@ -2147,8 +2160,8 @@
             "source": [
               {
                 "path": "quantbt/walkforward.py",
-                "lines": "522-530",
-                "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                "lines": "572-581",
+                "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                 "anchor": "optimization_schedule='per_fold_decay' currently requires"
               }
             ]
@@ -2160,8 +2173,8 @@
             "source": [
               {
                 "path": "quantbt/walkforward.py",
-                "lines": "532-536",
-                "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                "lines": "582-587",
+                "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                 "anchor": "optimization_schedule='per_fold_causal' currently requires"
               }
             ]
@@ -2180,7 +2193,7 @@
           "No fold-last fallback."
         ],
         "facts": {
-          "source_release_id": "er_quantbt_111",
+          "source_release_id": "er_quantbt_130",
           "schedules": [
             {
               "schedule": "global",
@@ -2191,7 +2204,6 @@
               "oos_use": "USED",
               "oos_use_state": "RETROSPECTIVE",
               "oos_use_condition": "With the release-default candidate_selection_metric robust_decay. The engine records NOT_USED for plateau/IS-only/full-sample metrics.",
-              "oos_use_condition_code": "ATLAS_SOURCE_OOS_USE_CONDITION",
               "params_semantics": "single_global_parameter_set",
               "required_request_fields": [],
               "cert_cap": {
@@ -2199,7 +2211,7 @@
                 "reason": "QuantBT 1.1.1 certifies an execution route and its result metadata, not an optimization mode or schedule; no per-mode certification cap exists in the pinned source.",
                 "source": {
                   "path": "quantbt/core/certification.py",
-                  "lines": "164-195",
+                  "lines": "163-195",
                   "sha256": "9b1e9ff44f70850165fb48cc035887d688a5ef55989ac9899f12c23a8781ec35",
                   "anchor": "def certify_result_metadata(metadata: Dict) -> Dict:"
                 },
@@ -2208,17 +2220,18 @@
               "source": [
                 {
                   "path": "quantbt/walkforward.py",
-                  "lines": "1250-1287",
-                  "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                  "lines": "1441-1479",
+                  "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                   "anchor": "chronological_validation_claim = \"strict_outer_oos_after_frozen_selection\""
                 },
                 {
                   "path": "quantbt/core/wfo_contracts.py",
-                  "lines": "158-178",
+                  "lines": "157-178",
                   "sha256": "890d73813da6c5e5f464ccb6379e3fda7d6d4957ad645e54428c91956d83f9cf",
                   "anchor": "def resolve_causality_schedule_v2("
                 }
-              ]
+              ],
+              "oos_use_condition_code": "ATLAS_SOURCE_OOS_USE_CONDITION"
             }
           ],
           "objective": {
@@ -2274,8 +2287,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "2096-2103",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "2413-2421",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "d = is_sharpe - oos_sharpe"
                   }
                 ]
@@ -2286,8 +2299,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "2128-2128",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "2246-2247",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "mean_is = float(np.mean(is_scores)) if is_scores else 0.0"
                   }
                 ]
@@ -2298,8 +2311,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "2127-2127",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "2440-2441",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "mean_oos = float(np.mean(oos_scores)) if oos_scores else 0.0"
                   }
                 ]
@@ -2310,8 +2323,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "2130-2130",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "2443-2444",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "std_decay = float(np.std(decay, ddof=1)) if len(decay) > 1 else 0.0"
                   }
                 ]
@@ -2322,8 +2335,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "2132-2137",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "2449-2455",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "- float(decay_gamma) * max(0.0, mean_decay)"
                   }
                 ]
@@ -2334,8 +2347,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "3834-3835",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "4195-4197",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "top_n = max(1, int(np.ceil(len(ranked) * float(config.flat_top_fraction))))"
                   }
                 ]
@@ -2346,8 +2359,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "3871-3881",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "4235-4246",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "key = (len(member_idx), float(np.mean(member_objectives)), float(np.max(member_objectives)))"
                   }
                 ]
@@ -2361,8 +2374,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "3834-3853",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "4195-4215",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "top_n = max(1, int(np.ceil(len(ranked) * float(config.flat_top_fraction))))"
                   }
                 ]
@@ -2374,8 +2387,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "3834-3853",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "4195-4215",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "top_n = max(1, int(np.ceil(len(ranked) * float(config.flat_top_fraction))))"
                   }
                 ]
@@ -2387,8 +2400,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "3834-3853",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "4195-4215",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "top_n = max(1, int(np.ceil(len(ranked) * float(config.flat_top_fraction))))"
                   }
                 ]
@@ -2397,20 +2410,20 @@
             "source": [
               {
                 "path": "quantbt/core/research_audit_artifact.py",
-                "lines": "607-709",
-                "sha256": "7a5ad9052251b08a85461b273d3fc1bb67f4b29223edc3dd6221c47903058e84",
+                "lines": "609-712",
+                "sha256": "4cc291a1cb4a1ef3dae7947b53df88e912162ecb107b45854dfd4ac9a0ec05b6",
                 "anchor": "def _objective_contract("
               },
               {
                 "path": "quantbt/walkforward.py",
-                "lines": "445-455",
-                "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                "lines": "474-485",
+                "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                 "anchor": "decay_lambda: float = 0.5"
               },
               {
                 "path": "quantbt/walkforward.py",
-                "lines": "680-714",
-                "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                "lines": "757-792",
+                "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                 "anchor": "if opt_mode == \"mode_4_is_only_robust\" and metric == \"robust_decay\":"
               }
             ]
@@ -2426,7 +2439,7 @@
             "source": [
               {
                 "path": "quantbt/core/wfo_evaluation.py",
-                "lines": "35-61",
+                "lines": "34-61",
                 "sha256": "9148c257954c1c29ee4484984cec15c058d5dbc5c93eb0b5bcd9e3187b5566e6",
                 "anchor": "WFO_MODE_EVALUATION_MATRIX_V1"
               }
@@ -2455,8 +2468,8 @@
             "source": [
               {
                 "path": "quantbt/walkforward.py",
-                "lines": "522-530",
-                "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                "lines": "572-581",
+                "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                 "anchor": "optimization_schedule='per_fold_decay' currently requires"
               }
             ]
@@ -2474,7 +2487,7 @@
           "Per-fold causal requires its own evidence lane."
         ],
         "facts": {
-          "source_release_id": "er_quantbt_111",
+          "source_release_id": "er_quantbt_130",
           "schedules": [
             {
               "schedule": "global",
@@ -2492,7 +2505,7 @@
                 "reason": "QuantBT 1.1.1 certifies an execution route and its result metadata, not an optimization mode or schedule; no per-mode certification cap exists in the pinned source.",
                 "source": {
                   "path": "quantbt/core/certification.py",
-                  "lines": "164-195",
+                  "lines": "163-195",
                   "sha256": "9b1e9ff44f70850165fb48cc035887d688a5ef55989ac9899f12c23a8781ec35",
                   "anchor": "def certify_result_metadata(metadata: Dict) -> Dict:"
                 },
@@ -2501,13 +2514,13 @@
               "source": [
                 {
                   "path": "quantbt/walkforward.py",
-                  "lines": "1250-1287",
-                  "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                  "lines": "1441-1479",
+                  "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                   "anchor": "chronological_validation_claim = \"strict_outer_oos_after_frozen_selection\""
                 },
                 {
                   "path": "quantbt/core/wfo_contracts.py",
-                  "lines": "158-178",
+                  "lines": "157-178",
                   "sha256": "890d73813da6c5e5f464ccb6379e3fda7d6d4957ad645e54428c91956d83f9cf",
                   "anchor": "def resolve_causality_schedule_v2("
                 }
@@ -2529,7 +2542,7 @@
                 "reason": "QuantBT 1.1.1 certifies an execution route and its result metadata, not an optimization mode or schedule; no per-mode certification cap exists in the pinned source.",
                 "source": {
                   "path": "quantbt/core/certification.py",
-                  "lines": "164-195",
+                  "lines": "163-195",
                   "sha256": "9b1e9ff44f70850165fb48cc035887d688a5ef55989ac9899f12c23a8781ec35",
                   "anchor": "def certify_result_metadata(metadata: Dict) -> Dict:"
                 },
@@ -2538,13 +2551,13 @@
               "source": [
                 {
                   "path": "quantbt/walkforward.py",
-                  "lines": "1250-1287",
-                  "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                  "lines": "1441-1479",
+                  "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                   "anchor": "chronological_validation_claim = \"strict_outer_oos_after_frozen_selection\""
                 },
                 {
                   "path": "quantbt/core/wfo_contracts.py",
-                  "lines": "158-178",
+                  "lines": "157-178",
                   "sha256": "890d73813da6c5e5f464ccb6379e3fda7d6d4957ad645e54428c91956d83f9cf",
                   "anchor": "def resolve_causality_schedule_v2("
                 }
@@ -2573,8 +2586,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "2128-2128",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "2246-2247",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "mean_is = float(np.mean(is_scores)) if is_scores else 0.0"
                   }
                 ]
@@ -2585,8 +2598,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "4399-4402",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "4794-4798",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "score = median + float(q25_weight) * q25 - float(dispersion_penalty) * mad"
                   }
                 ]
@@ -2597,8 +2610,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "4136-4142",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "4364-4371",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "+ float(config.plateau_median_weight) * median"
                   }
                 ]
@@ -2609,8 +2622,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "4151-4156",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "4540-4546",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "float(config.temporal_weight) * float(temporal_stats[\"temporal_score\"])"
                   }
                 ]
@@ -2624,8 +2637,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "4399-4402",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "4794-4798",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "score = median + float(q25_weight) * q25 - float(dispersion_penalty) * mad"
                   }
                 ]
@@ -2637,8 +2650,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "4399-4402",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "4794-4798",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "score = median + float(q25_weight) * q25 - float(dispersion_penalty) * mad"
                   }
                 ]
@@ -2650,8 +2663,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "4399-4402",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "4794-4798",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "score = median + float(q25_weight) * q25 - float(dispersion_penalty) * mad"
                   }
                 ]
@@ -2663,8 +2676,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "4151-4156",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "4540-4546",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "float(config.temporal_weight) * float(temporal_stats[\"temporal_score\"])"
                   }
                 ]
@@ -2676,8 +2689,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "4151-4156",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "4540-4546",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "float(config.temporal_weight) * float(temporal_stats[\"temporal_score\"])"
                   }
                 ]
@@ -2689,8 +2702,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "4136-4142",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "4364-4371",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "+ float(config.plateau_median_weight) * median"
                   }
                 ]
@@ -2702,8 +2715,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "4136-4142",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "4364-4371",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "+ float(config.plateau_median_weight) * median"
                   }
                 ]
@@ -2715,8 +2728,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "4136-4142",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "4364-4371",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "+ float(config.plateau_median_weight) * median"
                   }
                 ]
@@ -2728,8 +2741,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "4136-4142",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "4364-4371",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "+ float(config.plateau_median_weight) * median"
                   }
                 ]
@@ -2741,8 +2754,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "4099-4102",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "4210-4214",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "labels, cluster_method = _dbscan_cluster_labels("
                   }
                 ]
@@ -2754,8 +2767,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "4099-4102",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "4210-4214",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "labels, cluster_method = _dbscan_cluster_labels("
                   }
                 ]
@@ -2764,20 +2777,20 @@
             "source": [
               {
                 "path": "quantbt/core/research_audit_artifact.py",
-                "lines": "607-709",
-                "sha256": "7a5ad9052251b08a85461b273d3fc1bb67f4b29223edc3dd6221c47903058e84",
+                "lines": "609-712",
+                "sha256": "4cc291a1cb4a1ef3dae7947b53df88e912162ecb107b45854dfd4ac9a0ec05b6",
                 "anchor": "def _objective_contract("
               },
               {
                 "path": "quantbt/walkforward.py",
-                "lines": "445-455",
-                "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                "lines": "474-485",
+                "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                 "anchor": "decay_lambda: float = 0.5"
               },
               {
                 "path": "quantbt/walkforward.py",
-                "lines": "680-714",
-                "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                "lines": "757-792",
+                "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                 "anchor": "if opt_mode == \"mode_4_is_only_robust\" and metric == \"robust_decay\":"
               }
             ]
@@ -2793,7 +2806,7 @@
             "source": [
               {
                 "path": "quantbt/core/wfo_evaluation.py",
-                "lines": "35-61",
+                "lines": "34-61",
                 "sha256": "9148c257954c1c29ee4484984cec15c058d5dbc5c93eb0b5bcd9e3187b5566e6",
                 "anchor": "WFO_MODE_EVALUATION_MATRIX_V1"
               }
@@ -2821,8 +2834,8 @@
             "source": [
               {
                 "path": "quantbt/walkforward.py",
-                "lines": "522-530",
-                "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                "lines": "572-581",
+                "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                 "anchor": "optimization_schedule='per_fold_decay' currently requires"
               }
             ]
@@ -2834,8 +2847,8 @@
             "source": [
               {
                 "path": "quantbt/walkforward.py",
-                "lines": "532-536",
-                "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                "lines": "582-587",
+                "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                 "anchor": "optimization_schedule='per_fold_causal' currently requires"
               }
             ]
@@ -2853,7 +2866,7 @@
           "Publication labels must retain the full-sample disclosure."
         ],
         "facts": {
-          "source_release_id": "er_quantbt_111",
+          "source_release_id": "er_quantbt_130",
           "schedules": [
             {
               "schedule": "global",
@@ -2871,7 +2884,7 @@
                 "reason": "QuantBT 1.1.1 certifies an execution route and its result metadata, not an optimization mode or schedule; no per-mode certification cap exists in the pinned source.",
                 "source": {
                   "path": "quantbt/core/certification.py",
-                  "lines": "164-195",
+                  "lines": "163-195",
                   "sha256": "9b1e9ff44f70850165fb48cc035887d688a5ef55989ac9899f12c23a8781ec35",
                   "anchor": "def certify_result_metadata(metadata: Dict) -> Dict:"
                 },
@@ -2880,13 +2893,13 @@
               "source": [
                 {
                   "path": "quantbt/walkforward.py",
-                  "lines": "1250-1287",
-                  "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                  "lines": "1441-1479",
+                  "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                   "anchor": "chronological_validation_claim = \"strict_outer_oos_after_frozen_selection\""
                 },
                 {
                   "path": "quantbt/core/wfo_contracts.py",
-                  "lines": "158-178",
+                  "lines": "157-178",
                   "sha256": "890d73813da6c5e5f464ccb6379e3fda7d6d4957ad645e54428c91956d83f9cf",
                   "anchor": "def resolve_causality_schedule_v2("
                 }
@@ -2918,8 +2931,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "2324-2339",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "2029-2045",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "if self.config.optimization_mode == \"mode_5_full_robust\":"
                   }
                 ]
@@ -2930,8 +2943,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "2128-2128",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "2246-2247",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "mean_is = float(np.mean(is_scores)) if is_scores else 0.0"
                   }
                 ]
@@ -2942,8 +2955,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "4399-4402",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "4794-4798",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "score = median + float(q25_weight) * q25 - float(dispersion_penalty) * mad"
                   }
                 ]
@@ -2954,8 +2967,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "4136-4142",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "4364-4371",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "+ float(config.plateau_median_weight) * median"
                   }
                 ]
@@ -2966,8 +2979,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "4151-4156",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "4540-4546",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "float(config.temporal_weight) * float(temporal_stats[\"temporal_score\"])"
                   }
                 ]
@@ -2981,8 +2994,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "4399-4402",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "4794-4798",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "score = median + float(q25_weight) * q25 - float(dispersion_penalty) * mad"
                   }
                 ]
@@ -2994,8 +3007,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "4399-4402",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "4794-4798",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "score = median + float(q25_weight) * q25 - float(dispersion_penalty) * mad"
                   }
                 ]
@@ -3007,8 +3020,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "4399-4402",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "4794-4798",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "score = median + float(q25_weight) * q25 - float(dispersion_penalty) * mad"
                   }
                 ]
@@ -3020,8 +3033,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "4151-4156",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "4540-4546",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "float(config.temporal_weight) * float(temporal_stats[\"temporal_score\"])"
                   }
                 ]
@@ -3033,8 +3046,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "4151-4156",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "4540-4546",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "float(config.temporal_weight) * float(temporal_stats[\"temporal_score\"])"
                   }
                 ]
@@ -3046,8 +3059,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "4136-4142",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "4364-4371",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "+ float(config.plateau_median_weight) * median"
                   }
                 ]
@@ -3059,8 +3072,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "4136-4142",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "4364-4371",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "+ float(config.plateau_median_weight) * median"
                   }
                 ]
@@ -3072,8 +3085,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "4136-4142",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "4364-4371",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "+ float(config.plateau_median_weight) * median"
                   }
                 ]
@@ -3085,8 +3098,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "4136-4142",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "4364-4371",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "+ float(config.plateau_median_weight) * median"
                   }
                 ]
@@ -3098,8 +3111,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "4099-4102",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "4210-4214",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "labels, cluster_method = _dbscan_cluster_labels("
                   }
                 ]
@@ -3111,8 +3124,8 @@
                 "source": [
                   {
                     "path": "quantbt/walkforward.py",
-                    "lines": "4099-4102",
-                    "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                    "lines": "4210-4214",
+                    "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                     "anchor": "labels, cluster_method = _dbscan_cluster_labels("
                   }
                 ]
@@ -3121,20 +3134,20 @@
             "source": [
               {
                 "path": "quantbt/core/research_audit_artifact.py",
-                "lines": "607-709",
-                "sha256": "7a5ad9052251b08a85461b273d3fc1bb67f4b29223edc3dd6221c47903058e84",
+                "lines": "609-712",
+                "sha256": "4cc291a1cb4a1ef3dae7947b53df88e912162ecb107b45854dfd4ac9a0ec05b6",
                 "anchor": "def _objective_contract("
               },
               {
                 "path": "quantbt/walkforward.py",
-                "lines": "445-455",
-                "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                "lines": "474-485",
+                "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                 "anchor": "decay_lambda: float = 0.5"
               },
               {
                 "path": "quantbt/walkforward.py",
-                "lines": "680-714",
-                "sha256": "b3da15189cb87d5e6f0080123aeb7f245b4991d61354112049030335c8f3b256",
+                "lines": "757-792",
+                "sha256": "d3122779d5040ab4271ac748f9c14f4dd417f0d593b93fedba18baf072c3711e",
                 "anchor": "if opt_mode == \"mode_4_is_only_robust\" and metric == \"robust_decay\":"
               }
             ]
@@ -3150,7 +3163,7 @@
             "source": [
               {
                 "path": "quantbt/core/wfo_evaluation.py",
-                "lines": "35-61",
+                "lines": "34-61",
                 "sha256": "9148c257954c1c29ee4484984cec15c058d5dbc5c93eb0b5bcd9e3187b5566e6",
                 "anchor": "WFO_MODE_EVALUATION_MATRIX_V1"
               }
@@ -3180,13 +3193,13 @@
           "source": [
             {
               "path": "quantbt/core/certification.py",
-              "lines": "19-33",
+              "lines": "26-41",
               "sha256": "9b1e9ff44f70850165fb48cc035887d688a5ef55989ac9899f12c23a8781ec35",
               "anchor": "LEVEL_DESCRIPTIONS = {"
             },
             {
               "path": "quantbt/core/certification.py",
-              "lines": "164-195",
+              "lines": "163-195",
               "sha256": "9b1e9ff44f70850165fb48cc035887d688a5ef55989ac9899f12c23a8781ec35",
               "anchor": "def certify_result_metadata(metadata: Dict) -> Dict:"
             }
@@ -3207,13 +3220,13 @@
           "source": [
             {
               "path": "quantbt/core/certification.py",
-              "lines": "19-33",
+              "lines": "26-41",
               "sha256": "9b1e9ff44f70850165fb48cc035887d688a5ef55989ac9899f12c23a8781ec35",
               "anchor": "LEVEL_DESCRIPTIONS = {"
             },
             {
               "path": "quantbt/core/certification.py",
-              "lines": "164-195",
+              "lines": "163-195",
               "sha256": "9b1e9ff44f70850165fb48cc035887d688a5ef55989ac9899f12c23a8781ec35",
               "anchor": "def certify_result_metadata(metadata: Dict) -> Dict:"
             }
@@ -3234,13 +3247,13 @@
           "source": [
             {
               "path": "quantbt/core/certification.py",
-              "lines": "19-33",
+              "lines": "26-41",
               "sha256": "9b1e9ff44f70850165fb48cc035887d688a5ef55989ac9899f12c23a8781ec35",
               "anchor": "LEVEL_DESCRIPTIONS = {"
             },
             {
               "path": "quantbt/core/certification.py",
-              "lines": "164-195",
+              "lines": "163-195",
               "sha256": "9b1e9ff44f70850165fb48cc035887d688a5ef55989ac9899f12c23a8781ec35",
               "anchor": "def certify_result_metadata(metadata: Dict) -> Dict:"
             }
@@ -3261,13 +3274,13 @@
           "source": [
             {
               "path": "quantbt/core/certification.py",
-              "lines": "19-33",
+              "lines": "26-41",
               "sha256": "9b1e9ff44f70850165fb48cc035887d688a5ef55989ac9899f12c23a8781ec35",
               "anchor": "LEVEL_DESCRIPTIONS = {"
             },
             {
               "path": "quantbt/core/certification.py",
-              "lines": "164-195",
+              "lines": "163-195",
               "sha256": "9b1e9ff44f70850165fb48cc035887d688a5ef55989ac9899f12c23a8781ec35",
               "anchor": "def certify_result_metadata(metadata: Dict) -> Dict:"
             }
@@ -3288,13 +3301,13 @@
           "source": [
             {
               "path": "quantbt/core/certification.py",
-              "lines": "19-33",
+              "lines": "26-41",
               "sha256": "9b1e9ff44f70850165fb48cc035887d688a5ef55989ac9899f12c23a8781ec35",
               "anchor": "LEVEL_DESCRIPTIONS = {"
             },
             {
               "path": "quantbt/core/certification.py",
-              "lines": "164-195",
+              "lines": "163-195",
               "sha256": "9b1e9ff44f70850165fb48cc035887d688a5ef55989ac9899f12c23a8781ec35",
               "anchor": "def certify_result_metadata(metadata: Dict) -> Dict:"
             }
@@ -3315,13 +3328,13 @@
           "source": [
             {
               "path": "quantbt/core/certification.py",
-              "lines": "19-33",
+              "lines": "26-41",
               "sha256": "9b1e9ff44f70850165fb48cc035887d688a5ef55989ac9899f12c23a8781ec35",
               "anchor": "LEVEL_DESCRIPTIONS = {"
             },
             {
               "path": "quantbt/core/certification.py",
-              "lines": "164-195",
+              "lines": "163-195",
               "sha256": "9b1e9ff44f70850165fb48cc035887d688a5ef55989ac9899f12c23a8781ec35",
               "anchor": "def certify_result_metadata(metadata: Dict) -> Dict:"
             }
@@ -3342,13 +3355,13 @@
           "source": [
             {
               "path": "quantbt/core/certification.py",
-              "lines": "19-33",
+              "lines": "26-41",
               "sha256": "9b1e9ff44f70850165fb48cc035887d688a5ef55989ac9899f12c23a8781ec35",
               "anchor": "LEVEL_DESCRIPTIONS = {"
             },
             {
               "path": "quantbt/core/certification.py",
-              "lines": "164-195",
+              "lines": "163-195",
               "sha256": "9b1e9ff44f70850165fb48cc035887d688a5ef55989ac9899f12c23a8781ec35",
               "anchor": "def certify_result_metadata(metadata: Dict) -> Dict:"
             }
@@ -3379,10 +3392,10 @@
         "reason": null,
         "engine_release_id": "er_quantbt_111",
         "execution_route": "signal_notional",
+        "protocol": "three_window_decay",
         "optimization_mode": "mode_1_decay",
         "optimization_schedule": "global",
         "timeframe": "1h",
-        "protocol": "three_window_decay",
         "trial_count": {
           "min": 1,
           "max": 1
@@ -3406,10 +3419,10 @@
         "reason": null,
         "engine_release_id": "er_quantbt_111",
         "execution_route": "signal_notional",
+        "protocol": "advanced",
         "optimization_mode": "mode_1_decay",
         "optimization_schedule": "global",
         "timeframe": "1h",
-        "protocol": "advanced",
         "trial_count": {
           "min": 3,
           "max": 3
@@ -3435,15 +3448,15 @@
         "reason": null,
         "engine_release_id": "er_quantbt_111",
         "execution_route": "signal_notional",
+        "protocol": "advanced",
         "optimization_mode": "mode_1_decay",
         "optimization_schedule": "global",
         "timeframe": "1h",
-        "protocol": "advanced",
+        "random_seed": 42,
         "trial_count": {
           "min": 3,
           "max": 3
         },
-        "random_seed": 42,
         "max_span_days": 92,
         "fold_bounds": {
           "min": 2,
@@ -3451,9 +3464,6 @@
         },
         "frequency": null,
         "window_mode": null,
-        "requested_spec_versions": [
-          "research.requested-spec.v2"
-        ],
         "frequencies": [
           "weekly",
           "monthly",
@@ -3462,6 +3472,9 @@
         "window_modes": [
           "expanding",
           "rolling"
+        ],
+        "requested_spec_versions": [
+          "research.requested-spec.v2"
         ],
         "seed_policy": "LOCKED",
         "trial_default": 3,
@@ -3562,5 +3575,5 @@
     "note": "PROFILE_FACTS_ONLY_PREFLIGHT_AND_RUN_ADMISSION_ARE_AUTHORITATIVE"
   },
   "historical_identity": null,
-  "etag": "W/\"research-atlas-0ca97114f7a8660a4a537636\""
+  "etag": "W/\"research-atlas-eac2106bc5a447f2e7cd9b80\""
 }

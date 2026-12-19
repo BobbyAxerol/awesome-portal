@@ -28,7 +28,7 @@ def _overview(count: int = 48) -> dict:
 def _evidence(overview: dict) -> dict:
     return {
         "schema_version": "research.p13.evidence-source.v1",
-        "source": {"execution_adapter_id": "p04.delta-rsi.v1", "engine_version": "1.1.1",
+        "source": {"execution_adapter_id": "p04.delta-rsi.v1", "engine_version": "1.3.0",
                    "emitted_equity_points": 1, "source_transform_digest": "a" * 64},
         "direct": {}, "derived": {}, "equity_points": [{}], "unavailable": {}, "candle_overview": overview,
     }

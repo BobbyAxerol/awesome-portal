@@ -12,7 +12,7 @@ const atlasFixturePath = process.env.PORTAL_CONTRACTS_DIR
 const atlasFixture = JSON.parse(readFileSync(atlasFixturePath, "utf8")) as { atlas: unknown };
 const atlas = ResearchEngineAtlasPrivateSchema.parse(atlasFixture.atlas);
 const sealFixture = JSON.parse(readFileSync(resolve(__dirname, "research-w3-real-hmd-seal.fixture.json"), "utf8")) as { summary: Record<string, unknown> };
-const identity = { releaseId: "er_quantbt_111", mode: "mode_1_decay", schedule: "global" };
+const identity = { releaseId: "er_quantbt_130", mode: "mode_1_decay", schedule: "global" };
 
 describe("CG-FG-S03-02/S04-01 shared methodology claim projection", () => {
   it("uses authorized same-snapshot facts, including absence, without a second read", async () => {

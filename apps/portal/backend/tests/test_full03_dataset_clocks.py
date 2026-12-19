@@ -226,7 +226,7 @@ def test_full03_actual_preflight_snapshot_uses_target_bar_warmup_and_clock(publi
         return pd.Timestamp(BASE + bar * interval, unit="ms", tz="UTC").isoformat()
     requested = {"schema_version": "research.requested-spec.v1", "protocol": "three_window_decay",
         "execution_route": "signal_notional", "optimization_mode": "mode_1_decay",
-        "optimization_schedule": "global", "client": {"engine_release_id": "er_quantbt_111"},
+        "optimization_schedule": "global", "client": {"engine_release_id": "er_quantbt_130"},
         "optuna_trials": 1, "parameter_space_overrides": [],
         "data": {"dataset_id": "crypto-binance-1m", "symbol": "BTCUSDT", "timeframe": public},
         "windows": {name: {"start": at(left), "end_exclusive": at(right)}
