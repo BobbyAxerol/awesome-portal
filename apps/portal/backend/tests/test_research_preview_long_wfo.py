@@ -210,7 +210,9 @@ async def test_preview_worker_runs_and_retains_65_trials_under_preview_limits(
 
     attempt = registry.attempt(run_id, attempt_id)
     assert attempt is not None and attempt.status == "SUCCEEDED", attempt
-    assert api.operations()[-1] == "current-source/seal"
+    operations = api.operations()
+    assert "current-source/seal" in operations
+    assert operations[-1] == "child-audit/seal"
     seal = api.bodies("current-source/seal")[0]
     assert seal["table_rows"]["TRIAL"] == 65
     journal = ResearchProgressJournal(

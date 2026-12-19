@@ -294,7 +294,7 @@ def test_w1_supervisor_runs_real_wfo_child_under_wfo_limits(tmp_path: Path, monk
     assert alive
     assert result.child_pid != os.getpid()
     assert result.network_namespace != os.readlink("/proc/self/ns/net")
-    assert result.engine_version == "1.1.1"
+    assert result.engine_version == "1.3.0"
     assert result.n_folds == 2
     assert result.trial_rows == 3
     assert result.enforced_limits == {
