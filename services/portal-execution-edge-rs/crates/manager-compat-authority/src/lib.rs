@@ -78,7 +78,7 @@ const ACCEPTED_PROFILES: [(&str, &str, &str, bool); 4] = [
     ),
 ];
 /// Relations in the frozen N18 census v3: the 109 of v2 (96 of v1 plus 13 projection-input relations) plus the two
-/// derived Paper publication views binding_exposure and execution_allocations. A release
+/// derived Paper publication views `binding_exposure` and `execution_allocations`. A release
 /// manifest still enables only the subset it names, so a larger census changes no runtime behaviour.
 const CENSUS_RELATION_COUNT: usize = 111;
 const REQUIRED_OPERATIONS: [&str; 5] = [
