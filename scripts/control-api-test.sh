@@ -203,6 +203,16 @@ AI_NATIVE_PYTHON_SOURCE="apps/portal/backend/src/portal_api"
 mkdir -p "${DEPS_DIR}/${AI_NATIVE_PYTHON_SOURCE}"
 cp -a "${ROOT_DIR}/${AI_NATIVE_PYTHON_SOURCE}/ai_native" \
   "${DEPS_DIR}/${AI_NATIVE_PYTHON_SOURCE}/"
+# Under UMask=0077 + rootless Docker (CONTAINER_USER=0:0), sandbox_exec drops
+# root to 65534:65534 before running worker.py/preview.py. Ensure the disposable
+# cell's parent dirs and stdlib worker package are traversable/readable by 65534.
+chmod 755 \
+  "${DEPS_DIR}/apps" \
+  "${DEPS_DIR}/apps/portal" \
+  "${DEPS_DIR}/apps/portal/backend" \
+  "${DEPS_DIR}/apps/portal/backend/src" \
+  "${DEPS_DIR}/${AI_NATIVE_PYTHON_SOURCE}"
+chmod -R a+rX "${DEPS_DIR}/${AI_NATIVE_PYTHON_SOURCE}/ai_native"
 for ai_native_loader_input in workers/research_child.py services/research_alpha_definition.py; do
   mkdir -p "$(dirname "${DEPS_DIR}/${AI_NATIVE_PYTHON_SOURCE}/${ai_native_loader_input}")"
   cp -a "${ROOT_DIR}/${AI_NATIVE_PYTHON_SOURCE}/${ai_native_loader_input}" \

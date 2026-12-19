@@ -27,7 +27,7 @@
  */
 
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, chownSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -473,6 +473,20 @@ describe("S11-B3 · BR-36 / F6-01 file staging transport", () => {
     const sessionId = await f.session();
     const analysis = await f.create(sessionId);
     expect(await f.outbox.flush()).toBe(1);
+    if (process.getuid?.() === 0) {
+      // In rootless CI containers (UID 0 mapped to the unprivileged runner), sandbox_exec drops
+      // root to nobody (65534:65534); hand the private 0700 staging tree to that identity so
+      // the real privilege drop stays enforced without widening permissions.
+      const chownTree = (dir: string): void => {
+        chownSync(dir, 65534, 65534);
+        for (const entry of readdirSync(dir, { withFileTypes: true })) {
+          const full = join(dir, entry.name);
+          if (entry.isDirectory()) chownTree(full);
+          else chownSync(full, 65534, 65534);
+        }
+      };
+      chownTree(f.root);
+    }
     const run = spawnSync("python3", ["-I", "-B", join(WORKER_DIR, "transport_worker.py"), "--root", f.root, "--once", "--worker-id", "wk-s11b3-e2e"], { encoding: "utf8", timeout: 60_000 });
     expect(run.status, run.stderr).toBe(0);
     await f.outbox.flush();
