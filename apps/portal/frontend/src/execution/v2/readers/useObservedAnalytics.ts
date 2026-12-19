@@ -21,8 +21,8 @@ export type ObservedAsync<T> =
 function isTransientObservedFailure<T>(res: Result<T>): boolean {
   if (res.ok) return false;
   if (res.status === "denied") return false;
-  if (res.httpStatus !== undefined && res.httpStatus >= 400 && res.httpStatus < 500) return false;
-  return true;
+  if (res.httpStatus === undefined) return true;
+  return res.httpStatus === 502 || res.httpStatus === 503 || res.httpStatus === 504;
 }
 
 function useObservedFetch<T>(

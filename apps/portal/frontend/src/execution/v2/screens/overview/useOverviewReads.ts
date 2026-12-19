@@ -132,7 +132,7 @@ export function useOverviewReads(
             },
           }
         : result),
-    [api, tick, manual],
+    [api, manual],
     "fleet",
     true,
   );
@@ -148,7 +148,7 @@ export function useOverviewReads(
       ? api.listOperationalQueueV2({ workspaceId, limit: 6 }).then((result): Result<OperationalQueueV2 | "unsupported"> =>
           result.ok ? { ok: true, value: result.value.kind === "queue" ? result.value.queue : "unsupported" } : result)
       : Promise.resolve({ ok: true, value: "unsupported" }),
-    [api, tick, manual, scope],
+    [api, manual, scope],
     `recentOps|${scope}`,
     true,
   );
@@ -156,7 +156,7 @@ export function useOverviewReads(
     () => typeof api.listApprovals === "function"
       ? api.listApprovals({ filter: "INBOX", limit: 6, workspaceId })
       : Promise.resolve({ ok: true, value: "unsupported" }),
-    [api, tick, manual, scope],
+    [api, manual, scope],
     `approvals|${scope}`,
     true,
   );
@@ -164,7 +164,7 @@ export function useOverviewReads(
     () => typeof api.getOperationsAudit === "function"
       ? api.getOperationsAudit({ workspaceId, limit: 6 })
       : Promise.resolve({ ok: true, value: "unsupported" }),
-    [api, tick, manual, scope],
+    [api, manual, scope],
     `audit|${scope}`,
     true,
   );

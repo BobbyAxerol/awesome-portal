@@ -731,14 +731,14 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
     () => ({ environment: url.value.env, metric: "NAV", window: url.value.window, subjects: [{ subjectType: "FUND" }], ...(workspaceId ? { workspaceId } : {}) }),
     [url.value.env, url.value.window, workspaceId],
   );
-  const nav = useManagerSeries(api, true, navQuery, seriesNonce, reads.pollTick);
+  const nav = useManagerSeries(api, true, navQuery, seriesNonce, 0);
   // Core Observed (build-time key `observed`, OFF by default): one fund-level read, a labelled FALLBACK for the cells the qualified read does not publish.
   const observedOn = observed ?? isV2Screen("observed");
   const observedEnv = (OBSERVED_ENVIRONMENTS as readonly string[]).includes(url.value.env) ? (url.value.env as ObservedOverviewEnvironment) : null;
-  const observedRead = useObservedOverview(api, observedOn, observedEnv, liveNonce);
+  const observedRead = useObservedOverview(api, observedOn, observedEnv, seriesNonce);
   const observedBody = observedRead.phase === "ready" ? observedRead.value : observedRead.phase === "loading" ? observedRead.last : null;
-  const observedSeriesRead = useObservedOverviewSeries(api, observedOn, url.value.env, url.value.window, liveNonce);
-  const observedPortfoliosRead = useObservedPortfolios(api, observedOn, url.value.env, url.value.window, liveNonce);
+  const observedSeriesRead = useObservedOverviewSeries(api, observedOn, url.value.env, url.value.window, seriesNonce);
+  const observedPortfoliosRead = useObservedPortfolios(api, observedOn, url.value.env, url.value.window, seriesNonce);
   const obsByCcy = useMemo(
     () => aggregateObservedCapital(observedPortfoliosRead.value?.portfolios),
     [observedPortfoliosRead],
@@ -756,11 +756,11 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
   // The Net PnL and Return tiles ask the same port for the same fund once the NAV read says the series is served; a typed refusal keeps its ids.
   const pnlQuery = useMemo<ManagerSeriesQuery>(() => ({ ...navQuery, metric: "NET_PNL" }), [navQuery]);
   const returnQuery = useMemo<ManagerSeriesQuery>(() => ({ ...navQuery, metric: "RETURN" }), [navQuery]);
-  const pnlRead = useManagerSeries(api, serves, pnlQuery, seriesNonce, reads.pollTick);
-  const returnRead = useManagerSeries(api, serves, returnQuery, seriesNonce, reads.pollTick);
+  const pnlRead = useManagerSeries(api, serves, pnlQuery, seriesNonce, 0);
+  const returnRead = useManagerSeries(api, serves, returnQuery, seriesNonce, 0);
   // The drawdown strip: the same fund, window and environment, metric DRAWDOWN (WP-K), asked once the port serves the fund.
   const drawdownQuery = useMemo<ManagerSeriesQuery>(() => ({ ...navQuery, metric: "DRAWDOWN" }), [navQuery]);
-  const drawdownRead = useManagerSeries(api, serves, drawdownQuery, seriesNonce, reads.pollTick);
+  const drawdownRead = useManagerSeries(api, serves, drawdownQuery, seriesNonce, 0);
   const measureRead = metric === "NAV" ? nav : metric === "NET_PNL" ? pnlRead : returnRead;
   // The fund's Manager dataset for the same environment and window: capital statements per economic partition (and Net PnL where a
   // partition publishes it). A refusal or a missing surface leaves every cell on its own `Not published`.
@@ -768,7 +768,7 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
     () => ({ surface: "FUND", environment: url.value.env, window: url.value.window, ...(workspaceId ? { workspaceId } : {}) }),
     [url.value.env, url.value.window, workspaceId],
   );
-  const fundRead = useManagerDataset(api, servesDataset(api), fundQuery, liveNonce);
+  const fundRead = useManagerDataset(api, servesDataset(api), fundQuery, seriesNonce);
   const fund = fundRead.phase === "ready" ? fundRead.value : fundRead.phase === "loading" || fundRead.phase === "error" ? fundRead.last : null;
   const statements = fund?.capitalStatements ?? [];
   const netPnlList = figureSource(fund, "net_pnl");
@@ -821,11 +821,11 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
   const activeCursor = groupCursor !== null && groupCursor.key === pageKey ? groupCursor : null;
   const pagedAsk = { groupLimit: CONTRIBUTORS_GROUP_LIMIT, ...(activeCursor === null ? {} : activeCursor.direction === "after" ? { groupAfter: activeCursor.cursor } : { groupBefore: activeCursor.cursor }) };
   const contributorsQuery = useMemo<ManagerDatasetQuery>(() => ({ ...fundQuery, groupBy: [CONTRIBUTORS_GROUP_FIELD], limit: 1, ...pagedAsk }), [fundQuery, activeCursor?.direction, activeCursor?.cursor]); // eslint-disable-line react-hooks/exhaustive-deps
-  const contributorsRead = useManagerDataset(api, servesDataset(api) && fund !== null && alphaGroupOffered(fund) === true, contributorsQuery, liveNonce);
+  const contributorsRead = useManagerDataset(api, servesDataset(api) && fund !== null && alphaGroupOffered(fund) === true, contributorsQuery, seriesNonce);
   // The hi-fi's second tab: the same read grouped by portfolio, asked only once the fund says it offers `portfolio_id` and the tab is open.
   const portfolioOffered = fund !== null && alphaGroupOffered(fund, CONTRIBUTORS_PORTFOLIO_FIELD) === true;
   const portfolioQuery = useMemo<ManagerDatasetQuery>(() => ({ ...fundQuery, groupBy: [CONTRIBUTORS_PORTFOLIO_FIELD], limit: 1, ...pagedAsk }), [fundQuery, activeCursor?.direction, activeCursor?.cursor]); // eslint-disable-line react-hooks/exhaustive-deps
-  const portfolioRead = useManagerDataset(api, servesDataset(api) && portfolioOffered && contribBy === CONTRIBUTORS_PORTFOLIO_FIELD, portfolioQuery, liveNonce);
+  const portfolioRead = useManagerDataset(api, servesDataset(api) && portfolioOffered && contribBy === CONTRIBUTORS_PORTFOLIO_FIELD, portfolioQuery, seriesNonce);
   const contributors = contribBy === CONTRIBUTORS_PORTFOLIO_FIELD && portfolioOffered
     ? contributorsView({ served: servesDataset(api), fundRead, fund, grouped: portfolioRead, field: CONTRIBUTORS_PORTFOLIO_FIELD })
     : contributorsView({ served: servesDataset(api), fundRead, fund, grouped: contributorsRead });
@@ -840,7 +840,7 @@ export default function OverviewScreen({ api, workspaceId, sseFactory, accessHre
   };
   const refresh = () => { setGroupCursor(null); reads.reload(); setSeriesNonce((n) => n + 1); };
   // The visit digest: one read on open and on Refresh (the same nonce), never polled; it is written only by its own button.
-  const visit = useVisitDigest(api, workspaceId, liveNonce);
+  const visit = useVisitDigest(api, workspaceId, seriesNonce);
 
   const { snapshot } = reads;
   const fleet = reads.fleet.phase === "ready" ? reads.fleet.value : null;
