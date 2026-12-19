@@ -220,8 +220,9 @@ test("BFF_DOUBLE · scoped alpha @1280: a page of another book that arrives late
   });
   await page.getByRole("button", { name: "Load more" }).click();
   await expect.poll(() => heldRequest).toBe(1);
+  await expect.poll(() => urlParams(page).get("env")).toBe("live");
   await page.getByRole("group", { name: "Book" }).getByRole("button", { name: "Paper" }).click();
-  await expect.poll(() => urlParams(page).get("env")).toBe("paper");
+  await expect.poll(() => urlParams(page).get("env")).toBeNull();
   release();
   await settle(page);
   await page.waitForLoadState("networkidle");

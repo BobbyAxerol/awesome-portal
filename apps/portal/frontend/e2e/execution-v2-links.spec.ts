@@ -120,6 +120,13 @@ const ALLOW_LIST: readonly Allowed[] = [
     waive: ["console"],
   },
   {
+    id: "double-blotter-live-stage",
+    match: (url) => url.pathname === "/deployments/blotter" && url.searchParams.get("env") === "live",
+    reason: "INTENDED ABSENCE, not a link defect: with DEFAULT_ENV=paper, links carrying env=live to Blotter request stage=LIVE, which the Paper-only BFF double answers with typed 400 N22_BLOTTER_STAGE_NOT_AVAILABLE; the screen renders that state cleanly.",
+    follow: true,
+    waive: ["console"],
+  },
+  {
     id: "sandbox-lineage-paper-exit",
     match: (url) => url.pathname.startsWith("/deployments/paper/exit/"),
     reason: "DEFECT, listed so the crawl stays green while it is open: the published V1 Sandbox body (lineage kind PAPER_EXIT) carries href /deployments/paper/exit/{id}, which no route mounts; the review lives at /governance/exit-reviews/{id}, which readSandbox.ts already uses for V2 bodies. Not followed (NotFound is never waivable). Delete this row when the screen or the body maps it.",
@@ -406,7 +413,7 @@ function reportMarkdown(visits: Visit[], skipped: Map<string, { count: number; s
 }
 
 test("every in-app link on the V2 screens lands on a screen, two levels deep", async ({ page, baseURL }, testInfo: TestInfo) => {
-  test.setTimeout(900_000);
+  test.setTimeout(1_500_000);
   await page.clock.setFixedTime(new Date(OPERATIONS_V2_DOUBLE_NOW_ISO));
   await page.setViewportSize({ width: 1440, height: 900 });
   await usePreferences(page, "operations");

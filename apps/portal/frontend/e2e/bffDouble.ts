@@ -1214,6 +1214,145 @@ function answerExecutionBffBase(method: string, pathname: string, search: URLSea
       answerPortfolios(method, path, search2) ??
       answerOverview(method, pathname, search2, requestBody);
     if (sparse !== null) return sparse as Answer;
+    if (method === "GET" && seg[0] === "observed") {
+      const env = search.get("environment") ?? "paper";
+      const win = search.get("window") ?? "90d";
+      const profileId = env === "live" ? "LIVE_BINANCE_USDM" : env === "sandbox" ? "SANDBOX_BINANCE_USDM" : "PAPER_BINANCE_USDM";
+      if (path === "/observed/portfolios") {
+        return ok({ schema_version: "portal.execution.observed-portfolios.v1", environment: env, profile_id: profileId, window: win, as_of_ms: E2E_AS_OF_MS, portfolios: [] });
+      }
+      if (path === "/observed/alphas") {
+        return ok({ schema_version: "portal.execution.observed-alphas.v1", environment: env, profile_id: profileId, window: win, as_of_ms: E2E_AS_OF_MS, s7_sequence: null, alphas: [] });
+      }
+      if (path === "/observed/alphas/archived") {
+        return ok({ schema_version: "portal.execution.observed-archived-alphas.v1", as_of_ms: E2E_AS_OF_MS, count: 0, items: [] });
+      }
+      if (path === "/observed/overview/series") {
+        return ok({ schema_version: "portal.execution.observed-overview-series.v1", environment: env, profile_id: profileId, window: win, as_of_ms: E2E_AS_OF_MS, partitions: [] });
+      }
+      if (seg[1] === "alphas" && seg.length === 3 && seg[2] !== "archived") {
+        return ok({ schema_version: "portal.execution.observed-alpha-detail.v1", environment: env, profile_id: profileId, window: win, as_of_ms: E2E_AS_OF_MS, s7_sequence: null, alpha: null, series: [] });
+      }
+      if (seg[1] === "alphas" && seg[3] === "deep" && seg.length === 4) {
+        const emptyBench = { alignedHours: 0, pearsonR: null, spearmanRho: null, beta: null, alphaAnnPct: null, downsideTailCorr: null, upCapturePct: null, downCapturePct: null };
+        const alphaId = decodeURIComponent(seg[2]!);
+        return ok({
+          schema_version: "portal.execution.observed-alpha-deep.v1",
+          environment: env,
+          profile_id: profileId,
+          window: win,
+          as_of_ms: E2E_AS_OF_MS,
+          benchmark: "BTC-USDT-SWAP",
+          secondary_benchmark: "ETH-USDT-SWAP",
+          alpha_id: alphaId,
+          label: alphaId,
+          currency: "USDT",
+          sample_summary: { snapshots: 0, fills: 0, aligned_hours: 0 },
+          regime_deep: {
+            benchmark: "BTC-USDT-SWAP",
+            alignedHours: 0,
+            currentMarketState: null,
+            currentFitVerdict: null,
+            heatmapCells: [],
+            regimeTimeline: [],
+            regimeBands: [],
+            conditionalByRegime: [],
+            transitions: [],
+            recoveryByRegime: [],
+          },
+          deep_analysis: {
+            trades: {
+              availability: "INSUFFICIENT_DATA",
+              closedTrades: 0,
+              openTrades: 0,
+              totalFills: 0,
+              makerSharePct: null,
+              winRatePct: null,
+              profitFactor: null,
+              payoffRatio: null,
+              expectancyUsd: null,
+              edgeRatioMean: null,
+              medianHoldingHours: null,
+              maxWinStreak: 0,
+              maxLossStreak: 0,
+              top3ProfitSharePct: null,
+              eRatioByHorizon: [],
+              scatterPoints: [],
+            },
+            benchmarks: { btc: emptyBench, eth: emptyBench, rollingWindowHours: 168, rollingSeries: [] },
+            underwater: { series: [], episodes: [] },
+            distribution: {
+              periods: 0,
+              meanBps: null,
+              medianBps: null,
+              stdevBps: null,
+              skewness: null,
+              excessKurtosis: null,
+              var95Bps: null,
+              cvar95Bps: null,
+              tailRatio: null,
+              annualizedSharpe: null,
+              sortino: null,
+              psr: null,
+              histogram: [],
+            },
+            costsAndAttribution: {
+              availability: "INSUFFICIENT_DATA",
+              grossPnl: null,
+              feeTotal: null,
+              fundingPnl: null,
+              netPnl: null,
+              realizedPnl: null,
+              unrealizedPnl: null,
+              feeDragPct: null,
+            },
+          },
+        });
+      }
+      if (seg[1] === "portfolios" && seg[3] === "deep" && seg.length === 4) {
+        const portfolioId = decodeURIComponent(seg[2]!);
+        return ok({
+          schema_version: "portal.execution.observed-portfolio-deep.v1",
+          environment: env,
+          profile_id: profileId,
+          window: win,
+          as_of_ms: E2E_AS_OF_MS,
+          benchmark: "BTC-USDT-SWAP",
+          secondary_benchmark: "ETH-USDT-SWAP",
+          portfolio_id: portfolioId,
+          label: portfolioId,
+          currency: "USDT",
+          market_state: null,
+          kpis: {
+            memberCount: 0,
+            activeMemberCount: 0,
+            diversificationRatio: null,
+            effectiveN: null,
+            riskEffectiveN: null,
+            avgPairwiseSpearman: null,
+            avgPairwisePearson: null,
+            portfolioCvar95Pct: null,
+            portfolioVar95Pct: null,
+            portfolioBetaBtc: null,
+            portfolioCorrBtc: null,
+            portfolioCorrEth: null,
+            activeCapitalUtilizationPct: null,
+            totalAllocated: 0,
+            totalNetPnl: null,
+            returnOnAllocatedPct: null,
+          },
+          correlationMatrix: { rows: [], cols: [], pearson: [], spearman: [], downsideTail: [], overlapCounts: [], highCorrPairs: [] },
+          allocationsVsRisk: [],
+          leaveOneOut: [],
+          rollingSeries: [],
+          underwater: [],
+          drawdownEpisodes: [],
+          coOccurrence: [],
+          capitalEfficiency: [],
+          regimeComplementarity: { columns: [], rows: [] },
+        });
+      }
+    }
   }
 
   if (options.operationsV2 && method === "GET") {

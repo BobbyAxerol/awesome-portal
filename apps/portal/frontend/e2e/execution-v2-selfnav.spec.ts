@@ -144,7 +144,7 @@ for (const [label, width, height] of WIDTHS) {
       await expect(page).toHaveURL(/\/deployments\/portfolios\?/);
       const params = new URL(page.url()).searchParams;
       expect(params.get("workspace_id")).toBe(WS.appOnly);
-      expect(params.get("env")).toBe("paper");
+      expect(params.get("env") ?? "paper").toBe("paper");
       await closeDrawer(page);
       await settle(page);
       await noOverflow(page);
@@ -317,7 +317,7 @@ test.describe("My access is self-only", () => {
     await expect(page.getByRole("tab", { name: "Manage grants" })).toHaveCount(0);
     await expect(page.getByTestId("profile-access")).toHaveCount(0); // the V1 matrix root
     await page.waitForTimeout(300);
-    expect(new Set(adminRequests)).toEqual(new Set(["/api/admin/profile-access/v2/effective", "/api/admin/profile-access/v2/self-navigation"]));
+    expect(new Set(adminRequests)).toEqual(new Set(["/api/admin/profile-access/v2/effective", "/api/admin/profile-access/v2/self-navigation", "/api/admin/research-visibility/self"]));
     expect(adminRequests.some((path) => /policy|users|activity/.test(path))).toBe(false);
     expect(lane.asked.length).toBeGreaterThanOrEqual(1);
     await noOverflow(page);

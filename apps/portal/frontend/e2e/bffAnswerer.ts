@@ -151,6 +151,25 @@ export function answerFixtureRequest(request: BffRequest, options: FixtureAnswer
   }
 
   if (path.startsWith("/api/admin/")) {
+    if (method === "GET" && path === "/api/admin/research-visibility") {
+      return respond({ status: 200, body: { grants: [], users: [], workspaces: [], activity: [] } });
+    }
+    if (method === "GET" && path === "/api/admin/research-visibility/self") {
+      return respond({
+        status: 200,
+        body: {
+          user_id: options.userId ?? ACCESS_DOUBLE_DEFAULT_USER,
+          username: "reviewer",
+          is_owner_anchor: false,
+          scope: "OWN_ONLY",
+          access_level: "NONE",
+          can_view_all_workspaces: false,
+          workspace_ids: [],
+          grant: null,
+          accessible_workspaces: [],
+        },
+      });
+    }
     // ===== WP-E begin: the roster carries the signed-in person (simulated lanes only; see bffDoubleUsers `setUsersDoubleSessionUser`)
     setUsersDoubleSessionUser(options.simulated === true ? options.userId ?? ACCESS_DOUBLE_DEFAULT_USER : null);
     // ===== WP-E end

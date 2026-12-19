@@ -144,7 +144,7 @@ test("FIXTURE_LAB · slice pager @1280: the links of the chain row carry env and
   await older(page).click();
   const href = (await alphaLinks(page).first().getAttribute("href")) ?? "";
   const params = new URL(href, "http://x").searchParams;
-  expect(params.get("env")).toBe("paper");
+  expect(params.get("env") ?? "paper").toBe("paper");
   expect(params.get("workspace_id")).toBe("workspace_TEST_ONLY");
   expect(params.get("fixture")).toBeNull();
 });

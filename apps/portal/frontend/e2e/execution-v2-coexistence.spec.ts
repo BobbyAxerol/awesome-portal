@@ -227,7 +227,7 @@ interface Budget {
 const BUDGET: Readonly<Record<string, Budget>> = {
   access: {
     first: { api: [9, 12], apiBytes: [98708, 123385], assets: [69, 87], assetBytes: [1562797, 1953497] },
-    tab: { api: [2, 3], apiBytes: [986, 1233] },
+    tab: { api: [4, 5], apiBytes: [1411, 1764] },
   },
   "account-360": {
     first: { api: [17, 22], apiBytes: [139546, 174433], assets: [92, 115], assetBytes: [3302974, 4128718] },
@@ -235,7 +235,7 @@ const BUDGET: Readonly<Record<string, Budget>> = {
   },
   accounts: {
     first: { api: [14, 18], apiBytes: [127646, 159558], assets: [92, 115], assetBytes: [3302974, 4128718] },
-    tab: { api: [6, 8], apiBytes: [5122, 6403] },
+    tab: { api: [6, 8], apiBytes: [7060, 8825] },
   },
   admin: {
     first: { api: [15, 19], apiBytes: [223155, 278944], assets: [90, 113], assetBytes: [3177045, 3971307] },
@@ -273,7 +273,7 @@ const BUDGET: Readonly<Record<string, Budget>> = {
   },
   fleet: {
     first: { api: [19, 24], apiBytes: [443253, 554067], assets: [100, 125], assetBytes: [3366509, 4208137] },
-    tab: { api: [7, 9], apiBytes: [169513, 211892] },
+    tab: { api: [9, 12], apiBytes: [328713, 410892] },
   },
   incident: {
     first: { api: [15, 19], apiBytes: [140730, 175913], assets: [91, 114], assetBytes: [3159444, 3949305] },

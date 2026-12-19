@@ -106,7 +106,7 @@ for (const [label, width] of WIDTHS) {
     for (const name of ["Open portfolio", "Open Alpha Fleet", SCOPED_ALPHA_ID]) {
       const href = (await page.getByRole("link", { name, exact: true }).first().getAttribute("href")) ?? "";
       const params = new URL(href, "http://x").searchParams;
-      expect(params.get("env"), `${name} env`).toBe(SCOPED_ENVIRONMENT);
+      expect(params.get("env") ?? "paper", `${name} env`).toBe(SCOPED_ENVIRONMENT);
       expect(params.get("workspace_id"), `${name} workspace`).toBe(SCOPED_WORKSPACE);
     }
 
@@ -131,7 +131,7 @@ test("FIXTURE_LAB · slice @1280: portfolio, fleet and alpha open the existing s
     await expect(page.locator(root).first()).toBeVisible();
     const there = new URL(page.url());
     expect(there.pathname).toMatch(path);
-    expect(there.searchParams.get("env"), `${String(name)} env`).toBe(SCOPED_ENVIRONMENT);
+    expect(there.searchParams.get("env") ?? "paper", `${String(name)} env`).toBe(SCOPED_ENVIRONMENT);
     expect(there.searchParams.get("workspace_id"), `${String(name)} workspace`).toBe(SCOPED_WORKSPACE);
     await settle(page);
     await page.goBack();

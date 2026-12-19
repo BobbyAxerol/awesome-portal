@@ -100,6 +100,26 @@ export async function stubAdminRoutes(page: Page): Promise<void> {
     if (url.pathname === "/api/admin/access/self") {
       return route.fulfill({ status: 200, contentType: "application/json", body: ACCESS_SELF_BODY });
     }
+    if (url.pathname === "/api/admin/research-visibility" && request.method() === "GET") {
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ grants: [], users: [], workspaces: [], activity: [] }) });
+    }
+    if (url.pathname === "/api/admin/research-visibility/self" && request.method() === "GET") {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          user_id: "principal-visual-baseline",
+          username: "reviewer",
+          is_owner_anchor: false,
+          scope: "OWN_ONLY",
+          access_level: "NONE",
+          can_view_all_workspaces: false,
+          workspace_ids: [],
+          grant: null,
+          accessible_workspaces: [],
+        }),
+      });
+    }
     // DR-30 default execution grants (owner-only list): one fixed, published-shape body (fixed dates; the panel computes nothing from the clock).
     if (url.pathname === "/api/admin/execution-grants" && request.method() === "GET") {
       return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({

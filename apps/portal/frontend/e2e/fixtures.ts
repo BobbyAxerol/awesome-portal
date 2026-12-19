@@ -403,6 +403,21 @@ export async function stubPortalApi(
   await page.route("**/api/v1/quantbt/runs/*/sparkline*", (route) =>
     void json(route, local("run-sparkline.json")),
   );
+  await page.route("**/api/v1/quantbt/runs/*/attribution*", (route) => {
+    const pathname = new URL(route.request().url()).pathname;
+    const match = /\/api\/v1\/quantbt\/runs\/([^/]+)\/attribution/.exec(pathname);
+    const runId = match ? decodeURIComponent(match[1]!) : "run";
+    return void json(route, {
+      schema_version: "research.run-attribution.v1",
+      run_id: runId,
+      workspace_id: "ws_visual_baseline",
+      workspace_name: "Visual Baseline",
+      alpha_id: null,
+      alpha_version_id: null,
+      created_by: { user_id: "usr_visual", username: "bobby", display_name: "Bobby" },
+      submitted_at_utc_ms: 1780272000000,
+    });
+  });
 
   // Service health, read by the sign-in plate before any session exists. Pinned
   // versions: the strip prints them, so a real deployment's version would

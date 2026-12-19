@@ -58,7 +58,9 @@ export default defineConfig({
    */
   webServer: [
     {
-      command: "npm run build && npm run preview -- --host 127.0.0.1 --port 4174",
+      // tsc -b is enforced by `npm run build` in CI's application-verification job;
+      // duplicating it in parallel with the other two Vite builds exceeds the 180s webServer budget on 3-CPU runners.
+      command: "npx vite build && npm run preview -- --host 127.0.0.1 --port 4174",
       url: "http://127.0.0.1:4174",
       reuseExistingServer: !process.env.CI,
       timeout: 180_000,
@@ -101,7 +103,9 @@ export default defineConfig({
       // `_preview-governance-c06` is the same kind of receipt (it needs GOV_WORKSPACE
       // and ~/.config/portal-research-preview/claude-preview.password, no stubs) and
       // is listed in that config's testMatch, so it is not part of this suite.
-      testIgnore: ["**/execution-v2-*.spec.ts", "**/execution-preview.spec.ts", "**/el-v2-evidence-shots.spec.ts", "**/execution-journeys.spec.ts", "**/_probe*.spec.ts", "**/_preview-research-*.spec.ts", "**/_preview-governance-c06.spec.ts"],
+      // `e2e/ai-native/` runs under its own `e2e/ai-native/playwright.config.ts` and
+      // imports `apps/control-api` zod contracts not installed in the visual baseline image.
+      testIgnore: ["**/ai-native/**", "**/execution-v2-*.spec.ts", "**/execution-preview.spec.ts", "**/el-v2-evidence-shots.spec.ts", "**/execution-journeys.spec.ts", "**/_probe*.spec.ts", "**/_preview-research-*.spec.ts", "**/_preview-governance-c06.spec.ts"],
       use: { ...devices["Desktop Chrome"], baseURL: "http://127.0.0.1:4174" },
     },
     {
