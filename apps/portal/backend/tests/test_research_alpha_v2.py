@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import zipfile
 from pathlib import Path
 
@@ -11,9 +12,7 @@ import pytest
 from portal_api.services.research_alpha_analyzer import analyze_alpha_source
 from portal_api.services.research_alpha_bundle import normalize_alpha_zip_bundle
 
-REAL_UPLOADED_ZIP = Path(
-    "/home/bobby/.gemini/antigravity/brain/9c6c6a77-2df8-4313-a22e-85fb16e231b8/.user_uploaded/media_1796976929828_479a758b.zip"
-)
+REAL_UPLOADED_ZIP_ENV = "PORTAL_TEST_UPLOADED_Q130_ZIP"
 
 
 def _v2_source(*, extra_import: str = "", body: str = "return df", param_count: int = 25) -> str:
@@ -125,9 +124,17 @@ def test_zip_bundle_normalizer_synthetic_and_zip_slip() -> None:
 
 
 def test_zip_bundle_normalizer_accepts_real_uploaded_q130_zip_when_present() -> None:
-    if not REAL_UPLOADED_ZIP.is_file():
+    raw_path = os.getenv(REAL_UPLOADED_ZIP_ENV)
+    if not raw_path:
         pytest.skip("uploaded host bundle absent in isolated CI")
-    result = normalize_alpha_zip_bundle(REAL_UPLOADED_ZIP.read_bytes(), "v2_1_q130_standalone_1h_antichase_okx.zip")
+    bundle_path = Path(raw_path)
+    try:
+        if not bundle_path.is_file():
+            pytest.skip("uploaded host bundle absent in isolated CI")
+        bundle_bytes = bundle_path.read_bytes()
+    except OSError:
+        pytest.skip("uploaded host bundle unreadable in isolated CI")
+    result = normalize_alpha_zip_bundle(bundle_bytes, "v2_1_q130_standalone_1h_antichase_okx.zip")
     assert result["bundle_metadata"]["strategy_name"] == "bb_scalping"
     assert result["bundle_metadata"]["quantbt_version"] == "1.3.0"
     assert result["bundle_metadata"]["parameter_count"] > 12
