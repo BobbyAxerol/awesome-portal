@@ -3,7 +3,7 @@
  * (same environment and window as the rest of the page): one line per economic partition, never summed, never re-sorted, the
  * population stated, and a typed absence (FE-025) wherever the contract does not say. The digest has no baseline, so it says so.
  */
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -76,6 +76,9 @@ const panel = () => screen.getByRole("region", { name: "Contributors" });
 const settled = async () => {
   await screen.findByRole("heading", { name: /^Overview/ });
   await waitFor(() => expect(within(panel()).queryByText("Reading contributors")).toBeNull());
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  });
 };
 const bodyRows = () => [...panel().querySelectorAll("tbody tr")].map((tr) => [...tr.children].map((c) => c.textContent));
 

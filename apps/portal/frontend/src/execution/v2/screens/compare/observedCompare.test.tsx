@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -13,6 +13,12 @@ afterEach(() => {
   cleanup();
   endPreviewLane();
 });
+
+const settle = async () => {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  });
+};
 
 const ORBIT = "pf_TEST_ONLY_orbit";
 const withOrbit: Override = (method, path) => {
@@ -130,6 +136,11 @@ describe("Compare observed fallbacks and CompareCharts", () => {
     );
 
     await waitFor(() => expect(screen.getAllByTestId("compare-line")).toHaveLength(2));
+    await waitFor(() => {
+      expect(api.getManagerSeries).toHaveBeenCalled();
+      expect(api.getManagerDataset).toHaveBeenCalled();
+    });
+    await settle();
     expect(screen.getByTestId("basis-caption").textContent).toContain("Core Observed");
 
     const metrics = screen.getByRole("table", { name: "Metrics" });
@@ -145,6 +156,7 @@ describe("Compare observed fallbacks and CompareCharts", () => {
 
     fireEvent.click(within(screen.getByTestId("compare-normalized-chart")).getByRole("button", { name: "Underwater DD" }));
     expect(screen.getByRole("heading", { name: "Underwater Drawdown" })).toBeTruthy();
+    await settle();
   });
 
   it("wires AlphaCompare observed series/metrics when Manager dataset has no rows and suppresses alpha-idle", async () => {
@@ -240,6 +252,7 @@ describe("Compare observed fallbacks and CompareCharts", () => {
     expect(screen.getByTestId("compare-frontier-chart")).toBeTruthy();
     expect(screen.getByTestId("compare-normalized-chart")).toBeTruthy();
     expect(screen.getByTestId("compare-fingerprint-chart")).toBeTruthy();
+    await settle();
   });
 
   it("renders Core Observed alpha picker and charts even when getAlphaFleet returns unavailable", async () => {
@@ -376,5 +389,6 @@ describe("Compare observed fallbacks and CompareCharts", () => {
 
     await waitFor(() => expect(screen.getAllByTestId("compare-line")).toHaveLength(2), { timeout: 4000 });
     expect(screen.getByTestId("compare-frontier-chart")).toBeTruthy();
+    await settle();
   });
 });
