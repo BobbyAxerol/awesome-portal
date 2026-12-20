@@ -69,7 +69,12 @@ trap cleanup EXIT
 # that shared image concurrently and may try to pull a CI-only tag before its
 # producer build has completed. Separating build from start preserves the
 # shared-image design while making smoke startup deterministic.
-"${COMPOSE[@]}" build portal-api roadmap-task-board-api portal-web control-api
+# Build each image producer sequentially under bounded CI cgroups
+# (portal-ci-publish.slice: 3 CPUs, 6/8 GiB RAM) so control-api (`tsc`) and
+# portal-web (`tsc -b && vite build`) never peak memory concurrently.
+for service in portal-api roadmap-task-board-api portal-web control-api; do
+  "${COMPOSE[@]}" build "${service}"
+done
 "${COMPOSE[@]}" up --detach --no-build
 
 health_url="http://127.0.0.1:${PORTAL_HTTP_PORT}/api/health"

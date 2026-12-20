@@ -4,7 +4,7 @@
   "private": true,
   "description": "Portal Control API: thin identity BFF (U07), future Control API facade (U10)",
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "NODE_OPTIONS=\"${NODE_OPTIONS:+$NODE_OPTIONS }--max-old-space-size=3584\" tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.cross-loop.json",
     "test": "vitest run --maxWorkers=1 --no-file-parallelism",
     "migrate:up": "node dist/cli/migrate.js",

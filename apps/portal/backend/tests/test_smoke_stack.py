@@ -18,10 +18,8 @@ MINIO_IMAGE = (
 def test_smoke_builds_shared_image_producers_before_starting_services() -> None:
     script = SMOKE_SCRIPT.read_text(encoding="utf-8")
 
-    assert (
-        '"${COMPOSE[@]}" build '
-        "portal-api roadmap-task-board-api portal-web control-api"
-    ) in script
+    assert "for service in portal-api roadmap-task-board-api portal-web control-api; do" in script
+    assert '"${COMPOSE[@]}" build "${service}"' in script
     assert '"${COMPOSE[@]}" up --detach --no-build' in script
     assert '"${COMPOSE[@]}" up --detach --build' not in script
 
