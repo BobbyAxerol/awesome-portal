@@ -54,7 +54,7 @@ describe("the reader", () => {
 describe("the Last seen column", () => {
   const rowsOf = () => within(screen.getByRole("table", { name: "Accounts" })).getAllByRole("row").slice(1);
   const cell = (r: HTMLElement, label: string) => r.querySelector(`td[data-l='${label}']`)?.textContent ?? "";
-  const mount = () => render(<MemoryRouter initialEntries={["/administration/users"]}><UsersScreen /></MemoryRouter>);
+  const mount = () => render(<MemoryRouter initialEntries={["/administration/users"]}><UsersScreen grantsClient={false} researchVisibilityClient={false} /></MemoryRouter>);
 
   it("without the published field every row keeps the typed gap (never a time, never a dash)", async () => {
     mount();

@@ -27,7 +27,7 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); session.current = null; globalThis.fetch = originalFetch; });
 
-const mount = (grantsClient?: GrantsClient | false) => render(<MemoryRouter initialEntries={["/administration/users"]}><UsersScreen grantsClient={grantsClient} /></MemoryRouter>);
+const mount = (grantsClient?: GrantsClient | false) => render(<MemoryRouter initialEntries={["/administration/users"]}><UsersScreen grantsClient={grantsClient} researchVisibilityClient={false} /></MemoryRouter>);
 const client = (list: GrantsClient["list"]): GrantsClient => ({ list, grant: vi.fn(), renew: vi.fn(), revoke: vi.fn(), confirmPassword: vi.fn() });
 
 describe("Users screen and the execution grants panel", () => {

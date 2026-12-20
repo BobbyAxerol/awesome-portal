@@ -36,7 +36,7 @@ afterEach(() => {
   globalThis.fetch = originalFetch;
 });
 
-const mount = (entry = "/administration/users") => render(<MemoryRouter initialEntries={[entry]}><UsersScreen /></MemoryRouter>);
+const mount = (entry = "/administration/users") => render(<MemoryRouter initialEntries={[entry]}><UsersScreen grantsClient={false} researchVisibilityClient={false} /></MemoryRouter>);
 const rowsOf = () => within(screen.getByRole("table", { name: "Accounts" })).getAllByRole("row").slice(1);
 
 describe("subtitle and disclosure", () => {
