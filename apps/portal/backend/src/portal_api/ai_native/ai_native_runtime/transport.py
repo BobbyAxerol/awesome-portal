@@ -262,6 +262,8 @@ class TransportWorker:
         envelope.artifact_dir.mkdir(parents=True, exist_ok=True)
         stderr_path = envelope.attempt_dir / "stderr.log"
         env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8", "PYTHONDONTWRITEBYTECODE": "1", "PYTHONHASHSEED": "0"}
+        if os.environ.get("LD_LIBRARY_PATH"):
+            env["LD_LIBRARY_PATH"] = os.environ["LD_LIBRARY_PATH"]
         with open(stderr_path, "wb") as stderr:
             try:
                 process = subprocess.Popen(argv, cwd=str(WORKER_DIR), env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=stderr,

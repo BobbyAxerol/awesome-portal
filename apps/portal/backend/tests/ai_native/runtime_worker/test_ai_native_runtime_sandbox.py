@@ -198,8 +198,11 @@ class NegativeTests(unittest.TestCase):
 
 class LauncherTests(unittest.TestCase):
     def run_exec(self, args: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
+        env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "PYTHONHASHSEED": "0"}
+        if os.environ.get("LD_LIBRARY_PATH"):
+            env["LD_LIBRARY_PATH"] = os.environ["LD_LIBRARY_PATH"]
         return subprocess.run([sys.executable, "-I", "-B", str(WORKER_ROOT / "sandbox_exec.py"), *args], capture_output=True, text=True,
-                              timeout=60, cwd=str(cwd), env={"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "PYTHONHASHSEED": "0"})
+                              timeout=60, cwd=str(cwd), env=env)
 
     def test_the_analysis_worker_runs_under_its_profile_and_reports_every_limit(self):
         job_dir = temp_dir("chain")

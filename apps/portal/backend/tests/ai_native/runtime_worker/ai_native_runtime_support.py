@@ -50,8 +50,10 @@ def run_probe(body: str, job_dir: Path, profile: str = "analysis_v1", enter: boo
         + (f"out['entries'] = {{k: v['state'] for k, v in sandbox_exec.enter({profile!r}, job_dir).items()}}\n" if enter else "")
     )
     script = prelude + body + "\nprint(json.dumps(out))\n"
-    done = subprocess.run([sys.executable, "-I", "-B", "-c", script], capture_output=True, text=True, timeout=PROBE_TIMEOUT_S,
-                          env={"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "PYTHONHASHSEED": "0"})
+    env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "PYTHONHASHSEED": "0"}
+    if os.environ.get("LD_LIBRARY_PATH"):
+        env["LD_LIBRARY_PATH"] = os.environ["LD_LIBRARY_PATH"]
+    done = subprocess.run([sys.executable, "-I", "-B", "-c", script], capture_output=True, text=True, timeout=PROBE_TIMEOUT_S, env=env)
     lines = [line for line in done.stdout.splitlines() if line.startswith("{")]
     if done.returncode != 0 or not lines:
         raise AssertionError(f"probe failed ({done.returncode}): {done.stderr[-2000:]}")
