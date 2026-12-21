@@ -6,7 +6,7 @@
   },
   "file_digests": {
     "advanced_walkforward_runner": "sha256:21e144d61ee4c87bd791b546cbb62d37048e419a28beaffec25def2f825eacc4",
-    "compose": "sha256:3f8dec2fd79c6695c5c57c324a0e374d0a49ca75d47e75aea2cf71e18803aecc",
+    "compose": "sha256:0ce5fcd51c4820d19f568df446e7ed09617b9e9f48b91b79bda79acbe744dc2e",
     "compose_production": "sha256:a82ad203c55d0235b8db92d80f2b105b687c17b72da7b889a7f8e7e631a0b5db",
     "constraints_portal": "sha256:26ead8bab7c060d992ff5ce5ccad13662b24d3c710ddd1ef374011c97074457a",
     "control_api_migrations": "sha256:7af62e52e20e1340882c50f033ab0cd690de99231c3cc4dbd150b2a2f0a000b8",
@@ -41,7 +41,7 @@
     "research_run_evidence_schema": "sha256:ac1213412f91adbfb3f76c12dc12c6943fc979e83e75b1a5de9909e7fb01b730",
     "run_request_schema": "sha256:78d05826d83d4d19c46855c33814c6c349ddfc9d615a7c0da359197392edec73"
   },
-  "frozen_at_commit": "b5f6699bb2538069f1cd7ccc7c8149c96d1a55c2",
+  "frozen_at_commit": "333c815528eb6bc6ae4fabf2d8a5ec72545fb81d",
   "golden_tolerances": {
     "exit_price": {
       "atol": 1e-12,

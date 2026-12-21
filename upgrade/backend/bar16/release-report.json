@@ -4,15 +4,15 @@
     "object_store": "mc mirror portal-minio/quant-platform backup/quant-platform",
     "planning_sqlite": "cp $PLANNING_DB_PATH planning-backup.sqlite"
   },
-  "generated_at": "2026-09-12T15:36:53.378109+00:00",
-  "git_commit": "092342f3e4c9e71712080849819a234e7519149c",
+  "generated_at": "2026-12-21T04:39:20.018883+00:00",
+  "git_commit": "333c815528eb6bc6ae4fabf2d8a5ec72545fb81d",
   "hygiene": {
     "clean": true,
     "findings": [],
     "tracked_files_scanned_note": "sources only; lockfiles excluded"
   },
-  "m0_freeze_manifest_digest": "sha256:432417c2f4e2e73dbcd5d855e0d671925ccf07e105b3c10ee72c523b84d61502",
-  "openapi_digest": "sha256:db5c129387a26fe7fe22087bf6d53f6d2b00588d9b186834a749d9f9b825e0c2",
+  "m0_freeze_manifest_digest": "sha256:cf16743aa8cc0a5509ef94eb253c2187e9b4433b7e9b2dd4a388e35d2b0698a7",
+  "openapi_digest": "sha256:1436752e8416361cb12b244c24d7dba6da774a2c937b413bf0fbdb2b1579c405",
   "protected_strategy_sha256": "sha256:34dc1847d051ca40f9ae3d2fbbf2d7e8fdc6b8d1e853beb0cc480b69afe2054d",
   "restore_checklist": [
     "restore PostgreSQL dump into a fresh database",

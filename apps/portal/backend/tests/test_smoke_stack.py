@@ -10,8 +10,8 @@ COMPOSE_PATHS = (
     REPO_ROOT / "deploy" / "compose.production.stable-runtime.yaml",
 )
 MINIO_IMAGE = (
-    "quay.io/minio/minio@"
-    "sha256:cd04ea408e185cb50076ea1c3988d444119b19aaae15aab45387ccf14b2a2f86"
+    "coollabsio/minio@"
+    "sha256:69b55a1c1c5dc285ce04db96689f5b2102317fc77a50680a1874ca6efd1c87f9"
 )
 
 
@@ -29,3 +29,4 @@ def test_compose_pins_the_available_minio_oci_index_everywhere() -> None:
         content = compose_path.read_text(encoding="utf-8")
         assert f"image: {MINIO_IMAGE}" in content
         assert "image: minio/minio:" not in content
+        assert "image: quay.io/minio/minio@" not in content

@@ -67,8 +67,9 @@ services:
 
   portal-minio:
     # Keep future stable restarts on the same immutable MinIO OCI index used
-    # by local/CI. Editing this overlay does not restart a stable service.
-    image: quay.io/minio/minio@sha256:cd04ea408e185cb50076ea1c3988d444119b19aaae15aab45387ccf14b2a2f86
+    # by local/CI after Docker Hub and Quay returned 401 Unauthorized for
+    # unauthenticated pulls. Editing this overlay does not restart a stable service.
+    image: coollabsio/minio@sha256:69b55a1c1c5dc285ce04db96689f5b2102317fc77a50680a1874ca6efd1c87f9
     restart: unless-stopped
     command: server /data --console-address ":9001"
     environment:

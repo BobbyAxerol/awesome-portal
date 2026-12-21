@@ -275,9 +275,10 @@ services:
   # U11 local/CI immutable object storage (S3-compatible). The production
   # provider stays ADR-004 owner decision.
   portal-minio:
-    # Docker Hub no longer distributes this historical MinIO image. Quay
-    # serves the same OCI index, pinned here by its immutable digest.
-    image: quay.io/minio/minio@sha256:cd04ea408e185cb50076ea1c3988d444119b19aaae15aab45387ccf14b2a2f86
+    # Both Docker Hub `minio/minio` and `quay.io/minio/minio` now return
+    # 401 Unauthorized for unauthenticated pulls. Pin the public multi-arch
+    # RELEASE.2025-10-15T17-29-55Z OCI index by immutable digest.
+    image: coollabsio/minio@sha256:69b55a1c1c5dc285ce04db96689f5b2102317fc77a50680a1874ca6efd1c87f9
     restart: unless-stopped
     command: server /data --console-address ":9001"
     environment:

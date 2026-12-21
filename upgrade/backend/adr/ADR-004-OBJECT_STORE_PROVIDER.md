@@ -11,10 +11,12 @@ S3-compatible API (MinIO local/CI) and leaves the production provider open.
 
 ## Decision
 
-- Local/CI: **MinIO** (`quay.io/minio/minio@sha256:cd04ea408e185cb50076ea1c3988d444119b19aaae15aab45387ccf14b2a2f86`)
+- Local/CI: **MinIO** (`coollabsio/minio@sha256:69b55a1c1c5dc285ce04db96689f5b2102317fc77a50680a1874ca6efd1c87f9`)
   as the private compose service with a dev credential pair; layout mirrors
-  the S3 bucket path one-to-one. This is the immutable OCI index previously
-  published under the retired Docker Hub `minio/minio` reference.
+  the S3 bucket path one-to-one. This is the immutable multi-arch
+  `RELEASE.2025-10-15T17-29-55Z` OCI index used after both Docker Hub
+  `minio/minio` and `quay.io/minio/minio` began returning `401 Unauthorized`
+  for unauthenticated pulls.
 - Production: provider selected by the owner (Cloudflare R2 vs VPS-local
   MinIO vs managed S3) before the first U11 release; the application talks
   only the S3 API and signed object URLs, never provider SDK specifics.
